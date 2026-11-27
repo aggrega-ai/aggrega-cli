@@ -51,6 +51,9 @@ type config struct {
 	// Blocks are the directory's blocks of the kinds read: its files in name
 	// order, each file's blocks in the order it writes them.
 	Blocks []block
+	// Src holds the bytes of each configuration file read, by its name: the
+	// text the ranges of its blocks' expressions index.
+	Src map[string][]byte
 	// NotRead names the blocks the directory's files hold that are not read,
 	// in the same order: each moved, import, removed and check block, each
 	// backend and cloud block of a terraform block, and each block of a kind
@@ -128,12 +131,14 @@ func readDir(dir string, files []file) (*config, []aggrega.Diagnostic) {
 	slices.SortStableFunc(overrides, byName)
 
 	var halts []aggrega.Diagnostic
+	cfg.Src = make(map[string][]byte, len(own))
 	for _, f := range own {
 		read, diags := readFile(f)
 		if diags.HasErrors() {
 			halts = append(halts, parseFailed(f, diags))
 			continue
 		}
+		cfg.Src[f.Name] = f.Bytes
 		cfg.Blocks = append(cfg.Blocks, read.blocks...)
 		cfg.NotRead = append(cfg.NotRead, read.notRead...)
 	}

@@ -1,0 +1,18 @@
+{
+  "variable": {
+    "env": {
+      "type": "string"
+    }
+  },
+  "output": {
+    "name": {
+      "value": "${var.env}-orders"
+    },
+    "script": {
+      "value": "#!/bin/sh\necho ${var.env}\n"
+    },
+    "port": {
+      "value": "port-${8080}"
+    }
+  }
+}

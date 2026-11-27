@@ -1,0 +1,34 @@
+{
+  "variable": {
+    "name": {
+      "type": "string",
+      "description": "the queue's name",
+      "default": "orders"
+    },
+    "zones": {
+      "type": "list(string)",
+      "default": ["a", "b"]
+    },
+    "tags": {
+      "type": "map(string)"
+    },
+    "db": {
+      "type": "object({ host = string })"
+    },
+    "anything": {
+      "type": "any"
+    },
+    "password": {
+      "type": "string",
+      "sensitive": true
+    },
+    "region": {
+      "type": "string",
+      "nullable": false,
+      "validation": {
+        "condition": "${length(var.region) > 0}",
+        "error_message": "The region must not be empty."
+      }
+    }
+  }
+}

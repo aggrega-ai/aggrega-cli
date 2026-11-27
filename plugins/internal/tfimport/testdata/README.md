@@ -32,3 +32,44 @@ published module.
 - `cdktf/main.tf.json` — a configuration as CDK for Terraform writes it, with `"//"` comment members where Terraform
   reads them as comments: at the top level, in the body of each block, in a nested block and in each block of a list
   of nested blocks.
+
+## Lowering, variables and variable files (`lower/`)
+
+Each directory holds one form an expression or a variable is written in, read as the root module.
+
+- `lower/literal/` — outputs writing literal text, an integer and a decimal past a float's precision, a negative
+  number, a sum of literals, a boolean, null, a list and an object.
+- `lower/variable/` — a string variable and an object variable, read whole and by one attribute.
+- `lower/local/` — local values composing text from a variable, reading one another, building an object, two
+  reading each other in a cycle, and an output reading a local value no block declares.
+- `lower/budget/` — local values each composing the one before twice, read at a depth within the lowering's bound
+  and at one past it.
+- `lower/template/native/`, `lower/template/json/` — a template interpolating a variable, a heredoc, and a template
+  interpolating a number, in either syntax.
+- `lower/directive/` — templates holding an if and a for directive.
+- `lower/reference/` — a database instance and outputs reading its attribute, composing it into text, reading a tag
+  by its key, and reading the resource whole.
+- `lower/index/` — queues repeated by for_each and by count, outputs reading one instance by key and by index, and a
+  queue reading its sibling's instance by `count.index` inside `jsonencode`.
+- `lower/splat/` — an instance repeated by count read through a splat and through an attribute splat.
+- `lower/module/` — a registry module call and a local module call, outputs reading an output of each, an attribute
+  of a local module's output, and the registry module whole.
+- `lower/data/` — a data source read by an attribute and by an attribute of an item of a list it holds.
+- `lower/jsonencode/native/`, `lower/jsonencode/json/` — a task definition's container definitions and a policy
+  written through `jsonencode`, holding a variable, empty objects and empty lists, in either syntax.
+- `lower/repetition/` — queues repeated by count and by for_each over a map of objects, reading `count.index`,
+  `each.key` and `each.value`.
+- `lower/deploytime/` — outputs Terraform evaluates when it applies the configuration: the workspace, calls over
+  literals and over a variable, a conditional, a for expression, a path and an operation.
+- `lower/escapes/native/`, `lower/escapes/json/` — text written with `$${`, `%%{` and a Go template's `{{ }}`, in
+  either syntax.
+- `lower/body/` — a security group writing every meta-argument, two blocks of one type, one block of another holding
+  a dynamic block, an empty block, a map, lists, and a dynamic block of its own.
+- `lower/params/native/`, `lower/params/json/` — variables of every type, with literal defaults, a description, a
+  sensitive variable, one declaring `nullable = false` and a validation block, a default written as a call, and a
+  default of null; the JSON file writes its types as text.
+- `lower/varfiles/order/` — `terraform.tfvars`, `terraform.tfvars.json`, `a.auto.tfvars.json`, `b.auto.tfvars` and
+  `prod.tfvars`, each setting a value a later file sets again.
+- `lower/varfiles/several/` — a `terraform.tfvars` beside `dev.tfvars` and `prod.tfvars`.
+- `lower/varfiles/undeclared/` — a `terraform.tfvars` setting a variable the root module does not declare.
+- `lower/varfiles/broken/` — a `terraform.tfvars` whose one value is missing, so it does not parse.
