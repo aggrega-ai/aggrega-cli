@@ -41,7 +41,8 @@ Each directory holds one form an expression or a variable is written in, read as
   number, a sum of literals, a boolean, null, a list and an object.
 - `lower/variable/` — a string variable and an object variable, read whole and by one attribute.
 - `lower/local/` — local values composing text from a variable, reading one another, building an object, two
-  reading each other in a cycle, and an output reading a local value no block declares.
+  reading each other in a cycle, one calling a function read by an attribute, and an output reading a local value no
+  block declares.
 - `lower/budget/` — local values each composing the one before twice, read at a depth within the lowering's bound
   and at one past it.
 - `lower/template/native/`, `lower/template/json/` — a template interpolating a variable, a heredoc, and a template
@@ -60,16 +61,28 @@ Each directory holds one form an expression or a variable is written in, read as
 - `lower/repetition/` — queues repeated by count and by for_each over a map of objects, reading `count.index`,
   `each.key` and `each.value`.
 - `lower/deploytime/` — outputs Terraform evaluates when it applies the configuration: the workspace, calls over
-  literals and over a variable, a conditional, a for expression, a path and an operation.
+  literals and over a variable, a conditional, a for expression, a path, an operation and another attribute of
+  `terraform`.
+- `lower/numbers/native/`, `lower/numbers/json/` — numbers whose exponent is far past a float's range, written as
+  literals, computed, interpolated into text and compared as text, and a decimal with a trailing zero, in either
+  syntax.
 - `lower/escapes/native/`, `lower/escapes/json/` — text written with `$${`, `%%{` and a Go template's `{{ }}`, in
   either syntax.
-- `lower/body/` — a security group writing every meta-argument, two blocks of one type, one block of another holding
-  a dynamic block, an empty block, a map, lists, and a dynamic block of its own.
+- `lower/body/` — a security group writing every meta-argument but `for_each`, two blocks of one type, one block of
+  another holding a dynamic block, an empty block, a map, lists, and a dynamic block of its own; a second security
+  group writing `for_each`.
 - `lower/params/native/`, `lower/params/json/` — variables of every type, with literal defaults, a description, a
-  sensitive variable, one declaring `nullable = false` and a validation block, a default written as a call, and a
-  default of null; the JSON file writes its types as text.
+  sensitive variable, one declaring `nullable = false` and a validation block, a default written as a call, a
+  default of null, and a default and a description written with `$${`; the JSON file writes its types as text, a
+  number default with a trailing zero, and text that would read as a template.
 - `lower/varfiles/order/` — `terraform.tfvars`, `terraform.tfvars.json`, `a.auto.tfvars.json`, `b.auto.tfvars` and
   `prod.tfvars`, each setting a value a later file sets again.
-- `lower/varfiles/several/` — a `terraform.tfvars` beside `dev.tfvars` and `prod.tfvars`.
+- `lower/varfiles/several/` — a `terraform.tfvars` beside `dev.tfvars` and `prod.tfvars`, and a `terraform.tfvars`
+  of another directory.
 - `lower/varfiles/undeclared/` — a `terraform.tfvars` setting a variable the root module does not declare.
 - `lower/varfiles/broken/` — a `terraform.tfvars` whose one value is missing, so it does not parse.
+- `lower/varfiles/null/` — a `terraform.tfvars` setting two variables, one declared `nullable = false`, and a later
+  `z.auto.tfvars` setting both to null.
+- `lower/varfiles/expression/` — a `terraform.tfvars` giving a variable a reference to another, which is no literal.
+- `lower/varfiles/quoted/` — the same reference written as quoted text.
+- `lower/varfiles/number/` — a `terraform.tfvars` interpolating a number far past a float's range into text.

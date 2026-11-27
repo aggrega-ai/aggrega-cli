@@ -172,3 +172,22 @@ func TestParsers_IntegerPrecision(t *testing.T) {
 		t.Fatalf("integer precision lost\n got: %s\nwant: %s", got, want)
 	}
 }
+
+// TestHCLParser_NumbersPastTheExponentBoundKeepTheirSourceText writes a number
+// within the range a float64 holds with every digit, and leaves an attribute
+// holding one whose binary exponent passes it either way as its source text,
+// without writing its digits, a template interpolating one among them: 1e600000000
+// is a few bytes of source and hundreds of millions of digits.
+func TestHCLParser_NumbersPastTheExponentBoundKeepTheirSourceText(t *testing.T) {
+	src := "huge = 1e600000000\ntiny = 1e-600000000\nlisted = [1, 1e600000000]\nscaled = 1e3\nsum = 1 + 2\n" +
+		"text = \"n-${1e600000000}\"\n"
+	out := parsercore.ParseHCL([]byte(src))
+	if len(out.Diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", out.Diagnostics)
+	}
+	want := `{"huge":"1e600000000","listed":"[1, 1e600000000]","scaled":1000,"sum":3,` +
+		`"text":"\"n-${1e600000000}\"","tiny":"1e-600000000"}`
+	if got := string(out.Tree); got != want {
+		t.Fatalf("tree mismatch\n got: %s\nwant: %s", got, want)
+	}
+}

@@ -51,3 +51,8 @@ resource "aws_security_group" "web" {
     create_before_destroy = true
   }
 }
+
+resource "aws_security_group" "each" {
+  for_each = toset(["a"])
+  name     = "each"
+}

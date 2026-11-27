@@ -13,8 +13,9 @@ locals {
 }
 
 locals {
-  first  = local.second
-  second = local.first
+  first    = local.second
+  second   = local.first
+  computed = upper("a")
 }
 
 output "alias" {
@@ -35,4 +36,8 @@ output "cycle" {
 
 output "missing" {
   value = local.absent
+}
+
+output "computed_part" {
+  value = local.computed.part
 }

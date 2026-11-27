@@ -1,0 +1,2 @@
+open   = "set"
+strict = "set"

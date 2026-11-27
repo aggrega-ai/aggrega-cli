@@ -3,7 +3,10 @@
 
 package cloudimport
 
-import "fmt"
+import (
+	"fmt"
+	"math/big"
+)
 
 // The bounds every format's reader holds a source to, so a hostile source
 // cannot grow what one read lowers without bound.
@@ -22,7 +25,38 @@ const (
 	// variables it follows, the parts it composes, the property copies it
 	// writes.
 	MaxExpansion = 10000
+	// MaxNumberExponent bounds, either way, the binary exponent of a number a
+	// reader writes in decimal, as [big.Float.MantExp] gives it, to the range a
+	// float64 holds: a source writes 1e600000000 in a few bytes, and its
+	// decimal text runs to hundreds of millions of digits. Past it the number
+	// is not written in decimal ([NumberText]).
+	MaxNumberExponent = 1024
 )
+
+// NumberText returns f written in decimal with every digit of its value, as
+// a number is written where it is read as text; false where f is not finite
+// or its binary exponent passes MaxNumberExponent either way, and its text
+// would not be bounded.
+func NumberText(f *big.Float) (string, bool) {
+	if !NumberWithinBound(f) {
+		return "", false
+	}
+	return f.Text('f', -1), true
+}
+
+// NumberWithinBound reports whether f is finite and its binary exponent
+// within MaxNumberExponent either way, so its decimal text is bounded,
+// writing none of it.
+func NumberWithinBound(f *big.Float) bool {
+	if f == nil || f.IsInf() {
+		return false
+	}
+	if f.Sign() == 0 {
+		return true
+	}
+	exp := f.MantExp(nil)
+	return exp <= MaxNumberExponent && exp >= -MaxNumberExponent
+}
 
 // TooLarge says, in a warning naming a value, that it is larger than
 // MaxValueSize and so not carried.

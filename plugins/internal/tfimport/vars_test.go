@@ -53,7 +53,7 @@ func hostParse(syntax string, source []byte) (json.RawMessage, error) {
 
 // paramsOf reads the variables of the root module of testdata/lower/<dir>
 // and the variable files beside it.
-func paramsOf(t *testing.T, dir string) ([]cloudimport.Parameter, []string, []aggrega.Diagnostic) {
+func paramsOf(t *testing.T, dir string) (variables, []aggrega.Diagnostic) {
 	t.Helper()
 	files := fixture(t, "lower/"+dir)
 	cfg, diags := readDir(".", files)
@@ -85,13 +85,14 @@ func onlyCode(t *testing.T, diags []aggrega.Diagnostic, code cloudimport.Code) a
 }
 
 func TestReadParamsDeclarations(t *testing.T) {
-	params, notes, diags := paramsOf(t, "params/native")
+	vars, diags := paramsOf(t, "params/native")
 	noDiagnostics(t, diags)
+	params, notes := vars.Params, vars.Notes
 	computed := cloudimport.Opaque{Text: `upper("x")`, Target: formatName, Owed: "it is a default written as an " +
 		"expression, and Terraform reads a variable's default only as a literal value"}
 	want := []cloudimport.Parameter{
 		{Name: "name", Type: "string", Description: "the queue's name", Default: cloudimport.Text("orders")},
-		{Name: "size", Type: "number", Default: lit("2.5")},
+		{Name: "size", Type: "number", Default: lit("2.50")},
 		{Name: "enabled", Type: "bool", Default: lit("true")},
 		{Name: "zones", Type: "list", Default: lit(`["a","b"]`)},
 		{Name: "ids", Type: "list"},
@@ -103,7 +104,8 @@ func TestReadParamsDeclarations(t *testing.T) {
 		{Name: "password", Type: "string", Secure: true},
 		{Name: "region", Type: "string", Default: cloudimport.Text("eu-west-1")},
 		{Name: "computed", Type: "string", Default: computed},
-		{Name: "optional", Type: "string"},
+		{Name: "optional", Type: "string", Default: lit("null")},
+		{Name: "escaped", Type: "string", Description: "a ${literal}", Default: cloudimport.Text("${x}")},
 	}
 	if !reflect.DeepEqual(params, want) {
 		t.Errorf("parameters\n%#v\nwant\n%#v", params, want)
@@ -119,10 +121,13 @@ func TestReadParamsDeclarations(t *testing.T) {
 }
 
 // TestReadParamsDeclarationsInJSON reads the variables of a .tf.json file,
-// whose types are written as text, as those of a .tf file.
+// whose types are written as text, as those of a .tf file; a default and a
+// description are read with no evaluation context, as Terraform reads them,
+// so text is as written and never a template, and a number its token.
 func TestReadParamsDeclarationsInJSON(t *testing.T) {
-	params, notes, diags := paramsOf(t, "params/json")
+	vars, diags := paramsOf(t, "params/json")
 	noDiagnostics(t, diags)
+	params, notes := vars.Params, vars.Notes
 	want := []cloudimport.Parameter{
 		{Name: "name", Type: "string", Description: "the queue's name", Default: cloudimport.Text("orders")},
 		{Name: "zones", Type: "list", Default: lit(`["a","b"]`)},
@@ -131,6 +136,8 @@ func TestReadParamsDeclarationsInJSON(t *testing.T) {
 		{Name: "anything"},
 		{Name: "password", Type: "string", Secure: true},
 		{Name: "region", Type: "string"},
+		{Name: "size", Type: "number", Default: lit("2.50")},
+		{Name: "escaped", Type: "string", Description: "${not a template}", Default: cloudimport.Text("$${x}")},
 	}
 	if !reflect.DeepEqual(params, want) {
 		t.Errorf("parameters\n%#v\nwant\n%#v", params, want)
@@ -145,7 +152,7 @@ func TestReadParamsDeclarationsInJSON(t *testing.T) {
 // in lexical order, then the one other variable file, a later file's value
 // winning: each value supplied, and the literal default left as it is.
 func TestAutoVarFilesInTerraformsOrder(t *testing.T) {
-	params, _, diags := paramsOf(t, "varfiles/order")
+	vars, diags := paramsOf(t, "varfiles/order")
 	noDiagnostics(t, diags)
 	want := map[string]cloudimport.Value{
 		"region": cloudimport.Text("eu-central-1"),
@@ -154,50 +161,47 @@ func TestAutoVarFilesInTerraformsOrder(t *testing.T) {
 		"owner":  cloudimport.Text("platform"),
 		"env":    cloudimport.Text("prod"),
 	}
-	if got := supplied(params); !reflect.DeepEqual(got, want) {
+	if got := supplied(vars.Params); !reflect.DeepEqual(got, want) {
 		t.Errorf("supplied %#v, want %#v", got, want)
 	}
-	read, notRead := varFiles(".", fixture(t, "lower/varfiles/order"))
-	var names []string
-	for _, f := range read {
-		names = append(names, f.Name)
-	}
 	if wantRead := []string{"terraform.tfvars", "terraform.tfvars.json", "a.auto.tfvars.json", "b.auto.tfvars",
-		"prod.tfvars"}; !reflect.DeepEqual(names, wantRead) || len(notRead) != 0 {
-		t.Errorf("variable files read %q, not read %q; want %q read", names, notRead, wantRead)
+		"prod.tfvars"}; !reflect.DeepEqual(vars.Read, wantRead) || len(vars.NotRead) != 0 {
+		t.Errorf("variable files read %q, not read %q; want %q read", vars.Read, vars.NotRead, wantRead)
 	}
 }
 
 // TestSeveralVarFilesNoneRead reads neither of two variable files Terraform
 // reads only where a command names one, naming both, and still reads the
-// file Terraform loads itself.
+// file Terraform loads itself; a variable file of another directory is not
+// read either, and every one not read is listed.
 func TestSeveralVarFilesNoneRead(t *testing.T) {
-	params, _, diags := paramsOf(t, "varfiles/several")
+	vars, diags := paramsOf(t, "varfiles/several")
 	d := onlyCode(t, diags, cloudimport.CodeParameterFilesNotRead)
 	if !strings.Contains(d.Message, "dev.tfvars, prod.tfvars") {
 		t.Errorf("message %q does not name dev.tfvars and prod.tfvars", d.Message)
 	}
 	want := map[string]cloudimport.Value{"region": cloudimport.Text("eu-west-1"), "env": nil}
-	if got := supplied(params); !reflect.DeepEqual(got, want) {
+	if got := supplied(vars.Params); !reflect.DeepEqual(got, want) {
 		t.Errorf("supplied %#v, want %#v", got, want)
 	}
-	_, notRead := varFiles(".", fixture(t, "lower/varfiles/several"))
-	if !reflect.DeepEqual(notRead, []string{"dev.tfvars", "prod.tfvars"}) {
-		t.Errorf("variable files not read %q, want dev.tfvars and prod.tfvars", notRead)
+	if wantNotRead := []string{"dev.tfvars", "other/terraform.tfvars", "prod.tfvars"}; !reflect.DeepEqual(vars.NotRead,
+		wantNotRead) || !reflect.DeepEqual(vars.Read, []string{"terraform.tfvars"}) {
+		t.Errorf("variable files read %q, not read %q; want terraform.tfvars read, %q not", vars.Read, vars.NotRead,
+			wantNotRead)
 	}
 }
 
 // TestReadParamsUndeclaredVariableNotRead names a value a variable file sets
 // for a variable the root module does not declare, and reads the others.
 func TestReadParamsUndeclaredVariableNotRead(t *testing.T) {
-	params, _, diags := paramsOf(t, "varfiles/undeclared")
+	vars, diags := paramsOf(t, "varfiles/undeclared")
 	d := onlyCode(t, diags, cloudimport.CodeValueNotCarried)
 	if want := "the variable file terraform.tfvars sets the variable unknown, which the root module declares no " +
 		"variable of, so it is not read: remove it from the file, or declare the variable"; d.Message != want ||
 		d.SourceRef != "terraform.tfvars" {
 		t.Errorf("diagnostic %+v, want %q on terraform.tfvars", d, want)
 	}
-	if got := supplied(params); !reflect.DeepEqual(got, map[string]cloudimport.Value{"region": cloudimport.Text("eu-west-1")}) {
+	if got := supplied(vars.Params); !reflect.DeepEqual(got, map[string]cloudimport.Value{"region": cloudimport.Text("eu-west-1")}) {
 		t.Errorf("supplied %#v, want region alone", got)
 	}
 }
@@ -205,9 +209,75 @@ func TestReadParamsUndeclaredVariableNotRead(t *testing.T) {
 // TestReadParamsVariableFileThatDoesNotParse halts with the importer kit's
 // parse-failed naming the variable file, as Terraform refuses to read it.
 func TestReadParamsVariableFileThatDoesNotParse(t *testing.T) {
-	_, _, diags := paramsOf(t, "varfiles/broken")
+	_, diags := paramsOf(t, "varfiles/broken")
 	if len(diags) != 1 || diags[0].Code != kitParseFailed.Code || diags[0].Severity != kitParseFailed.Severity ||
 		diags[0].SourceRef != "terraform.tfvars" {
 		t.Fatalf("diagnostics = %+v, want parse-failed naming terraform.tfvars", diags)
+	}
+}
+
+// TestReadParamsNullInAVariableFile reads a later file's null as Terraform
+// reads it: the variable Terraform reads null into is supplied the literal
+// null, and the one declared nullable = false is left to its default.
+func TestReadParamsNullInAVariableFile(t *testing.T) {
+	vars, diags := paramsOf(t, "varfiles/null")
+	noDiagnostics(t, diags)
+	want := map[string]cloudimport.Value{"open": lit("null"), "strict": nil}
+	if got := supplied(vars.Params); !reflect.DeepEqual(got, want) {
+		t.Errorf("supplied %#v, want %#v", got, want)
+	}
+	if given, ok := vars.Params[1].Given(); !ok || !reflect.DeepEqual(given, cloudimport.Text("kept")) {
+		t.Errorf("the variable declared nullable = false is given %#v, %v; want its default", given, ok)
+	}
+}
+
+// TestReadParamsVariableFileValueThatIsNoLiteral halts with the importer
+// kit's parse-failed, naming the file and the variable, where a .tfvars file
+// gives a variable an expression reading another, as Terraform refuses it;
+// the same text quoted is read as the text it is.
+func TestReadParamsVariableFileValueThatIsNoLiteral(t *testing.T) {
+	_, diags := paramsOf(t, "varfiles/expression")
+	if len(diags) != 1 || diags[0].Code != kitParseFailed.Code || diags[0].Severity != kitParseFailed.Severity ||
+		diags[0].SourceRef != "terraform.tfvars" ||
+		!strings.Contains(diags[0].Message, "the variable env is given a value that is no literal") ||
+		!strings.Contains(diags[0].Message, "terraform.tfvars:1,7") {
+		t.Fatalf("diagnostics = %+v, want parse-failed naming terraform.tfvars, env and where it is written", diags)
+	}
+	vars, diags := paramsOf(t, "varfiles/quoted")
+	noDiagnostics(t, diags)
+	if got := supplied(vars.Params); !reflect.DeepEqual(got, map[string]cloudimport.Value{"env": cloudimport.Text("var.other")}) {
+		t.Errorf("supplied %#v, want the quoted text", got)
+	}
+}
+
+// TestReadParamsVariableFileNumberPastTheBound halts with the importer kit's
+// parse-failed, naming the file and the variable, where a .tfvars file
+// interpolates a number past cloudimport.MaxNumberExponent into text, whose
+// digits would not be bounded; neither the host's parser nor the reader
+// writes them.
+func TestReadParamsVariableFileNumberPastTheBound(t *testing.T) {
+	_, diags := paramsOf(t, "varfiles/number")
+	if len(diags) != 1 || diags[0].Code != kitParseFailed.Code || diags[0].SourceRef != "terraform.tfvars" ||
+		!strings.Contains(diags[0].Message, "the variable size is given a value holding a number whose binary "+
+			"exponent passes") {
+		t.Fatalf("diagnostics = %+v, want parse-failed naming terraform.tfvars and size", diags)
+	}
+}
+
+// TestReadParamsDefaultPastTheBudgetKeepsWhatItOwes leaves a literal default
+// whose lowering spends past the budget for that reason, not as a default
+// written as an expression.
+func TestReadParamsDefaultPastTheBudgetKeepsWhatItOwes(t *testing.T) {
+	items := strings.TrimSuffix(strings.Repeat("0, ", cloudimport.MaxExpansion), ", ")
+	src := "variable \"zeros\" {\n  default = [" + items + "]\n}\n"
+	cfg, diags := readDir(".", []file{{Name: "main.tf", Bytes: []byte(src)}})
+	if cfg == nil || len(diags) != 0 {
+		t.Fatalf("readDir = %v, %+v", cfg != nil, diags)
+	}
+	vars, diags := readParams(cfg, nil, hostParse)
+	noDiagnostics(t, diags)
+	o := left(t, "a default past the budget", vars.Params[0].Default)
+	if !strings.Contains(o.Owed, "expansions the import follows in one value") || o.Owed == writtenAsExpression {
+		t.Errorf("a default past the budget owes %q, want the budget named", o.Owed)
 	}
 }

@@ -1,0 +1,31 @@
+{
+  "output": {
+    "huge": {
+      "value": 1e600000000
+    },
+    "tiny": {
+      "value": 1e-600000000
+    },
+    "huge_computed": {
+      "value": "${1e600000000 + 0}"
+    },
+    "tiny_computed": {
+      "value": "${1e-600000000 * 1}"
+    },
+    "huge_text": {
+      "value": "n-${1e600000000}"
+    },
+    "tiny_text": {
+      "value": "n-${1e-600000000}"
+    },
+    "as_written": {
+      "value": 1.50
+    },
+    "decimal_text": {
+      "value": "n-${1.50}"
+    },
+    "compared_text": {
+      "value": "${\"n-${1e600000000}\" == \"n\"}"
+    }
+  }
+}

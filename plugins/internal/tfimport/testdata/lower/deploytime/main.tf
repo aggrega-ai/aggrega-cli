@@ -41,3 +41,7 @@ output "module_path" {
 output "operation" {
   value = var.n + 1
 }
+
+output "terraform_other" {
+  value = terraform.applying
+}

@@ -29,6 +29,15 @@
         "condition": "${length(var.region) > 0}",
         "error_message": "The region must not be empty."
       }
+    },
+    "size": {
+      "type": "number",
+      "default": 2.50
+    },
+    "escaped": {
+      "type": "string",
+      "description": "${not a template}",
+      "default": "$${x}"
     }
   }
 }

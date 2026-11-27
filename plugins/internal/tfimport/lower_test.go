@@ -181,6 +181,81 @@ func TestLowerLocal(t *testing.T) {
 	if want := "it reads the local value absent, which no locals block declares"; missing.Owed != want {
 		t.Errorf("a missing local value owes %q, want %q", missing.Owed, want)
 	}
+	part := left(t, "a part of a local value left", lowered(t, s, cfg, "computed_part"))
+	if want := deployTimeOwed("a call of upper", "only the literals it is written with"); part.Text !=
+		"local.computed.part" || part.Owed != want {
+		t.Errorf("local.computed.part is left as %#v, want its own text owing %q", part, want)
+	}
+}
+
+// TestLowerLocalLargerThanOneValueIsLeft leaves, with the core's TooLarge, a
+// local value larger than one value the draft carries, text composed past it
+// before it is composed, and a value reading local values past it; a local
+// value within it is read.
+func TestLowerLocalLargerThanOneValueIsLeft(t *testing.T) {
+	half := strings.Repeat("x", cloudimport.MaxValueSize/2+1)
+	src := fmt.Sprintf("locals {\n  half   = %q\n  whole  = \"${local.half}${local.half}\"\n"+
+		"  listed = [local.half, local.half]\n}\n\n"+
+		"output \"one\" {\n  value = local.half\n}\n\n"+
+		"output \"whole\" {\n  value = local.whole\n}\n\n"+
+		"output \"listed\" {\n  value = local.listed\n}\n\n"+
+		"output \"many\" {\n  value = [local.half, local.half]\n}\n", half)
+	cfg, diags := readDir(".", []file{{Name: "main.tf", Bytes: []byte(src)}})
+	if cfg == nil || len(diags) != 0 {
+		t.Fatalf("readDir = %v, %+v", cfg != nil, diags)
+	}
+	s := rootScope(cfg)
+	if got := lowered(t, s, cfg, "one"); !reflect.DeepEqual(got, cloudimport.Text(half)) {
+		t.Errorf("a local value within the bound lowers to %d bytes of %T, want its text", cloudimport.Size(got), got)
+	}
+	for _, row := range []struct{ output, text, owed string }{
+		{"whole", `"${local.half}${local.half}"`, "it composes text " + cloudimport.TooLarge()},
+		{"listed", "local.listed", "it reads the local value listed, " + cloudimport.TooLarge()},
+		{"many", "[local.half, local.half]", "it is " + cloudimport.TooLarge()},
+	} {
+		o := left(t, row.output, lowered(t, s, cfg, row.output))
+		if o.Text != row.text || o.Owed != row.owed {
+			t.Errorf("%s is left as the text %q owing %q, want %q owing %q", row.output, o.Text, o.Owed, row.text,
+				row.owed)
+		}
+	}
+}
+
+// TestLowerNumbersPastTheExponentBound reads a literal number as its token,
+// as written, however large or small, in either syntax; it leaves a number
+// past cloudimport.MaxNumberExponent that is computed or written into text,
+// whose decimal digits would not be bounded, and writes one within it into
+// text in decimal.
+func TestLowerNumbersPastTheExponentBound(t *testing.T) {
+	for _, syntax := range []string{"native", "json"} {
+		cfg := readFixture(t, "lower/numbers/"+syntax)
+		s := rootScope(cfg)
+		for _, row := range []struct {
+			output string
+			want   cloudimport.Value
+		}{
+			{"huge", lit("1e600000000")},
+			{"tiny", lit("1e-600000000")},
+			{"as_written", lit("1.50")},
+			{"decimal_text", cloudimport.Text("n-1.5")},
+		} {
+			if got := lowered(t, s, cfg, row.output); !reflect.DeepEqual(got, row.want) {
+				t.Errorf("%s: %s lowers to %#v, want %#v", syntax, row.output, got, row.want)
+			}
+		}
+		for _, row := range []struct{ output, text string }{
+			{"huge_computed", "1e600000000 + 0"},
+			{"tiny_computed", "1e-600000000 * 1"},
+			{"huge_text", "n-${1e600000000}"},
+			{"tiny_text", "n-${1e-600000000}"},
+			{"compared_text", `"n-${1e600000000}" == "n"`},
+		} {
+			o := left(t, row.output, lowered(t, s, cfg, row.output))
+			if !strings.Contains(o.Text, row.text) || o.Owed != numberPastBound {
+				t.Errorf("%s: %s is left as %#v, want its text owing %q", syntax, row.output, o, numberPastBound)
+			}
+		}
+	}
 }
 
 // TestLowerLocalPastTheBudgetIsLeft reads local values each composing the
@@ -442,6 +517,7 @@ func TestLowerDeployTimeText(t *testing.T) {
 		{"for", "[for s in var.names : upper(s)]", "a for expression", "the variable names"},
 		{"module_path", "path.module", "a path", "path.module"},
 		{"operation", "var.n + 1", "an operation", "the variable n"},
+		{"terraform_other", "terraform.applying", "the value of terraform.applying", "terraform.applying"},
 	} {
 		o := left(t, row.output, lowered(t, s, cfg, row.output))
 		if want := deployTimeOwed(row.kind, row.reads); o.Text != row.text || o.Owed != want {
@@ -472,7 +548,7 @@ func TestLiteralEscapes(t *testing.T) {
 // TestBodyNestedBlocksAndListsAtTheirPaths reads a body's arguments and
 // nested blocks in the order written: one block of a type an object, several
 // a list, an expression's own list its items, an empty block its empty
-// object; the meta-arguments are left out.
+// object; the meta-arguments, count and for_each among them, are left out.
 func TestBodyNestedBlocksAndListsAtTheirPaths(t *testing.T) {
 	cfg := readFixture(t, "lower/body")
 	s := &scope{cfg: cfg, each: &repeatKey{Index: lit("0")}}
@@ -500,6 +576,11 @@ func TestBodyNestedBlocksAndListsAtTheirPaths(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the body reads\n%#v\nwant\n%#v", got, want)
+	}
+	each, diags := s.body(blockOf(t, cfg, "resource", "aws_security_group", "each").Body)
+	noDiagnostics(t, diags)
+	if want := []cloudimport.Prop{{Name: "name", Value: text("each")}}; !reflect.DeepEqual(each, want) {
+		t.Errorf("a body writing for_each reads %#v, want %#v, for_each left out", each, want)
 	}
 }
 
@@ -571,7 +652,7 @@ func lowerAll(cfg *config) string {
 		v, diags := s.lower(s.locals[name])
 		fmt.Fprintf(&b, "local %s: %#v %+v\n", name, v, diags)
 	}
-	params, notes, diags := readParams(cfg, nil, nil)
-	fmt.Fprintf(&b, "params %#v %q %+v\n", params, notes, diags)
+	vars, diags := readParams(cfg, nil, nil)
+	fmt.Fprintf(&b, "variables %#v %+v\n", vars, diags)
 	return b.String()
 }

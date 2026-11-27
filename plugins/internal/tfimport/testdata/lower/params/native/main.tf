@@ -72,3 +72,9 @@ variable "optional" {
   type    = string
   default = null
 }
+
+variable "escaped" {
+  type        = string
+  description = "a $${literal}"
+  default     = "$${x}"
+}

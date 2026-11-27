@@ -1,0 +1,2 @@
+open   = null
+strict = null

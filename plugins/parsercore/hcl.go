@@ -5,6 +5,7 @@ package parsercore
 
 import (
 	"encoding/json"
+	"math/big"
 
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 	"github.com/hashicorp/hcl/v2"
@@ -65,49 +66,115 @@ func convertHCLBody(body *hclsyntax.Body, src []byte) map[string]any {
 // resulting cty value to a JSON-encodable Go value. An expression that cannot be
 // evaluated ahead of time — one referencing a variable or calling a function —
 // falls back to the raw source text between its start and end offsets, so the
-// deterministic pointer is preserved verbatim rather than lost.
+// deterministic pointer is preserved verbatim rather than lost; so does one
+// holding a number whose decimal digits would not be bounded: a number literal
+// past maxNumberExponent anywhere but as the whole expression, or negated,
+// which evaluating would write in full wherever it is read as text, as a
+// template does, is not evaluated, and a value holding such a number is not
+// written (ctyToGo).
 func convertHCLExpr(expr hclsyntax.Expression, src []byte) any {
-	value, diags := expr.Value(nil)
-	if diags.HasErrors() {
-		rng := expr.Range()
-		return string(src[rng.Start.Byte:rng.End.Byte])
+	if plainNumber(expr) || !holdsNumberPastBound(expr) {
+		value, diags := expr.Value(nil)
+		if !diags.HasErrors() {
+			if converted, ok := ctyToGo(value); ok {
+				return converted
+			}
+		}
 	}
-	return ctyToGo(value)
+	rng := expr.Range()
+	return string(src[rng.Start.Byte:rng.End.Byte])
 }
 
-// ctyToGo converts a cty value into a JSON-encodable Go value. Objects and maps
+// plainNumber reports whether expr is a number literal, or one negated, which
+// HCL evaluates without writing its digits.
+func plainNumber(expr hclsyntax.Expression) bool {
+	if neg, ok := expr.(*hclsyntax.UnaryOpExpr); ok && neg.Op == hclsyntax.OpNegate {
+		expr = neg.Val
+	}
+	lit, ok := expr.(*hclsyntax.LiteralValueExpr)
+	return ok && lit.Val.Type() == cty.Number
+}
+
+// holdsNumberPastBound reports whether expr holds a number literal whose
+// binary exponent passes maxNumberExponent either way.
+func holdsNumberPastBound(expr hclsyntax.Expression) bool {
+	found := false
+	_ = hclsyntax.VisitAll(expr, func(n hclsyntax.Node) hcl.Diagnostics {
+		if lit, ok := n.(*hclsyntax.LiteralValueExpr); ok && lit.Val.Type() == cty.Number && lit.Val.IsKnown() &&
+			!lit.Val.IsNull() && !withinBound(lit.Val.AsBigFloat()) {
+			found = true
+		}
+		return nil
+	})
+	return found
+}
+
+// withinBound reports whether f is finite and its binary exponent within
+// maxNumberExponent either way.
+func withinBound(f *big.Float) bool {
+	if f.IsInf() {
+		return false
+	}
+	exp := f.MantExp(nil)
+	return f.Sign() == 0 || exp <= maxNumberExponent && exp >= -maxNumberExponent
+}
+
+// maxNumberExponent bounds, either way, the binary exponent of a number the
+// parser writes in decimal (big.Float's MantExp) to the range a float64
+// holds: a source writes 1e600000000 in a few bytes, and its decimal text runs
+// to hundreds of millions of digits. It and withinBound, plainNumber and
+// holdsNumberPastBound below are the bound and the checks the importers' core
+// and its Terraform reader hold their readers to (cloudimport.MaxNumberExponent,
+// cloudimport.NumberWithinBound), kept here as a deliberate near-duplicate
+// because the parser links no importer code.
+const maxNumberExponent = 1024
+
+// ctyToGo converts a cty value into a JSON-encodable Go value, false where it
+// holds a number past maxNumberExponent. Objects and maps
 // become map[string]any (encoded with sorted keys), lists, tuples, and sets become
 // slices, numbers become json.Number so exact digits survive, and strings and
 // booleans become their Go scalars. Set iteration is cty's own deterministic
 // order, so the emitted tree is byte-identical across runs.
-func ctyToGo(value cty.Value) any {
+func ctyToGo(value cty.Value) (any, bool) {
 	if value.IsNull() {
-		return nil
+		return nil, true
 	}
 	ty := value.Type()
 	switch {
 	case ty == cty.String:
-		return value.AsString()
+		return value.AsString(), true
 	case ty == cty.Bool:
-		return value.True()
+		return value.True(), true
 	case ty == cty.Number:
-		return json.Number(value.AsBigFloat().Text('f', -1))
+		f := value.AsBigFloat()
+		if !withinBound(f) {
+			return nil, false
+		}
+		return json.Number(f.Text('f', -1)), true
 	case ty.IsListType(), ty.IsTupleType(), ty.IsSetType():
 		out := []any{}
 		for it := value.ElementIterator(); it.Next(); {
 			_, elem := it.Element()
-			out = append(out, ctyToGo(elem))
+			converted, ok := ctyToGo(elem)
+			if !ok {
+				return nil, false
+			}
+			out = append(out, converted)
 		}
-		return out
+		return out, true
 	case ty.IsMapType(), ty.IsObjectType():
 		out := map[string]any{}
 		for it := value.ElementIterator(); it.Next(); {
 			key, elem := it.Element()
-			out[key.AsString()] = ctyToGo(elem)
+			converted, ok := ctyToGo(elem)
+			if !ok {
+				return nil, false
+			}
+			out[key.AsString()] = converted
 		}
-		return out
+		return out, true
 	default:
-		return nil
+		return nil, true
 	}
 }
 

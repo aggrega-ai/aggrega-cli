@@ -89,18 +89,19 @@ func leafText(e hcl.Expression) string {
 	if len(refs) > 0 {
 		return "refs(" + strings.Join(refs, ", ") + ")"
 	}
-	v, diags := e.Value(nil)
+	v, ok := evaluate(e)
 	switch {
-	case diags.HasErrors() || !v.IsWhollyKnown():
+	case !ok || !v.IsWhollyKnown():
 		return "expression"
 	case v.IsNull():
 		return "null"
-	case v.Type() == cty.Number:
-		return v.AsBigFloat().Text('f', -1)
 	case v.Type() == cty.Bool:
 		return strconv.FormatBool(v.True())
 	}
-	return v.GoString()
+	if raw, ok := literalRaw(v, ""); ok {
+		return string(raw)
+	}
+	return "a number past the bound"
 }
 
 // traversalText writes a traversal's root and attribute names.
