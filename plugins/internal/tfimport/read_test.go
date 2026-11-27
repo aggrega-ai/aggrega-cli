@@ -380,8 +380,8 @@ func TestReadDirOverrideFileNotRead(t *testing.T) {
 	if got := placeOf(cfg.Blocks); !reflect.DeepEqual(got, want) || len(cfg.NotRead) != 0 {
 		t.Fatalf("blocks = %q, not read = %q; want %q", got, cfg.NotRead, want)
 	}
-	wantSkipped := []string{"main_override.tf (an override file, whose blocks Terraform merges into the " +
-		"configuration's; not merged)"}
+	wantSkipped := []string{"main_override.tf (an override file, whose blocks Terraform merges into the blocks " +
+		"of the same address, which the import cannot do)"}
 	if !reflect.DeepEqual(cfg.Skipped, wantSkipped) {
 		t.Fatalf("skipped = %q, want %q", cfg.Skipped, wantSkipped)
 	}

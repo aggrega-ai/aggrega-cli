@@ -91,3 +91,33 @@ Each directory holds one form an expression or a variable is written in, read as
   product, a sum, a number far past a float's range, a list holding one, and a plain number.
 - `lower/varfiles/computedjson/` — a `terraform.tfvars.json` giving variables a number far past a float's range, a
   list holding one, and a plain number.
+
+## Module calls (`modules/`)
+
+Each directory is one import, read with its root module in the imported directory unless it says otherwise.
+
+- `modules/layout/` — `envs/prod/` and `envs/dev/`, each calling `../../modules/db`, which declares a variable, a
+  registry module call by a version range and a database instance; `envs/prod/` holds the record of the installed
+  modules, opening with the root module's own record, then the local call's and the nested registry call's, whose
+  source is qualified by its registry's host. Its root module is `envs/prod`.
+- `modules/bind/` — a root module calling `./modules/db` with one argument composed from a variable; the module
+  declares a variable the call sets, one taking its default, one with no default the call does not set, a database
+  instance reading all three, and two outputs, which a queue and an output of the root module read.
+- `modules/nested/` — a root module calling `./modules/app`, which calls `../db`, passing the root's argument
+  through; the root's output reads the nested module's output through the outer one.
+- `modules/depends/` — a role, a local module call depending on it, and a queue depending on the call; the module
+  declares a parameter group and a database instance depending on it.
+- `modules/cycle/` — a root module calling `./modules/a`, which calls `../b`, which calls `../a` again.
+- `modules/outside/` — a root module calling `../shared`, outside the imported directory, and a queue reading one of
+  its outputs.
+- `modules/registry/` — a registry module call written with the registry's host, a namespace read under another,
+  a subdirectory, an exact version, providers and a dependency on a resource beside it.
+- `modules/sources/` — module calls of a git repository, a GitHub repository, an OCI registry, a private registry
+  stating an exact version, an archive and an object-storage bucket.
+- `modules/versions/` — registry module calls by an exact version, by `=` and an exact version, and by three
+  ranges; every call but the last has an entry in the record of the installed modules, the first two ranges' entries
+  one under each public registry's host.
+- `modules/stale/` — a registry module call whose entry in the record of the installed modules names another
+  module, as `terraform init` leaves it before the call changed.
+- `modules/skipped/` — a queue and a `moved` block beside the override files `override.tf` and
+  `db_override.tf.json` and a text file standing for a provider binary under `.terraform/providers/`.

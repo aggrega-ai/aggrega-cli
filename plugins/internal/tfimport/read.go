@@ -68,7 +68,8 @@ type config struct {
 }
 
 // overrideNotMerged says why an override file is not read.
-const overrideNotMerged = " (an override file, whose blocks Terraform merges into the configuration's; not merged)"
+const overrideNotMerged = " (an override file, whose blocks Terraform merges into the blocks of the same " +
+	"address, which the import cannot do)"
 
 // readKinds are the kinds of block the reader reads.
 var readKinds = []string{"resource", "data", "module", "variable", "output", "provider", "terraform", "locals"}

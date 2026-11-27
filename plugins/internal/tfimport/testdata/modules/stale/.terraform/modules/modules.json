@@ -1,0 +1,1 @@
+{"Modules":[{"Key":"","Source":"","Dir":"."},{"Key":"rds","Source":"registry.terraform.io/terraform-aws-modules/rds-aurora/aws","Version":"9.0.0","Dir":".terraform/modules/rds"}]}
