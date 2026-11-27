@@ -556,6 +556,12 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "azure-openai-embedding", Reason: "the model each deployment of an Azure OpenAI account serves " +
 		"chooses between this Recipe and azure-openai, and the table keys a row by the account, which serves " +
 		"both kinds of model, so no row maps an account to either and an account is drafted from the source"},
+	{Recipe: "backup-azure-backup", Reason: "a FeatureRecipe, realizing core/backup through Azure Backup: the " +
+		"backup policy and backup instance it writes into the operator's backup vault are an attachment's on the " +
+		"database, not a component's, so no row maps a resource of a template to it"},
+	{Recipe: "backup-native", Reason: "a FeatureRecipe, realizing core/backup through the database service's own " +
+		"automated backups: it emits nothing, and the Recipe realizing the database configures them, so no " +
+		"resource of a template is an instance of it"},
 	{Recipe: "foundry-agent-service", Reason: "a reference realization: it writes no resource and publishes the " +
 		"agent the endpoint infra.endpoint names serves, so no resource of a template is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret on a Key Vault " +
@@ -577,6 +583,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "semantic-caching-azure-api-management", Reason: "a FeatureRecipe, realizing core/semantic-caching " +
 		"as an element of the API Management API policy the azure-api-management Recipe writes: no deployed " +
 		"resource is its own, so no resource of a template is an instance of it"},
+	{Recipe: "shared-config-app-configuration", Reason: "a FeatureRecipe, realizing core/shared-config as a " +
+		"key-value in the operator's App Configuration store: the key-value is a boundary attachment's, not a " +
+		"component's, so no row maps a resource of a template to it"},
 }
 
 // Table returns the arm format's mapping table: the rows generated from the
