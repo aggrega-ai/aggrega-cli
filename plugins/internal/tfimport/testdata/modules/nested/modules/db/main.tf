@@ -9,3 +9,5 @@ resource "aws_db_instance" "this" {
 output "address" {
   value = aws_db_instance.this.address
 }
+
+data "aws_caller_identity" "current" {}

@@ -163,6 +163,12 @@ func (s *scope) prop(expr hcl.Expression) (cloudimport.Prop, []aggrega.Diagnosti
 // count, for_each, provider, depends_on and lifecycle are left out, and each
 // dynamic block is left out with a value-not-carried warning naming it.
 func (s *scope) body(b hcl.Body) ([]cloudimport.Prop, []aggrega.Diagnostic) {
+	return s.bodyLeaving(b, metaArguments)
+}
+
+// bodyLeaving returns the properties b writes as [scope.body] does, leaving
+// out the arguments leave names in place of a resource's meta-arguments.
+func (s *scope) bodyLeaving(b hcl.Body, leave []string) ([]cloudimport.Prop, []aggrega.Diagnostic) {
 	// readDir refuses a body members cannot read, so what reading reports
 	// here is reported there.
 	ms, _ := members(b)
@@ -170,7 +176,7 @@ func (s *scope) body(b hcl.Body) ([]cloudimport.Prop, []aggrega.Diagnostic) {
 	var out []cloudimport.Prop
 	for _, m := range ms {
 		switch {
-		case slices.Contains(metaArguments, m.Name):
+		case slices.Contains(leave, m.Name):
 			continue
 		case m.Name == dynamicBlock:
 			diags = append(diags, dynamicNotCarried(m)...)

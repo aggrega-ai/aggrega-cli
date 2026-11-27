@@ -265,8 +265,24 @@ func TestLocalModuleDependenciesReachEachResource(t *testing.T) {
 func TestNestedLocalModules(t *testing.T) {
 	g, diags := fixtureGraph(t, "nested", ".")
 	noDiagnostics(t, diags)
-	if got, want := ids(g), []string{"module.app.aws_ecs_service.this", "module.app.module.db.aws_db_instance.this"}; !reflect.DeepEqual(got, want) {
+	want := []string{"data.aws_region.current", "module.app.aws_ecs_service.this",
+		"module.app.module.db.aws_db_instance.this", "module.app.module.db.data.aws_caller_identity.current"}
+	if got := ids(g); !reflect.DeepEqual(got, want) {
 		t.Fatalf("nodes = %q, want %q", got, want)
+	}
+	for _, row := range []struct{ id, typ, source string }{
+		{"data.aws_region.current", "aws_region", "main.tf:10"},
+		{"module.app.module.db.data.aws_caller_identity.current", "aws_caller_identity", "modules/db/main.tf:13"},
+	} {
+		if n := nodeOf(t, g, row.id); !n.Existing || n.Type != row.typ || n.Form != cloudimport.FormRaw ||
+			n.Source != row.source {
+			t.Errorf("node = %+v, want the data source %s read and not created, written at %s", n, row.typ, row.source)
+		}
+	}
+	for _, id := range want[1:3] {
+		if nodeOf(t, g, id).Existing {
+			t.Errorf("%s is marked existing, want a resource the configuration creates", id)
+		}
 	}
 	address := cloudimport.Ref{Node: "module.app.module.db.aws_db_instance.this", Attr: []string{"address"}}
 	if got := propValue(t, nodeOf(t, g, "module.app.module.db.aws_db_instance.this"), "identifier"); !reflect.DeepEqual(got,
@@ -408,7 +424,7 @@ func TestFlatteningHoldsTheSharedBounds(t *testing.T) {
 				"  name = module.q.big\n}\n",
 			"modules/q/main.tf", "output \"big\" {\n  value = \""+large+"\"\n}\n",
 		), ".")
-		naming(t, diags, cloudimport.CodeValueNotCarried, "output big", "module.q", "modules/q/main.tf:1",
+		naming(t, diags, cloudimport.CodeValueNotCarried, "output big", "modules/q/", "modules/q/main.tf:1",
 			cloudimport.TooLarge())
 		o := left(t, "module.q.big", propValue(t, nodeOf(t, g, "aws_sqs_queue.jobs"), "name"))
 		if !strings.HasSuffix(o.Owed, cloudimport.TooLarge()) || o.Text != "module.q.big" {
@@ -588,5 +604,136 @@ func TestSkippedFilesAreNamedAsNotRead(t *testing.T) {
 	}
 	if body := nodeOf(t, g, "aws_sqs_queue.jobs").Body; len(body) != 1 {
 		t.Errorf("body = %#v, want the name main.tf writes alone", body)
+	}
+}
+
+func TestLocalModuleRepeatingOverNoKeyNotRead(t *testing.T) {
+	module := "variable \"name\" {}\n\nresource \"aws_db_instance\" \"this\" {\n  identifier = var.name\n}\n\n" +
+		"output \"address\" {\n  value = aws_db_instance.this.address\n}\n"
+	for _, row := range []struct{ by, file, text string }{
+		{"count", "main.tf", "module \"db\" {\n  source = \"./db\"\n  name   = \"orders\"\n  count  = 0\n}\n"},
+		{"for_each", "main.tf", "module \"db\" {\n  source   = \"./db\"\n  name     = \"orders\"\n  for_each = {}\n}\n"},
+		{"count", "main.tf.json", `{"module": {"db": {"source": "./db", "name": "orders", "count": 0}}}`},
+		{"for_each", "main.tf.json", `{"module": {"db": {"source": "./db", "name": "orders", "for_each": {}}}}`},
+	} {
+		g, diags := graphOf(t, filesOf(row.file, row.text, "db/main.tf", module), ".")
+		naming(t, diags, cloudimport.CodeResourceNotCarried, "module.db at "+row.file+":1", row.by, "./db")
+		if len(g.Nodes) != 0 || !reflect.DeepEqual(g.Read, []string{row.file}) {
+			t.Errorf("%s: nodes %q, read %q; want nothing of the module drafted or read", row.text, ids(g), g.Read)
+		}
+	}
+	g, diags := graphOf(t, filesOf(
+		"main.tf", "module \"db\" {\n  source = \"./db\"\n  count  = 0\n}\n\nresource \"aws_sqs_queue\" \"q\" {\n"+
+			"  name = module.db[0].address\n}\n",
+		"db/main.tf", module,
+	), ".")
+	naming(t, diags, cloudimport.CodeResourceNotCarried, "module.db")
+	o := left(t, "module.db[0].address", propValue(t, nodeOf(t, g, "aws_sqs_queue.q"), "name"))
+	if want := "it reads the output address of the module call module.db, which deploys no instance, its count " +
+		"repeating over no key"; o.Owed != want {
+		t.Fatalf("owes %q, want %q", o.Owed, want)
+	}
+}
+
+func TestLocalModuleRepeatedIsReadOnce(t *testing.T) {
+	module := "variable \"name\" {}\n\nresource \"aws_sqs_queue\" \"this\" {\n  name = var.name\n}\n\n" +
+		"output \"url\" {\n  value = aws_sqs_queue.this.url\n}\n"
+	url := cloudimport.Ref{Node: "module.q.aws_sqs_queue.this", Attr: []string{"url"}}
+	for _, row := range []struct{ by, repeat, read string }{
+		{"count", "count = 3", "module.q[1].url"},
+		{"for_each", "for_each = var.queues", `module.q["jobs"].url`},
+		{"count", "count = 1", "module.q[0].url"},
+	} {
+		g, diags := graphOf(t, filesOf(
+			"main.tf", "variable \"queues\" {}\n\nmodule \"q\" {\n  source = \"./q\"\n  name   = \"jobs\"\n  "+
+				row.repeat+"\n}\n\nresource \"aws_sns_topic\" \"t\" {\n  name = "+row.read+"\n}\n",
+			"q/main.tf", module,
+		), ".")
+		naming(t, diags, cloudimport.CodeRepetitionNotExpanded, "module.q at main.tf:3", row.by, "read once")
+		if got, want := ids(g), []string{"aws_sns_topic.t", "module.q.aws_sqs_queue.this"}; !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s: nodes = %q, want the module's queue once, %q", row.repeat, got, want)
+		}
+		if got := propValue(t, nodeOf(t, g, "aws_sns_topic.t"), "name"); !reflect.DeepEqual(got, url) {
+			t.Errorf("%s reads %#v, want the output of the call read once, %#v", row.read, got, url)
+		}
+	}
+}
+
+// manyValues returns a module of n variables with a default, a locals block
+// of n local values and one queue.
+func manyValues(n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, "variable \"v%d\" {\n  default = %d\n}\n", i, i)
+	}
+	b.WriteString("locals {\n")
+	for i := range n {
+		fmt.Fprintf(&b, "  l%d = %d\n", i, i)
+	}
+	b.WriteString("}\n\nresource \"aws_sqs_queue\" \"this\" {\n  name = \"q\"\n}\n")
+	return b.String()
+}
+
+func TestLocalModuleVariablesAndLocalValuesCountTowardTheSharedBound(t *testing.T) {
+	// Each instance of the module costs its five hundred variables, its five
+	// hundred local values and its queue: nine of the twenty calls fit under
+	// the bound, which resources alone would leave nineteen under.
+	g, diags := graphOf(t, filesOf(
+		"main.tf", repeated(20, "w", "./wide"),
+		"wide/main.tf", manyValues(500),
+	), ".")
+	if len(g.Nodes) != 9 {
+		t.Fatalf("%d nodes, want 9: %q", len(g.Nodes), ids(g))
+	}
+	want := cloudimport.Report(cloudimport.CodeResourceNotCarried, "")
+	if len(diags) != 11 {
+		t.Fatalf("%d diagnostics, want one for each of the 11 calls past the bound: %+v", len(diags), diags)
+	}
+	for i, d := range diags {
+		if call := fmt.Sprintf("module.w%d at main.tf:%d", 9+i, 3*(9+i)+1); d.Code != want.Code ||
+			d.Severity != want.Severity || !strings.Contains(d.Message, call) {
+			t.Errorf("diagnostic %d = %+v, want resource-not-carried naming %s", i, d, call)
+		}
+	}
+}
+
+func TestLocalModuleUnsetVariableReportedOncePerCall(t *testing.T) {
+	// Thirty instances of mid each read leaf through one call setting none of
+	// its forty variables: each is reported once, for that call.
+	var leaf strings.Builder
+	for i := range 40 {
+		fmt.Fprintf(&leaf, "variable \"v%d\" {}\n", i)
+	}
+	leaf.WriteString("resource \"aws_sqs_queue\" \"this\" {\n  name = var.v0\n}\n")
+	g, diags := graphOf(t, filesOf(
+		"main.tf", repeated(30, "mid", "./mid"),
+		"mid/main.tf", "module \"leaf\" {\n  source = \"../leaf\"\n}\n",
+		"leaf/main.tf", leaf.String(),
+	), ".")
+	if len(g.Nodes) != 30 || len(diags) != 40 {
+		t.Fatalf("%d nodes, %d diagnostics; want 30 and one for each unset variable", len(g.Nodes), len(diags))
+	}
+	want := cloudimport.Report(cloudimport.CodeValueNotCarried, "")
+	for i, d := range diags {
+		if v := fmt.Sprintf("variable v%d,", i); d.Code != want.Code || d.Severity != want.Severity ||
+			!strings.Contains(d.Message, "module.leaf at mid/main.tf:1") || !strings.Contains(d.Message, v) {
+			t.Errorf("diagnostic %d = %+v, want value-not-carried naming module.leaf at mid/main.tf:1 and %s", i, d, v)
+		}
+	}
+}
+
+func TestLocalModuleAndRegistryModuleKeepAProviderArgument(t *testing.T) {
+	g, diags := graphOf(t, filesOf(
+		"main.tf", "module \"q\" {\n  source   = \"./q\"\n  provider = \"aws\"\n}\n\n"+
+			"module \"r\" {\n  source   = \"acme/queue/aws\"\n  version  = \"1.0.0\"\n  provider = \"aws\"\n}\n",
+		"q/main.tf", "variable \"provider\" {}\n\nresource \"aws_sqs_queue\" \"this\" {\n  name = var.provider\n}\n",
+	), ".")
+	noDiagnostics(t, diags)
+	aws := cloudimport.Text("aws")
+	if got := propValue(t, nodeOf(t, g, "module.q.aws_sqs_queue.this"), "name"); !reflect.DeepEqual(got, aws) {
+		t.Errorf("the variable provider is bound to %#v, want aws", got)
+	}
+	if got, want := nodeOf(t, g, "module.r").Body, []cloudimport.Prop{{Name: "provider", Value: aws}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("module.r body = %#v, want %#v", got, want)
 	}
 }

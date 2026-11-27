@@ -104,7 +104,8 @@ Each directory is one import, read with its root module in the imported director
   declares a variable the call sets, one taking its default, one with no default the call does not set, a database
   instance reading all three, and two outputs, which a queue and an output of the root module read.
 - `modules/nested/` — a root module calling `./modules/app`, which calls `../db`, passing the root's argument
-  through; the root's output reads the nested module's output through the outer one.
+  through; the root's output reads the nested module's output through the outer one, and the root module and the
+  nested module each read a data source.
 - `modules/depends/` — a role, a local module call depending on it, and a queue depending on the call; the module
   declares a parameter group and a database instance depending on it.
 - `modules/cycle/` — a root module calling `./modules/a`, which calls `../b`, which calls `../a` again.

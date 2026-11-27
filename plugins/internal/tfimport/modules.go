@@ -18,6 +18,7 @@ import (
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/aggrega"
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/importer"
 	"github.com/hashicorp/hcl/v2"
+	"github.com/zclconf/go-cty/cty"
 )
 
 // installedModule is one record of the modules terraform init installed, as
@@ -69,11 +70,11 @@ func readInstalled(dir string, files []file, parse cloudimport.ParseFunc) (insta
 	return installedModules{}, nil
 }
 
-// callArguments are the arguments of a module call Terraform reads itself,
-// beside the meta-arguments: where its module comes from and the providers it
-// hands it. No variable of the module takes them, and a module node's body
-// leaves them out.
-var callArguments = []string{"source", "version", "providers"}
+// moduleCallArguments are the arguments of a module call Terraform reads
+// itself: where its module comes from, how the call repeats, what it depends
+// on and the providers it hands its module. No variable of the module takes
+// them, and a module node's body leaves them out.
+var moduleCallArguments = []string{"source", "version", "count", "for_each", "providers", "depends_on"}
 
 // progress is how far a value read once is.
 type progress int
@@ -85,11 +86,41 @@ const (
 	settled
 )
 
+// moduleDir is what the reader reads of a module directory once, however
+// many instances read it.
+type moduleDir struct {
+	cfg *config
+	// variables are the variables it declares, each by its first
+	// declaration, in the order written; variable holds them by name, and
+	// defaults the default each declaring one gives, lowered as [scope.defaultOf]
+	// lowers it.
+	variables []block
+	variable  map[string]block
+	defaults  map[string]cloudimport.Value
+	// locals are its local values, as [config.locals] reads them.
+	locals map[string]hcl.Expression
+	// outputs are its outputs' blocks, each by its first declaration, by name.
+	outputs map[string]block
+	// cost is what one instance of it counts toward
+	// [cloudimport.MaxNestedResources]: its resources, data sources, module
+	// calls and variables, and its local values, each it writes.
+	cost int
+}
+
+// callRead is what the reader reads of a local module call's block once,
+// however many instances of the module writing it read it: the arguments it
+// sets that its module declares a variable of, by name.
+type callRead struct {
+	written map[string]*hcl.Attribute
+}
+
 // instance is one module instance the graph reads: the root module, or a
 // local module flattened under the call reading it.
 type instance struct {
-	// s is the scope its expressions are lowered in: its prefix is the
-	// call's address and a dot, empty at the root.
+	// m is the module directory it reads, and s the scope its expressions
+	// are lowered in: its prefix is the call's address and a dot, empty at
+	// the root.
+	m *moduleDir
 	s *scope
 	// up is the instance whose configuration writes the call reading this
 	// one, nil for the root; at is that call's block.
@@ -101,6 +132,9 @@ type instance struct {
 	// calls are the local module calls its configuration writes, by name:
 	// each flattened, or not read with why.
 	calls map[string]*localCall
+	// repeated are the names of the local module calls its configuration
+	// writes with a count or a for_each, in the order written.
+	repeated []string
 	// children are the instances its local module calls read, in the order
 	// written.
 	children []*instance
@@ -147,20 +181,25 @@ type dependent struct {
 type builder struct {
 	dirs      map[string]*config
 	installed installedModules
+	// modules are the module directories read, and calls the local module
+	// calls' blocks read, each by where it is written.
+	modules map[string]*moduleDir
+	calls   map[string]*callRead
 	// instances are the module instances read, the root first, each before
 	// the instances its calls read, in the order the calls are written.
 	instances []*instance
-	// nested counts the resources, data sources and module calls of the
-	// local modules flattened so far, which [cloudimport.MaxNestedResources]
-	// bounds.
+	// nested counts what the instances of local modules flattened so far
+	// cost ([moduleDir.cost]), which [cloudimport.MaxNestedResources] bounds.
 	nested int
 	// checked records, by directory, whether the addresses its configuration
 	// declares were found distinct.
 	checked map[string]bool
 	pending []dependent
-	// diags are what reading reports, in order; halts the halts among them;
-	// notes the graph's notes beside those naming what is not read.
+	// diags are what reading reports, in order, each once; seen holds them;
+	// halts are the halts among them; notes the graph's notes beside those
+	// naming what is not read.
 	diags, halts []aggrega.Diagnostic
+	seen         map[string]bool
 	notes        []string
 }
 
@@ -185,8 +224,8 @@ type builder struct {
 //     the source as written and its version the exact one the call states,
 //     else the one the record of the installed modules gives for the call's
 //     key where that record installed it from the source the call names, its
-//     body the call's arguments but its source, version, providers and
-//     meta-arguments;
+//     body the call's arguments but those Terraform reads itself
+//     ([moduleCallArguments]);
 //   - a node's depends_on names the nodes it depends on, a flattened call
 //     naming each node its module contributes, and every node a flattened
 //     call contributes depends on what that call depends on.
@@ -200,23 +239,31 @@ type builder struct {
 // read holds that is not read, then each record of the installed modules not
 // used.
 //
-// A local module call whose directory lies outside the imported directory,
-// or holds no configuration of dirs, and a call writing no literal source,
-// are not read, with a linked-source-not-read warning naming each; a call
-// whose module would take the local modules read past
-// [cloudimport.MaxNestedResources] resources, data sources and calls is not
-// read, with a resource-not-carried warning naming it. Each output of a call
-// not read that the configuration reads is text the draft does not write,
-// owing why. A call setting no value of a variable its module declares with
-// no default, and one setting an argument its module declares no variable
-// of, are reported value-not-carried, and so are an argument and an output
-// larger than [cloudimport.MaxValueSize], neither of which is carried. Local
-// module calls reading one another's directories in a cycle, and a directory
-// declaring one address twice, halt with source-refused, as Terraform refuses
-// them, and no graph is returned.
+// A local module call whose count or for_each is literal and deploys no
+// instance is not read, nothing of its module drafted, with a
+// resource-not-carried warning naming it, as the core warns of a resource
+// repeating over no key; one with any other count or for_each is read once,
+// with a repetition-not-expanded warning naming it, and an output of any
+// instance of it reads that one. A local module call whose directory lies
+// outside the imported directory, or holds no configuration of dirs, and a
+// call writing no literal source, are not read, with a
+// linked-source-not-read warning naming each; a call whose module would take
+// the local modules read past [cloudimport.MaxNestedResources] as
+// [moduleDir.cost] counts them is not read, with a resource-not-carried
+// warning naming it. Each output of a call not read that the configuration
+// reads is text the draft does not write, owing why. A call setting no value
+// of a variable its module declares with no default, and one setting an
+// argument its module declares no variable of, are reported
+// value-not-carried, and so are an argument and an output larger than
+// [cloudimport.MaxValueSize], neither of which is carried. Each warning on a
+// call's or an output's block is reported once, however many instances read
+// it. Local module calls reading one another's directories in a cycle, and a
+// directory declaring one address twice, halt with source-refused, as
+// Terraform refuses them, and no graph is returned.
 func buildGraph(root *config, dirs map[string]*config, installed installedModules, vars variables) (*cloudimport.Graph, []aggrega.Diagnostic) {
-	b := &builder{dirs: dirs, installed: installed, checked: map[string]bool{}}
-	b.reach(b.instance(nil, block{}, root, "", ""))
+	b := &builder{dirs: dirs, installed: installed, modules: map[string]*moduleDir{}, calls: map[string]*callRead{},
+		checked: map[string]bool{}, seen: map[string]bool{}}
+	b.reach(b.instance(nil, block{}, b.module(root), "", ""))
 	if len(b.halts) > 0 {
 		return nil, b.diags
 	}
@@ -231,13 +278,53 @@ func buildGraph(root *config, dirs map[string]*config, installed installedModule
 	return g, b.diags
 }
 
-// instance returns a new instance of the module read into cfg, flattened
-// under the call at of the instance up, its IDs opened by prefix and its key
-// in the record of the installed modules key, and records it among the
-// instances read.
-func (b *builder) instance(up *instance, at block, cfg *config, prefix, key string) *instance {
-	inst := &instance{up: up, at: at, key: key, calls: map[string]*localCall{}, outputs: map[string]*outputRead{}}
-	inst.s = &scope{cfg: cfg, prefix: prefix, locals: cfg.locals()}
+// module returns what the reader reads once of the module directory read
+// into cfg.
+func (b *builder) module(cfg *config) *moduleDir {
+	if m := b.modules[cfg.Dir]; m != nil {
+		return m
+	}
+	m := &moduleDir{cfg: cfg, variable: map[string]block{}, defaults: map[string]cloudimport.Value{},
+		locals: cfg.locals(), outputs: map[string]block{}}
+	s := &scope{cfg: cfg}
+	for _, blk := range cfg.Blocks {
+		switch {
+		case blk.Kind == "variable" && len(blk.Labels) == 1:
+			m.cost++
+			name := blk.Labels[0]
+			if _, seen := m.variable[name]; seen {
+				continue
+			}
+			m.variables = append(m.variables, blk)
+			m.variable[name] = blk
+			if content, _, _ := blk.Body.PartialContent(variableSchema); content != nil &&
+				content.Attributes["default"] != nil {
+				m.defaults[name] = s.defaultOf(content.Attributes["default"].Expr)
+			}
+		case blk.Kind == "locals":
+			attrs, _ := blk.Body.JustAttributes()
+			m.cost += len(attrs)
+		case blk.Kind == "output" && len(blk.Labels) == 1:
+			if _, seen := m.outputs[blk.Labels[0]]; !seen {
+				m.outputs[blk.Labels[0]] = blk
+			}
+		default:
+			if _, declares := declaredAddress(blk); declares {
+				m.cost++
+			}
+		}
+	}
+	b.modules[cfg.Dir] = m
+	return m
+}
+
+// instance returns a new instance of the module m, flattened under the call
+// at of the instance up, its IDs opened by prefix and its key in the record
+// of the installed modules key, and records it among the instances read.
+func (b *builder) instance(up *instance, at block, m *moduleDir, prefix, key string) *instance {
+	inst := &instance{m: m, up: up, at: at, key: key, calls: map[string]*localCall{},
+		outputs: map[string]*outputRead{}}
+	inst.s = &scope{cfg: m.cfg, prefix: prefix, locals: m.locals}
 	if up != nil {
 		inst.s.args = map[string]cloudimport.Prop{}
 	}
@@ -257,12 +344,16 @@ func (inst *instance) address() string {
 
 // reach reads which local module calls of inst's configuration are
 // flattened, in the order written, and reaches each instance they read in
-// turn, so that the instances are known before any value is lowered.
+// turn, so that the instances are known before any value is lowered. It
+// reads no further once reading halts.
 func (b *builder) reach(inst *instance) {
-	if !b.distinct(inst.s.cfg) {
+	if !b.distinct(inst.m.cfg) {
 		return
 	}
-	for _, blk := range inst.s.cfg.Blocks {
+	for _, blk := range inst.m.cfg.Blocks {
+		if len(b.halts) > 0 {
+			return
+		}
 		if blk.Kind != "module" || len(blk.Labels) != 1 {
 			continue
 		}
@@ -271,8 +362,7 @@ func (b *builder) reach(inst *instance) {
 		case !ok:
 			b.notRead(inst, blk, cloudimport.CodeLinkedSourceNotRead, fmt.Sprintf("the module call %s at %s writes no "+
 				"literal source, which Terraform requires of a module call, so it is not read: write its source as a "+
-				"literal string", inst.s.prefix+"module."+blk.Labels[0], writtenAt(blk)),
-				"which writes no literal source")
+				"literal string", "module."+blk.Labels[0], writtenAt(blk)), "which writes no literal source")
 		case tfaddr.Parse(source).Kind == tfaddr.Local:
 			b.flatten(inst, blk, source)
 		}
@@ -303,7 +393,7 @@ func (b *builder) distinct(cfg *config) bool {
 			"at %s, which Terraform refuses, so the configuration is not read: remove one of them, or rename it",
 			unitPath(cfg.Dir), addr, first, writtenAt(blk)))
 		d.SourceRef = blk.File
-		b.halt(d)
+		b.report(d)
 	}
 	b.checked[cfg.Dir] = ok
 	return ok
@@ -323,17 +413,27 @@ func declaredAddress(blk block) (string, bool) {
 	return "", false
 }
 
-// halt records the halt d.
-func (b *builder) halt(d aggrega.Diagnostic) {
-	b.diags = append(b.diags, d)
-	b.halts = append(b.halts, d)
+// report records each of diags that is not recorded already: one condition
+// of one block, read in every instance of its module, is reported once.
+func (b *builder) report(diags ...aggrega.Diagnostic) {
+	for _, d := range diags {
+		key := d.Severity + "\x00" + d.Code + "\x00" + d.SourceRef + "\x00" + d.Message
+		if b.seen[key] {
+			continue
+		}
+		b.seen[key] = true
+		b.diags = append(b.diags, d)
+		if d.Severity == aggrega.SeverityHalt {
+			b.halts = append(b.halts, d)
+		}
+	}
 }
 
-// warn records d, written in the file named file.
+// warn reports a diagnostic of code written in the file named file.
 func (b *builder) warn(code cloudimport.Code, file, message string) {
 	d := cloudimport.Report(code, message)
 	d.SourceRef = file
-	b.diags = append(b.diags, d)
+	b.report(d)
 }
 
 // notRead records the local module call blk of inst's configuration as not
@@ -344,22 +444,66 @@ func (b *builder) notRead(inst *instance, blk block, code cloudimport.Code, mess
 	inst.calls[blk.Labels[0]] = &localCall{why: why}
 }
 
+// repetitionSchema reads how a module call repeats.
+var repetitionSchema = &hcl.BodySchema{Attributes: []hcl.AttributeSchema{{Name: "count"}, {Name: "for_each"}}}
+
+// repetition returns the meta-argument the call blk repeats by, count or
+// for_each, empty where it writes neither, and whether it is literal and
+// deploys no instance: a count of 0, a for_each over an empty map, object,
+// set or list. Its value is evaluated as [evaluate] evaluates one.
+func repetition(blk block) (by string, none bool) {
+	content, _, _ := blk.Body.PartialContent(repetitionSchema)
+	if content == nil {
+		return "", false
+	}
+	for _, by := range []string{"count", "for_each"} {
+		a := content.Attributes[by]
+		if a == nil {
+			continue
+		}
+		v, ok := evaluate(a.Expr)
+		if !ok || v.IsNull() || !v.IsWhollyKnown() {
+			return by, false
+		}
+		switch t := v.Type(); {
+		case by == "count" && t == cty.Number:
+			return by, v.AsBigFloat().Sign() == 0
+		case by == "for_each" && (t.IsObjectType() || t.IsMapType() || t.IsSetType() || t.IsListType() ||
+			t.IsTupleType()):
+			return by, v.LengthInt() == 0
+		}
+		return by, false
+	}
+	return "", false
+}
+
 // flatten reaches the local module call blk of inst's configuration, of the
 // source given: the directory it names, joined to inst's, is read as an
-// instance flattened under the call, unless it lies outside the imported
-// directory, holds no configuration of the import, is the directory of inst
-// or of a call reading inst, or would take the local modules read past
-// [cloudimport.MaxNestedResources].
+// instance flattened under the call, unless the call deploys no instance, or
+// the directory lies outside the imported directory, holds no configuration
+// of the import, is the directory of inst or of a call reading inst, or would
+// take the local modules read past [cloudimport.MaxNestedResources]. A call
+// repeated by a count or a for_each that deploys any instance is read once.
 func (b *builder) flatten(inst *instance, blk block, source string) {
 	name := blk.Labels[0]
-	address := inst.s.prefix + "module." + name
-	at := writtenAt(blk)
-	target := path.Join(inst.s.cfg.Dir, source)
+	call, at := "module."+name, writtenAt(blk)
+	by, none := repetition(blk)
+	if by != "" {
+		inst.repeated = append(inst.repeated, name)
+	}
+	if none {
+		b.notRead(inst, blk, cloudimport.CodeResourceNotCarried, fmt.Sprintf("the module call %s at %s repeats over no "+
+			"key, its %s deploying no instance, so its module %s is not read and nothing of it is drafted: where its "+
+			"resources are wanted, write their instances in the Aggregate", call, at, by, source),
+			"which deploys no instance, its "+by+" repeating over no key")
+		return
+	}
+	target := path.Join(inst.m.cfg.Dir, source)
 	if target == ".." || strings.HasPrefix(target, "../") {
 		b.notRead(inst, blk, cloudimport.CodeLinkedSourceNotRead, fmt.Sprintf("the module call %s at %s reads the "+
 			"local module %s, which lies outside the imported directory, so it is not read: no resource of it is "+
 			"drafted, and each of its outputs the configuration reads is left for the author; import the directory "+
-			"holding both the root module and %s", address, at, source, source),
+			"holding both the root module and %s", call, at, source, source),
 			"whose module "+source+" lies outside the imported directory")
 		return
 	}
@@ -368,32 +512,34 @@ func (b *builder) flatten(inst *instance, blk block, source string) {
 		b.notRead(inst, blk, cloudimport.CodeLinkedSourceNotRead, fmt.Sprintf("the module call %s at %s reads the "+
 			"local module %s, the directory %s, which holds no configuration file the import was handed, so it is "+
 			"not read: no resource of it is drafted, and each of its outputs the configuration reads is left for the "+
-			"author; import the directory holding its .tf or .tf.json files", address, at, source, unitPath(target)),
+			"author; import the directory holding its .tf or .tf.json files", call, at, source, unitPath(target)),
 			"whose module "+source+" holds no configuration file the import was handed")
 		return
 	}
 	for x := inst; x != nil; x = x.up {
-		if x.s.cfg.Dir == target {
+		if x.m.cfg.Dir == target {
 			b.cycle(x, inst, blk, target)
 			return
 		}
 	}
-	count := 0
-	for _, c := range cfg.Blocks {
-		if _, declares := declaredAddress(c); declares {
-			count++
-		}
-	}
-	if b.nested+count > cloudimport.MaxNestedResources {
-		why := fmt.Sprintf("as the local modules of the import declare more than the %d resources it reads of them",
-			cloudimport.MaxNestedResources)
+	m := b.module(cfg)
+	address := inst.s.prefix + call
+	if b.nested+m.cost > cloudimport.MaxNestedResources {
+		why := fmt.Sprintf("as the local modules of the import declare more than the %d resources, variables and "+
+			"local values it reads of them", cloudimport.MaxNestedResources)
 		b.notRead(inst, blk, cloudimport.CodeResourceNotCarried, fmt.Sprintf("the module call %s at %s is not read, "+
 			"%s: no resource of %s is drafted for it, and each of its outputs the configuration reads is left for "+
 			"the author", address, at, why, unitPath(target)), "which is not read, "+why)
 		return
 	}
-	b.nested += count
-	child := b.instance(inst, blk, cfg, address+".", joinKey(inst.key, name))
+	b.nested += m.cost
+	if by != "" {
+		b.warn(cloudimport.CodeRepetitionNotExpanded, blk.File, fmt.Sprintf("the module call %s at %s is repeated by "+
+			"its %s, which the import does not expand: its module %s is read once, each of its resources drafted "+
+			"once, and an output of any instance of the call reads that one; write in the Aggregate an instance for "+
+			"each further copy the source deploys", call, at, by, source))
+	}
+	child := b.instance(inst, blk, m, address+".", joinKey(inst.key, name))
 	inst.calls[name] = &localCall{child: child}
 	inst.children = append(inst.children, child)
 	b.reach(child)
@@ -405,7 +551,7 @@ func (b *builder) flatten(inst *instance, blk block, source string) {
 func (b *builder) cycle(x, inst *instance, blk block, target string) {
 	var links []string
 	for y := inst; ; y = y.up {
-		links = append(links, y.address()+" ("+unitPath(y.s.cfg.Dir)+")")
+		links = append(links, y.address()+" ("+unitPath(y.m.cfg.Dir)+")")
 		if y == x {
 			break
 		}
@@ -417,16 +563,55 @@ func (b *builder) cycle(x, inst *instance, blk block, target string) {
 		"cycle, which Terraform refuses: %s, so the configuration is not read; remove the module call %s at %s",
 		strings.Join(links, ", which calls "), address, writtenAt(blk)))
 	d.SourceRef = blk.File
-	b.halt(d)
+	b.report(d)
+}
+
+// callOf returns what the reader reads once of the call blk to the module m:
+// the arguments it sets that m declares a variable of. An argument naming no
+// variable, and a variable it sets no value of that declares no default,
+// are reported value-not-carried, once.
+func (b *builder) callOf(blk block, m *moduleDir) *callRead {
+	key := fmt.Sprintf("%s#%d", blk.File, blk.Range.Start.Byte)
+	if c := b.calls[key]; c != nil {
+		return c
+	}
+	c := &callRead{written: map[string]*hcl.Attribute{}}
+	call, at, module := "module."+blk.Labels[0], writtenAt(blk), unitPath(m.cfg.Dir)
+	attrs, _ := blk.Body.JustAttributes()
+	for _, a := range byOffset(attrs) {
+		if slices.Contains(moduleCallArguments, a.Name) {
+			continue
+		}
+		if _, declared := m.variable[a.Name]; !declared {
+			b.warn(cloudimport.CodeValueNotCarried, blk.File, fmt.Sprintf("the module call %s at %s sets the argument "+
+				"%s, which its module %s declares no variable of, so it is not read: remove it from the call, or "+
+				"declare the variable in %s", call, at, a.Name, module, module))
+			continue
+		}
+		c.written[a.Name] = a
+	}
+	for _, v := range m.variables {
+		name := v.Labels[0]
+		if _, set := c.written[name]; set {
+			continue
+		}
+		if _, defaulted := m.defaults[name]; !defaulted {
+			b.warn(cloudimport.CodeValueNotCarried, blk.File, fmt.Sprintf("the module call %s at %s sets no value of "+
+				"the variable %s, which its module %s declares with no default, as Terraform requires one, so what "+
+				"reads it is not carried: set %s in the call, or declare a default for it in %s", call, at, name,
+				module, name, module))
+		}
+	}
+	b.calls[key] = c
+	return c
 }
 
 // bind binds, once, the variables of the module child reads to the arguments
 // of the call reading it, false where that binding is under way: each
 // variable to its argument, lowered in the caller's scope, else to its
-// default. A variable the call sets no value of and that declares no
-// default, an argument naming no variable, and an argument larger than
-// [cloudimport.MaxValueSize], which is not carried, are reported
-// value-not-carried.
+// default; one with neither is bound to nothing, as [builder.callOf]
+// reports. An argument larger than [cloudimport.MaxValueSize] is not
+// carried, and is reported value-not-carried.
 func (b *builder) bind(child *instance) bool {
 	switch child.bound {
 	case settled:
@@ -436,51 +621,25 @@ func (b *builder) bind(child *instance) bool {
 	}
 	child.bound = inProgress
 	defer func() { child.bound = settled }()
-	caller, blk, cfg := child.up.s, child.at, child.s.cfg
-	address, at, module := child.address(), writtenAt(child.at), unitPath(cfg.Dir)
-	var declared []block
-	for _, v := range cfg.Blocks {
-		if v.Kind == "variable" && len(v.Labels) == 1 && !slices.ContainsFunc(declared, func(d block) bool {
-			return d.Labels[0] == v.Labels[0]
-		}) {
-			declared = append(declared, v)
-		}
-	}
-	attrs, _ := blk.Body.JustAttributes()
-	written := map[string]*hcl.Attribute{}
-	for _, a := range byOffset(attrs) {
-		switch {
-		case slices.Contains(metaArguments, a.Name), slices.Contains(callArguments, a.Name):
-			continue
-		case !slices.ContainsFunc(declared, func(v block) bool { return v.Labels[0] == a.Name }):
-			b.warn(cloudimport.CodeValueNotCarried, blk.File, fmt.Sprintf("the module call %s at %s sets the argument "+
-				"%s, which its module %s declares no variable of, so it is not read: remove it from the call, or "+
-				"declare the variable in %s", address, at, a.Name, module, module))
-			continue
-		}
-		written[a.Name] = a
-	}
-	for _, v := range declared {
+	c := b.callOf(child.at, child.m)
+	address := child.address()
+	for _, v := range child.m.variables {
 		name := v.Labels[0]
-		if a := written[name]; a != nil {
-			p, _ := caller.prop(a.Expr)
-			if cloudimport.PropSize(p) > cloudimport.MaxValueSize {
-				b.warn(cloudimport.CodeValueNotCarried, blk.File, fmt.Sprintf("the argument %s of the module call %s "+
-					"at %s is %s", name, address, at, cloudimport.TooLarge()))
-				p = owedProp("var."+name, "it reads the variable "+name+" of "+address+", whose argument is "+
-					cloudimport.TooLarge())
+		a := c.written[name]
+		if a == nil {
+			if def, ok := child.m.defaults[name]; ok {
+				child.s.args[name] = cloudimport.Prop{Value: def}
 			}
-			child.s.args[name] = p
 			continue
 		}
-		if content, _, _ := v.Body.PartialContent(variableSchema); content != nil && content.Attributes["default"] != nil {
-			child.s.args[name] = cloudimport.Prop{Value: child.s.defaultOf(content.Attributes["default"].Expr)}
-			continue
+		p, _ := child.up.s.prop(a.Expr)
+		if cloudimport.PropSize(p) > cloudimport.MaxValueSize {
+			b.warn(cloudimport.CodeValueNotCarried, child.at.File, fmt.Sprintf("the argument %s of the module call %s "+
+				"at %s is %s", name, "module."+child.at.Labels[0], writtenAt(child.at), cloudimport.TooLarge()))
+			p = owedProp("var."+name, "it reads the variable "+name+" of "+address+", whose argument is "+
+				cloudimport.TooLarge())
 		}
-		b.warn(cloudimport.CodeValueNotCarried, blk.File, fmt.Sprintf("the module call %s at %s sets no value of the "+
-			"variable %s, which its module %s declares with no default, as Terraform requires one, so what reads it "+
-			"is not carried: set %s in the call, or declare a default for it in %s", address, at, name, module, name,
-			module))
+		child.s.args[name] = p
 	}
 	return true
 }
@@ -488,12 +647,23 @@ func (b *builder) bind(child *instance) bool {
 // output returns the value the output name of the module call call of inst's
 // configuration holds where the call is local: the value it lowers to in the
 // instance the call reads, and where the call is not read, text the draft
-// does not write, owing why. False where the call is no local module call,
-// and a reference reads the output of its module node.
+// does not write, owing why. A call repeated by a count or a for_each is read
+// once, so call naming one of its instances, <call>-<key>, reads that one.
+// False where the call is no local module call, and a reference reads the
+// output of its module node.
 func (b *builder) output(inst *instance, call, name string) (cloudimport.Prop, bool) {
 	c := inst.calls[call]
 	if c == nil {
-		return cloudimport.Prop{}, false
+		repeated := ""
+		for _, r := range inst.repeated {
+			if strings.HasPrefix(call, r+"-") && len(r) > len(repeated) {
+				repeated = r
+			}
+		}
+		if c = inst.calls[repeated]; c == nil {
+			return cloudimport.Prop{}, false
+		}
+		call = repeated
 	}
 	text := "module." + call + "." + name
 	if c.child == nil {
@@ -504,11 +674,11 @@ func (b *builder) output(inst *instance, call, name string) (cloudimport.Prop, b
 }
 
 // outputOf returns, read once, the value the output name of child lowers to,
-// as the text given reads it: text the draft does not write where child's
-// module declares no such output, or one of no value, where the output reads
-// itself through the
-// arguments of the module calls, and where it is larger than
-// [cloudimport.MaxValueSize], which is reported value-not-carried.
+// as the text given reads it. It is text the draft does not write where
+// child's module declares no such output, or one of no value; where the
+// output reads itself through the arguments of the module calls; and where
+// it is larger than [cloudimport.MaxValueSize], which is reported
+// value-not-carried.
 func (b *builder) outputOf(child *instance, name, text string) cloudimport.Prop {
 	address := child.address()
 	circular := owedProp(text, "it reads the output "+name+" of "+address+", which the arguments of the module calls "+
@@ -529,24 +699,21 @@ func (b *builder) outputOf(child *instance, name, text string) cloudimport.Prop 
 	}
 	o.state = inProgress
 	var expr hcl.Expression
-	var blk block
-	for _, c := range child.s.cfg.Blocks {
-		if c.Kind == "output" && len(c.Labels) == 1 && c.Labels[0] == name {
-			if content, _, _ := c.Body.PartialContent(valueSchema); content != nil && content.Attributes["value"] != nil {
-				expr, blk = content.Attributes["value"].Expr, c
-			}
-			break
+	blk, declared := child.m.outputs[name]
+	if declared {
+		if content, _, _ := blk.Body.PartialContent(valueSchema); content != nil && content.Attributes["value"] != nil {
+			expr = content.Attributes["value"].Expr
 		}
 	}
 	switch {
 	case expr == nil:
 		o.value = owedProp(text, "it reads the output "+name+" of "+address+", which its module "+
-			unitPath(child.s.cfg.Dir)+" does not declare")
+			unitPath(child.m.cfg.Dir)+" does not declare")
 	default:
 		p, _ := child.s.prop(expr)
 		if cloudimport.PropSize(p) > cloudimport.MaxValueSize {
-			b.warn(cloudimport.CodeValueNotCarried, blk.File, fmt.Sprintf("the output %s of %s, at %s, is %s", name,
-				address, writtenAt(blk), cloudimport.TooLarge()))
+			b.warn(cloudimport.CodeValueNotCarried, blk.File, fmt.Sprintf("the output %s of the module %s, at %s, is %s",
+				name, unitPath(child.m.cfg.Dir), writtenAt(blk), cloudimport.TooLarge()))
 			p = owedProp(text, "it reads the output "+name+" of "+address+", which is "+cloudimport.TooLarge())
 		}
 		o.value = p
@@ -566,7 +733,7 @@ func owedProp(text, why string) cloudimport.Prop {
 // read reads the nodes of inst's configuration, in the order written: each
 // resource and data source, and each module call it does not flatten.
 func (b *builder) read(inst *instance) {
-	for _, blk := range inst.s.cfg.Blocks {
+	for _, blk := range inst.m.cfg.Blocks {
 		var n *cloudimport.Node
 		switch blk.Kind {
 		case "resource", "data":
@@ -579,7 +746,7 @@ func (b *builder) read(inst *instance) {
 				continue
 			}
 			source, _ := moduleSource(blk.Body)
-			n = b.module(inst, blk, source)
+			n = b.moduleNode(inst, blk, source)
 		default:
 			continue
 		}
@@ -598,20 +765,16 @@ func (b *builder) resource(inst *instance, blk block) *cloudimport.Node {
 		n.ID, n.Existing = inst.s.prefix+"data."+typ+"."+name, true
 	}
 	body, diags := inst.s.body(blk.Body)
-	b.diags = append(b.diags, diags...)
+	b.report(diags...)
 	n.Body = body
 	return n
 }
 
-// module returns the node of the module call blk of inst's configuration,
-// whose module is no local one, of the source given.
-func (b *builder) module(inst *instance, blk block, source string) *cloudimport.Node {
-	body, diags := inst.s.body(blk.Body)
-	b.diags = append(b.diags, diags...)
-	body = slices.DeleteFunc(body, func(p cloudimport.Prop) bool { return slices.Contains(callArguments, p.Name) })
-	if len(body) == 0 {
-		body = nil
-	}
+// moduleNode returns the node of the module call blk of inst's
+// configuration, whose module is no local one, of the source given.
+func (b *builder) moduleNode(inst *instance, blk block, source string) *cloudimport.Node {
+	body, diags := inst.s.bodyLeaving(blk.Body, moduleCallArguments)
+	b.report(diags...)
 	return &cloudimport.Node{ID: inst.s.prefix + "module." + blk.Labels[0], Type: tfaddr.Parse(source).Key(),
 		Form: cloudimport.FormModule, Module: &cloudimport.ModuleRef{Path: source, Version: b.version(inst, blk, source)},
 		Body: body, Source: writtenAt(blk)}
@@ -801,7 +964,7 @@ func (b *builder) graph(vars variables) *cloudimport.Graph {
 	}
 	slices.SortStableFunc(g.Nodes, func(x, y *cloudimport.Node) int { return strings.Compare(x.ID, y.ID) })
 	top := b.instances[0]
-	for _, blk := range top.s.cfg.Blocks {
+	for _, blk := range top.m.cfg.Blocks {
 		if blk.Kind != "output" || len(blk.Labels) != 1 {
 			continue
 		}
@@ -810,17 +973,17 @@ func (b *builder) graph(vars variables) *cloudimport.Graph {
 			continue
 		}
 		v, diags := top.s.lower(content.Attributes["value"].Expr)
-		b.diags = append(b.diags, diags...)
+		b.report(diags...)
 		g.Outputs = append(g.Outputs, cloudimport.Output{Name: blk.Labels[0], Value: v})
 	}
-	var read []string
+	read := map[string]bool{}
 	var blocks []string
 	for _, inst := range b.instances {
-		cfg := inst.s.cfg
-		if slices.Contains(read, cfg.Dir) {
+		cfg := inst.m.cfg
+		if read[cfg.Dir] {
 			continue
 		}
-		read = append(read, cfg.Dir)
+		read[cfg.Dir] = true
 		g.Read = append(g.Read, slices.Sorted(maps.Keys(cfg.Src))...)
 		g.NotRead = append(g.NotRead, cfg.Skipped...)
 		for _, entry := range cfg.NotRead {
@@ -829,7 +992,7 @@ func (b *builder) graph(vars variables) *cloudimport.Graph {
 		}
 	}
 	for _, dir := range slices.Sorted(maps.Keys(b.dirs)) {
-		if !slices.Contains(read, dir) {
+		if !read[dir] {
 			g.NotRead = append(g.NotRead, unitPath(dir))
 		}
 	}

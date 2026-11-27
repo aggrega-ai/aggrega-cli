@@ -6,3 +6,5 @@ module "app" {
 output "db" {
   value = module.app.db_address
 }
+
+data "aws_region" "current" {}
