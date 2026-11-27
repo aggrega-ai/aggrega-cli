@@ -737,3 +737,20 @@ func TestLocalModuleAndRegistryModuleKeepAProviderArgument(t *testing.T) {
 		t.Errorf("module.r body = %#v, want %#v", got, want)
 	}
 }
+
+func TestLocalModuleRepeatedLeavesACallNamedLikeItsInstance(t *testing.T) {
+	g, diags := graphOf(t, filesOf(
+		"main.tf", "module \"q\" {\n  source = \"./q\"\n  count  = 2\n}\n\n"+
+			"module \"q-1\" {\n  source  = \"acme/queue/aws\"\n  version = \"1.0.0\"\n}\n\n"+
+			"resource \"aws_sns_topic\" \"t\" {\n  name = module.q-1.url\n}\n",
+		"q/main.tf", "resource \"aws_sqs_queue\" \"this\" {}\n\noutput \"url\" {\n  value = aws_sqs_queue.this.url\n}\n",
+	), ".")
+	naming(t, diags, cloudimport.CodeRepetitionNotExpanded, "module.q at main.tf:1")
+	if got, want := ids(g), []string{"aws_sns_topic.t", "module.q-1", "module.q.aws_sqs_queue.this"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("nodes = %q, want %q", got, want)
+	}
+	want := cloudimport.Ref{Node: "module.q-1", Attr: []string{"url"}}
+	if got := propValue(t, nodeOf(t, g, "aws_sns_topic.t"), "name"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("module.q-1.url reads %#v, want the output of the module call q-1, %#v", got, want)
+	}
+}

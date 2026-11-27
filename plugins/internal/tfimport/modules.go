@@ -101,6 +101,8 @@ type moduleDir struct {
 	locals map[string]hcl.Expression
 	// outputs are its outputs' blocks, each by its first declaration, by name.
 	outputs map[string]block
+	// callNames are the names of the module calls it writes, local or not.
+	callNames map[string]bool
 	// cost is what one instance of it counts toward
 	// [cloudimport.MaxNestedResources]: its resources, data sources, module
 	// calls and variables, and its local values, each it writes.
@@ -285,7 +287,7 @@ func (b *builder) module(cfg *config) *moduleDir {
 		return m
 	}
 	m := &moduleDir{cfg: cfg, variable: map[string]block{}, defaults: map[string]cloudimport.Value{},
-		locals: cfg.locals(), outputs: map[string]block{}}
+		locals: cfg.locals(), outputs: map[string]block{}, callNames: map[string]bool{}}
 	s := &scope{cfg: cfg}
 	for _, blk := range cfg.Blocks {
 		switch {
@@ -311,6 +313,9 @@ func (b *builder) module(cfg *config) *moduleDir {
 		default:
 			if _, declares := declaredAddress(blk); declares {
 				m.cost++
+			}
+			if blk.Kind == "module" && len(blk.Labels) == 1 {
+				m.callNames[blk.Labels[0]] = true
 			}
 		}
 	}
@@ -648,11 +653,15 @@ func (b *builder) bind(child *instance) bool {
 // configuration holds where the call is local: the value it lowers to in the
 // instance the call reads, and where the call is not read, text the draft
 // does not write, owing why. A call repeated by a count or a for_each is read
-// once, so call naming one of its instances, <call>-<key>, reads that one.
-// False where the call is no local module call, and a reference reads the
-// output of its module node.
+// once, so call naming one of its instances, <call>-<key>, reads that one,
+// unless the configuration writes a module call named call itself. False
+// where the call is no local module call, and a reference reads the output
+// of its module node.
 func (b *builder) output(inst *instance, call, name string) (cloudimport.Prop, bool) {
 	c := inst.calls[call]
+	if c == nil && inst.m.callNames[call] {
+		return cloudimport.Prop{}, false
+	}
 	if c == nil {
 		repeated := ""
 		for _, r := range inst.repeated {
