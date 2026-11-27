@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the arm Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "d667110a7006c7e93d2746776cdc911c470f8e83"
+const TableRevision = "dac1b69ff9c77f4907771b71e464335c37a1f58f"
 
 // generatedRows are the mapping table's rows read from the hub's arm Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -141,7 +141,7 @@ var generatedRows = []cloudimport.Row{
 		Requires: []cloudimport.Requirement{
 			{Key: "values.database", Type: "string"},
 		},
-		Origin: "generated aggrega-catalog/recipe/arm/mysql-flexible-server/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/arm/mysql-flexible-server/1.1.0/recipe.yaml",
 	},
 	{
 		Key:       "Microsoft.DBforPostgreSQL/flexibleServers",
@@ -165,7 +165,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"configurations"}, Key: "server_configuration"},
 			{From: []string{"tags"}, Key: "tags"},
 		},
-		Origin: "generated aggrega-catalog/recipe/arm/postgres-flexible-server/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/arm/postgres-flexible-server/1.1.0/recipe.yaml",
 	},
 	{
 		Key:       "Microsoft.DocumentDB/databaseAccounts",
