@@ -421,7 +421,7 @@ func TestLowerSplat(t *testing.T) {
 
 func TestLowerModuleOutput(t *testing.T) {
 	cfg := readFixture(t, "lower/module")
-	outputs := func(call, name string) (cloudimport.Prop, bool) {
+	outputs := func(call, _ string, _ bool, name string) (cloudimport.Prop, bool) {
 		if call != "queue" {
 			return cloudimport.Prop{}, false
 		}

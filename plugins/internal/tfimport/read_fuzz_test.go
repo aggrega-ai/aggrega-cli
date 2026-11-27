@@ -19,7 +19,8 @@ import (
 // imported directory, as the file of a directory a module call of the root
 // reaches, and beneath .terraform/ beside a variable file holding it, and as
 // the record of the installed modules beside a root calling a registry
-// module, each read into the graph where its directories read; it is seeded
+// module, and as the dependency lock file beside a root module of itself,
+// each read into the graph where its directories read; it is seeded
 // with every file of the testdata. No input panics, and two reads of one
 // input give one result.
 func FuzzReadDir(f *testing.F) {
@@ -48,6 +49,7 @@ func FuzzReadDir(f *testing.F) {
 			{{Name: "main.tf", Bytes: calling}, {Name: ".terraform/modules/child/main.tf", Bytes: doc},
 				{Name: "terraform.tfvars", Bytes: doc}},
 			{{Name: "main.tf", Bytes: published}, {Name: ".terraform/modules/modules.json", Bytes: doc}},
+			{{Name: "main.tf", Bytes: doc}, {Name: ".terraform.lock.hcl", Bytes: doc}},
 		}
 		for _, files := range requests {
 			if once, twice := readAll(files), readAll(files); once != twice {
@@ -60,8 +62,9 @@ func FuzzReadDir(f *testing.F) {
 // readAll reads files as an import does, choosing the root through
 // selectRoot and reading each unit's directory, then, where a root is chosen
 // and every directory reads, its variables, its record of the installed
-// modules and the graph of the root and the local modules it reaches, with
-// each node's label, and writes what it reads as text.
+// modules, its providers and the graph of the root and the local modules it
+// reaches, with each node's label, its repetitions expanded as the core
+// expands them, and writes what it reads as text.
 func readAll(files []file) string {
 	var b strings.Builder
 	root, others, diags := selectRoot(files, cloudimport.Settings{})
@@ -82,16 +85,18 @@ func readAll(files []file) string {
 	}
 	vars, diags := readParams(top, files, hostParse)
 	installed, installedDiags := readInstalled(top.Dir, files, hostParse)
-	g, graphDiags := buildGraph(top, dirs, installed, vars)
-	fmt.Fprintf(&b, "parameters %+v, installed %+v, diagnostics %+v %+v %+v\n", vars, installed, diags,
-		installedDiags, graphDiags)
+	provs, providerDiags := readProviders(top, lockOf(top.Dir, files), hostParse)
+	g, graphDiags := buildGraph(top, dirs, installed, vars, provs)
+	fmt.Fprintf(&b, "parameters %+v, installed %+v, diagnostics %+v %+v %+v %+v\n", vars, installed, diags,
+		installedDiags, providerDiags, graphDiags)
 	if g == nil {
 		return b.String()
 	}
 	labels := keyLabels(g)
+	fmt.Fprintf(&b, "expanded %+v\n", cloudimport.Expand(g))
 	for _, n := range g.Nodes {
-		fmt.Fprintf(&b, "%s %s %s %v %s %q %q %+v", n.ID, labels[n.ID], n.Type, n.Existing, n.Source, n.Form,
-			n.DependsOn, n.Body)
+		fmt.Fprintf(&b, "%s %s %s %v %s %q %q %+v %+v %+v", n.ID, labels[n.ID], n.Type, n.Existing, n.Source, n.Form,
+			n.DependsOn, n.Body, n.AsWritten, n.Condition)
 		if n.Module != nil {
 			fmt.Fprintf(&b, " %+v", *n.Module)
 		}

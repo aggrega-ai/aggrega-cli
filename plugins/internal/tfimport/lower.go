@@ -36,17 +36,31 @@ type scope struct {
 	// locals are the module's local values, by name, each lowered where it is
 	// read.
 	locals map[string]hcl.Expression
-	// each is the instance being lowered where its resource repeats, nil
+	// each is the instance being lowered where its resource repeats, or
+	// whose arguments are lowered where its module call repeats; nil
 	// elsewhere.
 	each *repeatKey
 	// outputs returns the value of the output name of the module call call
-	// where the call is a local module flattened into this one; false where
-	// it is none, and a reference reads the output of a module node.
-	outputs func(call, name string) (cloudimport.Prop, bool)
+	// where the call is a local module flattened into this one, read with
+	// the key given where indexed says an index right after the call reads
+	// one; false where it is none, and a reference reads the output of a
+	// module node.
+	outputs func(call, key string, indexed bool, name string) (cloudimport.Prop, bool)
 }
 
-// repeatKey is one instance of a repeated resource: an instance of a count
-// sets Index alone, an instance of a for_each sets Key and Value.
+// with returns s lowering the instance each, s itself where each is nil.
+func (s *scope) with(each *repeatKey) *scope {
+	if each == nil {
+		return s
+	}
+	out := *s
+	out.each = each
+	return &out
+}
+
+// repeatKey is one instance of a repeated resource or module call: an
+// instance of a count sets Index alone, an instance of a for_each sets Key and
+// Value.
 type repeatKey struct {
 	// Index is the instance's count.index.
 	Index cloudimport.Value
@@ -709,17 +723,18 @@ func (l *lowering) local(name string, rest []hcl.Traverser, expr hcl.Expression,
 
 // module lowers module.<call> read with the steps rest by expr written in
 // src: an index right after the call selects the instance its key names; the
-// output the next step names is the value it holds where the call is a local
-// module, and otherwise a reference to that output of the module node.
+// output the next step names is the value it holds in that instance where the
+// call is a local module, and otherwise a reference to that output of the
+// module node's instance, "<id>-<key>".
 func (l *lowering) module(call string, rest []hcl.Traverser, expr hcl.Expression, src []byte) cloudimport.Prop {
+	key, indexed := "", false
 	if len(rest) > 0 {
 		if idx, ok := rest[0].(hcl.TraverseIndex); ok {
-			key, ok := keyText(idx.Key)
-			if !ok {
+			if key, ok = keyText(idx.Key); !ok {
 				return l.unwritable(expr, src, "it reads an instance of the module call "+call+" by a key that is "+
 					"no string or number")
 			}
-			call, rest = call+"-"+key, rest[1:]
+			indexed, rest = true, rest[1:]
 		}
 	}
 	out, ok := attrNameAt(rest, 0)
@@ -728,12 +743,16 @@ func (l *lowering) module(call string, rest []hcl.Traverser, expr hcl.Expression
 			"the draft carries as no one value")
 	}
 	if l.s.outputs != nil {
-		if p, local := l.s.outputs(call, out); local {
+		if p, local := l.s.outputs(call, key, indexed, out); local {
 			l.composed = true
 			return l.descend(p, rest[1:], expr, src)
 		}
 	}
-	return l.ref(l.s.prefix+"module."+call, rest, expr, src)
+	id := l.s.prefix + "module." + call
+	if indexed {
+		id += "-" + key
+	}
+	return l.ref(id, rest, expr, src)
 }
 
 // ref returns a reference to the node id read with the steps rest by expr
@@ -804,10 +823,7 @@ func part(p cloudimport.Prop, seg string, isIndex bool) (cloudimport.Prop, bool)
 			if !ok {
 				return cloudimport.Prop{}, false
 			}
-			if s, isText := schemadraft.JSONText(raw); isText {
-				return cloudimport.Prop{Value: cloudimport.Text(s)}, true
-			}
-			return cloudimport.Prop{Value: cloudimport.Literal{JSON: raw}}, true
+			return literalProp(raw), true
 		}
 		return cloudimport.Prop{}, false
 	case len(p.Props) > 0:
@@ -822,6 +838,15 @@ func part(p cloudimport.Prop, seg string, isIndex bool) (cloudimport.Prop, bool)
 		}
 	}
 	return cloudimport.Prop{}, false
+}
+
+// literalProp returns the property a member or an item of a literal, raw,
+// is: text as text, any other value its literal.
+func literalProp(raw json.RawMessage) cloudimport.Prop {
+	if s, ok := schemadraft.JSONText(raw); ok {
+		return cloudimport.Prop{Value: cloudimport.Text(s)}
+	}
+	return cloudimport.Prop{Value: cloudimport.Literal{JSON: raw}}
 }
 
 // literalPart returns the member of a JSON object, or the item of a JSON

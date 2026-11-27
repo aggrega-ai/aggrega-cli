@@ -191,14 +191,14 @@ func WriteModule(m Module) (importer.RecipeDraft, []aggrega.Diagnostic) {
 	doc := map[string]any{}
 	a := m.Provider
 	if a.Type != "" {
-		required := map[string]any{"source": providerSource(a)}
+		required := map[string]any{"source": ProviderSource(a)}
 		if a.Version != "" {
 			required["version"] = a.Version
 		} else {
 			diags = append(diags, versionUnconstrained(m))
 		}
 		doc["terraform"] = map[string]any{"required_providers": map[string]any{a.Type: required}}
-		if typePrefix(m.Type.Name) != a.Type {
+		if TypePrefix(m.Type.Name) != a.Type {
 			body["provider"] = a.Type
 		}
 		if a.Type == azurermType {
@@ -582,10 +582,10 @@ func traverse(expr, name string) string {
 	return expr + "[" + strconv.Quote(name) + "]"
 }
 
-// providerSource is the source a provider is required from: namespace/type for
+// ProviderSource is the source a provider is required from: namespace/type for
 // a provider of the Terraform or OpenTofu registry, its full address for any
 // other host.
-func providerSource(a schemadraft.ProviderAddress) string {
+func ProviderSource(a schemadraft.ProviderAddress) string {
 	var parts []string
 	if !slices.Contains(shortSourceHosts, a.Host) {
 		parts = append(parts, a.Host)
@@ -594,9 +594,10 @@ func providerSource(a schemadraft.ProviderAddress) string {
 	return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), "/")
 }
 
-// typePrefix is the provider Terraform takes a resource of the type name to
-// belong to: its name up to the first underscore.
-func typePrefix(name string) string {
+// TypePrefix is the provider Terraform takes a resource of the type name to
+// belong to, the local name it reads the resource's provider by where the
+// resource selects none: its name up to the first underscore.
+func TypePrefix(name string) string {
 	if i := strings.Index(name, "_"); i >= 0 {
 		return name[:i]
 	}
@@ -610,7 +611,7 @@ func versionUnconstrained(m Module) aggrega.Diagnostic {
 		Code:     codeProviderVersionUnconstrained,
 		Message: fmt.Sprintf("no version of the provider %s is known, so the module drafted for %s requires it "+
 			"without a version constraint: set terraform.required_providers.%s.version in the %s beside the "+
-			"Recipe, then run aggrega pin on the Recipe", providerSource(m.Provider), m.Type.Name, m.Provider.Type,
+			"Recipe, then run aggrega pin on the Recipe", ProviderSource(m.Provider), m.Type.Name, m.Provider.Type,
 			moduleFile),
 		SourceRef: m.Type.Source,
 	}

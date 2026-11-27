@@ -26,9 +26,10 @@ func filesOf(pairs ...string) []file {
 
 // graphOf reads files as an import of the root module in the directory root
 // reads them — every directory holding configuration, the root module's
-// variables and variable files and its record of the installed modules,
-// failing t on what any of these reads reports — and returns the graph
-// buildGraph reads from them, with what it reports.
+// variables and variable files, its record of the installed modules and its
+// providers with its dependency lock file, failing t on what any of these
+// reads reports — and returns the graph buildGraph reads from them, with what
+// it reports.
 func graphOf(t *testing.T, files []file, root string) (*cloudimport.Graph, []aggrega.Diagnostic) {
 	t.Helper()
 	dirs := map[string]*config{}
@@ -48,7 +49,9 @@ func graphOf(t *testing.T, files []file, root string) (*cloudimport.Graph, []agg
 	noDiagnostics(t, diags)
 	installed, diags := readInstalled(root, files, hostParse)
 	noDiagnostics(t, diags)
-	return buildGraph(top, dirs, installed, vars)
+	provs, diags := readProviders(top, lockOf(root, files), hostParse)
+	noDiagnostics(t, diags)
+	return buildGraph(top, dirs, installed, vars, provs)
 }
 
 // fixtureGraph reads testdata/modules/<dir> as graphOf does, the root module
@@ -544,7 +547,7 @@ func TestStaleInstalledRecordOfTheRootIsNoCall(t *testing.T) {
 	files := filesOf("main.tf", "module \"db\" {\n  source = \"terraform-aws-modules/rds/aws\"\n}\n")
 	cfg, diags := readDir(".", files)
 	noDiagnostics(t, diags)
-	g, diags := buildGraph(cfg, map[string]*config{".": cfg}, installed, variables{})
+	g, diags := buildGraph(cfg, map[string]*config{".": cfg}, installed, variables{}, providers{})
 	noDiagnostics(t, diags)
 	if got := nodeOf(t, g, "module.db").Module.Version; got != "" || len(g.Notes) != 0 {
 		t.Fatalf("version %q, notes %q; want neither, the root's record being no call's", got, g.Notes)
@@ -639,17 +642,19 @@ func TestLocalModuleRepeatedIsReadOnce(t *testing.T) {
 	module := "variable \"name\" {}\n\nresource \"aws_sqs_queue\" \"this\" {\n  name = var.name\n}\n\n" +
 		"output \"url\" {\n  value = aws_sqs_queue.this.url\n}\n"
 	url := cloudimport.Ref{Node: "module.q.aws_sqs_queue.this", Attr: []string{"url"}}
-	for _, row := range []struct{ by, repeat, read string }{
-		{"count", "count = 3", "module.q[1].url"},
-		{"for_each", "for_each = var.queues", `module.q["jobs"].url`},
-		{"count", "count = 1", "module.q[0].url"},
+	for _, row := range []struct{ by, repeat, read, why string }{
+		{"count", "count = var.n", "module.q[1].url", "which the import does not expand"},
+		{"for_each", "for_each = var.queues", `module.q["jobs"].url`, "which the import does not expand"},
+		{"count", "count = var.enabled ? 1 : 0", "module.q[0].url", "no active on each resource it flattens"},
+		{"count", "count = local.n", "module.q[0].url", "which the import does not expand"},
 	} {
 		g, diags := graphOf(t, filesOf(
-			"main.tf", "variable \"queues\" {}\n\nmodule \"q\" {\n  source = \"./q\"\n  name   = \"jobs\"\n  "+
+			"main.tf", "variable \"queues\" {}\nvariable \"n\" {}\nvariable \"enabled\" {\n  type = bool\n}\n\n"+
+				"locals {\n  n = module.other.n\n}\n\nmodule \"q\" {\n  source = \"./q\"\n  name   = \"jobs\"\n  "+
 				row.repeat+"\n}\n\nresource \"aws_sns_topic\" \"t\" {\n  name = "+row.read+"\n}\n",
 			"q/main.tf", module,
 		), ".")
-		naming(t, diags, cloudimport.CodeRepetitionNotExpanded, "module.q at main.tf:3", row.by, "read once")
+		naming(t, diags, cloudimport.CodeRepetitionNotExpanded, "module.q at main.tf:11", row.by, "read once", row.why)
 		if got, want := ids(g), []string{"aws_sns_topic.t", "module.q.aws_sqs_queue.this"}; !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s: nodes = %q, want the module's queue once, %q", row.repeat, got, want)
 		}
@@ -738,19 +743,28 @@ func TestLocalModuleAndRegistryModuleKeepAProviderArgument(t *testing.T) {
 	}
 }
 
+// TestLocalModuleRepeatedLeavesACallNamedLikeItsInstance expands a call
+// beside a module call named as its instance of the key 1 would be: that
+// instance takes the next free name, and module.q[1] and module.q-1 each read
+// their own call.
 func TestLocalModuleRepeatedLeavesACallNamedLikeItsInstance(t *testing.T) {
 	g, diags := graphOf(t, filesOf(
 		"main.tf", "module \"q\" {\n  source = \"./q\"\n  count  = 2\n}\n\n"+
 			"module \"q-1\" {\n  source  = \"acme/queue/aws\"\n  version = \"1.0.0\"\n}\n\n"+
-			"resource \"aws_sns_topic\" \"t\" {\n  name = module.q-1.url\n}\n",
+			"resource \"aws_sns_topic\" \"t\" {\n  name  = module.q-1.url\n  topic = module.q[1].url\n}\n",
 		"q/main.tf", "resource \"aws_sqs_queue\" \"this\" {}\n\noutput \"url\" {\n  value = aws_sqs_queue.this.url\n}\n",
 	), ".")
-	naming(t, diags, cloudimport.CodeRepetitionNotExpanded, "module.q at main.tf:1")
-	if got, want := ids(g), []string{"aws_sns_topic.t", "module.q-1", "module.q.aws_sqs_queue.this"}; !reflect.DeepEqual(got, want) {
+	noDiagnostics(t, diags)
+	if got, want := ids(g), []string{"aws_sns_topic.t", "module.q-0.aws_sqs_queue.this", "module.q-1",
+		"module.q-1-2.aws_sqs_queue.this"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("nodes = %q, want %q", got, want)
 	}
-	want := cloudimport.Ref{Node: "module.q-1", Attr: []string{"url"}}
-	if got := propValue(t, nodeOf(t, g, "aws_sns_topic.t"), "name"); !reflect.DeepEqual(got, want) {
-		t.Fatalf("module.q-1.url reads %#v, want the output of the module call q-1, %#v", got, want)
+	topic := nodeOf(t, g, "aws_sns_topic.t")
+	if got, want := propValue(t, topic, "name"), (cloudimport.Ref{Node: "module.q-1", Attr: []string{"url"}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("module.q-1.url reads %#v, want the output of the module call q-1, %#v", got, want)
+	}
+	want := cloudimport.Ref{Node: "module.q-1-2.aws_sqs_queue.this", Attr: []string{"url"}}
+	if got := propValue(t, topic, "topic"); !reflect.DeepEqual(got, want) {
+		t.Errorf("module.q[1].url reads %#v, want the output of the instance 1 of q, %#v", got, want)
 	}
 }

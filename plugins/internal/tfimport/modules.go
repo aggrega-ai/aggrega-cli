@@ -10,6 +10,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
@@ -18,7 +19,6 @@ import (
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/aggrega"
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/importer"
 	"github.com/hashicorp/hcl/v2"
-	"github.com/zclconf/go-cty/cty"
 )
 
 // installedModule is one record of the modules terraform init installed, as
@@ -103,6 +103,9 @@ type moduleDir struct {
 	outputs map[string]block
 	// callNames are the names of the module calls it writes, local or not.
 	callNames map[string]bool
+	// configures holds the local names of the providers its provider blocks
+	// configure.
+	configures map[string]bool
 	// cost is what one instance of it counts toward
 	// [cloudimport.MaxNestedResources]: its resources, data sources, module
 	// calls and variables, and its local values, each it writes.
@@ -131,14 +134,17 @@ type instance struct {
 	// key is the call's key in the record of the installed modules: the names
 	// of the calls from the root joined by dots, empty for the root.
 	key string
+	// repeat is what the call reads of the instance its count or for_each
+	// deploys where the call is expanded, nil elsewhere.
+	repeat *repeatKey
 	// calls are the local module calls its configuration writes, by name:
 	// each flattened, or not read with why.
 	calls map[string]*localCall
-	// repeated are the names of the local module calls its configuration
-	// writes with a count or a for_each, in the order written.
-	repeated []string
+	// named holds the names its expanded calls' instances take, so no two
+	// take one.
+	named map[string]bool
 	// children are the instances its local module calls read, in the order
-	// written.
+	// written, an expanded call's in the order of its keys.
 	children []*instance
 	// own are the nodes of its resources, data sources and published module
 	// calls, in the order written.
@@ -158,11 +164,26 @@ type instance struct {
 
 // localCall is one local module call of an instance's configuration.
 type localCall struct {
-	// child is the instance the call reads, nil where it is not read.
+	// child is the instance the call reads, nil where it is not read or is
+	// expanded.
 	child *instance
-	// why says, where child is nil, why the call is not read, as what each
-	// output of it the configuration reads owes.
+	// by is the meta-argument an expanded call repeats by, keys the keys of
+	// its instances and keyed the instance each reads, aligned with keys.
+	by    string
+	keys  []string
+	keyed []*instance
+	// why says, where the call is not read, why, as what each output of it
+	// the configuration reads owes.
 	why string
+}
+
+// instances returns the instances the call reads: its one child, or each
+// instance of an expanded call; none where it is not read.
+func (c *localCall) instances() []*instance {
+	if c.child != nil {
+		return []*instance{c.child}
+	}
+	return c.keyed
 }
 
 // outputRead is one output of a flattened local module, read once.
@@ -193,6 +214,20 @@ type builder struct {
 	// nested counts what the instances of local modules flattened so far
 	// cost ([moduleDir.cost]), which [cloudimport.MaxNestedResources] bounds.
 	nested int
+	// repeats counts the instances the literal repetitions read so far
+	// deploy: the read's budget of expansions, which every repetition of it
+	// spends ([builder.repeatOf]).
+	repeats cloudimport.Budget
+	// params are the root module's parameters, which a count deploying its
+	// one instance under a variable reads the type of.
+	params []cloudimport.Parameter
+	// provs are the root module's providers, and rows the mapping table's
+	// rows, whose Overrides take the settings of a provider configuration
+	// ([builder.carry]); carried records each setting carried into a node
+	// ([settingKey]).
+	provs   providers
+	rows    []cloudimport.Row
+	carried map[string]bool
 	// checked records, by directory, whether the addresses its configuration
 	// declares were found distinct.
 	checked map[string]bool
@@ -233,20 +268,46 @@ type builder struct {
 //     call contributes depends on what that call depends on.
 //
 // The root module's outputs are the graph's outputs. The graph reads the
-// configuration files of each directory read, then the variable files read
-// and the record of the installed modules; it does not read the files each
-// directory read skips, the directories of dirs no call reaches, each named by
-// its path ending in a slash, and the variable files not read. Its notes name
-// what of the variables the draft does not carry, then each block a directory
-// read holds that is not read, then each record of the installed modules not
-// used.
+// configuration files of each directory read, then the variable files read,
+// the record of the installed modules and the dependency lock file provs
+// reads; it does not read the files each directory read skips, the
+// directories of dirs no call reaches, each named by its path ending in a
+// slash, and the variable files not read. Its notes name what of the
+// variables the draft does not carry, then each block a directory read holds
+// that is not read, then each record of the installed modules not used and
+// each block repeating over no key, in the order read.
 //
-// A local module call whose count or for_each is literal and deploys no
-// instance is not read, nothing of its module drafted, with a
+// A resource, a data source and a published module call repeated by a count
+// or a for_each is one node whose Repeat deploys an instance for each key the
+// source states literally, each lowered reading that key as count.index,
+// each.key and each.value ([builder.repeatOf], [builder.repeated]); a count
+// of one instance or none under a boolean variable deploys its one instance
+// under that variable's parameter, and a count or a for_each stating no
+// literal keys leaves the node one instance. A local module call stating
+// literal keys is flattened once for each, under the name <call>-<key>, or
+// where a module call of the same configuration or an instance named before
+// takes that name, <call>-<key>-<n>, the least n from 2 none takes: its
+// arguments are lowered reading that key, and module.<call>[<key>].<output>
+// reads that instance's output. Its count or for_each is lowered before any
+// variable of the module writing it is bound or any output of a module call
+// is read, which decide nothing of which instances there are: one reading
+// either, below the root, states no literal keys. A local module call
+// repeating over no key is not read, nothing of its module drafted, with a
 // resource-not-carried warning naming it, as the core warns of a resource
-// repeating over no key; one with any other count or for_each is read once,
-// with a repetition-not-expanded warning naming it, and an output of any
-// instance of it reads that one. A local module call whose directory lies
+// repeating over no key; one stating no literal keys, one whose count deploys
+// one instance or none under a variable — the draft writing no active on each
+// resource it flattens —, and one whose instances would take the local modules
+// read past [cloudimport.MaxNestedResources] are read once, with a
+// repetition-not-expanded warning naming each, and an output of any instance
+// of it reads that one.
+//
+// Each resource takes the settings of the provider configuration it deploys
+// through that a Recipe takes as infra.overrides keys ([builder.carry]); a
+// provider block's setting no resource takes, each setting of a local
+// module's provider block, and each resource selecting an aliased provider
+// configuration are reported provider-configuration-not-carried.
+//
+// A local module call whose directory lies
 // outside the imported directory, or holds no configuration of dirs, and a
 // call writing no literal source, are not read, with a
 // linked-source-not-read warning naming each; a call whose module would take
@@ -262,9 +323,12 @@ type builder struct {
 // it. Local module calls reading one another's directories in a cycle, and a
 // directory declaring one address twice, halt with source-refused, as
 // Terraform refuses them, and no graph is returned.
-func buildGraph(root *config, dirs map[string]*config, installed installedModules, vars variables) (*cloudimport.Graph, []aggrega.Diagnostic) {
+func buildGraph(root *config, dirs map[string]*config, installed installedModules, vars variables, provs providers) (*cloudimport.Graph, []aggrega.Diagnostic) {
 	b := &builder{dirs: dirs, installed: installed, modules: map[string]*moduleDir{}, calls: map[string]*callRead{},
-		checked: map[string]bool{}, seen: map[string]bool{}}
+		checked: map[string]bool{}, seen: map[string]bool{}, params: vars.Params, provs: provs,
+		carried: map[string]bool{}}
+	// A table whose rows Rows refuses maps no node, so no setting is carried.
+	b.rows, _ = Table().Rows()
 	b.reach(b.instance(nil, block{}, b.module(root), "", ""))
 	if len(b.halts) > 0 {
 		return nil, b.diags
@@ -276,6 +340,7 @@ func buildGraph(root *config, dirs map[string]*config, installed installedModule
 		b.read(inst)
 	}
 	b.depend()
+	b.settingsNotCarried()
 	g := b.graph(vars)
 	return g, b.diags
 }
@@ -287,7 +352,7 @@ func (b *builder) module(cfg *config) *moduleDir {
 		return m
 	}
 	m := &moduleDir{cfg: cfg, variable: map[string]block{}, defaults: map[string]cloudimport.Value{},
-		locals: cfg.locals(), outputs: map[string]block{}, callNames: map[string]bool{}}
+		locals: cfg.locals(), outputs: map[string]block{}, callNames: map[string]bool{}, configures: map[string]bool{}}
 	s := &scope{cfg: cfg}
 	for _, blk := range cfg.Blocks {
 		switch {
@@ -310,6 +375,8 @@ func (b *builder) module(cfg *config) *moduleDir {
 			if _, seen := m.outputs[blk.Labels[0]]; !seen {
 				m.outputs[blk.Labels[0]] = blk
 			}
+		case blk.Kind == "provider" && len(blk.Labels) == 1:
+			m.configures[blk.Labels[0]] = true
 		default:
 			if _, declares := declaredAddress(blk); declares {
 				m.cost++
@@ -327,13 +394,15 @@ func (b *builder) module(cfg *config) *moduleDir {
 // at of the instance up, its IDs opened by prefix and its key in the record
 // of the installed modules key, and records it among the instances read.
 func (b *builder) instance(up *instance, at block, m *moduleDir, prefix, key string) *instance {
-	inst := &instance{m: m, up: up, at: at, key: key, calls: map[string]*localCall{},
+	inst := &instance{m: m, up: up, at: at, key: key, calls: map[string]*localCall{}, named: map[string]bool{},
 		outputs: map[string]*outputRead{}}
 	inst.s = &scope{cfg: m.cfg, prefix: prefix, locals: m.locals}
 	if up != nil {
 		inst.s.args = map[string]cloudimport.Prop{}
 	}
-	inst.s.outputs = func(call, name string) (cloudimport.Prop, bool) { return b.output(inst, call, name) }
+	inst.s.outputs = func(call, key string, indexed bool, name string) (cloudimport.Prop, bool) {
+		return b.output(inst, call, key, indexed, name)
+	}
 	b.instances = append(b.instances, inst)
 	return inst
 }
@@ -449,58 +518,26 @@ func (b *builder) notRead(inst *instance, blk block, code cloudimport.Code, mess
 	inst.calls[blk.Labels[0]] = &localCall{why: why}
 }
 
-// repetitionSchema reads how a module call repeats.
-var repetitionSchema = &hcl.BodySchema{Attributes: []hcl.AttributeSchema{{Name: "count"}, {Name: "for_each"}}}
-
-// repetition returns the meta-argument the call blk repeats by, count or
-// for_each, empty where it writes neither, and whether it is literal and
-// deploys no instance: a count of 0, a for_each over an empty map, object,
-// set or list. Its value is evaluated as [evaluate] evaluates one.
-func repetition(blk block) (by string, none bool) {
-	content, _, _ := blk.Body.PartialContent(repetitionSchema)
-	if content == nil {
-		return "", false
-	}
-	for _, by := range []string{"count", "for_each"} {
-		a := content.Attributes[by]
-		if a == nil {
-			continue
-		}
-		v, ok := evaluate(a.Expr)
-		if !ok || v.IsNull() || !v.IsWhollyKnown() {
-			return by, false
-		}
-		switch t := v.Type(); {
-		case by == "count" && t == cty.Number:
-			return by, v.AsBigFloat().Sign() == 0
-		case by == "for_each" && (t.IsObjectType() || t.IsMapType() || t.IsSetType() || t.IsListType() ||
-			t.IsTupleType()):
-			return by, v.LengthInt() == 0
-		}
-		return by, false
-	}
-	return "", false
-}
-
 // flatten reaches the local module call blk of inst's configuration, of the
 // source given: the directory it names, joined to inst's, is read as an
-// instance flattened under the call, unless the call deploys no instance, or
-// the directory lies outside the imported directory, holds no configuration
-// of the import, is the directory of inst or of a call reading inst, or would
-// take the local modules read past [cloudimport.MaxNestedResources]. A call
-// repeated by a count or a for_each that deploys any instance is read once.
+// instance flattened under the call, or as one instance for each key a call
+// stating literal keys deploys ([builder.expand]), unless the call deploys no
+// instance, or the directory lies outside the imported directory, holds no
+// configuration of the import, is the directory of inst or of a call reading
+// inst, or would take the local modules read past
+// [cloudimport.MaxNestedResources]. Any other call repeated by a count or a
+// for_each is read once.
 func (b *builder) flatten(inst *instance, blk block, source string) {
 	name := blk.Labels[0]
 	call, at := "module."+name, writtenAt(blk)
-	by, none := repetition(blk)
-	if by != "" {
-		inst.repeated = append(inst.repeated, name)
-	}
-	if none {
+	r := b.repeatOf(blk, inst.keyScope())
+	if r.none() {
 		b.notRead(inst, blk, cloudimport.CodeResourceNotCarried, fmt.Sprintf("the module call %s at %s repeats over no "+
 			"key, its %s deploying no instance, so its module %s is not read and nothing of it is drafted: where its "+
-			"resources are wanted, write their instances in the Aggregate", call, at, by, source),
-			"which deploys no instance, its "+by+" repeating over no key")
+			"resources are wanted, write their instances in the Aggregate", call, at, r.by, source),
+			"which deploys no instance, its "+r.by+" repeating over no key")
+		b.notes = append(b.notes, "The module call "+draftyaml.Comment(inst.s.prefix+call)+" at "+draftyaml.Comment(at)+
+			" repeats over no key, its "+r.by+" deploying no instance, so nothing of its module is drafted.")
 		return
 	}
 	target := path.Join(inst.m.cfg.Dir, source)
@@ -537,17 +574,91 @@ func (b *builder) flatten(inst *instance, blk block, source string) {
 			"the author", address, at, why, unitPath(target)), "which is not read, "+why)
 		return
 	}
-	b.nested += m.cost
-	if by != "" {
-		b.warn(cloudimport.CodeRepetitionNotExpanded, blk.File, fmt.Sprintf("the module call %s at %s is repeated by "+
-			"its %s, which the import does not expand: its module %s is read once, each of its resources drafted "+
-			"once, and an output of any instance of the call reads that one; write in the Aggregate an instance for "+
-			"each further copy the source deploys", call, at, by, source))
+	switch {
+	case r.by == "":
+	case r.keys != nil && r.condition == nil && b.nested+len(r.keys)*m.cost <= cloudimport.MaxNestedResources:
+		b.expand(inst, blk, m, r)
+		return
+	case r.keys != nil && r.condition == nil:
+		b.readOnce(blk, r.by, source, fmt.Sprintf("over %d keys, whose instances would take the local modules read "+
+			"past the %d resources, variables and local values the import reads of them, so the import does not "+
+			"expand it", len(r.keys), cloudimport.MaxNestedResources))
+	case r.condition != nil:
+		b.readOnce(blk, r.by, source, "of one instance or none under a variable, which the import does not expand, "+
+			"as the draft writes no active on each resource it flattens")
+	default:
+		b.readOnce(blk, r.by, source, "which the import does not expand")
 	}
+	b.nested += m.cost
 	child := b.instance(inst, blk, m, address+".", joinKey(inst.key, name))
 	inst.calls[name] = &localCall{child: child}
 	inst.children = append(inst.children, child)
 	b.reach(child)
+}
+
+// readOnce warns repetition-not-expanded of the local module call blk, of
+// the source given, repeated by its meta-argument by, which why says the
+// import does not expand: its module is read once.
+func (b *builder) readOnce(blk block, by, source, why string) {
+	b.warn(cloudimport.CodeRepetitionNotExpanded, blk.File, fmt.Sprintf("the module call %s at %s is repeated by its %s "+
+		"%s: its module %s is read once, each of its resources drafted once, and an output of any instance of the "+
+		"call reads that one; write in the Aggregate an instance for each further copy the source deploys",
+		"module."+blk.Labels[0], writtenAt(blk), by, why, source))
+}
+
+// expand reaches the local module call blk of inst's configuration, of the
+// module m, once for each key r states: each instance is flattened under the
+// name <call>-<key> ([instance.instanceName]), its arguments lowered reading
+// that key's values, and every instance costs what one of m does toward
+// [cloudimport.MaxNestedResources].
+func (b *builder) expand(inst *instance, blk block, m *moduleDir, r repetition) {
+	name := blk.Labels[0]
+	c := &localCall{by: r.by, keys: r.keys}
+	b.nested += len(r.keys) * m.cost
+	for i := range r.keys {
+		prefix := inst.s.prefix + "module." + inst.instanceName(name, r.keys[i]) + "."
+		child := b.instance(inst, blk, m, prefix, joinKey(inst.key, name))
+		child.repeat = &r.each[i]
+		c.keyed = append(c.keyed, child)
+		inst.children = append(inst.children, child)
+	}
+	inst.calls[name] = c
+	for _, child := range c.keyed {
+		b.reach(child)
+	}
+}
+
+// instanceName returns the name the instance of the key given of the module
+// call call of inst's configuration is flattened under: <call>-<key>, or
+// where a module call of the configuration or an instance named before takes
+// that name, <call>-<key>-<n>, the least n from 2 none takes, as the core
+// names the instances of a repeated resource ([cloudimport.Expand]).
+func (inst *instance) instanceName(call, key string) string {
+	base := call + "-" + key
+	name := base
+	for i := 2; inst.m.callNames[name] || inst.named[name]; i++ {
+		name = base + "-" + strconv.Itoa(i)
+	}
+	inst.named[name] = true
+	return name
+}
+
+// keyScope returns the scope the count or the for_each of a local module
+// call of inst's configuration is lowered in while the instances are
+// reached: inst's own, reading no output of a module call, which is read only
+// once every instance is known; below the root, inst's variables are not yet
+// bound then, and reading one states no literal keys.
+func (inst *instance) keyScope() *scope {
+	s := *inst.s
+	s.outputs = nil
+	return &s
+}
+
+// callScope returns the scope the arguments of the call reading inst are
+// lowered in: its caller's, reading the values of inst's key where the call
+// is expanded.
+func (inst *instance) callScope() *scope {
+	return inst.up.s.with(inst.repeat)
 }
 
 // cycle halts with source-refused on the call blk of inst's configuration,
@@ -613,10 +724,11 @@ func (b *builder) callOf(blk block, m *moduleDir) *callRead {
 
 // bind binds, once, the variables of the module child reads to the arguments
 // of the call reading it, false where that binding is under way: each
-// variable to its argument, lowered in the caller's scope, else to its
-// default; one with neither is bound to nothing, as [builder.callOf]
-// reports. An argument larger than [cloudimport.MaxValueSize] is not
-// carried, and is reported value-not-carried.
+// variable to its argument, lowered in the caller's scope reading child's key
+// where the call is expanded ([instance.callScope]), else to its default; one
+// with neither is bound to nothing, as [builder.callOf] reports. An argument
+// larger than [cloudimport.MaxValueSize] is not carried, and is reported
+// value-not-carried.
 func (b *builder) bind(child *instance) bool {
 	switch child.bound {
 	case settled:
@@ -637,7 +749,7 @@ func (b *builder) bind(child *instance) bool {
 			}
 			continue
 		}
-		p, _ := child.up.s.prop(a.Expr)
+		p, _ := child.callScope().prop(a.Expr)
 		if cloudimport.PropSize(p) > cloudimport.MaxValueSize {
 			b.warn(cloudimport.CodeValueNotCarried, child.at.File, fmt.Sprintf("the argument %s of the module call %s "+
 				"at %s is %s", name, "module."+child.at.Labels[0], writtenAt(child.at), cloudimport.TooLarge()))
@@ -650,36 +762,48 @@ func (b *builder) bind(child *instance) bool {
 }
 
 // output returns the value the output name of the module call call of inst's
-// configuration holds where the call is local: the value it lowers to in the
-// instance the call reads, and where the call is not read, text the draft
-// does not write, owing why. A call repeated by a count or a for_each is read
-// once, so call naming one of its instances, <call>-<key>, reads that one,
-// unless the configuration writes a module call named call itself. False
-// where the call is no local module call, and a reference reads the output
-// of its module node.
-func (b *builder) output(inst *instance, call, name string) (cloudimport.Prop, bool) {
+// configuration holds where the call is local, read with the key given where
+// indexed says an index right after the call reads one: the value it lowers
+// to in the instance the call reads — for an expanded call, the instance of
+// that key —, and where the call is not read, text the draft does not write,
+// owing why. A call read once reads its one instance whatever the key; an
+// expanded call read by no key, or by one it deploys no instance of, is text
+// the draft does not write. False where the call is no local module call, and
+// a reference reads the output of its module node.
+func (b *builder) output(inst *instance, call, key string, indexed bool, name string) (cloudimport.Prop, bool) {
 	c := inst.calls[call]
-	if c == nil && inst.m.callNames[call] {
+	if c == nil {
 		return cloudimport.Prop{}, false
 	}
-	if c == nil {
-		repeated := ""
-		for _, r := range inst.repeated {
-			if strings.HasPrefix(call, r+"-") && len(r) > len(repeated) {
-				repeated = r
-			}
-		}
-		if c = inst.calls[repeated]; c == nil {
-			return cloudimport.Prop{}, false
-		}
-		call = repeated
-	}
+	address := inst.s.prefix + "module." + call
 	text := "module." + call + "." + name
-	if c.child == nil {
-		return owedProp(text, "it reads the output "+name+" of the module call "+inst.s.prefix+"module."+call+", "+
-			c.why), true
+	if indexed {
+		text = "module." + call + "[" + keyWritten(c.by, key) + "]." + name
+	}
+	switch {
+	case c.keyed != nil && !indexed:
+		return owedProp(text, "it reads the output "+name+" of the module call "+address+" by no key, and the call "+
+			"deploys an instance for each key of its "+c.by+", which the draft carries as no one value"), true
+	case c.keyed != nil:
+		i := slices.Index(c.keys, key)
+		if i < 0 {
+			return owedProp(text, "it reads the output "+name+" of the instance "+keyWritten(c.by, key)+" of the "+
+				"module call "+address+", whose "+c.by+" deploys no such instance"), true
+		}
+		return b.outputOf(c.keyed[i], name, text), true
+	case c.child == nil:
+		return owedProp(text, "it reads the output "+name+" of the module call "+address+", "+c.why), true
 	}
 	return b.outputOf(c.child, name, text), true
+}
+
+// keyWritten writes the key of an instance as an index reads it: a count's
+// index as a number, a for_each's key as a quoted string.
+func keyWritten(by, key string) string {
+	if by == "count" {
+		return key
+	}
+	return strconv.Quote(key)
 }
 
 // outputOf returns, read once, the value the output name of child lowers to,
@@ -765,28 +889,151 @@ func (b *builder) read(inst *instance) {
 }
 
 // resource returns the node of the resource or data source blk of inst's
-// configuration.
+// configuration, repeated as its count or for_each repeats it
+// ([builder.repeated]): each instance's body lowered reading its key, and a
+// resource's the settings of its provider configuration a Recipe takes
+// ([builder.carry]). A resource selecting an aliased provider configuration
+// is reported provider-configuration-not-carried, once.
 func (b *builder) resource(inst *instance, blk block) *cloudimport.Node {
 	typ, name := blk.Labels[0], blk.Labels[1]
-	n := &cloudimport.Node{ID: inst.s.prefix + typ + "." + name, Type: typ, Form: cloudimport.FormRaw,
+	base := cloudimport.Node{ID: inst.s.prefix + typ + "." + name, Type: typ, Form: cloudimport.FormRaw,
 		Source: writtenAt(blk)}
 	if blk.Kind == "data" {
-		n.ID, n.Existing = inst.s.prefix+"data."+typ+"."+name, true
+		base.ID, base.Existing = inst.s.prefix+"data."+typ+"."+name, true
 	}
-	body, diags := inst.s.body(blk.Body)
-	b.report(diags...)
-	n.Body = body
-	return n
+	ref := providerRef(blk)
+	if _, alias := selected(typ, ref); !base.Existing && alias != "" {
+		b.report(aliasNotCarried(blk, typ+"."+name, ref))
+	}
+	return b.repeated(blk, base, b.repeatOf(blk, inst.s), func(each *repeatKey) *cloudimport.Node {
+		n := base
+		body, diags := inst.s.with(each).body(blk.Body)
+		b.report(diags...)
+		n.Body = body
+		if !n.Existing {
+			b.carry(inst, &n, ref)
+		}
+		return &n
+	})
 }
 
 // moduleNode returns the node of the module call blk of inst's
-// configuration, whose module is no local one, of the source given.
+// configuration, whose module is no local one, of the source given, repeated
+// as its count or for_each repeats it ([builder.repeated]).
 func (b *builder) moduleNode(inst *instance, blk block, source string) *cloudimport.Node {
-	body, diags := inst.s.bodyLeaving(blk.Body, moduleCallArguments)
-	b.report(diags...)
-	return &cloudimport.Node{ID: inst.s.prefix + "module." + blk.Labels[0], Type: tfaddr.Parse(source).Key(),
-		Form: cloudimport.FormModule, Module: &cloudimport.ModuleRef{Path: source, Version: b.version(inst, blk, source)},
-		Body: body, Source: writtenAt(blk)}
+	ref := cloudimport.ModuleRef{Path: source, Version: b.version(inst, blk, source)}
+	base := cloudimport.Node{ID: inst.s.prefix + "module." + blk.Labels[0], Type: tfaddr.Parse(source).Key(),
+		Form: cloudimport.FormModule, Module: &ref, Source: writtenAt(blk)}
+	return b.repeated(blk, base, b.repeatOf(blk, inst.s), func(each *repeatKey) *cloudimport.Node {
+		n := base
+		own := ref
+		body, diags := inst.s.with(each).bodyLeaving(blk.Body, moduleCallArguments)
+		b.report(diags...)
+		n.Module, n.Body = &own, body
+		return &n
+	})
+}
+
+// carry writes into the body of n, a resource of inst's configuration
+// selecting the provider configuration ref ([providerRef]), each setting of
+// that configuration a Recipe takes as an infra.overrides key
+// ([providers.overrides]): at the path each row of n's type places that key
+// from, where n writes no value there of its own, as each resource of the
+// provider deploys by its configuration's setting where it writes none. n's
+// AsWritten keeps the body as the source writes it, which a node no row maps
+// is drafted from. A resource of a local module configuring that provider
+// itself takes none, its module's provider block reported as not carried.
+func (b *builder) carry(inst *instance, n *cloudimport.Node, ref string) {
+	overrides := b.provs.overrides(n.Type, ref)
+	if local, _ := selected(n.Type, ref); len(overrides) == 0 || inst.up != nil && inst.m.configures[local] {
+		return
+	}
+	written, placed := n.Body, false
+	for _, o := range overrides {
+		for _, r := range b.rows {
+			if !strings.EqualFold(r.Key, n.Type) {
+				continue
+			}
+			for _, p := range r.Overrides {
+				if p.Key != o.Key || len(p.From) == 0 || writesAt(n.Body, p.From) {
+					continue
+				}
+				n.Body, placed = placeAt(n.Body, p.From, o.Value), true
+				b.carried[o.setting] = true
+			}
+		}
+	}
+	if placed {
+		n.AsWritten = written
+		if n.AsWritten == nil {
+			n.AsWritten = []cloudimport.Prop{}
+		}
+	}
+}
+
+// writesAt reports whether body writes a value at path, or a value at a
+// prefix of it no object member of which the path names: one that is no
+// object, which a value at path cannot be placed in.
+func writesAt(body []cloudimport.Prop, path []string) bool {
+	for _, m := range body {
+		if m.Name != path[0] {
+			continue
+		}
+		if len(path) == 1 || m.Value != nil || len(m.Items) > 0 || m.Encoded {
+			return true
+		}
+		return writesAt(m.Props, path[1:])
+	}
+	return false
+}
+
+// placeAt returns body with value written at path, which [writesAt] says
+// body writes nothing at: the members it opens written as objects. body is
+// left as it is.
+func placeAt(body []cloudimport.Prop, path []string, value cloudimport.Prop) []cloudimport.Prop {
+	out := slices.Clone(body)
+	for i, m := range out {
+		if m.Name == path[0] {
+			out[i].Props = placeAt(m.Props, path[1:], value)
+			return out
+		}
+	}
+	if len(path) == 1 {
+		value.Name = path[0]
+		return append(out, value)
+	}
+	return append(out, cloudimport.Prop{Name: path[0], Props: placeAt(nil, path[1:], value)})
+}
+
+// settingsNotCarried reports provider-configuration-not-carried of each
+// setting of the root module's provider blocks no resource takes
+// ([builder.carry]), and of each setting of the provider blocks of the local
+// modules read, which no resource takes, each in the order written.
+func (b *builder) settingsNotCarried() {
+	for i, c := range b.provs.configs {
+		for _, m := range c.settings {
+			if !b.carried[settingKey(i, m.Name)] {
+				b.report(settingNotCarried(c.blk, c.alias, m.Name))
+			}
+		}
+	}
+	read := map[string]bool{b.instances[0].m.cfg.Dir: true}
+	for _, inst := range b.instances[1:] {
+		cfg := inst.m.cfg
+		if read[cfg.Dir] {
+			continue
+		}
+		read[cfg.Dir] = true
+		for _, blk := range cfg.Blocks {
+			if blk.Kind != "provider" || len(blk.Labels) != 1 {
+				continue
+			}
+			alias, settings := settingsOf(blk)
+			for _, m := range settings {
+				b.report(settingNotCarried(blk, alias, m.Name))
+			}
+		}
+	}
 }
 
 // versionSchema reads a module call's version.
@@ -877,7 +1124,8 @@ func (b *builder) depend() {
 // configuration, names, each once, in the order written: a resource's, a data
 // source's and a published module call's, an index after it selecting the
 // instance its key names, and for a flattened local module call each node it
-// contributes. A call not read names none.
+// contributes, of every instance of an expanded call, or of the one an index
+// after it names. A call not read names none.
 func (b *builder) dependencies(inst *instance, blk block) []string {
 	content, _, _ := blk.Body.PartialContent(dependsOnSchema)
 	if content == nil || content.Attributes["depends_on"] == nil {
@@ -910,10 +1158,21 @@ func (inst *instance) dependency(tr hcl.Traversal) []string {
 	switch root {
 	case "module":
 		if c := inst.calls[name]; c != nil {
-			if c.child == nil {
-				return nil
+			children := c.instances()
+			if c.keyed != nil && len(rest) > 0 {
+				if idx, isIndex := rest[0].(hcl.TraverseIndex); isIndex {
+					key, _ := keyText(idx.Key)
+					children = nil
+					if i := slices.Index(c.keys, key); i >= 0 {
+						children = c.keyed[i : i+1]
+					}
+				}
 			}
-			return c.child.contribution()
+			var out []string
+			for _, child := range children {
+				out = append(out, child.contribution()...)
+			}
+			return out
 		}
 		id = inst.s.prefix + "module." + name
 	case "data":
@@ -1008,6 +1267,9 @@ func (b *builder) graph(vars variables) *cloudimport.Graph {
 	g.Read = append(g.Read, vars.Read...)
 	if b.installed.File != "" {
 		g.Read = append(g.Read, b.installed.File)
+	}
+	if b.provs.lock != "" {
+		g.Read = append(g.Read, b.provs.lock)
 	}
 	g.NotRead = append(g.NotRead, vars.NotRead...)
 	g.Notes = slices.Concat(vars.Notes, blocks, b.notes)

@@ -73,7 +73,7 @@ func listSource(src aggrega.ImportSource, parse schemadraft.ParseFunc) ([]schema
 		if !schemadraft.IsJSONObject(p.Value) {
 			return nil, unreadable(src.Name, "the provider "+p.Key+" is not an object")
 		}
-		address := parseAddress(p.Key)
+		address := ParseAddress(p.Key)
 		for _, member := range importer.ObjectEntries(p.Value) {
 			if member.Key != keyResourceSchemas {
 				continue
@@ -90,10 +90,12 @@ func listSource(src aggrega.ImportSource, parse schemadraft.ParseFunc) ([]schema
 	return refs, nil
 }
 
-// parseAddress reads the registry address of a provider as an export keys it:
-// host/namespace/type. An address of fewer segments leaves the leading ones
-// empty; one of more takes the extra leading segments as the host.
-func parseAddress(key string) schemadraft.ProviderAddress {
+// ParseAddress reads the registry address of a provider written as
+// host/namespace/type, as an export keys it, a dependency lock file names it
+// and a required_providers source may write it. An address of fewer segments
+// leaves the leading ones empty; one of more takes the extra leading segments
+// as the host.
+func ParseAddress(key string) schemadraft.ProviderAddress {
 	segments := strings.Split(key, "/")
 	var a schemadraft.ProviderAddress
 	a.Type = segments[len(segments)-1]
