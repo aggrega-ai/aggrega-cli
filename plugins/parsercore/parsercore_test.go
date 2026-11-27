@@ -5,6 +5,7 @@ package parsercore_test
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
@@ -174,19 +175,40 @@ func TestParsers_IntegerPrecision(t *testing.T) {
 }
 
 // TestHCLParser_NumbersPastTheExponentBoundKeepTheirSourceText writes a number
-// within the range a float64 holds with every digit, and leaves an attribute
-// holding one whose binary exponent passes it either way as its source text,
-// without writing its digits, a template interpolating one among them: 1e600000000
-// is a few bytes of source and hundreds of millions of digits.
+// literal within hclconst.MaxNumberExponent with every digit, and leaves an
+// attribute holding one past it either way as its source text, without writing
+// its digits, a template interpolating one among them: 1e600000000 is a few
+// bytes of source and hundreds of millions of digits.
 func TestHCLParser_NumbersPastTheExponentBoundKeepTheirSourceText(t *testing.T) {
-	src := "huge = 1e600000000\ntiny = 1e-600000000\nlisted = [1, 1e600000000]\nscaled = 1e3\nsum = 1 + 2\n" +
-		"text = \"n-${1e600000000}\"\n"
+	src := "huge = 1e600000000\ntiny = 1e-600000000\nlisted = [1, 1e600000000]\nscaled = 1e3\n" +
+		"negated = -2.50\ntext = \"n-${1e600000000}\"\n"
 	out := parsercore.ParseHCL([]byte(src))
 	if len(out.Diagnostics) != 0 {
 		t.Fatalf("unexpected diagnostics: %+v", out.Diagnostics)
 	}
-	want := `{"huge":"1e600000000","listed":"[1, 1e600000000]","scaled":1000,"sum":3,` +
+	want := `{"huge":"1e600000000","listed":"[1, 1e600000000]","negated":-2.5,"scaled":1000,` +
 		`"text":"\"n-${1e600000000}\"","tiny":"1e-600000000"}`
+	if got := string(out.Tree); got != want {
+		t.Fatalf("tree mismatch\n got: %s\nwant: %s", got, want)
+	}
+}
+
+// TestHCLParser_ExpressionsNotOperationFreeKeepTheirSourceText evaluates only
+// an operation-free expression, and leaves every other one — an operation, a
+// conversion of text to a number inside one, a template interpolating one, a
+// product of a thousand terms, a conditional — as its source text, evaluating
+// none of it: 1*"1e600000000" makes a number of hundreds of millions of digits
+// as HCL evaluates it, which a template would write in full.
+func TestHCLParser_ExpressionsNotOperationFreeKeepTheirSourceText(t *testing.T) {
+	product := "1" + strings.Repeat("*1e-300", 999)
+	src := "converted = 1*\"1e600000000\"\ninterpolated = \"n-${1*\"1e600000000\"}\"\nsum = 1 + 2\n" +
+		"product = " + product + "\nchosen = true ? 1 : 2\nliteral = [1, \"a\", { b = true }]\n"
+	out := parsercore.ParseHCL([]byte(src))
+	if len(out.Diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", out.Diagnostics)
+	}
+	want := `{"chosen":"true ? 1 : 2","converted":"1*\"1e600000000\"","interpolated":"\"n-${1*\"1e600000000\"}\"",` +
+		`"literal":[1,"a",{"b":true}],"product":"` + product + `","sum":"1 + 2"}`
 	if got := string(out.Tree); got != want {
 		t.Fatalf("tree mismatch\n got: %s\nwant: %s", got, want)
 	}

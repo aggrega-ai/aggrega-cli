@@ -10,8 +10,10 @@ import (
 
 	abi "github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderctx"
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/hclconst"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/terraformcore/tfconfig"
 	"github.com/hashicorp/hcl/v2"
+	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/zclconf/go-cty/cty"
 )
 
@@ -206,10 +208,13 @@ func moduleCallsIn(f ConfigFile) []moduleCall {
 // The JSON syntax evaluates a string with no evaluation context as its literal
 // text, so a JSON template would otherwise read as a literal source holding the
 // interpolation's own characters; such a string is judged by its leading literal
-// text instead, as a native template is.
+// text instead, as a native template is. A native source hclconst.Evaluable
+// does not hold of — an operation, a call, a conditional, or a number literal
+// past the bound inside a template — is not evaluated, as evaluating it can make
+// a number HCL writes with every digit, and is judged by its leading literal
+// text too.
 func classifySource(mc *moduleCall, expr hcl.Expression, jsonSyntax bool) {
-	if v, diags := expr.Value(nil); !diags.HasErrors() && v.IsWhollyKnown() && !v.IsNull() && v.Type() == cty.String {
-		s := v.AsString()
+	if s, ok := literalSource(expr); ok {
 		if !jsonSyntax || !(strings.Contains(s, "${") || strings.Contains(s, "%{")) {
 			if isLocalSource(s) {
 				mc.local = s
@@ -226,6 +231,20 @@ func classifySource(mc *moduleCall, expr hcl.Expression, jsonSyntax bool) {
 	if !isLocalSource(lead) {
 		mc.remote = true
 	}
+}
+
+// literalSource returns the text a source evaluates to with no evaluation
+// context; false where it evaluates to no text, and for a native source
+// hclconst.Evaluable does not hold of, which is not evaluated.
+func literalSource(expr hcl.Expression) (string, bool) {
+	if native, ok := expr.(hclsyntax.Expression); ok && !hclconst.Evaluable(native) {
+		return "", false
+	}
+	v, diags := expr.Value(nil)
+	if diags.HasErrors() || !v.IsWhollyKnown() || v.IsNull() || v.Type() != cty.String {
+		return "", false
+	}
+	return v.AsString(), true
 }
 
 // isLocalSource reports whether a source names a local path, which the engine

@@ -73,7 +73,8 @@ Each directory holds one form an expression or a variable is written in, read as
   group writing `for_each`.
 - `lower/params/native/`, `lower/params/json/` — variables of every type, with literal defaults, a description, a
   sensitive variable, one declaring `nullable = false` and a validation block, a default written as a call, a
-  default of null, and a default and a description written with `$${`; the JSON file writes its types as text, a
+  default of null, a default and a description written with `$${`, and a `sensitive` and a default written as an
+  operation converting text to a number far past a float's range; the JSON file writes its types as text, a
   number default with a trailing zero, and text that would read as a template.
 - `lower/varfiles/order/` — `terraform.tfvars`, `terraform.tfvars.json`, `a.auto.tfvars.json`, `b.auto.tfvars` and
   `prod.tfvars`, each setting a value a later file sets again.
@@ -86,3 +87,7 @@ Each directory holds one form an expression or a variable is written in, read as
 - `lower/varfiles/expression/` — a `terraform.tfvars` giving a variable a reference to another, which is no literal.
 - `lower/varfiles/quoted/` — the same reference written as quoted text.
 - `lower/varfiles/number/` — a `terraform.tfvars` interpolating a number far past a float's range into text.
+- `lower/varfiles/computed/` — a `terraform.tfvars` giving variables a conversion of text to a number inside a
+  product, a sum, a number far past a float's range, a list holding one, and a plain number.
+- `lower/varfiles/computedjson/` — a `terraform.tfvars.json` giving variables a number far past a float's range, a
+  list holding one, and a plain number.

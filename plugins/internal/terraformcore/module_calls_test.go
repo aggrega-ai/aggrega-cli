@@ -151,6 +151,17 @@ func TestFetchedModuleCalls(t *testing.T) {
 			},
 		},
 		{
+			name: "a source that is not operation-free is judged by its leading literal text, not evaluated",
+			files: tree(t,
+				"main.tf", "module \"huge\" {\n  source = \"git::https://example.com/${1*\"1e600000000\"}.git\"\n}\n"+
+					"module \"localhuge\" {\n  source = \"./${1*\"1e600000000\"}\"\n}\n"+
+					"module \"product\" {\n  source = 1*1e-300*1e-300\n}\n",
+			),
+			want: []terraformcore.FetchedModuleCall{
+				{File: "main.tf", Line: 2, Name: "huge", Source: `"git::https://example.com/${1*"1e600000000"}.git"`},
+			},
+		},
+		{
 			name: "a JSON template is judged by its leading literal text, not read as a literal",
 			files: tree(t,
 				"main.tf.json", "{\n  \"module\": {\n    \"tmpl\": {\n      \"source\": \"git::https://example.com/${var.repo}.git\"\n    },\n    \"localtmpl\": {\n      \"source\": \"./${var.dir}\"\n    },\n    \"interp\": {\n      \"source\": \"${var.whole}\"\n    }\n  }\n}\n",

@@ -106,6 +106,9 @@ func TestReadParamsDeclarations(t *testing.T) {
 		{Name: "computed", Type: "string", Default: computed},
 		{Name: "optional", Type: "string", Default: lit("null")},
 		{Name: "escaped", Type: "string", Description: "a ${literal}", Default: cloudimport.Text("${x}")},
+		{Name: "guarded", Type: "string"},
+		{Name: "product", Type: "number", Default: cloudimport.Opaque{Text: `1*"1e600000000"`, Target: formatName,
+			Owed: deployTimeOwed("an operation", "only the literals it is written with")}},
 	}
 	if !reflect.DeepEqual(params, want) {
 		t.Errorf("parameters\n%#v\nwant\n%#v", params, want)
@@ -250,17 +253,64 @@ func TestReadParamsVariableFileValueThatIsNoLiteral(t *testing.T) {
 	}
 }
 
-// TestReadParamsVariableFileNumberPastTheBound halts with the importer kit's
-// parse-failed, naming the file and the variable, where a .tfvars file
-// interpolates a number past cloudimport.MaxNumberExponent into text, whose
-// digits would not be bounded; neither the host's parser nor the reader
-// writes them.
+// notEvaluated is the value-not-carried message naming a value the variable
+// file file gives the variable name that the import does not read.
+func notEvaluated(file, name string) string {
+	return "the variable file " + file + " gives the variable " + name + " a value the import does not evaluate " +
+		"ahead of time — an operation, a conditional, a for expression, a splat, an index over a computed value, " +
+		"or a number whose binary exponent passes 1024 either way —, so it is not supplied: write its value as a " +
+		"literal"
+}
+
+// notSupplied fails t unless diags are value-not-carried warnings naming, in
+// order, each variable of names the variable file file gives a value the
+// import does not read.
+func notSupplied(t *testing.T, diags []aggrega.Diagnostic, file string, names ...string) {
+	t.Helper()
+	want := cloudimport.Report(cloudimport.CodeValueNotCarried, "")
+	if len(diags) != len(names) {
+		t.Fatalf("diagnostics = %+v, want one value-not-carried for each of %q", diags, names)
+	}
+	for i, name := range names {
+		d := diags[i]
+		if d.Code != want.Code || d.Severity != want.Severity || d.SourceRef != file ||
+			d.Message != notEvaluated(file, name) {
+			t.Errorf("diagnostic %d = %+v, want %q", i, d, notEvaluated(file, name))
+		}
+	}
+}
+
+// TestReadParamsVariableFileNumberPastTheBound does not supply a value a
+// .tfvars file writes as a template interpolating a number past
+// hclconst.MaxNumberExponent, whose digits would not be bounded, and names
+// it; neither the host's parser nor the reader writes the digits.
 func TestReadParamsVariableFileNumberPastTheBound(t *testing.T) {
-	_, diags := paramsOf(t, "varfiles/number")
-	if len(diags) != 1 || diags[0].Code != kitParseFailed.Code || diags[0].SourceRef != "terraform.tfvars" ||
-		!strings.Contains(diags[0].Message, "the variable size is given a value holding a number whose binary "+
-			"exponent passes") {
-		t.Fatalf("diagnostics = %+v, want parse-failed naming terraform.tfvars and size", diags)
+	vars, diags := paramsOf(t, "varfiles/number")
+	notSupplied(t, diags, "terraform.tfvars", "size")
+	if got := supplied(vars.Params); !reflect.DeepEqual(got, map[string]cloudimport.Value{"size": nil}) {
+		t.Errorf("supplied %#v, want none", got)
+	}
+}
+
+// TestReadParamsVariableFileValuesNotEvaluated reads a variable file's
+// values by one rule in either syntax: a value holding a number past
+// hclconst.MaxNumberExponent, at the top or inside a list, is not supplied,
+// and in a .tfvars file nor is a value Terraform computes — a conversion of
+// text to a number inside an operation, a sum —, each named; the others are
+// supplied. Nothing is evaluated past the bound, through the host's parser
+// or the reader.
+func TestReadParamsVariableFileValuesNotEvaluated(t *testing.T) {
+	vars, diags := paramsOf(t, "varfiles/computed")
+	notSupplied(t, diags, "terraform.tfvars", "big", "converted", "listed", "sum")
+	want := map[string]cloudimport.Value{"converted": nil, "sum": nil, "big": nil, "listed": nil, "fine": lit("2")}
+	if got := supplied(vars.Params); !reflect.DeepEqual(got, want) {
+		t.Errorf(".tfvars: supplied %#v, want %#v", got, want)
+	}
+	vars, diags = paramsOf(t, "varfiles/computedjson")
+	notSupplied(t, diags, "terraform.tfvars.json", "big", "listed")
+	want = map[string]cloudimport.Value{"big": nil, "listed": nil, "fine": lit("2")}
+	if got := supplied(vars.Params); !reflect.DeepEqual(got, want) {
+		t.Errorf(".tfvars.json: supplied %#v, want %#v", got, want)
 	}
 }
 

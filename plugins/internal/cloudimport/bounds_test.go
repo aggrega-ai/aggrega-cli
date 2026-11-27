@@ -5,8 +5,6 @@ package cloudimport
 
 import (
 	"encoding/json"
-	"math/big"
-	"strings"
 	"testing"
 )
 
@@ -55,34 +53,5 @@ func TestBudgetSpendsToMaxExpansion(t *testing.T) {
 	}
 	if b.Spend(1) {
 		t.Errorf("a budget spends past MaxExpansion")
-	}
-}
-
-// TestNumberTextBoundsTheExponent writes a number within MaxNumberExponent
-// with every digit, and refuses one past it either way, and an infinity,
-// without writing its digits.
-func TestNumberTextBoundsTheExponent(t *testing.T) {
-	t.Parallel()
-	parse := func(s string) *big.Float {
-		f, _, err := big.ParseFloat(s, 10, 512, big.ToNearestEven)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return f
-	}
-	for _, c := range []struct{ in, want string }{
-		{"1e3", "1000"}, {"1.10", "1.1"}, {"-2.5", "-2.5"}, {"0", "0"}, {"1e300", "1" + strings.Repeat("0", 300)},
-	} {
-		if got, ok := NumberText(parse(c.in)); !ok || got != c.want {
-			t.Errorf("NumberText(%s) = %q, %v; want %q", c.in, got, ok, c.want)
-		}
-	}
-	for _, in := range []string{"1e600000000", "1e-600000000", "-1e400"} {
-		if got, ok := NumberText(parse(in)); ok {
-			t.Errorf("NumberText(%s) writes %d bytes, want it refused", in, len(got))
-		}
-	}
-	if _, ok := NumberText(new(big.Float).SetInf(false)); ok {
-		t.Errorf("NumberText writes an infinity")
 	}
 }

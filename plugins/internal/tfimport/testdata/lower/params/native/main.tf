@@ -78,3 +78,13 @@ variable "escaped" {
   description = "a $${literal}"
   default     = "$${x}"
 }
+
+variable "guarded" {
+  type      = string
+  sensitive = 1*"1e600000000" == 1
+}
+
+variable "product" {
+  type    = number
+  default = 1*"1e600000000"
+}

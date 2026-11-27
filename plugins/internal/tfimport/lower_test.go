@@ -106,7 +106,6 @@ func TestLowerLiteral(t *testing.T) {
 		{"integer", lit("12345678901234567890123")},
 		{"decimal", lit("3.141592653589793238462643")},
 		{"negative", lit("-1")},
-		{"sum", lit("3")},
 		{"flag", lit("true")},
 		{"nothing", lit("null")},
 		{"list", lit(`[1,"a"]`)},
@@ -115,6 +114,11 @@ func TestLowerLiteral(t *testing.T) {
 		if got := lowered(t, s, cfg, row.output); !reflect.DeepEqual(got, row.want) {
 			t.Errorf("%s lowers to %#v, want %#v", row.output, got, row.want)
 		}
+	}
+	sum := left(t, "1 + 2", lowered(t, s, cfg, "sum"))
+	if want := deployTimeOwed("an operation", "only the literals it is written with"); sum.Text != "1 + 2" ||
+		sum.Owed != want {
+		t.Errorf("1 + 2 is left as %#v, want an operation not evaluated ahead of time", sum)
 	}
 	p, diags := s.prop(output(t, cfg, "object"))
 	noDiagnostics(t, diags)
@@ -210,7 +214,7 @@ func TestLowerLocalLargerThanOneValueIsLeft(t *testing.T) {
 	}
 	for _, row := range []struct{ output, text, owed string }{
 		{"whole", `"${local.half}${local.half}"`, "it composes text " + cloudimport.TooLarge()},
-		{"listed", "local.listed", "it reads the local value listed, " + cloudimport.TooLarge()},
+		{"listed", "[local.half, local.half]", "it is " + cloudimport.TooLarge()},
 		{"many", "[local.half, local.half]", "it is " + cloudimport.TooLarge()},
 	} {
 		o := left(t, row.output, lowered(t, s, cfg, row.output))
@@ -223,10 +227,12 @@ func TestLowerLocalLargerThanOneValueIsLeft(t *testing.T) {
 
 // TestLowerNumbersPastTheExponentBound reads a literal number as its token,
 // as written, however large or small, in either syntax; it leaves a number
-// past cloudimport.MaxNumberExponent that is computed or written into text,
-// whose decimal digits would not be bounded, and writes one within it into
-// text in decimal.
+// literal past hclconst.MaxNumberExponent written into text, whose decimal
+// digits would not be bounded, and an operation on one, which is not
+// evaluated ahead of time; and it writes a number within the bound into text
+// in decimal.
 func TestLowerNumbersPastTheExponentBound(t *testing.T) {
+	operation := deployTimeOwed("an operation", "only the literals it is written with")
 	for _, syntax := range []string{"native", "json"} {
 		cfg := readFixture(t, "lower/numbers/"+syntax)
 		s := rootScope(cfg)
@@ -243,17 +249,56 @@ func TestLowerNumbersPastTheExponentBound(t *testing.T) {
 				t.Errorf("%s: %s lowers to %#v, want %#v", syntax, row.output, got, row.want)
 			}
 		}
-		for _, row := range []struct{ output, text string }{
-			{"huge_computed", "1e600000000 + 0"},
-			{"tiny_computed", "1e-600000000 * 1"},
-			{"huge_text", "n-${1e600000000}"},
-			{"tiny_text", "n-${1e-600000000}"},
-			{"compared_text", `"n-${1e600000000}" == "n"`},
+		quoted := func(text string) string {
+			if syntax == "native" {
+				return `"` + text + `"`
+			}
+			return text
+		}
+		for _, row := range []struct{ output, text, owed string }{
+			{"huge_computed", "1e600000000 + 0", operation},
+			{"tiny_computed", "1e-600000000 * 1", operation},
+			{"huge_text", quoted("n-${1e600000000}"), numberPastBound},
+			{"tiny_text", quoted("n-${1e-600000000}"), numberPastBound},
+			{"compared_text", `"n-${1e600000000}" == "n"`, operation},
 		} {
 			o := left(t, row.output, lowered(t, s, cfg, row.output))
-			if !strings.Contains(o.Text, row.text) || o.Owed != numberPastBound {
-				t.Errorf("%s: %s is left as %#v, want its text owing %q", syntax, row.output, o, numberPastBound)
+			if o.Text != row.text || o.Owed != row.owed {
+				t.Errorf("%s: %s is left as the text %q owing %q, want %q owing %q", syntax, row.output, o.Text,
+					o.Owed, row.text, row.owed)
 			}
+		}
+	}
+}
+
+// TestLowerOperationsAreNotEvaluated leaves every operation as text the draft
+// does not write, evaluating none of it ahead of time — a conversion of text
+// to a number past hclconst.MaxNumberExponent, a template interpolating it, a
+// product of two literals within the bound whose value is past it, and a
+// product of a thousand terms —, so none of them makes a number HCL writes
+// with every digit.
+func TestLowerOperationsAreNotEvaluated(t *testing.T) {
+	product := "1" + strings.Repeat("*1e-300", 999)
+	src := "output \"converted\" {\n  value = 1*\"1e600000000\"\n}\n\n" +
+		"output \"interpolated\" {\n  value = \"n-${1*\"1e600000000\"}\"\n}\n\n" +
+		"output \"squared\" {\n  value = 1e300*1e300\n}\n\n" +
+		"output \"product\" {\n  value = " + product + "\n}\n"
+	cfg, diags := readDir(".", []file{{Name: "main.tf", Bytes: []byte(src)}})
+	if cfg == nil || len(diags) != 0 {
+		t.Fatalf("readDir = %v, %+v", cfg != nil, diags)
+	}
+	s := rootScope(cfg)
+	operation := deployTimeOwed("an operation", "only the literals it is written with")
+	for _, row := range []struct{ output, text string }{
+		{"converted", `1*"1e600000000"`},
+		{"interpolated", `"n-${1*"1e600000000"}"`},
+		{"squared", "1e300*1e300"},
+		{"product", product},
+	} {
+		o := left(t, row.output, lowered(t, s, cfg, row.output))
+		if o.Text != row.text || o.Owed != operation {
+			t.Errorf("%s is left as the text %.60q owing %q, want %.60q owing %q", row.output, o.Text, o.Owed,
+				row.text, operation)
 		}
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/hclconst"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/schemadraft"
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/aggrega"
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/importer"
@@ -113,10 +114,11 @@ func (s *scope) lower(expr hcl.Expression) (cloudimport.Value, []aggrega.Diagnos
 // applies the configuration, each reference read from the traversal HCL
 // reads:
 //
-//   - an expression reading no variable and calling no function, written
-//     with no conditional, for expression, splat or template directive, is
-//     the literal its value is (HCL's Value with no context), a number
-//     exactly as written;
+//   - an expression reading no variable that [hclconst.Evaluable] holds of —
+//     operation-free: no operation, function call, conditional, for
+//     expression, splat, template directive or step over a computed value —
+//     is the literal its value is (HCL's Value with no context), a number
+//     exactly as written; any other is not evaluated ahead of time;
 //   - an object or a list is its members or items, each lowered, in the order
 //     written; one holding none is its empty literal, {} or [];
 //   - a template is the text it composes of its literal text and its
@@ -134,18 +136,18 @@ func (s *scope) lower(expr hcl.Expression) (cloudimport.Value, []aggrega.Diagnos
 //     instance its key names, "<id>-<key>";
 //   - jsonencode(<value>) is that value lowered, marked Encoded;
 //   - every other function call, a conditional, a for expression, a splat, a
-//     template directive, an operation reading a variable, terraform.workspace
-//     and path are text Terraform evaluates when it applies the configuration,
+//     template directive, an operation, an index over a computed value,
+//     terraform.workspace and path are text Terraform evaluates when it
+//     applies the configuration,
 //     which a Recipe would write as literal text: an [cloudimport.Opaque] for
 //     the terraform target, its Owed saying why and naming what it reads, so
 //     the core leaves it for the answers file and warns value-not-carried;
 //   - a local value reading itself, a value whose lowering spends past the
 //     read's [cloudimport.Budget], a local value, composed text or a value
 //     reading values composed elsewhere larger than
-//     [cloudimport.MaxValueSize], and a number past
-//     [cloudimport.MaxNumberExponent] that is computed or written into text,
-//     are left so too, the reason in their Owed; a number literal past it is
-//     its token as written.
+//     [cloudimport.MaxValueSize], and a number literal past
+//     [hclconst.MaxNumberExponent] written into text, are left so too, the
+//     reason in their Owed; a number literal past it is its token as written.
 //
 // Lowering reports no diagnostic of its own: the core warns of each value
 // left where it would write it.
@@ -377,7 +379,14 @@ func (l *lowering) json(expr hcl.Expression, src []byte) cloudimport.Prop {
 // structure lowers m, read off an expression written in src: a leaf as prop
 // lowers its expression, an object into its members and a list into its
 // items, each lowered, an object or a list holding none its empty literal.
+// One whose members or items, read from values composed elsewhere, pass
+// [cloudimport.MaxValueSize] is left as soon as they do.
 func (l *lowering) structure(m member, src []byte) cloudimport.Prop {
+	size := 0
+	tooLarge := func(p cloudimport.Prop) bool {
+		size += 1 + cloudimport.PropSize(p)
+		return l.composed && size > cloudimport.MaxValueSize
+	}
 	switch m.Shape {
 	case objectShape:
 		var p cloudimport.Prop
@@ -386,6 +395,12 @@ func (l *lowering) structure(m member, src []byte) cloudimport.Prop {
 				return cloudimport.Prop{}
 			}
 			cp := l.structure(c, src)
+			if l.over {
+				return cloudimport.Prop{}
+			}
+			if tooLarge(cp) {
+				return l.leftAt(m.Range, src, "it is "+cloudimport.TooLarge())
+			}
 			cp.Name = c.Name
 			p.Props = append(p.Props, cp)
 		}
@@ -399,7 +414,14 @@ func (l *lowering) structure(m member, src []byte) cloudimport.Prop {
 			if !l.spend() {
 				return cloudimport.Prop{}
 			}
-			p.Items = append(p.Items, l.structure(item, src))
+			ip := l.structure(item, src)
+			if l.over {
+				return cloudimport.Prop{}
+			}
+			if tooLarge(ip) {
+				return l.leftAt(m.Range, src, "it is "+cloudimport.TooLarge())
+			}
+			p.Items = append(p.Items, ip)
 		}
 		if len(p.Items) == 0 {
 			return emptyList()
@@ -424,8 +446,9 @@ func emptyList() cloudimport.Prop {
 // boolean as the text Terraform writes it as. A template holding a %{ }
 // directive is left, and so is one interpolating a value the draft writes as
 // no text — text Terraform evaluates, an object, a list, null, JSON text, a
-// number past [cloudimport.MaxNumberExponent] — and one composing more than
-// [cloudimport.MaxValueSize], before its text is composed.
+// number past [hclconst.MaxNumberExponent] — and one composing, of several
+// parts or of values composed elsewhere, more than [cloudimport.MaxValueSize],
+// before its text is composed.
 func (l *lowering) template(e *hclsyntax.TemplateExpr, src []byte) cloudimport.Prop {
 	parts := make([]cloudimport.Value, 0, len(e.Parts))
 	size := 0
@@ -452,7 +475,7 @@ func (l *lowering) template(e *hclsyntax.TemplateExpr, src []byte) cloudimport.P
 			return l.unwritable(e, src, "it interpolates a value that is no text into a template, reading "+
 				l.s.reads(part))
 		}
-		if size += cloudimport.Size(v); size > cloudimport.MaxValueSize {
+		if size += cloudimport.Size(v); (len(e.Parts) > 1 || l.composed) && size > cloudimport.MaxValueSize {
 			return l.unwritable(e, src, "it composes text "+cloudimport.TooLarge())
 		}
 		parts = append(parts, v)
@@ -475,7 +498,7 @@ func directive(part hclsyntax.Expression, src []byte) bool {
 
 // textPart returns the part of composed text p is: literal text as it is, a
 // literal number or boolean as the text Terraform writes it as — a number in
-// decimal with every digit, within [cloudimport.MaxNumberExponent] —, and a
+// decimal with every digit, within [hclconst.MaxNumberExponent] —, and a
 // parameter, a reference or composed text as it is; false for any other.
 func textPart(p cloudimport.Prop) (cloudimport.Value, bool) {
 	if p.Encoded || p.Value == nil {
@@ -494,7 +517,7 @@ func textPart(p cloudimport.Prop) (cloudimport.Value, bool) {
 			if err != nil {
 				return nil, false
 			}
-			text, ok := cloudimport.NumberText(n.AsBigFloat())
+			text, ok := hclconst.NumberText(n.AsBigFloat())
 			if !ok {
 				return nil, false
 			}
@@ -839,7 +862,7 @@ func stepText(step hcl.Traverser) (string, bool) {
 }
 
 // keyText returns an index's key as text: a string as it is, a number in
-// decimal ([cloudimport.NumberText]).
+// decimal ([hclconst.NumberText]).
 func keyText(key cty.Value) (string, bool) {
 	if key.IsNull() || !key.IsKnown() {
 		return "", false
@@ -848,24 +871,19 @@ func keyText(key cty.Value) (string, bool) {
 	case cty.String:
 		return key.AsString(), true
 	case cty.Number:
-		return cloudimport.NumberText(key.AsBigFloat())
+		return hclconst.NumberText(key.AsBigFloat())
 	}
 	return "", false
 }
 
 // literalOf returns the literal a native expression written in src is where
-// it reads no variable and is written with no function call, conditional, for
-// expression, splat or template directive, which HCL's Value with no context
-// evaluates, as [literal] writes it; isLiteral is false for any other
-// expression, and ok false for a literal [literal] does not write and for
-// one holding a number literal past [cloudimport.MaxNumberExponent] where HCL
-// would write its digits ([evaluate]).
+// it reads no variable and [hclconst.Evaluable] holds of it, which HCL's
+// Value with no context then evaluates, as [literal] writes it; isLiteral is
+// false for any other expression, which is not evaluated, and ok false for a
+// literal [literal] does not write.
 func literalOf(expr hclsyntax.Expression, src []byte) (lit cloudimport.Literal, isLiteral, ok bool) {
-	if len(expr.Variables()) > 0 || evaluated(expr) {
+	if len(expr.Variables()) > 0 || !hclconst.Evaluable(expr) {
 		return cloudimport.Literal{}, false, false
-	}
-	if !plainNumber(expr) && holdsNumberPastBound(expr) {
-		return cloudimport.Literal{}, true, false
 	}
 	v, diags := expr.Value(nil)
 	if diags.HasErrors() {
@@ -877,12 +895,12 @@ func literalOf(expr hclsyntax.Expression, src []byte) (lit cloudimport.Literal, 
 
 // evaluate returns the value HCL's Value with no context gives expr, as
 // Terraform reads a value it evaluates with none; false where it does not
-// evaluate, and where expr, of the native syntax, holds a number literal past
-// [cloudimport.MaxNumberExponent] anywhere but as the whole of it: HCL would
-// write that number's every decimal digit wherever it reads it as text, as a
-// template does.
+// evaluate, and where expr, of the native syntax, is one [hclconst.Evaluable]
+// does not hold of, which is not evaluated. An expression of the JSON syntax
+// is evaluated: with no context, HCL reads its strings as written, never as
+// templates, and computes nothing.
 func evaluate(expr hcl.Expression) (cty.Value, bool) {
-	if native, ok := expr.(hclsyntax.Expression); ok && !plainNumber(native) && holdsNumberPastBound(native) {
+	if native, ok := expr.(hclsyntax.Expression); ok && !hclconst.Evaluable(native) {
 		return cty.NilVal, false
 	}
 	v, diags := expr.Value(nil)
@@ -892,39 +910,12 @@ func evaluate(expr hcl.Expression) (cty.Value, bool) {
 	return v, true
 }
 
-// plainNumber reports whether expr is a number literal, or one negated,
-// which HCL evaluates without writing its digits.
-func plainNumber(expr hclsyntax.Expression) bool {
-	if neg, ok := expr.(*hclsyntax.UnaryOpExpr); ok && neg.Op == hclsyntax.OpNegate {
-		expr = neg.Val
-	}
-	lit, ok := expr.(*hclsyntax.LiteralValueExpr)
-	return ok && lit.Val.Type() == cty.Number
-}
-
-// holdsNumberPastBound reports whether expr holds a number literal whose
-// binary exponent passes [cloudimport.MaxNumberExponent] either way.
-func holdsNumberPastBound(expr hclsyntax.Expression) bool {
+// holdsCall reports whether expr calls a function, which Terraform refuses
+// where it evaluates a value with no context.
+func holdsCall(expr hclsyntax.Expression) bool {
 	found := false
 	_ = hclsyntax.VisitAll(expr, func(n hclsyntax.Node) hcl.Diagnostics {
-		lit, ok := n.(*hclsyntax.LiteralValueExpr)
-		if ok && lit.Val.Type() == cty.Number && lit.Val.IsKnown() && !lit.Val.IsNull() &&
-			!cloudimport.NumberWithinBound(lit.Val.AsBigFloat()) {
-			found = true
-		}
-		return nil
-	})
-	return found
-}
-
-// evaluated reports whether expr holds a function call, a conditional, a for
-// expression, a splat or a template directive.
-func evaluated(expr hclsyntax.Expression) bool {
-	found := false
-	_ = hclsyntax.VisitAll(expr, func(n hclsyntax.Node) hcl.Diagnostics {
-		switch n.(type) {
-		case *hclsyntax.FunctionCallExpr, *hclsyntax.ConditionalExpr, *hclsyntax.ForExpr, *hclsyntax.SplatExpr,
-			*hclsyntax.TemplateJoinExpr:
+		if _, ok := n.(*hclsyntax.FunctionCallExpr); ok {
 			found = true
 		}
 		return nil
@@ -935,7 +926,7 @@ func evaluated(expr hclsyntax.Expression) bool {
 // numberPastBound says why a number is left: its decimal text would not be
 // bounded.
 var numberPastBound = fmt.Sprintf("it is a number whose binary exponent passes %d either way, and the draft "+
-	"writes no number that large or that small", cloudimport.MaxNumberExponent)
+	"writes no number that large or that small", hclconst.MaxNumberExponent)
 
 // jsonNumber matches a number token JSON reads.
 var jsonNumber = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$`)
@@ -943,10 +934,10 @@ var jsonNumber = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9
 // literal returns the literal v is, where token is the source text writing
 // it: text through [cloudimport.Text]; a number as token where token is a
 // number JSON reads, so it is exact as written, and otherwise in decimal
-// through [cloudimport.NumberText]; a boolean; null; a list's items and a
+// through [hclconst.NumberText]; a boolean; null; a list's items and a
 // map's or an object's members, in cty's order, each so. It is false for a
 // value not wholly known and for a computed number past
-// [cloudimport.MaxNumberExponent].
+// [hclconst.MaxNumberExponent].
 func literal(v cty.Value, token string) (cloudimport.Literal, bool) {
 	raw, ok := literalRaw(v, token)
 	return cloudimport.Literal{JSON: raw}, ok
@@ -965,7 +956,7 @@ func literalRaw(v cty.Value, token string) (json.RawMessage, bool) {
 		if jsonNumber.MatchString(token) {
 			return json.RawMessage(token), true
 		}
-		text, ok := cloudimport.NumberText(v.AsBigFloat())
+		text, ok := hclconst.NumberText(v.AsBigFloat())
 		return json.RawMessage(text), ok
 	case t == cty.Bool:
 		return json.RawMessage(strconv.FormatBool(v.True())), true
@@ -1065,6 +1056,12 @@ func (l *lowering) deployTime(expr hcl.Expression, src []byte, kind string) clou
 // terraform target the draft does not write, owing why.
 func (l *lowering) unwritable(expr hcl.Expression, src []byte, why string) cloudimport.Prop {
 	return cloudimport.Prop{Value: cloudimport.Opaque{Text: exprText(expr, src), Target: formatName, Owed: why}}
+}
+
+// leftAt leaves the value written at rng in src for the author, as
+// [lowering.unwritable] leaves an expression.
+func (l *lowering) leftAt(rng hcl.Range, src []byte, why string) cloudimport.Prop {
+	return cloudimport.Prop{Value: cloudimport.Opaque{Text: textAt(src, rng), Target: formatName, Owed: why}}
 }
 
 // exprText returns the text of expr as the source writes it: the bytes of

@@ -7,12 +7,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"path"
 	"slices"
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/draftyaml"
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/hclconst"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/schemadraft"
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/aggrega"
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/importer"
@@ -65,10 +67,12 @@ type variables struct {
 // through the host's hcl parser and *.tfvars.json through its json parser,
 // a later file's value winning. Several variable files Terraform reads only
 // where a command names one are none read, with a parameter-files-not-read
-// warning naming them; a value for a variable root does not declare is not
-// read, with a value-not-carried warning naming it. A variable file that does
-// not parse, or a *.tfvars file giving a variable a value that is no literal,
-// halts with the importer kit's parse-failed, as Terraform refuses it. A null
+// warning naming them; a value for a variable root does not declare, and a
+// value the import does not read ([unreadValues]), are not read, with a
+// value-not-carried warning naming each. A variable file that does not parse,
+// or a *.tfvars file giving a variable a value reading a variable or calling
+// a function, halts with the importer kit's parse-failed, as Terraform
+// refuses it. A null
 // value is the literal null for a variable Terraform reads null into, and
 // leaves the default of one declared nullable = false, as Terraform does.
 func readParams(root *config, vars []file, parse cloudimport.ParseFunc) (variables, []aggrega.Diagnostic) {
@@ -204,8 +208,9 @@ const writtenAsExpression = "it is a default written as an expression, and Terra
 // evaluation context as Terraform reads it: in a .tf.json file the value as
 // written ([verbatim]); in a .tf file the literal it lowers to, null among
 // them. A default reading something or calling a function is text the draft
-// does not write, as Terraform refuses it; a literal default the lowering
-// leaves, past its budget or a bound, keeps what that lowering owes.
+// does not write, as Terraform refuses it; any other default the lowering
+// leaves — one it does not evaluate ahead of time, or past its budget or a
+// bound — keeps what that lowering owes.
 func (s *scope) defaultOf(expr hcl.Expression) cloudimport.Value {
 	src := s.srcOf(expr)
 	native, isNative := expr.(hclsyntax.Expression)
@@ -213,13 +218,14 @@ func (s *scope) defaultOf(expr hcl.Expression) cloudimport.Value {
 		if raw, ok := verbatim(expr, src); ok {
 			return cloudimport.Literal{JSON: raw}
 		}
-		return cloudimport.Opaque{Text: exprText(expr, src), Target: formatName, Owed: numberPastBound}
+		return cloudimport.Opaque{Text: exprText(expr, src), Target: formatName, Owed: "it is a default the import " +
+			"does not read as a literal value"}
 	}
 	v, _ := s.lower(expr)
 	if lit, ok := v.(cloudimport.Literal); ok {
 		return lit
 	}
-	if o, left := v.(cloudimport.Opaque); left && len(native.Variables()) == 0 && !evaluated(native) {
+	if o, left := v.(cloudimport.Opaque); left && len(native.Variables()) == 0 && !holdsCall(native) {
 		return o
 	}
 	return cloudimport.Opaque{Text: exprText(expr, src), Target: formatName, Owed: writtenAsExpression}
@@ -228,8 +234,7 @@ func (s *scope) defaultOf(expr hcl.Expression) cloudimport.Value {
 // verbatim returns the JSON value an expression of the JSON syntax, written
 // in src, is read as with no evaluation context: an object's members and an
 // array's items in the order written, a string as the text it writes, never
-// a template, and a number as its token; false where a number in it is
-// computed past [cloudimport.MaxNumberExponent].
+// a template, and a number as its token; false where it does not evaluate.
 func verbatim(expr hcl.Expression, src []byte) (json.RawMessage, bool) {
 	if pairs, diags := hcl.ExprMap(expr); !diags.HasErrors() {
 		var b bytes.Buffer
@@ -322,15 +327,18 @@ func boolOf(expr hcl.Expression) (value, written bool) {
 
 // supply supplies each parameter of params the value the variable file f
 // gives it, parsed by the host's parser of its syntax, and returns what it
-// reports; strict names the variables declared nullable = false.
+// reports; strict names the variables declared nullable = false. A value the
+// import does not read ([unreadValues]) is not supplied, and value-not-carried
+// names it.
 func supply(params []cloudimport.Parameter, strict map[string]bool, f file, parse cloudimport.ParseFunc) []aggrega.Diagnostic {
 	syntax := "hcl"
 	if strings.HasSuffix(f.Name, ".json") {
 		syntax = "json"
 	}
 	tree, err := parse(syntax, f.Bytes)
-	if err == nil && syntax == "hcl" {
-		err = literalValues(f)
+	var unread map[string]bool
+	if err == nil {
+		unread, err = unreadValues(f, syntax, tree)
 	}
 	if err != nil {
 		return []aggrega.Diagnostic{importer.ParseFailed(aggrega.ImportSource{Name: f.Name}, formatName, err)}
@@ -344,10 +352,19 @@ func supply(params []cloudimport.Parameter, strict map[string]bool, f file, pars
 	var diags []aggrega.Diagnostic
 	for _, e := range importer.ObjectEntries(tree) {
 		i := slices.IndexFunc(params, func(p cloudimport.Parameter) bool { return p.Name == e.Key })
-		if i < 0 {
-			d := cloudimport.Report(cloudimport.CodeValueNotCarried, "the variable file "+f.Name+" sets the variable "+
-				e.Key+", which the root module declares no variable of, so it is not read: remove it from the file, "+
-				"or declare the variable")
+		var why string
+		switch {
+		case i < 0:
+			why = "sets the variable " + e.Key + ", which the root module declares no variable of, so it is not read: " +
+				"remove it from the file, or declare the variable"
+		case unread[e.Key]:
+			why = fmt.Sprintf("gives the variable %s a value the import does not evaluate ahead of time — an "+
+				"operation, a conditional, a for expression, a splat, an index over a computed value, or a number "+
+				"whose binary exponent passes %d either way —, so it is not supplied: write its value as a literal",
+				e.Key, hclconst.MaxNumberExponent)
+		}
+		if why != "" {
+			d := cloudimport.Report(cloudimport.CodeValueNotCarried, "the variable file "+f.Name+" "+why)
 			d.SourceRef = f.Name
 			diags = append(diags, d)
 			continue
@@ -361,33 +378,78 @@ func supply(params []cloudimport.Parameter, strict map[string]bool, f file, pars
 	return diags
 }
 
-// literalValues returns why the *.tfvars file f gives a variable a value that
-// is no literal — a block, or an expression reading a variable or calling a
-// function — naming the variable and where it is written; nil where every
-// value is a literal. The host's parser writes such an expression as its
-// source text, which its tree does not tell from a quoted string, so the
-// file's own bytes are read here with the same HCL parser, as Terraform reads
-// each value with no evaluation context.
-func literalValues(f file) error {
+// unreadValues returns the variables the variable file f, of the syntax
+// given and read by the host's parser into tree, gives a value the import
+// does not read, by name, or why Terraform refuses the file. Alike in either
+// syntax, a value holding a number whose binary exponent passes
+// [hclconst.MaxNumberExponent], at the top of it or anywhere inside it, is not
+// read, as the draft writes no such number. In a *.tfvars file, read from its
+// own bytes with HCL's parser, a value reading a variable or calling a
+// function, or a block, is refused, as Terraform refuses it, naming the
+// variable and where it is written; any other value [hclconst.Constant] does
+// not hold of — an operation, a conditional, a for expression, a splat, an
+// index over a computed value — is not read, as the import evaluates it no
+// more than the host's parser does, which writes it as its source text; and a
+// value Terraform cannot evaluate with no context is refused. Terraform reads a
+// *.tfvars.json file's values as written, so they are read so.
+func unreadValues(f file, syntax string, tree json.RawMessage) (map[string]bool, error) {
+	unread := map[string]bool{}
+	if syntax == "json" {
+		for _, e := range importer.ObjectEntries(tree) {
+			if !jsonNumbersWithinBound(e.Value) {
+				unread[e.Key] = true
+			}
+		}
+		return unread, nil
+	}
 	parsed, diags := hclsyntax.ParseConfig(f.Bytes, f.Name, hcl.Pos{Line: 1, Column: 1})
 	if diags.HasErrors() {
-		return diags
+		return nil, diags
 	}
 	attrs, diags := parsed.Body.JustAttributes()
 	if diags.HasErrors() {
-		return diags
+		return nil, diags
 	}
 	for _, a := range byOffset(attrs) {
-		if native, ok := a.Expr.(hclsyntax.Expression); ok && !plainNumber(native) && holdsNumberPastBound(native) {
-			return fmt.Errorf("the variable %s is given a value holding a number whose binary exponent passes %d "+
-				"either way, which the import does not read as text", a.Name, cloudimport.MaxNumberExponent)
+		native, ok := a.Expr.(hclsyntax.Expression)
+		switch {
+		case !ok:
+			continue
+		case len(native.Variables()) > 0 || holdsCall(native):
+			return nil, fmt.Errorf("the variable %s is given a value that is no literal, reading a variable or "+
+				"calling a function, which a variable file cannot hold: %s", a.Name, native.Range())
+		case !hclconst.Constant(native):
+			unread[a.Name] = true
+			continue
 		}
-		if _, diags := a.Expr.Value(nil); diags.HasErrors() {
-			return fmt.Errorf("the variable %s is given a value that is no literal, which a variable file cannot "+
-				"hold: %s", a.Name, diags.Error())
+		if _, diags := native.Value(nil); diags.HasErrors() {
+			return nil, fmt.Errorf("the variable %s is given a value Terraform cannot evaluate: %s", a.Name,
+				diags.Error())
 		}
 	}
-	return nil
+	return unread, nil
+}
+
+// jsonNumbersWithinBound reports whether every number the JSON raw holds, at
+// any depth, is within [hclconst.MaxNumberExponent], reading each number's
+// token and writing none in decimal.
+func jsonNumbersWithinBound(raw json.RawMessage) bool {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return true
+		}
+		n, ok := tok.(json.Number)
+		if !ok {
+			continue
+		}
+		f, _, err := big.ParseFloat(n.String(), 10, 512, big.ToNearestEven)
+		if err != nil || !hclconst.NumberWithinBound(f) {
+			return false
+		}
+	}
 }
 
 // suppliedValue returns the value a variable file writes as raw: text

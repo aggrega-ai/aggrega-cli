@@ -5,9 +5,9 @@ package parsercore
 
 import (
 	"encoding/json"
-	"math/big"
 
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/hclconst"
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/zclconf/go-cty/cty"
@@ -63,17 +63,18 @@ func convertHCLBody(body *hclsyntax.Body, src []byte) map[string]any {
 }
 
 // convertHCLExpr evaluates an attribute expression as a literal, converting the
-// resulting cty value to a JSON-encodable Go value. An expression that cannot be
-// evaluated ahead of time — one referencing a variable or calling a function —
-// falls back to the raw source text between its start and end offsets, so the
-// deterministic pointer is preserved verbatim rather than lost; so does one
-// holding a number whose decimal digits would not be bounded: a number literal
-// past maxNumberExponent anywhere but as the whole expression, or negated,
-// which evaluating would write in full wherever it is read as text, as a
-// template does, is not evaluated, and a value holding such a number is not
-// written (ctyToGo).
+// resulting cty value to a JSON-encodable Go value. Only an expression
+// hclconst.Evaluable holds of is evaluated: one that is no plain number literal
+// and not operation-free — an operation, a function call, a conditional, a for
+// expression, a splat, a template directive, an index over a computed value, or
+// one holding a number literal past hclconst.MaxNumberExponent — is not, as
+// evaluating it can make a number HCL writes with every digit. Such an
+// expression, one referencing a variable, and a value holding a number past the
+// bound (ctyToGo) fall back to the raw source text between the expression's
+// start and end offsets, so the deterministic pointer is preserved verbatim
+// rather than lost.
 func convertHCLExpr(expr hclsyntax.Expression, src []byte) any {
-	if plainNumber(expr) || !holdsNumberPastBound(expr) {
+	if hclconst.Evaluable(expr) {
 		value, diags := expr.Value(nil)
 		if !diags.HasErrors() {
 			if converted, ok := ctyToGo(value); ok {
@@ -85,52 +86,8 @@ func convertHCLExpr(expr hclsyntax.Expression, src []byte) any {
 	return string(src[rng.Start.Byte:rng.End.Byte])
 }
 
-// plainNumber reports whether expr is a number literal, or one negated, which
-// HCL evaluates without writing its digits.
-func plainNumber(expr hclsyntax.Expression) bool {
-	if neg, ok := expr.(*hclsyntax.UnaryOpExpr); ok && neg.Op == hclsyntax.OpNegate {
-		expr = neg.Val
-	}
-	lit, ok := expr.(*hclsyntax.LiteralValueExpr)
-	return ok && lit.Val.Type() == cty.Number
-}
-
-// holdsNumberPastBound reports whether expr holds a number literal whose
-// binary exponent passes maxNumberExponent either way.
-func holdsNumberPastBound(expr hclsyntax.Expression) bool {
-	found := false
-	_ = hclsyntax.VisitAll(expr, func(n hclsyntax.Node) hcl.Diagnostics {
-		if lit, ok := n.(*hclsyntax.LiteralValueExpr); ok && lit.Val.Type() == cty.Number && lit.Val.IsKnown() &&
-			!lit.Val.IsNull() && !withinBound(lit.Val.AsBigFloat()) {
-			found = true
-		}
-		return nil
-	})
-	return found
-}
-
-// withinBound reports whether f is finite and its binary exponent within
-// maxNumberExponent either way.
-func withinBound(f *big.Float) bool {
-	if f.IsInf() {
-		return false
-	}
-	exp := f.MantExp(nil)
-	return f.Sign() == 0 || exp <= maxNumberExponent && exp >= -maxNumberExponent
-}
-
-// maxNumberExponent bounds, either way, the binary exponent of a number the
-// parser writes in decimal (big.Float's MantExp) to the range a float64
-// holds: a source writes 1e600000000 in a few bytes, and its decimal text runs
-// to hundreds of millions of digits. It and withinBound, plainNumber and
-// holdsNumberPastBound below are the bound and the checks the importers' core
-// and its Terraform reader hold their readers to (cloudimport.MaxNumberExponent,
-// cloudimport.NumberWithinBound), kept here as a deliberate near-duplicate
-// because the parser links no importer code.
-const maxNumberExponent = 1024
-
 // ctyToGo converts a cty value into a JSON-encodable Go value, false where it
-// holds a number past maxNumberExponent. Objects and maps
+// holds a number past hclconst.MaxNumberExponent. Objects and maps
 // become map[string]any (encoded with sorted keys), lists, tuples, and sets become
 // slices, numbers become json.Number so exact digits survive, and strings and
 // booleans become their Go scalars. Set iteration is cty's own deterministic
@@ -146,11 +103,11 @@ func ctyToGo(value cty.Value) (any, bool) {
 	case ty == cty.Bool:
 		return value.True(), true
 	case ty == cty.Number:
-		f := value.AsBigFloat()
-		if !withinBound(f) {
+		text, ok := hclconst.NumberText(value.AsBigFloat())
+		if !ok {
 			return nil, false
 		}
-		return json.Number(f.Text('f', -1)), true
+		return json.Number(text), true
 	case ty.IsListType(), ty.IsTupleType(), ty.IsSetType():
 		out := []any{}
 		for it := value.ElementIterator(); it.Next(); {
