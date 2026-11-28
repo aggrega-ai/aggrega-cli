@@ -550,3 +550,68 @@ func TestModuleOfAnAddressOnlyIsDrafted(t *testing.T) {
 		t.Errorf("the Aggregate writes an instance of the module with no source kind")
 	}
 }
+
+// TestModuleSourceVersionIsTheOneTheRecipeSources hands the module writer the
+// version the format's Module gives where it gives one, in place of the one
+// the module's node states, and warns no module-version-unpinned where only
+// the format gives one.
+func TestModuleSourceVersionIsTheOneTheRecipeSources(t *testing.T) {
+	var handed []schemadraft.WrappedModule
+	f := toyFormat(&handed)
+	f.Module = func(ref ModuleRef) ModuleSource {
+		s := toyModule(ref)
+		s.Version = "v" + ref.Version
+		return s
+	}
+	out := Import(toyInput(t, "toy", "", []string{"module.json"}), f, toyParse)
+	noHalt(t, out.Diagnostics)
+	if len(handed) != 1 || handed[0].Version != "v1.2.0" {
+		t.Fatalf("the module writer is handed %+v, want one module at v1.2.0", handed)
+	}
+
+	f.Module = func(ref ModuleRef) ModuleSource {
+		s := toyModule(ref)
+		s.Version = "release-7"
+		return s
+	}
+	handed = nil
+	in := toyInput(t, "toy", "", []string{"module.json"})
+	in.Sources[0].Bytes = []byte(strings.Replace(string(in.Sources[0].Bytes), `"version": "1.2.0"`,
+		`"version": ""`, 1))
+	out = Import(in, f, toyParse)
+	noHalt(t, out.Diagnostics)
+	if len(handed) != 1 || handed[0].Version != "release-7" {
+		t.Fatalf("the module writer is handed %+v, want one module at release-7", handed)
+	}
+	onlyCode(t, out.Diagnostics, CodeModuleVersionUnpinned, 0)
+}
+
+// TestDraftedResourceRequiresTheProviderItsNodeBelongsTo drafts a resource
+// from the source whose node names its provider and the version the source
+// locks it at: the drafted module requires that provider at that version,
+// and a resource whose node names none requires none.
+func TestDraftedResourceRequiresTheProviderItsNodeBelongsTo(t *testing.T) {
+	module := func(g *Graph) string {
+		t.Helper()
+		in := aggrega.ImportInput{Format: "toy", Target: "terraform", Name: "main.tf",
+			Catalog: &aggrega.CatalogProjection{}}
+		out := Import(in, terraformSourceFormat(g), nil)
+		noHalt(t, out.Diagnostics)
+		for _, f := range out.Files {
+			if strings.HasSuffix(f.Path, "/module/main.tf.json") {
+				return f.Content
+			}
+		}
+		t.Fatalf("the import drafts no module: %+v", out.Files)
+		return ""
+	}
+	queue := func(provider *schemadraft.ProviderAddress) *Graph {
+		return &Graph{Format: "toy", Read: []string{"main.tf"}, Nodes: []*Node{{ID: "jobs", Type: "aws_sqs_queue",
+			Form: FormRaw, Provider: provider, Source: "main.tf:1", Body: []Prop{leaf(text("jobs"), "name")}}}}
+	}
+	got := module(queue(&schemadraft.ProviderAddress{Namespace: "hashicorp", Type: "aws", Version: "~> 5.40"}))
+	mentions(t, "the drafted module", got, `"source": "hashicorp/aws"`, `"version": "~> 5.40"`)
+	if got := module(queue(nil)); strings.Contains(got, "required_providers") {
+		t.Errorf("a resource naming no provider requires one:\n%s", got)
+	}
+}

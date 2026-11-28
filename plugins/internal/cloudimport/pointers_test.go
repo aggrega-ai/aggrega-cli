@@ -65,3 +65,30 @@ func TestPointerEnvEntryOfAMappedInstanceIsNamed(t *testing.T) {
 		"no Release key holds the pointer")
 	onlyCode(t, diags, CodeReferenceNotWired, 1)
 }
+
+// TestPointerNoteNamesHowTheSourceFindsTheResource writes what the format's
+// PointerNote says of a resource the Release points at after its ID and type,
+// in the comment above the key left for the answers file; a resource it says
+// nothing of is named by its ID and type alone.
+func TestPointerNoteNamesHowTheSourceFindsTheResource(t *testing.T) {
+	s := mappedServer(leaf(Ref{Node: "vault", Attr: []string{"id"}}, pathStorage...))
+	vault := &Node{ID: "vault", Type: vaultType, Form: FormRaw, Existing: true, Name: text("kv-shared")}
+	f := releaseFormat()
+	f.PointerNote = func(n *Node) string {
+		if n.ID != "vault" {
+			return ""
+		}
+		return "which the source looks up by its name kv-shared"
+	}
+	in := edgeView()
+	in.Target = "arm"
+	_, _, release, _, _ := released(t, in, f, &Graph{Nodes: []*Node{s, vault}})
+	mentions(t, "the Release", release, "# Left for the Release, since the source cannot supply it: "+
+		"infra.overrides.storage_size_gb, the pointer to the resource vault (Microsoft.KeyVault/vaults), which the "+
+		"source looks up by its name kv-shared, which the draft leaves to the operator;")
+
+	f.PointerNote = func(*Node) string { return "" }
+	_, _, release, _, _ = released(t, in, f, &Graph{Nodes: []*Node{s, vault}})
+	mentions(t, "the Release", release, "the pointer to the resource vault (Microsoft.KeyVault/vaults), which the "+
+		"draft leaves to the operator;")
+}

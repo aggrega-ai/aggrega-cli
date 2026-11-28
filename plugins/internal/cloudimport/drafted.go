@@ -4,6 +4,7 @@
 package cloudimport
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -118,10 +119,10 @@ func (c *classifier) heldBeside(n *Node, name string, resources []*Node) {
 // draftModule drafts the Component and the Recipe of grp, the nodes of a
 // module form no Component maps that take its name, once: with the format's
 // module writer, a Recipe sourcing whole the module the first node by ID
-// calls, from where the format's Module locates it, at the version that node
-// states; where the format gives an address and no URL, the Recipe's url is
-// left for the author and the module writer's draft warns
-// linked-source-not-read once. Each parameter a secret feeds is left out of
+// calls, from where the format's Module locates it, at the version it gives,
+// else the one that node states; where the format gives an address and no
+// URL, the Recipe's url is left for the author and the module writer's draft
+// warns linked-source-not-read once. Each parameter a secret feeds is left out of
 // the Recipe, and value-not-carried warns of it on each node setting it.
 func (c *classifier) draftModule(grp *draftGroup) {
 	first := grp.nodes[0]
@@ -134,7 +135,7 @@ func (c *classifier) draftModule(grp *draftGroup) {
 		Subdir:      located.Subdir,
 		Name:        located.Name,
 		AddressOnly: located.AddressOnly,
-		Version:     moduleRef(first).Version,
+		Version:     cmp.Or(located.Version, moduleRef(first).Version),
 		Inputs:      append(inputs, grp.injectInputs()...),
 		Fixed:       slices.Clone(located.Fixed),
 		Outputs:     slices.Clone(grp.provides),

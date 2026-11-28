@@ -1045,12 +1045,17 @@ func (c *classifier) typedProp(p Prop) (json.RawMessage, bool) {
 
 // written returns the resource the Component and the Recipe of grp are
 // drafted from — every property any of its nodes writes, each a neighbour's
-// value is delivered into read off the inject pipe, and the group's provides —
-// and what the decision on each node says of drafting them together.
+// value is delivered into read off the inject pipe, the group's provides, and
+// the provider its first node belongs to — and what the decision on each node
+// says of drafting them together.
 func (c *classifier) written(grp *draftGroup) (schemadraft.WrittenResource, string) {
 	nodes, props := grp.nodes, grp.props
 	first := nodes[0]
 	w := schemadraft.WrittenResource{ID: first.ID, Type: first.Type, APIVersion: first.APIVersion}
+	if first.Provider != nil {
+		provider := *first.Provider
+		w.Provider = &provider
+	}
 	plain := schemadraft.WrittenResource{Type: w.Type, APIVersion: w.APIVersion}
 	for _, p := range props {
 		plain.Properties = append(plain.Properties, schemadraft.WrittenProperty{Path: p.path, Value: p.value})

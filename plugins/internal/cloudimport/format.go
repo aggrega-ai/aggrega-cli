@@ -51,6 +51,13 @@ type Format struct {
 	// value is read from, its repetitions expanded; false where the target has
 	// none for it.
 	Pointer func(v Value, g *Graph) (string, bool)
+	// PointerNote gives what the comment naming a resource the Release points
+	// at says of the node n after its ID and type, as one clause, each text it
+	// holds read from the source written as draftyaml.Comment writes it: how
+	// the source finds a resource it reads and does not create, such as the
+	// arguments a data source looks it up by. Empty says nothing, and so does
+	// a nil PointerNote.
+	PointerNote func(n *Node) string
 	// Text writes a literal string as the target's text; nil writes it as is.
 	Text func(s string) string
 	// Declares reports whether the draft declares the resource of read, a
@@ -81,12 +88,12 @@ type Format struct {
 	// Module locates the module a node of a module form calls, from the
 	// ModuleRef the reader gives the node: the source kind and the address
 	// the Recipe Wrap writes sources it from, and the parameters that Recipe
-	// binds itself. The version the Recipe sources is the one the ModuleRef
-	// states. A module whose ModuleSource has no kind, or neither a URL nor
-	// an AddressOnly, is not located: its node is not carried, nothing is
-	// drafted for it, and a linked-source-not-read warning names it. Nil where
-	// Wrap is nil; a format setting Wrap and no Module halts on a module no row
-	// maps.
+	// binds itself. The version the Recipe sources is the ModuleSource's,
+	// else the one the ModuleRef states. A module whose ModuleSource has no
+	// kind, or neither a URL nor an AddressOnly, is not located: its node is
+	// not carried, nothing is drafted for it, and a linked-source-not-read
+	// warning names it. Nil where Wrap is nil; a format setting Wrap and no
+	// Module halts on a module no row maps.
 	Module func(ref ModuleRef) ModuleSource
 }
 
@@ -96,6 +103,11 @@ type Format struct {
 type ModuleSource struct {
 	// Kind is the Recipe's source kind, and URL the module's address.
 	Kind, URL string
+	// Version is the version the Recipe sources the module at, a tag or a
+	// digest, where it is not the one the ModuleRef states: the tag a
+	// repository marks a registry version with, or the ref an address names;
+	// empty sources the ModuleRef's version.
+	Version string
 	// Subdir is the directory of the module inside the source at URL; empty
 	// where the module is its root.
 	Subdir string

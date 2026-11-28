@@ -47,12 +47,22 @@ func readsPointer(v Value, cs classLookup) bool {
 }
 
 // resourceText names the resource id in a comment: its ID and, where the node
-// is declared, its type.
+// is declared, its type, then what the format's PointerNote says of it.
 func (w *aggregateWriter) resourceText(id string) string {
-	if cl := w.cs.byID[id]; cl != nil && cl.Node.Type != "" {
-		return "the resource " + draftyaml.Comment(id) + " (" + draftyaml.Comment(cl.Node.Type) + ")"
+	text := "the resource " + draftyaml.Comment(id)
+	cl := w.cs.byID[id]
+	if cl == nil || cl.Node == nil {
+		return text
 	}
-	return "the resource " + draftyaml.Comment(id)
+	if cl.Node.Type != "" {
+		text += " (" + draftyaml.Comment(cl.Node.Type) + ")"
+	}
+	if w.f.PointerNote != nil {
+		if note := w.f.PointerNote(cl.Node); note != "" {
+			text += ", " + note
+		}
+	}
+	return text
 }
 
 // pointerText writes the pointer the Release holds for the value v, which reads

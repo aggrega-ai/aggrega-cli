@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/schemadraft"
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/aggrega"
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/importer"
 )
@@ -78,6 +79,10 @@ type Node struct {
 	// APIVersion is the vendor API version the source writes the resource in,
 	// empty where the format has none.
 	APIVersion string
+	// Provider is the provider the resource belongs to, with the version the
+	// source locks it at, where the format names one: the Recipe drafted for
+	// the resource from the source requires it. Nil names none.
+	Provider *schemadraft.ProviderAddress
 	// Name is the resource's name.
 	Name Value
 	// Composed reports that Name is the full name the source composes of the
