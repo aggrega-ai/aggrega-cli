@@ -186,7 +186,7 @@ func builtFile(t *testing.T, root, path string) string {
 	return string(mustReadFile(t, filepath.Join(root, "dist", "terraform", filepath.FromSlash(path))))
 }
 
-// / builtBoundaryText returns every file a build wrote beneath the output
+// builtBoundaryText returns every file a build wrote beneath the output
 // directory, each under its path.
 func builtBoundaryText(t *testing.T, root string) string {
 	t.Helper()
@@ -258,6 +258,9 @@ func TestTerraformImportBuildsBack(t *testing.T) {
 		fixture string
 		answers terraformAnswers
 		modules []string
+		// parameter is the variable the configuration declares with a null
+		// default, which an instance reads.
+		parameter string
 		// carries are the files of the built boundary and the text each holds.
 		carries map[string][]string
 		// absent is text no built file holds.
@@ -269,7 +272,8 @@ func TestTerraformImportBuildsBack(t *testing.T) {
 				"spec.components.safe.values.blocked_input_messaging":   "The request is blocked.",
 				"spec.components.safe.values.blocked_outputs_messaging": "The answer is blocked.",
 			}},
-			modules: []string{"greeting", "ledger", "orders", "safe", "users"},
+			modules:   []string{"greeting", "ledger", "orders", "safe", "users"},
+			parameter: "ledger_database",
 			carries: map[string][]string{
 				"aggrega.modules.tf": {`value = "hello {{ name }}, the text $${keep} stays"`},
 				"modules/users/main.tf": {
@@ -281,18 +285,21 @@ func TestTerraformImportBuildsBack(t *testing.T) {
 			absent: []string{"aws_vpc", "10.0.0.0/16"},
 		},
 		{
-			fixture: "build-back/azure",
-			modules: []string{"api", "archive", "settings"},
+			fixture:   "build-back/azure",
+			modules:   []string{"api", "archive", "settings"},
+			parameter: "settings_name",
 			carries: map[string][]string{
 				"aggrega.modules.tf": {`keeps $${literal} and {{ braces }}`, `"resource_group_name":"rg-orders"`},
 			},
 			absent: []string{"azurerm_resource_group"},
 		},
 		{
-			fixture: "build-back/google",
-			modules: []string{"api", "jobs", "orders"},
+			fixture:   "build-back/google",
+			modules:   []string{"api", "jobs", "orders", "token"},
+			parameter: "queue_name",
 			carries: map[string][]string{
-				"aggrega.modules.tf": {`"project_id":"acme-orders"`, `name     = "orders-jobs"`},
+				"aggrega.modules.tf":         {`"project_id":"acme-orders"`, `secret_id = "orders-token"`},
+				"modules/token/main.tf.json": {`"auto": {}`},
 			},
 		},
 	}
@@ -316,9 +323,12 @@ func TestTerraformImportBuildsBack(t *testing.T) {
 					t.Errorf("the built boundary holds %q, which nothing the source declares asks for", text)
 				}
 			}
-			if !strings.Contains(string(mustReadFile(t, filepath.Join(first, "aggregate.yaml"))),
-				"Parameters the draft carries nowhere: retention_days.") {
-				t.Errorf("the Aggregate does not name the variable whose default is null among those it carries nowhere")
+			aggregate := string(mustReadFile(t, filepath.Join(first, "aggregate.yaml")))
+			if want := "  parameters:\n    " + tc.parameter + ":\n      type: string\n"; !strings.Contains(aggregate, want) ||
+				!strings.Contains(aggregate, "      default: null\n") ||
+				!strings.Contains(aggregate, "{{ .parameters."+tc.parameter+" }}") {
+				t.Errorf("the Aggregate does not declare the optional variable %s as a parameter whose default is null, "+
+					"read by the instance that takes its value:\n%s", tc.parameter, aggregate)
 			}
 
 			second := terraformBuild(t, hub, tc.fixture, tc.answers)

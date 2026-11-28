@@ -7,9 +7,9 @@ terraform {
   }
 }
 
-variable "retention_days" {
-  type        = number
-  description = "how long the greeting is kept, left to the service's own default when unset"
+variable "ledger_database" {
+  type        = string
+  description = "the database the ledger holds, left to the service's own default when unset"
   default     = null
 }
 
@@ -35,7 +35,7 @@ resource "aws_db_instance" "ledger" {
   engine_version    = "16"
   instance_class    = "db.t4g.micro"
   allocated_storage = 20
-  db_name           = "ledger"
+  db_name           = var.ledger_database
   username          = "ledger"
 }
 

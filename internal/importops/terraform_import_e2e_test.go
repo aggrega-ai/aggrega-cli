@@ -203,9 +203,10 @@ func TestTerraformReimportDraftsTheSameSet(t *testing.T) {
 			again.Removed)
 	}
 	reimport, err := terraformImport(t, rw, source, "", wsDir, false, authoredcontent.DeliveryReport)
-	if err == nil && !reimport.Halted() {
-		t.Errorf("a second import over the drafts wrote %v; want it refused over the Aggregate it would overwrite",
-			draftPaths(reimport))
+	if err == nil || !strings.Contains(err.Error(), `the import would write over the Aggregate "aggregate.yaml"`) ||
+		!strings.Contains(err.Error(), "no files were written") || len(reimport.Files) != 0 {
+		t.Errorf("a second import over the drafts returned %v and drafted %v; want it refused over the Aggregate it "+
+			"would overwrite, writing nothing", err, draftPaths(reimport))
 	}
 
 	synced, err := terraformImport(t, rw, source, "", wsDir, true, authoredcontent.DeliveryWrite)
@@ -235,7 +236,7 @@ func TestTerraformReimportDraftsTheSameSet(t *testing.T) {
 // beside it, that the parameter resource drafts, as a catalog author holds
 // them with the Component labelled by its category, in a fresh directory and
 // returns it.
-func terraformTakenNameTree(t *testing.T, drafts Result) string {
+func terraformTakenNameTree(t *testing.T, drafts Result, label bool) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "catalog")
 	laid := 0
@@ -248,7 +249,7 @@ func terraformTakenNameTree(t *testing.T, drafts Result) string {
 			t.Fatal(err)
 		}
 		content := f.Content
-		if f.Path == ssmComponent {
+		if label && f.Path == ssmComponent {
 			// A drafted Component carries no category label, which the kit
 			// matches a mapping's category against: the catalog author labels it.
 			content = strings.Replace(content, "  labels:\n", "  labels:\n    component.aggrega.ai/category: configuration\n", 1)
@@ -287,7 +288,8 @@ func TestTerraformTakenNameHeldBack(t *testing.T) {
 	if err != nil || drafted.Halted() {
 		t.Fatalf("the first import: %v %+v", err, drafted.Diagnostics)
 	}
-	tree := terraformTakenNameTree(t, drafted)
+	tree := terraformTakenNameTree(t, drafted, true)
+	unlabelled := terraformTakenNameTree(t, drafted, false)
 
 	lay := func(t *testing.T, settings map[string]any) (*workspaceconfig.ResolvedWorkspace, string) {
 		t.Helper()
@@ -297,6 +299,25 @@ func TestTerraformTakenNameHeldBack(t *testing.T) {
 		}
 		return rw, ws
 	}
+
+	t.Run("the catalog holds it, unlabelled", func(t *testing.T) {
+		rw, ws := terraformWorkspace(t, nil)
+		if err := os.CopyFS(filepath.Join(ws, "catalog"), os.DirFS(unlabelled)); err != nil {
+			t.Fatal(err)
+		}
+		res, err := terraformImport(t, rw, terraformSource(t, "forms/tf"), "", filepath.Join(ws, "out"), false,
+			authoredcontent.DeliveryReport)
+		if err != nil || res.Halted() {
+			t.Fatalf("the import: %v %+v", err, res.Diagnostics)
+		}
+		held := diagnosticsCodedAs(res, "component-exists")
+		if len(held) != 1 || held[0].Severity != abi.SeverityWarn ||
+			!strings.Contains(held[0].Message, "imported/component/aws-ssm-parameter carries no "+
+				"component.aggrega.ai/category label, and the importer kit references the Component a mapping names "+
+				"only where that label matches the mapping's category: label it in the catalog; to reference it") {
+			t.Fatalf("component-exists diagnostics are %+v", held)
+		}
+	})
 
 	t.Run("the catalog holds it", func(t *testing.T) {
 		rw, ws := lay(t, nil)
@@ -347,4 +368,28 @@ func TestTerraformTakenNameHeldBack(t *testing.T) {
 			t.Errorf("the Manifest does not map the Component to the Recipe the catalog holds:\n%s", got)
 		}
 	})
+}
+
+// TestTerraformConditionOnAnOptionalVariableCarriesNoToggle imports a
+// configuration whose resource is created under a condition reading a boolean
+// variable whose default is null and which no variable file supplies: Terraform
+// needs a value there, and the Aggregate has none to give, so the instance is
+// drafted with no active toggle and condition-not-carried names the variable.
+func TestTerraformConditionOnAnOptionalVariableCarriesNoToggle(t *testing.T) {
+	rw, ws := terraformWorkspace(t, nil)
+	res, err := terraformImport(t, rw, terraformSource(t, "conditions"), "", filepath.Join(ws, "out"), false,
+		authoredcontent.DeliveryReport)
+	if err != nil || res.Halted() {
+		t.Fatalf("the import: %v %+v", err, res.Diagnostics)
+	}
+	warned := diagnosticsCodedAs(res, "condition-not-carried")
+	if len(warned) != 1 || warned[0].Severity != abi.SeverityWarn ||
+		!strings.Contains(warned[0].Message, "reading the parameter audit_enabled, which is optional and which no file supplies") {
+		t.Fatalf("condition-not-carried diagnostics are %+v", warned)
+	}
+	aggregate := fileNamed(t, res, "aggregate.yaml")
+	if strings.Contains(aggregate, "active:") || strings.Contains(aggregate, "parameters.audit_enabled") ||
+		!strings.Contains(aggregate, "    audit-0:\n      type: core/messaging/sqs\n") {
+		t.Errorf("the Aggregate is\n%s\nwant the instance drafted with no active toggle", aggregate)
+	}
 }

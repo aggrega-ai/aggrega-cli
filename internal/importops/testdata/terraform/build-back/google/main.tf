@@ -7,9 +7,9 @@ terraform {
   }
 }
 
-variable "retention_days" {
-  type        = number
-  description = "how long the dataset keeps a deleted table, left to the service's own default when unset"
+variable "queue_name" {
+  type        = string
+  description = "the name of the queue, left to the service's own default when unset"
   default     = null
 }
 
@@ -46,7 +46,16 @@ resource "google_bigquery_dataset" "orders" {
 }
 
 resource "google_cloud_tasks_queue" "jobs" {
-  name     = "orders-jobs"
+  name     = var.queue_name
   location = "europe-west1"
   project  = "acme-orders"
+}
+
+resource "google_secret_manager_secret" "token" {
+  secret_id = "orders-token"
+  project   = "acme-orders"
+
+  replication {
+    auto {}
+  }
 }

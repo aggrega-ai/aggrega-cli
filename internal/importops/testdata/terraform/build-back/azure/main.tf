@@ -7,9 +7,9 @@ terraform {
   }
 }
 
-variable "retention_days" {
-  type        = number
-  description = "how long the workspace keeps a log, left to the service's own default when unset"
+variable "settings_name" {
+  type        = string
+  description = "the name of the configuration store, left to the service's own default when unset"
   default     = null
 }
 
@@ -52,7 +52,7 @@ resource "azurerm_storage_account" "archive" {
 }
 
 resource "azurerm_app_configuration" "settings" {
-  name                = "appcs-orders"
+  name                = var.settings_name
   resource_group_name = "rg-orders"
   location            = "westeurope"
   sku                 = "standard"
