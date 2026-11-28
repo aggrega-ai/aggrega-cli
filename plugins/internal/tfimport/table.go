@@ -183,12 +183,17 @@ func dnsRecordRow(typ string, records bool) cloudimport.Row {
 	return r
 }
 
-// bucketRegion and functionImage say what the infra keys the Recipes of an S3
-// bucket and of a Lambda function require are, where a configuration gives
-// none: a bucket's AWS Region, which a configuration states in its provider
-// configuration and never on the bucket, and a function's container image,
-// which a function run from a .zip package names none of.
+// bucketRegion, functionImage and backendAuthentication say what the infra
+// keys the Recipes of an S3 bucket, a Lambda function and an API Management
+// API require are, where a configuration gives none: a bucket's AWS Region,
+// which a configuration states in its provider configuration and never on the
+// bucket; a function's container image, which a function run from a .zip
+// package names none of; and how the gateway authenticates to the model API
+// its backend serves, which an API states nowhere.
 const (
+	backendAuthentication = "how the gateway authenticates to the model API at infra.backend_url — " +
+		"managed_identity, provider_key with the provider_key slot attached, or none — which the Recipe requires " +
+		"and an API Management API states nowhere"
 	bucketRegion = "the AWS Region the configuration's provider deploys the bucket to, which the Recipe holds " +
 		"the bucket to and the bucket never states"
 	functionImage = "the container image in Amazon ECR the function runs, which the Recipe requires and the " +
@@ -362,15 +367,19 @@ var handRows = []cloudimport.Row{
 		Infra: []cloudimport.Placement{
 			{From: propPath("api_management_name"), Key: "api_management_name"},
 			{From: propPath("path"), Key: "api_path"},
+			{From: propPath("resource_group_name"), Key: "resource_group_name"},
+			{From: propPath("service_url"), Key: "backend_url"},
 		},
-		Overrides: []cloudimport.Placement{{From: propPath("resource_group_name"), Key: "resource_group_name"}},
 		Folds: []cloudimport.Fold{
 			carriesNone("azurerm_api_management_api_operation", "the Recipe writes the API's one chat completions "+
 				"operation, which forwards to the model the Component names"),
 			carriesNone("azurerm_api_management_api_policy", "the Recipe writes the API's policy from the Features "+
 				"attached to the instance"),
 		},
-		Requires: []cloudimport.Requirement{{Key: "values.model", Type: "string"}},
+		Requires: []cloudimport.Requirement{
+			{Key: "values.model", Type: "string"},
+			{Key: "infra.backend_authentication", Why: backendAuthentication},
+		},
 	},
 	{
 		Key: "azurerm_cdn_frontdoor_profile", Component: "core/network/azure-front-door", Category: "network",
@@ -690,7 +699,7 @@ func engineIs(engine string) []cloudimport.Pred {
 var (
 	auroraEqs = slices.Concat(alike("database_name", "master_username", "engine", "engine_version", "port",
 		"db_subnet_group_name", "vpc_security_group_ids", "kms_key_id", "deletion_protection", "tags",
-		"master_password"), []cloudimport.Equivalence{eq("endpoint", "cluster_endpoint")})
+		"master_password_wo"), []cloudimport.Equivalence{eq("endpoint", "cluster_endpoint")})
 	cacheEqs = alike("engine", "port", "transit_encryption_enabled", "subnet_group_name", "security_group_ids",
 		"node_type", "auth_token")
 	azurePlaced = alike("resource_group_name", "location", "tags")

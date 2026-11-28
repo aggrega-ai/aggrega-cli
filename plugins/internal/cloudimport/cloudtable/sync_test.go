@@ -14,7 +14,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"text/template/parse"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/gotmpl"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/schemadraft"
@@ -457,8 +459,11 @@ func TestEveryTerraformHandRowNamesAHubEntity(t *testing.T) {
 // unrequired returns a line for each hand row of table written whole — naming
 // a Recipe, and sharing its key and When with no generated row — that leaves
 // out of its Requires a values key its Component requires and declares no
-// default for, with its type, as a generated row carries it.
-func unrequired(h *hubCatalog, table cloudimport.Table) []string {
+// default for, with its type, as a generated row carries it; and for each such
+// row that neither places nor requires, with why, an infra key its Recipe's
+// assertions halt the build without ([requiredInfra]).
+func unrequired(t *testing.T, h *hubCatalog, table cloudimport.Table) []string {
+	t.Helper()
 	generated := map[string]bool{}
 	for _, g := range table.Generated {
 		generated[g.Identity()] = true
@@ -468,28 +473,121 @@ func unrequired(h *hubCatalog, table cloudimport.Table) []string {
 		if r.Recipe == "" || generated[r.Identity()] {
 			continue
 		}
+		row := fmt.Sprintf("the hand row of %s%s, written whole,", r.Key, cloudimport.WhenText(r.When))
 		for _, req := range h.requires[r.Component] {
 			if !slices.Contains(r.Requires, req) {
-				out = append(out, fmt.Sprintf("the hand row of %s%s, written whole, requires no %s of type %q, "+
-					"which its Component %s requires and declares no default for", r.Key, cloudimport.WhenText(r.When),
-					req.Key, req.Type, r.Component))
+				out = append(out, fmt.Sprintf("%s requires no %s of type %q, which its Component %s requires and "+
+					"declares no default for", row, req.Key, req.Type, r.Component))
+			}
+		}
+		recipe, ok := h.recipe(r.Recipe)
+		if !ok {
+			continue
+		}
+		src, err := h.read(recipe)
+		if err != nil {
+			t.Fatalf("read the Recipe %s: %v", r.Recipe, err)
+		}
+		for _, key := range requiredInfra(src) {
+			placed := slices.ContainsFunc(r.Infra, func(p cloudimport.Placement) bool { return p.Key == key }) ||
+				slices.ContainsFunc(r.Folds, func(f cloudimport.Fold) bool {
+					return slices.Equal(f.Key, []string{"infra", key})
+				})
+			required := slices.ContainsFunc(r.Requires, func(q cloudimport.Requirement) bool {
+				return q.Key == "infra."+key && q.Why != ""
+			})
+			if !placed && !required {
+				out = append(out, fmt.Sprintf("%s neither places infra.%s nor requires it with why, and its Recipe "+
+					"%s halts the build without it", row, key, r.Recipe))
 			}
 		}
 	}
 	return out
 }
 
+// requiredInfra returns the infra keys r's assertions halt the build without,
+// each once in the order written: each a branch calling fail reads where a
+// condition not (optional .infra "<key>" <default>) or not .infra.<key>
+// holds. An infra.overrides key is not one of them.
+func requiredInfra(r recipeSource) []string {
+	var out []string
+	var walk func(n *parse.ListNode)
+	walk = func(n *parse.ListNode) {
+		if n == nil {
+			return
+		}
+		for _, c := range n.Nodes {
+			switch c := c.(type) {
+			case *parse.IfNode:
+				if key, ok := unsetInfra(c.Pipe); ok && fails(c.List) && !slices.Contains(out, key) {
+					out = append(out, key)
+				}
+				walk(c.List)
+				walk(c.ElseList)
+			case *parse.WithNode:
+				walk(c.List)
+				walk(c.ElseList)
+			case *parse.RangeNode:
+				walk(c.List)
+				walk(c.ElseList)
+			}
+		}
+	}
+	for _, text := range r.assertions {
+		if root, err := gotmpl.ParseTree(text, "{{", "}}"); err == nil {
+			if l, ok := root.(*parse.ListNode); ok {
+				walk(l)
+			}
+		}
+	}
+	return out
+}
+
+// unsetInfra returns the infra key the condition p tests is unset: not
+// (optional .infra "<key>" <default>), or not .infra.<key>.
+func unsetInfra(p *parse.PipeNode) (string, bool) {
+	if p == nil || len(p.Decl) > 0 || len(p.Cmds) != 1 || len(p.Cmds[0].Args) != 2 {
+		return "", false
+	}
+	args := p.Cmds[0].Args
+	if fn, ok := args[0].(*parse.IdentifierNode); !ok || fn.Ident != "not" {
+		return "", false
+	}
+	switch a := args[1].(type) {
+	case *parse.FieldNode:
+		if len(a.Ident) == 2 && a.Ident[0] == "infra" && a.Ident[1] != "overrides" {
+			return a.Ident[1], true
+		}
+	case *parse.PipeNode:
+		if len(a.Decl) > 0 || len(a.Cmds) != 1 || len(a.Cmds[0].Args) != 4 {
+			return "", false
+		}
+		c := a.Cmds[0].Args
+		fn, isFn := c[0].(*parse.IdentifierNode)
+		field, isField := c[1].(*parse.FieldNode)
+		key, isKey := c[2].(*parse.StringNode)
+		if isFn && fn.Ident == "optional" && isField && slices.Equal(field.Ident, []string{"infra"}) && isKey &&
+			key.Text != "overrides" {
+			return key.Text, true
+		}
+	}
+	return "", false
+}
+
 // checkWholeHandRowsCarryTheirRequirements requires each hand row of f's
-// table written whole to carry the values keys its Component requires, and a
-// hand row leaving one out to be named.
+// table written whole to carry the values keys its Component requires and the
+// infra keys its Recipe halts without, and a hand row leaving one out to be
+// named.
 //
-// 🔴 PLANTED DEFECT: a copy of the table whose hand row of a Component
-// requiring a values key leaves its Requires out is named.
+// 🔴 PLANTED DEFECTS: a copy of the table whose hand row of a Component
+// requiring a values key leaves its Requires out, and one whose hand row of a
+// Recipe halting without an infra key neither places nor requires it, are
+// each named.
 func checkWholeHandRowsCarryTheirRequirements(t *testing.T, f format) {
 	t.Helper()
 	h := loadHubOrFail(t, f)
 	table := f.table()
-	for _, finding := range unrequired(h, table) {
+	for _, finding := range unrequired(t, h, table) {
 		t.Errorf("%s: write it under Requires in plugins/internal/%s/table.go", finding, f.pkg)
 	}
 	i := slices.IndexFunc(table.Hand, func(r cloudimport.Row) bool {
@@ -502,9 +600,36 @@ func checkWholeHandRowsCarryTheirRequirements(t *testing.T, f format) {
 	planted := table
 	planted.Hand = slices.Clone(table.Hand)
 	planted.Hand[i].Requires = nil
-	if found := unrequired(h, planted); len(found) == 0 {
+	if found := unrequired(t, h, planted); !slices.ContainsFunc(found, func(s string) bool {
+		return strings.Contains(s, "which its Component "+table.Hand[i].Component+" requires")
+	}) {
 		t.Errorf("a hand row written whole requiring nothing of its Component %s passes the requirement check",
 			table.Hand[i].Component)
+	}
+	j := slices.IndexFunc(table.Hand, func(r cloudimport.Row) bool {
+		if r.Recipe == "" || len(r.Infra) == 0 {
+			return false
+		}
+		recipe, ok := h.recipe(r.Recipe)
+		if !ok {
+			return false
+		}
+		src, err := h.read(recipe)
+		return err == nil && slices.ContainsFunc(requiredInfra(src), func(key string) bool {
+			return slices.ContainsFunc(r.Infra, func(p cloudimport.Placement) bool { return p.Key == key })
+		})
+	})
+	if j < 0 {
+		t.Fatalf("no hand row of the %s table written whole places an infra key its Recipe halts without, so the "+
+			"planted row would plant nothing", f.capability)
+	}
+	planted.Hand = slices.Clone(table.Hand)
+	planted.Hand[j].Infra, planted.Hand[j].Requires = nil, nil
+	if found := unrequired(t, h, planted); !slices.ContainsFunc(found, func(s string) bool {
+		return strings.Contains(s, "neither places infra.") && strings.Contains(s, table.Hand[j].Recipe)
+	}) {
+		t.Errorf("a hand row written whole placing no infra key its Recipe %s halts without passes the "+
+			"requirement check: %v", table.Hand[j].Recipe, found)
 	}
 }
 

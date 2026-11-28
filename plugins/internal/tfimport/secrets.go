@@ -71,28 +71,35 @@ var attachRules = slices.Concat(
 )
 
 // masterPassword is where a resource or a module call whose Recipe has the
-// service generate the master password writes it, and where it asks the
-// service to manage it.
+// service generate the master password writes it — as an argument, or as a
+// write-only one — and where it asks the service to manage it.
 type masterPassword struct {
-	typ             string
-	path, generates []string
+	typ       string
+	paths     [][]string
+	generates []string
 }
 
 // masterPasswordAt are the resources and module calls the RDS, Aurora and
 // Redshift Serverless Recipes map, whose master password the service generates
 // and keeps in AWS Secrets Manager: an RDS instance, an Aurora cluster, a
 // Redshift Serverless namespace — and the workgroup reading it in place of its
-// reference — and the calls of the RDS and Aurora modules.
+// reference — and the calls of the RDS and Aurora modules, whose inputs at the
+// versions the Recipes source are the write-only forms.
 var masterPasswordAt = []masterPassword{
-	{typ: "aws_db_instance", path: propPath("password"), generates: propPath("manage_master_user_password")},
-	{typ: "aws_rds_cluster", path: propPath("master_password"), generates: propPath("manage_master_user_password")},
-	{typ: "aws_redshiftserverless_namespace", path: propPath("admin_user_password"),
-		generates: propPath("manage_admin_password")},
-	{typ: "aws_redshiftserverless_workgroup", path: propPath("namespace_name", "admin_user_password"),
-		generates: propPath("namespace_name", "manage_admin_password")},
-	{typ: "terraform-aws-modules/rds/aws", path: propPath("password"),
+	{typ: "aws_db_instance", paths: [][]string{propPath("password"), propPath("password_wo")},
 		generates: propPath("manage_master_user_password")},
-	{typ: "terraform-aws-modules/rds-aurora/aws", path: propPath("master_password"),
+	{typ: "aws_rds_cluster", paths: [][]string{propPath("master_password"), propPath("master_password_wo")},
+		generates: propPath("manage_master_user_password")},
+	{typ: "aws_redshiftserverless_namespace",
+		paths:     [][]string{propPath("admin_user_password"), propPath("admin_user_password_wo")},
+		generates: propPath("manage_admin_password")},
+	{typ: "aws_redshiftserverless_workgroup", paths: [][]string{propPath("namespace_name", "admin_user_password"),
+		propPath("namespace_name", "admin_user_password_wo")},
+		generates: propPath("namespace_name", "manage_admin_password")},
+	{typ: "terraform-aws-modules/rds/aws", paths: [][]string{propPath("password_wo"), propPath("password")},
+		generates: propPath("manage_master_user_password")},
+	{typ: "terraform-aws-modules/rds-aurora/aws",
+		paths:     [][]string{propPath("master_password_wo"), propPath("master_password")},
 		generates: propPath("manage_master_user_password")},
 }
 
@@ -104,6 +111,17 @@ func masterPasswordOf(typ string) (masterPassword, bool) {
 		return masterPassword{}, false
 	}
 	return masterPasswordAt[i], true
+}
+
+// at returns which of m's paths the path of a read sits at or beneath, false
+// where it sits beneath none.
+func (m masterPassword) at(path []string) ([]string, bool) {
+	for _, p := range m.paths {
+		if len(path) >= len(p) && slices.Equal(path[:len(p)], p) {
+			return p, true
+		}
+	}
+	return nil, false
 }
 
 // masterPasswords records, on each node of g writing a master password the
@@ -122,17 +140,34 @@ func masterPasswords(g *cloudimport.Graph) {
 		if !ok {
 			continue
 		}
-		if propAt(n.Body, m.path) != nil {
-			n.SaysIfMapped = append(n.SaysIfMapped, "its master password, written at "+strings.Join(m.path, ".")+
-				", is never attached: the Recipe has the service generate the master password and keep it in AWS "+
-				"Secrets Manager, and admits no credential but "+generatedSecret+" in the master password's slot, "+
-				"so a client reads the password the service keeps there")
+		for _, p := range m.paths {
+			if propAt(n.Body, p) != nil {
+				n.SaysIfMapped = append(n.SaysIfMapped, "its master password, written at "+strings.Join(p, ".")+
+					", is never attached: the Recipe has the service generate the master password and keep it in "+
+					"AWS Secrets Manager, and admits no credential but "+generatedSecret+" in the master password's "+
+					"slot, so a client reads the password the service keeps there")
+			}
 		}
 		if propAt(n.Body, m.generates) != nil {
 			n.SaysIfMapped = append(n.SaysIfMapped, "it writes "+strings.Join(m.generates, ".")+", which the "+
 				"Recipe writes true itself, the service generating the master password and keeping it in AWS "+
 				"Secrets Manager")
 		}
+	}
+}
+
+// sqlUserPasswords says, of each Cloud SQL user writing a password, that the
+// password is not carried: the fold writing the user into its instance writes
+// the user's name alone, and the credential at the instance's password slot
+// is the author's to set.
+func sqlUserPasswords(g *cloudimport.Graph) {
+	for _, n := range g.Nodes {
+		if n == nil || !strings.EqualFold(n.Type, "google_sql_user") || propAt(n.Body, propPath("password")) == nil {
+			continue
+		}
+		n.Says = append(n.Says, "its password, written at password, is not carried: the instance it is folded into "+
+			"takes its name alone, so set the credential at the instance's password slot where the instance is "+
+			"configured")
 	}
 }
 
@@ -222,10 +257,11 @@ func generatedPasswords(in aggrega.ImportInput, g *cloudimport.Graph, t cloudimp
 		}
 		for _, rd := range reads {
 			m, _ := masterPasswordOf(rd.by.Type)
+			at, _ := m.at(rd.path)
 			if rd.by.AsWritten == nil {
 				rd.by.AsWritten = cloneProps(rd.by.Body)
 			}
-			rd.by.Body = withoutProp(rd.by.Body, m.path)
+			rd.by.Body = withoutProp(rd.by.Body, at)
 		}
 		left = append(left, r.ID)
 		g.Notes = append(g.Notes, "The "+r.Type+" "+draftyaml.Comment(r.ID)+" at "+draftyaml.Comment(r.Source)+
@@ -311,7 +347,10 @@ func readsValue(v cloudimport.Value, id string) bool {
 func generatedAt(rd nodeRead, byID map[string]*cloudimport.Node,
 	recipeOf func(*cloudimport.Node) (string, bool)) (string, bool) {
 	m, ok := masterPasswordOf(rd.by.Type)
-	if !ok || len(rd.path) < len(m.path) || !slices.Equal(rd.path[:len(m.path)], m.path) {
+	if !ok {
+		return "", false
+	}
+	if _, at := m.at(rd.path); !at {
 		return "", false
 	}
 	if len(rd.by.ReadIn) == 0 {

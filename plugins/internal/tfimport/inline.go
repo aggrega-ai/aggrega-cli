@@ -23,9 +23,13 @@ import (
 //   - an Amazon ECS service registering its tasks with no load balancer,
 //     whose task definition maps ports, says so where a row maps it, as a
 //     worker serves no traffic on them;
+//   - an EventBridge Scheduler schedule says its schedule expression is not
+//     carried, as the Recipe deploying the task reads its schedule in fields
+//     of its own;
 //   - an RDS instance, an Aurora cluster and a Redshift Serverless namespace
 //     say what the Recipe a row maps them to makes of the master password
-//     they write ([masterPasswords]).
+//     they write ([masterPasswords]), and a Cloud SQL user that its password
+//     is not carried ([sqlUserPasswords]).
 //
 // Expanding repetition before relating makes the IDs a reference names those
 // of the nodes the graph holds, each instance of a repeated resource relating
@@ -58,7 +62,16 @@ func relate(g *cloudimport.Graph) {
 			workerPorts(n)
 		}
 	}
+	for _, n := range g.Nodes {
+		if n != nil && strings.EqualFold(n.Type, "aws_scheduler_schedule") &&
+			propAt(n.Body, propPath("schedule_expression")) != nil {
+			n.Says = append(n.Says, "its schedule_expression is not carried: the Recipe deploying the task reads "+
+				"the schedule from the Component's values.schedule, as cron fields of its own, so write it there "+
+				"in the Aggregate")
+		}
+	}
 	masterPasswords(g)
+	sqlUserPasswords(g)
 }
 
 // link reads the child n as part of the one node its parent link l names, n's
@@ -161,8 +174,8 @@ func workerPorts(n *cloudimport.Node) {
 	}
 	n.SaysIfMapped = append(n.SaysIfMapped, "it registers its tasks with no load balancer, so it is read as a "+
 		"worker, and the ports its task definition's main container maps at "+strings.Join(at, ".")+" serve no "+
-		"traffic: where it is a server, register its tasks with a load balancer in the source, or map it to a "+
-		"server's Recipe through the importer's mapping_overrides setting")
+		"traffic: where it is a server, register its tasks with a load balancer in the source, or change the "+
+		"drafted instance's Component to a server's in the Aggregate")
 }
 
 // depend adds each of ids that is not n's own and n does not depend on to

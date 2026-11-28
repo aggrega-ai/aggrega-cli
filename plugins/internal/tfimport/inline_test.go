@@ -114,3 +114,115 @@ resource "aws_ecs_service" "app" {
 		t.Errorf("the service reads %#v as its task definition's family, want it read in place all the same", got)
 	}
 }
+
+// TestFoldsIntoTheParentsRow reads a schedule starting a task definition, an
+// S3 bucket with a policy and a versioning configuration, an Aurora cluster
+// with an instance, and a Cloud SQL instance with a database and a user, each
+// child naming its parent: the schedule is folded into the task's instance,
+// its time zone under infra.overrides.schedule_expression_timezone, saying
+// its expression is not carried; the policy into the bucket's at
+// infra.overrides.policy, the versioning not carried; the Aurora instance's
+// class into the cluster's at infra.overrides.instance_class; the database
+// and the user into the Cloud SQL instance's at values.database and
+// values.user, the user saying its password is not carried.
+func TestFoldsIntoTheParentsRow(t *testing.T) {
+	g := related(t, filesOf("main.tf", `resource "aws_ecs_task_definition" "nightly" {
+  family                = "nightly"
+  container_definitions = jsonencode([{ name = "job", image = "registry.example/job:1" }])
+}
+
+resource "aws_scheduler_schedule" "nightly" {
+  name                         = "nightly"
+  schedule_expression          = "cron(0 3 * * ? *)"
+  schedule_expression_timezone = "Europe/Rome"
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  target {
+    arn      = "arn:aws:ecs:eu-west-1:111122223333:cluster/jobs"
+    role_arn = "arn:aws:iam::111122223333:role/scheduler"
+
+    ecs_parameters {
+      task_definition_arn = aws_ecs_task_definition.nightly.arn
+    }
+  }
+}
+
+resource "aws_s3_bucket" "assets" {
+  bucket = "assets"
+}
+
+resource "aws_s3_bucket_policy" "assets" {
+  bucket = aws_s3_bucket.assets.id
+  policy = jsonencode({ Version = "2012-10-17", Statement = [] })
+}
+
+resource "aws_s3_bucket_versioning" "assets" {
+  bucket = aws_s3_bucket.assets.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_rds_cluster" "orders" {
+  cluster_identifier = "orders"
+  engine             = "aurora-postgresql"
+}
+
+resource "aws_rds_cluster_instance" "orders" {
+  cluster_identifier = aws_rds_cluster.orders.id
+  instance_class     = "db.r6g.large"
+  engine             = "aurora-postgresql"
+}
+
+resource "google_sql_database_instance" "main" {
+  name             = "main"
+  database_version = "POSTGRES_16"
+  region           = "europe-west1"
+}
+
+resource "google_sql_database" "orders" {
+  name     = "orders"
+  instance = google_sql_database_instance.main.name
+}
+
+resource "google_sql_user" "app" {
+  name     = "app"
+  instance = google_sql_database_instance.main.name
+  password = "not-written"
+}
+`))
+	by, _ := classified(t, inputOf(t, ""), testFormat(), g)
+	for _, c := range []struct{ id, into, at, says string }{
+		{"aws_scheduler_schedule.nightly", "aws_ecs_task_definition.nightly",
+			"infra.overrides.schedule_expression_timezone", "schedule_expression is not carried"},
+		{"aws_s3_bucket_policy.assets", "aws_s3_bucket.assets", "infra.overrides.policy", ""},
+		{"aws_rds_cluster_instance.orders", "aws_rds_cluster.orders", "infra.overrides.instance_class", ""},
+		{"google_sql_database.orders", "google_sql_database_instance.main", "values.database", ""},
+		{"google_sql_user.app", "google_sql_database_instance.main", "values.user",
+			"is not carried: the instance it is folded into takes its name alone"},
+	} {
+		cl := by[c.id]
+		if cl.Class != cloudimport.ClassFolded || cl.Into != c.into || !strings.Contains(cl.Decision.Rationale, c.at) ||
+			!strings.Contains(cl.Decision.Rationale, c.says) {
+			t.Errorf("%s is classed %s into %q (%q), want folded into %s at %s, saying %q", c.id, cl.Class, cl.Into,
+				cl.Decision.Rationale, c.into, c.at, c.says)
+		}
+	}
+	for _, c := range []struct{ id, recipe string }{
+		{"aws_ecs_task_definition.nightly", "task-ecs"},
+		{"aws_s3_bucket.assets", "s3-object-store-amazon-s3"},
+		{"aws_rds_cluster.orders", "postgres-aurora"},
+		{"google_sql_database_instance.main", "postgres-cloud-sql"},
+	} {
+		if cl := by[c.id]; cl.Class != cloudimport.ClassMapped || cl.Row == nil || cl.Row.Recipe != c.recipe {
+			t.Errorf("%s is classed %s, want mapped to %s", c.id, cl.Class, c.recipe)
+		}
+	}
+	if cl := by["aws_s3_bucket_versioning.assets"]; cl.Class != cloudimport.ClassNotCarried {
+		t.Errorf("the bucket's versioning is classed %s, want not carried", cl.Class)
+	}
+}

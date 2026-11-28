@@ -561,3 +561,60 @@ func TestSubstrateTypes(t *testing.T) {
 		t.Errorf("a rule of aws_* written first passes the order check: %v", found)
 	}
 }
+
+// TestCloudRunEnvironmentOfOneAndOfTwoBlocks drafts a Cloud Run service
+// setting its environment in one env block and in two: each block is an entry
+// of the environment list, whether one block writes it as an object or two as
+// a list, so the Release names each variable no connection delivers and never
+// the list as one value, and a block reading another resource is wired as the
+// instance's connection and named nowhere.
+func TestCloudRunEnvironmentOfOneAndOfTwoBlocks(t *testing.T) {
+	service := func(envs string) string {
+		return "resource \"google_redis_instance\" \"cache\" {\n  name           = \"cache\"\n" +
+			"  memory_size_gb = 1\n}\n\nresource \"google_cloud_run_v2_service\" \"api\" {\n  name     = \"api\"\n" +
+			"  location = \"europe-west1\"\n\n  template {\n    containers {\n      image = \"registry.example/api:1\"\n" +
+			envs + "    }\n  }\n}\n"
+	}
+	env := func(name, value string) string {
+		return "\n      env {\n        name  = \"" + name + "\"\n        value = " + value + "\n      }\n"
+	}
+	for _, c := range []struct {
+		name, envs     string
+		named, unnamed []string
+	}{
+		{"one block", env("MODE", `"prod"`), []string{"MODE"}, nil},
+		{"two blocks", env("MODE", `"prod"`) + env("LEVEL", `"debug"`), []string{"MODE", "LEVEL"}, nil},
+		{"one block reading another resource", env("REDIS_HOST", "google_redis_instance.cache.host"), nil,
+			[]string{"REDIS_HOST"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := related(t, filesOf("main.tf", service(c.envs)))
+			in, f := inputOf(t, ""), testFormat()
+			_, cls := classified(t, in, f, g)
+			aggregate, diags := cloudimport.Aggregate(in, f, g, cls)
+			_, more := cloudimport.Release(in, f, g, cls, aggregate)
+			diags = append(diags, more...)
+			for _, d := range diags {
+				if strings.Contains(d.Message, "as one value") {
+					t.Errorf("the environment is reported as one value: %s", d.Message)
+				}
+			}
+			says := func(variable string) bool {
+				return slices.ContainsFunc(diags, func(d aggrega.Diagnostic) bool {
+					return d.Code == string(cloudimport.CodeValueNotCarried) &&
+						strings.Contains(d.Message, "sets the variable "+variable+" in the environment")
+				})
+			}
+			for _, v := range c.named {
+				if !says(v) {
+					t.Errorf("the variable %s is not named as one no connection delivers: %+v", v, diags)
+				}
+			}
+			for _, v := range c.unnamed {
+				if says(v) {
+					t.Errorf("the variable %s, read from another resource, is named as one no connection delivers", v)
+				}
+			}
+		})
+	}
+}

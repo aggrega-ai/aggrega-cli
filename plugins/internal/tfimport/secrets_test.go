@@ -175,14 +175,14 @@ resource "google_alloydb_cluster" "db" {
 	for i := range named {
 		switch {
 		case strings.HasPrefix(named[i].Type, "azurerm_key_vault_secret"):
-			named[i].Realization = "key-vault-secret"
+			named[i].Realization = "terraform/key-vault-secret"
 		case strings.HasPrefix(named[i].Type, "google_secret_manager_secret"):
-			named[i].Realization = "google-secret-manager-secret"
+			named[i].Realization = "terraform/google-secret-manager-secret"
 		}
 	}
 	warned := realizationsWarned(release(named))
-	if len(warned) != 1 || !strings.Contains(warned[0].Message, "key-vault-secret") ||
-		!strings.Contains(warned[0].Message, "google-secret-manager-secret") {
+	if len(warned) != 1 || !strings.Contains(warned[0].Message, "terraform/key-vault-secret") ||
+		!strings.Contains(warned[0].Message, "terraform/google-secret-manager-secret") {
 		t.Errorf("with a realization named for each cloud, the warnings are %+v, want one naming both", warned)
 	}
 	if warned := realizationsWarned(release(nil)); len(warned) != 0 {
@@ -196,7 +196,8 @@ resource "google_alloydb_cluster" "db" {
 // node of the graph, reported resource-not-carried naming the Recipe, and a
 // line of the Aggregate's opening comment names it; the instance's master
 // password is no property of its body, kept in its body as written, and the
-// instance says the password is never attached. Where the instance stays
+// instance says the password is never attached; an Aurora cluster's
+// write-only master password is read so too. Where the instance stays
 // unmapped — its engine no row maps, a mapping_overrides entry mapping it to
 // another Component, or the source reading it and not creating it — or where
 // a flexible server reads the random_password at its password slot too, the
@@ -226,6 +227,15 @@ func TestRandomPasswordReadOnlyAtAGeneratedMasterPasswordIsNotCarried(t *testing
 	}
 	if !slices.ContainsFunc(db.SaysIfMapped, func(s string) bool { return strings.Contains(s, "never attached") }) {
 		t.Errorf("the instance says %q, want its master password never attached", db.SaysIfMapped)
+	}
+
+	writeOnly := related(t, filesOf("main.tf", "resource \"random_password\" \"db\" {\n  length = 20\n}\n\n"+
+		"resource \"aws_rds_cluster\" \"orders\" {\n  cluster_identifier = \"orders\"\n"+
+		"  engine             = \"aurora-postgresql\"\n  master_password_wo = random_password.db.result\n}\n"))
+	naming(t, generatedPasswords(inputOf(t, ""), writeOnly, Table()), cloudimport.CodeResourceNotCarried,
+		"random_password.db", "postgres-aurora")
+	if cluster := nodeOf(t, writeOnly, "aws_rds_cluster.orders"); propAt(cluster.Body, propPath("master_password_wo")) != nil {
+		t.Errorf("the cluster's body writes %+v, want the write-only master password left out", cluster.Body)
 	}
 
 	for _, c := range []struct {
