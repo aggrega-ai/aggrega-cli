@@ -6,6 +6,7 @@ package envelope
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 
@@ -40,6 +41,15 @@ const importKey = "$import"
 // A kind listed with no fields has no field at the spec level that accepts
 // `$import:`. A kind not listed is not an authored entity — a lockfile, a
 // configuration file, a rendered Workload — and the rule does not ask it.
+//
+// This is a deliberate second statement of which fields accept `$import:`: the
+// readers above are the first, and each is written against its own typed shape
+// rather than against a list a gate could read. It is kept beside them because
+// drift fails loudly in the direction that silently loses content: a field a
+// reader learns to import from, and that is not listed here, is refused by this
+// gate the first time a document writes it, naming the field; and
+// TestImportKeyWhereSomethingImportsPasses pins that every field listed here
+// passes the gate.
 var importFormFields = map[Kind][]string{
 	KindComponent:       {"schema"},
 	KindFeature:         {"schema"},
@@ -53,6 +63,16 @@ var importFormFields = map[Kind][]string{
 	KindMappingLibrary:  nil,
 	KindWorkloadLibrary: nil,
 	KindArtifactLibrary: nil,
+}
+
+// importKeyFixedMaps names, for each authored entity kind, the maps below a
+// `spec` field that the rule reads as well: maps at a fixed path whose keys are
+// handed on as names, so a `$import` key there is read as an entry exactly as it
+// is in a map directly under `spec`. Each path is the keys beneath `spec`, in
+// order. A Plugin's `runtime.configKV` is handed to the plugin as configuration
+// entries.
+var importKeyFixedMaps = map[Kind][][]string{
+	KindPlugin: {{"runtime", "configKV"}},
 }
 
 // adviceWriteEntriesInPlace is the advice for a `$import` key written where
@@ -82,14 +102,17 @@ const adviceWriteEntriesInPlace = "write the field's entries in the document its
 // document: the refusal is labelled as a rule beyond the schema, not as the
 // schema's.
 //
-// Only the root of each field is read. Below it a map is the field's own
-// content — a value, a nested schema, a provider's source keys — and a key there
-// is the author's, just as only a field-root `$import:` replaces content where it
-// is resolved. A field written as an alias is read as the map the alias names,
-// because that map is what a decode reads into the field.
+// Only the root of each field is read, together with the maps at a fixed path
+// importKeyFixedMaps names. Below that a map is the field's own content — a
+// value, a nested schema, a provider's source keys — and a key there is the
+// author's, just as only a field-root `$import:` replaces content where it is
+// resolved. A map is read as a decode reads it: an alias as the map it names,
+// and a merge key `<<` as the keys of the map or maps it merges, because a field
+// decoded into a plain Go map receives those keys.
 //
-// The findings follow the order the fields are written in, one per field,
-// positioned at the `$import` key.
+// The findings follow the order the fields are written in, one per field, then
+// one per fixed map in the order importKeyFixedMaps lists them, each positioned
+// at the `$import` key where the document writes it in that map itself.
 func importKeyWhereNothingImports(key compiledKey, path string, data []byte) error {
 	accepting, asked := importFormFields[key.kind]
 	if !asked {
@@ -107,13 +130,22 @@ func importKeyWhereNothingImports(key compiledKey, path string, data []byte) err
 		return nil
 	}
 	var fields []string
-	for i := 0; i+1 < len(spec.Content); i += 2 {
-		name := spec.Content[i]
+	for _, entry := range mappingEntries(spec) {
+		name := entry.key
 		if name.Kind != yaml.ScalarNode || slices.Contains(accepting, name.Value) {
 			continue
 		}
-		if mappingEntry(spec.Content[i+1], importKey) != nil {
+		if mappingEntry(entry.value, importKey) != nil {
 			fields = append(fields, name.Value)
+		}
+	}
+	for _, at := range importKeyFixedMaps[key.kind] {
+		m := spec
+		for _, k := range at {
+			m = mappingEntry(m, k)
+		}
+		if mappingEntry(m, importKey) != nil {
+			fields = append(fields, strings.Join(at, "."))
 		}
 	}
 	if len(fields) == 0 {
@@ -155,22 +187,69 @@ func documentRoot(doc *yaml.Node) *yaml.Node {
 	return followAlias(n)
 }
 
-// mappingEntry returns the value written under key in the mapping n, followed
-// through an alias, or nil where n is not a mapping or writes no such key. A
-// merge key's mappings are not read into n: the ordered maps these fields decode
-// into read the keys a mapping writes itself, and nothing more.
+// mappingEntry returns the value under key in the mapping n, followed through an
+// alias, or nil where n is not a mapping or carries no such key. The keys are
+// those mappingEntries reads.
 func mappingEntry(n *yaml.Node, key string) *yaml.Node {
-	n = followAlias(n)
-	if n == nil || n.Kind != yaml.MappingNode {
-		return nil
-	}
-	for i := 0; i+1 < len(n.Content); i += 2 {
-		if k := n.Content[i]; k.Kind == yaml.ScalarNode && k.Value == key {
-			return followAlias(n.Content[i+1])
+	for _, e := range mappingEntries(n) {
+		if e.key.Kind == yaml.ScalarNode && e.key.Value == key {
+			return followAlias(e.value)
 		}
 	}
 	return nil
 }
+
+// keyValue is one key of a mapping and the value written under it.
+type keyValue struct{ key, value *yaml.Node }
+
+// mappingEntries returns the keys of the mapping n as a decode into a Go map
+// reads them, or nil where n is not a mapping: n followed through an alias, the
+// keys n writes itself in the order written, then the keys of each map a merge
+// key `<<` names, in the order merged, a key already read winning over a later
+// one. A merged map is expanded the same way, and a map merged twice is read
+// once.
+func mappingEntries(n *yaml.Node) []keyValue {
+	var out []keyValue
+	seen := map[string]bool{}
+	visited := map[*yaml.Node]bool{}
+	var read func(m *yaml.Node)
+	read = func(m *yaml.Node) {
+		m = followAlias(m)
+		if m == nil || m.Kind != yaml.MappingNode || visited[m] {
+			return
+		}
+		visited[m] = true
+		var merged []*yaml.Node
+		for i := 0; i+1 < len(m.Content); i += 2 {
+			k, v := m.Content[i], m.Content[i+1]
+			if k.Kind == yaml.ScalarNode && k.ShortTag() == mergeTag {
+				merged = append(merged, v)
+				continue
+			}
+			if k.Kind == yaml.ScalarNode {
+				if seen[k.Value] {
+					continue
+				}
+				seen[k.Value] = true
+			}
+			out = append(out, keyValue{key: k, value: v})
+		}
+		for _, v := range merged {
+			if v = followAlias(v); v != nil && v.Kind == yaml.SequenceNode {
+				for _, item := range v.Content {
+					read(item)
+				}
+				continue
+			}
+			read(v)
+		}
+	}
+	read(n)
+	return out
+}
+
+// mergeTag is the tag a YAML merge key `<<` resolves to.
+const mergeTag = "!!merge"
 
 // followAlias returns the node an alias names, or n itself when it is not an
 // alias. A document whose anchor is aliased inside its own content is refused

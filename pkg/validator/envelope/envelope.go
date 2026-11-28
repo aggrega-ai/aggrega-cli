@@ -48,19 +48,22 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/yamlpos"
 )
 
-// ErrEntityEnvelope is the sentinel for a document failing its
-// kind's envelope schema. errors.Is-recoverable at the pipeline
-// boundary. Every refusal this package's gate makes matches it, including
-// one reported under a condition of its own, such as
+// ErrEntityEnvelope is the sentinel for a document the envelope gate refuses:
+// one failing its kind's envelope schema, one that will not parse or that the
+// engine could not validate, and an authored entity writing `$import` as a key
+// of a `spec` map whose field does not accept `$import:`. errors.Is-recoverable
+// at the pipeline boundary. Every refusal this package's gate makes matches it,
+// including one reported under a condition of its own, such as
 // ErrDuplicatePipelineStepID.
 func ErrEntityEnvelope() error { return errEntityEnvelope }
 
-// The sentence states the condition and stops there. Three paths raise this
-// one condition — a document that will not parse, an engine that could not
-// run, and a document the schema rejected — and only the third is a document
-// the author can correct against a schema. Advice that fits the third is wrong
-// on the other two, where the document may be perfectly well-formed, so it is
-// supplied by the path where it is true rather than carried here.
+// The sentence states the condition and stops there. The paths raising it
+// differ in what an author can do: a document the schema rejected is corrected
+// against the schema, a `$import` key written where nothing imports is
+// corrected against the field, a document that will not parse is corrected as
+// YAML, and one the engine could not validate may be perfectly well-formed.
+// Advice that fits one of them is wrong on another, so each path supplies the
+// advice true of it rather than the sentence carrying any.
 var errEntityEnvelope = aggerrors.Register("entity-envelope-invalid", aggerrors.Meta{
 	ShortCode: "E0215",
 	Message:   "document envelope validation failed",

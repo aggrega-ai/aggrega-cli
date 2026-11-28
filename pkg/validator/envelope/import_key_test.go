@@ -48,44 +48,68 @@ func importKeyDocumentTail(kind Kind) string {
 }
 
 // TestImportKeyWhereNothingImportsIsRefused pins the refusal of a `$import` key
-// written as a key of a map directly under `spec` whose field does not accept
-// `$import:`, for each such map an authored entity may write. Each document
-// carries that one fault and is otherwise accepted by its schema, so the
-// refusal can only be this rule's: it reports the gate's condition, set
-// explicitly so the stage reads as a rule beyond the schema, names the kind and
-// the file, and carries one finding at the `$import` key naming the field.
+// written as a key of a map whose field does not accept `$import:`, for each such
+// map an authored entity may write: the maps directly under `spec`, and a
+// Plugin's `runtime.configKV`. Each document carries that one fault and is
+// otherwise accepted by its schema, so the refusal can only be this rule's: it
+// reports the gate's condition, set explicitly so the stage reads as a rule
+// beyond the schema, names the kind and the file, and carries one finding at
+// the `$import` key naming the field.
 func TestImportKeyWhereNothingImportsIsRefused(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
 		kind  Kind
 		field string
-		value string
+		// body is what the document writes under the field, indented beneath it;
+		// empty means the field's whole content is a `$import:` of ref.
+		body string
+		ref  string
 	}{
-		{KindComponent, "assertions", "Guards#/mappings/Probe"},
-		{KindFeature, "assertions", "Guards#/mappings/Probe"},
-		{KindRecipe, "assertions", "Guards#/mappings/Probe"},
-		{KindRecipe, "provides", "Endpoints#/mappings/Probe"},
-		{KindRecipe, "locals", "Locals#/mappings/Probe"},
-		{KindRecipe, "outputLabels", "./labels.yaml"},
-		{KindRecipe, "source", "./source.yaml"},
-		{KindFeatureRecipe, "assertions", "Guards#/mappings/Probe"},
-		{KindFeatureRecipe, "provides", "Endpoints#/mappings/Probe"},
-		{KindFeatureRecipe, "locals", "Locals#/mappings/Probe"},
-		{KindFeatureRecipe, "source", "./source.yaml"},
-		{KindAggregate, "exportedComponents", "./exports.yaml"},
+		{kind: KindComponent, field: "assertions", ref: "Guards#/mappings/Probe"},
+		{kind: KindFeature, field: "assertions", ref: "Guards#/mappings/Probe"},
+		{kind: KindRecipe, field: "assertions", ref: "Guards#/mappings/Probe"},
+		{kind: KindRecipe, field: "provides", ref: "Endpoints#/mappings/Probe"},
+		{kind: KindRecipe, field: "provides", body: "    host: \"{{ .context.instance_id }}\"\n    $import: Endpoints#/mappings/Probe\n"},
+		{kind: KindRecipe, field: "locals", ref: "Locals#/mappings/Probe"},
+		{kind: KindRecipe, field: "outputLabels", ref: "./labels.yaml"},
+		{kind: KindRecipe, field: "source", ref: "./source.yaml"},
+		{kind: KindFeatureRecipe, field: "assertions", ref: "Guards#/mappings/Probe"},
+		{kind: KindFeatureRecipe, field: "provides", ref: "Endpoints#/mappings/Probe"},
+		{kind: KindFeatureRecipe, field: "locals", ref: "Locals#/mappings/Probe"},
+		{kind: KindFeatureRecipe, field: "source", ref: "./source.yaml"},
+		{kind: KindComponent, field: "featuresSchema", body: "    $import:\n      selector: \"feature.aggrega.ai/kind=secret\"\n"},
+		{kind: KindFeature, field: "featuresSchema", body: "    $import:\n      selector: \"feature.aggrega.ai/kind=secret\"\n"},
+		{kind: KindAggregate, field: "exportedComponents", ref: "./exports.yaml"},
+		{kind: KindAggregate, field: "parameters", body: "    $import:\n      type: string\n"},
 	}
 	for _, tc := range cases {
-		t.Run(string(tc.kind)+" "+tc.field, func(t *testing.T) {
+		name := string(tc.kind) + " " + tc.field
+		if tc.body != "" {
+			name += " written beside or as a declaration"
+		}
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			doc := importKeyDocumentHead(tc.kind) +
-				"  " + tc.field + ":\n    $import: " + tc.value + "\n" +
-				importKeyDocumentTail(tc.kind)
+			body := tc.body
+			if body == "" {
+				body = "    $import: " + tc.ref + "\n"
+			}
+			doc := importKeyDocumentHead(tc.kind) + "  " + tc.field + ":\n" + body + importKeyDocumentTail(tc.kind)
 
 			_, err := ValidateBytes(tc.kind, []byte(doc), "probe.yaml")
-			assertImportKeyRefusal(t, err, tc.kind, "probe.yaml", []string{tc.field}, []int{lineOf(t, doc, "    $import: ")})
+			assertImportKeyRefusal(t, err, tc.kind, "probe.yaml", []string{tc.field}, []int{lineOf(t, doc, "    $import:")})
 		})
 	}
+
+	t.Run("Plugin runtime.configKV", func(t *testing.T) {
+		t.Parallel()
+		doc := "apiVersion: aggrega.ai/v1beta1\nkind: Plugin\nmetadata:\n  name: probe\n  version: 1.0.0\n  pluginType: linter\n" +
+			"spec:\n  abiVersion: v1beta1\n" +
+			"  runtime:\n    configKV:\n      $import: ./kv.yaml\n"
+
+		_, err := ValidateBytes(KindPlugin, []byte(doc), "plugin.yaml")
+		assertImportKeyRefusal(t, err, KindPlugin, "plugin.yaml", []string{"runtime.configKV"}, []int{lineOf(t, doc, "      $import:")})
+	})
 }
 
 // TestImportKeyWhereNothingImportsNamesEveryField pins that a document writing
@@ -102,7 +126,31 @@ func TestImportKeyWhereNothingImportsNamesEveryField(t *testing.T) {
 
 	_, err := ValidateBytes(KindRecipe, []byte(doc), "probe.yaml")
 	assertImportKeyRefusal(t, err, KindRecipe, "probe.yaml", []string{"locals", "assertions"},
-		[]int{lineOf(t, doc, "    $import: "), 0})
+		[]int{lineOf(t, doc, "    $import:"), 0})
+}
+
+// TestImportKeyMergedIntoAFieldIsRefused pins that a `$import` key a merge key
+// brings into a field is read as a decode reads it: a field decoded into a plain
+// Go map receives the merged keys, so `$import` reaches it all the same. The
+// anchored map sits below the root of a Recipe's source keys, where a key is the
+// author's own content and is not read.
+func TestImportKeyMergedIntoAFieldIsRefused(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct{ name, fields string }{
+		{"a merged map", "  outputLabels:\n    <<:\n      $import: ./labels.yaml\n"},
+		{"a merged alias in a list", "  source:\n    chart: oci://registry.example/probe\n    shared: &labels\n      $import: ./labels.yaml\n" +
+			"  outputLabels:\n    <<: [*labels]\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			doc := importKeyDocumentHead(KindRecipe) + tc.fields + importKeyDocumentTail(KindRecipe)
+
+			_, err := ValidateBytes(KindRecipe, []byte(doc), "probe.yaml")
+			assertImportKeyRefusal(t, err, KindRecipe, "probe.yaml", []string{"outputLabels"}, []int{0})
+		})
+	}
 }
 
 // TestImportKeyWhereSomethingImportsPasses pins the fields that accept
