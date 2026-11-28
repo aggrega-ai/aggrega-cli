@@ -545,6 +545,9 @@ func dnsRecords() []cloudimport.Row {
 // notImported are the hub's arm Recipes and FeatureRecipes no row reaches,
 // each with the reason. A Recipe listed here generates no row.
 var notImported = []cloudimport.NotImported{
+	{Recipe: "a2a-remote", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, with where the agent's card is read and where a caller " +
+		"obtains a token, so no resource of a template is an instance of it"},
 	{Recipe: "ai21", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -570,6 +573,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "backup-native", Reason: "a FeatureRecipe, realizing core/backup through the database service's own " +
 		"automated backups: it emits nothing, and the Recipe realizing the database configures them, so no " +
 		"resource of a template is an instance of it"},
+	{Recipe: "bland", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"template is an instance of it"},
 	{Recipe: "cloudflare-ai-gateway", Reason: "a reference realization: it writes no resource and publishes the address of a " +
 		"gateway that already exists, composed from infra.account_id, infra.gateway_id " +
 		"and infra.provider_endpoint, so no resource of a template is an instance of it"},
@@ -591,6 +597,9 @@ var notImported = []cloudimport.NotImported{
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret on a Key Vault " +
 		"secret: the importer attaches a Feature for a secret a template reads, and maps no resource to it"},
+	{Recipe: "letta", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"template is an instance of it"},
 	{Recipe: "lindy", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
@@ -622,6 +631,9 @@ var notImported = []cloudimport.NotImported{
 		"and the Recipe realizing the server publishes it, so no resource of a template is an instance of it"},
 	{Recipe: "replicate", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
+	{Recipe: "retell", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"template is an instance of it"},
 	{Recipe: "retry-policy-azure-api-management", Reason: "a FeatureRecipe, realizing core/retry-policy as an " +
 		"element of the API Management API policy the azure-api-management Recipe writes: no deployed " +
 		"resource is its own, so no resource of a template is an instance of it"},
@@ -634,6 +646,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "shared-config-app-configuration", Reason: "a FeatureRecipe, realizing core/shared-config as a " +
 		"key-value in the operator's App Configuration store: the key-value is a boundary attachment's, not a " +
 		"component's, so no row maps a resource of a template to it"},
+	{Recipe: "vapi", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"template is an instance of it"},
 }
 
 // Table returns the arm format's mapping table: the rows generated from the
