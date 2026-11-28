@@ -292,7 +292,7 @@ func (w *aggregateWriter) carriedValues(cl *Classified) []Value {
 			out = append(out, l.value)
 		}
 	case cl.Class == ClassMapped && cl.Row != nil:
-		paths := placedPaths(cl.Row)
+		paths := carriedPaths(cl)
 		if fold := instancesFold(cl.Row, n.Type); fold != nil {
 			paths = append(paths, fold.From)
 		}
@@ -304,7 +304,7 @@ func (w *aggregateWriter) carriedValues(cl *Classified) []Value {
 				continue
 			}
 			child := inst.Node
-			at(nodeRead, func(path []string) bool { return !childWrites(child, path) }, placedPaths(inst.Row)...)
+			at(nodeRead, func(path []string) bool { return !childWrites(child, path) }, carriedPaths(inst)...)
 		}
 	case cl.Class == ClassFolded:
 		var paths [][]string
@@ -315,7 +315,7 @@ func (w *aggregateWriter) carriedValues(cl *Classified) []Value {
 	case cl.Class == ClassAttached:
 		var paths [][]string
 		for _, a := range cl.Attach {
-			if a.Secret != nil {
+			if into := w.cs.byID[a.Into]; a.Secret != nil || into != nil && into.replaced(a.Slot) {
 				continue
 			}
 			for _, p := range a.Values {
@@ -327,6 +327,18 @@ func (w *aggregateWriter) carriedValues(cl *Classified) []Value {
 		at(nodeRead, every, paths...)
 	}
 	return out
+}
+
+// carriedPaths are the paths the row of cl, a mapped node, carries of its
+// node ([placedPaths]), less each its Secrets place at a slot [admit]
+// replaces, whose value the draft does not carry.
+func carriedPaths(cl *Classified) [][]string {
+	if len(cl.Replaced) == 0 || cl.Row == nil {
+		return placedPaths(cl.Row)
+	}
+	r := *cl.Row
+	r.Secrets = slices.DeleteFunc(slices.Clone(r.Secrets), func(p Placement) bool { return cl.replaced(p.Key) })
+	return placedPaths(&r)
 }
 
 // rowPaths are the paths r reads of its node: each placement's and the

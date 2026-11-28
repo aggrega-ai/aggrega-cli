@@ -884,21 +884,21 @@ func providersApart(nodes []*Node) []aggrega.Diagnostic {
 			continue
 		}
 		d := Report(CodeProviderConfigurationNotCarried, fmt.Sprintf("%s and %s are drafted as one Component, whose "+
-			"Recipe requires the provider %s, the one %s belongs to, so %s, which belongs to %s, is drafted to deploy "+
-			"through it: where it deploys through its own, draft it under a Component of its own", first.ID, n.ID,
-			providerText(first.Provider), first.ID, n.ID, providerText(n.Provider)))
+			"Recipe requires what %s belongs to, %s, so %s, which belongs to %s, is drafted to deploy as %s does: "+
+			"where it deploys through a provider of its own, draft it under a Component of its own", first.ID, n.ID,
+			first.ID, providerText(first.Provider), n.ID, providerText(n.Provider), first.ID))
 		d.SourceRef = n.Source
 		out = append(out, d)
 	}
 	return out
 }
 
-// providerText names the provider a in a message: its host, namespace and
-// type joined by slashes, then the version it is constrained to; "none" for
-// no provider.
+// providerText names the provider a in a message: the provider, its host,
+// namespace and type joined by slashes, then the version it is constrained
+// to; no provider where there is none.
 func providerText(a *schemadraft.ProviderAddress) string {
 	if a == nil {
-		return "none"
+		return "no provider"
 	}
 	var parts []string
 	for _, s := range []string{a.Host, a.Namespace, a.Type} {
@@ -906,7 +906,7 @@ func providerText(a *schemadraft.ProviderAddress) string {
 			parts = append(parts, s)
 		}
 	}
-	text := strings.Join(parts, "/")
+	text := "the provider " + strings.Join(parts, "/")
 	if a.Version != "" {
 		text += " " + a.Version
 	}

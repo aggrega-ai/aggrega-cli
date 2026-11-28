@@ -243,6 +243,7 @@ func TestAdmittedReplacesASecretTheRecipeRefuses(t *testing.T) {
 	mentions(t, "the decision", classOf(t, out, "server").Decision.Rationale, "the Recipe postgres-flexible-server "+
 		"admits only core/random-password at the slot admin_password, so the instance takes core/random-password "+
 		"there, declared with no value, in place of the core/secret-value the source gives")
+	mentions(t, "the Aggregate", aggregate, "# Parameters the draft carries nowhere: adminPassword.\n")
 
 	f.Admitted = func(string, string) (string, bool) { return "core/referenced-secret", true }
 	out, aggregate, release, _, _ = released(t, in, f, g())
@@ -258,5 +259,8 @@ func TestAdmittedReplacesASecretTheRecipeRefuses(t *testing.T) {
 	out, aggregate, _, _, _ = released(t, in, f, g())
 	if strings.Contains(instanceBlock(t, aggregate, "server"), "features:") || len(classOf(t, out, "server").Replaced) != 0 {
 		t.Errorf("a format with no Admitted replaces the secret:\n%s", aggregate)
+	}
+	if strings.Contains(aggregate, "carries nowhere") {
+		t.Errorf("a secret the instance takes is named carried nowhere:\n%s", aggregate)
 	}
 }

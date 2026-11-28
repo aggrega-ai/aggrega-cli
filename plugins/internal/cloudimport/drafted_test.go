@@ -616,10 +616,10 @@ func TestDraftedResourceRequiresTheProviderItsNodeBelongsTo(t *testing.T) {
 	}
 }
 
-// TestDraftedTogetherFromProvidersApartWarns drafts two resources of one type
+// TestDraftedTogetherFromProvidersApartWarns drafts resources of one type
 // belonging to different providers as one Component: the Recipe requires the
-// first's provider, and provider-configuration-not-carried names the second
-// and the provider it belongs to.
+// first's provider, and provider-configuration-not-carried names each other
+// one and the provider it belongs to, or that it belongs to none.
 func TestDraftedTogetherFromProvidersApartWarns(t *testing.T) {
 	queue := func(id string, provider *schemadraft.ProviderAddress) *Node {
 		return &Node{ID: id, Type: "aws_sqs_queue", Form: FormRaw, Provider: provider, Source: "main.tf:" + id,
@@ -628,15 +628,18 @@ func TestDraftedTogetherFromProvidersApartWarns(t *testing.T) {
 	east := &schemadraft.ProviderAddress{Namespace: "hashicorp", Type: "aws", Version: "~> 5.40"}
 	g := &Graph{Format: "toy", Read: []string{"main.tf"}, Nodes: []*Node{queue("jobs", east),
 		queue("mail", &schemadraft.ProviderAddress{Host: "example.com", Namespace: "acme", Type: "aws"}),
-		queue("news", east)}}
+		queue("news", east), queue("post", nil)}}
 	in := aggrega.ImportInput{Format: "toy", Target: "terraform", Name: "main.tf",
 		Catalog: &aggrega.CatalogProjection{}}
 	out := Import(in, terraformSourceFormat(g), nil)
 	noHalt(t, out.Diagnostics)
-	apart := onlyCode(t, out.Diagnostics, CodeProviderConfigurationNotCarried, 1)
-	if apart[0].SourceRef != "main.tf:mail" {
-		t.Errorf("the warning names %s, want main.tf:mail", apart[0].SourceRef)
+	apart := onlyCode(t, out.Diagnostics, CodeProviderConfigurationNotCarried, 2)
+	if apart[0].SourceRef != "main.tf:mail" || apart[1].SourceRef != "main.tf:post" {
+		t.Errorf("the warnings name %s and %s, want main.tf:mail and main.tf:post", apart[0].SourceRef,
+			apart[1].SourceRef)
 	}
-	mentions(t, "the warning", apart[0].Message, "jobs and mail are drafted as one Component",
-		"the provider hashicorp/aws ~> 5.40", "mail, which belongs to example.com/acme/aws")
+	mentions(t, "the warning", apart[0].Message, "jobs and mail are drafted as one Component, whose Recipe requires "+
+		"what jobs belongs to, the provider hashicorp/aws ~> 5.40, so mail, which belongs to the provider "+
+		"example.com/acme/aws, is drafted to deploy as jobs does")
+	mentions(t, "the warning", apart[1].Message, "so post, which belongs to no provider, is drafted")
 }
