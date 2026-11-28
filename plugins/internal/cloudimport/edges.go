@@ -830,13 +830,19 @@ func (c *classifier) deliver(ci, pk, mechanism string, entry draftyaml.Injected)
 }
 
 // envItem returns the index of the item of env whose value sits at path, -1
-// where path is no item's value; for an environment listed as an object, 0
-// where path is a member's value.
+// where path is no item's value: 0 for the value of a list written as its one
+// item, an object holding the item's members, as a source writing one nested
+// block of a type writes it; for an environment listed as an object, 0 where
+// path is a member's value.
 func envItem(env *EnvList, path []string) int {
 	if env != nil && env.listsObject() {
 		if len(path) != len(env.Path)+1 || !samePath(env.Path, path[:len(env.Path)]) {
 			return -1
 		}
+		return 0
+	}
+	if env != nil && len(path) == len(env.Path)+1 && samePath(env.Path, path[:len(env.Path)]) &&
+		strings.EqualFold(path[len(path)-1], env.Value) {
 		return 0
 	}
 	if env == nil || len(path) != len(env.Path)+2 || !samePath(env.Path, path[:len(env.Path)]) ||

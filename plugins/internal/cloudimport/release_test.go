@@ -10,6 +10,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/schemadraft"
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/aggrega"
+	"github.com/aggrega-ai/aggrega-pdk/go/pkg/importer"
 )
 
 // The paths the Release fixtures' server row places.
@@ -606,5 +607,34 @@ func TestDeployTimeTextReadingResourcesTheDraftDeclaresIsWritten(t *testing.T) {
 		if !strings.Contains(got[i].Message, want) {
 			t.Errorf("value-not-carried reads %q, want it to say %q", got[i].Message, want)
 		}
+	}
+}
+
+// TestReleaseWarnsOfASecretRealizedOtherwiseThanTheManifestMaps reads the
+// secrets of three instances, each a referenced secret: the first's
+// realization is the one the drafted Manifest maps the feature type to, a
+// later one naming another is warned value-not-carried naming its instance,
+// its slot and both realizations, and one naming the first's, or none, is not
+// warned; where no secret names a realization, nothing is warned.
+func TestReleaseWarnsOfASecretRealizedOtherwiseThanTheManifestMaps(t *testing.T) {
+	secret := func(realization string) importer.Secret {
+		return importer.Secret{Path: "features.password", Referenced: true, Origin: "db", Realization: realization}
+	}
+	entries := []importer.ReleaseEntry{
+		{Key: "pg", Secrets: []importer.Secret{secret("terraform/key-vault-secret")}},
+		{Key: "alloy", Secrets: []importer.Secret{secret("terraform/google-secret-manager-secret")}},
+		{Key: "orders", Secrets: []importer.Secret{secret("terraform/key-vault-secret"), secret("")}},
+	}
+	diags := realizationsDiffer(entries, "terraform")
+	if len(diags) != 1 || diags[0].Code != string(CodeValueNotCarried) ||
+		!strings.Contains(diags[0].Message, "the instance alloy attaches at features.password") ||
+		!strings.Contains(diags[0].Message, "terraform/google-secret-manager-secret") ||
+		!strings.Contains(diags[0].Message, "terraform/key-vault-secret") {
+		t.Errorf("diagnostics = %+v, want one value-not-carried naming alloy, its slot and both realizations", diags)
+	}
+	none := []importer.ReleaseEntry{{Key: "pg", Secrets: []importer.Secret{secret("")}},
+		{Key: "alloy", Secrets: []importer.Secret{secret("")}}}
+	if diags := realizationsDiffer(none, "terraform"); len(diags) != 0 {
+		t.Errorf("with no realization named, diagnostics = %+v, want none", diags)
 	}
 }

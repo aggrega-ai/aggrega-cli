@@ -106,7 +106,11 @@ func Release(in aggrega.ImportInput, f Format, g *Graph, classified []Classified
 // order, whose realization on target differs from the one the first secret of
 // its feature type names: the Manifest maps a feature type to one
 // FeatureRecipe, that first one, so the later secret is realized by it once
-// built.
+// built. It deliberately restates the importer kit's rule, by which
+// DraftRelease maps each feature type to the first realization it meets, the
+// entries' secrets read in order, and drops every other in silence: the kit
+// neither exports the rule nor reports what it drops, so the core reports it,
+// and a change to the kit's rule is a change here.
 func realizationsDiffer(entries []importer.ReleaseEntry, target string) []aggrega.Diagnostic {
 	first := map[string]string{}
 	var out []aggrega.Diagnostic
@@ -385,8 +389,9 @@ type envVar struct {
 // envEntries returns the entries of the environment list p, as env lists
 // them, and whether the source writes the list as one value rather than as
 // entries: for a list of items, each item, named by its member Name and set by
-// its member Value; for an environment listed as an object, each member, named
-// by its key.
+// its member Value — an object holding the member Name being the list's one
+// item, as a source writing one nested block of a type writes it; for an
+// environment listed as an object, each member, named by its key.
 func envEntries(env EnvList, p Prop) ([]envVar, bool) {
 	var out []envVar
 	if env.listsObject() {
@@ -398,10 +403,14 @@ func envEntries(env EnvList, p Prop) ([]envVar, bool) {
 		}
 		return out, false
 	}
-	if len(p.Items) == 0 {
+	items := p.Items
+	if _, named := child(p.Props, nil, env.Name); len(items) == 0 && named {
+		items = []Prop{p}
+	}
+	if len(items) == 0 {
 		return nil, true
 	}
-	for _, item := range p.Items {
+	for _, item := range items {
 		e := envVar{}
 		if name, ok := child(item.Props, nil, env.Name); ok {
 			if text, st := literalText(literalJSON(name.Value)); st == stateRead {
