@@ -865,6 +865,9 @@ var notImported = []cloudimport.NotImported{
 		"server as a load balancer — a serverless network endpoint group, a backend service, a URL map, a managed " +
 		"certificate, an HTTPS proxy and a forwarding rule — beside the public invoker binding the server's Recipe " +
 		"writes" + attachedFeature},
+	{Recipe: "public-ingress-ecs", Reason: "a FeatureRecipe, realizing core/public-ingress for a server on " +
+		"Amazon ECS as a target group, a listener rule on the operator's listener and, where the server's Recipe " +
+		"names a certificate, that certificate added to the listener" + attachedFeature},
 	{Recipe: "public-ingress-native", Reason: "a FeatureRecipe, realizing core/public-ingress as the ingress the " +
 		"server's own Recipe configures: it emits nothing, so no resource of a configuration is an instance of it"},
 	{Recipe: "random-password", Reason: "a FeatureRecipe, realizing core/random-password as a password the " +

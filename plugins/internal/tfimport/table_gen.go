@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the terraform Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "f829e7dcf213a433cdb3d2546123166d51cbca1c"
+const TableRevision = "18b2254e62620e16451441985bacbb86e3984129"
 
 // generatedRows are the mapping table's rows read from the hub's terraform Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -263,7 +263,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"task_definition", "task_role_arn"}, Key: "task_role_arn"},
 			{From: []string{"network_configuration", "assign_public_ip"}, Key: "assign_public_ip"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/server-ecs/1.2.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/server-ecs/1.3.0/recipe.yaml",
 	},
 	{
 		Key:       "aws_ecs_task_definition",

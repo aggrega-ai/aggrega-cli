@@ -44,12 +44,14 @@ const (
 		"core/gateway/azure-api-management adds its API to the service infra.api_management_name names, which " +
 		"it reads and does not create" + leftForAnswers
 	targetGroupSays = "a target group is the operator's load balancer's: the server Recipe on Amazon ECS takes " +
-		"one by its ARN under infra.overrides.target_group_arn, and the hub holds no Feature realizing public " +
-		"ingress for Amazon ECS that would carry it, so set infra.overrides.target_group_arn in the Release to " +
-		"the ARN of a target group of the operator's load balancer"
+		"one by its ARN under infra.overrides.target_group_arn, or registers its tasks with the one the " +
+		"core/public-ingress attachment of the instance renders beside a listener rule of its own, so set " +
+		"infra.overrides.target_group_arn in the Release to the ARN of a target group of the operator's load " +
+		"balancer, or attach core/public-ingress to the instance in the Aggregate"
 	listenerRuleSays = "a listener rule forwarding to a target group is the operator's load balancer's, as the " +
-		"target group is, and the hub holds no Feature realizing public ingress for Amazon ECS that would carry " +
-		"it"
+		"target group is, or the one the core/public-ingress attachment of a server on Amazon ECS renders, " +
+		"routing the attachment's host, so attach core/public-ingress to the server's instance in the Aggregate " +
+		"where the rule publishes it"
 	parameterGroupSays = "the RDS, Aurora and ElastiCache Recipes take a parameter group by name under " +
 		"infra.overrides and create none, so the group's parameters are not carried: the name an instance " +
 		"reads of it is left for the operator, who creates the group outside the draft"
@@ -72,10 +74,11 @@ const (
 // invoke permissions, the DNS zone a record is written in, the environment a
 // container app or web app runs in, resource groups, projects and the APIs
 // they enable, and the API Management service — and carry none of a target
-// group and a listener rule while no Feature realizes public ingress for
-// Amazon ECS, a parameter group, the origins and security policy of a Front
-// Door profile, a management lock and a diagnostic setting. A resource of
-// every other type is classed as any other is.
+// group and a listener rule, which the operator's load balancer holds or the
+// core/public-ingress attachment of a server on Amazon ECS renders, a
+// parameter group, the origins and security policy of a Front Door profile, a
+// management lock and a diagnostic setting. A resource of every other type is
+// classed as any other is.
 var typeRules = []cloudimport.TypeRule{
 	{Type: "aws_vpc", Class: cloudimport.ClassSubstrate, Says: networkSays},
 	{Type: "aws_vpc_*", Class: cloudimport.ClassSubstrate, Says: networkSays},

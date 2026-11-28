@@ -92,11 +92,13 @@ func (m maskedTemplate) lineAt(n int) lineState {
 
 // maskTemplate masks the template actions of text so the text reads as the
 // configuration it renders. A line holding only actions and whitespace
-// becomes empty; elsewhere a comment action writes nothing, and every other
-// action is written as the identifier __aggrega_action_<n>__, inside a string
-// or outside one, n its number among the actions masked so, by which it is
-// remembered. A newline written inside an action is kept after the line it
-// ends, so every line keeps its number.
+// becomes empty; elsewhere a comment action writes nothing, and so does a
+// control action — if, else, end, range, with — that only whitespace and other
+// actions precede on its line and a comment follows, which chooses the comment
+// the line writes; every other action is written as the identifier
+// __aggrega_action_<n>__, inside a string or outside one, n its number among
+// the actions masked so, by which it is remembered. A newline written inside
+// an action is kept after the line it ends, so every line keeps its number.
 func maskTemplate(text string) maskedTemplate {
 	spans := scanAllActions(text)
 	var (
@@ -148,19 +150,22 @@ func maskTemplate(text string) maskedTemplate {
 		}
 		alone = alone && strings.TrimSpace(text[at:end]) == ""
 		at = start
+		lead := true
 		for _, s := range line {
 			if !alone {
 				b.WriteString(text[at:s.start])
 			}
+			lead = lead && strings.TrimSpace(text[at:s.start]) == ""
 			at = s.end
 			if s.comment {
 				continue
 			}
 			open = branch(open, s.inner)
-			if !alone {
-				b.WriteString(maskPrefix + strconv.Itoa(len(m.actions)) + maskSuffix)
-				m.actions = append(m.actions, maskedAction{start: s.start, end: s.end, inner: s.inner})
+			if alone || lead && controlWord(s.inner) != "" && opensComment(text[s.end:end]) {
+				continue
 			}
+			b.WriteString(maskPrefix + strconv.Itoa(len(m.actions)) + maskSuffix)
+			m.actions = append(m.actions, maskedAction{start: s.start, end: s.end, inner: s.inner})
 		}
 		if !alone {
 			b.WriteString(text[at:end])
@@ -175,6 +180,13 @@ func maskTemplate(text string) maskedTemplate {
 	}
 	m.text = b.String()
 	return m
+}
+
+// opensComment reports whether rest, the text of a line after an action,
+// opens with a comment once its leading blanks are left out.
+func opensComment(rest string) bool {
+	rest = strings.TrimLeft(rest, " \t")
+	return strings.HasPrefix(rest, "#") || strings.HasPrefix(rest, "//") || strings.HasPrefix(rest, "/*")
 }
 
 // canonicalAction writes an action's text as every spelling of it compares

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
@@ -97,6 +98,30 @@ func noteOf(t *testing.T, notes []string, recipe string) string {
 // every line keeps its number; and each line to know the branch and the range
 // it is written in. The masked text parses as the configuration's blocks, and
 // of an attribute each branch of a decision sets, the first is read.
+// TestTerraformMaskLeavesOutAControlActionChoosingAComment masks a line whose
+// control actions choose which comment it writes: the action opening the
+// line writes nothing, so the masked text parses as the configuration, and an
+// action inside a comment is masked there, where it is read as part of the
+// comment.
+func TestTerraformMaskLeavesOutAControlActionChoosingAComment(t *testing.T) {
+	t.Parallel()
+	text := "resource \"aws_ecs_service\" \"this\" {\n" +
+		"  {{ if .features }}# public{{ else }}# private{{ end }}\n" +
+		"  name = \"{{ .context.instance_id }}\"\n" +
+		"}\n"
+	m := maskTemplate(text)
+	want := "resource \"aws_ecs_service\" \"this\" {\n" +
+		"  # public__aggrega_action_0__# private__aggrega_action_1__\n" +
+		"  name = \"__aggrega_action_2__\"\n" +
+		"}\n"
+	equal(t, "the masked text", m.text, want)
+	if _, diags := hclsyntax.ParseConfig([]byte(m.text), "main.tf", hcl.Pos{Line: 1, Column: 1}); diags.HasErrors() {
+		t.Errorf("the masked text does not parse: %v", diags)
+	}
+	equal(t, "the state of the comment's line", m.lineAt(2), lineState{})
+	equal(t, "the state of the name's line", m.lineAt(3), lineState{})
+}
+
 func TestTerraformMaskKeepsTheResourceShape(t *testing.T) {
 	t.Parallel()
 	text := "{{- /* a comment */ -}}\n" +
