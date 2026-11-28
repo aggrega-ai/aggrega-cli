@@ -677,6 +677,32 @@ func TestArmCopyOfAResourceTakesAnIDNoOtherResourceTakes(t *testing.T) {
 		"    staticsites-2:\n", "    staticsites-2-2:\n")
 }
 
+// TestRepeatedInstanceNamedLikeADeclaredResourceArm imports a 2.0 template
+// whose resource site is copied twice beside a resource whose symbolic name,
+// site-1, is the ID the second copy would take: the import drafts all three,
+// the copy taking an ID of its own, and warns reference-not-wired once,
+// naming the copy and the resource holding the ID, each by its ID and by
+// where the template writes it.
+func TestRepeatedInstanceNamedLikeADeclaredResourceArm(t *testing.T) {
+	t.Parallel()
+	out := importOf(t, src("main.json", []byte(`{`+schema+`, "languageVersion": "2.0", "contentVersion": "1.0.0.0",
+		"resources": {
+			"site": {"type": "Microsoft.Web/staticSites", "apiVersion": "2023-01-01",
+				"name": "[format('site{0}', copyIndex())]", "location": "westeurope", "copy": {"name": "loop", "count": 2}},
+			"site-1": {"type": "Microsoft.Web/staticSites", "apiVersion": "2023-01-01", "name": "declared",
+				"location": "westeurope"}}}`)))
+	if halts := coded(out, cloudimport.CodeSourceRefused); len(halts) != 0 {
+		t.Fatalf("the import halts %+v", halts)
+	}
+	holds(t, "the Aggregate", fileText(t, out, "aggregate.yaml"), "    site-0:\n", "    site-1:\n", "    site-1-2:\n")
+	warned := coded(out, cloudimport.CodeReferenceNotWired)
+	if len(warned) != 1 || warned[0].Severity != aggrega.SeverityWarn || warned[0].SourceRef != "main.json#/resources/site" {
+		t.Fatalf("reference-not-wired = %+v, want one warning at main.json#/resources/site", warned)
+	}
+	holds(t, "the warning", warned[0].Message, "the instance of site ", " as site-1-2 (main.json#/resources/site)",
+		"site-1 (main.json#/resources/site-1) takes site-1 ", "reads site-1 in its place")
+}
+
 // TestTheArmValuesHaveOneHome reads every Go source of the plugins, generated
 // and test files aside, for the literal each value below is written as, and
 // requires it in its home alone: the registry serving the Azure Verified

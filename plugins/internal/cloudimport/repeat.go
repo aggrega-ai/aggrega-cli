@@ -19,6 +19,11 @@ import (
 // the order of g.Nodes, so the IDs are the same on every run; the node takes
 // the repeated node's Source where it names none; and a dependency of
 // any node on the repeated node becomes a dependency on each of its instances.
+// Each instance given an ID other than "<id>-<key>" is reported once,
+// reference-not-wired, naming it and the node holding "<id>-<key>", each by
+// its ID and by where the source writes it: a reference the source writes to
+// that instance by its key names "<id>-<key>", and so reads the holder in
+// the instance's place.
 // Where the literal keys are none, the source deploys no instance: the node is
 // removed, nothing is drafted for it, and a resource-not-carried warning names
 // it. Where the source computes the instances when it deploys, the node stays
@@ -35,10 +40,10 @@ func Expand(g *Graph) []aggrega.Diagnostic {
 	var diags []aggrega.Diagnostic
 	var nodes []*Node
 	instances := map[string][]string{}
-	taken := map[string]bool{}
+	taken := map[string]holder{}
 	for _, n := range g.Nodes {
 		if n != nil {
-			taken[n.ID] = true
+			taken[n.ID] = holder{n: n}
 		}
 	}
 	for _, n := range g.Nodes {
@@ -55,9 +60,12 @@ func Expand(g *Graph) []aggrega.Diagnostic {
 		default:
 			ids := make([]string, 0, len(n.Repeat.Keys))
 			for _, key := range n.Repeat.Keys {
-				inst := instance(n, key, taken)
+				inst, held := instance(n, key, taken)
 				ids = append(ids, inst.ID)
 				nodes = append(nodes, inst)
+				if held != nil {
+					diags = append(diags, idTaken(n, inst, *held))
+				}
 			}
 			instances[n.ID] = ids
 		}
@@ -79,10 +87,18 @@ func Expand(g *Graph) []aggrega.Diagnostic {
 	return diags
 }
 
+// holder is a node holding an ID while Expand gives out the IDs of
+// instances: a node of the graph, or an instance, with the repeated node it
+// is an instance of.
+type holder struct {
+	n, of *Node
+}
+
 // instance returns the node n deploys for key: a node of its own, so no two
 // instances share one, with no repetition left, its ID one taken does not
-// hold, which it records there.
-func instance(n *Node, key string, taken map[string]bool) *Node {
+// hold, which it records there. Where taken holds "<id>-<key>" already, it
+// also returns what holds it; nil where the instance takes that ID.
+func instance(n *Node, key string, taken map[string]holder) (*Node, *holder) {
 	var inst Node
 	if made := callInstance(n.Repeat, key); made != nil {
 		inst = *made
@@ -91,15 +107,44 @@ func instance(n *Node, key string, taken map[string]bool) *Node {
 	}
 	id := n.ID + "-" + key
 	inst.ID = id
-	for i := 2; taken[inst.ID]; i++ {
+	var held *holder
+	if h, ok := taken[id]; ok {
+		held = &h
+	}
+	for i := 2; taken[inst.ID].n != nil; i++ {
 		inst.ID = id + "-" + strconv.Itoa(i)
 	}
-	taken[inst.ID] = true
 	inst.Repeat = nil
 	if inst.Source == "" {
 		inst.Source = n.Source
 	}
-	return &inst
+	taken[inst.ID] = holder{n: &inst, of: n}
+	return &inst, held
+}
+
+// idTaken warns that inst, the instance of n whose ID would be the one held
+// holds, takes an ID of its own: a reference the source writes to the
+// instance by its key names held's ID, and reads held in its place.
+func idTaken(n, inst *Node, held holder) aggrega.Diagnostic {
+	holding := held.n.ID + writtenAt(held.n)
+	if held.of != nil {
+		holding += ", an instance of " + held.of.ID + ","
+	}
+	d := Report(CodeReferenceNotWired, "the instance of "+n.ID+" whose ID would be "+held.n.ID+" is drafted as "+
+		inst.ID+writtenAt(inst)+", since "+holding+" takes "+held.n.ID+" already: where the source names that "+
+		"instance by its key, the draft reads "+held.n.ID+" in its place; rename one of them in the source, so "+
+		"that no instance takes the ID of another resource")
+	d.SourceRef = inst.Source
+	return d
+}
+
+// writtenAt names, in parentheses after a space, where the source writes n;
+// empty where its Source names nowhere.
+func writtenAt(n *Node) string {
+	if n.Source == "" {
+		return ""
+	}
+	return " (" + n.Source + ")"
 }
 
 // callInstance returns r's node for key, nil where r has no Instance.

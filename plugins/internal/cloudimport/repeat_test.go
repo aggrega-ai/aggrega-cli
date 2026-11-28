@@ -110,8 +110,10 @@ func TestExpandGivesEachInstanceAnIDNoOtherNodeTakes(t *testing.T) {
 		return &Graph{Nodes: []*Node{a, a1, repeated([]string{"0", "1", "2"}), {ID: "db-2"}, {ID: "db-2-2"}}}
 	}
 	g := graph()
-	if diags := Expand(g); len(diags) != 0 {
-		t.Fatalf("diagnostics = %+v", diags)
+	diags := Expand(g)
+	if len(diags) != 2 || !strings.Contains(diags[0].Message, " as a-1-2-2 ") ||
+		!strings.Contains(diags[1].Message, " as db-2-3 ") {
+		t.Fatalf("diagnostics = %+v, want one for each instance taking an ID of its own, a-1-2-2 and db-2-3", diags)
 	}
 	want := []string{"a-1-2", "a-1-2-2", "a-1-3", "db-0", "db-1", "db-2", "db-2-2", "db-2-3"}
 	if got := ids(g.Nodes); !reflect.DeepEqual(got, want) {
@@ -122,8 +124,56 @@ func TestExpandGivesEachInstanceAnIDNoOtherNodeTakes(t *testing.T) {
 		t.Fatalf("expanded = %q, want %q", g.Expanded, expanded)
 	}
 	again := graph()
-	Expand(again)
-	if !reflect.DeepEqual(ids(again.Nodes), want) {
-		t.Fatalf("a second run gives %q, want %q", ids(again.Nodes), want)
+	if diagsAgain := Expand(again); !reflect.DeepEqual(ids(again.Nodes), want) || !reflect.DeepEqual(diagsAgain, diags) {
+		t.Fatalf("a second run gives %q and %+v, want %q and %+v", ids(again.Nodes), diagsAgain, want, diags)
+	}
+}
+
+// TestExpandWarnsWhereAnInstanceIDIsTaken expands repeated nodes whose
+// "<id>-<key>" a node the source declares, an instance expanded before, or a
+// node the source writes nowhere it names takes: each instance taking an ID
+// of its own is reported once, reference-not-wired, naming the instance and
+// the node holding the ID, each by its ID and by where the source writes it
+// where it writes it anywhere, since a reference naming the instance by its
+// key reads the holder in its place. An instance whose ID no node takes is
+// reported nowhere.
+func TestExpandWarnsWhereAnInstanceIDIsTaken(t *testing.T) {
+	db := repeated([]string{"0", "1", "2"})
+	a, a1 := repeated([]string{"1-2"}), repeated([]string{"2"})
+	a.ID, a.Source, a1.ID, a1.Source = "a", "main.json#/resources/a", "a-1", "main.json#/resources/a-1"
+	q := repeated([]string{"x"})
+	q.ID, q.Source = "q", "main.json#/resources/q"
+	g := &Graph{Nodes: []*Node{a, a1, db, {ID: "db-2", Source: "main.json#/resources/other"}, q, {ID: "q-x"}}}
+	diags := Expand(g)
+	if got, want := ids(g.Nodes), []string{"a-1-2", "a-1-2-2", "db-0", "db-1", "db-2", "db-2-2", "q-x", "q-x-2"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("nodes = %q, want %q", got, want)
+	}
+	rows := []struct {
+		instance, source string
+		names            []string
+	}{
+		{"a-1-2-2", a1.Source, []string{"of a-1 ", "would be a-1-2 ", " as a-1-2-2 (main.json#/resources/a-1)",
+			"a-1-2 (main.json#/resources/a), an instance of a,", "reads a-1-2 in its place"}},
+		{"db-2-2", db.Source, []string{"of db ", "would be db-2 ", " as db-2-2 (main.json#/resources/db)",
+			"db-2 (main.json#/resources/other) takes", "reads db-2 in its place"}},
+		{"q-x-2", q.Source, []string{"of q ", "would be q-x ", " as q-x-2 (main.json#/resources/q)",
+			"since q-x takes", "reads q-x in its place"}},
+	}
+	if len(diags) != len(rows) {
+		t.Fatalf("diagnostics = %+v, want one for each of the %d instances taking an ID of its own", diags, len(rows))
+	}
+	for i, row := range rows {
+		d := diags[i]
+		if d.Code != string(CodeReferenceNotWired) || d.Severity != aggrega.SeverityWarn || d.SourceRef != row.source {
+			t.Errorf("%s: diagnostic = %+v, want a reference-not-wired warning at %s", row.instance, d, row.source)
+		}
+		for _, name := range row.names {
+			if !strings.Contains(d.Message, name) {
+				t.Errorf("%s: message %q does not hold %q", row.instance, d.Message, name)
+			}
+		}
+	}
+	if strings.Contains(diags[2].Message, "q-x (") {
+		t.Errorf("message %q names where the source writes q-x, which it writes nowhere it names", diags[2].Message)
 	}
 }

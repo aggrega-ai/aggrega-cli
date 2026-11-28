@@ -272,6 +272,49 @@ func TestIndexedReferenceSelectsTheInstance(t *testing.T) {
 	}
 }
 
+// TestRepeatedInstanceNamedLikeADeclaredResourceTerraform reads a count and
+// a for_each beside a resource declared under the name an instance of theirs
+// would take, and a topic reading that instance by its key: the declared
+// resource keeps its ID, the instance takes one of its own, and the topic,
+// whose reference names the declared resource's ID, reads that resource, of
+// which expanding warns reference-not-wired once, naming the instance and the
+// declared resource, each by its ID and where the configuration writes it.
+func TestRepeatedInstanceNamedLikeADeclaredResourceTerraform(t *testing.T) {
+	for _, row := range []struct{ name, repeat, key, other string }{
+		{"count", "count = 2", "1", "0"},
+		{"for_each", "for_each = toset([\"a\", \"b\"])", "a", "b"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			index := row.key
+			if row.name == "for_each" {
+				index = `"` + row.key + `"`
+			}
+			g, _, diags := expanded(t, filesOf("main.tf", "resource \"aws_sqs_queue\" \"q\" {\n  "+row.repeat+"\n}\n\n"+
+				"resource \"aws_sqs_queue\" \"q-"+row.key+"\" {\n  name = \"declared\"\n}\n\n"+
+				"resource \"aws_sns_topic\" \"t\" {\n  name = aws_sqs_queue.q["+index+"].arn\n}\n"))
+			declared, instance := "aws_sqs_queue.q-"+row.key, "aws_sqs_queue.q-"+row.key+"-2"
+			want := []string{"aws_sns_topic.t", declared, instance, "aws_sqs_queue.q-" + row.other}
+			slices.Sort(want)
+			if got := ids(g); !reflect.DeepEqual(got, want) {
+				t.Fatalf("nodes = %q, want %q", got, want)
+			}
+			if got := propValue(t, nodeOf(t, g, declared), "name"); !reflect.DeepEqual(got, cloudimport.Text("declared")) {
+				t.Errorf("%s's name = %#v, want the declared resource's", declared, got)
+			}
+			ref := cloudimport.Ref{Node: declared, Attr: []string{"arn"}}
+			if got := propValue(t, nodeOf(t, g, "aws_sns_topic.t"), "name"); !reflect.DeepEqual(got, ref) {
+				t.Errorf("the topic reads %#v, want %#v", got, ref)
+			}
+			naming(t, diags, cloudimport.CodeReferenceNotWired, "the instance of aws_sqs_queue.q ",
+				" as "+instance+" (main.tf:1)", declared+" (main.tf:5) takes "+declared+" ",
+				"reads "+declared+" in its place")
+			if diags[0].SourceRef != "main.tf:1" {
+				t.Errorf("source ref = %q, want main.tf:1", diags[0].SourceRef)
+			}
+		})
+	}
+}
+
 // queueModule is a local module of a queue named by its variable name, its
 // delay its variable delay, and its URL its output url.
 const queueModule = "variable \"name\" {}\n\nvariable \"delay\" {\n  default = 0\n}\n\n" +
