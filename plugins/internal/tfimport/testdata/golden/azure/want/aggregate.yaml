@@ -1,4 +1,5 @@
 # Sources read: main.tf.
+# Parameters the draft carries nowhere: db_password.
 # Substrate the source creates, left to the operator: azurerm_resource_group.main (azurerm_resource_group), azurerm_container_app_environment.main (azurerm_container_app_environment).
 apiVersion: aggrega.ai/v1beta1
 kind: Aggregate

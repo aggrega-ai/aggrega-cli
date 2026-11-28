@@ -273,7 +273,8 @@ func TestTerraformImportGoldenAws(t *testing.T) {
 // TestTerraformImportGoldenAzure imports an Azure configuration: a flexible
 // server folding the database it hosts, its password a sensitive variable,
 // which the Recipe refuses at the slot, admitting only core/random-password,
-// which the instance declares in its place; a container app reading the
+// which the instance declares in its place, the variable named among those
+// the draft carries nowhere; a container app reading the
 // server's FQDN into its environment on a connection; an Azure Verified
 // Module the table maps, the telemetry its call turns on not carried; the
 // resource group and the container app environment left to the operator.
@@ -290,6 +291,7 @@ func TestTerraformImportGoldenAzure(t *testing.T) {
 	}
 	holds(t, "the decision on the server", decisionOn(t, out, "azurerm_postgresql_flexible_server.db").Rationale,
 		"admits only core/random-password at the slot password, so the instance takes core/random-password there")
+	holds(t, "the Aggregate", fileText(t, out, "aggregate.yaml"), "# Parameters the draft carries nowhere: db_password.")
 }
 
 // TestTerraformImportGoldenGoogle imports a Google Cloud configuration: a
@@ -1000,4 +1002,36 @@ resource "google_sql_database_instance" "legacy" {
 	if legacy.AsWritten != nil || len(legacy.Body) != 2 {
 		t.Errorf("the instance no row maps takes the provider's settings: %+v", legacy.Body)
 	}
+}
+
+// TestCloudRunPublicInvokerBindingIsNotCarried imports a Cloud Run service
+// and the binding granting everyone its invoker role: the service maps to the
+// server Recipe, the binding is read as part of it and not carried, as that
+// Recipe binds the role only where the instance takes core/public-ingress, and
+// the decision on the binding says to attach it.
+func TestCloudRunPublicInvokerBindingIsNotCarried(t *testing.T) {
+	out := importOf(t, nil, sourcesOf("main.tf", `resource "google_cloud_run_v2_service" "api" {
+  name     = "orders-api"
+  location = "europe-west1"
+
+  template {
+    containers {
+      image = "europe-docker.pkg.dev/acme/apps/orders-api:1.4.2"
+    }
+  }
+}
+
+resource "google_cloud_run_v2_service_iam_member" "public" {
+  project  = google_cloud_run_v2_service.api.project
+  location = google_cloud_run_v2_service.api.location
+  name     = google_cloud_run_v2_service.api.name
+  role     = "roles/run.invoker"
+  member   = "allUsers"
+}
+`)...)
+	holds(t, "the Aggregate", fileText(t, out, "aggregate.yaml"), "    api:\n      type: core/compute/server\n")
+	lacks(t, "the Aggregate", fileText(t, out, "aggregate.yaml"), "public:")
+	holds(t, "the decision on the binding", decisionOn(t, out, "google_cloud_run_v2_service_iam_member.public").Rationale,
+		"attach core/public-ingress to the instance in the Aggregate")
+	holds(t, "the Manifest", fileText(t, out, "manifest.yaml"), "api: terraform/server-cloud-run")
 }

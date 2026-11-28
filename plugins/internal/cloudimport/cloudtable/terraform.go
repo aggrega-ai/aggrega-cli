@@ -433,7 +433,9 @@ func traversalsOf(body *hclsyntax.Body) []hcl.Traversal {
 // the one opening outside every template branch, or the one alone. A resource
 // a template range repeats, or its own count or for_each, may stand for no
 // one instance, and neither is the instance nor makes another resource
-// referenced. It returns why where m's text does not say which.
+// referenced; neither does a resource a parent link ([tfimport.ParentLinks])
+// reads as part of another resource of m ([tfModule.linkedChild]). It returns
+// why where m's text does not say which.
 func (m tfModule) instanceResource() (*tfResource, string) {
 	switch {
 	case len(m.resources) == 0:
@@ -442,9 +444,13 @@ func (m tfModule) instanceResource() (*tfResource, string) {
 		return nil, "it writes each of its resources inside a template range or under a count or for_each, so " +
 			"none stands for one instance"
 	}
+	child := map[*tfResource]bool{}
+	for _, r := range m.resources {
+		child[r] = m.linkedChild(r)
+	}
 	referenced := map[*tfResource]bool{}
 	for _, r := range m.resources {
-		if r.repeated {
+		if r.repeated || child[r] {
 			continue
 		}
 		for _, t := range traversalsOf(r.block.Body) {
@@ -456,7 +462,7 @@ func (m tfModule) instanceResource() (*tfResource, string) {
 	var free, outside []*tfResource
 	var types []string
 	for _, r := range m.resources {
-		if referenced[r] || r.repeated {
+		if referenced[r] || r.repeated || child[r] {
 			continue
 		}
 		free = append(free, r)
@@ -480,6 +486,27 @@ func (m tfModule) instanceResource() (*tfResource, string) {
 	}
 	return nil, "it writes " + tfResourceList(free) + ", each referenced by no other resource of the Recipe and " +
 		"none alone outside every template branch, so its text does not say which is the instance"
+}
+
+// linkedChild reports whether r is read as part of another resource of m: a
+// parent link of r's type names that resource, by a reference written as the
+// whole value of the link's attribute, as the importer reads the child of a
+// parent link ([tfimport.ParentLinks]).
+func (m tfModule) linkedChild(r *tfResource) bool {
+	linked := false
+	for _, l := range tfimport.ParentLinks() {
+		if !strings.EqualFold(l.Child, r.typ) {
+			continue
+		}
+		walkBody(r.block.Body, nil, func(p []string, e hclsyntax.Expression) {
+			if t, ok := e.(*hclsyntax.ScopeTraversalExpr); ok && pathIs(p, l.Path) {
+				if s := m.referenced(r.file, t.Traversal); s != nil && s != r {
+					linked = true
+				}
+			}
+		})
+	}
+	return linked
 }
 
 // tfResourceList names rs as the reader finds them in the Recipe.
@@ -948,8 +975,9 @@ func (m tfModule) attributePath(f *tfFile, t hcl.Traversal, r *tfResource) ([]st
 // and hands its input to the body it calls. Of the resources the files write,
 // the one no other resource references is the instance, and its type the
 // row's key: a resource a template range, a count or a for_each repeats is
-// none, and of several of one type, the one written outside every template
-// branch is; where it references another resource written once, which no
+// none, nor is a resource a parent link reads as part of another, which makes
+// none referenced; of several of one type, the one written outside every
+// template branch is; where it references another resource written once, which no
 // read-in rule reads in place of the reference, the text does not say which
 // stands for the instance, and the Recipe gives no row. Each value the
 // instance's resource writes as one action reading a value or an infra key

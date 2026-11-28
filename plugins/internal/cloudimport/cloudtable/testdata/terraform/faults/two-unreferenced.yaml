@@ -9,14 +9,14 @@ spec:
 
   artifacts:
     main.tf: |
-      resource "aws_apigatewayv2_api" "this" {
+      resource "acme_api" "this" {
         name = "{{ .context.instance_id }}"
       }
 
-      resource "aws_apigatewayv2_route" "this" {
-        api_id = aws_apigatewayv2_api.this.id
+      resource "acme_route" "this" {
+        api_id = acme_api.this.id
       }
 
-      resource "aws_apigatewayv2_stage" "this" {
-        api_id = aws_apigatewayv2_api.this.id
+      resource "acme_stage" "this" {
+        api_id = acme_api.this.id
       }

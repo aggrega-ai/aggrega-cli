@@ -81,6 +81,7 @@ var parentLinks = []ParentLink{
 	{Child: "google_kms_crypto_key", Path: "key_ring"},
 	{Child: "google_firestore_backup_schedule", Path: "database"},
 	{Child: "google_alloydb_instance", Path: "cluster"},
+	{Child: "google_cloud_run_v2_service_iam_member", Path: "name"},
 }
 
 // ReadIns returns the read-in rules: each attribute whose referenced resource
@@ -98,9 +99,10 @@ func ReadIns() []ReadIn {
 // resource the child is read as part of — a database, a configuration or a
 // firewall rule of its server, a companion of an S3 bucket, a member of an
 // Aurora cluster, the schedule starting a task definition or a job, the
-// endpoint of a Front Door profile, and the like. A
-// child whose attribute names several resources, or none the configuration
-// declares, is read as part of none. The list is the caller's own.
+// endpoint of a Front Door profile, a role bound on a Cloud Run service, and
+// the like. A child whose attribute names several resources, or none the
+// configuration declares, is read as part of none; the table's generator
+// reads no such child as a Recipe's instance. The list is the caller's own.
 func ParentLinks() []ParentLink {
 	return slices.Clone(parentLinks)
 }

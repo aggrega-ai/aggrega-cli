@@ -139,21 +139,7 @@ var (
 		"component.aggrega.ai/hosting":            "managed",
 		"component.aggrega.ai/upstream-licensing": "proprietary",
 	}
-	mysqlTraits = map[string]string{
-		"component.aggrega.ai/type":               "stateful-server",
-		"component.aggrega.ai/hosting":            "mixed",
-		"component.aggrega.ai/upstream-licensing": "osi-approved",
-	}
 )
-
-// withEngine returns traits with the datastore engine label given.
-func withEngine(traits map[string]string, engine string) map[string]string {
-	out := map[string]string{"datastore.aggrega.ai/engine": engine}
-	for k, v := range traits {
-		out[k] = v
-	}
-	return out
-}
 
 // dnsRecordRow returns the row of an Azure DNS record set of the record type
 // whose resource type is typ: the Recipe writes the one record set of the
@@ -225,8 +211,16 @@ var handRows = []cloudimport.Row{
 		propPath("ingress", "target_port")),
 	containerRow("azurerm_container_app", []cloudimport.Pred{noIngress}, propPath("template", "container"), nil),
 	containerRow("azurerm_container_app_job", nil, propPath("template", "container"), nil),
-	containerRow("google_cloud_run_v2_service", nil, propPath("template", "containers"),
-		propPath("template", "containers", "ports", "container_port")),
+	func() cloudimport.Row {
+		r := containerRow("google_cloud_run_v2_service", nil, propPath("template", "containers"),
+			propPath("template", "containers", "ports", "container_port"))
+		r.Folds = []cloudimport.Fold{carriesNone("google_cloud_run_v2_service_iam_member", "the Recipe binds a "+
+			"role on the service only where the instance takes core/public-ingress, binding the Cloud Run Invoker "+
+			"role to everyone, and the FeatureRecipe realizing it fronts the service with a load balancer the "+
+			"configuration does not declare, so the binding is not carried: where the service is public, attach "+
+			"core/public-ingress to the instance in the Aggregate")}
+		return r
+	}(),
 	containerRow("google_cloud_run_v2_worker_pool", nil, propPath("template", "containers"), nil),
 	func() cloudimport.Row {
 		r := containerRow("google_cloud_run_v2_job", nil, propPath("template", "template", "containers"), nil)
@@ -252,6 +246,102 @@ var handRows = []cloudimport.Row{
 		Key:     "aws_mq_broker",
 		When:    []cloudimport.Pred{{Path: propPath("engine_type"), Op: cloudimport.OpEquals, Value: "RabbitMQ"}},
 		Secrets: []cloudimport.Placement{{From: propPath("user", "password"), Key: "password"}},
+	},
+
+	// The rows merged into the generated rows of the Recipes writing, beside
+	// the resource their provides read, a child a parent link reads as part
+	// of it: what the generator does not read of them.
+	{
+		Key:   "azurerm_mysql_flexible_server",
+		Infra: []cloudimport.Placement{{From: propPath("storage", "size_gb"), Key: "storage.size", Conv: "unit:Gi"}},
+		Overrides: []cloudimport.Placement{
+			{From: propPath("resource_group_name"), Key: "resource_group_name"},
+			{From: propPath("tags"), Key: "tags"},
+		},
+		Secrets: []cloudimport.Placement{{From: propPath("administrator_password"), Key: "root_password"}},
+		Folds: slices.Concat(
+			oneOf("azurerm_mysql_flexible_database",
+				at(propPath("name"), propPath("values", "database")),
+				at(propPath("charset"), propPath("values", "charset")),
+				at(propPath("collation"), propPath("values", "collation"))),
+			[]cloudimport.Fold{
+				carriesNone("azurerm_mysql_flexible_server_configuration", "the Recipe writes the server's "+
+					"parameters from the map infra.overrides.server_configuration, which a parameter of its own "+
+					"does not fill, so set each parameter there in the Release"),
+				carriesNone("azurerm_mysql_flexible_server_firewall_rule", "the Recipe writes a server reached "+
+					"through the delegated subnet alone, with public access turned off, so it takes no firewall "+
+					"rule"),
+			}),
+	},
+	{
+		Key: "azurerm_mssql_managed_instance",
+		Values: []cloudimport.Placement{
+			{From: propPath("administrator_login"), Key: "user", Conv: "string"},
+			{From: propPath("collation"), Key: "collation", Conv: "string"},
+		},
+		Infra: []cloudimport.Placement{{From: propPath("storage_size_in_gb"), Key: "storage.size", Conv: "unit:Gi"}},
+		Overrides: []cloudimport.Placement{
+			{From: propPath("resource_group_name"), Key: "resource_group_name"},
+			{From: propPath("tags"), Key: "tags"},
+		},
+		Secrets: []cloudimport.Placement{{From: propPath("administrator_login_password"), Key: "password"}},
+		Folds:   oneOf("azurerm_mssql_managed_database", at(propPath("name"), propPath("values", "database"))),
+	},
+	{
+		Key:       "aws_bedrock_guardrail",
+		Overrides: []cloudimport.Placement{{From: propPath("tags"), Key: "tags"}},
+		Folds: []cloudimport.Fold{
+			carriesNone("aws_bedrock_guardrail_version", "the Recipe publishes a version of its own guardrail, "+
+				"which the instance's guardrail_version provides"),
+		},
+	},
+	{
+		Key:       "aws_bedrockagent_knowledge_base",
+		Overrides: []cloudimport.Placement{{From: propPath("tags"), Key: "tags"}},
+		Folds: oneOf("aws_bedrockagent_data_source",
+			at(dotted("data_source_configuration.s3_configuration.bucket_arn"), overrides("bucket_arn")),
+			at(dotted("data_source_configuration.s3_configuration.inclusion_prefixes"), overrides("inclusion_prefixes"))),
+	},
+	{
+		Key: "aws_cognito_user_pool",
+		Overrides: []cloudimport.Placement{
+			{From: propPath("user_pool_tier"), Key: "user_pool_tier"},
+			{From: propPath("tags"), Key: "tags"},
+		},
+		Folds: oneOf("aws_cognito_user_pool_client",
+			at(propPath("explicit_auth_flows"), propPath("values", "explicit_auth_flows"))),
+		Supersedes: map[string]string{
+			"Overrides.user_pool_tier": "the Recipe's header names the path after the resource's type, " +
+				"aws_cognito_user_pool.user_pool_tier, where the resource writes user_pool_tier at its own top level",
+		},
+	},
+	{
+		Key: "google_firestore_database",
+		Overrides: []cloudimport.Placement{
+			{From: propPath("project"), Key: "project_id"},
+			{From: propPath("delete_protection_state"), Key: "deletion_protection",
+				Conv: "map:DELETE_PROTECTION_ENABLED=true,DELETE_PROTECTION_DISABLED=false"},
+		},
+		Folds: []cloudimport.Fold{
+			carriesNone("google_firestore_backup_schedule", "the Recipe writes the database's backup schedule from "+
+				"the core/backup attachment of the instance, so attach core/backup to it in the Aggregate"),
+		},
+		Supersedes: map[string]string{
+			"Overrides.deletion_protection": "the resource writes DELETE_PROTECTION_ENABLED or " +
+				"DELETE_PROTECTION_DISABLED, which the Recipe's boolean deletion_protection reads through the map",
+		},
+	},
+	{
+		Key: "awscc_lex_bot",
+		Overrides: []cloudimport.Placement{
+			{From: propPath("role_arn"), Key: "role_arn"},
+			{From: propPath("bot_tags"), Key: "tags"},
+		},
+		Folds: []cloudimport.Fold{
+			carriesNone("awscc_lex_bot_version", "the Recipe publishes a version of its own bot"),
+			carriesNone("awscc_lex_bot_alias", "the Recipe writes its own alias of that version, whose ID the "+
+				"instance's bot_alias_id provides"),
+		},
 	},
 
 	// The rows written whole, keyed by the resource the Recipe's provides read,
@@ -281,58 +371,6 @@ var handRows = []cloudimport.Row{
 			{From: propPath("tags"), Key: "tags"},
 		},
 		Provides: []cloudimport.Placement{{From: propPath("address"), Key: "host"}},
-	},
-	{
-		Key: "azurerm_mysql_flexible_server", Component: "core/datastore/mysql", Category: "datastore",
-		Recipe: "mysql-flexible-server", Traits: mysqlTraits, Form: cloudimport.FormRaw,
-		Values: []cloudimport.Placement{{From: propPath("administrator_login"), Key: "user", Conv: "string"}},
-		Infra:  []cloudimport.Placement{{From: propPath("storage", "size_gb"), Key: "storage.size", Conv: "unit:Gi"}},
-		Overrides: []cloudimport.Placement{
-			{From: propPath("resource_group_name"), Key: "resource_group_name"},
-			{From: propPath("location"), Key: "location"},
-			{From: propPath("delegated_subnet_id"), Key: "delegated_subnet_id"},
-			{From: propPath("private_dns_zone_id"), Key: "private_dns_zone_id"},
-			{From: propPath("sku_name"), Key: "sku_name"},
-			{From: propPath("zone"), Key: "zone"},
-			{From: propPath("tags"), Key: "tags"},
-		},
-		Secrets:  []cloudimport.Placement{{From: propPath("administrator_password"), Key: "root_password"}},
-		Provides: []cloudimport.Placement{{From: propPath("fqdn"), Key: "host"}},
-		Requires: []cloudimport.Requirement{{Key: "values.database", Type: "string"}},
-		Folds: slices.Concat(
-			oneOf("azurerm_mysql_flexible_database",
-				at(propPath("name"), propPath("values", "database")),
-				at(propPath("charset"), propPath("values", "charset")),
-				at(propPath("collation"), propPath("values", "collation"))),
-			[]cloudimport.Fold{
-				carriesNone("azurerm_mysql_flexible_server_configuration", "the Recipe writes the server's "+
-					"parameters from the map infra.overrides.server_configuration, which a parameter of its own "+
-					"does not fill, so set each parameter there in the Release"),
-				carriesNone("azurerm_mysql_flexible_server_firewall_rule", "the Recipe writes a server reached "+
-					"through the delegated subnet alone, with public access turned off, so it takes no firewall "+
-					"rule"),
-			}),
-	},
-	{
-		Key: "azurerm_mssql_managed_instance", Component: "core/datastore/sql-server", Category: "datastore",
-		Recipe: "sql-server-azure-sql-managed-instance", Traits: managedServer, Form: cloudimport.FormRaw,
-		Values: []cloudimport.Placement{
-			{From: propPath("administrator_login"), Key: "user", Conv: "string"},
-			{From: propPath("collation"), Key: "collation", Conv: "string"},
-		},
-		Infra: []cloudimport.Placement{{From: propPath("storage_size_in_gb"), Key: "storage.size", Conv: "unit:Gi"}},
-		Overrides: []cloudimport.Placement{
-			{From: propPath("resource_group_name"), Key: "resource_group_name"},
-			{From: propPath("location"), Key: "location"},
-			{From: propPath("subnet_id"), Key: "delegated_subnet_id"},
-			{From: propPath("sku_name"), Key: "sku_name"},
-			{From: propPath("vcores"), Key: "vcores"},
-			{From: propPath("license_type"), Key: "license_type"},
-			{From: propPath("tags"), Key: "tags"},
-		},
-		Secrets:  []cloudimport.Placement{{From: propPath("administrator_login_password"), Key: "password"}},
-		Provides: []cloudimport.Placement{{From: propPath("fqdn"), Key: "host"}},
-		Folds:    oneOf("azurerm_mssql_managed_database", at(propPath("name"), propPath("values", "database"))),
 	},
 	{
 		Key:       "aws_apigatewayv2_api",
@@ -394,104 +432,6 @@ var handRows = []cloudimport.Row{
 			{Type: "azurerm_cdn_frontdoor_endpoint", Instances: true},
 			carriesNone("azurerm_cdn_frontdoor_route", "the Recipe writes its endpoint's one route, forwarding every "+
 				"request to the host the Aggregate's upstream connection publishes"),
-		},
-	},
-	{
-		Key: "aws_bedrock_guardrail", Component: "core/security/bedrock-guardrails", Category: "security",
-		Recipe: "bedrock-guardrails", Traits: managedResource, Form: cloudimport.FormRaw,
-		Overrides: []cloudimport.Placement{
-			{From: propPath("kms_key_arn"), Key: "kms_key_id"},
-			{From: propPath("tags"), Key: "tags"},
-		},
-		Provides: []cloudimport.Placement{
-			{From: propPath("guardrail_id"), Key: "guardrail_id"},
-			{From: propPath("guardrail_arn"), Key: "arn"},
-		},
-		Requires: []cloudimport.Requirement{
-			{Key: "values.blocked_input_messaging", Type: "string"},
-			{Key: "values.blocked_outputs_messaging", Type: "string"},
-		},
-		Folds: []cloudimport.Fold{
-			carriesNone("aws_bedrock_guardrail_version", "the Recipe publishes a version of its own guardrail, "+
-				"which the instance's guardrail_version provides"),
-		},
-	},
-	{
-		Key: "aws_bedrockagent_knowledge_base", Component: "core/datastore/bedrock-knowledge-bases",
-		Category: "datastore", Recipe: "bedrock-knowledge-bases", Form: cloudimport.FormRaw,
-		Traits: withEngine(managedServer, "semantic-memory"),
-		Overrides: []cloudimport.Placement{
-			{From: propPath("role_arn"), Key: "role_arn"},
-			{From: dotted("knowledge_base_configuration.vector_knowledge_base_configuration.embedding_model_arn"),
-				Key: "embedding_model_arn"},
-			{From: propPath("storage_configuration"), Key: "storage_configuration"},
-			{From: propPath("tags"), Key: "tags"},
-		},
-		Provides: []cloudimport.Placement{
-			{From: propPath("id"), Key: "knowledge_base_id"},
-			{From: propPath("arn"), Key: "arn"},
-		},
-		Folds: oneOf("aws_bedrockagent_data_source",
-			at(dotted("data_source_configuration.s3_configuration.bucket_arn"), overrides("bucket_arn")),
-			at(dotted("data_source_configuration.s3_configuration.inclusion_prefixes"), overrides("inclusion_prefixes"))),
-	},
-	{
-		Key: "aws_cognito_user_pool", Component: "core/security/cognito", Category: "security", Recipe: "cognito",
-		Traits: managedResource, Form: cloudimport.FormRaw,
-		Values: []cloudimport.Placement{{From: propPath("mfa_configuration"), Key: "mfa_configuration"}},
-		Overrides: []cloudimport.Placement{
-			{From: propPath("user_pool_tier"), Key: "user_pool_tier"},
-			{From: propPath("tags"), Key: "tags"},
-		},
-		Provides: []cloudimport.Placement{
-			{From: propPath("id"), Key: "user_pool_id"},
-			{From: propPath("arn"), Key: "arn"},
-		},
-		Folds: oneOf("aws_cognito_user_pool_client",
-			at(propPath("explicit_auth_flows"), propPath("values", "explicit_auth_flows"))),
-	},
-	{
-		Key: "google_firestore_database", Component: "core/datastore/firestore", Category: "datastore",
-		Recipe: "firestore", Traits: withEngine(managedServer, "document"), Form: cloudimport.FormRaw,
-		Values: []cloudimport.Placement{{From: propPath("type"), Key: "type"}},
-		Overrides: []cloudimport.Placement{
-			{From: propPath("project"), Key: "project_id"},
-			{From: propPath("location_id"), Key: "location"},
-			{From: propPath("database_edition"), Key: "edition"},
-			{From: propPath("delete_protection_state"), Key: "deletion_protection",
-				Conv: "map:DELETE_PROTECTION_ENABLED=true,DELETE_PROTECTION_DISABLED=false"},
-			{From: propPath("cmek_config", "kms_key_name"), Key: "kms_key_name"},
-		},
-		Provides: []cloudimport.Placement{{From: propPath("name"), Key: "database"}},
-		Folds: []cloudimport.Fold{
-			carriesNone("google_firestore_backup_schedule", "the Recipe writes the database's backup schedule from "+
-				"the core/backup attachment of the instance, so attach core/backup to it in the Aggregate"),
-		},
-	},
-	{
-		Key: "awscc_lex_bot", Component: "core/ai-agent/lex", Category: "ai-agent", Recipe: "lex",
-		Traits: managedResource, Form: cloudimport.FormRaw,
-		Values: []cloudimport.Placement{
-			{From: propPath("idle_session_ttl_in_seconds"), Key: "idle_session_ttl_in_seconds"},
-			{From: propPath("data_privacy", "child_directed"), Key: "child_directed"},
-		},
-		Overrides: []cloudimport.Placement{
-			{From: propPath("role_arn"), Key: "role_arn"},
-			{From: propPath("bot_tags"), Key: "tags"},
-		},
-		Provides: []cloudimport.Placement{
-			{From: propPath("bot_id"), Key: "agent_id"},
-			{From: propPath("arn"), Key: "arn"},
-		},
-		Requires: []cloudimport.Requirement{
-			{Key: "values.child_directed", Type: "boolean"},
-			{Key: "values.idle_session_ttl_in_seconds", Type: "integer"},
-			{Key: "values.bot_locales", Type: "array"},
-		},
-		Folds: []cloudimport.Fold{
-			carriesNone("awscc_lex_bot_version", "the Recipe publishes a version of its own bot"),
-			carriesNone("awscc_lex_bot_alias", "the Recipe writes its own alias of that version, whose ID the "+
-				"instance's bot_alias_id provides"),
 		},
 	},
 	dnsRecordRow("azurerm_dns_a_record", true),
@@ -921,6 +861,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "prompt-injection-shield-azure-api-management", Reason: "a FeatureRecipe, realizing " +
 		"core/prompt-injection-shield as a content safety check in the API Management API's policy" +
 		attachedFeature},
+	{Recipe: "public-ingress-cloud-run", Reason: "a FeatureRecipe, realizing core/public-ingress for a Cloud Run " +
+		"server as a load balancer — a serverless network endpoint group, a backend service, a URL map, a managed " +
+		"certificate, an HTTPS proxy and a forwarding rule — beside the public invoker binding the server's Recipe " +
+		"writes" + attachedFeature},
 	{Recipe: "public-ingress-native", Reason: "a FeatureRecipe, realizing core/public-ingress as the ingress the " +
 		"server's own Recipe configures: it emits nothing, so no resource of a configuration is an instance of it"},
 	{Recipe: "random-password", Reason: "a FeatureRecipe, realizing core/random-password as a password the " +

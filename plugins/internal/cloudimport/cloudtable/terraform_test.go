@@ -367,27 +367,33 @@ func TestTerraformLibraryBackedRow(t *testing.T) {
 
 // TestTerraformSeveralResourcesKeyedByTheUnreferencedOne requires, of the
 // resources a Recipe writes, the one no other references to be the instance:
-// the schedule task-ecs writes beside the task definition it starts, and the
-// service server-ecs writes beside its task definition and log group; a
+// the service server-ecs writes beside its task definition and log group; a
 // resource a count or a for_each repeats to be neither the instance nor to
 // make another referenced, so the bucket s3-object-store-amazon-s3 writes is
 // the instance and the versioning and policies are left out; and a Recipe
 // whose text does not say which resource stands for the instance to give no
 // row, the note saying why, and the coverage check to ask for it: one writing
 // two resources of two types neither of which another references, and one
-// whose unreferenced client references, through no read-in rule, a user pool
-// written once.
+// whose unreferenced client references, through no read-in rule, a pool
+// written once; and a resource a parent link reads as part of another to be
+// neither the instance nor to make that one referenced, so the task
+// definition task-ecs writes beside the schedule starting it is the instance,
+// and the user pool a Recipe writes beside its client is, the schedule and
+// the client left out.
 func TestTerraformSeveralResourcesKeyedByTheUnreferencedOne(t *testing.T) {
 	t.Parallel()
-	hub := tfHubWith(t, "two-unreferenced", "chained-pair")
+	hub := tfHubWith(t, "two-unreferenced", "chained-pair", "parent-linked")
 	rows, notes := tfRowsOrFail(t, hub)
 	task := oneRowOf(t, rows, "task-ecs")
-	equal(t, "the task's key", task.Key, "aws_scheduler_schedule")
-	equal(t, "the task's values", task.Values, []cloudimport.Placement{{From: []string{"schedule_expression"},
-		Key: "schedule", Conv: "string"}})
-	equal(t, "the task's infra", task.Infra, []cloudimport.Placement{{From: []string{"target", "ecs_parameters",
-		"task_definition_arn", "container_definitions", "0", "image"}, Key: "image", Conv: "string"}})
-	equal(t, "the task's provides", task.Provides, []cloudimport.Placement(nil))
+	equal(t, "the task's key", task.Key, "aws_ecs_task_definition")
+	equal(t, "the task's values", task.Values, []cloudimport.Placement(nil))
+	equal(t, "the task's infra", task.Infra, []cloudimport.Placement{{From: []string{"container_definitions", "0",
+		"image"}, Key: "image", Conv: "string"}})
+	equal(t, "the task's provides", task.Provides, []cloudimport.Placement{placedAt("arn", "arn")})
+	if n := noteOf(t, notes, "task-ecs"); !strings.Contains(n, "the resource aws_scheduler_schedule.this (main.tf) "+
+		"is read as part of the instance by no read-in rule, so the row leaves it out") {
+		t.Errorf("the note does not name the schedule left out: %s", n)
+	}
 	equal(t, "the server's key", oneRowOf(t, rows, "server-ecs").Key, "aws_ecs_service")
 
 	bucket := oneRowOf(t, rows, "s3-object-store-amazon-s3")
@@ -400,12 +406,19 @@ func TestTerraformSeveralResourcesKeyedByTheUnreferencedOne(t *testing.T) {
 		}
 	}
 
+	pool := oneRowOf(t, rows, "parent-linked")
+	equal(t, "the pool's key", pool.Key, "aws_cognito_user_pool")
+	if n := noteOf(t, notes, "parent-linked"); !strings.Contains(n, "the resource aws_cognito_user_pool_client.this "+
+		"(main.tf) is read as part of the instance by no read-in rule, so the row leaves it out") {
+		t.Errorf("the note does not name the client left out: %s", n)
+	}
+
 	for recipe, want := range map[string]string{
-		"two-unreferenced": "no row, since it writes aws_apigatewayv2_route.this (main.tf) and " +
-			"aws_apigatewayv2_stage.this (main.tf), of 2 types no other resource of the Recipe references",
-		"chained-pair": "no row, since the resource aws_cognito_user_pool_client.this (main.tf), which no other " +
-			"resource references, references aws_cognito_user_pool.this (main.tf), written once, which no read-in " +
-			"rule reads in place of the reference",
+		"two-unreferenced": "no row, since it writes acme_route.this (main.tf) and acme_stage.this (main.tf), of 2 " +
+			"types no other resource of the Recipe references",
+		"chained-pair": "no row, since the resource acme_pool_client.this (main.tf), which no other resource " +
+			"references, references acme_pool.this (main.tf), written once, which no read-in rule reads in place " +
+			"of the reference",
 	} {
 		equal(t, "the rows of "+recipe, rowsOf(rows, recipe), []cloudimport.Row(nil))
 		if n := noteOf(t, notes, recipe); !strings.Contains(n, want) {

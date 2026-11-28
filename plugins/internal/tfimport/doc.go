@@ -27,7 +27,8 @@
 // holds so that one list serves every reader of Terraform resources. A parent
 // link ([ParentLinks]) names an attribute by which a child names the resource
 // it belongs to, such as the server a database is created on: the child is
-// read as part of that resource, and its row folds it.
+// read as part of that resource, and its row folds it; the table's generator
+// reads no such child as the instance of a Recipe writing both.
 //
 // The format's type rules leave the substrate a configuration creates to the
 // operator, and carry none of the types no Recipe takes; its attach rules

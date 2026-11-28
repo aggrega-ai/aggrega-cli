@@ -590,8 +590,12 @@ func checkWholeHandRowsCarryTheirRequirements(t *testing.T, f format) {
 	for _, finding := range unrequired(t, h, table) {
 		t.Errorf("%s: write it under Requires in plugins/internal/%s/table.go", finding, f.pkg)
 	}
+	generated := map[string]bool{}
+	for _, g := range table.Generated {
+		generated[g.Identity()] = true
+	}
 	i := slices.IndexFunc(table.Hand, func(r cloudimport.Row) bool {
-		return r.Recipe != "" && len(h.requires[r.Component]) > 0
+		return r.Recipe != "" && !generated[r.Identity()] && len(h.requires[r.Component]) > 0
 	})
 	if i < 0 {
 		t.Fatalf("no hand row of the %s table written whole names a Component requiring a values key, so the "+
@@ -607,7 +611,7 @@ func checkWholeHandRowsCarryTheirRequirements(t *testing.T, f format) {
 			table.Hand[i].Component)
 	}
 	j := slices.IndexFunc(table.Hand, func(r cloudimport.Row) bool {
-		if r.Recipe == "" || len(r.Infra) == 0 {
+		if r.Recipe == "" || generated[r.Identity()] || len(r.Infra) == 0 {
 			return false
 		}
 		recipe, ok := h.recipe(r.Recipe)

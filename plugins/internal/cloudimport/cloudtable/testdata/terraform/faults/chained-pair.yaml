@@ -9,11 +9,11 @@ spec:
 
   artifacts:
     main.tf: |
-      resource "aws_cognito_user_pool" "this" {
+      resource "acme_pool" "this" {
         name = "{{ .context.instance_id }}"
       }
 
-      resource "aws_cognito_user_pool_client" "this" {
-        name         = "{{ .context.instance_id }}"
-        user_pool_id = aws_cognito_user_pool.this.id
+      resource "acme_pool_client" "this" {
+        name    = "{{ .context.instance_id }}"
+        pool_id = acme_pool.this.id
       }

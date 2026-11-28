@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the terraform Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "5764436c6b9d3c958808df0f8c3128858d0cbfec"
+const TableRevision = "f829e7dcf213a433cdb3d2546123166d51cbca1c"
 
 // generatedRows are the mapping table's rows read from the hub's terraform Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -30,6 +30,77 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"name"}, Key: "work_group"},
 		},
 		Origin: "generated aggrega-catalog/recipe/terraform/athena/1.0.0/recipe.yaml",
+	},
+	{
+		Key:       "aws_bedrock_guardrail",
+		Component: "core/security/bedrock-guardrails",
+		Category:  "security",
+		Recipe:    "bedrock-guardrails",
+		Traits: map[string]string{
+			"component.aggrega.ai/hosting":            "managed",
+			"component.aggrega.ai/type":               "resource",
+			"component.aggrega.ai/upstream-licensing": "proprietary",
+		},
+		Form: cloudimport.FormRaw,
+		Overrides: []cloudimport.Placement{
+			{From: []string{"kms_key_arn"}, Key: "kms_key_id"},
+		},
+		Provides: []cloudimport.Placement{
+			{From: []string{"guardrail_id"}, Key: "guardrail_id"},
+			{From: []string{"guardrail_arn"}, Key: "arn"},
+		},
+		Requires: []cloudimport.Requirement{
+			{Key: "values.blocked_input_messaging", Type: "string"},
+			{Key: "values.blocked_outputs_messaging", Type: "string"},
+		},
+		Origin: "generated aggrega-catalog/recipe/terraform/bedrock-guardrails/1.0.0/recipe.yaml",
+	},
+	{
+		Key:       "aws_bedrockagent_knowledge_base",
+		Component: "core/datastore/bedrock-knowledge-bases",
+		Category:  "datastore",
+		Recipe:    "bedrock-knowledge-bases",
+		Traits: map[string]string{
+			"component.aggrega.ai/hosting":            "managed",
+			"component.aggrega.ai/type":               "stateful-server",
+			"component.aggrega.ai/upstream-licensing": "proprietary",
+			"datastore.aggrega.ai/engine":             "semantic-memory",
+		},
+		Form: cloudimport.FormRaw,
+		Overrides: []cloudimport.Placement{
+			{From: []string{"role_arn"}, Key: "role_arn"},
+			{From: []string{"knowledge_base_configuration", "vector_knowledge_base_configuration", "embedding_model_arn"}, Key: "embedding_model_arn"},
+			{From: []string{"storage_configuration"}, Key: "storage_configuration"},
+			{From: []string{"data_source_configuration", "s3_configuration", "inclusion_prefixes"}, Key: "inclusion_prefixes"},
+		},
+		Provides: []cloudimport.Placement{
+			{From: []string{"id"}, Key: "knowledge_base_id"},
+			{From: []string{"arn"}, Key: "arn"},
+		},
+		Origin: "generated aggrega-catalog/recipe/terraform/bedrock-knowledge-bases/1.0.0/recipe.yaml",
+	},
+	{
+		Key:       "aws_cognito_user_pool",
+		Component: "core/security/cognito",
+		Category:  "security",
+		Recipe:    "cognito",
+		Traits: map[string]string{
+			"component.aggrega.ai/hosting":            "managed",
+			"component.aggrega.ai/type":               "resource",
+			"component.aggrega.ai/upstream-licensing": "proprietary",
+		},
+		Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{
+			{From: []string{"mfa_configuration"}, Key: "mfa_configuration", Conv: "string"},
+		},
+		Overrides: []cloudimport.Placement{
+			{From: []string{"aws_cognito_user_pool", "user_pool_tier"}, Key: "user_pool_tier"},
+		},
+		Provides: []cloudimport.Placement{
+			{From: []string{"id"}, Key: "user_pool_id"},
+			{From: []string{"arn"}, Key: "arn"},
+		},
+		Origin: "generated aggrega-catalog/recipe/terraform/cognito/1.0.0/recipe.yaml",
 	},
 	{
 		Key:       "aws_db_instance",
@@ -342,6 +413,32 @@ var generatedRows = []cloudimport.Row{
 			{Key: "values.records", Type: "array"},
 		},
 		Origin: "generated aggrega-catalog/recipe/terraform/dns-record-route-53/1.0.0/recipe.yaml",
+	},
+	{
+		Key:       "awscc_lex_bot",
+		Component: "core/ai-agent/lex",
+		Category:  "ai-agent",
+		Recipe:    "lex",
+		Traits: map[string]string{
+			"component.aggrega.ai/hosting":            "managed",
+			"component.aggrega.ai/type":               "resource",
+			"component.aggrega.ai/upstream-licensing": "proprietary",
+		},
+		Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{
+			{From: []string{"idle_session_ttl_in_seconds"}, Key: "idle_session_ttl_in_seconds"},
+			{From: []string{"data_privacy", "child_directed"}, Key: "child_directed"},
+		},
+		Provides: []cloudimport.Placement{
+			{From: []string{"bot_id"}, Key: "agent_id"},
+			{From: []string{"arn"}, Key: "arn"},
+		},
+		Requires: []cloudimport.Requirement{
+			{Key: "values.child_directed", Type: "boolean"},
+			{Key: "values.idle_session_ttl_in_seconds", Type: "integer"},
+			{Key: "values.bot_locales", Type: "array"},
+		},
+		Origin: "generated aggrega-catalog/recipe/terraform/lex/1.0.0/recipe.yaml",
 	},
 	{
 		Key:       "Azure/avm-res-containerregistry-registry/azurerm",
@@ -844,6 +941,58 @@ var generatedRows = []cloudimport.Row{
 		Origin: "generated aggrega-catalog/recipe/terraform/redis-azure-managed/1.0.2/recipe.yaml",
 	},
 	{
+		Key:       "azurerm_mssql_managed_instance",
+		Component: "core/datastore/sql-server",
+		Category:  "datastore",
+		Recipe:    "sql-server-azure-sql-managed-instance",
+		Traits: map[string]string{
+			"component.aggrega.ai/hosting":            "managed",
+			"component.aggrega.ai/type":               "stateful-server",
+			"component.aggrega.ai/upstream-licensing": "proprietary",
+		},
+		Form: cloudimport.FormRaw,
+		Overrides: []cloudimport.Placement{
+			{From: []string{"location"}, Key: "location"},
+			{From: []string{"subnet_id"}, Key: "delegated_subnet_id"},
+			{From: []string{"sku_name"}, Key: "sku_name"},
+			{From: []string{"vcores"}, Key: "vcores"},
+			{From: []string{"license_type"}, Key: "license_type"},
+		},
+		Provides: []cloudimport.Placement{
+			{From: []string{"fqdn"}, Key: "host"},
+		},
+		Origin: "generated aggrega-catalog/recipe/terraform/sql-server-azure-sql-managed-instance/1.0.0/recipe.yaml",
+	},
+	{
+		Key:       "azurerm_mysql_flexible_server",
+		Component: "core/datastore/mysql",
+		Category:  "datastore",
+		Recipe:    "mysql-flexible-server",
+		Traits: map[string]string{
+			"component.aggrega.ai/hosting":            "mixed",
+			"component.aggrega.ai/type":               "stateful-server",
+			"component.aggrega.ai/upstream-licensing": "osi-approved",
+		},
+		Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{
+			{From: []string{"administrator_login"}, Key: "user", Conv: "string"},
+		},
+		Overrides: []cloudimport.Placement{
+			{From: []string{"location"}, Key: "location"},
+			{From: []string{"delegated_subnet_id"}, Key: "delegated_subnet_id"},
+			{From: []string{"private_dns_zone_id"}, Key: "private_dns_zone_id"},
+			{From: []string{"sku_name"}, Key: "sku_name"},
+			{From: []string{"zone"}, Key: "zone"},
+		},
+		Provides: []cloudimport.Placement{
+			{From: []string{"fqdn"}, Key: "host"},
+		},
+		Requires: []cloudimport.Requirement{
+			{Key: "values.database", Type: "string"},
+		},
+		Origin: "generated aggrega-catalog/recipe/terraform/mysql-flexible-server/1.0.1/recipe.yaml",
+	},
+	{
 		Key:       "azurerm_storage_account",
 		Component: "core/storage/azure-blob-storage",
 		Category:  "storage",
@@ -976,7 +1125,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"template", "vpc_access", "network_interfaces", "tags"}, Key: "network_tags"},
 			{From: []string{"deletion_protection"}, Key: "deletion_protection"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/server-cloud-run/1.2.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/server-cloud-run/1.3.0/recipe.yaml",
 	},
 	{
 		Key:       "google_cloud_run_v2_worker_pool",
@@ -1125,6 +1274,32 @@ var generatedRows = []cloudimport.Row{
 			{Key: "values.type", Type: "string"},
 		},
 		Origin: "generated aggrega-catalog/recipe/terraform/document-ai/1.0.0/recipe.yaml",
+	},
+	{
+		Key:       "google_firestore_database",
+		Component: "core/datastore/firestore",
+		Category:  "datastore",
+		Recipe:    "firestore",
+		Traits: map[string]string{
+			"component.aggrega.ai/hosting":            "managed",
+			"component.aggrega.ai/type":               "stateful-server",
+			"component.aggrega.ai/upstream-licensing": "proprietary",
+			"datastore.aggrega.ai/engine":             "document",
+		},
+		Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{
+			{From: []string{"type"}, Key: "type", Conv: "string"},
+		},
+		Overrides: []cloudimport.Placement{
+			{From: []string{"location_id"}, Key: "location"},
+			{From: []string{"database_edition"}, Key: "edition"},
+			{From: []string{"delete_protection_state"}, Key: "deletion_protection"},
+			{From: []string{"cmek_config", "kms_key_name"}, Key: "kms_key_name"},
+		},
+		Provides: []cloudimport.Placement{
+			{From: []string{"name"}, Key: "database"},
+		},
+		Origin: "generated aggrega-catalog/recipe/terraform/firestore/1.0.0/recipe.yaml",
 	},
 	{
 		Key:       "google_healthcare_dataset",
