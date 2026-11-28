@@ -75,8 +75,11 @@ func Evaluable(expr hclsyntax.Expression) bool {
 // list or an object of such, an expression in parentheses, or a reference,
 // which HCL refuses with no context before computing anything. An operation,
 // a function call, a conditional, a for expression, a splat, a template
-// directive, an index or an attribute read after a computed value, and a
-// number literal past the bound anywhere in it, make it no constant.
+// directive, an index or an attribute read after a computed value, a template
+// interpolated in a template, within parentheses or not, and a number literal
+// past the bound anywhere in it, make it no constant: HCL writes a template's
+// text anew at every level it is interpolated at, so nested templates spend
+// time growing with the square of their depth.
 func Constant(expr hclsyntax.Expression) bool {
 	switch e := expr.(type) {
 	case *hclsyntax.LiteralValueExpr:
@@ -86,13 +89,13 @@ func Constant(expr hclsyntax.Expression) bool {
 		return ok && e.Op == hclsyntax.OpNegate && lit.Val.Type() == cty.Number && numberWithinBound(lit.Val)
 	case *hclsyntax.TemplateExpr:
 		for _, part := range e.Parts {
-			if !Constant(part) {
+			if template(part) || !Constant(part) {
 				return false
 			}
 		}
 		return true
 	case *hclsyntax.TemplateWrapExpr:
-		return Constant(e.Wrapped)
+		return !template(e.Wrapped) && Constant(e.Wrapped)
 	case *hclsyntax.TupleConsExpr:
 		for _, item := range e.Exprs {
 			if !Constant(item) {
@@ -112,6 +115,23 @@ func Constant(expr hclsyntax.Expression) bool {
 	case *hclsyntax.ParenthesesExpr:
 		return Constant(e.Expression)
 	case *hclsyntax.ScopeTraversalExpr:
+		return true
+	}
+	return false
+}
+
+// template reports whether expr, within any parentheses around it, is a
+// template.
+func template(expr hclsyntax.Expression) bool {
+	for {
+		p, ok := expr.(*hclsyntax.ParenthesesExpr)
+		if !ok {
+			break
+		}
+		expr = p.Expression
+	}
+	switch expr.(type) {
+	case *hclsyntax.TemplateExpr, *hclsyntax.TemplateWrapExpr:
 		return true
 	}
 	return false

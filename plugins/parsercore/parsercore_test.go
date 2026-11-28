@@ -213,3 +213,20 @@ func TestHCLParser_ExpressionsNotOperationFreeKeepTheirSourceText(t *testing.T) 
 		t.Fatalf("tree mismatch\n got: %s\nwant: %s", got, want)
 	}
 }
+
+// TestHCLParser_ATemplateInterpolatedInATemplateKeepsItsSourceText leaves a
+// template interpolated in a template, within parentheses or not, as its
+// source text, evaluating none of it, and evaluates a template interpolating
+// a literal: HCL writes a template's text anew at every level it is
+// interpolated at.
+func TestHCLParser_ATemplateInterpolatedInATemplateKeepsItsSourceText(t *testing.T) {
+	src := "nested = \"a${\"b\"}\"\nwrapped = \"a${(\"b${\"c\"}\")}\"\nplain = \"a${1}\"\n"
+	out := parsercore.ParseHCL([]byte(src))
+	if len(out.Diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %+v", out.Diagnostics)
+	}
+	want := `{"nested":"\"a${\"b\"}\"","plain":"a1","wrapped":"\"a${(\"b${\"c\"}\")}\""}`
+	if got := string(out.Tree); got != want {
+		t.Fatalf("tree mismatch\n got: %s\nwant: %s", got, want)
+	}
+}

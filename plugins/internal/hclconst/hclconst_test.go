@@ -54,9 +54,9 @@ func expression(t *testing.T, src string) hclsyntax.Expression {
 // TestConstantIsOperationFree holds of literals, templates, lists, objects,
 // parentheses and references built of literals within the bound, and of no
 // expression holding an operation, a call, a conditional, a for expression,
-// a splat, a directive, a step over a computed value or a number literal past
-// the bound; a plain number literal past the bound is evaluable and no
-// constant.
+// a splat, a directive, a step over a computed value, a template interpolated
+// in a template or a number literal past the bound; a plain number literal
+// past the bound is evaluable and no constant.
 func TestConstantIsOperationFree(t *testing.T) {
 	t.Parallel()
 	product := "1" + strings.Repeat("*1e-300", 999)
@@ -91,6 +91,10 @@ func TestConstantIsOperationFree(t *testing.T) {
 		{`[1, 2][0]`, false, false},
 		{`({ a = 1 }).a`, false, false},
 		{`"%{ if true }a%{ endif }"`, false, false},
+		{`"a${"b"}"`, false, false},
+		{`"${"b${var.x}"}"`, false, false},
+		{`"a${("b${"c"}")}"`, false, false},
+		{`["a${"b"}"]`, false, false},
 	} {
 		expr := expression(t, c.src)
 		if got := Constant(expr); got != c.constant {
