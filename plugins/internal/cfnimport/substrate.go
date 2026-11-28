@@ -39,12 +39,15 @@ const (
 	hostedZoneSays = "the hosted zone a record is written in is the operator's: the Route 53 record Recipe takes " +
 		"it by its ID under infra.overrides.HostedZoneId" + leftForAnswers
 	targetGroupSays = "a target group is the operator's load balancer's: the server Recipe on Amazon ECS takes " +
-		"one by its ARN under infra.overrides.TargetGroupArn, and the hub holds no Feature realizing public " +
-		"ingress for Amazon ECS that would carry it, so a service's TargetGroupArn reading it is not written and " +
-		"is reported value-not-carried: set infra.overrides.TargetGroupArn in the Release to the ARN of a target " +
-		"group of the operator's load balancer"
+		"one by its ARN under infra.overrides.TargetGroupArn; the hub's public-ingress-ecs realizes public " +
+		"ingress for Amazon ECS, on CloudFormation and Terraform, from a core/public-ingress attachment, and the " +
+		"import drafts no such attachment from a target group, so a service's TargetGroupArn reading it is not " +
+		"written and is reported value-not-carried: set infra.overrides.TargetGroupArn in the Release to the ARN " +
+		"of a target group of the operator's load balancer"
 	listenerRuleSays = "a listener rule forwarding to a target group is the operator's load balancer's, as the " +
-		"target group is, and the hub holds no Feature realizing public ingress for Amazon ECS that would carry it"
+		"target group is; the hub's public-ingress-ecs realizes public ingress for Amazon ECS, on CloudFormation " +
+		"and Terraform, from a core/public-ingress attachment, and the import drafts no such attachment from a " +
+		"listener rule"
 	alarmSays = "the catalog's alarm on cloudformation realizes an example Feature, to which an import maps " +
 		"nothing, so an alarm is applied to the deployed resource outside the draft"
 	ssmParameterSays = "core/shared-config on cloudformation writes one parameter of the boundary, " +
@@ -62,9 +65,9 @@ const (
 // the hosts and their images, identity and access, the Amazon ECS cluster, log
 // groups, subnet groups, load balancers and their listeners, scaling, a
 // function's invoke permissions and the hosted zone a record is written in —
-// the resources no Recipe carries, a target group and a listener rule while no
-// Feature realizes public ingress for Amazon ECS and an alarm, and what the
-// decision on a resource drafted from the source says of why: a Systems
+// the resources the draft carries none of, a target group and a listener rule,
+// from which it drafts no core/public-ingress attachment, and an alarm, and
+// what the decision on a resource drafted from the source says of why: a Systems
 // Manager parameter, an RDS parameter group and a REST API. A resource of
 // every other type is classed as any other is.
 var typeRules = []cloudimport.TypeRule{

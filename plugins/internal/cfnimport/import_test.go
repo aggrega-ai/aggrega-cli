@@ -478,19 +478,83 @@ Resources:
 	}
 }
 
-// TestTargetGroupIsNotCarriedWhileNoPublicIngressIsHeld leaves a target group
-// a service registers its tasks with, and the listener rule forwarding to it,
-// not carried, as the hub holds no Feature realizing public ingress for
-// Amazon ECS.
-func TestTargetGroupIsNotCarriedWhileNoPublicIngressIsHeld(t *testing.T) {
+// TestNoPublicIngressIsDraftedFromATargetGroup leaves a target group a service
+// registers its tasks with, and the listener rule routing a host to it, not
+// carried, each decision saying the import drafts no core/public-ingress
+// attachment from it, and attaches core/public-ingress to no instance. The
+// template routes the service through a target group and a host rule of its
+// own, the resources public-ingress-ecs renders from such an attachment, so
+// the import meets the shape it would read one from and still drafts none;
+// the service's TargetGroupArn is reported value-not-carried.
+func TestNoPublicIngressIsDraftedFromATargetGroup(t *testing.T) {
 	t.Parallel()
-	out := importGolden(t, "rds-server")
-	for _, id := range []string{"ApiTargets", "ApiRule"} {
-		holds(t, "the decision on "+id, decisionOn(t, out, id).Rationale, "not carried: ", "the hub holds no "+
-			"Feature realizing public ingress for Amazon ECS")
+	out := importText(t, routedService)
+	for _, c := range []struct{ id, resource string }{{"ApiTargets", "target group"}, {"ApiRule", "listener rule"}} {
+		d := decisionOn(t, out, c.id)
+		if d.Chosen != nil {
+			t.Errorf("the %s %s is decided %+v, want nothing drafted for it", c.resource, c.id, d.Chosen)
+		}
+		holds(t, "the decision on "+c.id, d.Rationale, "not carried: ", "the import drafts no such attachment "+
+			"from a "+c.resource)
 	}
-	lacks(t, "the Aggregate", fileText(t, out, "aggregate.yaml"), "core/public-ingress")
+	for _, path := range []string{"aggregate.yaml", "release.yaml", "manifest.yaml"} {
+		lacks(t, "the drafted "+path, fileText(t, out, path), "core/public-ingress")
+	}
+	if !slices.ContainsFunc(out.Diagnostics, func(d aggrega.Diagnostic) bool {
+		return d.Code == "value-not-carried" && strings.Contains(d.Message, "Properties.LoadBalancers.0.TargetGroupArn")
+	}) {
+		t.Errorf("no value-not-carried names the service's TargetGroupArn: %+v", out.Diagnostics)
+	}
 }
+
+// routedService is an Amazon ECS service registering its tasks with a target
+// group of its own, which a listener rule on the operator's listener routes a
+// host to.
+const routedService = `AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  ApiTargets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Port: 8080
+      Protocol: HTTP
+      TargetType: ip
+      VpcId: vpc-0a1b2c3d
+  ApiRule:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/edge/0a1b2c3d4e5f6a7b/8c9d0e1f2a3b4c5d
+      Priority: 10
+      Conditions:
+        - Field: host-header
+          Values: [orders.example.com]
+      Actions:
+        - Type: forward
+          TargetGroupArn: !Ref ApiTargets
+  ApiTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: orders-api
+      Cpu: "256"
+      Memory: "512"
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      ContainerDefinitions:
+        - Name: api
+          Image: registry.example/orders-api:1.0.0
+          Essential: true
+          PortMappings:
+            - ContainerPort: 8080
+  Api:
+    Type: AWS::ECS::Service
+    DependsOn: ApiRule
+    Properties:
+      LaunchType: FARGATE
+      TaskDefinition: !Ref ApiTask
+      LoadBalancers:
+        - ContainerName: api
+          ContainerPort: 8080
+          TargetGroupArn: !Ref ApiTargets
+`
 
 // TestSsmParameterIsDraftedFromTheSource drafts a Systems Manager parameter a
 // function reads from the source, its decision saying why: the catalog's
