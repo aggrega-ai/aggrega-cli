@@ -15,10 +15,13 @@ import (
 
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/artifactout"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pathscope"
 	"github.com/aggrega-ai/aggrega-cli/pkg/readscope"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
+	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
 // SourceReadError reports a source an import could not read: a file that could
@@ -83,18 +86,22 @@ func (e *DirectoryLinkError) Unwrap() error { return e.err }
 // nowhere or round a loop has nothing behind it and is passed over, as are pipes,
 // sockets and devices, which are never opened.
 //
-// A listing leaves out the build output folder of the workspace the import runs
-// in — the folder a build of that workspace writes its rendered files to — where
-// that folder lies beneath the directory: nothing inside it is listed, and neither
-// is a link leading to it. What a build wrote there is the build's output, not the
-// project's source, so neither recognition nor the importer's selection ever reads
-// it. The folder is compared as a place on disk rather than as a spelling, so it is
-// left out however the directory was named — `.`, a relative path, a trailing
-// separator, a path through a link. A directory that is the build output folder, or
-// lies inside it, is listed as named, since the folder is not beneath it; a
-// directory that does not hold the folder — one outside the workspace, say — is
-// listed whole, a folder of its own of the same name included; and a workspace
-// whose build has not written the folder leaves nothing out.
+// A listing leaves out the folders the workspace the import runs in keeps for
+// itself, wherever one lies beneath the directory ([workspaceFolders]): the build
+// output folder a build of that workspace writes its rendered files to, the
+// catalog folders its catalog search stacks name, and the slots of its content
+// cache where the entities and catalog snapshots it fetched are laid out. Nothing
+// inside such a folder is listed, and neither is a link leading to one. What a
+// build wrote is the build's output, and a catalog's Recipes and the modules they
+// carry are the catalog's, not the project's source, so neither recognition nor
+// the importer's selection ever reads them. Each folder is compared as a place on
+// disk rather than as a spelling, so it is left out however the directory was
+// named — `.`, a relative path, a trailing separator, a path through a link. A
+// directory that is one of the folders, or lies inside one, is listed as named,
+// since the folder is not beneath it; a directory that does not hold a folder —
+// one outside the workspace, say — is listed whole, a folder of its own of the
+// same name included; and a folder the workspace has not written leaves nothing
+// out.
 type Source struct {
 	// name is the source as the caller received it, for a refusal to name.
 	name string
@@ -136,15 +143,15 @@ func (f *sourceFile) bytes() ([]byte, error) {
 }
 
 // readSource finds the source at path, which the caller received as name: a
-// directory is listed, leaving out buildOutput where it lies beneath it as
+// directory is listed, leaving out each of leaveOut where it lies beneath it as
 // [Source] describes, and anything else is read whole exactly as a file is read,
 // so a single file's bytes are the bytes os.ReadFile returns and a path naming
 // nothing is refused with the error that read gives. A path that is a link is
-// used where it leads, as every place a person names is. An empty buildOutput
-// leaves nothing out.
-func readSource(path, name, buildOutput string) (*Source, error) {
+// used where it leads, as every place a person names is. An empty leaveOut, or
+// an empty place in it, leaves nothing out.
+func readSource(path, name string, leaveOut ...string) (*Source, error) {
 	if info, err := os.Stat(path); err == nil && info.IsDir() {
-		entries, err := listDirectory(path, buildOutput)
+		entries, err := listDirectory(path, leaveOut)
 		if err != nil {
 			return nil, &SourceReadError{Path: path, Err: err}
 		}
@@ -159,17 +166,38 @@ func readSource(path, name, buildOutput string) (*Source, error) {
 	}}}, nil
 }
 
+// workspaceFolders returns the folders of the workspace at rw that a listing of a
+// directory source leaves out wherever one lies beneath it, as [Source]
+// describes: the build output folder, composed where a build of the workspace
+// composes it, so the folder left out is the one the build wrote; the content
+// cache's entity and catalog snapshot slots, where what the workspace fetched is
+// laid out; and the catalog folders of every search stack the workspace names,
+// its own and each Release's.
+func workspaceFolders(rw *workspaceconfig.ResolvedWorkspace) []string {
+	root, cacheDir := rw.Root(), rw.Config().ResolvedArtifactCacheDir()
+	folders := []string{artifactout.DefaultOutputDirIn(root), oci.EntitiesRoot(root, cacheDir),
+		oci.CatalogSnapshotsRoot(root, cacheDir)}
+	return append(folders, rw.CatalogDirsOfEveryStack(nil)...)
+}
+
 // listDirectory lists what a directory source holds, as [Source] describes, sorted
-// by name, leaving out buildOutput wherever the walk meets it beneath dir. A
-// directory beneath it that cannot be listed fails the listing; the build output
-// folder is passed over before it is opened, so it fails nothing.
+// by name, leaving out each of leaveOut wherever the walk meets it beneath dir. A
+// directory beneath it that cannot be listed fails the listing; a folder left out
+// is passed over before it is opened, so it fails nothing.
 //
-// The directory itself is never compared with buildOutput: only a place met
-// beneath it can be left out, which is what keeps a directory that is the build
-// output folder, or lies inside it, listed as named.
-func listDirectory(dir, buildOutput string) ([]*sourceFile, error) {
+// The directory itself is never compared with leaveOut: only a place met beneath
+// it can be left out, which is what keeps a directory that is one of those
+// folders, or lies inside one, listed as named.
+func listDirectory(dir string, leaveOut []string) ([]*sourceFile, error) {
 	var entries []*sourceFile
-	isBuildOutput := func(p string) bool { return buildOutput != "" && pathscope.SamePlace(p, buildOutput) }
+	isLeftOut := func(p string) bool {
+		for _, place := range leaveOut {
+			if place != "" && pathscope.SamePlace(p, place) {
+				return true
+			}
+		}
+		return false
+	}
 	err := pathscope.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -178,7 +206,7 @@ func listDirectory(dir, buildOutput string) ([]*sourceFile, error) {
 			return nil
 		}
 		if d.IsDir() {
-			if isBuildOutput(p) {
+			if isLeftOut(p) {
 				return fs.SkipDir
 			}
 			return nil
@@ -199,7 +227,7 @@ func listDirectory(dir, buildOutput string) ([]*sourceFile, error) {
 			case target.Mode().IsRegular():
 				entry.link = true
 			case target.IsDir():
-				if isBuildOutput(p) {
+				if isLeftOut(p) {
 					return nil
 				}
 				entry.link, entry.dir = true, true

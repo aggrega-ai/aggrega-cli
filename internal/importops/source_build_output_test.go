@@ -3,9 +3,10 @@
 
 package importops
 
-// The listing of a directory source and the workspace's build output folder: what
-// a build of the workspace wrote is left out of a directory holding that folder,
-// however either is spelled, and only there.
+// The listing of a directory source and the folders the workspace keeps for
+// itself: what a build of the workspace wrote is left out of a directory holding
+// the build output folder, however either is spelled, and only there; the
+// workspace's catalog folders and content cache are left out alike.
 
 import (
 	"os"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/artifactout"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops/importopstest"
+	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
+	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
 // layBuiltProject lays a project at <scratch>/ws, the root of a workspace whose
@@ -170,5 +173,74 @@ func TestADirectoryTheBuildOutputFolderIsNotBeneathIsListedWhole(t *testing.T) {
 	}
 	if src.directory || len(src.entries) != 1 || string(src.entries[0].content) != string(body) {
 		t.Errorf("a file inside the build output folder was not read whole as a file source: %+v", src.entries)
+	}
+}
+
+// TestAWorkspaceRootIsListedWithoutItsCatalogFoldersAndContentCache holds a
+// listing of a workspace root to leaving out every folder the workspace keeps for
+// itself beside the build output folder: the conventional catalog folder, a
+// catalog folder the configuration names, one a Release's own search stack names,
+// and the content cache's entity and catalog snapshot slots, each holding a
+// Recipe's module. The project's own files are listed, and so is a folder of a
+// catalog folder's name lying deeper in the project, which is no catalog folder
+// of the workspace. The fixture measures something: read with nothing left out,
+// the root lists every module. A catalog folder imported on its own is read as
+// named.
+//
+// 🔴 PLANTED DEFECT: in workspaceFolders (internal/importops/source.go), return
+// the build output folder alone: the listing holds every module beneath the
+// catalog folders and the content cache.
+func TestAWorkspaceRootIsListedWithoutItsCatalogFoldersAndContentCache(t *testing.T) {
+	t.Parallel()
+	root := aWorkspaceDir(t)
+	config := "default_registry: \"\"\nworkspace:\n  catalog_dirs: [platform]\n  releases:\n" +
+		"    release.yaml:\n      catalog_dirs_append: [staging-catalog]\n"
+	importopstest.WriteSource(t, filepath.Join(root, workspaceconfig.ConfigFilename), config)
+	importopstest.WriteSource(t, filepath.Join(root, "release.yaml"), "kind: Release\n")
+	module := "resource \"null_resource\" \"a\" {}\n"
+	cacheDir := ".aggrega/cache"
+	var modules []string
+	for _, dir := range []string{
+		filepath.Join(root, workspaceconfig.ConventionalCatalogDir, "recipe", "a", "1.0.0", "module"),
+		filepath.Join(root, "platform", "recipe", "b", "1.0.0", "module"),
+		filepath.Join(root, "staging-catalog", "recipe", "c", "1.0.0", "module"),
+		filepath.Join(oci.EntitiesRoot(root, cacheDir), "recipe", "d", "extracted", "module"),
+		filepath.Join(oci.CatalogSnapshotsRoot(root, cacheDir), "snapshot", "extracted", "recipe", "e"),
+	} {
+		path := importopstest.WriteSource(t, filepath.Join(dir, "main.tf"), module)
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		modules = append(modules, filepath.ToSlash(rel))
+	}
+	importopstest.WriteSource(t, filepath.Join(root, "compose.yaml"), "services: {}\n")
+	importopstest.WriteSource(t, filepath.Join(root, "infra", workspaceconfig.ConventionalCatalogDir, "main.tf"), module)
+
+	unfiltered := entryNames(readDirectorySource(t, root, ""))
+	for _, m := range modules {
+		if !slices.Contains(unfiltered, m) {
+			t.Fatalf("the root read with nothing to leave out lists %v, without %s, so the case below would "+
+				"measure nothing", unfiltered, m)
+		}
+	}
+	rw := resolveWorkspaceAt(t, root)
+	src, err := readSource(root, ".", workspaceFolders(rw)...)
+	if err != nil {
+		t.Fatalf("read the workspace root: %v", err)
+	}
+	want := []string{workspaceconfig.ConfigFilename, "compose.yaml", "infra/catalog/main.tf", "release.yaml"}
+	if got := entryNames(src); !slices.Equal(got, want) {
+		t.Errorf("the workspace root is listed as %v; want %v, the catalog folders and the content cache left out",
+			got, want)
+	}
+
+	platform := filepath.Join(root, "platform")
+	src, err = readSource(platform, "platform", workspaceFolders(rw)...)
+	if err != nil {
+		t.Fatalf("read the catalog folder: %v", err)
+	}
+	if got, want := entryNames(src), []string{"recipe/b/1.0.0/module/main.tf"}; !slices.Equal(got, want) {
+		t.Errorf("the catalog folder imported on its own is listed as %v; want %v", got, want)
 	}
 }

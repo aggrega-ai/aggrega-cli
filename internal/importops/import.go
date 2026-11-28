@@ -14,7 +14,6 @@ import (
 
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 
-	"github.com/aggrega-ai/aggrega-cli/internal/artifactout"
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredcontent"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/importersocket"
 	"github.com/aggrega-ai/aggrega-cli/pkg/entitykind"
@@ -566,10 +565,9 @@ func Import(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, opts Opt
 
 	// The source is found before the catalog is loaded, so a source that cannot be
 	// read is refused as that, whatever the catalog holds. A directory is listed
-	// here and none of its files is opened yet; the folder a build of this
-	// workspace writes to is composed where the build composes it, so the folder
-	// the listing leaves out is the one the build wrote.
-	src, err := readSource(opts.SourcePath, opts.SourceName, artifactout.DefaultOutputDirIn(rw.Root()))
+	// here, without the folders the workspace keeps for itself, and none of its
+	// files is opened yet.
+	src, err := readSource(opts.SourcePath, opts.SourceName, workspaceFolders(rw)...)
 	if err != nil {
 		return Result{}, err
 	}
