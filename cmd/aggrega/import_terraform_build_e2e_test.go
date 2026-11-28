@@ -299,7 +299,7 @@ func TestTerraformImportBuildsBack(t *testing.T) {
 			parameter: "queue_name",
 			carries: map[string][]string{
 				"aggrega.modules.tf":         {`"project_id":"acme-orders"`, `secret_id = "orders-token"`},
-				"modules/token/main.tf.json": {`"auto": {}`},
+				"modules/token/main.tf.json": {`"auto": {}`, `"labels": "${var.labels}"`},
 			},
 		},
 	}

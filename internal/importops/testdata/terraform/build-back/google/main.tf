@@ -54,6 +54,7 @@ resource "google_cloud_tasks_queue" "jobs" {
 resource "google_secret_manager_secret" "token" {
   secret_id = "orders-token"
   project   = "acme-orders"
+  labels    = {}
 
   replication {
     auto {}
