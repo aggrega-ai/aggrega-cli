@@ -971,6 +971,12 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "shared-config-ssm-parameter", Reason: "a FeatureRecipe, realizing core/shared-config as one SSM " +
 		"parameter of the boundary holding the boundary's tier: the parameter it writes is none a configuration " +
 		"writes, so no resource of a configuration is an instance of it"},
+	{Recipe: "telnyx", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
+	{Recipe: "twilio", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
 	{Recipe: "vapi", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
@@ -980,6 +986,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "vertex-ai", Reason: referenceRealization},
 	{Recipe: "vertex-ai-agent", Reason: referenceRealization},
 	{Recipe: "vertex-ai-embedding", Reason: referenceRealization},
+	{Recipe: "vonage", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
 }
 
 // SlotFeature is the one feature type a Recipe's assertions admit at a
