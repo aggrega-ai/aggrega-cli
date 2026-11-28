@@ -567,8 +567,13 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "backup-native", Reason: "a FeatureRecipe, realizing core/backup through the database service's own " +
 		"automated backups: it emits nothing, and the Recipe realizing the database configures them, so no " +
 		"resource of a template is an instance of it"},
+	{Recipe: "cloudflare-ai-gateway", Reason: "a reference realization: it writes no resource and publishes the address of a " +
+		"gateway that already exists, composed from infra.account_id, infra.gateway_id " +
+		"and infra.provider_endpoint, so no resource of a template is an instance of it"},
 	{Recipe: "cohere", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
+	{Recipe: "databricks", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "foundry-agent-service", Reason: "a reference realization: it writes no resource and publishes the " +
 		"agent the endpoint infra.endpoint names serves, so no resource of a template is an instance of it"},
 	{Recipe: "gemini", Reason: "a reference realization: it writes no resource and publishes the service's " +
@@ -588,6 +593,8 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "openai", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
+	{Recipe: "openai-compatible", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "openai-embedding", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
@@ -599,6 +606,8 @@ var notImported = []cloudimport.NotImported{
 		"Recipe writes: no deployed resource is its own, so no resource of a template is an instance of it"},
 	{Recipe: "public-ingress-native", Reason: "a FeatureRecipe, realizing core/public-ingress: it emits nothing, " +
 		"and the Recipe realizing the server publishes it, so no resource of a template is an instance of it"},
+	{Recipe: "replicate", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "retry-policy-azure-api-management", Reason: "a FeatureRecipe, realizing core/retry-policy as an " +
 		"element of the API Management API policy the azure-api-management Recipe writes: no deployed " +
 		"resource is its own, so no resource of a template is an instance of it"},
