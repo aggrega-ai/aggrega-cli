@@ -317,7 +317,13 @@ var notImported = []cloudimport.NotImported{
 		"of a template is an instance of it"},
 	{Recipe: "storage-alarm", Reason: "a FeatureRecipe, realizing the example Feature example/storage-alarm: a " +
 		"Feature is attached to an instance, and an import maps to no example"},
+	{Recipe: "telnyx", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
+		"defaults to the service's own, so no resource of a template is an instance of it"},
+	{Recipe: "twilio", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
+		"defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "vapi", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
+		"defaults to the service's own, so no resource of a template is an instance of it"},
+	{Recipe: "vonage", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
 		"defaults to the service's own, so no resource of a template is an instance of it"},
 }
 
