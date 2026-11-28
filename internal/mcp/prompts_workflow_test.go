@@ -415,7 +415,7 @@ func TestMigratePromptNamesTheImportToolBeforeTheHandPath(t *testing.T) {
 	if !strings.Contains(body, "the part you do by hand for a format no importer covers") {
 		t.Error("the body's first step does not say the reading is the hand path's own part")
 	}
-	for _, covered := range []string{"Azure Resource Manager templates", "CloudFormation templates", "Compose applications"} {
+	for _, covered := range []string{"Azure Resource Manager templates", "CloudFormation templates", "Terraform configurations", "Compose applications"} {
 		if !strings.Contains(body, covered) {
 			t.Errorf("the body does not name %q among the formats an importer covers", covered)
 		}

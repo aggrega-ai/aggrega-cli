@@ -518,6 +518,10 @@ func TestSelectFormat(t *testing.T) {
 			content: cfnNoTransform, wantErr: true},
 		{name: "a JSON object holding resources beside its parameters is refused", source: "stack.json",
 			content: cfnResourcesAndParameters, wantErr: true},
+		{name: "a Terraform file holding only variable blocks", source: "variables.tf",
+			content: []byte("variable \"env\" {\n  type = string\n}\n"), want: "terraform"},
+		{name: "a Terraform configuration in JSON", source: "main.tf.json",
+			content: []byte(`{"resource":{"aws_sqs_queue":{"jobs":{"name":"jobs"}}}}`), want: "terraform"},
 		{name: "explicit terraform-schema wins over a Compose file", explicit: "terraform-schema",
 			source: "compose.yaml", content: composeFile, want: "terraform-schema"},
 	}
@@ -537,7 +541,7 @@ func TestSelectFormat(t *testing.T) {
 					t.Fatalf("UndetectedFormatError.Path() = %q; want %q", undetected.Path(), tc.source)
 				}
 				if want := []string{"langflow", "flowise", "n8n", "mcp", "compose", "dify", "crewai", "langgraph", "google-adk",
-					"agent-framework", "cloudformation-schema", "terraform-schema", "arm-schema", "arm", "cloudformation"}; !slices.Equal(undetected.Formats(), want) {
+					"agent-framework", "cloudformation-schema", "terraform-schema", "arm-schema", "arm", "cloudformation", "terraform"}; !slices.Equal(undetected.Formats(), want) {
 					t.Fatalf("the refusal offers %v as the formats to name; the catalog's importers advertise %v",
 						undetected.Formats(), want)
 				}
@@ -568,6 +572,7 @@ func TestSchemaImportersRecognisedAndNotCrossMatched(t *testing.T) {
 	const schemas = "../../plugins/internal/schemadraft/"
 	const armTestdata = "../../plugins/internal/armimport/testdata/"
 	const cfnTestdata = "../../plugins/internal/cfnimport/testdata/"
+	const tfTestdata = "../../plugins/internal/tfimport/testdata/"
 	read := func(path string) []byte {
 		t.Helper()
 		body, err := os.ReadFile(path)
@@ -596,6 +601,10 @@ func TestSchemaImportersRecognisedAndNotCrossMatched(t *testing.T) {
 		{"a CloudFormation template in JSON", "template.json", cfnTestdata + "forms/template.json", "cloudformation"},
 		{"a SAM template", "template.yaml", cfnTestdata + "sam/template.yaml", "cloudformation"},
 		{"a CloudFormation parameters file of ParameterKey entries", "parameters.json", cfnTestdata + "params/list.json", "cloudformation"},
+		{"a Terraform configuration", "main.tf", tfTestdata + "single/main.tf", "terraform"},
+		{"a Terraform configuration in JSON", "main.tf.json", tfTestdata + "cdktf/main.tf.json", "terraform"},
+		{"a Terraform variable file", "prod.tfvars", tfTestdata + "varsonly/prod.tfvars", "terraform"},
+		{"a Terraform dependency lock file", ".terraform.lock.hcl", tfTestdata + "initialised/.terraform.lock.hcl", "terraform"},
 		{"a Compose file", "compose.yaml", "testdata/compose/compose-for-agents/langgraph.compose.yaml", "compose"},
 		{"a Langflow export", "flow.json", "../compiler/importersocket/testdata/langflow-flow.json", "langflow"},
 		{"a Flowise export", "flow.json", "../compiler/importersocket/testdata/flowise-flow.json", "flowise"},

@@ -73,6 +73,8 @@ const (
 	armParametersFixture  = "../../plugins/internal/armimport/testdata/parameters/one.parameters.json"
 	cfnTemplateFixture    = "../../plugins/internal/cfnimport/testdata/forms/long.yaml"
 	cfnParametersFixture  = "../../plugins/internal/cfnimport/testdata/params/list.json"
+	tfConfigFixture       = "../../plugins/internal/tfimport/testdata/single/main.tf"
+	tfJSONFixture         = "../../plugins/internal/tfimport/testdata/cdktf/main.tf.json"
 )
 
 // importWorkspaceConfig is the configuration every fixture workspace here

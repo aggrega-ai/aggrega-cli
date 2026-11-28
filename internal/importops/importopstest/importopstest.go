@@ -102,6 +102,7 @@ var referenceImporters = []referenceImporter{
 	{format: "arm-schema", fixture: "arm-schema-importer.wasm", name: "import-arm-schema"},
 	{format: "arm", fixture: "arm-importer.wasm", name: "import-arm"},
 	{format: "cloudformation", fixture: "cloudformation-importer.wasm", name: "import-cloudformation"},
+	{format: "terraform", fixture: "terraform-importer.wasm", name: "import-terraform"},
 }
 
 // referenceImporterFor returns the reference importer serving format, failing
@@ -167,7 +168,7 @@ type Importer struct {
 	Version string
 	// Format is the format whose reference importer the entity is generated from,
 	// written as the bare format (langflow, flowise, n8n, mcp, compose, dify, crewai, langgraph, google-adk,
-	// agent-framework, cloudformation-schema, terraform-schema, arm-schema, arm, cloudformation) — and so the one format the
+	// agent-framework, cloudformation-schema, terraform-schema, arm-schema, arm, cloudformation, terraform) — and so the one format the
 	// entity advertises, which is what the catalog selects an importer by.
 	Format string
 }

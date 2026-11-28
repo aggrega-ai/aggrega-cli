@@ -437,6 +437,10 @@ func TestShapeDetectionReachesTheImportToolOverAListener(t *testing.T) {
 			readImportFixture(t, cfnTemplateFixture), "cloudformation"},
 		{"a CloudFormation parameters file, told by its first entry's ParameterKey", "params.json",
 			readImportFixture(t, cfnParametersFixture), "cloudformation"},
+		{"a Terraform configuration, told by its blocks", "main.tf",
+			readImportFixture(t, tfConfigFixture), "terraform"},
+		{"a Terraform configuration in JSON, told by its resources", "main.tf.json",
+			readImportFixture(t, tfJSONFixture), "terraform"},
 	} {
 		t.Run(tc.scenario, func(t *testing.T) {
 			f := newScopeGridFixture(t, false)

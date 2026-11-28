@@ -66,6 +66,10 @@ var everyAgentFlowFixture = []struct {
 	{"cloudformation", "../../plugins/internal/cfnimport/testdata/forms/template.json"},
 	{"cloudformation", "../../plugins/internal/cfnimport/testdata/sam/template.yaml"},
 	{"cloudformation", "../../plugins/internal/cfnimport/testdata/params/list.json"},
+	{"terraform", "../../plugins/internal/tfimport/testdata/single/main.tf"},
+	{"terraform", "../../plugins/internal/tfimport/testdata/cdktf/main.tf.json"},
+	{"terraform", "../../plugins/internal/tfimport/testdata/varsonly/prod.tfvars"},
+	{"terraform", "../../plugins/internal/tfimport/testdata/initialised/.terraform.lock.hcl"},
 }
 
 // importedUnder gives the census's fixtures whose file in the test data is not
@@ -343,15 +347,15 @@ func TestASourceNoImporterRecognisesIsRefusedNamingTheAdvertisedFormats(t *testi
 	if code == 0 || !strings.Contains(process,
 		"(for example --format agent-framework, --format arm-schema, --format arm, --format cloudformation-schema, --format cloudformation, --format compose, "+
 			"--format crewai, --format dify, --format flowise, --format google-adk, --format langflow, "+
-			"--format langgraph, --format mcp, --format n8n or --format terraform-schema)") {
+			"--format langgraph, --format mcp, --format n8n, --format terraform-schema or --format terraform)") {
 		t.Errorf("the command's refusal (exit %d) does not offer the advertised formats:\n%s", code, process)
 	}
 	if answer := importThroughTheTool(t, root, map[string]any{"source": "mystery.json"}); !answer.refused ||
-		!strings.Contains(answer.text, `one of "agent-framework", "arm-schema", "arm", "cloudformation-schema", "cloudformation", "compose", "crewai", "dify", "flowise", "google-adk", "langflow", "langgraph", "mcp", "n8n", "terraform-schema"`) {
+		!strings.Contains(answer.text, `one of "agent-framework", "arm-schema", "arm", "cloudformation-schema", "cloudformation", "compose", "crewai", "dify", "flowise", "google-adk", "langflow", "langgraph", "mcp", "n8n", "terraform-schema", "terraform"`) {
 		t.Errorf("the tool's refusal (refused=%v) does not offer the advertised formats: %s", answer.refused, answer.text)
 	}
 	if answer := importThroughTheSession(t, root, map[string]any{"source": "mystery.json", "outputDir": "drafts"}); !strings.Contains(
-		answer.refusal, "(for example agent-framework or arm-schema or arm or cloudformation-schema or cloudformation or compose or crewai or dify or flowise or google-adk or langflow or langgraph or mcp or n8n or terraform-schema)") {
+		answer.refusal, "(for example agent-framework or arm-schema or arm or cloudformation-schema or cloudformation or compose or crewai or dify or flowise or google-adk or langflow or langgraph or mcp or n8n or terraform-schema or terraform)") {
 		t.Errorf("the session's refusal does not offer the advertised formats: %q", answer.refusal)
 	}
 }

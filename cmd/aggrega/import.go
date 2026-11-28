@@ -397,7 +397,18 @@ by a Transform beside its Resources, and the parameters file beside it, in any
 of the forms the AWS CLI reads; a template with neither a version line nor a
 Transform is imported with --format cloudformation. It drafts an Aggregate, a
 Release and the catalog entities a resource no Component covers is drafted as,
-and, where an import names no --target, a Manifest for cloudformation. A directory is
+and, where an import names no --target, a Manifest for cloudformation. The
+terraform importer reads a Terraform or OpenTofu configuration, in HCL or JSON,
+recognized by a .tf file holding a resource, module, data, variable, output,
+provider, terraform or locals block, or a .tf.json file holding resources or
+module calls, with the local modules it calls, the variable files, the record of
+the modules terraform init installed and the dependency lock file beside it; a
+directory is recognized by those files alone. It differs from terraform-schema,
+which reads the export of terraform providers schema -json and drafts the
+Components and Recipes a provider's resources would take, in that terraform reads
+a configuration's own resources: it drafts an Aggregate, a Release and the
+catalog entities a resource no Component covers is drafted as, and, where an
+import names no --target, a Manifest for terraform. A directory is
 recognized the same way over the files it holds: each signature is tried against the files
 its file names match, and a signature that names no file applies to none of
 them. If no signature matches, import stops, asks for --format and names the
@@ -555,7 +566,7 @@ source the write would refuse is refused here too.`,
 			return nil
 		},
 	}
-	c.Flags().StringVar(&opts.format, "format", "", "Name the source format explicitly, overriding detection by the importers' signatures (for example langflow, flowise, n8n, mcp, compose, dify, crewai, langgraph, google-adk, agent-framework, cloudformation-schema, terraform-schema, arm-schema, arm or cloudformation)")
+	c.Flags().StringVar(&opts.format, "format", "", "Name the source format explicitly, overriding detection by the importers' signatures (for example langflow, flowise, n8n, mcp, compose, dify, crewai, langgraph, google-adk, agent-framework, cloudformation-schema, terraform-schema, arm-schema, arm, cloudformation or terraform)")
 	c.Flags().StringVar(&opts.target, "target", "", "Draft a Manifest for this provider capability — the word a Recipe's spec.capability binds to, for example compose or helm — mapping each component type and feature type the drafts need to the Recipe or feature recipe of that capability the workspace's catalog offers for it, the one there is or, among several, the one named after the type, and point the drafted Release at it. A capability no Recipe in the catalog binds to is refused before the importer runs. Without it the import drafts for the target the importer declares its drafts default to, where a Recipe in the catalog binds to it; an importer declaring none, or one no Recipe binds to, drafts no Manifest; --sync reuses the target the earlier import was given.")
 	c.Flags().BoolVar(&opts.dryRun, "dry-run", false, "Do everything except write: hand back the drafted files as content, naming the file each is for, and create or modify nothing. Every other behaviour is the write's, the importer run included. Without it the drafts are written to disk.")
 	c.Flags().StringVar(&opts.outputDir, "output-dir", "", "Directory the drafted files are written under. A relative path resolves against the directory you run the command in, and a drive named bare on Windows, such as D:, is the current directory on that drive. Without it the drafts are written beneath the root of the workspace the run resolved.")
