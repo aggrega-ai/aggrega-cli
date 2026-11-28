@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the arm Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "ab73ffc0acabdbe47a462dc643d5914ca0b9d015"
+const TableRevision = "86d655e7406c3de67b2e9e3f3cc9fd924c0c13d0"
 
 // generatedRows are the mapping table's rows read from the hub's arm Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and

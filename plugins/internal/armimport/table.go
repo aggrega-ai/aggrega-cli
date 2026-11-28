@@ -545,6 +545,8 @@ func dnsRecords() []cloudimport.Row {
 // notImported are the hub's arm Recipes and FeatureRecipes no row reaches,
 // each with the reason. A Recipe listed here generates no row.
 var notImported = []cloudimport.NotImported{
+	{Recipe: "ai21", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
@@ -565,13 +567,21 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "backup-native", Reason: "a FeatureRecipe, realizing core/backup through the database service's own " +
 		"automated backups: it emits nothing, and the Recipe realizing the database configures them, so no " +
 		"resource of a template is an instance of it"},
+	{Recipe: "cohere", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "foundry-agent-service", Reason: "a reference realization: it writes no resource and publishes the " +
 		"agent the endpoint infra.endpoint names serves, so no resource of a template is an instance of it"},
+	{Recipe: "gemini", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a template is an instance of it"},
+	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret on a Key Vault " +
 		"secret: the importer attaches a Feature for a secret a template reads, and maps no resource to it"},
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys a Container Apps job with a manual trigger, so no resource of a " +
 		"template is an instance of it"},
+	{Recipe: "mistral", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
