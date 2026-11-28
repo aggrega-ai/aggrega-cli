@@ -1256,10 +1256,15 @@ var versionSchema = &hcl.BodySchema{Attributes: []hcl.AttributeSchema{{Name: "ve
 // configuration, of the source given, calls: the exact version its version
 // argument states ([exactVersion]); else the version the record of the
 // installed modules gives the call's key, where that record installed it
-// from the source the call names, as [tfaddr.Address.Key] reads both — the
-// record writes a registry address qualified by its host, which the call
-// need not; else empty. A record of the call's key installed from another
-// source is not used, and a note names it.
+// from the source the call names; else empty. A record and a call are
+// compared only where both are registry addresses, public or private, as
+// [tfaddr.Address.Key] reads them — the record writes a registry address
+// qualified by its host, which the call need not —; the record writes a
+// source of no registry in a form of its own, such as a git shorthand
+// expanded, and gives it no version. A record of the call's key installed
+// from another registry address, or from a source of no registry where the
+// call names a registry address or the reverse, is not used, and a note
+// names it.
 func (b *builder) version(inst *instance, blk block, source string) string {
 	if content, _, _ := blk.Body.PartialContent(versionSchema); content != nil && content.Attributes["version"] != nil {
 		if text, ok := literalString(content.Attributes["version"].Expr); ok {
@@ -1273,7 +1278,9 @@ func (b *builder) version(inst *instance, blk block, source string) string {
 		if rec.Key != key {
 			continue
 		}
-		if tfaddr.Parse(rec.Source).Key() != tfaddr.Parse(source).Key() {
+		call, recorded := tfaddr.Parse(source), tfaddr.Parse(rec.Source)
+		if registryAddress(call) != registryAddress(recorded) ||
+			registryAddress(call) && call.Key() != recorded.Key() {
 			b.notes = append(b.notes, "The module call "+draftyaml.Comment(inst.s.prefix+"module."+blk.Labels[0])+
 				" names "+draftyaml.Comment(source)+", and "+draftyaml.Comment(b.installed.File)+" records it "+
 				"installed from "+draftyaml.Comment(rec.Source)+", another module, so the version that record holds "+
@@ -1283,6 +1290,12 @@ func (b *builder) version(inst *instance, blk block, source string) string {
 		return rec.Version
 	}
 	return ""
+}
+
+// registryAddress reports whether a is an address in a module registry,
+// public or private.
+func registryAddress(a tfaddr.Address) bool {
+	return a.Kind == tfaddr.Registry || a.Kind == tfaddr.Private
 }
 
 // exactPattern matches a version constraint stating one exact version, as

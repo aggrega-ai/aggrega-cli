@@ -544,6 +544,37 @@ func TestStaleInstalledRecordNotUsed(t *testing.T) {
 	}
 }
 
+// TestInstalledRecordOfASourceOfNoRegistryIsNotCompared reads a git
+// shorthand call whose record writes the source expanded, as terraform init
+// writes it: the two are not compared, so no note says the call changed; a
+// record of a git source for a call naming a registry address is another
+// module, and the note names it.
+func TestInstalledRecordOfASourceOfNoRegistryIsNotCompared(t *testing.T) {
+	for _, row := range []struct {
+		source, recorded string
+		noted            bool
+	}{
+		{"github.com/acme/terraform-aws-net?ref=v1.0.0", "git::https://github.com/acme/terraform-aws-net.git?ref=v1.0.0",
+			false},
+		{"terraform-aws-modules/vpc/aws", "git::https://github.com/acme/terraform-aws-net.git?ref=v1.0.0", true},
+	} {
+		installed := installedModules{File: ".terraform/modules/modules.json", Modules: []installedModule{
+			{Key: "net", Source: row.recorded, Dir: ".terraform/modules/net"},
+		}}
+		cfg, diags := readDir(".", filesOf("main.tf", "module \"net\" {\n  source = \""+row.source+"\"\n}\n"))
+		noDiagnostics(t, diags)
+		g, diags := buildGraph(cfg, map[string]*config{".": cfg}, installed, variables{}, providers{})
+		noDiagnostics(t, diags)
+		if got := nodeOf(t, g, "module.net").Module.Version; got != "" {
+			t.Errorf("%s: version %q, want none", row.source, got)
+		}
+		if noted := len(g.Notes) == 1 && strings.Contains(g.Notes[0], "terraform init has not run since the call "+
+			"changed"); noted != row.noted || !row.noted && len(g.Notes) != 0 {
+			t.Errorf("%s recorded as %s: notes %q, want a note %v", row.source, row.recorded, g.Notes, row.noted)
+		}
+	}
+}
+
 func TestStaleInstalledRecordOfTheRootIsNoCall(t *testing.T) {
 	installed := installedModules{File: ".terraform/modules/modules.json", Modules: []installedModule{
 		{Key: "", Source: "", Dir: "."},
