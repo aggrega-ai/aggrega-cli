@@ -63,7 +63,7 @@ var recipeWhens = map[string][][]cloudimport.Pred{
 // container returns the path of the main container's member member of the
 // task definition whose attributes begin at the path at: the first item of
 // its container definitions, which a task definition writes as an encoded
-// list.
+// list, and the one item the reader keeps of several ([mainContainer]).
 func container(at []string, member ...string) []string {
 	return slices.Concat(at, propPath("container_definitions", "0"), member)
 }

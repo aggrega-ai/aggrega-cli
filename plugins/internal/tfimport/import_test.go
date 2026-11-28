@@ -1080,3 +1080,72 @@ resource "azurerm_container_app_custom_domain" "api" {
 		"attach core/public-ingress to the instance in the Aggregate with the host as its infra.host")
 	holds(t, "the Manifest", fileText(t, out, "manifest.yaml"), "terraform/server-container-apps")
 }
+
+// TestMainContainerIsReadAlone imports an Amazon ECS service running a task
+// definition of several containers: the service reads the one its load
+// balancer names, else the first essential one, else the first, alone, its
+// image placed, and each other container is reported not carried; the task
+// definition keeps its containers as written.
+func TestMainContainerIsReadAlone(t *testing.T) {
+	for _, c := range []struct {
+		case_, balancer, essential, main string
+		others                           []string
+	}{
+		{"named by the load balancer", "\n  load_balancer {\n    container_name = \"app\"\n    container_port = 8080\n  }\n",
+			"false", "app", []string{"log_router", "agent"}},
+		{"the first essential", "", "true", "app", []string{"log_router", "agent"}},
+		{"the first", "", "false", "log_router", []string{"app", "agent"}},
+	} {
+		t.Run(c.case_, func(t *testing.T) {
+			text := `resource "aws_ecs_task_definition" "app" {
+  family = "app"
+  container_definitions = jsonencode([
+    { name = "log_router", image = "registry.example/fluent-bit:3", essential = false },
+    { name = "app", image = "registry.example/app:1.4", essential = ` + c.essential + ` },
+    { name = "agent", image = "registry.example/agent:2" },
+  ])
+}
+
+resource "aws_ecs_service" "app" {
+  name            = "app"
+  task_definition = aws_ecs_task_definition.app.arn` + c.balancer + `
+}
+`
+			g := related(t, filesOf("main.tf", text))
+			names := func(body []cloudimport.Prop, path ...string) []string {
+				var out []string
+				for _, d := range propAt(body, path).Items {
+					name, _ := literalText(propAt(d.Props, propPath("name")).valueOf())
+					out = append(out, name)
+				}
+				return out
+			}
+			service, td := nodeOf(t, g, "aws_ecs_service.app"), nodeOf(t, g, "aws_ecs_task_definition.app")
+			if got := names(service.Body, "task_definition", "container_definitions"); !slices.Equal(got,
+				[]string{c.main}) {
+				t.Errorf("the service reads the containers %q, want %s alone", got, c.main)
+			}
+			if got := names(td.AsWritten, "container_definitions"); !slices.Equal(got,
+				[]string{"log_router", "app", "agent"}) {
+				t.Errorf("the task definition keeps the containers %q as written", got)
+			}
+
+			out := importOf(t, nil, sourcesOf("main.tf", text)...)
+			holds(t, "the Release", fileText(t, out, "release.yaml"), `image: "registry.example/`+
+				map[string]string{"app": "app:1.4", "log_router": "fluent-bit:3"}[c.main]+`"`)
+			var notCarried []string
+			for _, d := range coded(out, cloudimport.CodeResourceNotCarried) {
+				if strings.Contains(d.Message, "beside its main container "+c.main) {
+					notCarried = append(notCarried, d.Message)
+				}
+			}
+			if len(notCarried) != 2 || !strings.Contains(notCarried[0], "the container "+c.others[0]+" ") ||
+				!strings.Contains(notCarried[1], "the container "+c.others[1]+" ") {
+				t.Errorf("the containers not carried are reported as %q, want %q", notCarried, c.others)
+			}
+			holds(t, "the decision on the service", decisionOn(t, out, "aws_ecs_service.app").Rationale,
+				"its main container is "+c.main+", which the instance runs, and "+c.others[0]+" and "+c.others[1]+
+					" are not carried")
+		})
+	}
+}

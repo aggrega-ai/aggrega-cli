@@ -10,6 +10,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/draftyaml"
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/schemadraft"
 )
 
 // relate reads, in g once its repetitions are expanded, what the rules of
@@ -20,6 +21,10 @@ import (
 //     read-in rule writes a resource in place of the reference it reads;
 //   - each child a read-in rule names is read in place of the reference each
 //     parent referencing it writes at the rule's path ([inline]);
+//   - each Amazon ECS task definition with several containers is read with
+//     its main container alone, as [mainContainer] chooses it, each other
+//     container named not carried where a Recipe runs it; a task definition
+//     is narrowed before a service reads it in place of its reference;
 //   - an Amazon ECS service registering its tasks with no load balancer,
 //     whose task definition maps ports, says so where a row maps it, as a
 //     worker serves no traffic on them;
@@ -44,6 +49,11 @@ func relate(g *cloudimport.Graph) {
 			byID[n.ID] = n
 		}
 	}
+	for _, n := range g.Nodes {
+		if n != nil && strings.EqualFold(n.Type, taskDefinitionType) {
+			mainContainer(g, n)
+		}
+	}
 	links := ParentLinks()
 	for _, n := range g.Nodes {
 		if n == nil {
@@ -58,7 +68,7 @@ func relate(g *cloudimport.Graph) {
 	}
 	inline(g, byID)
 	for _, n := range g.Nodes {
-		if n != nil && strings.EqualFold(n.Type, "aws_ecs_service") {
+		if n != nil && strings.EqualFold(n.Type, serviceType) {
 			workerPorts(n)
 		}
 	}
@@ -158,6 +168,101 @@ func inline(g *cloudimport.Graph, byID map[string]*cloudimport.Node) {
 			child.ReadIn = append(child.ReadIn, n.ID)
 		}
 	}
+}
+
+// The Amazon ECS types the rules above read.
+const (
+	serviceType        = "aws_ecs_service"
+	taskDefinitionType = "aws_ecs_task_definition"
+)
+
+// mainContainer reads, of the containers the task definition n defines at
+// container_definitions, where it defines several, the main one alone, which
+// the Amazon ECS Recipes run, as [cloudimport.MainContainer] chooses it: the
+// one the load balancer of a service running n names, the first such service
+// the graph holds, else the first essential one, else the first. n keeps its
+// body as written, which it is drafted from where no row maps it; where a row
+// maps it, or the service reading it in place of its reference, the decision
+// names the main container, and each other is reported not carried.
+func mainContainer(g *cloudimport.Graph, n *cloudimport.Node) {
+	defs := propAt(n.Body, propPath("container_definitions"))
+	if defs == nil || len(defs.Items) < 2 {
+		return
+	}
+	wanted, balanced := balancedContainer(g, n.ID)
+	containers := make([]cloudimport.Container, len(defs.Items))
+	for i, c := range defs.Items {
+		name, _ := literalText(propAt(c.Props, propPath("name")).valueOf())
+		essential, _ := propAt(c.Props, propPath("essential")).valueOf().(cloudimport.Literal)
+		containers[i] = cloudimport.Container{Balanced: balanced && name == wanted,
+			Essential: strings.TrimSpace(string(essential.JSON)) == "true"}
+	}
+	main := cloudimport.MainContainer(containers)
+	mainName := containerName(defs.Items[main], main)
+	var others []string
+	for i, c := range defs.Items {
+		if i == main {
+			continue
+		}
+		name := containerName(c, i)
+		others = append(others, name)
+		d := cloudimport.ContainerNotCarried(n.ID, name, mainName)
+		d.SourceRef = n.Source
+		n.ReportsIfMapped = append(n.ReportsIfMapped, d)
+	}
+	if n.AsWritten == nil {
+		n.AsWritten = cloneProps(n.Body)
+	}
+	defs = propAt(n.Body, propPath("container_definitions"))
+	defs.Items = []cloudimport.Prop{defs.Items[main]}
+	n.SaysIfMapped = append(n.SaysIfMapped, cloudimport.MainContainerSays(mainName, others))
+}
+
+// balancedContainer and containerName read Terraform's attributes where the
+// CloudFormation importer's read its template's properties; the rule choosing
+// between the containers, and what is said of the others, are the core's.
+
+// balancedContainer returns the container name the load balancer of the
+// first service the graph holds running the task definition id names, its
+// one load_balancer block or the first of several naming one, false where
+// none names one.
+func balancedContainer(g *cloudimport.Graph, id string) (string, bool) {
+	for _, s := range g.Nodes {
+		if s == nil || !strings.EqualFold(s.Type, serviceType) {
+			continue
+		}
+		if ref, ok := propAt(s.Body, propPath("task_definition")).valueOf().(cloudimport.Ref); !ok || ref.Node != id {
+			continue
+		}
+		for _, path := range [][]string{propPath("load_balancer", "container_name"),
+			propPath("load_balancer", "*", "container_name")} {
+			for _, v := range valuesAt(s.Body, path) {
+				if name, ok := literalText(v); ok {
+					return name, true
+				}
+			}
+		}
+	}
+	return "", false
+}
+
+// containerName names the container c, the ith a task definition defines: its
+// name, else its position.
+func containerName(c cloudimport.Prop, i int) string {
+	if name, ok := literalText(propAt(c.Props, propPath("name")).valueOf()); ok {
+		return draftyaml.Comment(name)
+	}
+	return "at index " + strconv.Itoa(i)
+}
+
+// literalText returns the text v writes as a literal, false where it writes
+// none.
+func literalText(v cloudimport.Value) (string, bool) {
+	lit, ok := v.(cloudimport.Literal)
+	if !ok {
+		return "", false
+	}
+	return schemadraft.JSONText(lit.JSON)
 }
 
 // workerPorts says, of the Amazon ECS service n where it registers its tasks
