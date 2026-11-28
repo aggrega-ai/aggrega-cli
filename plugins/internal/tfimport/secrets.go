@@ -48,20 +48,24 @@ func secretRules(typ string, origins ...string) []cloudimport.AttachRule {
 // core/random-password the terraform/random-password FeatureRecipe draws, on
 // the first reader, its length and whether it holds special characters read
 // from it, and the kit's referenced secret on each other reader, naming the
-// first's — a reader whose Recipe admits another feature type alone at the
-// slot decided as halting there, the fix an attachment of that type of its
-// own ([AdmittedFeature]). A secret of AWS Secrets Manager, Azure Key Vault
-// or Google Secret Manager, which a configuration creates or reads as a data
+// first's; a reader whose Recipe admits another feature type alone at the
+// slot takes that type in its place, as the format's Admitted has it
+// ([AdmittedFeature]). A secret of AWS Secrets Manager, Azure Key Vault or
+// Google Secret Manager, which a configuration creates or reads as a data
 // source, is the kit's referenced secret on each reader, its origin the name,
 // the ARN or the ID the configuration writes for it as a literal, and its
-// value is never written; no FeatureRecipe of the hub realizes such a secret
-// on terraform, so the drafted Manifest maps nothing for it.
+// value is never written. The drafted Manifest maps no realization for it:
+// terraform/key-vault-secret, the one FeatureRecipe of the hub realizing such
+// a secret on terraform, takes an Azure Key Vault secret's resource ID as its
+// origin, which a configuration writes as no literal of the secret, composing
+// it of the vault's ID and the secret's name, so the name the rule places
+// would halt its assertion.
 var attachRules = slices.Concat(
 	[]cloudimport.AttachRule{
 		{Type: "random_password", Feature: "core/random-password", Via: cloudimport.AttachReader,
-			Values: randomValues, Others: "core/referenced-secret", Admitted: AdmittedFeature},
+			Values: randomValues, Others: "core/referenced-secret"},
 		{Type: "random_string", Feature: "core/random-password", Via: cloudimport.AttachReader,
-			Values: randomValues, Others: "core/referenced-secret", Admitted: AdmittedFeature},
+			Values: randomValues, Others: "core/referenced-secret"},
 	},
 	secretRules("aws_secretsmanager_secret", "name", "arn"),
 	secretRules("aws_secretsmanager_secret_version", "secret_id"),

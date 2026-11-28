@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the terraform Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "eccbc794c2913ddce91c93bf3836e9b27bcdc934"
+const TableRevision = "50a239366c87a56abbfeb2a9a2f13c66ecbff9cd"
 
 // generatedRows are the mapping table's rows read from the hub's terraform Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -794,7 +794,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"resource_group_name"}, Key: "resource_group_name"},
 			{From: []string{"container_app_environment_id"}, Key: "container_app_environment_id"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/server-container-apps/1.2.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/server-container-apps/1.3.0/recipe.yaml",
 	},
 	{
 		Key:       "azurerm_container_app_job",

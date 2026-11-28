@@ -860,6 +860,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "generated-secret", Reason: "a FeatureRecipe, realizing core/generated-secret: it emits nothing, the " +
 		"service owning its credential, so no resource of a configuration is an instance of it"},
 	{Recipe: "google-cloud-observability", Reason: referenceRealization},
+	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a reference to an " +
+		"Azure Key Vault secret that exists, by its resource ID: it emits nothing, so no resource of a " +
+		"configuration is an instance of it"},
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys a task it starts without starting it, so no resource of a " +
 		"configuration is an instance of it"},
