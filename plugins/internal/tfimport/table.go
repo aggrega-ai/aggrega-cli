@@ -860,6 +860,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "generated-secret", Reason: "a FeatureRecipe, realizing core/generated-secret: it emits nothing, the " +
 		"service owning its credential, so no resource of a configuration is an instance of it"},
 	{Recipe: "google-cloud-observability", Reason: referenceRealization},
+	{Recipe: "google-secret-manager-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a " +
+		"reference to a version of a Google Cloud Secret Manager secret that exists, by its resource name: it " +
+		"emits nothing, so no resource of a configuration is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a reference to an " +
 		"Azure Key Vault secret that exists, by its resource ID: it emits nothing, so no resource of a " +
 		"configuration is an instance of it"},
@@ -897,6 +900,12 @@ var notImported = []cloudimport.NotImported{
 		"one serving core/storage/gcs, so a call of the module maps to gcs; the importer's mapping_overrides " +
 		"setting maps one to this Recipe"},
 	{Recipe: "sagemaker", Reason: referenceRealization},
+	{Recipe: "secrets-manager-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a reference " +
+		"to an AWS Secrets Manager secret that exists, by its ARN: it emits nothing, so no resource of a " +
+		"configuration is an instance of it"},
+	{Recipe: "secrets-manager-secret-set", Reason: "a FeatureRecipe, realizing core/referenced-secret-set as a " +
+		"reference to the keys of an AWS Secrets Manager secret that exists, by its ARN: it emits nothing, so no " +
+		"resource of a configuration is an instance of it"},
 	{Recipe: "semantic-caching-azure-api-management", Reason: "a FeatureRecipe, realizing core/semantic-caching " +
 		"as a cache lookup and store in the API Management API's policy" + attachedFeature},
 	{Recipe: "shared-config-app-configuration", Reason: "a FeatureRecipe, realizing core/shared-config as one " +
