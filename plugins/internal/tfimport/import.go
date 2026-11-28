@@ -324,7 +324,8 @@ func instanceComment(addresses map[string]string, cl cloudimport.Classified) str
 // Terraform addresses it as where that is not its ID, addresses holding each
 // node's address by ID, and, for a data source, a resource the configuration
 // reads and does not create, the arguments it is looked up by, each at its
-// path, or that it writes none. It says nothing of any other node.
+// path ([arguments]), or that it writes none. It says nothing of any other
+// node.
 func pointerNote(addresses map[string]string, n *cloudimport.Node) string {
 	if n == nil {
 		return ""
@@ -346,7 +347,9 @@ func pointerNote(addresses map[string]string, n *cloudimport.Node) string {
 
 // arguments writes each argument body holds at its path below at, as
 // path = value: a list every item of which is a literal written whole, and
-// any other object or list member by member.
+// any other object or list member by member. An argument at a path naming a
+// credential ([namesCredential]) is named with its value left out, whatever
+// it holds.
 func arguments(at []string, body []cloudimport.Prop) []string {
 	var out []string
 	for i, p := range body {
@@ -356,6 +359,8 @@ func arguments(at []string, body []cloudimport.Prop) []string {
 		}
 		here := append(slices.Clone(at), name)
 		switch {
+		case namesCredential(name):
+			out = append(out, draftyaml.Comment(strings.Join(here, "."))+" (its value left out)")
 		case p.Value != nil:
 			out = append(out, draftyaml.Comment(strings.Join(here, "."))+" = "+argumentValue(p.Value))
 		case len(p.Items) > 0 && literalItems(p.Items):
@@ -371,6 +376,17 @@ func arguments(at []string, body []cloudimport.Prop) []string {
 		}
 	}
 	return out
+}
+
+// credentialWords are the words a segment of an argument's path names a
+// credential by, wherever it holds one, in any case.
+var credentialWords = []string{"token", "password", "secret", "key", "authorization", "header"}
+
+// namesCredential reports whether the path segment segment names a
+// credential: it holds one of credentialWords, in any case.
+func namesCredential(segment string) bool {
+	lower := strings.ToLower(segment)
+	return slices.ContainsFunc(credentialWords, func(w string) bool { return strings.Contains(lower, w) })
 }
 
 // literalItems reports whether every one of items is a literal leaf.

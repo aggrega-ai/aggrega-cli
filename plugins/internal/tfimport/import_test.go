@@ -852,6 +852,39 @@ func TestFormatWritesNoPointerTextOrDeployTimeText(t *testing.T) {
 	}
 }
 
+// TestPointerNoteLeavesACredentialsValueOut notes a data source looking up an
+// address with a bearer token in its request headers, and imports one looked
+// up by an argument whose path names a key: each note names such an argument
+// with its value left out, and the value is written nowhere in the drafts.
+func TestPointerNoteLeavesACredentialsValueOut(t *testing.T) {
+	g, diags := graphOf(t, filesOf("main.tf", `data "http" "config" {
+  url = "https://config.example.com/orders"
+  request_headers = {
+    Authorization = "Bearer s3cr3t-t0ken"
+  }
+}
+`), ".")
+	noDiagnostics(t, diags)
+	if got, want := pointerNote(nil, nodeOf(t, g, "data.http.config")), "which the configuration looks up as a data "+
+		"source by url = https://config.example.com/orders and request_headers (its value left out)"; got != want {
+		t.Errorf("the note on the data source is %q, want %q", got, want)
+	}
+
+	out := importOf(t, nil, sourcesOf("main.tf", `data "aws_kms_key" "orders" {
+  key_id = "alias/orders-k3y"
+}
+
+resource "aws_sqs_queue" "jobs" {
+  name              = "jobs"
+  kms_master_key_id = data.aws_kms_key.orders.arn
+}
+`)...)
+	holds(t, "the Release", fileText(t, out, "release.yaml"), "looks up as a data source by key_id (its value left out)")
+	for _, path := range []string{"release.yaml", "aggregate.yaml"} {
+		lacks(t, path, fileText(t, out, path), "orders-k3y")
+	}
+}
+
 // TestRepeatedResourceRelatesEachInstance imports an Amazon ECS service
 // repeated by a count, whose task definition each instance reads: each
 // instance is mapped with the task definition read in place of its
