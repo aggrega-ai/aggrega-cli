@@ -228,6 +228,8 @@ var notImported = []cloudimport.NotImported{
 		"address, so no resource of a template is an instance of it"},
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a template is an instance of it"},
+	{Recipe: "anthropic-agent", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
+		"defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "backup-aws-backup", Reason: "a FeatureRecipe, realizing core/backup with an AWS Backup vault, plan " +
 		"and selection: a Feature is attached to an instance, so no resource of a template is an instance of it"},
 	{Recipe: "backup-native", Reason: "a FeatureRecipe, realizing core/backup as the automated backups the " +
@@ -254,12 +256,18 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "db-reader", Reason: "realizes an example Component"},
 	{Recipe: "gemini", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
 		"address, so no resource of a template is an instance of it"},
+	{Recipe: "gemini-agent", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
+		"defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "generated-secret", Reason: "a FeatureRecipe, realizing core/generated-secret: it emits nothing, the " +
 		"service owning its credential, so no resource of a template is an instance of it"},
+	{Recipe: "gumloop", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
+		"defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "lex", Reason: "its provides name two resources, the bot and its alias, so no one resource stands " +
 		"for the instance, and a template's bot, version and alias are drafted from the source"},
+	{Recipe: "lindy", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, so no " +
+		"resource of a template is an instance of it"},
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys its task definition unstarted, so no resource of a template is an " +
 		"instance of it"},
@@ -276,6 +284,8 @@ var notImported = []cloudimport.NotImported{
 		"instance of it"},
 	{Recipe: "parameter-secret", Reason: "a FeatureRecipe, realizing core/secret-value as a NoEcho parameter of the " +
 		"stack: a parameter is no resource, so no resource of a template is an instance of it"},
+	{Recipe: "promptlayer", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
+		"defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "public-ingress-ecs", Reason: "a FeatureRecipe that publishes an ECS service through the operator's " +
 		"load balancer: it renders a target group, a listener rule and a listener certificate, and no resource " +
 		"is its own to read back"},
