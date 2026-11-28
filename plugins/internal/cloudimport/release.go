@@ -49,7 +49,10 @@ import (
 //     comment names each secret that stays a deploy-time parameter; a slot an
 //     attached node's attachment fills attaches nothing else, and an
 //     attachment that is the kit's referenced secret is attached in the entry
-//     of the instance taking it;
+//     of the instance taking it; the Manifest maps a feature type to the
+//     realization of the first secret of that type naming one, and each later
+//     secret of the type naming another is warned value-not-carried, naming
+//     its instance, its slot and the FeatureRecipe its mapping needs;
 //   - a mapped instance names its row's Recipe as its realization on every
 //     target, which the host confirms against that target's Recipes; a drafted
 //     instance names its drafted Recipe, which exists on the format's own
@@ -95,7 +98,38 @@ func Release(in aggrega.ImportInput, f Format, g *Graph, classified []Classified
 			draft.Entries = append(draft.Entries, w.entry(cl))
 		}
 	}
-	return importer.DraftRelease(in, aggregate, draft), w.diags
+	return importer.DraftRelease(in, aggregate, draft), append(w.diags, realizationsDiffer(draft.Entries,
+		in.Target)...)
+}
+
+// realizationsDiffer warns value-not-carried of each secret of entries, in
+// order, whose realization on target differs from the one the first secret of
+// its feature type names: the Manifest maps a feature type to one
+// FeatureRecipe, that first one, so the later secret is realized by it once
+// built.
+func realizationsDiffer(entries []importer.ReleaseEntry, target string) []aggrega.Diagnostic {
+	first := map[string]string{}
+	var out []aggrega.Diagnostic
+	for _, e := range entries {
+		for _, s := range e.Secrets {
+			form := s.Form(target)
+			if form.Realization == "" {
+				continue
+			}
+			named, seen := first[form.Type]
+			switch {
+			case !seen:
+				first[form.Type] = form.Realization
+			case named != form.Realization:
+				out = append(out, Report(CodeValueNotCarried, fmt.Sprintf("the secret the instance %s attaches at "+
+					"%s is realized by %s, and the drafted Manifest maps %s to %s, the realization of the first "+
+					"secret of that type, so once built the instance's secret is realized by %s: map %s to %s "+
+					"in a Manifest of the boundary the instance is deployed to", e.Key, s.Path, form.Realization,
+					form.Type, named, named, form.Type, form.Realization)))
+			}
+		}
+	}
+	return out
 }
 
 // leftParameter says what the parameter of the Aggregate standing for p is,

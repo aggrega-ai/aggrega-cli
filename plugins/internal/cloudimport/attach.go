@@ -75,6 +75,12 @@ type AttachRule struct {
 	// data source reading a secret store's secret: the secret it names exists
 	// already, which a referenced secret says.
 	Secret bool
+	// Realization, where set, is the FeatureRecipe of the import's target
+	// realizing each referenced secret a Secret rule attaches: the drafted
+	// Manifest maps the secret's feature type to it, the first secret's of a
+	// type where several name realizations, each other differing reported.
+	// Empty names none, and the Manifest maps nothing for the secret.
+	Realization string
 	// Admitted, where set, gives the one feature type the Recipe named recipe
 	// admits at a credential slot, false where it admits more than one or
 	// none: a reader after the first, taking Others, realized by a Recipe
@@ -366,6 +372,7 @@ func (c *classifier) attach(ordered []*Classified) {
 			switch {
 			case r.Secret:
 				s := c.attachedSecret(n, t.slot, c.literalPlaced(n, r, attachOrigin), "")
+				s.Realization = r.Realization
 				a.Feature, a.Secret = s.Form(c.in.Target).Type, &s
 				where += ", attached by reference in its Release entry"
 			case i > 0 && r.Others != "":
