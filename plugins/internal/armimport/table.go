@@ -646,7 +646,16 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "shared-config-app-configuration", Reason: "a FeatureRecipe, realizing core/shared-config as a " +
 		"key-value in the operator's App Configuration store: the key-value is a boundary attachment's, not a " +
 		"component's, so no row maps a resource of a template to it"},
+	{Recipe: "telnyx", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"template is an instance of it"},
+	{Recipe: "twilio", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"template is an instance of it"},
 	{Recipe: "vapi", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"template is an instance of it"},
+	{Recipe: "vonage", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
 }
