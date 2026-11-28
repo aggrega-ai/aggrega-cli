@@ -248,6 +248,8 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys its task definition unstarted, so no resource of a template is an " +
 		"instance of it"},
+	{Recipe: "parameter-secret", Reason: "a FeatureRecipe, realizing core/secret-value as a NoEcho parameter of the " +
+		"stack: a parameter is no resource, so no resource of a template is an instance of it"},
 	{Recipe: "public-ingress-ecs", Reason: "a FeatureRecipe that publishes an ECS service through the operator's " +
 		"load balancer: it renders a target group, a listener rule and a listener certificate, and no resource " +
 		"is its own to read back"},
@@ -256,6 +258,11 @@ var notImported = []cloudimport.NotImported{
 		"instance of it"},
 	{Recipe: "sagemaker", Reason: "a reference realization: it writes no resource and publishes the runtime " +
 		"endpoint infra.endpoint names, so no resource of a template is an instance of it"},
+	{Recipe: "secrets-manager-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret on an AWS Secrets " +
+		"Manager secret that already exists: it emits nothing, so no resource of a template is an instance of it"},
+	{Recipe: "secrets-manager-secret-set", Reason: "a FeatureRecipe, realizing core/referenced-secret-set on an AWS " +
+		"Secrets Manager secret that already exists: it emits nothing, so no resource of a template is an instance " +
+		"of it"},
 	{Recipe: "shared-config", Reason: "a FeatureRecipe, realizing core/shared-config as one SSM parameter of the " +
 		"boundary holding the boundary's tier: the parameter it writes is none a template writes, so no resource " +
 		"of a template is an instance of it"},
