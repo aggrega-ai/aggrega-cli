@@ -1,0 +1,27 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: imported/component/apigateway-v2
+  version: 0.1.0
+  description: Draft Component of the resource type aws_apigateway_v2, imported from a source in the terraform format.
+  labels:
+    component.aggrega.ai/type: resource
+    component.aggrega.ai/hosting: managed
+spec:
+  schema:
+    infra:
+      type: object
+      properties:
+        # override: every writable property no other rule places, each under the vendor's own name
+        overrides:
+          type: object
+          description: "Writable settings of aws_apigateway_v2, each under the vendor's own name, which the Recipe passes to the resource as written; its header lists the names it reads."
+          additionalProperties: true
+      additionalProperties: false
+    provides:
+      type: object
+      properties:
+        # read back: published under provides
+        # The source writing the resource gives no description of api_endpoint.
+        api_endpoint: { type: string }
+      additionalProperties: false

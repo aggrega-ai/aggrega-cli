@@ -1,0 +1,20 @@
+# Sources read: main.tf.
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: imported/flow
+  version: 0.1.0
+  description: Draft Aggregate imported from a source in the terraform format.
+spec:
+  components:
+    # The resource azurerm_postgresql_flexible_server.db.
+    postgresql-flexible-server-db:
+      type: core/datastore/postgres
+      values:
+        user: "orders"
+      features:
+        password:
+          type: core/random-password
+          values:
+            length: 24
+            symbols: false

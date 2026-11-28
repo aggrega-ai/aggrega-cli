@@ -1,0 +1,29 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: google-bigtable-instance
+  version: 0.1.0
+  description: "Draft Recipe realizing imported/datastore/google-bigtable-instance on terraform with one resource of the type google_bigtable_instance, imported from a source in the terraform format."
+spec:
+  # This Recipe realizes imported/datastore/google-bigtable-instance with one resource of the type google_bigtable_instance, drafted from the resource as a source writes it. It reads the keys below, each with its type and its rule, and none with a vendor's description, which a source does not state; any other key under infra.overrides halts the build naming it.
+  # values.name: string, required; identity: the resource's own name or identifier
+  # The source writing the resource gives no description of name.
+  # module/main.tf.json beside this Recipe declares the resource as a Terraform module, with one variable for each key above and one output for each attribute the provides below publish; valuesMapping sets each variable whose key holds a value, and a variable left unset stays null, leaving its argument unset.
+  # A pull admits this Recipe once aggrega pin has recorded the digest of module/main.tf.json in the entity.lock beside it: run aggrega pin on this Recipe after drafting it and after each change to the module.
+  capability: terraform
+  implements: imported/datastore/google-bigtable-instance:0.1.0
+  source: ./module
+  provides:
+    # Each value is the module's output of that name, which the root configuration resolves where it declares the module; the String Pipe pipes it as written into a consumer's context.
+    id: "${module.{{ .context.instance_id }}.id}"
+  assertions:
+    # Halts naming any key under infra.overrides this Recipe does not read.
+    overrides_this_recipe_reads: |
+      {{- $o := optional .infra "overrides" dict -}}
+      {{- range $k, $v := $o -}}
+      {{- if not (has $k (list)) -}}
+      {{- fail (printf "infra.overrides.%s is not a setting this Recipe reads: it reads %s from infra.overrides; remove infra.overrides.%s from the Release" $k "nothing" $k) -}}
+      {{- end -}}
+      {{- end -}}
+  valuesMapping: |
+    name: {{ toJson (index .values "name") | replace "${" "$${" }}

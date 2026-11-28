@@ -1,0 +1,39 @@
+# Sources read: main.tf.
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: imported/flow
+  version: 0.1.0
+  description: Draft Aggregate imported from a source in the terraform format.
+spec:
+  components:
+    # The resource module.http.
+    http:
+      type: imported/component/apigateway-v2
+    # The resource module.jobs.
+    jobs:
+      type: imported/messaging/sqs-queue
+    # The resource module.report.
+    report:
+      type: core/compute/function
+      values:
+        # Left for the author, since the source does not give it: values.runtime, which its Component core/compute/function requires.
+        runtime: ""
+      uses:
+        http:
+          http:
+            target: http
+            inject:
+              env:
+                - in: "API_ENDPOINT"
+                  from: api_endpoint
+        jobs:
+          jobs:
+            target: jobs
+            inject:
+              env:
+                - in: "JOBS_URL"
+                  from: queue_url
+    # The resource module.vault.
+    vault:
+      type: imported/component/avm-res-keyvault-vault

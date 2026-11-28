@@ -1,0 +1,46 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: avm-res-keyvault-vault
+  version: 0.1.0
+  description: "Draft Recipe realizing imported/component/avm-res-keyvault-vault on terraform that sources the published module https://github.com/Azure/terraform-azurerm-avm-res-keyvault-vault.git whole, imported from a source in the terraform format."
+spec:
+  # This Recipe realizes imported/component/avm-res-keyvault-vault by sourcing the published module https://github.com/Azure/terraform-azurerm-avm-res-keyvault-vault.git whole; no vendor schema was read. It reads the keys below, each with its type and its rule; any other key under infra.overrides halts the build naming it.
+  # infra.overrides.name: string; override: writable, set under infra.overrides in the vendor's spelling
+  # The source writing the resource gives no description of name.
+  # infra.overrides.location: string; override: writable, set under infra.overrides in the vendor's spelling
+  # The source writing the resource gives no description of location.
+  # infra.overrides.resource_group_name: string; override: writable, set under infra.overrides in the vendor's spelling
+  # The source writing the resource gives no description of resource_group_name.
+  # infra.overrides.tenant_id: string; override: writable, set under infra.overrides in the vendor's spelling
+  # The source writing the resource gives no description of tenant_id.
+  # The terraform provider fetches the published module named by spec.source and calls it as the module block of this instance, setting each argument valuesMapping writes; an argument it leaves out takes the module's own default.
+  capability: terraform
+  implements: imported/component/avm-res-keyvault-vault:0.1.0
+  source:
+    kind: git-repository
+    url: https://github.com/Azure/terraform-azurerm-avm-res-keyvault-vault.git
+    ref: v0.9.1
+  assertions:
+    # Halts naming any key under infra.overrides this Recipe does not read.
+    overrides_this_recipe_reads: |
+      {{- $o := optional .infra "overrides" dict -}}
+      {{- range $k, $v := $o -}}
+      {{- if not (has $k (list "name" "location" "resource_group_name" "tenant_id")) -}}
+      {{- fail (printf "infra.overrides.%s is not a setting this Recipe reads: it reads %s from infra.overrides; remove infra.overrides.%s from the Release" $k "name, location, resource_group_name and tenant_id" $k) -}}
+      {{- end -}}
+      {{- end -}}
+  valuesMapping: |
+    {{- if (hasKey (optional .infra "overrides" dict) "name") }}
+    name: {{ toJson (index .infra "overrides" "name") | replace "${" "$${" }}
+    {{- end }}
+    {{- if (hasKey (optional .infra "overrides" dict) "location") }}
+    location: {{ toJson (index .infra "overrides" "location") | replace "${" "$${" }}
+    {{- end }}
+    {{- if (hasKey (optional .infra "overrides" dict) "resource_group_name") }}
+    resource_group_name: {{ toJson (index .infra "overrides" "resource_group_name") | replace "${" "$${" }}
+    {{- end }}
+    {{- if (hasKey (optional .infra "overrides" dict) "tenant_id") }}
+    tenant_id: {{ toJson (index .infra "overrides" "tenant_id") | replace "${" "$${" }}
+    {{- end }}
+    enable_telemetry: false

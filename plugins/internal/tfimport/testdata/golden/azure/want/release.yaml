@@ -1,0 +1,46 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: imported/flow
+  # environment is a drafted default, since no source names the environment this Release deploys to; change it to name the one it deploys to.
+  environment: development
+  version: 0.1.0
+  description: Draft Release imported from a source in the terraform format.
+spec:
+  aggregate: imported/flow
+  # manifest: left empty, since the import was given no target; an import given a target drafts the Manifest and names it here.
+  manifest: ""
+  components:
+    # Properties the source writes and the draft does not place: name, version, storage_mb.
+    # Properties azurerm_postgresql_flexible_server_database.orders, folded into this instance, writes and the draft does not place: server_id, charset, collation.
+    db:
+      infra:
+        overrides:
+          location: "westeurope"
+          sku_name: "B_Standard_B1ms"
+          # Left for the Release, since the source cannot supply it: infra.overrides.resource_group_name, the pointer to the resource azurerm_resource_group.main (azurerm_resource_group), which the draft leaves to the operator; the catalog Recipe takes the resource's literal identifier: write it
+          resource_group_name: ""
+      features:
+        password:
+          type: core/secret-value
+          infra:
+            # Attached by reference, never as a value: the template parameter db_password, read from the variable db_password, which a target substituting variable references, as Docker Compose does when the stack starts, reads from the environment, so no file carries the value.
+            origin: "${db_password}"
+    # Properties the source writes and the draft does not place: name, revision_mode, template.container.name, template.container.cpu, template.container.memory, ingress.external_enabled, ingress.traffic_weight.
+    api:
+      infra:
+        image: "ghcr.io/acme/orders-api:1.4.2"
+        port: 8080
+        overrides:
+          # Left for the Release, since the source cannot supply it: infra.overrides.resource_group_name, the pointer to the resource azurerm_resource_group.main (azurerm_resource_group), which the draft leaves to the operator; the catalog Recipe takes the resource's literal identifier: write it
+          resource_group_name: ""
+          # Left for the Release, since the source cannot supply it: infra.overrides.container_app_environment_id, the pointer to the resource azurerm_container_app_environment.main (azurerm_container_app_environment), which the draft leaves to the operator; the catalog Recipe takes the resource's literal identifier: write it
+          container_app_environment_id: ""
+    # Module parameters the source sets and the draft does not translate: name, sku.
+    bus:
+      infra:
+        overrides:
+          location: "westeurope"
+          enable_telemetry: true
+          # Left for the Release, since the source cannot supply it: infra.overrides.resource_group_name, the pointer to the resource azurerm_resource_group.main (azurerm_resource_group), which the draft leaves to the operator; the catalog Recipe takes the resource's literal identifier: write it
+          resource_group_name: ""

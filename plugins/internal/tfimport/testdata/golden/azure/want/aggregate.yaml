@@ -1,0 +1,30 @@
+# Sources read: main.tf.
+# Substrate the source creates, left to the operator: azurerm_resource_group.main (azurerm_resource_group), azurerm_container_app_environment.main (azurerm_container_app_environment).
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: imported/flow
+  version: 0.1.0
+  description: Draft Aggregate imported from a source in the terraform format.
+spec:
+  components:
+    # The resource azurerm_postgresql_flexible_server.db.
+    db:
+      type: core/datastore/postgres
+      values:
+        user: "orders"
+        database: "orders"
+    # The resource azurerm_container_app.api.
+    api:
+      type: core/compute/server
+      uses:
+        db:
+          db:
+            target: db
+            inject:
+              env:
+                - in: "DB_HOST"
+                  from: host
+    # The resource module.bus.
+    bus:
+      type: core/messaging/azure-service-bus

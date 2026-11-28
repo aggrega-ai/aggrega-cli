@@ -1,0 +1,42 @@
+# Sources read: main.tf, modules/tenant/main.tf.
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: imported/flow
+  version: 0.1.0
+  description: Draft Aggregate imported from a source in the terraform format.
+spec:
+  parameters:
+    with_archive:
+      type: boolean
+      default: false
+  components:
+    # The resource aws_sqs_queue.archive-0.
+    # Terraform addresses it as "aws_sqs_queue.archive[0]".
+    archive-0:
+      type: core/messaging/sqs
+      active: "{{ .parameters.with_archive }}"
+    # The resource aws_sqs_queue.events-orders.
+    # Terraform addresses it as "aws_sqs_queue.events[\"orders\"]".
+    events-orders:
+      type: core/messaging/sqs
+    # The resource aws_sqs_queue.events-payments.
+    # Terraform addresses it as "aws_sqs_queue.events[\"payments\"]".
+    events-payments:
+      type: core/messaging/sqs
+    # The resource aws_sqs_queue.jobs-0.
+    # Terraform addresses it as "aws_sqs_queue.jobs[0]".
+    jobs-0:
+      type: core/messaging/sqs
+    # The resource aws_sqs_queue.jobs-1.
+    # Terraform addresses it as "aws_sqs_queue.jobs[1]".
+    jobs-1:
+      type: core/messaging/sqs
+    # The resource module.tenant-acme.aws_sqs_queue.this.
+    # Terraform addresses it as "module.tenant[\"acme\"].aws_sqs_queue.this".
+    tenant-acme-this:
+      type: core/messaging/sqs
+    # The resource module.tenant-globex.aws_sqs_queue.this.
+    # Terraform addresses it as "module.tenant[\"globex\"].aws_sqs_queue.this".
+    tenant-globex-this:
+      type: core/messaging/sqs

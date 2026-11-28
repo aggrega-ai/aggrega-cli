@@ -1,0 +1,42 @@
+{
+  "output": {
+    "id": {
+      "value": "${aws_wafv2_ip_set.this.id}"
+    }
+  },
+  "resource": {
+    "aws_wafv2_ip_set": {
+      "this": {
+        "addresses": "${var.addresses}",
+        "ip_address_version": "${var.ip_address_version}",
+        "name": "${var.name}",
+        "scope": "${var.scope}"
+      }
+    }
+  },
+  "terraform": {
+    "required_providers": {
+      "aws": {
+        "source": "hashicorp/aws",
+        "version": "~> 5.40"
+      }
+    }
+  },
+  "variable": {
+    "addresses": {
+      "default": null,
+      "type": "any"
+    },
+    "ip_address_version": {
+      "default": null,
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "scope": {
+      "default": null,
+      "type": "string"
+    }
+  }
+}

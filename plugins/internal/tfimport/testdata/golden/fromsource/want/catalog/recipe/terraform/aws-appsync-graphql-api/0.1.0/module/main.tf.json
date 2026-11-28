@@ -1,0 +1,81 @@
+{
+  "output": {
+    "id": {
+      "value": "${aws_appsync_graphql_api.this.id}"
+    }
+  },
+  "resource": {
+    "aws_appsync_graphql_api": {
+      "this": {
+        "additional_authentication_provider": [
+          {
+            "authentication_type": "${var.additional_authentication_provider_0_authentication_type}"
+          },
+          {
+            "authentication_type": "${var.additional_authentication_provider_1_authentication_type}",
+            "user_pool_config": {
+              "user_pool_id": "${var.additional_authentication_provider_1_user_pool_config_user_pool_id}"
+            }
+          }
+        ],
+        "authentication_type": "${var.authentication_type}",
+        "name": "${var.name}",
+        "schema": "${var.schema}",
+        "tags": {
+          "team": "${var.team}"
+        },
+        "user_pool_config": {
+          "aws_region": "${var.aws_region}",
+          "default_action": "${var.default_action}",
+          "user_pool_id": "${var.user_pool_config_user_pool_id}"
+        }
+      }
+    }
+  },
+  "terraform": {
+    "required_providers": {
+      "aws": {
+        "source": "hashicorp/aws",
+        "version": "~> 5.40"
+      }
+    }
+  },
+  "variable": {
+    "additional_authentication_provider_0_authentication_type": {
+      "default": null,
+      "type": "string"
+    },
+    "additional_authentication_provider_1_authentication_type": {
+      "default": null,
+      "type": "string"
+    },
+    "additional_authentication_provider_1_user_pool_config_user_pool_id": {
+      "type": "string"
+    },
+    "authentication_type": {
+      "default": null,
+      "type": "string"
+    },
+    "aws_region": {
+      "default": null,
+      "type": "string"
+    },
+    "default_action": {
+      "default": null,
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "schema": {
+      "type": "string"
+    },
+    "team": {
+      "default": null,
+      "type": "string"
+    },
+    "user_pool_config_user_pool_id": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Manifest
+metadata:
+  name: imported/flow
+  version: 0.1.0
+spec:
+  mappings:
+    components:
+      name:
+        db: terraform/postgres-flexible-server
+        api: terraform/server-container-apps
+        bus: terraform/azure-service-bus
+    features:
+      type:
+        core/secret-value: terraform/variable-secret

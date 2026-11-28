@@ -1,0 +1,2 @@
+warn linked-source-not-read [module.jobs]: the source of the module app.terraform.io/acme/sqs-queue/aws is not read, so the drafted Recipe leaves spec.source.url empty and does not validate until it is written: set spec.source.url to the address the module's files are fetched from
+warn value-not-carried [module.vault]: the source sets the parameter enable_telemetry of the module https://github.com/Azure/terraform-azurerm-avm-res-keyvault-vault.git, and the drafted Recipe binds that parameter itself, so the value the source sets is not carried

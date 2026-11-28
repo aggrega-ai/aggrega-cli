@@ -1,0 +1,27 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: imported/flow
+  # environment is a drafted default, since no source names the environment this Release deploys to; change it to name the one it deploys to.
+  environment: development
+  version: 0.1.0
+  description: Draft Release imported from a source in the terraform format.
+spec:
+  aggregate: imported/flow
+  # manifest: left empty, since the import was given no target; an import given a target drafts the Manifest and names it here.
+  manifest: ""
+  components:
+    # Properties the source writes and the draft does not place: name.
+    archive-0: {}
+    # Properties the source writes and the draft does not place: name.
+    events-orders: {}
+    # Properties the source writes and the draft does not place: name.
+    events-payments: {}
+    # Properties the source writes and the draft does not place: name.
+    jobs-0: {}
+    # Properties the source writes and the draft does not place: name.
+    jobs-1: {}
+    # Properties the source writes and the draft does not place: name.
+    tenant-acme-this: {}
+    # Properties the source writes and the draft does not place: name.
+    tenant-globex-this: {}

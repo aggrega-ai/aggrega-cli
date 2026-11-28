@@ -1,0 +1,35 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: imported/flow
+  # environment is a drafted default, since no source names the environment this Release deploys to; change it to name the one it deploys to.
+  environment: development
+  version: 0.1.0
+  description: Draft Release imported from a source in the terraform format.
+spec:
+  aggregate: imported/flow
+  # manifest: left empty, since the import was given no target; an import given a target drafts the Manifest and names it here.
+  manifest: ""
+  components:
+    # Properties the source writes and the draft does not place: name, auto_verified_attributes, alias_attributes.
+    users: {}
+    schema:
+      infra:
+        overrides:
+          type: "String"
+          value: "type Query { order(id: ID!): String }"
+    api:
+      infra:
+        overrides:
+          "additional_authentication_provider.0.authentication_type": "API_KEY"
+          "additional_authentication_provider.1.authentication_type": "AMAZON_COGNITO_USER_POOLS"
+          authentication_type: "AMAZON_COGNITO_USER_POOLS"
+          default_action: "ALLOW"
+          aws_region: "eu-west-1"
+          team: "orders"
+    office:
+      infra:
+        overrides:
+          scope: "REGIONAL"
+          ip_address_version: "IPV4"
+          addresses: ["203.0.113.0/24", "198.51.100.0/24"]

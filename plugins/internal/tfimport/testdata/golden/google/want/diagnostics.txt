@@ -1,0 +1,2 @@
+info resource-folded [main.tf:51]: google_sql_database.ledger (google_sql_database) is folded into the instance of google_sql_database_instance.ledger, written at values.database
+info resource-folded [main.tf:56]: google_sql_user.ledger (google_sql_user) is folded into the instance of google_sql_database_instance.ledger, written at values.user

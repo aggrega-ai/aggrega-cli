@@ -1,0 +1,20 @@
+# Sources read: main.tf.
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: imported/flow
+  version: 0.1.0
+  description: Draft Aggregate imported from a source in the terraform format.
+spec:
+  components:
+    # The resource aws_db_instance.orders.
+    orders:
+      type: core/datastore/postgres
+      values:
+        database: "orders"
+        user: "orders"
+    # The resource google_sql_database_instance.ledger.
+    sql-database-instance-ledger:
+      type: core/datastore/postgres
+      values:
+        database: "ledger"

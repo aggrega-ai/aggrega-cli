@@ -1,0 +1,28 @@
+{
+  "output": {
+    "id": {
+      "value": "${google_bigtable_instance.this.id}"
+    }
+  },
+  "resource": {
+    "google_bigtable_instance": {
+      "this": {
+        "name": "${var.name}",
+        "provider": "google-beta"
+      }
+    }
+  },
+  "terraform": {
+    "required_providers": {
+      "google-beta": {
+        "source": "hashicorp/google-beta",
+        "version": "~> 6.12"
+      }
+    }
+  },
+  "variable": {
+    "name": {
+      "type": "string"
+    }
+  }
+}

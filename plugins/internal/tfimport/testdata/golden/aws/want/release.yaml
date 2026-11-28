@@ -1,0 +1,46 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: imported/flow
+  # environment is a drafted default, since no source names the environment this Release deploys to; change it to name the one it deploys to.
+  environment: development
+  version: 0.1.0
+  description: Draft Release imported from a source in the terraform format.
+spec:
+  aggregate: imported/flow
+  # manifest: left empty, since the import was given no target; an import given a target drafts the Manifest and names it here.
+  manifest: ""
+  components:
+    # Properties the source writes and the draft does not place: identifier, password.
+    ledger:
+      infra:
+        engine_version: "16"
+        storage:
+          size: "20Gi"
+        overrides:
+          instance_class: "db.t4g.micro"
+    # Properties the source writes and the draft does not place: name, task_definition.family, task_definition.cpu, task_definition.memory, task_definition.network_mode, task_definition.requires_compatibilities, task_definition.container_definitions.0.name, load_balancer.
+    # Environment variables the source sets and no connection delivers: STAGE = {the template parameter environment}.
+    ecs-service-api:
+      infra:
+        image: "123456789012.dkr.ecr.eu-west-1.amazonaws.com/orders-api:1.4.2"
+        replicas: 2
+        port: 8080
+        overrides:
+          # Left for the Release, since the source cannot supply it: infra.overrides.cluster, the pointer to the resource aws_ecs_cluster.main (aws_ecs_cluster), which the draft leaves to the operator; the catalog Recipe takes the resource's literal identifier: write it
+          cluster: ""
+          # Left for the Release, since the source cannot supply it: infra.overrides.subnet_ids, the pointer to the resource data.aws_subnets.private (aws_subnets), which the configuration looks up as a data source by filter.name = tag:Tier and filter.values = [private], which the draft leaves to the operator; the catalog Recipe takes the resource's literal identifier: write it
+          subnet_ids: ""
+    # Module parameters the source sets and the draft does not translate: identifier.
+    orders-db:
+      infra:
+        engine_version: "16"
+        storage:
+          size: "20Gi"
+        overrides:
+          instance_class: "db.t4g.micro"
+    # Module parameters the source sets and the draft does not translate: function_name, handler, runtime.
+    report:
+      infra:
+        # Left for the Release, since the source cannot supply it: infra.image, the container image in Amazon ECR the function runs, which the Recipe requires and the source names none of
+        image: ""

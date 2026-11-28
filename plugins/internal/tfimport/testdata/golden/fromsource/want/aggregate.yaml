@@ -1,0 +1,44 @@
+# Sources read: main.tf, .terraform.lock.hcl.
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: imported/flow
+  version: 0.1.0
+  description: Draft Aggregate imported from a source in the terraform format.
+spec:
+  components:
+    # The resource aws_cognito_user_pool.users.
+    users:
+      type: core/security/cognito
+    # The resource aws_ssm_parameter.schema.
+    schema:
+      type: imported/component/aws-ssm-parameter
+      values:
+        name: "/orders/graphql-schema"
+    # The resource aws_appsync_graphql_api.api.
+    api:
+      type: imported/component/aws-appsync-graphql-api
+      values:
+        name: "orders"
+      uses:
+        schema:
+          schema:
+            target: schema
+            inject:
+              property:
+                - in: "schema"
+                  from: value
+        users:
+          users:
+            target: users
+            inject:
+              property:
+                - in: "user_pool_config_user_pool_id"
+                  from: user_pool_id
+                - in: "additional_authentication_provider_1_user_pool_config_user_pool_id"
+                  from: user_pool_id
+    # The resource aws_wafv2_ip_set.office.
+    office:
+      type: imported/component/aws-wafv2-ip-set
+      values:
+        name: "orders-office"

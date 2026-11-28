@@ -1,0 +1,34 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: sqs-queue
+  version: 0.1.0
+  description: "Draft Recipe realizing imported/messaging/sqs-queue on terraform that sources the published module app.terraform.io/acme/sqs-queue/aws whole, imported from a source in the terraform format."
+spec:
+  # This Recipe realizes imported/messaging/sqs-queue by sourcing the published module app.terraform.io/acme/sqs-queue/aws whole; no vendor schema was read. It reads the keys below, each with its type and its rule; any other key under infra.overrides halts the build naming it.
+  # infra.overrides.name: string; override: writable, set under infra.overrides in the vendor's spelling
+  # The source writing the resource gives no description of name.
+  # The terraform provider fetches the published module named by spec.source and calls it as the module block of this instance, setting each argument valuesMapping writes; an argument it leaves out takes the module's own default.
+  # The module is called at app.terraform.io/acme/sqs-queue/aws in the source, which this draft does not read: write the address the module's files are fetched from as spec.source.url.
+  capability: terraform
+  implements: imported/messaging/sqs-queue:0.1.0
+  source:
+    kind: git-repository
+    url: ""
+    ref: v1.4.0
+  provides:
+    # Each value is the module's output of that name, which the root configuration resolves where it declares the module; the String Pipe pipes it as written into a consumer's context.
+    queue_url: "${module.{{ .context.instance_id }}.queue_url}"
+  assertions:
+    # Halts naming any key under infra.overrides this Recipe does not read.
+    overrides_this_recipe_reads: |
+      {{- $o := optional .infra "overrides" dict -}}
+      {{- range $k, $v := $o -}}
+      {{- if not (has $k (list "name")) -}}
+      {{- fail (printf "infra.overrides.%s is not a setting this Recipe reads: it reads %s from infra.overrides; remove infra.overrides.%s from the Release" $k "name" $k) -}}
+      {{- end -}}
+      {{- end -}}
+  valuesMapping: |
+    {{- if (hasKey (optional .infra "overrides" dict) "name") }}
+    name: {{ toJson (index .infra "overrides" "name") | replace "${" "$${" }}
+    {{- end }}

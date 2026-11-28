@@ -335,12 +335,24 @@ func settingNotCarried(blk block, alias, name string) aggrega.Diagnostic {
 }
 
 // aliasNotCarried warns provider-configuration-not-carried of the resource
-// blk, of the address id, selecting the aliased provider configuration ref.
-func aliasNotCarried(blk block, id, ref string) aggrega.Diagnostic {
-	d := cloudimport.Report(cloudimport.CodeProviderConfigurationNotCarried, fmt.Sprintf("the resource %s at %s selects "+
-		"the provider configuration %s, an alias the draft does not carry, so it is drafted to deploy through the "+
-		"provider's default configuration: a provider's configurations belong where Terraform runs, so configure "+
-		"what %s sets in the environment the built configuration is applied from", id, writtenAt(blk), ref, ref))
+// blk, of the address id, selecting the aliased provider configuration ref:
+// of the settings it writes, the resource's draft carries carried as
+// Terraform applies them to the resource, and not others; with none carried,
+// the warning names no setting.
+func aliasNotCarried(blk block, id, ref string, carried, others []string) aggrega.Diagnostic {
+	message := fmt.Sprintf("the resource %s at %s selects the provider configuration %s, an alias the draft does not "+
+		"carry, so it is drafted to deploy through the provider's default configuration: a provider's "+
+		"configurations belong where Terraform runs, so configure what %s sets in the environment the built "+
+		"configuration is applied from", id, writtenAt(blk), ref, ref)
+	if len(carried) > 0 {
+		message = fmt.Sprintf("the resource %s at %s selects the provider configuration %s, an alias the draft does "+
+			"not carry: of what %s sets, the resource's draft carries %s as Terraform applies it to the "+
+			"resource, and it is drafted to deploy through the provider's default configuration for %s; a "+
+			"provider's configurations belong where Terraform runs, so configure %s in the environment the built "+
+			"configuration is applied from", id, writtenAt(blk), ref, ref, andList(carried), andList(others),
+			andList(others))
+	}
+	d := cloudimport.Report(cloudimport.CodeProviderConfigurationNotCarried, message)
 	d.SourceRef = blk.File
 	return d
 }

@@ -1,0 +1,16 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Manifest
+metadata:
+  name: imported/flow
+  version: 0.1.0
+spec:
+  mappings:
+    components:
+      name:
+        archive-0: terraform/sqs
+        events-orders: terraform/sqs
+        events-payments: terraform/sqs
+        jobs-0: terraform/sqs
+        jobs-1: terraform/sqs
+        tenant-acme-this: terraform/sqs
+        tenant-globex-this: terraform/sqs

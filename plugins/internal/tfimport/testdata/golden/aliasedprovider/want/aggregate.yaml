@@ -1,0 +1,23 @@
+# Sources read: main.tf, .terraform.lock.hcl.
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: imported/flow
+  version: 0.1.0
+  description: Draft Aggregate imported from a source in the terraform format.
+spec:
+  components:
+    # The resource aws_sqs_queue.jobs.
+    jobs:
+      type: core/messaging/sqs
+    # The resource google_bigtable_instance.assets.
+    assets:
+      type: imported/datastore/google-bigtable-instance
+      values:
+        name: "assets"
+    # The resource google_cloud_run_v2_service.api.
+    api:
+      type: core/compute/server
+    # The resource google_cloud_run_v2_service.web.
+    web:
+      type: core/compute/server

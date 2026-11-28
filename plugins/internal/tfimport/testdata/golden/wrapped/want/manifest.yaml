@@ -1,0 +1,13 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Manifest
+metadata:
+  name: imported/flow
+  version: 0.1.0
+spec:
+  mappings:
+    components:
+      name:
+        http: terraform/apigateway-v2
+        jobs: terraform/sqs-queue
+        report: terraform/function-lambda
+        vault: terraform/avm-res-keyvault-vault

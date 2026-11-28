@@ -1,0 +1,40 @@
+{
+  "output": {
+    "id": {
+      "value": "${aws_ssm_parameter.this.id}"
+    },
+    "value": {
+      "value": "${aws_ssm_parameter.this.value}"
+    }
+  },
+  "resource": {
+    "aws_ssm_parameter": {
+      "this": {
+        "name": "${var.name}",
+        "type": "${var.type}",
+        "value": "${var.value}"
+      }
+    }
+  },
+  "terraform": {
+    "required_providers": {
+      "aws": {
+        "source": "hashicorp/aws",
+        "version": "~> 5.40"
+      }
+    }
+  },
+  "variable": {
+    "name": {
+      "type": "string"
+    },
+    "type": {
+      "default": null,
+      "type": "string"
+    },
+    "value": {
+      "default": null,
+      "type": "string"
+    }
+  }
+}

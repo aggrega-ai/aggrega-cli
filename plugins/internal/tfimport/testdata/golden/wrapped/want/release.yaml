@@ -1,0 +1,35 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: imported/flow
+  # environment is a drafted default, since no source names the environment this Release deploys to; change it to name the one it deploys to.
+  environment: development
+  version: 0.1.0
+  description: Draft Release imported from a source in the terraform format.
+spec:
+  aggregate: imported/flow
+  # manifest: left empty, since the import was given no target; an import given a target drafts the Manifest and names it here.
+  manifest: ""
+  components:
+    http:
+      infra:
+        overrides:
+          name: "orders-http"
+          protocol_type: "HTTP"
+          create_domain_name: false
+    jobs:
+      infra:
+        overrides:
+          name: "orders-jobs"
+    # Module parameters the source sets and the draft does not translate: function_name.
+    report:
+      infra:
+        # Left for the Release, since the source cannot supply it: infra.image, the container image in Amazon ECR the function runs, which the Recipe requires and the source names none of
+        image: ""
+    vault:
+      infra:
+        overrides:
+          name: "kv-orders"
+          location: "westeurope"
+          resource_group_name: "rg-orders"
+          tenant_id: "00000000-0000-0000-0000-000000000000"

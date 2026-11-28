@@ -1,0 +1,1 @@
+info resource-folded [main.tf:1]: random_password.db (random_password) is attached as core/random-password on the instance postgresql-flexible-server-db at the slot password; nothing is drafted for it

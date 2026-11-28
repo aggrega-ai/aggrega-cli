@@ -1,0 +1,29 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: imported/flow
+  # environment is a drafted default, since no source names the environment this Release deploys to; change it to name the one it deploys to.
+  environment: development
+  version: 0.1.0
+  description: Draft Release imported from a source in the terraform format.
+spec:
+  aggregate: imported/flow
+  # manifest: left empty, since the import was given no target; an import given a target drafts the Manifest and names it here.
+  manifest: ""
+  components:
+    # Properties the source writes and the draft does not place: name.
+    jobs: {}
+    assets: {}
+    # Properties the source writes and the draft does not place: name.
+    api:
+      infra:
+        image: "us-docker.pkg.dev/acme-orders/apps/orders-api:1.4.2"
+        overrides:
+          project_id: "acme-orders"
+          region: "us-central1"
+    # Properties the source writes and the draft does not place: name.
+    web:
+      infra:
+        image: "europe-docker.pkg.dev/acme-orders/apps/orders-web:2.0.0"
+        overrides:
+          region: "europe-west1"

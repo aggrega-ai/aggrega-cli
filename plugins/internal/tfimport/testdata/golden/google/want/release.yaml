@@ -1,0 +1,37 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: imported/flow
+  # environment is a drafted default, since no source names the environment this Release deploys to; change it to name the one it deploys to.
+  environment: development
+  version: 0.1.0
+  description: Draft Release imported from a source in the terraform format.
+spec:
+  aggregate: imported/flow
+  # manifest: left empty, since the import was given no target; an import given a target drafts the Manifest and names it here.
+  manifest: ""
+  components:
+    # Properties the source writes and the draft does not place: name, database_version.
+    # Properties google_sql_database.ledger, folded into this instance, writes and the draft does not place: instance.
+    # Properties google_sql_user.ledger, folded into this instance, writes and the draft does not place: instance, password.
+    sql-database-instance-ledger:
+      infra:
+        overrides:
+          project_id: "acme-orders"
+          region: "europe-west1"
+          tier: "db-custom-1-3840"
+    # Module parameters the source sets and the draft does not translate: name, database_version.
+    orders-db:
+      infra:
+        overrides:
+          project_id: "acme-orders"
+          region: "europe-west1"
+          tier: "db-custom-1-3840"
+    # Properties the source writes and the draft does not place: name.
+    api:
+      infra:
+        image: "europe-docker.pkg.dev/acme-orders/apps/orders-api:1.4.2"
+        port: 8080
+        overrides:
+          project_id: "acme-orders"
+          region: "europe-west1"

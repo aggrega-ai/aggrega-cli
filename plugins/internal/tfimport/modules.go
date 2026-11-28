@@ -106,6 +106,9 @@ type moduleDir struct {
 	// configures holds the local names of the providers its provider blocks
 	// configure.
 	configures map[string]bool
+	// required are the providers its required_providers declare
+	// ([providers.readRequired]): the sources its local names are read by.
+	required providers
 	// cost is what one instance of it counts toward
 	// [cloudimport.MaxNestedResources]: its resources, data sources, module
 	// calls and variables, and its local values, each it writes.
@@ -134,6 +137,11 @@ type instance struct {
 	// key is the call's key in the record of the installed modules: the names
 	// of the calls from the root joined by dots, empty for the root.
 	key string
+	// addr opens the Terraform address of each node the instance declares, as
+	// prefix opens its ID: module.<call>. for a call read once, and
+	// module.<call>[<key>]. for an instance of an expanded call, whose ID
+	// opens with module.<call>-<key>. instead; empty at the root.
+	addr string
 	// repeat is what the call reads of the instance its count or for_each
 	// deploys where the call is expanded, nil elsewhere.
 	repeat *repeatKey
@@ -231,7 +239,10 @@ type builder struct {
 	// checked records, by directory, whether the addresses its configuration
 	// declares were found distinct.
 	checked map[string]bool
-	pending []dependent
+	// addresses are the Terraform address of each node read and how it
+	// repeats, by its ID.
+	addresses map[string]nodeAddress
+	pending   []dependent
 	// diags are what reading reports, in order, each once; seen holds them;
 	// halts are the halts among them; notes the graph's notes beside those
 	// naming what is not read.
@@ -245,8 +256,9 @@ type builder struct {
 // read those vars holds:
 //
 //   - each resource is a node of its address, its type, its body lowered
-//     ([scope.body]) and the file and line it is written at; each data source
-//     is one too, under data.<type>.<name>, marked Existing;
+//     ([scope.body]), the file and line it is written at and the provider it
+//     belongs to, with the version the lock file records ([builder.resource]);
+//     each data source is one too, under data.<type>.<name>, marked Existing;
 //   - each local module call — a source written ./ or ../ — naming a
 //     directory of dirs, keyed by its path inside the imported directory ("."
 //     for that directory), is flattened: its module's resources, data
@@ -324,14 +336,29 @@ type builder struct {
 // directory declaring one address twice, halt with source-refused, as
 // Terraform refuses them, and no graph is returned.
 func buildGraph(root *config, dirs map[string]*config, installed installedModules, vars variables, provs providers) (*cloudimport.Graph, []aggrega.Diagnostic) {
+	g, _, diags := build(root, dirs, installed, vars, provs)
+	return g, diags
+}
+
+// nodeAddress is the Terraform address of a node, and the meta-argument it
+// repeats by, count or for_each, empty where it repeats by neither: an
+// instance its repetition deploys is addressed by it and the instance's key
+// in brackets.
+type nodeAddress struct{ at, by string }
+
+// build reads the graph [buildGraph] reads, and returns beside it the
+// Terraform address of each of its nodes, by ID, as its repetitions leave it
+// unexpanded.
+func build(root *config, dirs map[string]*config, installed installedModules, vars variables,
+	provs providers) (*cloudimport.Graph, map[string]nodeAddress, []aggrega.Diagnostic) {
 	b := &builder{dirs: dirs, installed: installed, modules: map[string]*moduleDir{}, calls: map[string]*callRead{},
 		checked: map[string]bool{}, seen: map[string]bool{}, params: vars.Params, provs: provs,
-		carried: map[string]bool{}}
+		carried: map[string]bool{}, addresses: map[string]nodeAddress{}}
 	// A table whose rows Rows refuses maps no node, so no setting is carried.
 	b.rows, _ = Table().Rows()
 	b.reach(b.instance(nil, block{}, b.module(root), "", ""))
 	if len(b.halts) > 0 {
-		return nil, b.diags
+		return nil, nil, b.diags
 	}
 	for _, inst := range b.instances[1:] {
 		b.bind(inst)
@@ -342,7 +369,7 @@ func buildGraph(root *config, dirs map[string]*config, installed installedModule
 	b.depend()
 	b.settingsNotCarried()
 	g := b.graph(vars)
-	return g, b.diags
+	return g, b.addresses, b.diags
 }
 
 // module returns what the reader reads once of the module directory read
@@ -352,7 +379,8 @@ func (b *builder) module(cfg *config) *moduleDir {
 		return m
 	}
 	m := &moduleDir{cfg: cfg, variable: map[string]block{}, defaults: map[string]cloudimport.Value{},
-		locals: cfg.locals(), outputs: map[string]block{}, callNames: map[string]bool{}, configures: map[string]bool{}}
+		locals: cfg.locals(), outputs: map[string]block{}, callNames: map[string]bool{}, configures: map[string]bool{},
+		required: providers{sources: map[string]string{}}}
 	s := &scope{cfg: cfg}
 	for _, blk := range cfg.Blocks {
 		switch {
@@ -377,6 +405,8 @@ func (b *builder) module(cfg *config) *moduleDir {
 			}
 		case blk.Kind == "provider" && len(blk.Labels) == 1:
 			m.configures[blk.Labels[0]] = true
+		case blk.Kind == "terraform":
+			m.required.readRequired(blk)
 		default:
 			if _, declares := declaredAddress(blk); declares {
 				m.cost++
@@ -591,6 +621,7 @@ func (b *builder) flatten(inst *instance, blk block, source string) {
 	}
 	b.nested += m.cost
 	child := b.instance(inst, blk, m, address+".", joinKey(inst.key, name))
+	child.addr = inst.addr + call + "."
 	inst.calls[name] = &localCall{child: child}
 	inst.children = append(inst.children, child)
 	b.reach(child)
@@ -618,6 +649,7 @@ func (b *builder) expand(inst *instance, blk block, m *moduleDir, r repetition) 
 	for i := range r.keys {
 		prefix := inst.s.prefix + "module." + inst.instanceName(name, r.keys[i]) + "."
 		child := b.instance(inst, blk, m, prefix, joinKey(inst.key, name))
+		child.addr = inst.addr + "module." + name + "[" + keyWritten(r.by, r.keys[i]) + "]."
 		child.repeat = &r.each[i]
 		c.keyed = append(c.keyed, child)
 		inst.children = append(inst.children, child)
@@ -903,29 +935,86 @@ func (b *builder) read(inst *instance) {
 // configuration, repeated as its count or for_each repeats it
 // ([builder.repeated]): each instance's body lowered reading its key, and a
 // resource's the settings of its provider configuration a Recipe takes
-// ([builder.carry]). A resource selecting an aliased provider configuration
-// is reported provider-configuration-not-carried, once.
+// ([builder.carry]). A resource's node names the provider it belongs to, as
+// the provider argument it writes, <name> or <name>.<alias>, selects it
+// ([providers.address]) by the sources the required_providers of its own
+// module declare, at the version the root module's lock file records, which
+// Terraform installs for every module. A resource selecting an aliased provider
+// configuration is reported provider-configuration-not-carried, once, as
+// [builder.aliasWarning] says.
 func (b *builder) resource(inst *instance, blk block) *cloudimport.Node {
 	typ, name := blk.Labels[0], blk.Labels[1]
-	base := cloudimport.Node{ID: inst.s.prefix + typ + "." + name, Type: typ, Form: cloudimport.FormRaw,
+	address := typ + "." + name
+	base := cloudimport.Node{ID: inst.s.prefix + address, Type: typ, Form: cloudimport.FormRaw,
 		Source: writtenAt(blk)}
 	if blk.Kind == "data" {
-		base.ID, base.Existing = inst.s.prefix+"data."+typ+"."+name, true
+		address = "data." + address
+		base.ID, base.Existing = inst.s.prefix+address, true
 	}
 	ref := providerRef(blk)
-	if _, alias := selected(typ, ref); !base.Existing && alias != "" {
-		b.report(aliasNotCarried(blk, typ+"."+name, ref))
+	if !base.Existing {
+		provs := b.provs
+		if inst.up != nil {
+			provs.sources = inst.m.required.sources
+		}
+		provider := provs.address(typ, ref)
+		base.Provider = &provider
 	}
-	return b.repeated(blk, base, b.repeatOf(blk, inst.s), func(each *repeatKey) *cloudimport.Node {
+	r := b.repeatOf(blk, inst.s)
+	b.addresses[base.ID] = nodeAddress{at: inst.addr + address, by: r.by}
+	covered := map[string]bool{}
+	built := false
+	n := b.repeated(blk, base, r, func(each *repeatKey) *cloudimport.Node {
 		n := base
 		body, diags := inst.s.with(each).body(blk.Body)
 		b.report(diags...)
 		n.Body = body
 		if !n.Existing {
-			b.carry(inst, &n, ref)
+			for _, setting := range b.carry(inst, &n, ref) {
+				covered[setting] = true
+			}
 		}
+		built = true
 		return &n
 	})
+	if _, alias := selected(typ, ref); built && !base.Existing && alias != "" {
+		if d, warns := b.aliasWarning(inst, blk, inst.addr+address, ref, covered); warns {
+			b.report(d)
+		}
+	}
+	return n
+}
+
+// aliasWarning returns the provider-configuration-not-carried warning on the
+// resource blk of inst's configuration, of the Terraform address id,
+// selecting the aliased provider configuration ref, covered holding the
+// settings of the root module's provider blocks carried into its instances
+// or that it writes itself ([builder.carry]): false where the root module's
+// provider block of that alias writes settings and every one of them is
+// covered, as the resource then deploys as that configuration has it; else
+// the warning names the settings covered and those that are not.
+func (b *builder) aliasWarning(inst *instance, blk block, id, ref string, covered map[string]bool) (aggrega.Diagnostic,
+	bool) {
+	local, alias := selected(blk.Labels[0], ref)
+	i := -1
+	if inst.up == nil || !inst.m.configures[local] {
+		i = slices.IndexFunc(b.provs.configs, func(c providerConfig) bool { return c.name == local && c.alias == alias })
+	}
+	if i < 0 {
+		return aliasNotCarried(blk, id, ref, nil, nil), true
+	}
+	var carried, others []string
+	for _, m := range b.provs.configs[i].settings {
+		if covered[settingKey(i, m.Name)] {
+			carried = append(carried, m.Name)
+		} else {
+			others = append(others, m.Name)
+		}
+	}
+	if len(carried) > 0 && len(others) == 0 {
+		return aggrega.Diagnostic{}, false
+	}
+	return aliasNotCarried(blk, id, ref, carried, others), true
 }
 
 // moduleNode returns the node of the module call blk of inst's
@@ -935,7 +1024,9 @@ func (b *builder) moduleNode(inst *instance, blk block, source string) *cloudimp
 	ref := cloudimport.ModuleRef{Path: source, Version: b.version(inst, blk, source)}
 	base := cloudimport.Node{ID: inst.s.prefix + "module." + blk.Labels[0], Type: tfaddr.Parse(source).Key(),
 		Form: cloudimport.FormModule, Module: &ref, Source: writtenAt(blk)}
-	return b.repeated(blk, base, b.repeatOf(blk, inst.s), func(each *repeatKey) *cloudimport.Node {
+	r := b.repeatOf(blk, inst.s)
+	b.addresses[base.ID] = nodeAddress{at: inst.addr + "module." + blk.Labels[0], by: r.by}
+	return b.repeated(blk, base, r, func(each *repeatKey) *cloudimport.Node {
 		n := base
 		own := ref
 		body, diags := inst.s.with(each).bodyLeaving(blk.Body, moduleCallArguments)
@@ -953,20 +1044,27 @@ func (b *builder) moduleNode(inst *instance, blk block, source string) *cloudimp
 // provider deploys by its configuration's setting where it writes none. n's
 // AsWritten keeps the body as the source writes it, which a node no row maps
 // is drafted from. A resource of a local module configuring that provider
-// itself takes none, its module's provider block reported as not carried.
-func (b *builder) carry(inst *instance, n *cloudimport.Node, ref string) {
+// itself takes none, its module's provider block reported as not carried. It
+// returns the settings it covers ([settingKey]): each it writes, and each
+// whose path n writes a value at of its own.
+func (b *builder) carry(inst *instance, n *cloudimport.Node, ref string) []string {
 	overrides := b.provs.overrides(n.Type, ref)
 	if local, _ := selected(n.Type, ref); len(overrides) == 0 || inst.up != nil && inst.m.configures[local] {
-		return
+		return nil
 	}
 	written, placed := n.Body, false
+	var covered []string
 	for _, o := range overrides {
 		for _, r := range b.rows {
 			if !strings.EqualFold(r.Key, n.Type) {
 				continue
 			}
 			for _, p := range r.Overrides {
-				if p.Key != o.Key || len(p.From) == 0 || writesAt(n.Body, p.From) {
+				if p.Key != o.Key || len(p.From) == 0 {
+					continue
+				}
+				covered = append(covered, o.setting)
+				if writesAt(n.Body, p.From) {
 					continue
 				}
 				n.Body, placed = placeAt(n.Body, p.From, o.Value), true
@@ -980,6 +1078,7 @@ func (b *builder) carry(inst *instance, n *cloudimport.Node, ref string) {
 			n.AsWritten = []cloudimport.Prop{}
 		}
 	}
+	return covered
 }
 
 // writesAt reports whether body writes a value at path, or a value at a

@@ -1,0 +1,13 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Manifest
+metadata:
+  name: imported/flow
+  version: 0.1.0
+spec:
+  mappings:
+    components:
+      name:
+        jobs: terraform/sqs
+        assets: terraform/google-bigtable-instance
+        api: terraform/server-cloud-run
+        web: terraform/server-cloud-run

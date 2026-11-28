@@ -1,0 +1,30 @@
+# Sources read: main.tf, .terraform.lock.hcl.
+# Parameters the draft carries nowhere: ledger_password.
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: imported/flow
+  version: 0.1.0
+  description: Draft Aggregate imported from a source in the terraform format.
+spec:
+  components:
+    # The resource google_sql_database_instance.ledger.
+    sql-database-instance-ledger:
+      type: core/datastore/postgres
+      values:
+        database: "ledger"
+        user: "ledger"
+    # The resource module.orders_db.
+    orders-db:
+      type: core/datastore/postgres
+    # The resource google_cloud_run_v2_service.api.
+    api:
+      type: core/compute/server
+      uses:
+        orders-db:
+          orders-db:
+            target: orders-db
+            inject:
+              env:
+                - in: "DB_HOST"
+                  from: host
