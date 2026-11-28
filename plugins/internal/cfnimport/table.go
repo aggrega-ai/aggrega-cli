@@ -224,6 +224,8 @@ var recipeWhens = map[string][][]cloudimport.Pred{
 // notImported are the hub's cloudformation Recipes and FeatureRecipes no row
 // reaches, each with the reason. A Recipe listed here generates no row.
 var notImported = []cloudimport.NotImported{
+	{Recipe: "ai21", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
+		"address, so no resource of a template is an instance of it"},
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "backup-aws-backup", Reason: "a FeatureRecipe, realizing core/backup with an AWS Backup vault, plan " +
@@ -242,14 +244,22 @@ var notImported = []cloudimport.NotImported{
 		"name as an override, awslogs-group and LogGroup, so an instance of it could not be wired to them"},
 	{Recipe: "cognito", Reason: "its provides name two resources, the user pool and its client, so no one " +
 		"resource stands for the instance, and a template's user pool and client are drafted from the source"},
+	{Recipe: "cohere", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
+		"address, so no resource of a template is an instance of it"},
 	{Recipe: "db-reader", Reason: "realizes an example Component"},
+	{Recipe: "gemini", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
+		"address, so no resource of a template is an instance of it"},
 	{Recipe: "generated-secret", Reason: "a FeatureRecipe, realizing core/generated-secret: it emits nothing, the " +
 		"service owning its credential, so no resource of a template is an instance of it"},
+	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "lex", Reason: "its provides name two resources, the bot and its alias, so no one resource stands " +
 		"for the instance, and a template's bot, version and alias are drafted from the source"},
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys its task definition unstarted, so no resource of a template is an " +
 		"instance of it"},
+	{Recipe: "mistral", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
+		"address, so no resource of a template is an instance of it"},
 	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "openai", Reason: "a reference realization: it writes no resource and publishes the address " +
