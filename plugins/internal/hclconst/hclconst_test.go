@@ -105,3 +105,29 @@ func TestConstantIsOperationFree(t *testing.T) {
 		}
 	}
 }
+
+// TestRefusalNamesWhatMakesAnExpressionNoConstant names the first part of an
+// expression that makes it no constant, in the order written, and nothing for
+// a constant.
+func TestRefusalNamesWhatMakesAnExpressionNoConstant(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ src, want string }{
+		{`"orders"`, ""},
+		{`[1, var.x]`, ""},
+		{`1 + 2`, "an operation"},
+		{`!true`, "an operation"},
+		{`upper("a")`, "a function call"},
+		{`true ? 1 : 2`, "a conditional"},
+		{`[for x in [1] : x]`, "a for expression"},
+		{`[1, 2][*]`, "a splat"},
+		{`[1, 2][0]`, "an index or an attribute read after a computed value"},
+		{`"%{ for x in [1] }${x}%{ endfor }"`, "a template directive"},
+		{`"a${"b"}"`, "a template interpolated in a template"},
+		{`[1e600000000, 1 + 2]`, "a number whose binary exponent passes 1024 either way"},
+		{`{ k = 1 + 2, ("a${"b"}") = 1 }`, "an operation"},
+	} {
+		if got := Refusal(expression(t, c.src)); got != c.want {
+			t.Errorf("Refusal(%s) = %q, want %q", c.src, got, c.want)
+		}
+	}
+}

@@ -19,6 +19,7 @@ package hclconst
 
 import (
 	"math/big"
+	"strconv"
 
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/zclconf/go-cty/cty"
@@ -83,46 +84,95 @@ func Evaluable(expr hclsyntax.Expression) bool {
 // interpolated in a template, within parentheses or not, and a number literal
 // past the bound anywhere in it, make it no constant: HCL writes a template's
 // text anew at every level it is interpolated at, so nested templates spend
-// time growing with the square of their depth.
+// time growing with the square of their depth. [Refusal] names which.
 func Constant(expr hclsyntax.Expression) bool {
+	return Refusal(expr) == ""
+}
+
+// Refusal names what makes expr no constant ([Constant]) — the first such part
+// a walk of its syntax meets, in the order written —, as a phrase a message
+// can hold, such as "an operation" or "a template interpolated in a
+// template"; empty where expr is a constant.
+func Refusal(expr hclsyntax.Expression) string {
 	switch e := expr.(type) {
 	case *hclsyntax.LiteralValueExpr:
-		return numberWithinBound(e.Val)
+		if !numberWithinBound(e.Val) {
+			return NumberPastTheBound
+		}
+		return ""
 	case *hclsyntax.UnaryOpExpr:
 		lit, ok := e.Val.(*hclsyntax.LiteralValueExpr)
-		return ok && e.Op == hclsyntax.OpNegate && lit.Val.Type() == cty.Number && numberWithinBound(lit.Val)
+		if !ok || e.Op != hclsyntax.OpNegate || lit.Val.Type() != cty.Number {
+			return "an operation"
+		}
+		if !numberWithinBound(lit.Val) {
+			return NumberPastTheBound
+		}
+		return ""
 	case *hclsyntax.TemplateExpr:
 		for _, part := range e.Parts {
-			if template(part) || !Constant(part) {
-				return false
+			if template(part) {
+				return nestedTemplate
+			}
+			if why := Refusal(part); why != "" {
+				return why
 			}
 		}
-		return true
+		return ""
 	case *hclsyntax.TemplateWrapExpr:
-		return !template(e.Wrapped) && Constant(e.Wrapped)
+		if template(e.Wrapped) {
+			return nestedTemplate
+		}
+		return Refusal(e.Wrapped)
 	case *hclsyntax.TupleConsExpr:
 		for _, item := range e.Exprs {
-			if !Constant(item) {
-				return false
+			if why := Refusal(item); why != "" {
+				return why
 			}
 		}
-		return true
+		return ""
 	case *hclsyntax.ObjectConsExpr:
 		for _, item := range e.Items {
-			if !Constant(item.KeyExpr) || !Constant(item.ValueExpr) {
-				return false
+			if why := Refusal(item.KeyExpr); why != "" {
+				return why
+			}
+			if why := Refusal(item.ValueExpr); why != "" {
+				return why
 			}
 		}
-		return true
+		return ""
 	case *hclsyntax.ObjectConsKeyExpr:
-		return Constant(e.Wrapped)
+		return Refusal(e.Wrapped)
 	case *hclsyntax.ParenthesesExpr:
-		return Constant(e.Expression)
+		return Refusal(e.Expression)
 	case *hclsyntax.ScopeTraversalExpr:
-		return true
+		return ""
+	case *hclsyntax.BinaryOpExpr:
+		return "an operation"
+	case *hclsyntax.FunctionCallExpr:
+		return "a function call"
+	case *hclsyntax.ConditionalExpr:
+		return "a conditional"
+	case *hclsyntax.ForExpr:
+		return "a for expression"
+	case *hclsyntax.SplatExpr:
+		return "a splat"
+	case *hclsyntax.TemplateJoinExpr:
+		return "a template directive"
+	case *hclsyntax.IndexExpr, *hclsyntax.RelativeTraversalExpr:
+		return "an index or an attribute read after a computed value"
 	}
-	return false
+	return "an expression HCL computes"
 }
+
+// NumberPastTheBound is the phrase [Refusal] names a number literal past
+// MaxNumberExponent by, for a reader naming such a number written in another
+// syntax.
+var NumberPastTheBound = "a number whose binary exponent passes " + strconv.Itoa(MaxNumberExponent) + " either way"
+
+// nestedTemplate is the phrase [Refusal] names a template interpolated in a
+// template by.
+const nestedTemplate = "a template interpolated in a template"
 
 // template reports whether expr, within any parentheses around it, is a
 // template.
