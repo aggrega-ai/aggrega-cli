@@ -835,6 +835,7 @@ const attachedFeature = ": a Feature is attached to an instance, so no resource 
 // notImported are the hub's terraform Recipes and FeatureRecipes no row
 // reaches, each with the reason. A Recipe listed here generates no row.
 var notImported = []cloudimport.NotImported{
+	{Recipe: "a2a-remote", Reason: referenceRealization},
 	{Recipe: "ai21", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -857,6 +858,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "bedrock", Reason: referenceRealization},
 	{Recipe: "bedrock-agent", Reason: referenceRealization},
 	{Recipe: "bedrock-embedding", Reason: referenceRealization},
+	{Recipe: "bland", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
 	{Recipe: "cloud-vision", Reason: referenceRealization},
 	{Recipe: "cloudwatch", Reason: "a log group is substrate in an import, since the compute Recipes read one by " +
 		"name as an override, awslogs_group, so an instance of it could not be wired to them"},
@@ -887,6 +891,9 @@ var notImported = []cloudimport.NotImported{
 		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a reference to an " +
 		"Azure Key Vault secret that exists, by its resource ID: it emits nothing, so no resource of a " +
+		"configuration is an instance of it"},
+	{Recipe: "letta", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
 	{Recipe: "lindy", Reason: referenceRealization},
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
@@ -932,6 +939,9 @@ var notImported = []cloudimport.NotImported{
 		"configuration draws when it is applied" + attachedFeature},
 	{Recipe: "replicate", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
+	{Recipe: "retell", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
 	{Recipe: "retry-policy-azure-api-management", Reason: "a FeatureRecipe, realizing core/retry-policy as a " +
 		"retry in the API Management API's policy" + attachedFeature},
 	{Recipe: "retry-policy-cloudflare-ai-gateway", Reason: "a FeatureRecipe, realizing core/retry-policy as the " +
@@ -961,6 +971,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "shared-config-ssm-parameter", Reason: "a FeatureRecipe, realizing core/shared-config as one SSM " +
 		"parameter of the boundary holding the boundary's tier: the parameter it writes is none a configuration " +
 		"writes, so no resource of a configuration is an instance of it"},
+	{Recipe: "vapi", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
 	{Recipe: "variable-secret", Reason: "a FeatureRecipe, realizing core/secret-value by delivering a value the " +
 		"Aggregate or the Release supplies: it emits nothing, so no resource of a configuration is an instance " +
 		"of it"},
