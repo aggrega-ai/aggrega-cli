@@ -248,6 +248,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys its task definition unstarted, so no resource of a template is an " +
 		"instance of it"},
+	{Recipe: "public-ingress-ecs", Reason: "a FeatureRecipe that publishes an ECS service through the operator's " +
+		"load balancer: it renders a target group, a listener rule and a listener certificate, and no resource " +
+		"is its own to read back"},
 	{Recipe: "random-password", Reason: "a FeatureRecipe, realizing core/random-password as a Secrets Manager " +
 		"secret the stack generates: a Feature is attached to an instance, so no resource of a template is an " +
 		"instance of it"},

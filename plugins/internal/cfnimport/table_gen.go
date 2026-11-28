@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the cloudformation Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "9110c01700fb7545c5462d03f33148752ce79306"
+const TableRevision = "e3c05c2ea84784200bb12dd56ac86b68afd2bc3e"
 
 // generatedRows are the mapping table's rows read from the hub's cloudformation Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -253,7 +253,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"Properties", "TaskDefinition", "TaskRoleArn"}, Key: "TaskRoleArn"},
 			{From: []string{"Properties", "TaskDefinition", "ContainerDefinitions", "0", "LogConfiguration", "Options", "awslogs-group"}, Key: "awslogs-group"},
 		},
-		Origin: "generated aggrega-catalog/recipe/cloudformation/server-ecs/1.2.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/cloudformation/server-ecs/1.3.0/recipe.yaml",
 	},
 	{
 		Key:       "AWS::ECS::Service",
@@ -278,7 +278,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"Properties", "TaskDefinition", "TaskRoleArn"}, Key: "TaskRoleArn"},
 			{From: []string{"Properties", "TaskDefinition", "ContainerDefinitions", "0", "LogConfiguration", "Options", "awslogs-group"}, Key: "awslogs-group"},
 		},
-		Origin: "generated aggrega-catalog/recipe/cloudformation/server-ecs/1.2.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/cloudformation/server-ecs/1.3.0/recipe.yaml",
 	},
 	{
 		Key:       "AWS::ECS::TaskDefinition",
