@@ -103,6 +103,18 @@ func containerRow(key string, when []cloudimport.Pred, at []string, portAt []str
 	return r
 }
 
+// withCustomDomain returns r, the hand row of a container app, folding the
+// custom domain bound to the app as not carried: the Recipe binds one only
+// where the instance takes core/public-ingress with infra.host, reading the
+// host and the certificate from the attachment.
+func withCustomDomain(r cloudimport.Row) cloudimport.Row {
+	r.Folds = append(r.Folds, carriesNone("azurerm_container_app_custom_domain", "the Recipe binds a custom "+
+		"domain to the app only where the instance takes core/public-ingress with infra.host, reading the host "+
+		"and the certificate from the attachment, so the domain is not carried: where the app serves the host, "+
+		"attach core/public-ingress to the instance in the Aggregate with the host as its infra.host"))
+	return r
+}
+
 // oneOf returns the folds of the child type typ, one for each pair given,
 // each writing the attribute of the child the pair reads under the instance
 // key it names, the first taking one child, the first by ID: the Recipe
@@ -207,9 +219,10 @@ var handRows = []cloudimport.Row{
 		)
 		return r
 	}(),
-	containerRow("azurerm_container_app", []cloudimport.Pred{ingress}, propPath("template", "container"),
-		propPath("ingress", "target_port")),
-	containerRow("azurerm_container_app", []cloudimport.Pred{noIngress}, propPath("template", "container"), nil),
+	withCustomDomain(containerRow("azurerm_container_app", []cloudimport.Pred{ingress},
+		propPath("template", "container"), propPath("ingress", "target_port"))),
+	withCustomDomain(containerRow("azurerm_container_app", []cloudimport.Pred{noIngress},
+		propPath("template", "container"), nil)),
 	containerRow("azurerm_container_app_job", nil, propPath("template", "container"), nil),
 	func() cloudimport.Row {
 		r := containerRow("google_cloud_run_v2_service", nil, propPath("template", "containers"),

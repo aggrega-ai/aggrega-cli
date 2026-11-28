@@ -1035,3 +1035,48 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
 		"attach core/public-ingress to the instance in the Aggregate")
 	holds(t, "the Manifest", fileText(t, out, "manifest.yaml"), "api: terraform/server-cloud-run")
 }
+
+// TestContainerAppCustomDomainIsNotCarried imports a container app and the
+// custom domain bound to it: the app maps to the server Recipe by its
+// ingress, the domain is read as part of it and not carried, as that Recipe
+// binds a domain only where the instance takes core/public-ingress with
+// infra.host, and the decision on the domain says to attach it.
+func TestContainerAppCustomDomainIsNotCarried(t *testing.T) {
+	out := importOf(t, nil, sourcesOf("main.tf", `resource "azurerm_container_app" "api" {
+  name                         = "orders-api"
+  container_app_environment_id = "/subscriptions/0/resourceGroups/rg/providers/Microsoft.App/managedEnvironments/cae"
+  resource_group_name          = "rg-orders"
+  revision_mode                = "Single"
+
+  template {
+    container {
+      name   = "api"
+      image  = "ghcr.io/acme/orders-api:1.4.2"
+      cpu    = 0.5
+      memory = "1Gi"
+    }
+  }
+
+  ingress {
+    external_enabled = true
+    target_port      = 8080
+
+    traffic_weight {
+      percentage      = 100
+      latest_revision = true
+    }
+  }
+}
+
+resource "azurerm_container_app_custom_domain" "api" {
+  name                                     = "orders.example.com"
+  container_app_id                         = azurerm_container_app.api.id
+  container_app_environment_certificate_id = "/subscriptions/0/certificates/orders"
+  certificate_binding_type                 = "SniEnabled"
+}
+`)...)
+	holds(t, "the Aggregate", fileText(t, out, "aggregate.yaml"), "type: core/compute/server\n")
+	holds(t, "the decision on the domain", decisionOn(t, out, "azurerm_container_app_custom_domain.api").Rationale,
+		"attach core/public-ingress to the instance in the Aggregate with the host as its infra.host")
+	holds(t, "the Manifest", fileText(t, out, "manifest.yaml"), "terraform/server-container-apps")
+}
