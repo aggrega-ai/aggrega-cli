@@ -811,7 +811,10 @@ func keyWritten(by, key string) string {
 // child's module declares no such output, or one of no value; where the
 // output reads itself through the arguments of the module calls; and where
 // it is larger than [cloudimport.MaxValueSize], which is reported
-// value-not-carried.
+// value-not-carried. An output its module marks sensitive, reading an
+// attribute of a resource whole, is a credential read from that resource,
+// named by the attribute, which a consumer reading it is warned of as a
+// credential read from another resource is.
 func (b *builder) outputOf(child *instance, name, text string) cloudimport.Prop {
 	address := child.address()
 	circular := owedProp(text, "it reads the output "+name+" of "+address+", which the arguments of the module calls "+
@@ -832,10 +835,14 @@ func (b *builder) outputOf(child *instance, name, text string) cloudimport.Prop 
 	}
 	o.state = inProgress
 	var expr hcl.Expression
+	sensitive := false
 	blk, declared := child.m.outputs[name]
 	if declared {
 		if content, _, _ := blk.Body.PartialContent(valueSchema); content != nil && content.Attributes["value"] != nil {
 			expr = content.Attributes["value"].Expr
+			if a := content.Attributes["sensitive"]; a != nil {
+				sensitive, _ = boolOf(a.Expr)
+			}
 		}
 	}
 	switch {
@@ -849,14 +856,18 @@ func (b *builder) outputOf(child *instance, name, text string) cloudimport.Prop 
 				name, unitPath(child.m.cfg.Dir), writtenAt(blk), cloudimport.TooLarge()))
 			p = owedProp(text, "it reads the output "+name+" of "+address+", which is "+cloudimport.TooLarge())
 		}
+		if ref, isRef := p.Value.(cloudimport.Ref); isRef && sensitive && !p.Encoded {
+			p.Value = cloudimport.Credential{Node: ref.Node, What: strings.Join(ref.Attr, ".")}
+		}
 		o.value = p
 	}
 	o.state = settled
 	return o.value
 }
 
-// valueSchema reads an output's value.
-var valueSchema = &hcl.BodySchema{Attributes: []hcl.AttributeSchema{{Name: "value"}}}
+// valueSchema reads an output's value and whether its module marks it
+// sensitive.
+var valueSchema = &hcl.BodySchema{Attributes: []hcl.AttributeSchema{{Name: "value"}, {Name: "sensitive"}}}
 
 // owedProp is text the draft does not write, owing why.
 func owedProp(text, why string) cloudimport.Prop {

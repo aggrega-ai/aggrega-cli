@@ -97,7 +97,7 @@ resource "google_cloud_run_v2_job" "migrate" {
   name     = "migrate"
 }
 
-resource "google_storage_bucket" "assets" {
+resource "google_bigtable_instance" "assets" {
   name = "assets"
 }
 `), ".")
@@ -126,17 +126,17 @@ resource "google_storage_bucket" "assets" {
 	if got := overridesOf(t, g, migrate, "project_id", "region"); !reflect.DeepEqual(got, want) {
 		t.Errorf("the job of google-beta places %#v, want the google-beta block's project alone, %#v", got, want)
 	}
-	assets := nodeOf(t, g, "google_storage_bucket.assets")
+	assets := nodeOf(t, g, "google_bigtable_instance.assets")
 	if written := []cloudimport.Prop{{Name: "name", Value: cloudimport.Text("assets")}}; !reflect.DeepEqual(assets.Body,
 		written) || assets.AsWritten != nil {
-		t.Errorf("the bucket, which no row maps, reads %#v as written %#v; want its own body alone", assets.Body,
+		t.Errorf("the Bigtable instance, which no row maps, reads %#v as written %#v; want its own body alone", assets.Body,
 			assets.AsWritten)
 	}
 }
 
 func TestProviderSettingsReachingNoInstanceNotCarried(t *testing.T) {
 	_, diags := graphOf(t, filesOf("main.tf", "provider \"google\" {\n  project = \"acme\"\n}\n\n"+
-		"resource \"google_storage_bucket\" \"assets\" {\n  name = \"assets\"\n}\n"), ".")
+		"resource \"google_bigtable_instance\" \"assets\" {\n  name = \"assets\"\n}\n"), ".")
 	notCarried(t, diags, []string{"provider block google at main.tf:1", "sets project"})
 }
 

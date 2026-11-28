@@ -3,35 +3,867 @@
 
 package tfimport
 
-import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
+import (
+	"slices"
+	"strings"
 
-// handRows are the mapping table's rows written by hand, each keyed like a
-// generated row: a row of a generated row's key and When merges into it, and
-// any other stands beside the generated rows.
-var handRows []cloudimport.Row
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
+)
+
+// propPath is a property or attribute path, its segments given in order: a
+// nested block a resource writes once is a segment of its type, and one of
+// several blocks of a type is followed by a segment of its index, as an
+// expression's own list keeps its index.
+func propPath(segs ...string) []string { return segs }
+
+// dotted is the path its segments joined by dots write.
+func dotted(path string) []string { return strings.Split(path, ".") }
+
+// overrides returns the instance key of the infra.overrides key key.
+func overrides(key string) []string {
+	return propPath("infra", "overrides", key)
+}
+
+// The predicates the Whens below test: an Amazon ECS service registering its
+// tasks with a load balancer, a container app taking ingress, an Azure OpenAI
+// account an azurerm_cognitive_deployment reads in place of its reference,
+// the model it serves, and the engine of an RDS instance running SQL Server,
+// of any edition.
+var (
+	loadBalancer   = cloudimport.Pred{Path: propPath("load_balancer"), Op: cloudimport.OpPresent}
+	noLoadBalancer = cloudimport.Pred{Path: propPath("load_balancer"), Op: cloudimport.OpAbsent}
+	ingress        = cloudimport.Pred{Path: propPath("ingress"), Op: cloudimport.OpPresent}
+	noIngress      = cloudimport.Pred{Path: propPath("ingress"), Op: cloudimport.OpAbsent}
+	openAIAccount  = cloudimport.Pred{Path: propPath("cognitive_account_id", "kind"), Op: cloudimport.OpEquals,
+		Value: "OpenAI"}
+	embeddingModel = cloudimport.Pred{Path: propPath("model", "name"), Op: cloudimport.OpContains, Value: "embedding"}
+	chatModel      = cloudimport.Pred{Path: propPath("model", "name"), Op: cloudimport.OpLacks, Value: "embedding"}
+	sqlServer      = cloudimport.Pred{Path: propPath("engine"), Op: cloudimport.OpPrefix, Value: "sqlserver-"}
+)
 
 // recipeWhens are the Whens written by hand for the generated rows of the
 // Recipes whose text gives one key and no When telling their resources apart:
 // the generator writes, of each Recipe named, one row for each When listed,
-// its text's When followed by that one.
-var recipeWhens = map[string][][]cloudimport.Pred{}
+// its text's When followed by that one. The server and the worker on Amazon
+// ECS render one shared body, so a service is a server where it registers its
+// tasks with a load balancer and a worker where it does not; the server and
+// the worker on Container Apps likewise, an app being a server where it takes
+// ingress; and the chat and the embedding model on Azure OpenAI write one
+// body, an azurerm_cognitive_deployment serving an embedding model where its
+// model's name says so, each reading an account of kind OpenAI.
+var recipeWhens = map[string][][]cloudimport.Pred{
+	"server-ecs":             {{loadBalancer}},
+	"worker-ecs":             {{noLoadBalancer}},
+	"server-container-apps":  {{ingress}},
+	"worker-container-apps":  {{noIngress}},
+	"azure-openai":           {{openAIAccount, chatModel}},
+	"azure-openai-embedding": {{openAIAccount, embeddingModel}},
+}
+
+// container returns the path of the main container's member member of the
+// task definition whose attributes begin at the path at: the first item of
+// its container definitions, which a task definition writes as an encoded
+// list.
+func container(at []string, member ...string) []string {
+	return slices.Concat(at, propPath("container_definitions", "0"), member)
+}
+
+// ecsRow returns the hand row merged into the generated row of the Amazon ECS
+// resource keyed key and of the When given, whose task definition's
+// attributes begin at the path at: its main container's image and
+// environment, and for a service its count of tasks and, where port is set,
+// the port its main container maps.
+func ecsRow(key string, when []cloudimport.Pred, at []string, service, port bool) cloudimport.Row {
+	r := cloudimport.Row{Key: key, When: when,
+		Infra: []cloudimport.Placement{{From: container(at, "image"), Key: "image"}},
+		Env:   &cloudimport.EnvList{Path: container(at, "environment"), Name: "name", Value: "value"},
+	}
+	if service {
+		r.Infra = append(r.Infra, cloudimport.Placement{From: propPath("desired_count"), Key: "replicas"})
+	}
+	if port {
+		r.Infra = append(r.Infra, cloudimport.Placement{From: container(at, "portMappings", "0", "containerPort"),
+			Key: "port"})
+	}
+	return r
+}
+
+// containerRow returns the hand row merged into the generated row of a
+// compute resource keyed key and of the When given, whose main container's
+// arguments begin at the path at: the image it runs, its environment, and
+// where portAt is set, the port it serves at that path.
+func containerRow(key string, when []cloudimport.Pred, at []string, portAt []string) cloudimport.Row {
+	r := cloudimport.Row{Key: key, When: when,
+		Infra: []cloudimport.Placement{{From: slices.Concat(at, propPath("image")), Key: "image"}},
+		Env:   &cloudimport.EnvList{Path: slices.Concat(at, propPath("env")), Name: "name", Value: "value"},
+	}
+	if portAt != nil {
+		r.Infra = append(r.Infra, cloudimport.Placement{From: portAt, Key: "port"})
+	}
+	return r
+}
+
+// oneOf returns the folds of the child type typ, one for each pair given,
+// each writing the attribute of the child the pair reads under the instance
+// key it names, the first taking one child, the first by ID: the Recipe
+// writes one resource of the child's type, so each child would write the
+// same keys, and each other child is reported not carried, naming the one
+// written.
+func oneOf(typ string, pairs ...[2][]string) []cloudimport.Fold {
+	var out []cloudimport.Fold
+	for i, p := range pairs {
+		out = append(out, cloudimport.Fold{Type: typ, Key: p[1], From: p[0], One: i == 0})
+	}
+	return out
+}
+
+// at pairs the path a fold reads a child at with the instance key it writes
+// it under.
+func at(from, key []string) [2][]string { return [2][]string{from, key} }
+
+// carriesNone is the fold of a child type no Recipe takes, and why.
+func carriesNone(typ, why string) cloudimport.Fold {
+	return cloudimport.Fold{Type: typ, NotCarried: why}
+}
+
+// The labels of the Components the rows written whole below name, as the hub
+// holds them: each Component's labels but its category.
+var (
+	managedResource = map[string]string{
+		"component.aggrega.ai/type":               "resource",
+		"component.aggrega.ai/hosting":            "managed",
+		"component.aggrega.ai/upstream-licensing": "proprietary",
+	}
+	managedServer = map[string]string{
+		"component.aggrega.ai/type":               "stateful-server",
+		"component.aggrega.ai/hosting":            "managed",
+		"component.aggrega.ai/upstream-licensing": "proprietary",
+	}
+	mysqlTraits = map[string]string{
+		"component.aggrega.ai/type":               "stateful-server",
+		"component.aggrega.ai/hosting":            "mixed",
+		"component.aggrega.ai/upstream-licensing": "osi-approved",
+	}
+)
+
+// withEngine returns traits with the datastore engine label given.
+func withEngine(traits map[string]string, engine string) map[string]string {
+	out := map[string]string{"datastore.aggrega.ai/engine": engine}
+	for k, v := range traits {
+		out[k] = v
+	}
+	return out
+}
+
+// dnsRecordRow returns the row of an Azure DNS record set of the record type
+// whose resource type is typ: the Recipe writes the one record set of the
+// type its values name, so a record set of each type is a row of its own,
+// and where records is set the record set's records are read as the
+// Component's.
+func dnsRecordRow(typ string, records bool) cloudimport.Row {
+	r := cloudimport.Row{
+		Key: typ, Component: "core/network/dns-record", Category: "network", Recipe: "dns-record-azure-dns",
+		Traits: managedResource, Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{{From: propPath("ttl"), Key: "ttl", Conv: "integer"}},
+		Overrides: []cloudimport.Placement{
+			{From: propPath("zone_name"), Key: "zone_name"},
+			{From: propPath("resource_group_name"), Key: "resource_group_name"},
+			{From: propPath("tags"), Key: "tags"},
+		},
+		Provides: []cloudimport.Placement{{From: propPath("fqdn"), Key: "host"}},
+		Requires: []cloudimport.Requirement{
+			{Key: "values.name", Type: "string"},
+			{Key: "values.type", Type: "string"},
+			{Key: "values.records", Type: "array"},
+		},
+	}
+	if records {
+		r.Values = append(r.Values, cloudimport.Placement{From: propPath("records"), Key: "records"})
+	}
+	return r
+}
+
+// bucketRegion and functionImage say what the infra keys the Recipes of an S3
+// bucket and of a Lambda function require are, where a configuration gives
+// none: a bucket's AWS Region, which a configuration states in its provider
+// configuration and never on the bucket, and a function's container image,
+// which a function run from a .zip package names none of.
+const (
+	bucketRegion = "the AWS Region the configuration's provider deploys the bucket to, which the Recipe holds " +
+		"the bucket to and the bucket never states"
+	functionImage = "the container image in Amazon ECR the function runs, which the Recipe requires and the " +
+		"source names none of"
+)
+
+// handRows are the mapping table's rows written by hand, each keyed like a
+// generated row: a row of a generated row's key and When merges into it,
+// a generated row or a row derived for a resource type ([rawForms]), and any
+// other stands beside the generated rows, written whole. A fold writing a
+// child's attributes takes one child, as oneOf says.
+var handRows = []cloudimport.Row{
+	ecsRow("aws_ecs_service", []cloudimport.Pred{loadBalancer}, propPath("task_definition"), true, true),
+	ecsRow("aws_ecs_service", []cloudimport.Pred{noLoadBalancer}, propPath("task_definition"), true, false),
+	func() cloudimport.Row {
+		r := ecsRow("aws_ecs_task_definition", nil, nil, false, false)
+		network := propPath("target", "ecs_parameters", "network_configuration")
+		r.Folds = oneOf("aws_scheduler_schedule",
+			at(propPath("schedule_expression_timezone"), overrides("schedule_expression_timezone")),
+			at(propPath("target", "arn"), overrides("cluster")),
+			at(propPath("target", "role_arn"), overrides("scheduler_role_arn")),
+			at(slices.Concat(network, propPath("subnets")), overrides("subnet_ids")),
+			at(slices.Concat(network, propPath("security_groups")), overrides("vpc_security_groups")),
+			at(slices.Concat(network, propPath("assign_public_ip")), overrides("assign_public_ip")),
+		)
+		return r
+	}(),
+	containerRow("azurerm_container_app", []cloudimport.Pred{ingress}, propPath("template", "container"),
+		propPath("ingress", "target_port")),
+	containerRow("azurerm_container_app", []cloudimport.Pred{noIngress}, propPath("template", "container"), nil),
+	containerRow("azurerm_container_app_job", nil, propPath("template", "container"), nil),
+	containerRow("google_cloud_run_v2_service", nil, propPath("template", "containers"),
+		propPath("template", "containers", "ports", "container_port")),
+	containerRow("google_cloud_run_v2_worker_pool", nil, propPath("template", "containers"), nil),
+	func() cloudimport.Row {
+		r := containerRow("google_cloud_run_v2_job", nil, propPath("template", "template", "containers"), nil)
+		r.Folds = oneOf("google_cloud_scheduler_job", at(propPath("time_zone"), overrides("time_zone")))
+		return r
+	}(),
+	openAIRow(chatModel),
+	openAIRow(embeddingModel),
+	{
+		Key: "google_vertex_ai_index_endpoint_deployed_index",
+		Overrides: []cloudimport.Placement{
+			{From: propPath("index", "metadata", "config", "shard_size"), Key: "shard_size"},
+			{From: propPath("index", "metadata", "contents_delta_uri"), Key: "contents_delta_uri"},
+		},
+		Supersedes: map[string]string{
+			"Overrides.shard_size": "the Recipe's header names the index's own path, which the deployed index " +
+				"reads beneath index, in place of its reference to the index",
+			"Overrides.contents_delta_uri": "the Recipe's header names the index's own path, which the deployed " +
+				"index reads beneath index, in place of its reference to the index",
+		},
+	},
+	{
+		Key:     "aws_mq_broker",
+		When:    []cloudimport.Pred{{Path: propPath("engine_type"), Op: cloudimport.OpEquals, Value: "RabbitMQ"}},
+		Secrets: []cloudimport.Placement{{From: propPath("user", "password"), Key: "password"}},
+	},
+
+	// The rows written whole, keyed by the resource the Recipe's provides read,
+	// the others it writes folded into it.
+	{
+		Key: "aws_db_instance", When: []cloudimport.Pred{sqlServer},
+		Component: "core/datastore/sql-server", Category: "datastore", Recipe: "sql-server-rds",
+		Traits: managedServer, Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{
+			{From: propPath("username"), Key: "user", Conv: "string"},
+			{From: propPath("character_set_name"), Key: "collation", Conv: "string"},
+		},
+		Infra: []cloudimport.Placement{
+			{From: propPath("port"), Key: "port"},
+			{From: propPath("allocated_storage"), Key: "storage.size", Conv: "unit:Gi"},
+		},
+		Overrides: []cloudimport.Placement{
+			{From: propPath("engine"), Key: "engine"},
+			{From: propPath("license_model"), Key: "license_model"},
+			{From: propPath("instance_class"), Key: "instance_class"},
+			{From: propPath("multi_az"), Key: "multi_az"},
+			{From: propPath("db_subnet_group_name"), Key: "subnet_group"},
+			{From: propPath("parameter_group_name"), Key: "parameter_group"},
+			{From: propPath("vpc_security_group_ids"), Key: "vpc_security_groups"},
+			{From: propPath("kms_key_id"), Key: "kms_key_id"},
+			{From: propPath("deletion_protection"), Key: "deletion_protection"},
+			{From: propPath("tags"), Key: "tags"},
+		},
+		Provides: []cloudimport.Placement{{From: propPath("address"), Key: "host"}},
+	},
+	{
+		Key: "azurerm_mysql_flexible_server", Component: "core/datastore/mysql", Category: "datastore",
+		Recipe: "mysql-flexible-server", Traits: mysqlTraits, Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{{From: propPath("administrator_login"), Key: "user", Conv: "string"}},
+		Infra:  []cloudimport.Placement{{From: propPath("storage", "size_gb"), Key: "storage.size", Conv: "unit:Gi"}},
+		Overrides: []cloudimport.Placement{
+			{From: propPath("resource_group_name"), Key: "resource_group_name"},
+			{From: propPath("location"), Key: "location"},
+			{From: propPath("delegated_subnet_id"), Key: "delegated_subnet_id"},
+			{From: propPath("private_dns_zone_id"), Key: "private_dns_zone_id"},
+			{From: propPath("sku_name"), Key: "sku_name"},
+			{From: propPath("zone"), Key: "zone"},
+			{From: propPath("tags"), Key: "tags"},
+		},
+		Secrets:  []cloudimport.Placement{{From: propPath("administrator_password"), Key: "root_password"}},
+		Provides: []cloudimport.Placement{{From: propPath("fqdn"), Key: "host"}},
+		Requires: []cloudimport.Requirement{{Key: "values.database", Type: "string"}},
+		Folds: slices.Concat(
+			oneOf("azurerm_mysql_flexible_database",
+				at(propPath("name"), propPath("values", "database")),
+				at(propPath("charset"), propPath("values", "charset")),
+				at(propPath("collation"), propPath("values", "collation"))),
+			[]cloudimport.Fold{
+				carriesNone("azurerm_mysql_flexible_server_configuration", "the Recipe writes the server's "+
+					"parameters from the map infra.overrides.server_configuration, which a parameter of its own "+
+					"does not fill, so set each parameter there in the Release"),
+				carriesNone("azurerm_mysql_flexible_server_firewall_rule", "the Recipe writes a server reached "+
+					"through the delegated subnet alone, with public access turned off, so it takes no firewall "+
+					"rule"),
+			}),
+	},
+	{
+		Key: "azurerm_mssql_managed_instance", Component: "core/datastore/sql-server", Category: "datastore",
+		Recipe: "sql-server-azure-sql-managed-instance", Traits: managedServer, Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{
+			{From: propPath("administrator_login"), Key: "user", Conv: "string"},
+			{From: propPath("collation"), Key: "collation", Conv: "string"},
+		},
+		Infra: []cloudimport.Placement{{From: propPath("storage_size_in_gb"), Key: "storage.size", Conv: "unit:Gi"}},
+		Overrides: []cloudimport.Placement{
+			{From: propPath("resource_group_name"), Key: "resource_group_name"},
+			{From: propPath("location"), Key: "location"},
+			{From: propPath("subnet_id"), Key: "delegated_subnet_id"},
+			{From: propPath("sku_name"), Key: "sku_name"},
+			{From: propPath("vcores"), Key: "vcores"},
+			{From: propPath("license_type"), Key: "license_type"},
+			{From: propPath("tags"), Key: "tags"},
+		},
+		Secrets:  []cloudimport.Placement{{From: propPath("administrator_login_password"), Key: "password"}},
+		Provides: []cloudimport.Placement{{From: propPath("fqdn"), Key: "host"}},
+		Folds:    oneOf("azurerm_mssql_managed_database", at(propPath("name"), propPath("values", "database"))),
+	},
+	{
+		Key:       "aws_apigatewayv2_api",
+		When:      []cloudimport.Pred{{Path: propPath("protocol_type"), Op: cloudimport.OpEquals, Value: "HTTP"}},
+		Component: "core/gateway/amazon-api-gateway", Category: "gateway", Recipe: "amazon-api-gateway",
+		Traits: managedResource, Form: cloudimport.FormRaw,
+		Overrides: []cloudimport.Placement{{From: propPath("tags"), Key: "tags"}},
+		Provides:  []cloudimport.Placement{{From: propPath("api_endpoint"), Key: "endpoint"}},
+		Folds: slices.Concat(
+			oneOf("aws_apigatewayv2_integration",
+				at(propPath("connection_id"), overrides("connection_id")),
+				at(propPath("integration_uri"), overrides("integration_uri"))),
+			[]cloudimport.Fold{
+				carriesNone("aws_apigatewayv2_route", "the Recipe writes the API's one default route, forwarding "+
+					"every request to its integration"),
+				carriesNone("aws_apigatewayv2_stage", "the Recipe writes the API's one default stage, deploying "+
+					"each change"),
+				carriesNone("aws_apigatewayv2_api_mapping", "the Recipe maps its API to the custom domain "+
+					"infra.overrides.host names, which the Release sets"),
+			}),
+	},
+	{
+		Key: "azurerm_api_management_api", Component: "core/gateway/azure-api-management", Category: "gateway",
+		Recipe: "azure-api-management", Form: cloudimport.FormRaw,
+		Traits: map[string]string{
+			"component.aggrega.ai/type":               "resource",
+			"component.aggrega.ai/hosting":            "mixed",
+			"component.aggrega.ai/upstream-licensing": "proprietary",
+			"gateway.aggrega.ai/intelligence":         "semantic",
+			"dataplane.aggrega.ai/period-budget":      "tokens",
+		},
+		Infra: []cloudimport.Placement{
+			{From: propPath("api_management_name"), Key: "api_management_name"},
+			{From: propPath("path"), Key: "api_path"},
+		},
+		Overrides: []cloudimport.Placement{{From: propPath("resource_group_name"), Key: "resource_group_name"}},
+		Folds: []cloudimport.Fold{
+			carriesNone("azurerm_api_management_api_operation", "the Recipe writes the API's one chat completions "+
+				"operation, which forwards to the model the Component names"),
+			carriesNone("azurerm_api_management_api_policy", "the Recipe writes the API's policy from the Features "+
+				"attached to the instance"),
+		},
+		Requires: []cloudimport.Requirement{{Key: "values.model", Type: "string"}},
+	},
+	{
+		Key: "azurerm_cdn_frontdoor_profile", Component: "core/network/azure-front-door", Category: "network",
+		Recipe: "azure-front-door", Traits: managedResource, Form: cloudimport.FormRaw,
+		Overrides: []cloudimport.Placement{
+			{From: propPath("resource_group_name"), Key: "resource_group_name"},
+			{From: propPath("sku_name"), Key: "sku_name"},
+			{From: propPath("tags"), Key: "tags"},
+		},
+		Provides: []cloudimport.Placement{{From: propPath("host_name"), Key: "host"}},
+		Folds: []cloudimport.Fold{
+			{Type: "azurerm_cdn_frontdoor_endpoint", Instances: true},
+			carriesNone("azurerm_cdn_frontdoor_route", "the Recipe writes its endpoint's one route, forwarding every "+
+				"request to the host the Aggregate's upstream connection publishes"),
+		},
+	},
+	{
+		Key: "aws_bedrock_guardrail", Component: "core/security/bedrock-guardrails", Category: "security",
+		Recipe: "bedrock-guardrails", Traits: managedResource, Form: cloudimport.FormRaw,
+		Overrides: []cloudimport.Placement{
+			{From: propPath("kms_key_arn"), Key: "kms_key_id"},
+			{From: propPath("tags"), Key: "tags"},
+		},
+		Provides: []cloudimport.Placement{
+			{From: propPath("guardrail_id"), Key: "guardrail_id"},
+			{From: propPath("guardrail_arn"), Key: "arn"},
+		},
+		Requires: []cloudimport.Requirement{
+			{Key: "values.blocked_input_messaging", Type: "string"},
+			{Key: "values.blocked_outputs_messaging", Type: "string"},
+		},
+		Folds: []cloudimport.Fold{
+			carriesNone("aws_bedrock_guardrail_version", "the Recipe publishes a version of its own guardrail, "+
+				"which the instance's guardrail_version provides"),
+		},
+	},
+	{
+		Key: "aws_bedrockagent_knowledge_base", Component: "core/datastore/bedrock-knowledge-bases",
+		Category: "datastore", Recipe: "bedrock-knowledge-bases", Form: cloudimport.FormRaw,
+		Traits: withEngine(managedServer, "semantic-memory"),
+		Overrides: []cloudimport.Placement{
+			{From: propPath("role_arn"), Key: "role_arn"},
+			{From: dotted("knowledge_base_configuration.vector_knowledge_base_configuration.embedding_model_arn"),
+				Key: "embedding_model_arn"},
+			{From: propPath("storage_configuration"), Key: "storage_configuration"},
+			{From: propPath("tags"), Key: "tags"},
+		},
+		Provides: []cloudimport.Placement{
+			{From: propPath("id"), Key: "knowledge_base_id"},
+			{From: propPath("arn"), Key: "arn"},
+		},
+		Folds: oneOf("aws_bedrockagent_data_source",
+			at(dotted("data_source_configuration.s3_configuration.bucket_arn"), overrides("bucket_arn")),
+			at(dotted("data_source_configuration.s3_configuration.inclusion_prefixes"), overrides("inclusion_prefixes"))),
+	},
+	{
+		Key: "aws_cognito_user_pool", Component: "core/security/cognito", Category: "security", Recipe: "cognito",
+		Traits: managedResource, Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{{From: propPath("mfa_configuration"), Key: "mfa_configuration"}},
+		Overrides: []cloudimport.Placement{
+			{From: propPath("user_pool_tier"), Key: "user_pool_tier"},
+			{From: propPath("tags"), Key: "tags"},
+		},
+		Provides: []cloudimport.Placement{
+			{From: propPath("id"), Key: "user_pool_id"},
+			{From: propPath("arn"), Key: "arn"},
+		},
+		Folds: oneOf("aws_cognito_user_pool_client",
+			at(propPath("explicit_auth_flows"), propPath("values", "explicit_auth_flows"))),
+	},
+	{
+		Key: "google_firestore_database", Component: "core/datastore/firestore", Category: "datastore",
+		Recipe: "firestore", Traits: withEngine(managedServer, "document"), Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{{From: propPath("type"), Key: "type"}},
+		Overrides: []cloudimport.Placement{
+			{From: propPath("project"), Key: "project_id"},
+			{From: propPath("location_id"), Key: "location"},
+			{From: propPath("database_edition"), Key: "edition"},
+			{From: propPath("delete_protection_state"), Key: "deletion_protection",
+				Conv: "map:DELETE_PROTECTION_ENABLED=true,DELETE_PROTECTION_DISABLED=false"},
+			{From: propPath("cmek_config", "kms_key_name"), Key: "kms_key_name"},
+		},
+		Provides: []cloudimport.Placement{{From: propPath("name"), Key: "database"}},
+		Folds: []cloudimport.Fold{
+			carriesNone("google_firestore_backup_schedule", "the Recipe writes the database's backup schedule from "+
+				"the core/backup attachment of the instance, so attach core/backup to it in the Aggregate"),
+		},
+	},
+	{
+		Key: "awscc_lex_bot", Component: "core/ai-agent/lex", Category: "ai-agent", Recipe: "lex",
+		Traits: managedResource, Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{
+			{From: propPath("idle_session_ttl_in_seconds"), Key: "idle_session_ttl_in_seconds"},
+			{From: propPath("data_privacy", "child_directed"), Key: "child_directed"},
+		},
+		Overrides: []cloudimport.Placement{
+			{From: propPath("role_arn"), Key: "role_arn"},
+			{From: propPath("bot_tags"), Key: "tags"},
+		},
+		Provides: []cloudimport.Placement{
+			{From: propPath("bot_id"), Key: "agent_id"},
+			{From: propPath("arn"), Key: "arn"},
+		},
+		Requires: []cloudimport.Requirement{
+			{Key: "values.child_directed", Type: "boolean"},
+			{Key: "values.idle_session_ttl_in_seconds", Type: "integer"},
+			{Key: "values.bot_locales", Type: "array"},
+		},
+		Folds: []cloudimport.Fold{
+			carriesNone("awscc_lex_bot_version", "the Recipe publishes a version of its own bot"),
+			carriesNone("awscc_lex_bot_alias", "the Recipe writes its own alias of that version, whose ID the "+
+				"instance's bot_alias_id provides"),
+		},
+	},
+	dnsRecordRow("azurerm_dns_a_record", true),
+	dnsRecordRow("azurerm_dns_aaaa_record", true),
+	dnsRecordRow("azurerm_dns_cname_record", false),
+	dnsRecordRow("azurerm_dns_ns_record", true),
+	dnsRecordRow("azurerm_dns_ptr_record", true),
+	dnsRecordRow("azurerm_dns_mx_record", false),
+	dnsRecordRow("azurerm_dns_srv_record", false),
+	dnsRecordRow("azurerm_dns_caa_record", false),
+	dnsRecordRow("azurerm_dns_txt_record", false),
+
+	// The rows merged into the rows of the module forms, which the rows of
+	// their raw forms are derived from, and those merged into the rows derived.
+	{
+		Key:     "Azure/avm-res-dbforpostgresql-flexibleserver/azurerm",
+		Secrets: []cloudimport.Placement{{From: propPath("administrator_password"), Key: "password"}},
+	},
+	{
+		Key: "azurerm_postgresql_flexible_server",
+		Folds: []cloudimport.Fold{
+			{Type: "azurerm_postgresql_flexible_server_database", Key: propPath("values", "database"),
+				From: propPath("name"), One: true},
+			carriesNone("azurerm_postgresql_flexible_server_configuration", "the Recipe writes the server's "+
+				"parameters from the map infra.overrides.server_configuration, which a parameter of its own does "+
+				"not fill, so set each parameter there in the Release"),
+			carriesNone("azurerm_postgresql_flexible_server_firewall_rule", "the Recipe writes a server reached "+
+				"through the delegated subnet alone, so it takes no firewall rule"),
+		},
+	},
+	{
+		Key:     "Azure/avm-res-documentdb-mongocluster/azurerm",
+		Secrets: []cloudimport.Placement{{From: propPath("administrator_login_password"), Key: "password"}},
+	},
+	{
+		Key:     "Azure/avm-res-sql-server/azurerm",
+		Secrets: []cloudimport.Placement{{From: propPath("administrator_login_password"), Key: "password"}},
+	},
+	{
+		Key:   "azurerm_mssql_server",
+		Folds: oneOf("azurerm_mssql_database", at(propPath("name"), propPath("values", "database"))),
+	},
+	{
+		Key:     "GoogleCloudPlatform/alloy-db/google",
+		Secrets: []cloudimport.Placement{{From: propPath("cluster_initial_user", "password"), Key: "password"}},
+	},
+	{
+		Key: "google_alloydb_cluster",
+		Folds: oneOf("google_alloydb_instance",
+			at(propPath("gce_zone"), overrides("zone")),
+			at(propPath("database_flags"), overrides("database_flags"))),
+	},
+	{
+		Key:     "terraform-aws-modules/elasticache/aws",
+		When:    []cloudimport.Pred{{Path: propPath("engine"), Op: cloudimport.OpEquals, Value: "redis"}},
+		Secrets: []cloudimport.Placement{{From: propPath("auth_token"), Key: "password"}},
+	},
+	{
+		Key:     "terraform-aws-modules/elasticache/aws",
+		When:    []cloudimport.Pred{{Path: propPath("engine"), Op: cloudimport.OpEquals, Value: "valkey"}},
+		Secrets: []cloudimport.Placement{{From: propPath("auth_token"), Key: "password"}},
+	},
+	{
+		Key:      "terraform-aws-modules/s3-bucket/aws",
+		Requires: []cloudimport.Requirement{{Key: "infra.region", Why: bucketRegion}},
+	},
+	{
+		Key: "aws_s3_bucket",
+		Folds: []cloudimport.Fold{
+			{Type: "aws_s3_bucket_policy", Key: overrides("policy"), From: propPath("policy"), One: true},
+			carriesNone("aws_s3_bucket_versioning", "the Recipe writes the bucket's versioning itself"),
+			carriesNone("aws_s3_bucket_public_access_block", "the Recipe blocks every form of public access to "+
+				"the bucket itself"),
+			carriesNone("aws_s3_bucket_server_side_encryption_configuration", "the Recipe keeps the bucket's "+
+				"default encryption, which S3 applies to every object"),
+			carriesNone("aws_s3_bucket_ownership_controls", "the Recipe keeps the bucket's default object "+
+				"ownership, the bucket owner enforced"),
+			carriesNone("aws_s3_bucket_lifecycle_configuration", "the Recipe writes no lifecycle rule, so apply "+
+				"one to the deployed bucket outside the draft"),
+		},
+	},
+	{
+		Key:      "terraform-aws-modules/lambda/aws",
+		Env:      &cloudimport.EnvList{Path: propPath("environment_variables")},
+		Requires: []cloudimport.Requirement{{Key: "infra.image", Why: functionImage}},
+	},
+	{
+		Key: "aws_lambda_function",
+		Folds: oneOf("aws_lambda_provisioned_concurrency_config",
+			at(propPath("provisioned_concurrent_executions"), propPath("infra", "min_replicas"))),
+	},
+	auroraInstances("aurora-postgresql"),
+	auroraInstances("aurora-mysql"),
+	sqlInstance("POSTGRES_"),
+	sqlInstance("MYSQL_"),
+	sqlInstance("SQLSERVER_"),
+	{
+		Key: "google_storage_bucket",
+		Values: []cloudimport.Placement{
+			{From: propPath("name"), Key: "bucket", Conv: "string"},
+		},
+		Infra: []cloudimport.Placement{
+			{From: propPath("location"), Key: "location"},
+			{From: propPath("storage_class"), Key: "storage_class"},
+			{From: propPath("versioning", "enabled"), Key: "versioning"},
+		},
+	},
+	{
+		Key: "google_kms_key_ring",
+		Folds: oneOf("google_kms_crypto_key",
+			at(propPath("purpose"), propPath("values", "purpose")),
+			at(propPath("version_template", "algorithm"), propPath("values", "algorithm"))),
+	},
+}
+
+// openAIRow returns the hand row merged into the generated row of an
+// azurerm_cognitive_deployment serving the model the predicate given tests
+// for: the account it reads in place of its reference is the instance's own,
+// so its resource group, location, subdomain and network access are the
+// instance's overrides, beside its model version, its type and capacity and
+// how its model version is upgraded; and its name is the model a consumer
+// addresses.
+func openAIRow(model cloudimport.Pred) cloudimport.Row {
+	account := func(attr string) []string { return propPath("cognitive_account_id", attr) }
+	return cloudimport.Row{Key: "azurerm_cognitive_deployment", When: []cloudimport.Pred{openAIAccount, model},
+		Overrides: []cloudimport.Placement{
+			{From: account("resource_group_name"), Key: "resource_group_name"},
+			{From: account("location"), Key: "location"},
+			{From: account("custom_subdomain_name"), Key: "custom_subdomain_name"},
+			{From: account("public_network_access_enabled"), Key: "public_network_access_enabled"},
+			{From: propPath("model", "version"), Key: "model_version"},
+			{From: propPath("sku", "name"), Key: "sku_name"},
+			{From: propPath("sku", "capacity"), Key: "sku_capacity"},
+			{From: propPath("version_upgrade_option"), Key: "version_upgrade_option"},
+		},
+		Provides: []cloudimport.Placement{{From: propPath("name"), Key: "model"}},
+	}
+}
+
+// auroraInstances returns the hand row merged into the row derived for an
+// Aurora cluster of the engine given: the instance class its first instance
+// runs, which the Recipe gives every instance it writes.
+func auroraInstances(engine string) cloudimport.Row {
+	return cloudimport.Row{Key: "aws_rds_cluster",
+		When:  []cloudimport.Pred{{Path: propPath("engine"), Op: cloudimport.OpEquals, Value: engine}},
+		Folds: oneOf("aws_rds_cluster_instance", at(propPath("instance_class"), overrides("instance_class"))),
+	}
+}
+
+// sqlInstance returns the hand row merged into the row derived for a Cloud
+// SQL instance of the database version prefix given: the name of its
+// database and of its user, each written as the Component's.
+func sqlInstance(prefix string) cloudimport.Row {
+	return cloudimport.Row{Key: "google_sql_database_instance", When: []cloudimport.Pred{databaseVersion(prefix)},
+		Folds: slices.Concat(
+			oneOf("google_sql_database", at(propPath("name"), propPath("values", "database"))),
+			oneOf("google_sql_user", at(propPath("name"), propPath("values", "user"))),
+		),
+	}
+}
+
+// databaseVersion is the predicate a Cloud SQL instance of the database
+// engine the prefix given names meets.
+func databaseVersion(prefix string) cloudimport.Pred {
+	return cloudimport.Pred{Path: propPath("database_version"), Op: cloudimport.OpPrefix, Value: prefix}
+}
+
+// rawForm is a resource type whose resource a published module, which a row
+// of the module form keys, deploys as its own: the row derived for Raw maps a
+// resource of that type as the module row maps a call of the module — its
+// Component, its Recipe, its labels and its requirements — each of its
+// placements, its When and its environment list read through Equivalences,
+// the resource's path each module parameter or output reads, and dropped
+// where none covers it, its When followed by When.
+type rawForm struct {
+	Raw, Module  string
+	ModuleWhen   []cloudimport.Pred
+	When         []cloudimport.Pred
+	Equivalences []cloudimport.Equivalence
+}
+
+// eq is one equivalence of a resource's path, its segments joined by dots,
+// and a module parameter's or output's path.
+func eq(raw, module string) cloudimport.Equivalence {
+	return cloudimport.Equivalence{Raw: dotted(raw), Module: dotted(module)}
+}
+
+// alike are the equivalences of paths a resource and a module write alike.
+func alike(paths ...string) []cloudimport.Equivalence {
+	out := make([]cloudimport.Equivalence, len(paths))
+	for i, p := range paths {
+		out[i] = eq(p, p)
+	}
+	return out
+}
+
+// engineIs is the When of a module row the engine given keys.
+func engineIs(engine string) []cloudimport.Pred {
+	return []cloudimport.Pred{{Path: propPath("engine"), Op: cloudimport.OpEquals, Value: engine}}
+}
+
+// The equivalences several raw forms share: an RDS or Aurora database's, an
+// ElastiCache cluster's, an Azure resource's placement and a Cloud SQL
+// instance's.
+var (
+	auroraEqs = slices.Concat(alike("database_name", "master_username", "engine", "engine_version", "port",
+		"db_subnet_group_name", "vpc_security_group_ids", "kms_key_id", "deletion_protection", "tags",
+		"master_password"), []cloudimport.Equivalence{eq("endpoint", "cluster_endpoint")})
+	cacheEqs = alike("engine", "port", "transit_encryption_enabled", "subnet_group_name", "security_group_ids",
+		"node_type", "auth_token")
+	azurePlaced = alike("resource_group_name", "location", "tags")
+	sqlEqs      = []cloudimport.Equivalence{
+		eq("project", "project_id"), eq("region", "region"),
+		eq("settings.ip_configuration.private_network", "ip_configuration.private_network"),
+		eq("settings.ip_configuration.allocated_ip_range", "ip_configuration.allocated_ip_range"),
+		eq("settings.tier", "tier"), eq("settings.edition", "edition"),
+		eq("settings.database_flags", "database_flags"), eq("deletion_protection", "deletion_protection"),
+		eq("settings.user_labels", "user_labels"), eq("encryption_key_name", "encryption_key_name"),
+		eq("settings.location_preference.zone", "zone"),
+		eq("private_ip_address", "private_ip_address"), eq("private_ip_address", "private_address"),
+	}
+)
+
+// rawForms are the resource types a published module of a row deploys as its
+// own, read from each module at the version its Recipe sources: the AWS,
+// Azure and Google Cloud modules of the catalog's Recipes. An Azure Verified
+// Module that deploys its resource through the AzAPI provider maps the azurerm
+// resource of the same Azure resource type, whose arguments it writes under
+// the same names.
+var rawForms = []rawForm{
+	{Raw: "aws_rds_cluster", Module: "terraform-aws-modules/rds-aurora/aws", ModuleWhen: engineIs("aurora-postgresql"),
+		Equivalences: auroraEqs},
+	{Raw: "aws_rds_cluster", Module: "terraform-aws-modules/rds-aurora/aws", ModuleWhen: engineIs("aurora-mysql"),
+		Equivalences: auroraEqs},
+	{Raw: "aws_elasticache_replication_group", Module: "terraform-aws-modules/elasticache/aws",
+		ModuleWhen: engineIs("redis"), Equivalences: slices.Concat(cacheEqs, []cloudimport.Equivalence{
+			eq("primary_endpoint_address", "replication_group_primary_endpoint_address")})},
+	{Raw: "aws_elasticache_replication_group", Module: "terraform-aws-modules/elasticache/aws",
+		ModuleWhen: engineIs("valkey"), Equivalences: slices.Concat(cacheEqs, []cloudimport.Equivalence{
+			eq("primary_endpoint_address", "replication_group_primary_endpoint_address")})},
+	{Raw: "aws_elasticache_cluster", Module: "terraform-aws-modules/elasticache/aws",
+		ModuleWhen: engineIs("memcached"), Equivalences: slices.Concat(cacheEqs, alike("num_cache_nodes",
+			"cluster_address"))},
+	{Raw: "aws_msk_cluster", Module: "terraform-aws-modules/msk-kafka-cluster/aws",
+		Equivalences: []cloudimport.Equivalence{
+			eq("broker_node_group_info.client_subnets", "broker_node_client_subnets"),
+			eq("broker_node_group_info.security_groups", "broker_node_security_groups"),
+			eq("broker_node_group_info.instance_type", "broker_node_instance_type"),
+		}},
+	{Raw: "aws_opensearch_domain", Module: "terraform-aws-modules/opensearch/aws", Equivalences: alike(
+		"vpc_options.subnet_ids", "vpc_options.security_group_ids", "cluster_config.instance_type",
+		"domain_endpoint_options.custom_endpoint_certificate_arn")},
+	{Raw: "aws_s3_bucket", Module: "terraform-aws-modules/s3-bucket/aws", Equivalences: alike("bucket")},
+	{Raw: "aws_lambda_function", Module: "terraform-aws-modules/lambda/aws", Equivalences: []cloudimport.Equivalence{
+		eq("image_uri", "image_uri"), eq("reserved_concurrent_executions", "reserved_concurrent_executions"),
+		eq("role", "lambda_role"), eq("logging_config.log_group", "logging_log_group"), eq("timeout", "timeout"),
+		eq("vpc_config.subnet_ids", "vpc_subnet_ids"), eq("vpc_config.security_group_ids", "vpc_security_group_ids"),
+		eq("environment.variables", "environment_variables"), eq("runtime", "runtime"),
+	}},
+	{Raw: "aws_acm_certificate", Module: "terraform-aws-modules/acm/aws", Equivalences: slices.Concat(
+		alike("domain_name", "tags"), []cloudimport.Equivalence{eq("arn", "acm_certificate_arn")})},
+	{Raw: "aws_kms_key", Module: "terraform-aws-modules/kms/aws", Equivalences: slices.Concat(
+		alike("customer_master_key_spec", "key_usage", "enable_key_rotation", "deletion_window_in_days", "tags",
+			"key_id"), []cloudimport.Equivalence{eq("arn", "key_arn")})},
+	{Raw: "aws_cloudfront_distribution", Module: "terraform-aws-modules/cloudfront/aws", Equivalences: slices.Concat(
+		alike("viewer_certificate.acm_certificate_arn", "price_class", "default_cache_behavior.cache_policy_id",
+			"tags"), []cloudimport.Equivalence{eq("domain_name", "cloudfront_distribution_domain_name")})},
+	{Raw: "aws_dynamodb_table", Module: "terraform-aws-modules/dynamodb-table/aws", Equivalences: slices.Concat(
+		alike("billing_mode", "deletion_protection_enabled", "tags"),
+		[]cloudimport.Equivalence{eq("id", "dynamodb_table_id"), eq("arn", "dynamodb_table_arn")})},
+	{Raw: "aws_ecr_repository", Module: "terraform-aws-modules/ecr/aws", Equivalences: []cloudimport.Equivalence{
+		eq("image_tag_mutability", "repository_image_tag_mutability"),
+		eq("image_scanning_configuration.scan_on_push", "repository_image_scan_on_push"), eq("tags", "tags"),
+		eq("repository_url", "repository_url"), eq("arn", "repository_arn"),
+	}},
+	{Raw: "aws_efs_file_system", Module: "terraform-aws-modules/efs/aws", Equivalences: alike("performance_mode",
+		"throughput_mode", "provisioned_throughput_in_mibps", "tags", "id", "dns_name", "arn")},
+	{Raw: "aws_cloudwatch_event_bus", Module: "terraform-aws-modules/eventbridge/aws", Equivalences: slices.Concat(
+		alike("kms_key_identifier", "tags"), []cloudimport.Equivalence{eq("arn", "eventbridge_bus_arn")})},
+	{Raw: "aws_sns_topic", Module: "terraform-aws-modules/sns/aws", Equivalences: slices.Concat(
+		alike("fifo_topic", "content_based_deduplication", "kms_master_key_id", "tags"),
+		[]cloudimport.Equivalence{eq("arn", "topic_arn")})},
+	{Raw: "aws_sqs_queue", Module: "terraform-aws-modules/sqs/aws", Equivalences: slices.Concat(
+		alike("fifo_queue", "content_based_deduplication", "kms_master_key_id", "tags"),
+		[]cloudimport.Equivalence{eq("url", "queue_url"), eq("arn", "queue_arn")})},
+	{Raw: "aws_sfn_state_machine", Module: "terraform-aws-modules/step-functions/aws", Equivalences: slices.Concat(
+		alike("type", "logging_configuration", "tags"), []cloudimport.Equivalence{eq("arn", "state_machine_arn")})},
+	{Raw: "azurerm_postgresql_flexible_server", Module: "Azure/avm-res-dbforpostgresql-flexibleserver/azurerm",
+		Equivalences: slices.Concat(azurePlaced, alike("administrator_login", "administrator_password",
+			"delegated_subnet_id", "private_dns_zone_id", "sku_name", "zone", "fqdn"))},
+	{Raw: "azurerm_container_registry", Module: "Azure/avm-res-containerregistry-registry/azurerm",
+		Equivalences: slices.Concat(azurePlaced, alike("sku", "public_network_access_enabled", "login_server"))},
+	{Raw: "azurerm_databricks_workspace", Module: "Azure/avm-res-databricks-workspace/azurerm",
+		Equivalences: slices.Concat(azurePlaced, alike("custom_parameters", "public_network_access_enabled"),
+			[]cloudimport.Equivalence{eq("workspace_url", "databricks_workspace_url")})},
+	{Raw: "azurerm_data_factory", Module: "Azure/avm-res-datafactory-factory/azurerm",
+		Equivalences: slices.Concat(azurePlaced, alike("public_network_enabled"), []cloudimport.Equivalence{
+			eq("identity.identity_ids", "managed_identities.user_assigned_resource_ids")})},
+	{Raw: "azurerm_cosmosdb_account", Module: "Azure/avm-res-documentdb-databaseaccount/azurerm",
+		Equivalences: slices.Concat(azurePlaced, alike("consistency_policy.consistency_level",
+			"public_network_access_enabled", "endpoint"))},
+	{Raw: "azurerm_mongo_cluster", Module: "Azure/avm-res-documentdb-mongocluster/azurerm",
+		Equivalences: slices.Concat(azurePlaced, alike("compute_tier", "shard_count", "public_network_access"),
+			[]cloudimport.Equivalence{eq("administrator_username", "administrator_login"),
+				eq("administrator_password", "administrator_login_password")})},
+	{Raw: "azurerm_logic_app_workflow", Module: "Azure/avm-res-logic-workflow/azurerm",
+		Equivalences: slices.Concat(azurePlaced, []cloudimport.Equivalence{
+			eq("identity.identity_ids", "managed_identities.user_assigned_resource_ids")})},
+	{Raw: "azurerm_search_service", Module: "Azure/avm-res-search-searchservice/azurerm",
+		Equivalences: slices.Concat(azurePlaced, alike("semantic_search_sku", "sku", "replica_count",
+			"partition_count", "public_network_access_enabled"))},
+	{Raw: "azurerm_servicebus_namespace", Module: "Azure/avm-res-servicebus-namespace/azurerm",
+		Equivalences: slices.Concat(azurePlaced, alike("public_network_access_enabled"))},
+	{Raw: "azurerm_mssql_server", Module: "Azure/avm-res-sql-server/azurerm",
+		Equivalences: slices.Concat(azurePlaced, alike("public_network_access_enabled", "administrator_login",
+			"administrator_login_password"))},
+	{Raw: "google_alloydb_cluster", Module: "GoogleCloudPlatform/alloy-db/google", Equivalences: []cloudimport.Equivalence{
+		eq("project", "project_id"), eq("location", "location"), eq("network_config.network", "network_self_link"),
+		eq("network_config.allocated_ip_range", "allocated_ip_range"), eq("deletion_protection", "deletion_protection"),
+		eq("initial_user.user", "cluster_initial_user.user"), eq("initial_user.password", "cluster_initial_user.password"),
+	}},
+	{Raw: "google_storage_bucket", Module: "terraform-google-modules/cloud-storage/google",
+		Equivalences: []cloudimport.Equivalence{eq("project", "project_id")}},
+	{Raw: "google_kms_key_ring", Module: "terraform-google-modules/kms/google",
+		Equivalences: []cloudimport.Equivalence{eq("id", "keyring")}},
+	{Raw: "google_pubsub_topic", Module: "terraform-google-modules/pubsub/google",
+		Equivalences: []cloudimport.Equivalence{eq("name", "topic"), eq("id", "id")}},
+	{Raw: "google_sql_database_instance", Module: "terraform-google-modules/sql-db/google//modules/postgresql",
+		When: []cloudimport.Pred{databaseVersion("POSTGRES_")}, Equivalences: sqlEqs},
+	{Raw: "google_sql_database_instance", Module: "terraform-google-modules/sql-db/google//modules/mysql",
+		When: []cloudimport.Pred{databaseVersion("MYSQL_")}, Equivalences: sqlEqs},
+	{Raw: "google_sql_database_instance", Module: "terraform-google-modules/sql-db/google//modules/mssql",
+		When: []cloudimport.Pred{databaseVersion("SQLSERVER_")}, Equivalences: sqlEqs},
+}
+
+// derive returns the row f derives from r, the module row of f's Module and
+// ModuleWhen, the hand rows merged into it.
+func (f rawForm) derive(r cloudimport.Row) cloudimport.Row {
+	withEqs := r
+	withEqs.Equivalences = f.Equivalences
+	out := withEqs.For(cloudimport.FormRaw)
+	out.Key = f.Raw
+	out.When = slices.Concat(out.When, f.When)
+	out.Folds = nil
+	out.Supersedes = nil
+	out.Origin = "derived for " + f.Raw + " from the row of " + f.Module + cloudimport.WhenText(f.ModuleWhen) +
+		", the module deploying a resource of that type as its own; that row " + r.Origin
+	return out
+}
+
+// derivedRows returns the rows derived from rows, the generated rows with the
+// hand rows merged into them, in the order rawForms lists them; a raw form
+// whose module row rows do not hold derives none.
+func derivedRows(rows []cloudimport.Row) []cloudimport.Row {
+	var out []cloudimport.Row
+	for _, f := range rawForms {
+		id := (cloudimport.Row{Key: f.Module, When: f.ModuleWhen}).Identity()
+		i := slices.IndexFunc(rows, func(r cloudimport.Row) bool { return r.Identity() == id })
+		if i < 0 {
+			continue
+		}
+		out = append(out, f.derive(rows[i]))
+	}
+	return out
+}
+
+// derived are the rows derived from the generated rows, the hand rows merged
+// into them ([rawForms]); none where those rows cannot be merged, which the
+// core then refuses by name.
+var derived = func() []cloudimport.Row {
+	rows, err := cloudimport.Table{Generated: generatedRows, Hand: handRows}.Rows()
+	if err != nil {
+		return nil
+	}
+	return derivedRows(rows)
+}()
 
 // referenceRealization is why a reference realization gives no row: it
 // publishes an endpoint the operator names and writes no resource.
 const referenceRealization = "a reference realization: it writes no resource and publishes the endpoint " +
 	"infra.endpoint names, so no resource of a configuration is an instance of it"
-
-// chained is why a Recipe gives no generated row whose resource of the type
-// unreferenced, which no other resource of it references, references a
-// resource of the type owner written once beside it, through no read-in rule.
-func chained(unreferenced, owner string) string {
-	return "its " + unreferenced + ", which no other resource of the Recipe references, references the " + owner +
-		" written once beside it, so its text does not say which resource stands for the instance" + handKey
-}
-
-// handKey ends the reason of a Recipe whose text names no key the generator
-// reads.
-const handKey = "; its key is left to a hand row"
 
 // attachedFeature is why a FeatureRecipe writing resources of its own gives
 // no row, after what it writes.
@@ -41,37 +873,24 @@ const attachedFeature = ": a Feature is attached to an instance, so no resource 
 // notImported are the hub's terraform Recipes and FeatureRecipes no row
 // reaches, each with the reason. A Recipe listed here generates no row.
 var notImported = []cloudimport.NotImported{
-	{Recipe: "amazon-api-gateway", Reason: "its configuration writes a route and a stage, each referenced by no " +
-		"other resource of the Recipe, so its text does not say which resource stands for the instance" + handKey},
 	{Recipe: "audit-logging-azure-api-management", Reason: "a FeatureRecipe, binding core/audit-logging on the " +
 		"API Management gateway's Recipe to a halt: it emits nothing, so no resource of a configuration is an " +
 		"instance of it"},
-	{Recipe: "azure-api-management", Reason: "its configuration writes an API operation and an API policy, each " +
-		"referenced by no other resource of the Recipe, so its text does not say which resource stands for the " +
-		"instance" + handKey},
-	{Recipe: "azure-front-door", Reason: chained("azurerm_cdn_frontdoor_route", "azurerm_cdn_frontdoor_endpoint")},
 	{Recipe: "azure-managed", Reason: referenceRealization},
-	{Recipe: "azure-openai", Reason: chained("azurerm_cognitive_deployment", "azurerm_cognitive_account")},
-	{Recipe: "azure-openai-embedding", Reason: chained("azurerm_cognitive_deployment", "azurerm_cognitive_account")},
 	{Recipe: "backup-aws-backup", Reason: "a FeatureRecipe, realizing core/backup with an AWS Backup vault, plan " +
 		"and selection" + attachedFeature},
+	{Recipe: "backup-azure-backup", Reason: "a FeatureRecipe, realizing core/backup with an Azure Backup policy " +
+		"and backup instance in the operator's Data Protection backup vault" + attachedFeature},
 	{Recipe: "backup-native", Reason: "a FeatureRecipe, realizing core/backup as the automated backups the " +
 		"database's own Recipe configures: it emits nothing, so no resource of a configuration is an instance " +
 		"of it"},
 	{Recipe: "bedrock", Reason: referenceRealization},
 	{Recipe: "bedrock-agent", Reason: referenceRealization},
 	{Recipe: "bedrock-embedding", Reason: referenceRealization},
-	{Recipe: "bedrock-guardrails", Reason: chained("aws_bedrock_guardrail_version", "aws_bedrock_guardrail")},
-	{Recipe: "bedrock-knowledge-bases", Reason: chained("aws_bedrockagent_data_source",
-		"aws_bedrockagent_knowledge_base")},
 	{Recipe: "cloud-vision", Reason: referenceRealization},
 	{Recipe: "cloudwatch", Reason: "a log group is substrate in an import, since the compute Recipes read one by " +
 		"name as an override, awslogs_group, so an instance of it could not be wired to them"},
-	{Recipe: "cognito", Reason: chained("aws_cognito_user_pool_client", "aws_cognito_user_pool")},
-	{Recipe: "dns-record-azure-dns", Reason: "its configuration writes one record set of each record type, each " +
-		"under a count, so none stands for one instance" + handKey},
 	{Recipe: "external-object-store", Reason: "realizes an example Component, and an import maps to no example"},
-	{Recipe: "firestore", Reason: chained("google_firestore_backup_schedule", "google_firestore_database")},
 	{Recipe: "foundry-agent-service", Reason: referenceRealization},
 	{Recipe: "function-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders, and " +
 		"nothing a configuration writes tells a function from a server, so a service maps to server-cloud-run; " +
@@ -79,14 +898,11 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "generated-secret", Reason: "a FeatureRecipe, realizing core/generated-secret: it emits nothing, the " +
 		"service owning its credential, so no resource of a configuration is an instance of it"},
 	{Recipe: "google-cloud-observability", Reason: referenceRealization},
-	{Recipe: "lex", Reason: chained("awscc_lex_bot_alias", "awscc_lex_bot")},
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys a task it starts without starting it, so no resource of a " +
 		"configuration is an instance of it"},
 	{Recipe: "mariadb-rds-module", Reason: "renders the RDS instance of the literal engine mariadb that " +
 		"mariadb-rds renders for the same Component, so such an instance maps to mariadb-rds"},
-	{Recipe: "mysql-flexible-server", Reason: chained("azurerm_mysql_flexible_database",
-		"azurerm_mysql_flexible_server")},
 	{Recipe: "mysql-rds-module", Reason: "renders the RDS instance of the literal engine mysql that mysql-rds " +
 		"renders for the same Component, so such an instance maps to mysql-rds"},
 	{Recipe: "period-budget-azure-api-management", Reason: "a FeatureRecipe, realizing core/period-budget as a " +
@@ -100,7 +916,6 @@ var notImported = []cloudimport.NotImported{
 		"server's own Recipe configures: it emits nothing, so no resource of a configuration is an instance of it"},
 	{Recipe: "random-password", Reason: "a FeatureRecipe, realizing core/random-password as a password the " +
 		"configuration draws when it is applied" + attachedFeature},
-	{Recipe: "redshift", Reason: chained("aws_redshiftserverless_workgroup", "aws_redshiftserverless_namespace")},
 	{Recipe: "retry-policy-azure-api-management", Reason: "a FeatureRecipe, realizing core/retry-policy as a " +
 		"retry in the API Management API's policy" + attachedFeature},
 	{Recipe: "retry-policy-cloudflare-ai-gateway", Reason: "a FeatureRecipe, realizing core/retry-policy as the " +
@@ -118,23 +933,12 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "shared-config-ssm-parameter", Reason: "a FeatureRecipe, realizing core/shared-config as one SSM " +
 		"parameter of the boundary holding the boundary's tier: the parameter it writes is none a configuration " +
 		"writes, so no resource of a configuration is an instance of it"},
-	{Recipe: "sql-server-azure-sql-managed-instance", Reason: chained("azurerm_mssql_managed_database",
-		"azurerm_mssql_managed_instance")},
-	{Recipe: "sql-server-rds", Reason: "its configuration writes the engine through a local, as no literal, so its " +
-		"text does not say which engine its row maps" + handKey},
 	{Recipe: "variable-secret", Reason: "a FeatureRecipe, realizing core/secret-value by delivering a value the " +
 		"Aggregate or the Release supplies: it emits nothing, so no resource of a configuration is an instance " +
 		"of it"},
 	{Recipe: "vertex-ai", Reason: referenceRealization},
 	{Recipe: "vertex-ai-agent", Reason: referenceRealization},
 	{Recipe: "vertex-ai-embedding", Reason: referenceRealization},
-	{Recipe: "vertex-ai-vector-search", Reason: chained("google_vertex_ai_index_endpoint_deployed_index",
-		"google_vertex_ai_index_endpoint")},
-	{Recipe: "worker-container-apps", Reason: "renders the Container Apps body server-container-apps renders, " +
-		"and its text gives no literal telling a worker's app from a server's, so an app maps to " +
-		"server-container-apps"},
-	{Recipe: "worker-ecs", Reason: "renders the Amazon ECS service body server-ecs renders, and its text gives " +
-		"no literal telling a worker's service from a server's, so a service maps to server-ecs"},
 }
 
 // SlotFeature is the one feature type a Recipe's assertions admit at a
@@ -146,12 +950,13 @@ type SlotFeature struct {
 }
 
 // Table returns the terraform format's mapping table: the rows generated from
-// the hub's terraform Recipes at TableRevision, the hand rows, the container
-// product rows, and the Recipes and FeatureRecipes no row reaches. Its rows
-// are read and never changed.
+// the hub's terraform Recipes at TableRevision followed by the rows derived
+// from them for the resource types the modules they source deploy as their
+// own, the hand rows, the container product rows, and the Recipes and
+// FeatureRecipes no row reaches. Its rows are read and never changed.
 func Table() cloudimport.Table {
-	return cloudimport.Table{Revision: TableRevision, Generated: generatedRows, Hand: handRows,
-		Images: generatedImages, NotImported: notImported}
+	return cloudimport.Table{Revision: TableRevision, Generated: append(slices.Clone(generatedRows), derived...),
+		Hand: handRows, Images: generatedImages, NotImported: notImported}
 }
 
 // RecipeWhens returns the Whens written by hand for the generated rows of the
@@ -163,7 +968,8 @@ func RecipeWhens() map[string][][]cloudimport.Pred {
 
 // AdmittedFeature returns the one feature type the assertions of the Recipe
 // named recipe admit at slot, as the hub held them at TableRevision, and
-// false where they admit any or none.
+// false where they admit any or none. It answers for every terraform Recipe
+// of the hub, whether or not a row maps to it.
 func AdmittedFeature(recipe, slot string) (string, bool) {
 	for _, s := range generatedSlotFeatures {
 		if s.Recipe == recipe && s.Slot == slot {
@@ -172,3 +978,16 @@ func AdmittedFeature(recipe, slot string) (string, bool) {
 	}
 	return "", false
 }
+
+// generatesSecret reports whether the Recipe named recipe admits
+// core/generated-secret alone at a credential slot: the service it deploys
+// generates that credential, as the hub held the Recipe at TableRevision.
+func generatesSecret(recipe string) bool {
+	return slices.ContainsFunc(generatedSlotFeatures, func(s SlotFeature) bool {
+		return s.Recipe == recipe && s.Feature == generatedSecret
+	})
+}
+
+// generatedSecret is the feature type of a credential the service a Recipe
+// deploys generates.
+const generatedSecret = "core/generated-secret"

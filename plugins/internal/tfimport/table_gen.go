@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the terraform Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "9110c01700fb7545c5462d03f33148752ce79306"
+const TableRevision = "5764436c6b9d3c958808df0f8c3128858d0cbfec"
 
 // generatedRows are the mapping table's rows read from the hub's terraform Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -150,9 +150,35 @@ var generatedRows = []cloudimport.Row{
 	},
 	{
 		Key:       "aws_ecs_service",
+		Component: "core/compute/worker",
+		Category:  "compute",
+		Recipe:    "worker-ecs",
+		When: []cloudimport.Pred{
+			{Path: []string{"load_balancer"}, Op: cloudimport.OpAbsent},
+		},
+		Traits: map[string]string{
+			"component.aggrega.ai/type":               "worker",
+			"component.aggrega.ai/upstream-licensing": "not-applicable",
+		},
+		Form: cloudimport.FormRaw,
+		Overrides: []cloudimport.Placement{
+			{From: []string{"cluster"}, Key: "cluster"},
+			{From: []string{"network_configuration", "subnets"}, Key: "subnet_ids"},
+			{From: []string{"network_configuration", "security_groups"}, Key: "vpc_security_groups"},
+			{From: []string{"task_definition", "execution_role_arn"}, Key: "execution_role_arn"},
+			{From: []string{"task_definition", "task_role_arn"}, Key: "task_role_arn"},
+			{From: []string{"network_configuration", "assign_public_ip"}, Key: "assign_public_ip"},
+		},
+		Origin: "generated aggrega-catalog/recipe/terraform/worker-ecs/1.1.0/recipe.yaml",
+	},
+	{
+		Key:       "aws_ecs_service",
 		Component: "core/compute/server",
 		Category:  "compute",
 		Recipe:    "server-ecs",
+		When: []cloudimport.Pred{
+			{Path: []string{"load_balancer"}, Op: cloudimport.OpPresent},
+		},
 		Traits: map[string]string{
 			"component.aggrega.ai/type":               "server",
 			"component.aggrega.ai/upstream-licensing": "not-applicable",
@@ -270,6 +296,25 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"deployment_mode"}, Key: "deployment_mode"},
 		},
 		Origin: "generated aggrega-catalog/recipe/terraform/rabbitmq-amazon-mq/1.0.0/recipe.yaml",
+	},
+	{
+		Key:       "aws_redshiftserverless_workgroup",
+		Component: "core/bigdata/redshift",
+		Category:  "bigdata",
+		Recipe:    "redshift",
+		Traits: map[string]string{
+			"component.aggrega.ai/hosting":            "managed",
+			"component.aggrega.ai/type":               "resource",
+			"component.aggrega.ai/upstream-licensing": "proprietary",
+		},
+		Form: cloudimport.FormRaw,
+		Infra: []cloudimport.Placement{
+			{From: []string{"port"}, Key: "port"},
+		},
+		Provides: []cloudimport.Placement{
+			{From: []string{"endpoint", "0", "address"}, Key: "host"},
+		},
+		Origin: "generated aggrega-catalog/recipe/terraform/redshift/1.0.0/recipe.yaml",
 	},
 	{
 		Key:       "aws_route53_record",
@@ -399,7 +444,7 @@ var generatedRows = []cloudimport.Row{
 		Provides: []cloudimport.Placement{
 			{From: []string{"fqdn"}, Key: "host"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/postgres-flexible-server/1.1.1/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/postgres-flexible-server/1.2.0/recipe.yaml",
 	},
 	{
 		Key:       "Azure/avm-res-documentdb-databaseaccount/azurerm",
@@ -563,10 +608,86 @@ var generatedRows = []cloudimport.Row{
 		Origin: "generated aggrega-catalog/recipe/terraform/azure-application-insights/1.0.0/recipe.yaml",
 	},
 	{
+		Key:       "azurerm_cognitive_deployment",
+		Component: "core/ai-model/azure-openai-embedding",
+		Category:  "ai-model",
+		Recipe:    "azure-openai-embedding",
+		When: []cloudimport.Pred{
+			{Path: []string{"cognitive_account_id", "kind"}, Op: cloudimport.OpEquals, Value: "OpenAI"},
+			{Path: []string{"model", "name"}, Op: cloudimport.OpContains, Value: "embedding"},
+		},
+		Traits: map[string]string{
+			"component.aggrega.ai/hosting":            "managed",
+			"component.aggrega.ai/type":               "resource",
+			"component.aggrega.ai/upstream-licensing": "proprietary",
+			"model.aggrega.ai/api":                    "native",
+			"model.aggrega.ai/capability":             "embedding",
+		},
+		Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{
+			{From: []string{"name"}, Key: "deployment_name"},
+			{From: []string{"model", "name"}, Key: "model"},
+		},
+		Requires: []cloudimport.Requirement{
+			{Key: "values.model", Type: "string"},
+			{Key: "values.deployment_name", Type: "string"},
+		},
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-openai-embedding/1.0.0/recipe.yaml",
+	},
+	{
+		Key:       "azurerm_cognitive_deployment",
+		Component: "core/ai-model/azure-openai",
+		Category:  "ai-model",
+		Recipe:    "azure-openai",
+		When: []cloudimport.Pred{
+			{Path: []string{"cognitive_account_id", "kind"}, Op: cloudimport.OpEquals, Value: "OpenAI"},
+			{Path: []string{"model", "name"}, Op: cloudimport.OpLacks, Value: "embedding"},
+		},
+		Traits: map[string]string{
+			"component.aggrega.ai/hosting":            "managed",
+			"component.aggrega.ai/type":               "resource",
+			"component.aggrega.ai/upstream-licensing": "proprietary",
+			"model.aggrega.ai/api":                    "native",
+			"model.aggrega.ai/capability":             "generative",
+		},
+		Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{
+			{From: []string{"name"}, Key: "deployment_name"},
+			{From: []string{"model", "name"}, Key: "model"},
+		},
+		Requires: []cloudimport.Requirement{
+			{Key: "values.model", Type: "string"},
+			{Key: "values.deployment_name", Type: "string"},
+		},
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-openai/1.0.0/recipe.yaml",
+	},
+	{
+		Key:       "azurerm_container_app",
+		Component: "core/compute/worker",
+		Category:  "compute",
+		Recipe:    "worker-container-apps",
+		When: []cloudimport.Pred{
+			{Path: []string{"ingress"}, Op: cloudimport.OpAbsent},
+		},
+		Traits: map[string]string{
+			"component.aggrega.ai/type":               "worker",
+			"component.aggrega.ai/upstream-licensing": "not-applicable",
+		},
+		Form: cloudimport.FormRaw,
+		Overrides: []cloudimport.Placement{
+			{From: []string{"resource_group_name"}, Key: "resource_group_name"},
+			{From: []string{"container_app_environment_id"}, Key: "container_app_environment_id"},
+		},
+		Origin: "generated aggrega-catalog/recipe/terraform/worker-container-apps/1.1.0/recipe.yaml",
+	},
+	{
 		Key:       "azurerm_container_app",
 		Component: "core/compute/server",
 		Category:  "compute",
 		Recipe:    "server-container-apps",
+		When: []cloudimport.Pred{
+			{Path: []string{"ingress"}, Op: cloudimport.OpPresent},
+		},
 		Traits: map[string]string{
 			"component.aggrega.ai/type":               "server",
 			"component.aggrega.ai/upstream-licensing": "not-applicable",
@@ -1132,6 +1253,38 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"host"}, Key: "host"},
 		},
 		Origin: "generated aggrega-catalog/recipe/terraform/redis-memorystore/1.0.0/recipe.yaml",
+	},
+	{
+		Key:       "google_vertex_ai_index_endpoint_deployed_index",
+		Component: "core/datastore/vertex-ai-vector-search",
+		Category:  "datastore",
+		Recipe:    "vertex-ai-vector-search",
+		Traits: map[string]string{
+			"component.aggrega.ai/hosting":            "managed",
+			"component.aggrega.ai/type":               "stateful-server",
+			"component.aggrega.ai/upstream-licensing": "proprietary",
+			"datastore.aggrega.ai/engine":             "vector",
+		},
+		Form: cloudimport.FormRaw,
+		Values: []cloudimport.Placement{
+			{From: []string{"index", "index_update_method"}, Key: "index_update_method", Conv: "string"},
+			{From: []string{"index", "metadata", "config", "dimensions"}, Key: "dimensions"},
+			{From: []string{"index", "metadata", "config", "distance_measure_type"}, Key: "distance_measure_type", Conv: "string"},
+			{From: []string{"index", "metadata", "config", "approximate_neighbors_count"}, Key: "approximate_neighbors_count"},
+		},
+		Overrides: []cloudimport.Placement{
+			{From: []string{"dedicated_resources", "machine_spec", "machine_type"}, Key: "machine_type"},
+			{From: []string{"metadata", "config", "shard_size"}, Key: "shard_size"},
+			{From: []string{"metadata", "contents_delta_uri"}, Key: "contents_delta_uri"},
+		},
+		Provides: []cloudimport.Placement{
+			{From: []string{"private_endpoints", "0", "match_grpc_address"}, Key: "host"},
+			{From: []string{"deployed_index_id"}, Key: "deployed_index_id"},
+		},
+		Requires: []cloudimport.Requirement{
+			{Key: "values.dimensions", Type: "integer"},
+		},
+		Origin: "generated aggrega-catalog/recipe/terraform/vertex-ai-vector-search/1.0.0/recipe.yaml",
 	},
 	{
 		Key:       "GoogleCloudPlatform/alloy-db/google",
@@ -1926,10 +2079,13 @@ var generatedImages = []cloudimport.ImageRow{}
 var generatedSlotFeatures = []SlotFeature{
 	{Recipe: "azure-documentdb", Slot: "password", Feature: "core/random-password"},
 	{Recipe: "mariadb-rds", Slot: "root_password", Feature: "core/generated-secret"},
+	{Recipe: "mariadb-rds-module", Slot: "root_password", Feature: "core/generated-secret"},
 	{Recipe: "mariadb-rds-terraform-aws-modules", Slot: "root_password", Feature: "core/generated-secret"},
 	{Recipe: "mysql-aurora", Slot: "root_password", Feature: "core/generated-secret"},
 	{Recipe: "mysql-cloud-sql", Slot: "root_password", Feature: "core/random-password"},
+	{Recipe: "mysql-flexible-server", Slot: "root_password", Feature: "core/random-password"},
 	{Recipe: "mysql-rds", Slot: "root_password", Feature: "core/generated-secret"},
+	{Recipe: "mysql-rds-module", Slot: "root_password", Feature: "core/generated-secret"},
 	{Recipe: "mysql-rds-terraform-aws-modules", Slot: "root_password", Feature: "core/generated-secret"},
 	{Recipe: "opensearch-service", Slot: "password", Feature: "core/random-password"},
 	{Recipe: "postgres-alloydb", Slot: "password", Feature: "core/random-password"},
@@ -1939,5 +2095,8 @@ var generatedSlotFeatures = []SlotFeature{
 	{Recipe: "postgres-rds-terraform-aws-modules", Slot: "password", Feature: "core/generated-secret"},
 	{Recipe: "rabbitmq-amazon-mq", Slot: "password", Feature: "core/random-password"},
 	{Recipe: "redis-elasticache", Slot: "password", Feature: "core/random-password"},
+	{Recipe: "redshift", Slot: "password", Feature: "core/generated-secret"},
+	{Recipe: "sql-server-azure-sql-managed-instance", Slot: "password", Feature: "core/random-password"},
+	{Recipe: "sql-server-rds", Slot: "password", Feature: "core/generated-secret"},
 	{Recipe: "valkey-elasticache", Slot: "password", Feature: "core/random-password"},
 }
