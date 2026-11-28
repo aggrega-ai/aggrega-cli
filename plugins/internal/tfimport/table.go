@@ -942,6 +942,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "shared-config-app-configuration", Reason: "a FeatureRecipe, realizing core/shared-config as one " +
 		"App Configuration key-value of the boundary holding the boundary's tier: the key-value it writes is " +
 		"none a configuration writes, so no resource of a configuration is an instance of it"},
+	{Recipe: "shared-config-parameter-manager", Reason: "a FeatureRecipe, realizing core/shared-config as one " +
+		"Parameter Manager parameter and version of the boundary holding the boundary's tier: the parameter it " +
+		"writes is none a configuration writes, so no resource of a configuration is an instance of it"},
 	{Recipe: "shared-config-ssm-parameter", Reason: "a FeatureRecipe, realizing core/shared-config as one SSM " +
 		"parameter of the boundary holding the boundary's tier: the parameter it writes is none a configuration " +
 		"writes, so no resource of a configuration is an instance of it"},
