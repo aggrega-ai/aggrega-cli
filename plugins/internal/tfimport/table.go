@@ -840,6 +840,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
+	{Recipe: "anthropic-agent", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
 	{Recipe: "audit-logging-azure-api-management", Reason: "a FeatureRecipe, binding core/audit-logging on the " +
 		"API Management gateway's Recipe to a halt: it emits nothing, so no resource of a configuration is an " +
 		"instance of it"},
@@ -868,17 +871,24 @@ var notImported = []cloudimport.NotImported{
 		"the importer's mapping_overrides setting maps one to this Recipe"},
 	{Recipe: "gemini", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
+	{Recipe: "gemini-agent", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
 	{Recipe: "generated-secret", Reason: "a FeatureRecipe, realizing core/generated-secret: it emits nothing, the " +
 		"service owning its credential, so no resource of a configuration is an instance of it"},
 	{Recipe: "google-cloud-observability", Reason: referenceRealization},
 	{Recipe: "google-secret-manager-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a " +
 		"reference to a version of a Google Cloud Secret Manager secret that exists, by its resource name: it " +
 		"emits nothing, so no resource of a configuration is an instance of it"},
+	{Recipe: "gumloop", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
 	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a reference to an " +
 		"Azure Key Vault secret that exists, by its resource ID: it emits nothing, so no resource of a " +
 		"configuration is an instance of it"},
+	{Recipe: "lindy", Reason: referenceRealization},
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys a task it starts without starting it, so no resource of a " +
 		"configuration is an instance of it"},
@@ -906,6 +916,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "prompt-injection-shield-azure-api-management", Reason: "a FeatureRecipe, realizing " +
 		"core/prompt-injection-shield as a content safety check in the API Management API's policy" +
 		attachedFeature},
+	{Recipe: "promptlayer", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
 	{Recipe: "public-ingress-cloud-run", Reason: "a FeatureRecipe, realizing core/public-ingress for a Cloud Run " +
 		"server as a load balancer — a serverless network endpoint group, a backend service, a URL map, a managed " +
 		"certificate, an HTTPS proxy and a forwarding rule — beside the public invoker binding the server's Recipe " +
