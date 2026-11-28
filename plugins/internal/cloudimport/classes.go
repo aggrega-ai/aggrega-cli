@@ -918,6 +918,9 @@ type writtenProp struct {
 	path             []string
 	value            json.RawMessage
 	secret, identity bool
+	// emptyBlock is set where every node writing the property writes it as an
+	// empty nested block.
+	emptyBlock bool
 }
 
 // union returns every property any of nodes writes, as Classify states: the
@@ -930,29 +933,30 @@ func (c *classifier) union(nodes []*Node) []*writtenProp {
 	var props []*writtenProp
 	at := map[string]*writtenProp{}
 	spelled := map[string]string{}
-	add := func(path []string, raw json.RawMessage, secret, identity bool) {
+	add := func(path []string, raw json.RawMessage, secret, identity, emptyBlock bool) {
 		path = spelling(spelled, path)
 		if p := at[foldedPath(path)]; p != nil {
 			p.secret, p.identity = p.secret || secret, p.identity || identity
+			p.emptyBlock = p.emptyBlock && emptyBlock
 			return
 		}
-		p := &writtenProp{path: path, value: raw, secret: secret, identity: identity}
+		p := &writtenProp{path: path, value: raw, secret: secret, identity: identity, emptyBlock: emptyBlock}
 		at[foldedPath(path)] = p
 		props = append(props, p)
 	}
 	for _, n := range nodes {
 		if n.Name != nil {
 			raw, secret := c.typedValue(n.Name)
-			add([]string{"name"}, raw, secret, true)
+			add([]string{"name"}, raw, secret, true, false)
 		}
 		for _, l := range leavesWith(n.Body, c.listedScalar) {
 			if l.encoded != nil {
 				raw, secret := c.typedEncoded(l)
-				add(l.path, raw, secret, false)
+				add(l.path, raw, secret, false, false)
 				continue
 			}
 			raw, secret := c.typedLeaf(l)
-			add(l.path, raw, secret, false)
+			add(l.path, raw, secret, false, l.emptyBlock)
 		}
 	}
 	return outermost(props)
@@ -1121,7 +1125,8 @@ func (c *classifier) written(grp *draftGroup) (schemadraft.WrittenResource, stri
 	typ, _ := schemadraft.FromWritten(plain)
 	rules := c.f.Draft.Rules
 	for _, p := range props {
-		wp := schemadraft.WrittenProperty{Path: p.path, Value: p.value, Secret: p.secret, Identity: p.identity}
+		wp := schemadraft.WrittenProperty{Path: p.path, Value: p.value, Secret: p.secret, Identity: p.identity,
+			EmptyBlock: p.emptyBlock}
 		if prop := propertyAt(typ, p.path); prop != nil {
 			wp.Placement = rules.Placement != nil && rules.Placement(typ, prop)
 			wp.Identity = wp.Identity || rules.Identity != nil && rules.Identity(typ, prop)
@@ -1439,6 +1444,8 @@ type leafAt struct {
 	value   Value
 	list    []Prop
 	encoded *Prop
+	// emptyBlock is set for the empty object of a nested block.
+	emptyBlock bool
 }
 
 // leaves returns the leaves of body in its order: each member's and each
@@ -1465,7 +1472,7 @@ func leavesOf(out []leafAt, p Prop, path []string, whole func(Value) bool) []lea
 	case p.Encoded && whole != nil && (p.Value != nil || len(p.Props) > 0 || len(p.Items) > 0):
 		return append(out, leafAt{path: path, encoded: &p})
 	case p.Value != nil:
-		return append(out, leafAt{path: path, value: p.Value})
+		return append(out, leafAt{path: path, value: p.Value, emptyBlock: p.EmptyBlock})
 	case len(p.Props) > 0:
 		for _, m := range p.Props {
 			out = leavesOf(out, m, extend(path, m.Name), whole)

@@ -55,9 +55,9 @@ type Property struct {
 	// Written is set for a property read from a source that writes the
 	// resource, rather than from a vendor schema, which gives no description.
 	Written bool
-	// EmptyObject is set for a written property whose value the source writes
-	// as an object holding no member, which a module writer may write as that
-	// literal: the form an empty nested block takes.
+	// EmptyObject is set for a written property the source writes as a nested
+	// block holding nothing, which a module writer writes as the empty object:
+	// the form Terraform reads as an empty block.
 	EmptyObject bool
 
 	Enum                 []json.RawMessage

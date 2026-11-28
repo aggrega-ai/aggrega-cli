@@ -616,7 +616,7 @@ func TestBodyNestedBlocksAndListsAtTheirPaths(t *testing.T) {
 		}},
 		{Name: "egress", Props: []cloudimport.Prop{{Name: "from_port", Value: lit("0")},
 			{Name: "to_port", Value: lit("0")}, {Name: "protocol", Value: text("-1")}}},
-		{Name: "timeouts", Value: lit("{}")},
+		{Name: "timeouts", Value: lit("{}"), EmptyBlock: true},
 		{Name: "tags", Props: []cloudimport.Prop{{Name: "Name", Value: text("web")}}},
 	}
 	if !reflect.DeepEqual(got, want) {

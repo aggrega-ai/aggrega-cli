@@ -309,6 +309,10 @@ type member struct {
 	// Range is where the member is written: an argument's or a key's name, a
 	// nested block's type or label, an item's value.
 	Range hcl.Range
+	// Block is set for the body of a nested block written in the native
+	// syntax, which an object an argument writes, and either syntax's JSON,
+	// are not.
+	Block bool
 }
 
 // members reads a block's body into its members, in the order the file
@@ -409,7 +413,7 @@ func (g *blockGroup) add(b *hclsyntax.Block, depth int) {
 func (g *blockGroup) member() member {
 	bodies := make([]member, 0, len(g.blocks))
 	for _, b := range g.blocks {
-		bodies = append(bodies, member{Shape: objectShape, Members: nativeMembers(b.Body), Range: b.DefRange()})
+		bodies = append(bodies, member{Shape: objectShape, Members: nativeMembers(b.Body), Range: b.DefRange(), Block: true})
 	}
 	labelled := member{Shape: objectShape, Range: g.rng}
 	for _, c := range g.children {

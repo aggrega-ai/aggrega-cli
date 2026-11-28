@@ -27,6 +27,9 @@ type WrittenProperty struct {
 	// Placement is set for where the resource is deployed, and Identity for
 	// its own name.
 	Placement, Identity bool
+	// EmptyBlock is set for a nested block the source writes with no content,
+	// whose value is the empty object.
+	EmptyBlock bool
 }
 
 // WrittenResource is a resource as a source writes it.
@@ -110,7 +113,7 @@ func placeWritten(w WrittenResource, rules Rules) writtenDraft {
 		kind := kindOf(wp.Value)
 		p := &Property{Name: wp.Path[len(wp.Path)-1], Path: slices.Clone(wp.Path), Kinds: []Kind{kind},
 			Sensitive: wp.Secret, Open: kind == KindObject, Written: true,
-			EmptyObject: kind == KindObject && emptyObject(wp.Value)}
+			EmptyObject: wp.EmptyBlock && kind == KindObject && emptyObject(wp.Value)}
 		if rules.LeftOut != nil {
 			if why := rules.LeftOut(d.t, p); why != "" {
 				d.left = append(d.left, leftProperty{path: vendorPath(p), why: why})

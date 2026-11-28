@@ -220,7 +220,7 @@ func (s *scope) bodyMember(m member, diags *[]aggrega.Diagnostic) cloudimport.Pr
 			p.Props = append(p.Props, cp)
 		}
 		if len(p.Props) == 0 {
-			return emptyObject()
+			return emptyObject(m.Block)
 		}
 		return p
 	case listShape:
@@ -425,7 +425,7 @@ func (l *lowering) structure(m member, src []byte) cloudimport.Prop {
 			p.Props = append(p.Props, cp)
 		}
 		if len(p.Props) == 0 {
-			return emptyObject()
+			return emptyObject(m.Block)
 		}
 		return p
 	case listShape:
@@ -452,9 +452,10 @@ func (l *lowering) structure(m member, src []byte) cloudimport.Prop {
 }
 
 // emptyObject and emptyList are an object and a list holding nothing, as a
-// property holds them: the literal each is.
-func emptyObject() cloudimport.Prop {
-	return cloudimport.Prop{Value: cloudimport.Literal{JSON: json.RawMessage("{}")}}
+// property holds them: the literal each is. An empty object is marked as an
+// empty nested block where block says the source wrote one.
+func emptyObject(block bool) cloudimport.Prop {
+	return cloudimport.Prop{Value: cloudimport.Literal{JSON: json.RawMessage("{}")}, EmptyBlock: block}
 }
 
 func emptyList() cloudimport.Prop {

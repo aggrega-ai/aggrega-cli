@@ -45,6 +45,10 @@ type Prop struct {
 	// as that text, its object keys sorted, where every leaf of it is a
 	// literal, and leaves it to the author where one is not.
 	Encoded bool
+	// EmptyBlock says the empty object Value holds is a nested block the
+	// source wrote with no content, which a format writing blocks and objects
+	// differently tells from an object written as an argument's value.
+	EmptyBlock bool
 }
 
 // ModuleRef identifies the module a FormAVM or FormModule node calls.
