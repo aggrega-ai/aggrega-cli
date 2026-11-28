@@ -13,9 +13,9 @@ import (
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/importer"
 )
 
-// ociKind is the source kind of a module published to an OCI registry; any
+// OCIKind is the source kind of a module published to an OCI registry; any
 // other kind of a wrapped module is read from a git repository.
-const ociKind = "terraform-module-oci"
+const OCIKind = "terraform-module-oci"
 
 // WriteWrapped drafts the terraform parts of the Recipe that sources the
 // published module m whole: the source block, its kind, url and ref, or version
@@ -68,7 +68,7 @@ func WriteWrapped(m schemadraft.WrappedModule) (importer.RecipeDraft, []aggrega.
 func sourceBlock(m schemadraft.WrappedModule) string {
 	lines := []string{"kind: " + scalar(m.SourceKind), "url: " + scalar(m.URL)}
 	field := "ref"
-	if m.SourceKind == ociKind {
+	if m.SourceKind == OCIKind {
 		field = "version"
 	}
 	if m.Version == "" {

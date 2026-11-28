@@ -1,0 +1,1 @@
+{"Modules":[{"Key":"","Source":"","Dir":"."},{"Key":"http","Source":"registry.terraform.io/terraform-aws-modules/apigateway-v2/aws","Version":"5.2.0","Dir":".terraform/modules/http"}]}

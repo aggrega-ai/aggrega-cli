@@ -256,7 +256,11 @@ func decisionOn(t *testing.T, out aggrega.ImportOutput, id string) aggrega.Impor
 func TestTerraformImportGoldenAws(t *testing.T) {
 	out := importGolden(t, "aws")
 	aggregate, release := fileText(t, out, "aggregate.yaml"), fileText(t, out, "release.yaml")
+	if n := len(coded(out, cloudimport.CodeParameterFilesNotRead)); n != 1 {
+		t.Errorf("the variable files not read are reported %d times: %+v", n, out.Diagnostics)
+	}
 	holds(t, "the Aggregate", aggregate, "# Sources read: main.tf, terraform.tfvars, .terraform.lock.hcl.",
+		"dev.tfvars, prod.tfvars",
 		"validates its value in a validation block", "type: core/datastore/postgres", "type: core/compute/function",
 		"type: core/compute/server", "# Left for the author, since the source does not give it: values.runtime")
 	holds(t, "the Release", release, "the pointer to the resource data.aws_subnets.private (aws_subnets), which the "+
@@ -267,14 +271,25 @@ func TestTerraformImportGoldenAws(t *testing.T) {
 }
 
 // TestTerraformImportGoldenAzure imports an Azure configuration: a flexible
-// server folding the database it hosts, its password a sensitive variable
-// attached by reference; a container app reading the server's FQDN into its
-// environment on a connection; an Azure Verified Module the table maps; the
+// server folding the database it hosts, its password a sensitive variable,
+// which the Recipe refuses at the slot, admitting only core/random-password,
+// which the instance declares in its place; a container app reading the
+// server's FQDN into its environment on a connection; an Azure Verified
+// Module the table maps, the telemetry its call turns on not carried; the
 // resource group and the container app environment left to the operator.
 func TestTerraformImportGoldenAzure(t *testing.T) {
 	out := importGolden(t, "azure")
 	holds(t, "the Aggregate", fileText(t, out, "aggregate.yaml"), "database: \"orders\"",
-		"type: core/messaging/azure-service-bus", "- in: \"DB_HOST\"\n                  from: host")
+		"type: core/messaging/azure-service-bus", "- in: \"DB_HOST\"\n                  from: host",
+		"      features:\n        password:\n          type: core/random-password\n")
+	lacks(t, "the Release", fileText(t, out, "release.yaml"), "enable_telemetry", "core/secret-value")
+	telemetry := coded(out, cloudimport.CodeValueNotCarried)
+	if len(telemetry) != 1 || !strings.Contains(telemetry[0].Message, "sets enable_telemetry, the telemetry input of "+
+		"the Azure Verified Module Azure/avm-res-servicebus-namespace/azurerm, which is not carried") {
+		t.Errorf("value-not-carried %+v, want one naming the module's telemetry", telemetry)
+	}
+	holds(t, "the decision on the server", decisionOn(t, out, "azurerm_postgresql_flexible_server.db").Rationale,
+		"admits only core/random-password at the slot password, so the instance takes core/random-password there")
 }
 
 // TestTerraformImportGoldenGoogle imports a Google Cloud configuration: a
@@ -314,14 +329,19 @@ func TestTerraformImportGoldenFromSource(t *testing.T) {
 }
 
 // TestTerraformImportGoldenWrapped imports published modules no row maps,
-// each drafted as a Recipe sourcing it whole: a public registry module from
-// the git repository the registry publishes it from at its version's tag; a
+// each drafted as a Recipe sourcing it whole: a public registry module called
+// by a version range from the git repository the registry publishes it from,
+// at the tag of the version the record of the installed modules gives; a
 // private registry module, its url left for the author and the address named;
 // and an Azure Verified Module, its Recipe binding its telemetry off, the
-// call's own value of it not carried. A function reads an output of each of
-// the first two.
+// call's own value of it not carried, reported once. A function reads an
+// output of each of the first two.
 func TestTerraformImportGoldenWrapped(t *testing.T) {
 	out := importGolden(t, "wrapped")
+	holds(t, "the registry module's Recipe", fileText(t, out,
+		"catalog/recipe/terraform/apigateway-v2/0.1.0/recipe.yaml"), "    ref: v5.2.0\n")
+	holds(t, "the Aggregate", fileText(t, out, "aggregate.yaml"),
+		"# Sources read: main.tf, .terraform/modules/modules.json.")
 	holds(t, "the private module's Recipe", fileText(t, out,
 		"catalog/recipe/terraform/sqs-queue/0.1.0/recipe.yaml"), "    url: \"\"\n    ref: v1.4.0\n",
 		"The module is called at app.terraform.io/acme/sqs-queue/aws in the source")
@@ -773,6 +793,11 @@ func TestModuleLocatesEachSourceKind(t *testing.T) {
 				AddressOnly: "s3::https://s3.amazonaws.com/acme-modules/queue.zip"}},
 		{cloudimport.ModuleRef{Path: "https://example.com/modules/queue.zip"},
 			cloudimport.ModuleSource{Kind: "git-repository", AddressOnly: "https://example.com/modules/queue.zip"}},
+		{cloudimport.ModuleRef{Path: "gcs::https://www.googleapis.com/storage/v1/acme-modules/queue.zip"},
+			cloudimport.ModuleSource{Kind: "git-repository",
+				AddressOnly: "gcs::https://www.googleapis.com/storage/v1/acme-modules/queue.zip"}},
+		{cloudimport.ModuleRef{Path: "hg::https://example.com/acme/queue?ref=1.2.0"},
+			cloudimport.ModuleSource{Kind: "git-repository", AddressOnly: "hg::https://example.com/acme/queue?ref=1.2.0"}},
 	} {
 		if got := module(c.ref); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("module(%+v) = %+v, want %+v", c.ref, got, c.want)
@@ -816,11 +841,11 @@ func TestFormatWritesNoPointerTextOrDeployTimeText(t *testing.T) {
 		{Name: "tags", Props: []cloudimport.Prop{{Name: "Name", Value: cloudimport.Text("shared")}}},
 		{Name: "cidr_block", Value: cloudimport.Param{Name: "cidr"}},
 	}}
-	if got, want := pointerNote(data), "which the configuration looks up as a data source by tags.Name = shared and "+
+	if got, want := pointerNote(nil, data), "which the configuration looks up as a data source by tags.Name = shared and "+
 		"cidr_block = var.cidr"; got != want {
 		t.Errorf("the note on a data source is %q, want %q", got, want)
 	}
-	if got := pointerNote(&cloudimport.Node{ID: "aws_vpc.main", Type: "aws_vpc"}); got != "" {
+	if got := pointerNote(nil, &cloudimport.Node{ID: "aws_vpc.main", Type: "aws_vpc"}); got != "" {
 		t.Errorf("a resource the configuration creates is noted %q", got)
 	}
 }
@@ -875,5 +900,104 @@ func TestResourceBelongsToTheProviderItsModuleRequires(t *testing.T) {
 		if n := nodeOf(t, g, id); n.Provider == nil || *n.Provider != want {
 			t.Errorf("%s belongs to %+v, want %+v", id, n.Provider, want)
 		}
+	}
+}
+
+// TestSecretARecipeRefusesTakesTheFeatureItAdmits imports a flexible server
+// reading its administrator password from a Key Vault secret, which the
+// attach rules write as the kit's referenced secret, and one reading it from
+// a sensitive variable: the Recipe admits only core/random-password at the
+// slot, so each instance declares a core/random-password there in place of
+// the source's secret, its Release entry attaching nothing, and the decisions
+// on the server and on the Key Vault secret say so.
+func TestSecretARecipeRefusesTakesTheFeatureItAdmits(t *testing.T) {
+	out := importOf(t, nil, sourcesOf("main.tf", `variable "db_password" {
+  type      = string
+  sensitive = true
+}
+
+data "azurerm_key_vault_secret" "db" {
+  name         = "orders-db"
+  key_vault_id = "/subscriptions/0/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/kv"
+}
+
+resource "azurerm_postgresql_flexible_server" "orders" {
+  name                   = "psql-orders"
+  resource_group_name    = "rg-orders"
+  location               = "westeurope"
+  administrator_login    = "orders"
+  administrator_password = data.azurerm_key_vault_secret.db.value
+}
+
+resource "azurerm_postgresql_flexible_server" "ledger" {
+  name                   = "psql-ledger"
+  resource_group_name    = "rg-orders"
+  location               = "westeurope"
+  administrator_login    = "ledger"
+  administrator_password = var.db_password
+}
+`)...)
+	aggregate, release := fileText(t, out, "aggregate.yaml"), fileText(t, out, "release.yaml")
+	for _, key := range []string{"orders", "ledger"} {
+		holds(t, "the Aggregate", aggregate, "    "+key+":\n      type: core/datastore/postgres\n")
+		holds(t, "the decision on "+key, decisionOn(t, out, "azurerm_postgresql_flexible_server."+key).Rationale,
+			"the Recipe postgres-flexible-server admits only core/random-password at the slot password, so the "+
+				"instance takes core/random-password there, declared with no value, in place of the")
+	}
+	if n := strings.Count(aggregate, "        password:\n          type: core/random-password\n"); n != 2 {
+		t.Errorf("%d instances declare a core/random-password, want both:\n%s", n, aggregate)
+	}
+	lacks(t, "the Release", release, "core/referenced-secret", "core/secret-value", "orders-db")
+	holds(t, "the decision on the Key Vault secret", decisionOn(t, out, "data.azurerm_key_vault_secret.db").Rationale,
+		"so the instance orders takes core/random-password there in its place")
+}
+
+// TestPointerNoteNamesTheTerraformAddress imports a local module call
+// repeated by a for_each whose module reads a data source: the comment above
+// the key each instance leaves for the answers file names the data source by
+// its ID, the address Terraform gives it, and the arguments it is looked up
+// by.
+func TestPointerNoteNamesTheTerraformAddress(t *testing.T) {
+	out := importOf(t, nil, sourcesOf(
+		"main.tf", "module \"tenant\" {\n  source   = \"./tenant\"\n  for_each = toset([\"acme\"])\n  name     = each.key\n}\n",
+		"tenant/main.tf", `variable "name" {
+  type = string
+}
+
+data "aws_ecs_cluster" "shared" {
+  cluster_name = "shared"
+}
+
+resource "aws_ecs_service" "svc" {
+  name    = var.name
+  cluster = data.aws_ecs_cluster.shared.arn
+}
+`)...)
+	holds(t, "the Release", fileText(t, out, "release.yaml"), "the pointer to the resource "+
+		"module.tenant-acme.data.aws_ecs_cluster.shared (aws_ecs_cluster), which Terraform addresses as "+
+		`"module.tenant[\"acme\"].data.aws_ecs_cluster.shared", which the configuration looks up as a data source `+
+		"by cluster_name = shared, which the draft leaves to the operator")
+}
+
+// TestProviderSettingsCarriedByTheRowMappingTheResource carries a provider's
+// settings into a resource only at the paths the row mapping it places them
+// from: a Cloud SQL instance of a database version no row maps takes none,
+// and each setting is reported not carried.
+func TestProviderSettingsCarriedByTheRowMappingTheResource(t *testing.T) {
+	g, diags := graphOf(t, filesOf("main.tf", `provider "google" {
+  project = "acme-orders"
+  region  = "europe-west1"
+}
+
+resource "google_sql_database_instance" "legacy" {
+  name             = "legacy"
+  database_version = "ORACLE_19"
+}
+`), ".")
+	notCarried(t, diags, []string{"provider block google at main.tf:1", "sets project"},
+		[]string{"provider block google at main.tf:1", "sets region"})
+	legacy := nodeOf(t, g, "google_sql_database_instance.legacy")
+	if legacy.AsWritten != nil || len(legacy.Body) != 2 {
+		t.Errorf("the instance no row maps takes the provider's settings: %+v", legacy.Body)
 	}
 }

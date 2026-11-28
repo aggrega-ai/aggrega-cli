@@ -131,8 +131,8 @@ diagnostics and its decisions.
 - `golden/aws/` — the rds module and a lambda module whose environment reads the database's address, a raw RDS
   instance writing its password from a sensitive variable, an Amazon ECS service whose task definition's container
   definitions read that instance's address and a variable, behind a target group, a VPC and the service's cluster, a
-  data source of subnets looked up by a filter, a variable validated by a validation block, a `terraform.tfvars` and
-  a lock file.
+  data source of subnets looked up by a filter, a variable validated by a validation block, a `terraform.tfvars`
+  beside a `dev.tfvars` and a `prod.tfvars`, and a lock file.
 - `golden/azure/` — a flexible server and the database it hosts, a container app reading the server's FQDN behind
   ingress, an Azure Verified Module the table maps, a resource group and a container app environment.
 - `golden/google/` — a Cloud Run service reading the private address of the GoogleCloudPlatform Cloud SQL module,
@@ -141,8 +141,9 @@ diagnostics and its decisions.
 - `golden/fromsource/` — an AppSync API reading a parameter's value at a top-level argument and a user pool's ID
   inside one `user_pool_config` block and inside the second of two `additional_authentication_provider` blocks, the
   user pool, the parameter, an IP set writing a list of addresses, and a lock file.
-- `golden/wrapped/` — a public registry module and a private registry module no row maps, each read by a function's
-  environment, and an Azure Verified Module no row maps setting its telemetry.
+- `golden/wrapped/` — a public registry module called by a version range, which the record of the installed modules
+  resolves, and a private registry module, neither of which a row maps, each read by a function's environment, and an
+  Azure Verified Module no row maps setting its telemetry.
 - `golden/repetition/` — queues repeated by a count, by a for_each over a set and by a count of one instance or none
   under a boolean variable, and a local module call repeated by a for_each.
 - `golden/randompassword/` — a random password a flexible server reads as its administrator password.

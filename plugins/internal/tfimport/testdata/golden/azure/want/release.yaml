@@ -20,12 +20,6 @@ spec:
           sku_name: "B_Standard_B1ms"
           # Left for the Release, since the source cannot supply it: infra.overrides.resource_group_name, the pointer to the resource azurerm_resource_group.main (azurerm_resource_group), which the draft leaves to the operator; the catalog Recipe takes the resource's literal identifier: write it
           resource_group_name: ""
-      features:
-        password:
-          type: core/secret-value
-          infra:
-            # Attached by reference, never as a value: the template parameter db_password, read from the variable db_password, which a target substituting variable references, as Docker Compose does when the stack starts, reads from the environment, so no file carries the value.
-            origin: "${db_password}"
     # Properties the source writes and the draft does not place: name, revision_mode, template.container.name, template.container.cpu, template.container.memory, ingress.external_enabled, ingress.traffic_weight.
     api:
       infra:
@@ -41,6 +35,5 @@ spec:
       infra:
         overrides:
           location: "westeurope"
-          enable_telemetry: true
           # Left for the Release, since the source cannot supply it: infra.overrides.resource_group_name, the pointer to the resource azurerm_resource_group.main (azurerm_resource_group), which the draft leaves to the operator; the catalog Recipe takes the resource's literal identifier: write it
           resource_group_name: ""

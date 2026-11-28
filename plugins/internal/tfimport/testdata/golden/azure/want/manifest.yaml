@@ -10,6 +10,3 @@ spec:
         db: terraform/postgres-flexible-server
         api: terraform/server-container-apps
         bus: terraform/azure-service-bus
-    features:
-      type:
-        core/secret-value: terraform/variable-secret

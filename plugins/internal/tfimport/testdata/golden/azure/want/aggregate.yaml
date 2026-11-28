@@ -14,6 +14,9 @@ spec:
       values:
         user: "orders"
         database: "orders"
+      features:
+        password:
+          type: core/random-password
     # The resource azurerm_container_app.api.
     api:
       type: core/compute/server

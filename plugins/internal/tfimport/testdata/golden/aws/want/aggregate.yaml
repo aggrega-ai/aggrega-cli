@@ -1,4 +1,5 @@
 # Sources read: main.tf, terraform.tfvars, .terraform.lock.hcl.
+# Not read: dev.tfvars, prod.tfvars.
 # The variable environment validates its value in a validation block, whose condition the draft does not carry.
 # Outputs of the source:
 #   - ledger_address: carried by the instance ledger, provides key host

@@ -1,6 +1,6 @@
 module "http" {
   source  = "terraform-aws-modules/apigateway-v2/aws"
-  version = "5.2.0"
+  version = "~> 5.0"
 
   name               = "orders-http"
   protocol_type      = "HTTP"

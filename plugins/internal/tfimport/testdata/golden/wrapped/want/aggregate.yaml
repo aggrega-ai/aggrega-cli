@@ -1,4 +1,4 @@
-# Sources read: main.tf.
+# Sources read: main.tf, .terraform/modules/modules.json.
 apiVersion: aggrega.ai/v1beta1
 kind: Aggregate
 metadata:

@@ -26,18 +26,25 @@ const syntax = "hcl"
 // target is the target the terraform format's Recipes deploy on.
 const target = "terraform"
 
-// The source kinds of a Recipe sourcing a published module whole: a git
-// repository, or an OCI registry. The compiler's sourcekind package names
-// both; they are written here as well, since the importer, running as a Wasm
-// guest, links no compiler package.
-const (
-	gitRepository = "git-repository"
-	moduleOCI     = "terraform-module-oci"
-)
+// gitRepository is the source kind of a Recipe sourcing a published module
+// whole from a git repository; [terraform.OCIKind] is the one of a module in
+// an OCI registry. The compiler's sourcekind package names it; it is written
+// here as well, since the importer, running as a Wasm guest, links no
+// compiler package.
+const gitRepository = "git-repository"
 
 // telemetryInput is the input by which an Azure Verified Module turns on its
 // telemetry, which a Recipe sourcing one binds false.
 const telemetryInput = "enable_telemetry"
+
+// verifiedModule reports whether a is the address of an Azure Verified Module
+// for Terraform: a public registry module of the namespace Azure whose name
+// opens avm-. Its telemetry is never carried: a call's enable_telemetry is
+// read nowhere ([builder.moduleNode]), and a Recipe drafted to source one
+// binds it false ([module]).
+func verifiedModule(a tfaddr.Address) bool {
+	return a.Kind == tfaddr.Registry && strings.EqualFold(a.Namespace, "Azure") && strings.HasPrefix(a.Name, "avm-")
+}
 
 // Format is the terraform import format: a Terraform or OpenTofu
 // configuration's root module, the local modules it calls flattened into it,
@@ -47,8 +54,10 @@ const telemetryInput = "enable_telemetry"
 // their resources and module calls through [Table], leaves the substrate and
 // the types no Recipe carries to its type rules, and attaches a random secret
 // or a secret store's secret a mapped instance reads at a credential slot as
-// the Feature its attach rules name. It keys an instance by its node's ID;
-// [Import] keys it by the label its name gives it.
+// the Feature its attach rules name. A secret a mapped instance takes at a
+// credential slot whose Recipe admits only another feature type there
+// ([AdmittedFeature]) is replaced by an attachment of that type. It keys an
+// instance by its node's ID; [Import] keys it by the label its name gives it.
 //
 // It writes no pointer: a reference to a resource the draft leaves to the
 // operator names a resource the root module the build writes does not
@@ -73,8 +82,9 @@ var Format = cloudimport.Format{
 	Read:          Read,
 	Table:         Table(),
 	Types:         typeRules,
+	Admitted:      AdmittedFeature,
 	Attach:        attachRules,
-	PointerNote:   pointerNote,
+	PointerNote:   func(n *cloudimport.Node) string { return pointerNote(nil, n) },
 	Draft:         terraform.Format,
 	DraftProvides: []schemadraft.Provide{{Key: "id", Attribute: []string{"id"}, Identifier: true}},
 	Wrap:          terraform.WriteWrapped,
@@ -111,6 +121,9 @@ func requestFormat() cloudimport.Format {
 	}
 	f.InstanceComment = func(cl cloudimport.Classified) string {
 		return instanceComment(kept.addresses, cl)
+	}
+	f.PointerNote = func(n *cloudimport.Node) string {
+		return pointerNote(kept.addresses, n)
 	}
 	return f
 }
@@ -307,18 +320,28 @@ func instanceComment(addresses map[string]string, cl cloudimport.Classified) str
 	return "Terraform addresses it as " + draftyaml.Comment(at) + "."
 }
 
-// pointerNote says how the configuration finds the data source n, a resource
-// it reads and does not create: by the arguments the data source writes,
-// each at its path, or by none. It says nothing of any other node.
-func pointerNote(n *cloudimport.Node) string {
-	if n == nil || !n.Existing || n.Type == "" {
+// pointerNote says of the node n, a resource the Release points at, what
+// Terraform addresses it as where that is not its ID, addresses holding each
+// node's address by ID, and, for a data source, a resource the configuration
+// reads and does not create, the arguments it is looked up by, each at its
+// path, or that it writes none. It says nothing of any other node.
+func pointerNote(addresses map[string]string, n *cloudimport.Node) string {
+	if n == nil {
 		return ""
 	}
-	args := arguments(nil, n.Body)
-	if len(args) == 0 {
-		return "which the configuration looks up as a data source of no argument"
+	var clauses []string
+	if at := addresses[n.ID]; at != "" && at != n.ID {
+		clauses = append(clauses, "which Terraform addresses as "+draftyaml.Comment(at))
 	}
-	return "which the configuration looks up as a data source by " + andList(args)
+	if n.Existing && n.Type != "" {
+		args := arguments(nil, n.Body)
+		if len(args) == 0 {
+			clauses = append(clauses, "which the configuration looks up as a data source of no argument")
+		} else {
+			clauses = append(clauses, "which the configuration looks up as a data source by "+andList(args))
+		}
+	}
+	return strings.Join(clauses, ", ")
 }
 
 // arguments writes each argument body holds at its path below at, as
@@ -409,7 +432,7 @@ func module(ref cloudimport.ModuleRef) cloudimport.ModuleSource {
 		url, _ := tfaddr.GitURL(a)
 		s := moduleNamed(cloudimport.ModuleSource{Kind: gitRepository, URL: url, Subdir: a.Subdir,
 			Version: tagged(ref.Version)}, a)
-		if strings.EqualFold(a.Namespace, "Azure") && strings.HasPrefix(a.Name, "avm-") {
+		if verifiedModule(a) {
 			s.Fixed = []importer.Entry{{Key: telemetryInput, Value: "false"}}
 		}
 		return s
@@ -420,7 +443,7 @@ func module(ref cloudimport.ModuleRef) cloudimport.ModuleSource {
 		}
 		return s
 	case tfaddr.OCI:
-		return cloudimport.ModuleSource{Kind: moduleOCI, URL: a.URL, Subdir: a.Subdir, Version: a.Ref}
+		return cloudimport.ModuleSource{Kind: terraform.OCIKind, URL: a.URL, Subdir: a.Subdir, Version: a.Ref}
 	case tfaddr.Private:
 		return moduleNamed(cloudimport.ModuleSource{Kind: gitRepository, AddressOnly: ref.Path, Subdir: a.Subdir,
 			Version: tagged(ref.Version)}, a)

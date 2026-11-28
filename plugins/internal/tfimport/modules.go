@@ -229,12 +229,12 @@ type builder struct {
 	// params are the root module's parameters, which a count deploying its
 	// one instance under a variable reads the type of.
 	params []cloudimport.Parameter
-	// provs are the root module's providers, and rows the mapping table's
-	// rows, whose Overrides take the settings of a provider configuration
-	// ([builder.carry]); carried records each setting carried into a node
-	// ([settingKey]).
+	// provs are the root module's providers, and table the mapping table,
+	// its rows merged, whose rows' Overrides take the settings of a provider
+	// configuration ([builder.carry]); carried records each setting carried
+	// into a node ([settingKey]).
 	provs   providers
-	rows    []cloudimport.Row
+	table   cloudimport.Table
 	carried map[string]bool
 	// checked records, by directory, whether the addresses its configuration
 	// declares were found distinct.
@@ -355,7 +355,9 @@ func build(root *config, dirs map[string]*config, installed installedModules, va
 		checked: map[string]bool{}, seen: map[string]bool{}, params: vars.Params, provs: provs,
 		carried: map[string]bool{}, addresses: map[string]nodeAddress{}}
 	// A table whose rows Rows refuses maps no node, so no setting is carried.
-	b.rows, _ = Table().Rows()
+	t := Table()
+	rows, _ := t.Rows()
+	b.table = cloudimport.Table{Generated: rows, Images: t.Images}
 	b.reach(b.instance(nil, block{}, b.module(root), "", ""))
 	if len(b.halts) > 0 {
 		return nil, nil, b.diags
@@ -1019,29 +1021,49 @@ func (b *builder) aliasWarning(inst *instance, blk block, id, ref string, covere
 
 // moduleNode returns the node of the module call blk of inst's
 // configuration, whose module is no local one, of the source given, repeated
-// as its count or for_each repeats it ([builder.repeated]).
+// as its count or for_each repeats it ([builder.repeated]). The call of an
+// Azure Verified Module ([verifiedModule]) setting enable_telemetry is
+// reported value-not-carried, once, and its body leaves the input out: a
+// Recipe realizing the module keeps its telemetry off.
 func (b *builder) moduleNode(inst *instance, blk block, source string) *cloudimport.Node {
 	ref := cloudimport.ModuleRef{Path: source, Version: b.version(inst, blk, source)}
-	base := cloudimport.Node{ID: inst.s.prefix + "module." + blk.Labels[0], Type: tfaddr.Parse(source).Key(),
+	addr := tfaddr.Parse(source)
+	base := cloudimport.Node{ID: inst.s.prefix + "module." + blk.Labels[0], Type: addr.Key(),
 		Form: cloudimport.FormModule, Module: &ref, Source: writtenAt(blk)}
+	leave := moduleCallArguments
+	if verifiedModule(addr) {
+		leave = append(slices.Clone(moduleCallArguments), telemetryInput)
+		if content, _, _ := blk.Body.PartialContent(telemetrySchema); content != nil &&
+			content.Attributes[telemetryInput] != nil {
+			b.warn(cloudimport.CodeValueNotCarried, blk.File, fmt.Sprintf("the module call %s at %s sets %s, the "+
+				"telemetry input of the Azure Verified Module %s, which is not carried: a Recipe realizing the "+
+				"module keeps its telemetry off", inst.addr+"module."+blk.Labels[0], writtenAt(blk), telemetryInput,
+				addr.Key()))
+		}
+	}
 	r := b.repeatOf(blk, inst.s)
 	b.addresses[base.ID] = nodeAddress{at: inst.addr + "module." + blk.Labels[0], by: r.by}
 	return b.repeated(blk, base, r, func(each *repeatKey) *cloudimport.Node {
 		n := base
 		own := ref
-		body, diags := inst.s.with(each).bodyLeaving(blk.Body, moduleCallArguments)
+		body, diags := inst.s.with(each).bodyLeaving(blk.Body, leave)
 		b.report(diags...)
 		n.Module, n.Body = &own, body
 		return &n
 	})
 }
 
+// telemetrySchema reads the telemetry input of an Azure Verified Module's
+// call.
+var telemetrySchema = &hcl.BodySchema{Attributes: []hcl.AttributeSchema{{Name: telemetryInput}}}
+
 // carry writes into the body of n, a resource of inst's configuration
 // selecting the provider configuration ref ([providerRef]), each setting of
 // that configuration a Recipe takes as an infra.overrides key
-// ([providers.overrides]): at the path each row of n's type places that key
-// from, where n writes no value there of its own, as each resource of the
-// provider deploys by its configuration's setting where it writes none. n's
+// ([providers.overrides]): at the path the row mapping n places that key from
+// ([builder.rowsOf]), where n writes no value there of its own, as each
+// resource of the provider deploys by its configuration's setting where it
+// writes none. n's
 // AsWritten keeps the body as the source writes it, which a node no row maps
 // is drafted from. A resource of a local module configuring that provider
 // itself takes none, its module's provider block reported as not carried. It
@@ -1054,11 +1076,9 @@ func (b *builder) carry(inst *instance, n *cloudimport.Node, ref string) []strin
 	}
 	written, placed := n.Body, false
 	var covered []string
+	rows := b.rowsOf(n)
 	for _, o := range overrides {
-		for _, r := range b.rows {
-			if !strings.EqualFold(r.Key, n.Type) {
-				continue
-			}
+		for _, r := range rows {
 			for _, p := range r.Overrides {
 				if p.Key != o.Key || len(p.From) == 0 {
 					continue
@@ -1079,6 +1099,17 @@ func (b *builder) carry(inst *instance, n *cloudimport.Node, ref string) []strin
 		}
 	}
 	return covered
+}
+
+// rowsOf returns the row of the table mapping n, read off n's body as the
+// source writes it and the root module's parameters; where no row holds and
+// rows reading what is not known yet may, those rows.
+func (b *builder) rowsOf(n *cloudimport.Node) []cloudimport.Row {
+	row, could, ok := b.table.Resolve(n, &cloudimport.Graph{Params: b.params})
+	if ok {
+		return []cloudimport.Row{row}
+	}
+	return could
 }
 
 // writesAt reports whether body writes a value at path, or a value at a
