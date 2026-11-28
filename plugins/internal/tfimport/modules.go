@@ -1063,10 +1063,10 @@ func (b *builder) aliasWarning(blk block, id string, c configuration, covered ma
 // reported value-not-carried, once, and its body leaves the input out: a
 // Recipe realizing the module keeps its telemetry off. A call whose providers
 // argument hands its module a configuration other than a default one of the
-// root module ([builder.configurationOf]) is reported
-// provider-configuration-not-carried, once, naming the argument's entries: a
-// Recipe sourcing the module deploys it through the provider's default
-// configuration.
+// root module ([builder.configurationOf]), or hands one as an aliased
+// configuration of the module's, is reported provider-configuration-not-carried,
+// once, naming the argument's entries ([builder.handingsNotCarried]): a Recipe
+// sourcing the module deploys it through the provider's default configuration.
 func (b *builder) moduleNode(inst *instance, blk block, source string) *cloudimport.Node {
 	ref := cloudimport.ModuleRef{Path: source, Version: b.version(inst, blk, source)}
 	addr := tfaddr.Parse(source)
@@ -1100,13 +1100,18 @@ func (b *builder) moduleNode(inst *instance, blk block, source string) *cloudimp
 // providers argument of the module call blk of inst's configuration, whose
 // module is no local one, where an entry hands the module a configuration
 // that, followed to the module configuring it ([builder.configurationOf]), is
-// aliased or configured by a local module, naming every entry as written.
+// aliased or configured by a local module, or hands it as an aliased
+// configuration the module selects, which a Recipe sourcing the module hands
+// it none of; every entry is named as written.
 func (b *builder) handingsNotCarried(inst *instance, blk block) {
 	hs := handings(blk)
 	entries := make([]string, 0, len(hs))
 	aside := false
 	for _, h := range hs {
 		entries = append(entries, h.module+" = "+h.caller)
+		if _, alias := selected("", h.module); alias != "" {
+			aside = true
+		}
 		if c := b.configurationOf(inst, "", h.caller); c.alias != "" || !c.root {
 			aside = true
 		}

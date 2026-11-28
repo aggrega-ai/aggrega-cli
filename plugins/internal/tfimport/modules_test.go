@@ -865,3 +865,31 @@ resource "google_cloud_run_v2_service" "root" {
 			[]string{"provider block aws.us_east_1 at " + row.file + ":", "sets region"})
 	}
 }
+
+// TestPublishedModuleCallProvidersNamedWhereTheDraftCannotHandThem names a
+// published module call's providers argument not carried where it hands the
+// module an aliased configuration the module selects, even the caller's
+// default, and says nothing where it hands the default as the default.
+func TestPublishedModuleCallProvidersNamedWhereTheDraftCannotHandThem(t *testing.T) {
+	call := func(handing string) []file {
+		return filesOf("main.tf", "provider \"aws\" {\n  region = \"eu-west-1\"\n}\n\nmodule \"vpc\" {\n"+
+			"  source    = \"terraform-aws-modules/vpc/aws\"\n  version   = \"5.0.0\"\n  providers = {\n    "+
+			handing+"\n  }\n}\n\nresource \"aws_sqs_queue\" \"jobs\" {}\n")
+	}
+	namingTheCall := func(diags []aggrega.Diagnostic) []aggrega.Diagnostic {
+		var out []aggrega.Diagnostic
+		for _, d := range diags {
+			if strings.Contains(d.Message, "the module call module.vpc") {
+				out = append(out, d)
+			}
+		}
+		return out
+	}
+	_, diags := graphOf(t, call("aws.primary = aws"), ".")
+	notCarried(t, namingTheCall(diags), []string{"the module call module.vpc at main.tf:5", "aws.primary = aws",
+		"providers argument"})
+	_, diags = graphOf(t, call("aws = aws"), ".")
+	if named := namingTheCall(diags); len(named) != 0 {
+		t.Errorf("a call handing the default as the default is named: %+v", named)
+	}
+}
