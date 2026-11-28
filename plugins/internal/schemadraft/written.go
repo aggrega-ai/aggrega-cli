@@ -109,7 +109,8 @@ func placeWritten(w WrittenResource, rules Rules) writtenDraft {
 		}
 		kind := kindOf(wp.Value)
 		p := &Property{Name: wp.Path[len(wp.Path)-1], Path: slices.Clone(wp.Path), Kinds: []Kind{kind},
-			Sensitive: wp.Secret, Open: kind == KindObject, Written: true}
+			Sensitive: wp.Secret, Open: kind == KindObject, Written: true,
+			EmptyObject: kind == KindObject && emptyObject(wp.Value)}
 		if rules.LeftOut != nil {
 			if why := rules.LeftOut(d.t, p); why != "" {
 				d.left = append(d.left, leftProperty{path: vendorPath(p), why: why})
@@ -188,4 +189,10 @@ func kindOf(raw json.RawMessage) Kind {
 		return KindNumber
 	}
 	return KindInteger
+}
+
+// emptyObject reports whether raw is a JSON object holding no member.
+func emptyObject(raw json.RawMessage) bool {
+	var members map[string]json.RawMessage
+	return json.Unmarshal(raw, &members) == nil && members != nil && len(members) == 0
 }

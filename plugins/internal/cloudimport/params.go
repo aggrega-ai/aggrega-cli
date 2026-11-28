@@ -261,10 +261,18 @@ func (w *aggregateWriter) conditionParam(cl *Classified) *Parameter {
 		return nil
 	}
 	p := w.param(pr.Name)
-	if p == nil || p.Secure || aggType(*p) != "boolean" {
+	if p == nil || p.Secure || aggType(*p) != "boolean" || givesNoValue(*p) {
 		return nil
 	}
 	return p
+}
+
+// givesNoValue reports whether the parameter p is given the literal null: an
+// optional parameter no file supplies, which holds no boolean for a toggle to
+// read.
+func givesNoValue(p Parameter) bool {
+	l, ok := p.Given()
+	return ok && string(l.JSON) == "null"
 }
 
 // targeted reports whether a connection of another instance reaches cl.
@@ -290,6 +298,12 @@ func (w *aggregateWriter) instanceParts(cl *Classified) (string, []*valueTree) {
 	if cl.Node.Condition != nil {
 		if p := w.conditionParam(cl); p != nil {
 			active = w.commit(draftyaml.String("{{ .parameters." + w.placeholder(p) + " }}"))
+		} else if pr, ok := cl.Node.Condition.(Param); ok && !w.targeted(cl) && w.param(pr.Name) != nil &&
+			givesNoValue(*w.param(pr.Name)) {
+			w.diags = append(w.diags, Report(CodeConditionNotCarried, fmt.Sprintf("%s is deployed under a condition "+
+				"reading the parameter %s, which is optional and which no file supplies, so it holds no boolean for "+
+				"the instance's active to read and the instance %s is drafted active: write active on it by hand "+
+				"once the parameter is given a value", cl.Node.ID, pr.Name, cl.Key)))
 		} else if w.targeted(cl) {
 			w.diags = append(w.diags, Report(CodeConditionNotCarried, fmt.Sprintf("%s is deployed under a condition "+
 				"in the source, and the instance %s is drafted active because another instance's edge points at it, "+

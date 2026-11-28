@@ -163,7 +163,7 @@ func WriteModule(m Module) (importer.RecipeDraft, []aggrega.Diagnostic) {
 	for _, i := range nested {
 		in := m.Inputs[i]
 		if in.Property.Written {
-			if why := setWritten(body, in.Property.Path, "var."+names[i]); why != "" {
+			if why := setWritten(body, in.Property.Path, "var."+names[i], in.Property.EmptyObject); why != "" {
 				halts = append(halts, nestedRefused(m, in, why))
 				continue
 			}
@@ -369,8 +369,14 @@ type bodyWriter struct {
 // member writes p into body, the resource's body or a block's content, read
 // from the expression value: an attribute as the argument value, a block as a
 // dynamic block over value whose iterator is named for depth, and a block the
-// reader cut not at all.
+// reader cut not at all. A property the source writes as an empty object is
+// written as that literal, which Terraform reads as an empty block and as an
+// empty object alike.
 func (w *bodyWriter) member(body map[string]any, p *schemadraft.Property, value string, depth int) {
+	if p.EmptyObject {
+		body[p.Name] = map[string]any{}
+		return
+	}
 	if p.Block == nil || p.Block.Attribute {
 		body[p.Name] = "${" + value + "}"
 		return
@@ -421,8 +427,8 @@ func (w *bodyWriter) member(body map[string]any, p *schemadraft.Property, value 
 // decimal, each container made where none is there, so the object or list the
 // source writes is written member by member. It returns "", or why it cannot:
 // the path, or a prefix of it, is already set from one variable whole.
-func setWritten(body map[string]any, path []string, value string) string {
-	node, why := setAt(body, path, value)
+func setWritten(body map[string]any, path []string, value string, empty bool) string {
+	node, why := setAt(body, path, value, empty)
 	if why != "" {
 		return why
 	}
@@ -436,11 +442,15 @@ func setWritten(body map[string]any, path []string, value string) string {
 // holds or the next one, or where node is nil and the index is 0, which makes a
 // list; in any other node it is the key of an object's member, so a member named
 // by digits is never read as an index and no item is made that the path does not
-// name. A map node is changed in place.
-func setAt(node any, path []string, value string) (any, string) {
+// name. A map node is changed in place. A leaf of an empty property is the
+// empty object, not the expression.
+func setAt(node any, path []string, value string, empty bool) (any, string) {
 	if len(path) == 0 {
 		if node != nil {
 			return nil, "it is set more than once"
+		}
+		if empty {
+			return map[string]any{}, ""
 		}
 		return "${" + value + "}", ""
 	}
@@ -455,7 +465,7 @@ func setAt(node any, path []string, value string) (any, string) {
 		if index == len(list) {
 			list = append(list, nil)
 		}
-		item, why := setAt(list[index], path[1:], value)
+		item, why := setAt(list[index], path[1:], value, empty)
 		if why != "" {
 			return nil, why
 		}
@@ -469,7 +479,7 @@ func setAt(node any, path []string, value string) (any, string) {
 	if !ok {
 		return nil, "the module sets the container of " + path[0] + " from one variable whole"
 	}
-	member, why := setAt(members[path[0]], path[1:], value)
+	member, why := setAt(members[path[0]], path[1:], value, empty)
 	if why != "" {
 		return nil, why
 	}
