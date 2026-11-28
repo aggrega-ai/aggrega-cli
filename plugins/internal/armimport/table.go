@@ -550,6 +550,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
+	{Recipe: "anthropic-agent", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"template is an instance of it"},
 	{Recipe: "audit-logging-azure-api-management", Reason: "a FeatureRecipe, binding core/audit-logging on the " +
 		"azure-api-management Recipe's API to a halt: it emits nothing, so no resource of a template is an " +
 		"instance of it"},
@@ -578,10 +581,18 @@ var notImported = []cloudimport.NotImported{
 		"agent the endpoint infra.endpoint names serves, so no resource of a template is an instance of it"},
 	{Recipe: "gemini", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
+	{Recipe: "gemini-agent", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"template is an instance of it"},
+	{Recipe: "gumloop", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"template is an instance of it"},
 	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret on a Key Vault " +
 		"secret: the importer attaches a Feature for a secret a template reads, and maps no resource to it"},
+	{Recipe: "lindy", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys a Container Apps job with a manual trigger, so no resource of a " +
 		"template is an instance of it"},
@@ -604,6 +615,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "prompt-injection-shield-azure-api-management", Reason: "a FeatureRecipe, realizing " +
 		"core/prompt-injection-shield as an element of the API Management API policy the azure-api-management " +
 		"Recipe writes: no deployed resource is its own, so no resource of a template is an instance of it"},
+	{Recipe: "promptlayer", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"template is an instance of it"},
 	{Recipe: "public-ingress-native", Reason: "a FeatureRecipe, realizing core/public-ingress: it emits nothing, " +
 		"and the Recipe realizing the server publishes it, so no resource of a template is an instance of it"},
 	{Recipe: "replicate", Reason: "a reference realization: it writes no resource and publishes the service's " +
