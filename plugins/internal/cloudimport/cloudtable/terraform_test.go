@@ -48,6 +48,17 @@ func tfFormatOrFail(t *testing.T) format {
 	return f
 }
 
+// tfMiniatureFormat returns the terraform format with no Whens written by
+// hand, as an empty hand table writes none: the miniature hub holds few of the
+// Recipes the importer's own Whens name, and a When written for a Recipe
+// giving no row is refused.
+func tfMiniatureFormat(t *testing.T) format {
+	t.Helper()
+	f := tfFormatOrFail(t)
+	f.whens = nil
+	return f
+}
+
 // tfHubWith returns a copy of the miniature terraform hub holding each named
 // Recipe of tfFaults beside its own.
 func tfHubWith(t *testing.T, faults ...string) string {
@@ -59,7 +70,7 @@ func tfHubWith(t *testing.T, faults ...string) string {
 // hand table.
 func tfRowsOrFail(t *testing.T, hub string) ([]cloudimport.Row, []string) {
 	t.Helper()
-	rows, notes, err := generateFromHub(hub, tfFormatOrFail(t), cloudimport.Table{})
+	rows, notes, err := generateFromHub(hub, tfMiniatureFormat(t), cloudimport.Table{})
 	if err != nil {
 		t.Fatalf("generate the terraform table of %s: %v\n%s", hub, err, strings.Join(notes, "\n"))
 	}
@@ -465,14 +476,14 @@ func TestTerraformDiscriminatorOnASingleRecipeKey(t *testing.T) {
 	}
 
 	hub := tfHubWith(t, "rival-postgres")
-	_, _, err = generateFromHub(hub, tfFormatOrFail(t), cloudimport.Table{})
+	_, _, err = generateFromHub(hub, tfMiniatureFormat(t), cloudimport.Table{})
 	var conflict *claimConflict
 	if !errors.As(err, &conflict) || !strings.Contains(err.Error(), "terraform/postgres-rds:1.0.0 implementing "+
 		"core/datastore/postgres") || !strings.Contains(err.Error(), "terraform/rival-postgres:1.0.0 implementing "+
 		"core/datastore/acme-sql") {
 		t.Errorf("two Recipes on aws_db_instance and the engine postgres are not refused naming both: %v", err)
 	}
-	listed, _, err := generateFromHub(hub, tfFormatOrFail(t), cloudimport.Table{NotImported: []cloudimport.NotImported{
+	listed, _, err := generateFromHub(hub, tfMiniatureFormat(t), cloudimport.Table{NotImported: []cloudimport.NotImported{
 		{Recipe: "rival-postgres", Reason: "planted"}}})
 	if err != nil {
 		t.Fatalf("with the rival listed in notImported the table is refused: %v", err)
@@ -519,7 +530,7 @@ func TestTerraformTemplateThatDoesNotParseContributesNoRow(t *testing.T) {
 // naming the Recipe and the reference.
 func TestTerraformUnresolvableImportRefused(t *testing.T) {
 	t.Parallel()
-	rows, _, err := generateFromHub(tfHubWith(t, "unresolvable-import"), tfFormatOrFail(t), cloudimport.Table{})
+	rows, _, err := generateFromHub(tfHubWith(t, "unresolvable-import"), tfMiniatureFormat(t), cloudimport.Table{})
 	var imports *importError
 	if rows != nil || !errors.As(err, &imports) {
 		t.Fatalf("the hub with an unresolvable import generates %d rows and %T %v", len(rows), err, err)

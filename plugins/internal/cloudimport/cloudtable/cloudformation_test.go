@@ -428,7 +428,7 @@ func TestCloudFormationWhensForNoRowAreRefused(t *testing.T) {
 // written or before its first colon — to be listed by Recipe and slot.
 func TestCloudFormationListsTheFeatureEachSlotAdmits(t *testing.T) {
 	t.Parallel()
-	slots, err := generateSlotFeaturesFromHub(cfnMiniatureHub, cfnFormatOrFail(t), cloudimport.Table{})
+	slots, err := generateSlotFeaturesFromHub(cfnMiniatureHub, cfnFormatOrFail(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -436,12 +436,32 @@ func TestCloudFormationListsTheFeatureEachSlotAdmits(t *testing.T) {
 		{recipe: "postgres-rds", slot: "password", feature: "core/generated-secret"},
 		{recipe: "redis-elasticache", slot: "password", feature: "core/random-password"},
 	})
-	listed, err := generateSlotFeaturesFromHub(cfnMiniatureHub, cfnFormatOrFail(t), cloudimport.Table{
-		NotImported: []cloudimport.NotImported{{Recipe: "postgres-rds", Reason: "planted"}}})
+}
+
+// TestANotImportedRecipesSlotFeatureIsEmitted requires a Recipe the hand table
+// lists in notImported, which gives no row, to give its slot feature all the
+// same, so a hand row written for it reads the feature from the one list the
+// generator writes.
+func TestANotImportedRecipesSlotFeatureIsEmitted(t *testing.T) {
+	t.Parallel()
+	f := cfnFormatOrFail(t)
+	hand := cloudimport.Table{NotImported: []cloudimport.NotImported{{Recipe: "postgres-rds", Reason: "planted"}}}
+	rows, _, err := generateFromHub(cfnMiniatureHub, f, hand)
 	if err != nil {
 		t.Fatal(err)
 	}
-	equal(t, "the slot features beside a notImported entry", listed, slots[1:])
+	if slices.ContainsFunc(rows, func(r cloudimport.Row) bool { return r.Recipe == "postgres-rds" }) {
+		t.Fatalf("postgres-rds gives a row beside its notImported entry: %+v", rows)
+	}
+	facts, err := generateFactsFromHub(cfnMiniatureHub, f, hand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := slotFeature{recipe: "postgres-rds", slot: "password", feature: "core/generated-secret"}
+	if !slices.Contains(facts.slots, want) {
+		t.Errorf("the slot features beside postgres-rds's notImported entry are %+v, want them to hold %+v",
+			facts.slots, want)
+	}
 }
 
 // TestTheCloudFormationTableRendersFoldsAndSlots renders the miniature hub's

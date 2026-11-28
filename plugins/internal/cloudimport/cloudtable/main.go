@@ -50,8 +50,9 @@
 // repository, as the Compose image table reads one, to the Recipe and its
 // Component, with the infra key the Recipe reads the image's tag from. For a
 // format that asks for them it writes, too, the one feature type each Recipe's
-// assertions admit at a credential slot, where they admit one, and how each
-// Recipe names the resource that is its instance.
+// assertions admit at a credential slot, where they admit one, whether or not
+// the Recipe gives a row, and how each Recipe names the resource that is its
+// instance.
 //
 // The table names the aggrega-hub commit it was generated from: the last
 // commit that changed a path the generator reads — the catalog's directories

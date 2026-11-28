@@ -19,7 +19,8 @@ var (
 	formNames = map[cloudimport.Form]string{cloudimport.FormRaw: "FormRaw", cloudimport.FormAVM: "FormAVM",
 		cloudimport.FormModule: "FormModule"}
 	opNames = map[cloudimport.PredOp]string{cloudimport.OpEquals: "OpEquals", cloudimport.OpPrefix: "OpPrefix",
-		cloudimport.OpContains: "OpContains", cloudimport.OpPresent: "OpPresent", cloudimport.OpAbsent: "OpAbsent"}
+		cloudimport.OpContains: "OpContains", cloudimport.OpLacks: "OpLacks", cloudimport.OpPresent: "OpPresent",
+		cloudimport.OpAbsent: "OpAbsent"}
 )
 
 // render writes rows and the image rows as the Go source f's package embeds,

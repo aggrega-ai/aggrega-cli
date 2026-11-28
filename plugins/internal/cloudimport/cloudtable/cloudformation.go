@@ -1062,17 +1062,15 @@ func fails(n *parse.ListNode) bool {
 
 // generateSlotFeatures returns the feature types the Recipes of h's
 // capability admit at a credential slot, each Recipe read at the version a
-// reference naming it without one resolves to, ordered by Recipe and slot; a
-// Recipe the hand table lists in notImported gives none.
-func generateSlotFeatures(h *hubCatalog, hand cloudimport.Table) ([]slotFeature, error) {
-	notImported := map[string]bool{}
-	for _, n := range hand.NotImported {
-		notImported[n.Recipe] = true
-	}
+// reference naming it without one resolves to, ordered by Recipe and slot. A
+// Recipe gives its slot features whether or not it gives a row, one the hand
+// table lists in notImported included, so a hand row written for it, and
+// every reader of the table, reads them from this one list.
+func generateSlotFeatures(h *hubCatalog) ([]slotFeature, error) {
 	var out []slotFeature
 	for _, name := range h.recipeNames() {
 		r, ok := h.recipe(name)
-		if !ok || notImported[name] {
+		if !ok {
 			continue
 		}
 		src, err := h.read(r)
@@ -1086,12 +1084,12 @@ func generateSlotFeatures(h *hubCatalog, hand cloudimport.Table) ([]slotFeature,
 
 // generateSlotFeaturesFromHub generates f's slot features from the checkout
 // at hub.
-func generateSlotFeaturesFromHub(hub string, f format, hand cloudimport.Table) ([]slotFeature, error) {
+func generateSlotFeaturesFromHub(hub string, f format) ([]slotFeature, error) {
 	h, err := loadHub(hub, f.capability)
 	if err != nil {
 		return nil, err
 	}
-	return generateSlotFeatures(h, hand)
+	return generateSlotFeatures(h)
 }
 
 // logicalID is how a Recipe names the resource that is its instance in the
@@ -1178,7 +1176,7 @@ func generateFactsFromHub(hub string, f format, hand cloudimport.Table) (recipeF
 	}
 	var facts recipeFacts
 	if f.slots {
-		if facts.slots, err = generateSlotFeatures(h, hand); err != nil {
+		if facts.slots, err = generateSlotFeatures(h); err != nil {
 			return recipeFacts{}, err
 		}
 	}

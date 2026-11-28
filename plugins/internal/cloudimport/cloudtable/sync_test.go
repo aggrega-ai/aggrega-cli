@@ -451,6 +451,61 @@ func TestEveryTerraformHandRowNamesAHubEntity(t *testing.T) {
 	f := tfFormatOrFail(t)
 	checkEveryHandRowNamesAHubEntity(t, f, "aws_planted_needle")
 	checkHandWhensNameHubRecipes(t, f, []string{"planted"})
+	checkWholeHandRowsCarryTheirRequirements(t, f)
+}
+
+// unrequired returns a line for each hand row of table written whole — naming
+// a Recipe, and sharing its key and When with no generated row — that leaves
+// out of its Requires a values key its Component requires and declares no
+// default for, with its type, as a generated row carries it.
+func unrequired(h *hubCatalog, table cloudimport.Table) []string {
+	generated := map[string]bool{}
+	for _, g := range table.Generated {
+		generated[g.Identity()] = true
+	}
+	var out []string
+	for _, r := range table.Hand {
+		if r.Recipe == "" || generated[r.Identity()] {
+			continue
+		}
+		for _, req := range h.requires[r.Component] {
+			if !slices.Contains(r.Requires, req) {
+				out = append(out, fmt.Sprintf("the hand row of %s%s, written whole, requires no %s of type %q, "+
+					"which its Component %s requires and declares no default for", r.Key, cloudimport.WhenText(r.When),
+					req.Key, req.Type, r.Component))
+			}
+		}
+	}
+	return out
+}
+
+// checkWholeHandRowsCarryTheirRequirements requires each hand row of f's
+// table written whole to carry the values keys its Component requires, and a
+// hand row leaving one out to be named.
+//
+// 🔴 PLANTED DEFECT: a copy of the table whose hand row of a Component
+// requiring a values key leaves its Requires out is named.
+func checkWholeHandRowsCarryTheirRequirements(t *testing.T, f format) {
+	t.Helper()
+	h := loadHubOrFail(t, f)
+	table := f.table()
+	for _, finding := range unrequired(h, table) {
+		t.Errorf("%s: write it under Requires in plugins/internal/%s/table.go", finding, f.pkg)
+	}
+	i := slices.IndexFunc(table.Hand, func(r cloudimport.Row) bool {
+		return r.Recipe != "" && len(h.requires[r.Component]) > 0
+	})
+	if i < 0 {
+		t.Fatalf("no hand row of the %s table written whole names a Component requiring a values key, so the "+
+			"planted row would plant nothing", f.capability)
+	}
+	planted := table
+	planted.Hand = slices.Clone(table.Hand)
+	planted.Hand[i].Requires = nil
+	if found := unrequired(h, planted); len(found) == 0 {
+		t.Errorf("a hand row written whole requiring nothing of its Component %s passes the requirement check",
+			table.Hand[i].Component)
+	}
 }
 
 // checkHandWhensNameHubRecipes requires Whens written by hand for a Recipe
