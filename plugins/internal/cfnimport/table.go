@@ -224,6 +224,8 @@ var recipeWhens = map[string][][]cloudimport.Pred{
 // notImported are the hub's cloudformation Recipes and FeatureRecipes no row
 // reaches, each with the reason. A Recipe listed here generates no row.
 var notImported = []cloudimport.NotImported{
+	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "backup-aws-backup", Reason: "a FeatureRecipe, realizing core/backup with an AWS Backup vault, plan " +
 		"and selection: a Feature is attached to an instance, so no resource of a template is an instance of it"},
 	{Recipe: "backup-native", Reason: "a FeatureRecipe, realizing core/backup as the automated backups the " +
@@ -248,6 +250,13 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys its task definition unstarted, so no resource of a template is an " +
 		"instance of it"},
+	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a template is an instance of it"},
+	{Recipe: "openai", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a template is an instance of it"},
+	{Recipe: "openai-embedding", Reason: "a reference realization: it writes no resource and publishes the " +
+		"address infra.endpoint names, which defaults to the service's own, so no resource of a template is an " +
+		"instance of it"},
 	{Recipe: "parameter-secret", Reason: "a FeatureRecipe, realizing core/secret-value as a NoEcho parameter of the " +
 		"stack: a parameter is no resource, so no resource of a template is an instance of it"},
 	{Recipe: "public-ingress-ecs", Reason: "a FeatureRecipe that publishes an ECS service through the operator's " +
@@ -258,6 +267,8 @@ var notImported = []cloudimport.NotImported{
 		"instance of it"},
 	{Recipe: "sagemaker", Reason: "a reference realization: it writes no resource and publishes the runtime " +
 		"endpoint infra.endpoint names, so no resource of a template is an instance of it"},
+	{Recipe: "search", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "secrets-manager-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret on an AWS Secrets " +
 		"Manager secret that already exists: it emits nothing, so no resource of a template is an instance of it"},
 	{Recipe: "secrets-manager-secret-set", Reason: "a FeatureRecipe, realizing core/referenced-secret-set on an AWS " +
