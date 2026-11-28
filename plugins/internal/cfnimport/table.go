@@ -240,12 +240,17 @@ var notImported = []cloudimport.NotImported{
 		"endpoint infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "bedrock-guardrails", Reason: "its provides name two resources, the guardrail and its version, so no " +
 		"one resource stands for the instance, and a template's guardrail and version are drafted from the source"},
+	{Recipe: "cloudflare-ai-gateway", Reason: "a reference realization: it writes no resource and publishes the " +
+		"address of a gateway that already exists, composed from infra.account_id, infra.gateway_id and " +
+		"infra.provider_endpoint, so no resource of a template is an instance of it"},
 	{Recipe: "cloudwatch", Reason: "a log group is substrate in an import, since the compute Recipes read one by " +
 		"name as an override, awslogs-group and LogGroup, so an instance of it could not be wired to them"},
 	{Recipe: "cognito", Reason: "its provides name two resources, the user pool and its client, so no one " +
 		"resource stands for the instance, and a template's user pool and client are drafted from the source"},
 	{Recipe: "cohere", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
 		"address, so no resource of a template is an instance of it"},
+	{Recipe: "databricks", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "db-reader", Reason: "realizes an example Component"},
 	{Recipe: "gemini", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
 		"address, so no resource of a template is an instance of it"},
@@ -264,6 +269,8 @@ var notImported = []cloudimport.NotImported{
 		"infra.endpoint names, which defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "openai", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a template is an instance of it"},
+	{Recipe: "openai-compatible", Reason: "a reference realization: it writes no resource and publishes the " +
+		"address infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "openai-embedding", Reason: "a reference realization: it writes no resource and publishes the " +
 		"address infra.endpoint names, which defaults to the service's own, so no resource of a template is an " +
 		"instance of it"},
@@ -275,6 +282,8 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "random-password", Reason: "a FeatureRecipe, realizing core/random-password as a Secrets Manager " +
 		"secret the stack generates: a Feature is attached to an instance, so no resource of a template is an " +
 		"instance of it"},
+	{Recipe: "replicate", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "sagemaker", Reason: "a reference realization: it writes no resource and publishes the runtime " +
 		"endpoint infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "search", Reason: "a reference realization: it writes no resource and publishes the address " +
