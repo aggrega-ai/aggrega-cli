@@ -17,7 +17,6 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/artifactout"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
-	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pathscope"
 	"github.com/aggrega-ai/aggrega-cli/pkg/readscope"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -89,12 +88,13 @@ func (e *DirectoryLinkError) Unwrap() error { return e.err }
 // A listing leaves out the folders the workspace the import runs in keeps for
 // itself, wherever one lies beneath the directory ([workspaceFolders]): the build
 // output folder a build of that workspace writes its rendered files to, the
-// catalog folders its catalog search stacks name, and the slots of its content
-// cache where the entities and catalog snapshots it fetched are laid out. Nothing
-// inside such a folder is listed, and neither is a link leading to one. What a
-// build wrote is the build's output, and a catalog's Recipes and the modules they
-// carry are the catalog's, not the project's source, so neither recognition nor
-// the importer's selection ever reads them. Each folder is compared as a place on
+// catalog folders its catalog search stacks name, and its content cache, where
+// the entities, catalog snapshots and remote sources it fetched are laid out.
+// Nothing inside such a folder is listed, and neither is a link leading to one.
+// What a build wrote is the build's output, a catalog's Recipes and the modules
+// they carry are the catalog's, and what the cache holds was fetched, none of it
+// the project's source, so neither recognition nor the importer's selection ever
+// reads them. Each folder is compared as a place on
 // disk rather than as a spelling, so it is left out however the directory was
 // named — `.`, a relative path, a trailing separator, a path through a link. A
 // directory that is one of the folders, or lies inside one, is listed as named,
@@ -170,13 +170,14 @@ func readSource(path, name string, leaveOut ...string) (*Source, error) {
 // directory source leaves out wherever one lies beneath it, as [Source]
 // describes: the build output folder, composed where a build of the workspace
 // composes it, so the folder left out is the one the build wrote; the content
-// cache's entity and catalog snapshot slots, where what the workspace fetched is
-// laid out; and the catalog folders of every search stack the workspace names,
-// its own and each Release's.
+// cache, the workspace's artifact_cache_dir beneath its root, as every slot of
+// the cache is composed, so every slot a fetch or a build lays files out in is
+// left out with it; and the catalog folders of every search stack the workspace
+// names, its own and each Release's.
 func workspaceFolders(rw *workspaceconfig.ResolvedWorkspace) []string {
-	root, cacheDir := rw.Root(), rw.Config().ResolvedArtifactCacheDir()
-	folders := []string{artifactout.DefaultOutputDirIn(root), oci.EntitiesRoot(root, cacheDir),
-		oci.CatalogSnapshotsRoot(root, cacheDir)}
+	root := rw.Root()
+	folders := []string{artifactout.DefaultOutputDirIn(root),
+		filepath.Join(root, rw.Config().ResolvedArtifactCacheDir())}
 	return append(folders, rw.CatalogDirsOfEveryStack(nil)...)
 }
 

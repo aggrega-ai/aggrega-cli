@@ -17,6 +17,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/artifactout"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops/importopstest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
+	"github.com/aggrega-ai/aggrega-cli/pkg/sourceresolver/cacheslot"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -180,8 +181,8 @@ func TestADirectoryTheBuildOutputFolderIsNotBeneathIsListedWhole(t *testing.T) {
 // listing of a workspace root to leaving out every folder the workspace keeps for
 // itself beside the build output folder: the conventional catalog folder, a
 // catalog folder the configuration names, one a Release's own search stack names,
-// and the content cache's entity and catalog snapshot slots, each holding a
-// Recipe's module. The project's own files are listed, and so is a folder of a
+// and the content cache's entity, catalog snapshot and remote source slots, each
+// holding a Recipe's module. The project's own files are listed, and so is a folder of a
 // catalog folder's name lying deeper in the project, which is no catalog folder
 // of the workspace. The fixture measures something: read with nothing left out,
 // the root lists every module. A catalog folder imported on its own is read as
@@ -189,7 +190,9 @@ func TestADirectoryTheBuildOutputFolderIsNotBeneathIsListedWhole(t *testing.T) {
 //
 // 🔴 PLANTED DEFECT: in workspaceFolders (internal/importops/source.go), return
 // the build output folder alone: the listing holds every module beneath the
-// catalog folders and the content cache.
+// catalog folders and the content cache. Leave out the content cache's entity
+// and catalog snapshot slots in place of the whole cache: the listing holds the
+// remote source's module.
 func TestAWorkspaceRootIsListedWithoutItsCatalogFoldersAndContentCache(t *testing.T) {
 	t.Parallel()
 	root := aWorkspaceDir(t)
@@ -206,6 +209,7 @@ func TestAWorkspaceRootIsListedWithoutItsCatalogFoldersAndContentCache(t *testin
 		filepath.Join(root, "staging-catalog", "recipe", "c", "1.0.0", "module"),
 		filepath.Join(oci.EntitiesRoot(root, cacheDir), "recipe", "d", "extracted", "module"),
 		filepath.Join(oci.CatalogSnapshotsRoot(root, cacheDir), "snapshot", "extracted", "recipe", "e"),
+		filepath.Join(cacheslot.SourceArtifactsRoot(root, cacheDir), "git", "extracted", "modules", "f"),
 	} {
 		path := importopstest.WriteSource(t, filepath.Join(dir, "main.tf"), module)
 		rel, err := filepath.Rel(root, path)
