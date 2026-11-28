@@ -86,9 +86,9 @@ var parentLinks = []ParentLink{
 }
 
 // ReadIns returns the read-in rules: each attribute whose referenced resource
-// is read in place of the reference — the task definition an Amazon ECS
-// service runs, and the one an EventBridge Scheduler schedule starts; the
-// Azure OpenAI account an azurerm_cognitive_deployment serves its model from; the Redshift
+// is read in place of the reference — the task definition an Amazon ECS service
+// runs, and the one an EventBridge Scheduler schedule starts; the Azure OpenAI
+// account an azurerm_cognitive_deployment serves its model from; the Redshift
 // Serverless namespace a workgroup serves; and the Vertex AI index endpoint a
 // deployed index is deployed to and the index it deploys. The list is the
 // caller's own.
@@ -101,9 +101,10 @@ func ReadIns() []ReadIn {
 // firewall rule of its server, a companion of an S3 bucket, a member of an
 // Aurora cluster, the schedule starting a task definition or a job, the
 // endpoint of a Front Door profile, a role bound on a Cloud Run service, a
-// custom domain bound to a container app, and the like. A child whose attribute names several resources, or none the
-// configuration declares, is read as part of none; the table's generator
-// reads no such child as a Recipe's instance. The list is the caller's own.
+// custom domain bound to a container app, and the like. A child whose attribute
+// names several resources, or none the configuration declares, is read as part
+// of none; the table's generator reads no such child as a Recipe's instance.
+// The list is the caller's own.
 func ParentLinks() []ParentLink {
 	return slices.Clone(parentLinks)
 }

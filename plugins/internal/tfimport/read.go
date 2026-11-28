@@ -96,15 +96,15 @@ func known(kind string) bool {
 	return slices.ContainsFunc(configSchema.Blocks, func(s hcl.BlockHeaderSchema) bool { return s.Type == kind })
 }
 
-// readDir reads the configuration files directly in the directory dir — a
-// .tf or .tf.json file outside .terraform/, never one beneath it, nor an
-// override file, nor a file Terraform skips by its name — into its blocks, each parsed in the syntax its name declares, as Terraform reads it:
-// a .tf file opening with a byte-order mark or ending its lines with CRLF
-// reads as the same file without them, and a .tf.json file opening with a
-// byte-order mark is refused. A file that
-// does not parse, or that writes a block of a kind Terraform reads with the
-// wrong labels or a body that is no object, halts with the importer kit's
-// parse-failed naming the file, the line and the column, and no
+// readDir reads the configuration files directly in the directory dir — a .tf
+// or .tf.json file outside .terraform/, never one beneath it, nor an override
+// file, nor a file Terraform skips by its name — into its blocks, each parsed
+// in the syntax its name declares, as Terraform reads it: a .tf file opening
+// with a byte-order mark or ending its lines with CRLF reads as the same file
+// without them, and a .tf.json file opening with a byte-order mark is refused.
+// A file that does not parse, or that writes a block of a kind Terraform reads
+// with the wrong labels or a body that is no object, halts with the importer
+// kit's parse-failed naming the file, the line and the column, and no
 // configuration is returned.
 func readDir(dir string, files []file) (*config, []aggrega.Diagnostic) {
 	dir = path.Clean(dir)

@@ -74,20 +74,21 @@ type ModuleWriter func(m WrappedModule) (importer.RecipeDraft, []aggrega.Diagnos
 
 // DraftWrapped drafts a Component and a Recipe for m, a published module no
 // catalog Component maps, in the import in of the format f: the Component is
-// named NameFor of m.Type and carries the provides keys of m.Outputs; the Recipe
-// targets f.Capability, is named after the Component's last segment, reads its
-// inputs from infra.overrides and the inject pipe, and w drafts the rest of it
-// from the module. The naming, the shared assertions and the decision are those
-// DraftResource takes. A Fixed parameter is never an input.
+// named NameFor of m.Type and carries the provides keys of m.Outputs; the
+// Recipe targets f.Capability, is named after the Component's last segment,
+// reads its inputs from infra.overrides and the inject pipe, and w drafts the
+// rest of it from the module. The naming, the shared assertions and the
+// decision are those DraftResource takes. A Fixed parameter is never an input.
 //
 // A module with Name set takes it for the last segment of the Component's name.
 // Without a version the Recipe's source version stays empty and a warning
-// module-version-unpinned names the module and the field to write. A module with
-// no URL and an AddressOnly is drafted with its url empty, and a warning
+// module-version-unpinned names the module and the field to write. A module
+// with no URL and an AddressOnly is drafted with its url empty, and a warning
 // linked-source-not-read names the module and that the url is the author's to
 // write. A module with no type, no URL and no AddressOnly, or no source kind
-// halts resource-schema-unreadable. Where it halts, or w halts, nothing is drafted and the diagnostics are returned alone.
-// Every list is built in m's order, so two runs give one byte sequence.
+// halts resource-schema-unreadable. Where it halts, or w halts, nothing is
+// drafted and the diagnostics are returned alone. Every list is built in m's
+// order, so two runs give one byte sequence.
 func DraftWrapped(in aggrega.ImportInput, f Format, m WrappedModule, w ModuleWriter) (Drafted, []aggrega.Diagnostic) {
 	if halts := malformedModule(m); len(halts) > 0 {
 		return Drafted{}, halts

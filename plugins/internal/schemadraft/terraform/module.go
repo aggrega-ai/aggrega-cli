@@ -106,12 +106,11 @@ type Module struct {
 // the value their block's variable gives it, or else a member of the block's
 // content; the last segment names an attribute. An input of a type read from a
 // source that writes the resource, whose properties are marked Written, is set
-// at its path inside the object or list the source writes, each made where
-// none is there, a segment of decimal digits naming an item of a list only where the
-// list is already there or the index is 0, and
-// halts where the path or a prefix of it is set from one variable whole. Each output publishes an
-// attribute read back, sensitive where the attribute is, under the name
-// outputNames gives it.
+// at its path inside the object or list the source writes, each made where none
+// is there, a segment of decimal digits naming an item of a list only where the
+// list is already there or the index is 0, and halts where the path or a prefix
+// of it is set from one variable whole. Each output publishes an attribute read
+// back, sensitive where the attribute is, under the name outputNames gives it.
 //
 // The valuesMapping sets one module argument for each input with a value: a
 // required input always, an optional one where its source holds it, so one set
@@ -119,17 +118,17 @@ type Module struct {
 // optional input whose block it is set inside is not set, naming its path. A
 // value is written with toJson, whole, a "${" in it written as "$${" but for a
 // value a neighbour supplies; a values or infra input is rebuilt under the
-// vendor's names, as schemadraft.Respeller writes it. A secret is the value
-// its slot's attachment delivers on the env inject mechanism, under the key the
+// vendor's names, as schemadraft.Respeller writes it. A secret is the value its
+// slot's attachment delivers on the env inject mechanism, under the key the
 // attachment's values name; a slot whose attachment delivers nothing there
 // halts naming the slot, and an optional slot holding no attachment leaves its
 // variable unset. No value is written into the module.
 //
 // It warns provider-version-unconstrained where m names a provider at no
 // version, naming the provider and where its version goes. A nested input is
-// placed only inside a block another input writes: on one at a deeper path
-// that no block of the module holds it halts with
-// schemadraft.NestedInputRefused, drafting nothing, naming it and why.
+// placed only inside a block another input writes: on one at a deeper path that
+// no block of the module holds it halts with schemadraft.NestedInputRefused,
+// drafting nothing, naming it and why.
 func WriteModule(m Module) (importer.RecipeDraft, []aggrega.Diagnostic) {
 	names, renamed := variableNames(m.Inputs)
 	d := importer.RecipeDraft{
@@ -163,7 +162,7 @@ func WriteModule(m Module) (importer.RecipeDraft, []aggrega.Diagnostic) {
 	for _, i := range nested {
 		in := m.Inputs[i]
 		if in.Property.Written {
-			if why := setWritten(body, in.Property.Path, "var."+names[i], in.Property.EmptyObject); why != "" {
+			if _, why := setAt(body, in.Property.Path, "var."+names[i], in.Property.EmptyObject); why != "" {
 				halts = append(halts, nestedRefused(m, in, why))
 				continue
 			}
@@ -421,29 +420,17 @@ func (w *bodyWriter) member(body map[string]any, p *schemadraft.Property, value 
 	dynamic[p.Name] = block
 }
 
-// setWritten sets the expression value at path inside body, the resource's
-// body, for a property read from a source that writes the resource: the
-// segments name the members of objects, and the items of lists by their index in
-// decimal, each container made where none is there, so the object or list the
-// source writes is written member by member. It returns "", or why it cannot:
-// the path, or a prefix of it, is already set from one variable whole.
-func setWritten(body map[string]any, path []string, value string, empty bool) string {
-	node, why := setAt(body, path, value, empty)
-	if why != "" {
-		return why
-	}
-	_ = node // setAt changes body in place
-	return ""
-}
-
 // setAt returns node with the expression value set at path below it, or why it
-// cannot be. A nil node is made an object; a segment of decimal digits names an
-// item of a list only where node is already a list and the index is an item it
-// holds or the next one, or where node is nil and the index is 0, which makes a
-// list; in any other node it is the key of an object's member, so a member named
-// by digits is never read as an index and no item is made that the path does not
-// name. A map node is changed in place. A leaf of an empty property is the
-// empty object, not the expression.
+// cannot be — the path, or a prefix of it, is already set from one variable
+// whole —, so the object or list a source writing the resource writes is
+// written member by member into the resource's body. A nil node is made an
+// object; a segment of decimal digits names an item of a list only where node
+// is already a list and the index is an item it holds or the next one, or where
+// node is nil and the index is 0, which makes a list; in any other node it is
+// the key of an object's member, so a member named by digits is never read as
+// an index and no item is made that the path does not name. A map node is
+// changed in place. A leaf of an empty property is the empty object, not the
+// expression.
 func setAt(node any, path []string, value string, empty bool) (any, string) {
 	if len(path) == 0 {
 		if node != nil {
