@@ -329,7 +329,8 @@ func boolOf(expr hcl.Expression) (value, written bool) {
 // gives it, parsed by the host's parser of its syntax, and returns what it
 // reports; strict names the variables declared nullable = false. A value the
 // import does not read ([unreadValues]) is not supplied, and value-not-carried
-// names it.
+// names it with the reason the file's syntax admits: in a .tfvars.json file, a
+// number past the bound alone.
 func supply(params []cloudimport.Parameter, strict map[string]bool, f file, parse cloudimport.ParseFunc) []aggrega.Diagnostic {
 	syntax := "hcl"
 	if strings.HasSuffix(f.Name, ".json") {
@@ -357,6 +358,10 @@ func supply(params []cloudimport.Parameter, strict map[string]bool, f file, pars
 		case i < 0:
 			why = "sets the variable " + e.Key + ", which the root module declares no variable of, so it is not read: " +
 				"remove it from the file, or declare the variable"
+		case unread[e.Key] && syntax == "json":
+			why = fmt.Sprintf("gives the variable %s a value holding a number whose binary exponent passes %d either "+
+				"way, which the import does not read, so it is not supplied: write each number within that bound",
+				e.Key, hclconst.MaxNumberExponent)
 		case unread[e.Key]:
 			why = fmt.Sprintf("gives the variable %s a value the import does not evaluate ahead of time — an "+
 				"operation, a conditional, a for expression, a splat, an index over a computed value, or a number "+

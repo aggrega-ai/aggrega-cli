@@ -254,8 +254,14 @@ func TestReadParamsVariableFileValueThatIsNoLiteral(t *testing.T) {
 }
 
 // notEvaluated is the value-not-carried message naming a value the variable
-// file file gives the variable name that the import does not read.
+// file file gives the variable name that the import does not read: in a
+// .tfvars.json file, which holds no operation, for a number past the bound.
 func notEvaluated(file, name string) string {
+	if strings.HasSuffix(file, ".json") {
+		return "the variable file " + file + " gives the variable " + name + " a value holding a number whose " +
+			"binary exponent passes 1024 either way, which the import does not read, so it is not supplied: write " +
+			"each number within that bound"
+	}
 	return "the variable file " + file + " gives the variable " + name + " a value the import does not evaluate " +
 		"ahead of time — an operation, a conditional, a for expression, a splat, an index over a computed value, " +
 		"or a number whose binary exponent passes 1024 either way —, so it is not supplied: write its value as a " +
