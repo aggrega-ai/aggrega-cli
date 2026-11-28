@@ -31,6 +31,17 @@ type Format struct {
 	// as substrate, the types no Recipe carries, and what the decision on a
 	// resource of a type says beside its class.
 	Types []TypeRule
+	// Admitted, where set, gives the one feature type the Recipe named recipe
+	// admits at a credential slot, false where it admits more than one or
+	// none. A secret the instance of a mapped node takes at such a slot in
+	// another form — a value its row places there, or an attachment an attach
+	// rule writes there — is replaced by an attachment of the admitted type
+	// declared in the Aggregate with no value, and the decision on the node
+	// says so; where the admitted type is one the Release attaches, the
+	// kit's referenced secret or the target's secret value, the slot keeps
+	// the source's secret and the decision says the build halts there. Nil
+	// replaces none.
+	Admitted func(recipe, slot string) (string, bool)
 	// Attach are the format's attach rules: the types whose nodes it writes as
 	// a Feature attachment on another node's instance rather than as an
 	// instance of their own, as [AttachRule] says.

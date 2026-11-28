@@ -211,3 +211,52 @@ func TestSecretCredentialFlowNamesTheFormOfTheImportsTarget(t *testing.T) {
 		}
 	}
 }
+
+// TestAdmittedReplacesASecretTheRecipeRefuses replaces the secret a mapped
+// instance takes at a credential slot whose Recipe admits only another
+// feature type, as the format's Admitted says: the instance declares an
+// attachment of the admitted type in the Aggregate, with no value, the
+// Release attaches nothing there, and the decision says so; where the
+// admitted type is one the Release attaches, the slot keeps the source's
+// secret and the decision says the build halts there; a format with no
+// Admitted replaces nothing.
+func TestAdmittedReplacesASecretTheRecipeRefuses(t *testing.T) {
+	in := edgeView()
+	in.Target = "terraform"
+	g := func() *Graph {
+		return &Graph{Nodes: []*Node{mappedServer(leaf(Param{Name: "adminPassword"}, pathPassword...))},
+			Params: []Parameter{{Name: "adminPassword", Type: "string", Secure: true}}}
+	}
+	f := releaseFormat()
+	f.Admitted = func(recipe, slot string) (string, bool) {
+		if recipe == "postgres-flexible-server" && slot == "admin_password" {
+			return "core/random-password", true
+		}
+		return "", false
+	}
+	out, aggregate, release, _, _ := released(t, in, f, g())
+	mentions(t, "the Aggregate", instanceBlock(t, aggregate, "server"), "      features:\n        admin_password:\n"+
+		"          type: core/random-password\n")
+	if strings.Contains(instanceBlock(t, release, "server"), "features:") {
+		t.Errorf("the Release attaches a secret at the replaced slot:\n%s", release)
+	}
+	mentions(t, "the decision", classOf(t, out, "server").Decision.Rationale, "the Recipe postgres-flexible-server "+
+		"admits only core/random-password at the slot admin_password, so the instance takes core/random-password "+
+		"there, declared with no value, in place of the core/secret-value the source gives")
+
+	f.Admitted = func(string, string) (string, bool) { return "core/referenced-secret", true }
+	out, aggregate, release, _, _ = released(t, in, f, g())
+	if strings.Contains(instanceBlock(t, aggregate, "server"), "features:") ||
+		!strings.Contains(instanceBlock(t, release, "server"), "type: core/secret-value") {
+		t.Errorf("a slot admitting a type the Release attaches loses the source's secret:\n%s\n%s", aggregate,
+			release)
+	}
+	mentions(t, "the decision", classOf(t, out, "server").Decision.Rationale, "where the instance takes "+
+		"core/secret-value, so the build halts at that slot: give the instance a core/referenced-secret of its own")
+
+	f.Admitted = nil
+	out, aggregate, _, _, _ = released(t, in, f, g())
+	if strings.Contains(instanceBlock(t, aggregate, "server"), "features:") || len(classOf(t, out, "server").Replaced) != 0 {
+		t.Errorf("a format with no Admitted replaces the secret:\n%s", aggregate)
+	}
+}

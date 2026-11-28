@@ -615,3 +615,28 @@ func TestDraftedResourceRequiresTheProviderItsNodeBelongsTo(t *testing.T) {
 		t.Errorf("a resource naming no provider requires one:\n%s", got)
 	}
 }
+
+// TestDraftedTogetherFromProvidersApartWarns drafts two resources of one type
+// belonging to different providers as one Component: the Recipe requires the
+// first's provider, and provider-configuration-not-carried names the second
+// and the provider it belongs to.
+func TestDraftedTogetherFromProvidersApartWarns(t *testing.T) {
+	queue := func(id string, provider *schemadraft.ProviderAddress) *Node {
+		return &Node{ID: id, Type: "aws_sqs_queue", Form: FormRaw, Provider: provider, Source: "main.tf:" + id,
+			Body: []Prop{leaf(text(id), "name")}}
+	}
+	east := &schemadraft.ProviderAddress{Namespace: "hashicorp", Type: "aws", Version: "~> 5.40"}
+	g := &Graph{Format: "toy", Read: []string{"main.tf"}, Nodes: []*Node{queue("jobs", east),
+		queue("mail", &schemadraft.ProviderAddress{Host: "example.com", Namespace: "acme", Type: "aws"}),
+		queue("news", east)}}
+	in := aggrega.ImportInput{Format: "toy", Target: "terraform", Name: "main.tf",
+		Catalog: &aggrega.CatalogProjection{}}
+	out := Import(in, terraformSourceFormat(g), nil)
+	noHalt(t, out.Diagnostics)
+	apart := onlyCode(t, out.Diagnostics, CodeProviderConfigurationNotCarried, 1)
+	if apart[0].SourceRef != "main.tf:mail" {
+		t.Errorf("the warning names %s, want main.tf:mail", apart[0].SourceRef)
+	}
+	mentions(t, "the warning", apart[0].Message, "jobs and mail are drafted as one Component",
+		"the provider hashicorp/aws ~> 5.40", "mail, which belongs to example.com/acme/aws")
+}

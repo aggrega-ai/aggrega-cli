@@ -403,10 +403,11 @@ func (c *classifier) attach(ordered []*Classified) {
 // refusedAt adds to the decision on the instance of t, a reader after the
 // first taking r's Others, that the Recipe realizing it admits only another
 // feature type at t's slot, as r's Admitted says, so the build halts there
-// until the instance takes an attachment of that type of its own.
+// until the instance takes an attachment of that type of its own; a format
+// with an Admitted of its own replaces the attachment instead ([admit]).
 func (c *classifier) refusedAt(t attachTarget, r *AttachRule) {
 	reader := c.out[t.into]
-	if r.Admitted == nil || reader == nil || reader.Row == nil {
+	if c.f.Admitted != nil || r.Admitted == nil || reader == nil || reader.Row == nil {
 		return
 	}
 	feature, only := r.Admitted(reader.Row.Recipe, t.slot)

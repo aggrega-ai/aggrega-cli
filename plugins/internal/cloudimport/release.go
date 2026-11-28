@@ -302,7 +302,7 @@ func (w *aggregateWriter) unplacedComments(cl *Classified) []string {
 		}
 	}
 	for _, at := range w.attachedOn(n.ID) {
-		if len(at.a.Unplaced) > 0 {
+		if len(at.a.Unplaced) > 0 && !cl.replaced(at.a.Slot) {
 			out = append(out, "Properties "+draftyaml.Comment(at.node.ID)+", attached to this instance as "+
 				at.a.Feature+" at the slot "+at.a.Slot+", writes and the draft does not place: "+
 				draftyaml.CommentList(at.a.Unplaced)+".")

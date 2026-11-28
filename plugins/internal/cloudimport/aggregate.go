@@ -520,11 +520,12 @@ type feature struct {
 
 // features returns the attachments the Aggregate declares on cl's instance,
 // as Aggregate states them, in the order the attached nodes are written, each
-// node's in its order.
+// node's in its order, but at a slot [admit] replaces; then each attachment
+// of the type its Recipe admits at a slot [admit] replaces, with no value.
 func (w *aggregateWriter) features(cl *Classified) []feature {
 	var out []feature
 	for _, at := range w.attachedOn(cl.Node.ID) {
-		if at.a.Secret != nil {
+		if at.a.Secret != nil || cl.replaced(at.a.Slot) {
 			continue
 		}
 		var tree []*valueTree
@@ -541,6 +542,9 @@ func (w *aggregateWriter) features(cl *Classified) []feature {
 			tree = plant(tree, []string{attachName}, w.stringText(at.a.Name), "")
 		}
 		out = append(out, feature{slot: at.a.Slot, feature: at.a.Feature, values: tree})
+	}
+	for _, r := range cl.Replaced {
+		out = append(out, feature{slot: r.Slot, feature: r.Feature})
 	}
 	return out
 }

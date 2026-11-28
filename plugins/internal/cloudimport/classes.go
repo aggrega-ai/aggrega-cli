@@ -159,6 +159,21 @@ type Classified struct {
 	// instances taking it, in the order the Aggregate writes those instances;
 	// empty for every other class.
 	Attach []Attachment
+	// Replaced are the credential slots of a mapped node's instance whose
+	// Recipe admits only another feature type than the secret the source
+	// gives there, as the format's Admitted says, each taking an attachment
+	// of the admitted type in its place ([admit]), in the order the slots are
+	// met.
+	Replaced []Replacement
+}
+
+// Replacement is a credential slot of an instance taking an attachment of
+// the one feature type its Recipe admits there, in place of the secret the
+// source gives.
+type Replacement struct {
+	// Slot is the slot, Feature the type it takes, and From the type the
+	// source's secret takes there.
+	Slot, Feature, From string
 }
 
 // Classify gives each node of g one class and one decision, and each resource
@@ -302,7 +317,9 @@ func Classify(in aggrega.ImportInput, f Format, g *Graph) ([]Classified, []aggre
 	undeclared := c.undeclared()
 	c.wire(c.ordered(undeclared))
 	c.draftGroups()
-	return c.result(undeclared)
+	out, diags := c.result(undeclared)
+	admit(in, f, g, out)
+	return out, diags
 }
 
 // classifier is one classification in progress.
@@ -852,7 +869,48 @@ func (c *classifier) drafted(n *Node) *Classified {
 func (c *classifier) draft(grp *draftGroup) {
 	w, notes := c.written(grp)
 	drafted, diags := schemadraft.DraftResource(c.in, c.f.Draft, w)
-	c.adopt(grp, drafted, diags, notes)
+	c.adopt(grp, drafted, append(diags, providersApart(grp.nodes)...), notes)
+}
+
+// providersApart warns provider-configuration-not-carried of each of nodes,
+// drafted as one Component and Recipe, that belongs to another provider than
+// the first, whose provider the Recipe requires: the node is drafted to
+// deploy through that provider.
+func providersApart(nodes []*Node) []aggrega.Diagnostic {
+	first := nodes[0]
+	var out []aggrega.Diagnostic
+	for _, n := range nodes[1:] {
+		if providerText(n.Provider) == providerText(first.Provider) {
+			continue
+		}
+		d := Report(CodeProviderConfigurationNotCarried, fmt.Sprintf("%s and %s are drafted as one Component, whose "+
+			"Recipe requires the provider %s, the one %s belongs to, so %s, which belongs to %s, is drafted to deploy "+
+			"through it: where it deploys through its own, draft it under a Component of its own", first.ID, n.ID,
+			providerText(first.Provider), first.ID, n.ID, providerText(n.Provider)))
+		d.SourceRef = n.Source
+		out = append(out, d)
+	}
+	return out
+}
+
+// providerText names the provider a in a message: its host, namespace and
+// type joined by slashes, then the version it is constrained to; "none" for
+// no provider.
+func providerText(a *schemadraft.ProviderAddress) string {
+	if a == nil {
+		return "none"
+	}
+	var parts []string
+	for _, s := range []string{a.Host, a.Namespace, a.Type} {
+		if s != "" {
+			parts = append(parts, s)
+		}
+	}
+	text := strings.Join(parts, "/")
+	if a.Version != "" {
+		text += " " + a.Version
+	}
+	return text
 }
 
 // writtenProp is one property the nodes of one draft write.

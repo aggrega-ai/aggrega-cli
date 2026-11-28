@@ -7,11 +7,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/alphanumeric"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/draftyaml"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/schemadraft"
+	"github.com/aggrega-ai/aggrega-pdk/go/pkg/aggrega"
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/importer"
 )
 
@@ -112,8 +114,8 @@ func (w *aggregateWriter) noteSecretValue(p *Parameter) {
 
 // mappedSecrets returns the secrets the credential slots of the instance cl
 // take, off the properties the row's Secrets place there, each read as the
-// row's placements are read, each slot once; a slot an attachment fills takes
-// none of them.
+// row's placements are read, each slot once; a slot an attachment fills, or
+// one [admit] replaces, takes none of them.
 func (w *aggregateWriter) mappedSecrets(cl *Classified) []importer.Secret {
 	if cl.Row == nil {
 		return nil
@@ -122,6 +124,9 @@ func (w *aggregateWriter) mappedSecrets(cl *Classified) []importer.Secret {
 	taken := map[string]bool{}
 	for _, at := range w.attachedOn(cl.Node.ID) {
 		taken[at.a.Slot] = true
+	}
+	for _, r := range cl.Replaced {
+		taken[r.Slot] = true
 	}
 	for _, pl := range cl.Row.Secrets {
 		r := w.readOff(cl, pl.From)
@@ -173,15 +178,100 @@ func (w *aggregateWriter) secretOf(path string, source *Node, pl Placement, p Pr
 
 // attachedSecrets returns the secrets the attachments on the instance cl
 // attach in its Release entry: each that is the kit's referenced secret, in
-// the order the attached nodes are classified.
+// the order the attached nodes are classified, but at a slot [admit]
+// replaces.
 func (w *aggregateWriter) attachedSecrets(cl *Classified) []importer.Secret {
 	var out []importer.Secret
 	for _, at := range w.attachedOn(cl.Node.ID) {
-		if at.a.Secret != nil {
+		if at.a.Secret != nil && !cl.replaced(at.a.Slot) {
 			out = append(out, *at.a.Secret)
 		}
 	}
 	return out
+}
+
+// replaced reports whether [admit] replaces the secret cl's instance takes at
+// slot.
+func (cl *Classified) replaced(slot string) bool {
+	return slices.ContainsFunc(cl.Replaced, func(r Replacement) bool { return r.Slot == slot })
+}
+
+// slotSecret is the secret an instance takes at a credential slot: the slot,
+// the feature type the secret takes there, and the attached node it comes
+// from, nil for a value the instance's row places there.
+type slotSecret struct {
+	slot, form string
+	node       *Node
+}
+
+// slotSecrets returns the secret the instance of cl, a node a row maps, takes
+// at each credential slot, as its Release entry and the Aggregate write them:
+// each attachment's on it, in order, then each its row's Secrets place at a
+// slot no attachment fills; each slot once.
+func (w *aggregateWriter) slotSecrets(cl *Classified) []slotSecret {
+	var out []slotSecret
+	seen := map[string]bool{}
+	for _, at := range w.attachedOn(cl.Node.ID) {
+		if !seen[at.a.Slot] {
+			seen[at.a.Slot] = true
+			out = append(out, slotSecret{slot: at.a.Slot, form: at.a.Feature, node: at.node})
+		}
+	}
+	for _, s := range w.mappedSecrets(cl) {
+		if slot := strings.TrimPrefix(s.Path, "features."); !seen[slot] {
+			seen[slot] = true
+			out = append(out, slotSecret{slot: slot, form: s.Form(w.in.Target).Type})
+		}
+	}
+	return out
+}
+
+// admit replaces, on the instance of each node of out a row maps, each
+// secret its Recipe refuses at a credential slot, as the format's Admitted
+// says: the slot takes an attachment of the one type the Recipe admits there,
+// declared in the Aggregate with no value ([aggregateWriter.features]), the
+// source's secret is attached nowhere, and the decisions on the node and on
+// the node attached there, if any, say so. Where the admitted type is one the
+// Release attaches — the kit's referenced secret or the target's secret
+// value — the slot keeps the source's secret, and the decision on the node
+// says the build halts there. Each slot's secret is read as the Release entry
+// reads it, by a writer of its own whose reports are dropped, as the writers
+// of the Aggregate and the Release report them.
+func admit(in aggrega.ImportInput, f Format, g *Graph, out []Classified) {
+	if f.Admitted == nil {
+		return
+	}
+	w := newAggregateWriter(in, f, g, out, true)
+	written := []string{importer.Secret{}.Form(in.Target).Type, importer.Secret{Referenced: true}.Form(in.Target).Type}
+	for _, cl := range w.out {
+		if !mappedByRow(cl) || cl.Key == "" {
+			continue
+		}
+		for _, s := range w.slotSecrets(cl) {
+			feature, only := f.Admitted(cl.Row.Recipe, s.slot)
+			if !only || feature == s.form {
+				continue
+			}
+			admits := fmt.Sprintf("the Recipe %s admits only %s at the slot %s", cl.Row.Recipe, feature, s.slot)
+			if slices.Contains(written, feature) {
+				cl.Decision.Rationale = joinNonEmpty("; ", cl.Decision.Rationale, fmt.Sprintf("%s, where the "+
+					"instance takes %s, so the build halts at that slot: give the instance a %s of its own", admits,
+					s.form, feature))
+				continue
+			}
+			cl.Replaced = append(cl.Replaced, Replacement{Slot: s.slot, Feature: feature, From: s.form})
+			cl.Decision.Rationale = joinNonEmpty("; ", cl.Decision.Rationale, fmt.Sprintf("%s, so the instance "+
+				"takes %s there, declared with no value, in place of the %s the source gives, which the draft "+
+				"does not carry", admits, feature, s.form))
+			if s.node == nil {
+				continue
+			}
+			if from := w.cs.byID[s.node.ID]; from != nil {
+				from.Decision.Rationale = joinNonEmpty("; ", from.Decision.Rationale, fmt.Sprintf("%s, so the "+
+					"instance %s takes %s there in its place", admits, cl.Key, feature))
+			}
+		}
+	}
 }
 
 // firstSecretPart returns the first credential, else the first parameter, c
