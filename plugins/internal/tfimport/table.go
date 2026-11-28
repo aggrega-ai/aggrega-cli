@@ -835,6 +835,11 @@ const attachedFeature = ": a Feature is attached to an instance, so no resource 
 // notImported are the hub's terraform Recipes and FeatureRecipes no row
 // reaches, each with the reason. A Recipe listed here generates no row.
 var notImported = []cloudimport.NotImported{
+	{Recipe: "ai21", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a configuration is an instance of it"},
+	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
 	{Recipe: "audit-logging-azure-api-management", Reason: "a FeatureRecipe, binding core/audit-logging on the " +
 		"API Management gateway's Recipe to a halt: it emits nothing, so no resource of a configuration is an " +
 		"instance of it"},
@@ -852,17 +857,25 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "cloud-vision", Reason: referenceRealization},
 	{Recipe: "cloudwatch", Reason: "a log group is substrate in an import, since the compute Recipes read one by " +
 		"name as an override, awslogs_group, so an instance of it could not be wired to them"},
+	{Recipe: "cohere", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a configuration is an instance of it"},
+	{Recipe: "databricks", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, so no resource of a configuration is an instance of it"},
 	{Recipe: "external-object-store", Reason: "realizes an example Component, and an import maps to no example"},
 	{Recipe: "foundry-agent-service", Reason: referenceRealization},
 	{Recipe: "function-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders, and " +
 		"nothing a configuration writes tells a function from a server, so a service maps to server-cloud-run; " +
 		"the importer's mapping_overrides setting maps one to this Recipe"},
+	{Recipe: "gemini", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "generated-secret", Reason: "a FeatureRecipe, realizing core/generated-secret: it emits nothing, the " +
 		"service owning its credential, so no resource of a configuration is an instance of it"},
 	{Recipe: "google-cloud-observability", Reason: referenceRealization},
 	{Recipe: "google-secret-manager-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a " +
 		"reference to a version of a Google Cloud Secret Manager secret that exists, by its resource name: it " +
 		"emits nothing, so no resource of a configuration is an instance of it"},
+	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a reference to an " +
 		"Azure Key Vault secret that exists, by its resource ID: it emits nothing, so no resource of a " +
 		"configuration is an instance of it"},
@@ -871,8 +884,21 @@ var notImported = []cloudimport.NotImported{
 		"configuration is an instance of it"},
 	{Recipe: "mariadb-rds-module", Reason: "renders the RDS instance of the literal engine mariadb that " +
 		"mariadb-rds renders for the same Component, so such an instance maps to mariadb-rds"},
+	{Recipe: "mistral", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "mysql-rds-module", Reason: "renders the RDS instance of the literal engine mysql that mysql-rds " +
 		"renders for the same Component, so such an instance maps to mysql-rds"},
+	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
+	{Recipe: "openai", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
+	{Recipe: "openai-compatible", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, so no resource of a configuration is an instance of it"},
+	{Recipe: "openai-embedding", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
 	{Recipe: "period-budget-azure-api-management", Reason: "a FeatureRecipe, realizing core/period-budget as a " +
 		"token limit in the API Management API's policy" + attachedFeature},
 	{Recipe: "period-budget-cloudflare-ai-gateway", Reason: "a FeatureRecipe, realizing core/period-budget as a " +
@@ -891,6 +917,8 @@ var notImported = []cloudimport.NotImported{
 		"server's own Recipe configures: it emits nothing, so no resource of a configuration is an instance of it"},
 	{Recipe: "random-password", Reason: "a FeatureRecipe, realizing core/random-password as a password the " +
 		"configuration draws when it is applied" + attachedFeature},
+	{Recipe: "replicate", Reason: "a reference realization: it writes no resource and publishes the service's " +
+		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "retry-policy-azure-api-management", Reason: "a FeatureRecipe, realizing core/retry-policy as a " +
 		"retry in the API Management API's policy" + attachedFeature},
 	{Recipe: "retry-policy-cloudflare-ai-gateway", Reason: "a FeatureRecipe, realizing core/retry-policy as the " +
@@ -900,6 +928,9 @@ var notImported = []cloudimport.NotImported{
 		"one serving core/storage/gcs, so a call of the module maps to gcs; the importer's mapping_overrides " +
 		"setting maps one to this Recipe"},
 	{Recipe: "sagemaker", Reason: referenceRealization},
+	{Recipe: "search", Reason: "a reference realization: it writes no resource and publishes the address " +
+		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
+		"configuration is an instance of it"},
 	{Recipe: "secrets-manager-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a reference " +
 		"to an AWS Secrets Manager secret that exists, by its ARN: it emits nothing, so no resource of a " +
 		"configuration is an instance of it"},
