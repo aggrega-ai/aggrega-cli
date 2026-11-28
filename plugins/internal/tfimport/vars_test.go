@@ -253,35 +253,37 @@ func TestReadParamsVariableFileValueThatIsNoLiteral(t *testing.T) {
 	}
 }
 
+// pastTheBound is what makes a value holding a number past
+// hclconst.MaxNumberExponent not read, as the messages below name it.
+const pastTheBound = "a number whose binary exponent passes 1024 either way"
+
 // notEvaluated is the value-not-carried message naming a value the variable
-// file file gives the variable name that the import does not read: in a
-// .tfvars.json file, which holds no operation, for a number past the bound.
-func notEvaluated(file, name string) string {
+// file file gives the variable name that the import does not read, for the
+// reason why: in a .tfvars.json file, which holds no operation, a number past
+// the bound.
+func notEvaluated(file, name, why string) string {
 	if strings.HasSuffix(file, ".json") {
-		return "the variable file " + file + " gives the variable " + name + " a value holding a number whose " +
-			"binary exponent passes 1024 either way, which the import does not read, so it is not supplied: write " +
-			"each number within that bound"
+		return "the variable file " + file + " gives the variable " + name + " a value holding " + why + ", which " +
+			"the import does not read, so it is not supplied: write each number within that bound"
 	}
-	return "the variable file " + file + " gives the variable " + name + " a value the import does not evaluate " +
-		"ahead of time — an operation, a conditional, a for expression, a splat, an index over a computed value, " +
-		"or a number whose binary exponent passes 1024 either way —, so it is not supplied: write its value as a " +
-		"literal"
+	return "the variable file " + file + " gives the variable " + name + " a value holding " + why + ", which the " +
+		"import does not evaluate ahead of time, so it is not supplied: write its value as a literal"
 }
 
 // notSupplied fails t unless diags are value-not-carried warnings naming, in
-// order, each variable of names the variable file file gives a value the
-// import does not read.
-func notSupplied(t *testing.T, diags []aggrega.Diagnostic, file string, names ...string) {
+// order, each variable of named — its name, then why — the variable file file
+// gives a value the import does not read, for that reason.
+func notSupplied(t *testing.T, diags []aggrega.Diagnostic, file string, named ...[2]string) {
 	t.Helper()
 	want := cloudimport.Report(cloudimport.CodeValueNotCarried, "")
-	if len(diags) != len(names) {
-		t.Fatalf("diagnostics = %+v, want one value-not-carried for each of %q", diags, names)
+	if len(diags) != len(named) {
+		t.Fatalf("diagnostics = %+v, want one value-not-carried for each of %q", diags, named)
 	}
-	for i, name := range names {
+	for i, n := range named {
 		d := diags[i]
 		if d.Code != want.Code || d.Severity != want.Severity || d.SourceRef != file ||
-			d.Message != notEvaluated(file, name) {
-			t.Errorf("diagnostic %d = %+v, want %q", i, d, notEvaluated(file, name))
+			d.Message != notEvaluated(file, n[0], n[1]) {
+			t.Errorf("diagnostic %d = %+v, want %q", i, d, notEvaluated(file, n[0], n[1]))
 		}
 	}
 }
@@ -292,7 +294,7 @@ func notSupplied(t *testing.T, diags []aggrega.Diagnostic, file string, names ..
 // it; neither the host's parser nor the reader writes the digits.
 func TestReadParamsVariableFileNumberPastTheBound(t *testing.T) {
 	vars, diags := paramsOf(t, "varfiles/number")
-	notSupplied(t, diags, "terraform.tfvars", "size")
+	notSupplied(t, diags, "terraform.tfvars", [2]string{"size", pastTheBound})
 	if got := supplied(vars.Params); !reflect.DeepEqual(got, map[string]cloudimport.Value{"size": nil}) {
 		t.Errorf("supplied %#v, want none", got)
 	}
@@ -307,17 +309,39 @@ func TestReadParamsVariableFileNumberPastTheBound(t *testing.T) {
 // or the reader.
 func TestReadParamsVariableFileValuesNotEvaluated(t *testing.T) {
 	vars, diags := paramsOf(t, "varfiles/computed")
-	notSupplied(t, diags, "terraform.tfvars", "big", "converted", "listed", "sum")
+	notSupplied(t, diags, "terraform.tfvars", [2]string{"big", pastTheBound}, [2]string{"converted", "an operation"},
+		[2]string{"listed", pastTheBound}, [2]string{"sum", "an operation"})
 	want := map[string]cloudimport.Value{"converted": nil, "sum": nil, "big": nil, "listed": nil, "fine": lit("2")}
 	if got := supplied(vars.Params); !reflect.DeepEqual(got, want) {
 		t.Errorf(".tfvars: supplied %#v, want %#v", got, want)
 	}
 	vars, diags = paramsOf(t, "varfiles/computedjson")
-	notSupplied(t, diags, "terraform.tfvars.json", "big", "listed")
+	notSupplied(t, diags, "terraform.tfvars.json", [2]string{"big", pastTheBound}, [2]string{"listed", pastTheBound})
 	want = map[string]cloudimport.Value{"big": nil, "listed": nil, "fine": lit("2")}
 	if got := supplied(vars.Params); !reflect.DeepEqual(got, want) {
 		t.Errorf(".tfvars.json: supplied %#v, want %#v", got, want)
 	}
+}
+
+// TestReadParamsVariableFileNamesWhyAValueIsNotRead names, of each value a
+// .tfvars file gives that the import does not evaluate, in the order the
+// host's parser gives the file's values, what makes it so: a conditional, a
+// template directive, a template interpolated in a template and a splat.
+func TestReadParamsVariableFileNamesWhyAValueIsNotRead(t *testing.T) {
+	files := filesOf(
+		"main.tf", "variable \"nested\" {}\nvariable \"directive\" {}\nvariable \"chosen\" {}\n"+
+			"variable \"spread\" {}\n",
+		"terraform.tfvars", "nested    = \"a${\"b\"}\"\ndirective = \"%{for x in [1]}${x}%{endfor}\"\n"+
+			"chosen    = true ? 1 : 2\nspread    = [{ a = 1 }][*].a\n",
+	)
+	cfg, diags := readDir(".", files)
+	if cfg == nil || len(diags) != 0 {
+		t.Fatalf("readDir = %v, %+v", cfg != nil, diags)
+	}
+	_, diags = readParams(cfg, files, hostParse)
+	notSupplied(t, diags, "terraform.tfvars", [2]string{"chosen", "a conditional"},
+		[2]string{"directive", "a template directive"}, [2]string{"nested", "a template interpolated in a template"},
+		[2]string{"spread", "a splat"})
 }
 
 // TestReadParamsDefaultPastTheBudgetKeepsWhatItOwes leaves a literal default

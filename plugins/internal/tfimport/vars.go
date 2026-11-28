@@ -337,7 +337,7 @@ func supply(params []cloudimport.Parameter, strict map[string]bool, f file, pars
 		syntax = "json"
 	}
 	tree, err := parse(syntax, f.Bytes)
-	var unread map[string]bool
+	var unread map[string]string
 	if err == nil {
 		unread, err = unreadValues(f, syntax, tree)
 	}
@@ -358,15 +358,12 @@ func supply(params []cloudimport.Parameter, strict map[string]bool, f file, pars
 		case i < 0:
 			why = "sets the variable " + e.Key + ", which the root module declares no variable of, so it is not read: " +
 				"remove it from the file, or declare the variable"
-		case unread[e.Key] && syntax == "json":
-			why = fmt.Sprintf("gives the variable %s a value holding a number whose binary exponent passes %d either "+
-				"way, which the import does not read, so it is not supplied: write each number within that bound",
-				e.Key, hclconst.MaxNumberExponent)
-		case unread[e.Key]:
-			why = fmt.Sprintf("gives the variable %s a value the import does not evaluate ahead of time — an "+
-				"operation, a conditional, a for expression, a splat, an index over a computed value, or a number "+
-				"whose binary exponent passes %d either way —, so it is not supplied: write its value as a literal",
-				e.Key, hclconst.MaxNumberExponent)
+		case unread[e.Key] != "" && syntax == "json":
+			why = "gives the variable " + e.Key + " a value holding " + unread[e.Key] + ", which the import does " +
+				"not read, so it is not supplied: write each number within that bound"
+		case unread[e.Key] != "":
+			why = "gives the variable " + e.Key + " a value holding " + unread[e.Key] + ", which the import does " +
+				"not evaluate ahead of time, so it is not supplied: write its value as a literal"
 		}
 		if why != "" {
 			d := cloudimport.Report(cloudimport.CodeValueNotCarried, "the variable file "+f.Name+" "+why)
@@ -385,24 +382,27 @@ func supply(params []cloudimport.Parameter, strict map[string]bool, f file, pars
 
 // unreadValues returns the variables the variable file f, of the syntax
 // given and read by the host's parser into tree, gives a value the import
-// does not read, by name, or why Terraform refuses the file. Alike in either
+// does not read, by name, each with what makes it so, or why Terraform refuses
+// the file. Alike in either
 // syntax, a value holding a number whose binary exponent passes
 // [hclconst.MaxNumberExponent], at the top of it or anywhere inside it, is not
 // read, as the draft writes no such number. In a *.tfvars file, read from its
 // own bytes with HCL's parser, a value reading a variable or calling a
 // function, or a block, is refused, as Terraform refuses it, naming the
 // variable and where it is written; any other value [hclconst.Constant] does
-// not hold of — an operation, a conditional, a for expression, a splat, an
-// index over a computed value — is not read, as the import evaluates it no
-// more than the host's parser does, which writes it as its source text; and a
-// value Terraform cannot evaluate with no context is refused. Terraform reads a
-// *.tfvars.json file's values as written, so they are read so.
-func unreadValues(f file, syntax string, tree json.RawMessage) (map[string]bool, error) {
-	unread := map[string]bool{}
+// not hold of — an operation, a conditional, a for expression, a splat, a
+// template directive, a template interpolated in a template, an index over a
+// computed value — is not read, as the import evaluates it no more than the
+// host's parser does, which writes it as its source text; and a value
+// Terraform cannot evaluate with no context is refused. Terraform reads a
+// *.tfvars.json file's values as written, so they are read so. Each value not
+// read is given what makes it so, as [hclconst.Refusal] names it.
+func unreadValues(f file, syntax string, tree json.RawMessage) (map[string]string, error) {
+	unread := map[string]string{}
 	if syntax == "json" {
 		for _, e := range importer.ObjectEntries(tree) {
 			if !jsonNumbersWithinBound(e.Value) {
-				unread[e.Key] = true
+				unread[e.Key] = hclconst.NumberPastTheBound
 			}
 		}
 		return unread, nil
@@ -424,7 +424,7 @@ func unreadValues(f file, syntax string, tree json.RawMessage) (map[string]bool,
 			return nil, fmt.Errorf("the variable %s is given a value that is no literal, reading a variable or "+
 				"calling a function, which a variable file cannot hold: %s", a.Name, native.Range())
 		case !hclconst.Constant(native):
-			unread[a.Name] = true
+			unread[a.Name] = hclconst.Refusal(native)
 			continue
 		}
 		if _, diags := native.Value(nil); diags.HasErrors() {
