@@ -22,13 +22,15 @@ import (
 // The cases are the failure returns ValidateBytes has: a document that will
 // not parse, an empty document, a document that violates its schema, an engine
 // that could not run, a document the schema accepts whose pipeline repeats a
-// step id, a document declaring an API version the compiler no longer reads,
-// and a Plugin declaring a plugin ABI version it no longer speaks. A further
+// step id, an authored entity the schema accepts that writes `$import` as a key
+// of a map whose field does not accept `$import:`, a document declaring an API
+// version the compiler no longer reads, and a Plugin declaring a plugin ABI
+// version it no longer speaks. A further
 // return path added later with no sentinel is caught here only if it is also
 // added to this table, so the table is deliberately exhaustive over the
 // function's returns rather than over interesting inputs.
 //
-// Every return opens with the sentence of the condition it reports. For four
+// Every return opens with the sentence of the condition it reports. For most
 // of them that is ErrEntityEnvelope's; the repeated step id and the two retired
 // versions each report a condition of their own, whose sentence they open with
 // instead, and they match ErrEntityEnvelope all the same.
@@ -96,6 +98,15 @@ spec:
 			doc:                 []byte(duplicateStepRecipe),
 			wantMessageFragment: adviceDistinctStepIDs,
 			wantCondition:       ErrDuplicatePipelineStepID(),
+		},
+		{
+			// The gate's own condition, set explicitly on a document the
+			// schema accepts, so the sentence it opens with is that condition's.
+			name: "import key where nothing imports",
+			kind: KindRecipe,
+			doc: []byte(importKeyDocumentHead(KindRecipe) + "  assertions:\n    $import: Guards#/mappings/Probe\n" +
+				importKeyDocumentTail(KindRecipe)),
+			wantMessageFragment: adviceWriteEntriesInPlace,
 		},
 		{
 			name:                "retired api version",
