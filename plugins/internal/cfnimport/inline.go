@@ -90,8 +90,9 @@ func depend(n *cloudimport.Node, ids []string) {
 
 // mainContainer reads, of the containers the task definition n defines,
 // where it defines several, the main one alone, which the Amazon ECS Recipes
-// run: the one the load balancer of a service running n names, the first such
-// service by ID, else the first essential one, else the first. n keeps its
+// run, as [cloudimport.MainContainer] chooses it: the one the load balancer of
+// a service running n names, the first such service by ID, else the first
+// essential one, else the first. n keeps its
 // body as written, which it is drafted from where no row maps it; where a row
 // maps it, or the service reading it in place of its reference, the decision
 // names the main container, and each other is reported not carried, by its
@@ -101,21 +102,16 @@ func (r *reader) mainContainer(g *cloudimport.Graph, n *cloudimport.Node) {
 	if defs == nil || len(defs.Items) < 2 {
 		return
 	}
-	main := -1
-	if wanted, ok := balancedContainer(g, n.ID); ok {
-		main = slices.IndexFunc(defs.Items, func(c cloudimport.Prop) bool {
-			name, _ := textAt(c.Props, "Name")
-			return name == wanted
-		})
+	wanted, balanced := balancedContainer(g, n.ID)
+	containers := make([]cloudimport.Container, len(defs.Items))
+	for i, c := range defs.Items {
+		name, _ := textAt(c.Props, "Name")
+		essential := propAt(c.Props, []string{"Essential"})
+		lit, isLit := essential.valueOf().(cloudimport.Literal)
+		containers[i] = cloudimport.Container{Balanced: balanced && name == wanted,
+			Essential: isLit && strings.TrimSpace(string(lit.JSON)) == "true"}
 	}
-	if main < 0 {
-		main = slices.IndexFunc(defs.Items, func(c cloudimport.Prop) bool {
-			essential := propAt(c.Props, []string{"Essential"})
-			lit, isLit := essential.valueOf().(cloudimport.Literal)
-			return isLit && strings.TrimSpace(string(lit.JSON)) == "true"
-		})
-	}
-	main = max(main, 0)
+	main := cloudimport.MainContainer(containers)
 	mainName := containerName(defs.Items[main], main)
 	var others []string
 	for i, c := range defs.Items {
@@ -124,10 +120,7 @@ func (r *reader) mainContainer(g *cloudimport.Graph, n *cloudimport.Node) {
 		}
 		name := containerName(c, i)
 		others = append(others, name)
-		d := cloudimport.Report(cloudimport.CodeResourceNotCarried, "the task definition "+n.ID+" defines the "+
-			"container "+name+" beside its main container "+mainName+", and the Amazon ECS Recipes of the catalog "+
-			"run one container, the main one — the one a service's load balancer names, else the first essential "+
-			"one, else the first — so "+name+" is not carried: run it as a component of its own")
+		d := cloudimport.ContainerNotCarried(n.ID, name, mainName)
 		d.SourceRef = n.Source + "/Properties/ContainerDefinitions/" + strconv.Itoa(i)
 		n.ReportsIfMapped = append(n.ReportsIfMapped, d)
 	}
@@ -136,8 +129,7 @@ func (r *reader) mainContainer(g *cloudimport.Graph, n *cloudimport.Node) {
 	}
 	defs = propAt(n.Body, []string{"Properties", "ContainerDefinitions"})
 	defs.Items = []cloudimport.Prop{defs.Items[main]}
-	n.SaysIfMapped = append(n.SaysIfMapped, "its main container is "+mainName+", which the instance runs, and "+
-		andList(others)+" are not carried")
+	n.SaysIfMapped = append(n.SaysIfMapped, cloudimport.MainContainerSays(mainName, others))
 }
 
 // balancedContainer returns the container name the load balancer of the first
