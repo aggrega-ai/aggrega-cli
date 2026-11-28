@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the cloudformation Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "11eed68b8db0782db5ed1386edb8a6083dcbb9e5"
+const TableRevision = "577de4ea97bdb219b8d1e56c294a130b20e91b8b"
 
 // generatedRows are the mapping table's rows read from the hub's cloudformation Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and

@@ -224,6 +224,9 @@ var recipeWhens = map[string][][]cloudimport.Pred{
 // notImported are the hub's cloudformation Recipes and FeatureRecipes no row
 // reaches, each with the reason. A Recipe listed here generates no row.
 var notImported = []cloudimport.NotImported{
+	{Recipe: "a2a-remote", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, with " +
+		"the agent's card location, protocol and credential header, so no resource of a template is an " +
+		"instance of it"},
 	{Recipe: "ai21", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
 		"address, so no resource of a template is an instance of it"},
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -242,6 +245,8 @@ var notImported = []cloudimport.NotImported{
 		"endpoint infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "bedrock-guardrails", Reason: "its provides name two resources, the guardrail and its version, so no " +
 		"one resource stands for the instance, and a template's guardrail and version are drafted from the source"},
+	{Recipe: "bland", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
+		"defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "cloudflare-ai-gateway", Reason: "a reference realization: it writes no resource and publishes the " +
 		"address of a gateway that already exists, composed from infra.account_id, infra.gateway_id and " +
 		"infra.provider_endpoint, so no resource of a template is an instance of it"},
@@ -264,6 +269,8 @@ var notImported = []cloudimport.NotImported{
 		"defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
+	{Recipe: "letta", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
+		"defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "lex", Reason: "its provides name two resources, the bot and its alias, so no one resource stands " +
 		"for the instance, and a template's bot, version and alias are drafted from the source"},
 	{Recipe: "lindy", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, so no " +
@@ -294,6 +301,8 @@ var notImported = []cloudimport.NotImported{
 		"instance of it"},
 	{Recipe: "replicate", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
+	{Recipe: "retell", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
+		"defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "sagemaker", Reason: "a reference realization: it writes no resource and publishes the runtime " +
 		"endpoint infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "search", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -308,6 +317,8 @@ var notImported = []cloudimport.NotImported{
 		"of a template is an instance of it"},
 	{Recipe: "storage-alarm", Reason: "a FeatureRecipe, realizing the example Feature example/storage-alarm: a " +
 		"Feature is attached to an instance, and an import maps to no example"},
+	{Recipe: "vapi", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
+		"defaults to the service's own, so no resource of a template is an instance of it"},
 }
 
 // SlotFeature is the one feature type a Recipe's assertions admit at a
