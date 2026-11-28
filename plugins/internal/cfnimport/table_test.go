@@ -564,9 +564,13 @@ func TestNotImportedNamesEveryEntityNoRowReaches(t *testing.T) {
 		}
 		names = append(names, n.Recipe)
 	}
-	want := []string{"backup-aws-backup", "backup-native", "bedrock", "bedrock-agent", "bedrock-embedding",
-		"bedrock-guardrails", "cloudwatch", "cognito", "db-reader", "generated-secret", "lex", "manual-trigger",
-		"random-password", "sagemaker", "shared-config", "storage-alarm"}
+	want := []string{"a2a-remote", "ai21", "anthropic", "anthropic-agent", "backup-aws-backup", "backup-native",
+		"bedrock", "bedrock-agent", "bedrock-embedding", "bedrock-guardrails", "bland", "cloudflare-ai-gateway",
+		"cloudwatch", "cognito", "cohere", "databricks", "db-reader", "gemini", "gemini-agent", "generated-secret",
+		"gumloop", "huggingface", "letta", "lex", "lindy", "manual-trigger", "mistral", "nvidia-api", "openai",
+		"openai-compatible", "openai-embedding", "parameter-secret", "promptlayer", "public-ingress-ecs",
+		"random-password", "replicate", "retell", "sagemaker", "search", "secrets-manager-secret",
+		"secrets-manager-secret-set", "shared-config", "storage-alarm", "telnyx", "twilio", "vapi", "vonage"}
 	if !slices.Equal(names, want) {
 		t.Errorf("notImported lists %q, want %q", names, want)
 	}
