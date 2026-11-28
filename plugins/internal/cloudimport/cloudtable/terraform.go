@@ -17,6 +17,7 @@ import (
 	"github.com/zclconf/go-cty/cty"
 
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/hclconst"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/terraformcore/tfconfig"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/tfimport"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/tfimport/tfaddr"
@@ -712,12 +713,18 @@ func attributesOf(body *hclsyntax.Body) []*hclsyntax.Attribute {
 	return out
 }
 
-// walkExpr calls visit with e at path and with each value inside it.
+// walkExpr calls visit with e at path and with each value inside it: an
+// object's member at its key, which is read only where [hclconst.Constant]
+// holds of it, a list's item at its index, the argument jsonencode encodes,
+// and the expression parentheses hold.
 func walkExpr(path []string, e hclsyntax.Expression, visit func([]string, hclsyntax.Expression)) {
 	visit(path, e)
 	switch e := e.(type) {
 	case *hclsyntax.ObjectConsExpr:
 		for _, item := range e.Items {
+			if !hclconst.Constant(item.KeyExpr) {
+				continue
+			}
 			key, diags := item.KeyExpr.Value(nil)
 			if diags.HasErrors() || key.Type() != cty.String || key.IsNull() || maskWord.MatchString(key.AsString()) {
 				continue

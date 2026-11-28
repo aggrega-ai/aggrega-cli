@@ -611,3 +611,22 @@ func TestTerraformPlacementReadInPlaceOfAReference(t *testing.T) {
 		t.Errorf("the note does not name the log group alone: %s", n)
 	}
 }
+
+// TestWalkExprReadsAnObjectKeyOnlyWhereItIsConstant walks the members of an
+// object under a key written as a literal and under a key HCL would compute,
+// a template interpolated in a template: the first is visited at its key, and
+// the second is never evaluated, nor its member visited.
+func TestWalkExprReadsAnObjectKeyOnlyWhereItIsConstant(t *testing.T) {
+	expr, diags := hclsyntax.ParseExpression([]byte(`{ zone = "a", ("k${"x"}") = "b" }`), "main.tf",
+		hcl.Pos{Line: 1, Column: 1})
+	if diags.HasErrors() {
+		t.Fatal(diags.Error())
+	}
+	var visited []string
+	walkExpr(nil, expr, func(path []string, _ hclsyntax.Expression) {
+		visited = append(visited, strings.Join(path, "."))
+	})
+	if want := []string{"", "zone"}; !slices.Equal(visited, want) {
+		t.Errorf("walkExpr visits %q, want %q", visited, want)
+	}
+}

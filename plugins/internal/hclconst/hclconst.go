@@ -7,10 +7,14 @@
 // expression, a splat or a step over a computed value can make a number while
 // HCL evaluates it, which HCL then writes with every digit wherever it reads it
 // as text — 1*"1e600000000" is a few bytes of source and hundreds of millions
-// of digits —, so only an expression free of them, holding no number literal
-// past the bound, is evaluated. The package imports only the standard library,
-// HCL's native syntax and cty, so every reader of HCL, a plugin guest among
-// them, decides it in one place.
+// of digits —, and a template interpolated in a template is written anew at
+// every level. So an expression is evaluated only where [Evaluable] holds of
+// it: one free of them all, holding no number literal past the bound
+// ([Constant]), or a plain number literal, negated or not, of any size
+// ([PlainNumber]), which HCL evaluates without writing its digits and whose
+// reader bounds any text it writes of it through [NumberText]. The package
+// imports only the standard library, HCL's native syntax and cty, so every
+// reader of HCL, a plugin guest among them, decides it in one place.
 package hclconst
 
 import (
