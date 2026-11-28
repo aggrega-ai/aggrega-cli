@@ -314,10 +314,13 @@ type builder struct {
 // of it reads that one.
 //
 // Each resource takes the settings of the provider configuration it deploys
-// through that a Recipe takes as infra.overrides keys ([builder.carry]); a
-// provider block's setting no resource takes, each setting of a local
-// module's provider block, and each resource selecting an aliased provider
-// configuration are reported provider-configuration-not-carried.
+// through that a Recipe takes as infra.overrides keys ([builder.carry]),
+// followed through the providers argument of each local module call on the
+// way to the root module ([builder.configurationOf]); a provider block's
+// setting no resource takes, each setting of a local module's provider block,
+// each resource deploying through an aliased provider configuration, and a
+// published module call handing its module an aliased configuration are
+// reported provider-configuration-not-carried.
 //
 // A local module call whose directory lies
 // outside the imported directory, or holds no configuration of dirs, and a
@@ -941,9 +944,10 @@ func (b *builder) read(inst *instance) {
 // the provider argument it writes, <name> or <name>.<alias>, selects it
 // ([providers.address]) by the sources the required_providers of its own
 // module declare, at the version the root module's lock file records, which
-// Terraform installs for every module. A resource selecting an aliased provider
-// configuration is reported provider-configuration-not-carried, once, as
-// [builder.aliasWarning] says.
+// Terraform installs for every module. A resource deploying through an aliased
+// provider configuration ([builder.configurationOf]) — one it selects, or one a
+// module call's providers argument hands its module — is reported
+// provider-configuration-not-carried, once, as [builder.aliasWarning] says.
 func (b *builder) resource(inst *instance, blk block) *cloudimport.Node {
 	typ, name := blk.Labels[0], blk.Labels[1]
 	address := typ + "." + name
@@ -954,6 +958,7 @@ func (b *builder) resource(inst *instance, blk block) *cloudimport.Node {
 		base.ID, base.Existing = inst.s.prefix+address, true
 	}
 	ref := providerRef(blk)
+	var c configuration
 	if !base.Existing {
 		provs := b.provs
 		if inst.up != nil {
@@ -961,6 +966,7 @@ func (b *builder) resource(inst *instance, blk block) *cloudimport.Node {
 		}
 		provider := provs.address(typ, ref)
 		base.Provider = &provider
+		c = b.configurationOf(inst, typ, ref)
 	}
 	r := b.repeatOf(blk, inst.s)
 	b.addresses[base.ID] = nodeAddress{at: inst.addr + address, by: r.by}
@@ -972,38 +978,69 @@ func (b *builder) resource(inst *instance, blk block) *cloudimport.Node {
 		b.report(diags...)
 		n.Body = body
 		if !n.Existing {
-			for _, setting := range b.carry(inst, &n, ref) {
+			for _, setting := range b.carry(&n, c) {
 				covered[setting] = true
 			}
 		}
 		built = true
 		return &n
 	})
-	if _, alias := selected(typ, ref); built && !base.Existing && alias != "" {
-		if d, warns := b.aliasWarning(inst, blk, inst.addr+address, ref, covered); warns {
+	if built && !base.Existing && c.alias != "" {
+		if d, warns := b.aliasWarning(blk, inst.addr+address, c, covered); warns {
 			b.report(d)
 		}
 	}
 	return n
 }
 
+// configurationOf returns the provider configuration a resource of the type
+// typ of inst's configuration, selecting the configuration ref
+// ([providerRef]), deploys through, as Terraform hands configurations down
+// module calls: from inst's module up to the root module, a local module
+// whose provider block configures the provider keeps the configuration, and
+// a call whose providers argument names the configuration its module selects
+// hands it on as the caller's configuration it names. A configuration the
+// argument does not name is handed on under its own name, as a module
+// inherits its caller's configurations.
+func (b *builder) configurationOf(inst *instance, typ, ref string) configuration {
+	var c configuration
+	c.local, c.alias = selected(typ, ref)
+	for at := inst; at.up != nil; at = at.up {
+		if at.m.configures[c.local] {
+			return c
+		}
+		module := c.name()
+		for _, h := range handings(at.at) {
+			if h.module != module {
+				continue
+			}
+			c.local, c.alias, _ = strings.Cut(h.caller, ".")
+			if c.via == "" {
+				c.via = strings.TrimSuffix(at.addr, ".")
+			}
+			break
+		}
+	}
+	c.root = true
+	return c
+}
+
 // aliasWarning returns the provider-configuration-not-carried warning on the
-// resource blk of inst's configuration, of the Terraform address id,
-// selecting the aliased provider configuration ref, covered holding the
+// resource blk, of the Terraform address id, deploying through the aliased
+// provider configuration c ([builder.configurationOf]), covered holding the
 // settings of the root module's provider blocks carried into its instances
-// or that it writes itself ([builder.carry]): false where the root module's
-// provider block of that alias writes settings and every one of them is
-// covered, as the resource then deploys as that configuration has it; else
-// the warning names the settings covered and those that are not.
-func (b *builder) aliasWarning(inst *instance, blk block, id, ref string, covered map[string]bool) (aggrega.Diagnostic,
+// or that it writes itself ([builder.carry]): false where c is a root module
+// configuration whose provider block writes settings and every one of them
+// is covered, as the resource then deploys as that configuration has it;
+// else the warning names the settings covered and those that are not.
+func (b *builder) aliasWarning(blk block, id string, c configuration, covered map[string]bool) (aggrega.Diagnostic,
 	bool) {
-	local, alias := selected(blk.Labels[0], ref)
 	i := -1
-	if inst.up == nil || !inst.m.configures[local] {
-		i = slices.IndexFunc(b.provs.configs, func(c providerConfig) bool { return c.name == local && c.alias == alias })
+	if c.root {
+		i = b.provs.configIndex(c.local, c.alias)
 	}
 	if i < 0 {
-		return aliasNotCarried(blk, id, ref, nil, nil), true
+		return aliasNotCarried(blk, id, c, nil, nil), true
 	}
 	var carried, others []string
 	for _, m := range b.provs.configs[i].settings {
@@ -1016,7 +1053,7 @@ func (b *builder) aliasWarning(inst *instance, blk block, id, ref string, covere
 	if len(carried) > 0 && len(others) == 0 {
 		return aggrega.Diagnostic{}, false
 	}
-	return aliasNotCarried(blk, id, ref, carried, others), true
+	return aliasNotCarried(blk, id, c, carried, others), true
 }
 
 // moduleNode returns the node of the module call blk of inst's
@@ -1024,12 +1061,18 @@ func (b *builder) aliasWarning(inst *instance, blk block, id, ref string, covere
 // as its count or for_each repeats it ([builder.repeated]). The call of an
 // Azure Verified Module ([verifiedModule]) setting enable_telemetry is
 // reported value-not-carried, once, and its body leaves the input out: a
-// Recipe realizing the module keeps its telemetry off.
+// Recipe realizing the module keeps its telemetry off. A call whose providers
+// argument hands its module a configuration other than a default one of the
+// root module ([builder.configurationOf]) is reported
+// provider-configuration-not-carried, once, naming the argument's entries: a
+// Recipe sourcing the module deploys it through the provider's default
+// configuration.
 func (b *builder) moduleNode(inst *instance, blk block, source string) *cloudimport.Node {
 	ref := cloudimport.ModuleRef{Path: source, Version: b.version(inst, blk, source)}
 	addr := tfaddr.Parse(source)
 	base := cloudimport.Node{ID: inst.s.prefix + "module." + blk.Labels[0], Type: addr.Key(),
 		Form: cloudimport.FormModule, Module: &ref, Source: writtenAt(blk)}
+	b.handingsNotCarried(inst, blk)
 	leave := moduleCallArguments
 	if verifiedModule(addr) {
 		leave = append(slices.Clone(moduleCallArguments), telemetryInput)
@@ -1053,27 +1096,56 @@ func (b *builder) moduleNode(inst *instance, blk block, source string) *cloudimp
 	})
 }
 
+// handingsNotCarried reports provider-configuration-not-carried of the
+// providers argument of the module call blk of inst's configuration, whose
+// module is no local one, where an entry hands the module a configuration
+// that, followed to the module configuring it ([builder.configurationOf]), is
+// aliased or configured by a local module, naming every entry as written.
+func (b *builder) handingsNotCarried(inst *instance, blk block) {
+	hs := handings(blk)
+	entries := make([]string, 0, len(hs))
+	aside := false
+	for _, h := range hs {
+		entries = append(entries, h.module+" = "+h.caller)
+		if c := b.configurationOf(inst, "", h.caller); c.alias != "" || !c.root {
+			aside = true
+		}
+	}
+	if !aside {
+		return
+	}
+	b.warn(cloudimport.CodeProviderConfigurationNotCarried, blk.File, fmt.Sprintf("the module call %s at %s hands "+
+		"its module the provider configurations %s through its providers argument, which the draft does not carry, "+
+		"so the Recipe sourcing the module deploys it through the provider's default configuration: a provider's "+
+		"configurations belong where Terraform runs, so configure them in the environment the built configuration "+
+		"is applied from", inst.addr+"module."+blk.Labels[0], writtenAt(blk), andList(entries)))
+}
+
 // telemetrySchema reads the telemetry input of an Azure Verified Module's
 // call.
 var telemetrySchema = &hcl.BodySchema{Attributes: []hcl.AttributeSchema{{Name: telemetryInput}}}
 
-// carry writes into the body of n, a resource of inst's configuration
-// selecting the provider configuration ref ([providerRef]), each setting of
-// that configuration a Recipe takes as an infra.overrides key
-// ([providers.overrides]): at the path the row mapping n places that key from
-// ([builder.rowsOf]), where n writes no value there of its own, as each
-// resource of the provider deploys by its configuration's setting where it
-// writes none. n's
-// AsWritten keeps the body as the source writes it, which a node no row maps
-// is drafted from. A resource of a local module configuring that provider
-// itself takes none, its module's provider block reported as not carried. It
-// returns the settings it covers ([settingKey]): each it writes, and each
-// whose path n writes a value at of its own.
-func (b *builder) carry(inst *instance, n *cloudimport.Node, ref string) []string {
-	overrides := b.provs.overrides(n.Type, ref)
-	if local, _ := selected(n.Type, ref); len(overrides) == 0 || inst.up != nil && inst.m.configures[local] {
+// carry writes into the body of n, a resource deploying through the
+// provider configuration c ([builder.configurationOf]), each setting of that
+// configuration's root module provider block a Recipe takes as an
+// infra.overrides key ([providerConfig.carried]): at the path the row mapping
+// n places that key from ([builder.rowsOf]), where n writes no value there of
+// its own, as each resource of the provider deploys by its configuration's
+// setting where it writes none. n's AsWritten keeps the body as the source
+// writes it, which a node no row maps is drafted from. A resource deploying
+// through a configuration a local module's provider block writes takes none,
+// that block reported as not carried. It returns the settings it covers
+// ([settingKey]): each it writes, and each whose path n writes a value at of
+// its own.
+func (b *builder) carry(n *cloudimport.Node, c configuration) []string {
+	i := -1
+	if c.root {
+		i = b.provs.configIndex(c.local, c.alias)
+	}
+	if i < 0 || len(b.provs.configs[i].carried) == 0 {
 		return nil
 	}
+	overrides := b.provs.configs[i].carried
 	written, placed := n.Body, false
 	var covered []string
 	rows := b.rowsOf(n)

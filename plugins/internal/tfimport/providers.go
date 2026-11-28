@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
@@ -264,19 +265,12 @@ func (p providers) address(resourceType, ref string) schemadraft.ProviderAddress
 	return a
 }
 
-// overrides returns the settings a Recipe takes as infra.overrides keys of
-// the provider configuration a resource of the type resourceType, selecting
-// the configuration ref as [providers.address] reads it, deploys through:
-// the provider block of its local name and alias; none where the root module
-// writes no such block.
-func (p providers) overrides(resourceType, ref string) []override {
-	local, alias := selected(resourceType, ref)
-	for _, c := range p.configs {
-		if c.name == local && c.alias == alias {
-			return c.carried
-		}
-	}
-	return nil
+// configIndex returns the index, among the root module's provider blocks,
+// of the block configuring the local name local under the alias given,
+// empty for its default configuration; -1 where the root module writes no
+// such block.
+func (p providers) configIndex(local, alias string) int {
+	return slices.IndexFunc(p.configs, func(c providerConfig) bool { return c.name == local && c.alias == alias })
 }
 
 // selected returns the local name and the alias of the provider
@@ -301,7 +295,14 @@ func providerRef(blk block) string {
 	if content == nil || content.Attributes["provider"] == nil {
 		return ""
 	}
-	tr, diags := hcl.AbsTraversalForExpr(content.Attributes["provider"].Expr)
+	return configRef(content.Attributes["provider"].Expr)
+}
+
+// configRef returns the provider configuration expr names, <name> or
+// <name>.<alias>, read as a reference in either syntax — in a .tf.json file
+// a string holding it —; empty where it names none Terraform reads.
+func configRef(expr hcl.Expression) string {
+	tr, diags := hcl.AbsTraversalForExpr(expr)
 	if diags.HasErrors() || len(tr) > 2 {
 		return ""
 	}
@@ -315,13 +316,68 @@ func providerRef(blk block) string {
 	return tr.RootName() + "." + alias
 }
 
-// configName names a provider block blk as Terraform addresses its
-// configuration: its name, then a dot and its alias where it writes one.
-func configName(blk block, alias string) string {
-	if alias == "" {
-		return blk.Labels[0]
+// handing is one entry of a module call's providers argument: the module's
+// configuration, <name> or <name>.<alias> as the module selects it, and the
+// caller's configuration the call hands it as.
+type handing struct{ module, caller string }
+
+// handingsSchema reads a module call's providers argument.
+var handingsSchema = &hcl.BodySchema{Attributes: []hcl.AttributeSchema{{Name: "providers"}}}
+
+// handings returns the entries of the providers argument of the module call
+// blk, in the order written, read in either syntax; an entry naming no
+// configuration on either side is left out, as is every entry of an argument
+// that is no map.
+func handings(blk block) []handing {
+	content, _, _ := blk.Body.PartialContent(handingsSchema)
+	if content == nil || content.Attributes["providers"] == nil {
+		return nil
 	}
-	return blk.Labels[0] + "." + alias
+	pairs, diags := hcl.ExprMap(content.Attributes["providers"].Expr)
+	if diags.HasErrors() {
+		return nil
+	}
+	var out []handing
+	for _, pair := range pairs {
+		module, caller := configRef(pair.Key), configRef(pair.Value)
+		if module != "" && caller != "" {
+			out = append(out, handing{module: module, caller: caller})
+		}
+	}
+	return out
+}
+
+// configuration is the provider configuration a resource deploys through,
+// as Terraform hands configurations down the module calls between the
+// resource's module and the root module ([builder.configurationOf]).
+type configuration struct {
+	// local and alias name it — alias empty for a default configuration — in
+	// the module whose provider block configures it: the root module where
+	// root is set, and else the local module on the way that configures the
+	// provider itself.
+	local, alias string
+	root         bool
+	// via is the Terraform address of the nearest module call handing it on
+	// under another name through its providers argument, empty where none
+	// does.
+	via string
+}
+
+// name names c as Terraform addresses it ([configKey]).
+func (c configuration) name() string { return configKey(c.local, c.alias) }
+
+// configName names a provider block blk as Terraform addresses its
+// configuration ([configKey]).
+func configName(blk block, alias string) string { return configKey(blk.Labels[0], alias) }
+
+// configKey names the configuration of the local name name under alias as
+// Terraform addresses it: the name, then a dot and the alias where there is
+// one.
+func configKey(name, alias string) string {
+	if alias == "" {
+		return name
+	}
+	return name + "." + alias
 }
 
 // settingNotCarried warns provider-configuration-not-carried of the setting
@@ -335,22 +391,28 @@ func settingNotCarried(blk block, alias, name string) aggrega.Diagnostic {
 }
 
 // aliasNotCarried warns provider-configuration-not-carried of the resource
-// blk, of the address id, selecting the aliased provider configuration ref:
-// of the settings it writes, the resource's draft carries carried as
-// Terraform applies them to the resource, and not others; with none carried,
-// the warning names no setting.
-func aliasNotCarried(blk block, id, ref string, carried, others []string) aggrega.Diagnostic {
-	message := fmt.Sprintf("the resource %s at %s selects the provider configuration %s, an alias the draft does not "+
-		"carry, so it is drafted to deploy through the provider's default configuration: a provider's "+
-		"configurations belong where Terraform runs, so configure what %s sets in the environment the built "+
-		"configuration is applied from", id, writtenAt(blk), ref, ref)
+// blk, of the address id, deploying through the aliased provider
+// configuration c, which it selects or which a module call hands its module
+// as the configuration it selects: of the settings c writes, the resource's
+// draft carries carried as Terraform applies them to the resource, and not
+// others; with none carried, the warning names no setting.
+func aliasNotCarried(blk block, id string, c configuration, carried, others []string) aggrega.Diagnostic {
+	ref := c.name()
+	selects := "selects the provider configuration " + ref
+	if c.via != "" {
+		selects = "deploys through the provider configuration " + ref + ", which the module call " + c.via +
+			" hands its module through its providers argument"
+	}
+	message := fmt.Sprintf("the resource %s at %s %s, an alias the draft does not carry, so it is drafted to deploy "+
+		"through the provider's default configuration: a provider's configurations belong where Terraform runs, "+
+		"so configure what %s sets in the environment the built configuration is applied from", id, writtenAt(blk),
+		selects, ref)
 	if len(carried) > 0 {
-		message = fmt.Sprintf("the resource %s at %s selects the provider configuration %s, an alias the draft does "+
-			"not carry: of what %s sets, the resource's draft carries %s as Terraform applies it to the "+
-			"resource, and it is drafted to deploy through the provider's default configuration for %s; a "+
-			"provider's configurations belong where Terraform runs, so configure %s in the environment the built "+
-			"configuration is applied from", id, writtenAt(blk), ref, ref, andList(carried), andList(others),
-			andList(others))
+		message = fmt.Sprintf("the resource %s at %s %s, an alias the draft does not carry: of what %s sets, the "+
+			"resource's draft carries %s as Terraform applies it to the resource, and it is drafted to deploy "+
+			"through the provider's default configuration for %s; a provider's configurations belong where "+
+			"Terraform runs, so configure %s in the environment the built configuration is applied from", id,
+			writtenAt(blk), selects, ref, andList(carried), andList(others), andList(others))
 	}
 	d := cloudimport.Report(cloudimport.CodeProviderConfigurationNotCarried, message)
 	d.SourceRef = blk.File

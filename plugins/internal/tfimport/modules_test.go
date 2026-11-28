@@ -436,9 +436,13 @@ func TestFlatteningHoldsTheSharedBounds(t *testing.T) {
 	})
 }
 
+// TestRegistryModuleIsOneNode reads a registry module call as one node of
+// the module form, its body the call's own arguments; its providers argument,
+// handing the module an aliased configuration, is named not carried.
 func TestRegistryModuleIsOneNode(t *testing.T) {
 	g, diags := fixtureGraph(t, "registry", ".")
-	noDiagnostics(t, diags)
+	notCarried(t, diags, []string{"the module call module.db at main.tf:5", "google = google.eu",
+		"providers argument"})
 	source := "registry.terraform.io/GoogleCloudPlatform/sql-db/google//modules/postgresql"
 	want := &cloudimport.Node{
 		ID:     "module.db",
@@ -766,5 +770,67 @@ func TestLocalModuleRepeatedLeavesACallNamedLikeItsInstance(t *testing.T) {
 	want := cloudimport.Ref{Node: "module.q-1-2.aws_sqs_queue.this", Attr: []string{"url"}}
 	if got := propValue(t, topic, "topic"); !reflect.DeepEqual(got, want) {
 		t.Errorf("module.q[1].url reads %#v, want the output of the instance 1 of q, %#v", got, want)
+	}
+}
+
+// TestModuleCallProvidersHandTheMappedConfiguration follows a local module
+// call's providers argument: a resource of the module selecting the default
+// configuration deploys through the configuration the call hands it, takes
+// that configuration's project rather than the root default's, and is named
+// deploying through the alias, whose setting the draft does not carry; a
+// resource of the root module keeps the default configuration's project. The
+// same holds in either syntax, an AWS module's resource handed an alias
+// carrying nothing.
+func TestModuleCallProvidersHandTheMappedConfiguration(t *testing.T) {
+	g, diags := graphOf(t, filesOf(
+		"main.tf", `provider "google" {
+  project = "a"
+}
+
+provider "google" {
+  alias                 = "eu"
+  project               = "b"
+  user_project_override = true
+}
+
+module "app" {
+  source    = "./app"
+  providers = {
+    google = google.eu
+  }
+}
+
+resource "google_cloud_run_v2_service" "root" {
+  name = "root"
+}
+`,
+		"app/main.tf", "resource \"google_cloud_run_v2_service\" \"api\" {\n  name = \"api\"\n}\n",
+	), ".")
+	notCarried(t, diags,
+		[]string{"the resource module.app.google_cloud_run_v2_service.api at app/main.tf:1", "deploys through the " +
+			"provider configuration google.eu, which the module call module.app hands its module",
+			"carries project", "default configuration for user_project_override"},
+		[]string{"provider block google.eu at main.tf:5", "sets user_project_override"})
+	for id, project := range map[string]string{"module.app.google_cloud_run_v2_service.api": "b",
+		"google_cloud_run_v2_service.root": "a"} {
+		if got := overridesOf(t, g, nodeOf(t, g, id), "project_id")["project_id"]; !reflect.DeepEqual(got,
+			cloudimport.Text(project)) {
+			t.Errorf("%s places project_id %#v, want %q", id, got, project)
+		}
+	}
+
+	for _, row := range []struct{ file, root, module string }{
+		{"main.tf", "provider \"aws\" {\n  alias  = \"us_east_1\"\n  region = \"us-east-1\"\n}\n\n" +
+			"module \"cdn\" {\n  source    = \"./cdn\"\n  providers = {\n    aws = aws.us_east_1\n  }\n}\n",
+			"resource \"aws_acm_certificate\" \"cert\" {\n  domain_name = \"example.com\"\n}\n"},
+		{"main.tf.json", `{"provider": {"aws": {"alias": "us_east_1", "region": "us-east-1"}}, "module": {"cdn": ` +
+			`{"source": "./cdn", "providers": {"aws": "aws.us_east_1"}}}}`,
+			"resource \"aws_acm_certificate\" \"cert\" {\n  domain_name = \"example.com\"\n}\n"},
+	} {
+		_, diags := graphOf(t, filesOf(row.file, row.root, "cdn/main.tf", row.module), ".")
+		notCarried(t, diags,
+			[]string{"the resource module.cdn.aws_acm_certificate.cert at cdn/main.tf:1", "provider configuration " +
+				"aws.us_east_1, which the module call module.cdn hands its module", "an alias the draft does not carry"},
+			[]string{"provider block aws.us_east_1 at " + row.file + ":", "sets region"})
 	}
 }
