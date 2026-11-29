@@ -49,19 +49,17 @@ import (
 )
 
 // ErrEntityEnvelope is the sentinel for a document the envelope gate refuses:
-// one failing its kind's envelope schema, one that will not parse or that the
-// engine could not validate, and an authored entity writing `$import` as a key
-// of a `spec` map whose field does not accept `$import:`. errors.Is-recoverable
-// at the pipeline boundary. Every refusal this package's gate makes matches it,
-// including one reported under a condition of its own, such as
-// ErrDuplicatePipelineStepID.
+// one failing its kind's envelope schema, and one that will not parse or that
+// the engine could not validate. errors.Is-recoverable at the pipeline
+// boundary. Every refusal this package's gate makes matches it, including one
+// reported under a condition of its own, such as ErrDuplicatePipelineStepID or
+// ErrImportKeyWhereNothingImports.
 func ErrEntityEnvelope() error { return errEntityEnvelope }
 
 // The sentence states the condition and stops there. The paths raising it
 // differ in what an author can do: a document the schema rejected is corrected
-// against the schema, a `$import` key written where nothing imports is
-// corrected against the field, a document that will not parse is corrected as
-// YAML, and one the engine could not validate may be perfectly well-formed.
+// against the schema, a document that will not parse is corrected as YAML, and
+// one the engine could not validate may be perfectly well-formed.
 // Advice that fits one of them is wrong on another, so each path supplies the
 // advice true of it rather than the sentence carrying any.
 var errEntityEnvelope = aggerrors.Register("entity-envelope-invalid", aggerrors.Meta{
@@ -207,8 +205,10 @@ func compiledValidator(key compiledKey) (jsonvalidator.Validator, error) {
 // those paths sits. Matches ErrEntityEnvelope.
 //
 // Most violations are the document failing its kind's schema, and their
-// findings are the schema engine's. A few rules the gate applies cannot be
-// written in a schema at all — a step id repeated within one pipeline is one —
+// findings are the schema engine's. A few rules the gate applies are not stated
+// by the schema — a step id repeated within one pipeline, which no schema
+// keyword states, and a `$import` key in a map of names, which the schema leaves
+// open so that it refuses no document an earlier release's schema accepts —
 // and a violation of such a rule reports its own registered condition rather
 // than the schema one, because the schema accepts the document and advice to
 // correct it against the schema would send the author to something that
@@ -216,14 +216,6 @@ func compiledValidator(key compiledKey) (jsonvalidator.Validator, error) {
 // caller gating on the gate's one sentinel keeps catching every refusal the
 // gate makes; the condition it names first, and therefore the short code a
 // diagnostic prints, is its own.
-//
-// One rule beyond the schema reports the gate's own condition instead: a
-// `$import` key written as a key of a map whose field does not accept
-// `$import:`. Writing one entry of such a map as `{$import: …}` is the same
-// mistake one level down and the schema refuses it under ErrEntityEnvelope, so
-// both spellings carry one code; the violation names that condition explicitly,
-// and its advice is the rule's own, so it is still told apart from the schema's
-// refusal.
 type Error struct {
 	Kind     Kind
 	Path     string
@@ -247,12 +239,11 @@ type Error struct {
 	// ordering into the rendered message.
 	Positions map[string]aggerrors.SourceLocation
 
-	// condition is the registered condition the findings report when the
-	// document is not refused by its schema, and advice the advice true of it;
-	// both are empty for a schema violation. A rule beyond the schema that
-	// reports the gate's own condition sets ErrEntityEnvelope here explicitly.
-	// They are unexported so that only this package, which applies the rules
-	// behind them, can raise one; a copy of the whole value carries them along.
+	// condition is the registered condition the findings report when it is
+	// not the schema one, and advice the advice true of it; both are empty for
+	// a schema violation. They are unexported so that only this package, which
+	// applies the rules behind them, can raise one; a copy of the whole value
+	// carries them along.
 	condition error
 	advice    string
 }
@@ -416,12 +407,12 @@ func (e *envelopeFailure) Unwrap() []error { return []error{e.cause, ErrEntityEn
 // first, and that error matches ErrEntityEnvelope as well.
 //
 // An authored entity the schema accepts is also refused where it writes
-// `$import` as a key of a map directly under `spec` whose field does not accept
-// `$import:` — `assertions`, `provides` or `locals`, say — since such a map would
-// be read as holding an entry named `$import` rather than as an import. The
-// error is *Error under ErrEntityEnvelope, set explicitly so the refusal is not
-// mistaken for the schema's, with one finding per such field positioned at its
-// `$import` key.
+// `$import` as a key of a map whose field does not accept `$import:` —
+// `assertions`, `provides` or `locals`, say — since such a map would be read as
+// holding an entry named `$import` rather than as an import. A document breaking
+// it returns *Error under ErrImportKeyWhereNothingImports, one finding per such
+// field positioned at its `$import` key, and that error matches
+// ErrEntityEnvelope as well.
 //
 // A document whose anchor is aliased inside its own content is refused as a
 // parse failure, naming that anchor. It describes an infinite tree rather

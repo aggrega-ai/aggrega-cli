@@ -6,12 +6,8 @@ package envelope
 import (
 	"fmt"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
-	"github.com/aggrega-ai/aggrega-cli/internal/documentview"
 	aggerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
-	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	jsonvalidator "github.com/aggrega-ai/aggrega-cli/pkg/validator/jsonschema"
 )
 
@@ -124,31 +120,17 @@ var featureRecipePipelineStepIDsAreUnique = constraint.Check[
 
 // pipelineStepIDObjections presents a Recipe or FeatureRecipe document and
 // invokes the step-id rule declared for its kind, returning what the rule raised;
-// every other kind is not asked and yields nothing.
-//
-// The document is presented from data decoded into its kind's type, exactly as a
-// catalog load decodes it, so the facts the rule reads are produced by the same
-// producers every other reading of that document uses. A document that does not
-// decode is not asked: the gate has already accepted its shape, so what refuses
-// it is whichever reading next decodes it, and this rule adds no refusal of its
-// own in front of that one.
+// every other kind is not asked and yields nothing. The document is presented by
+// presentDocument, and one that does not decode is not asked.
 func pipelineStepIDObjections(kind Kind, path string, data []byte) []constraint.Objection {
+	view, presented := presentDocument(kind, path, data)
+	if !presented {
+		return nil
+	}
 	switch kind {
 	case KindRecipe:
-		var r types.Recipe
-		if err := yaml.Unmarshal(data, &r); err != nil {
-			return nil
-		}
-		// Held as the view the rule declared rather than as the concrete type,
-		// because the entry infers one type from the check and the view together.
-		var view constraint.DocumentView = documentview.NewRecipe(path, &r)
 		return constraint.RunOnDocument(path, view, recipePipelineStepIDsAreUnique)
 	case KindFeatureRecipe:
-		var fr types.FeatureRecipe
-		if err := yaml.Unmarshal(data, &fr); err != nil {
-			return nil
-		}
-		var view constraint.DocumentView = documentview.NewFeatureRecipe(path, &fr)
 		return constraint.RunOnDocument(path, view, featureRecipePipelineStepIDsAreUnique)
 	}
 	return nil

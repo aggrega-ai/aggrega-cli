@@ -52,9 +52,9 @@ func importKeyDocumentTail(kind Kind) string {
 // map an authored entity may write: the maps directly under `spec`, and a
 // Plugin's `runtime.configKV`. Each document carries that one fault and is
 // otherwise accepted by its schema, so the refusal can only be this rule's: it
-// reports the gate's condition, set explicitly so the stage reads as a rule
-// beyond the schema, names the kind and the file, and carries one finding at
-// the `$import` key naming the field.
+// reports the rule's own condition, which matches the gate's as well, names the
+// kind and the file, and carries one finding at the `$import` key naming the
+// field.
 func TestImportKeyWhereNothingImportsIsRefused(t *testing.T) {
 	t.Parallel()
 
@@ -131,9 +131,9 @@ func TestImportKeyWhereNothingImportsNamesEveryField(t *testing.T) {
 
 // TestImportKeyMergedIntoAFieldIsRefused pins that a `$import` key a merge key
 // brings into a field is read as a decode reads it: a field decoded into a plain
-// Go map receives the merged keys, so `$import` reaches it all the same. The
-// anchored map sits below the root of a Recipe's source keys, where a key is the
-// author's own content and is not read.
+// Go map, as a Recipe's outputLabels is, receives the merged keys, so `$import`
+// reaches it all the same. The anchored map sits below the root of a Recipe's
+// source keys, where a key is the author's own content and is not read.
 func TestImportKeyMergedIntoAFieldIsRefused(t *testing.T) {
 	t.Parallel()
 
@@ -257,15 +257,18 @@ func assertImportKeyRefusal(t *testing.T, err error, kind Kind, path string, fie
 	if err == nil {
 		t.Fatal("want a refusal of `$import` written where nothing imports; the document passed")
 	}
+	if !errors.Is(err, ErrImportKeyWhereNothingImports()) {
+		t.Fatalf("want the import-key-where-nothing-imports condition; got %v", err)
+	}
 	if !errors.Is(err, ErrEntityEnvelope()) {
-		t.Fatalf("want the gate's condition; got %v", err)
+		t.Errorf("every refusal of the gate must match ErrEntityEnvelope as well; got %v", err)
 	}
 	var violation *Error
 	if !errors.As(err, &violation) {
 		t.Fatalf("want an envelope violation; got %T: %v", err, err)
 	}
-	if violation.Condition() != ErrEntityEnvelope() {
-		t.Errorf("condition = %v, want ErrEntityEnvelope", violation.Condition())
+	if violation.Condition() != ErrImportKeyWhereNothingImports() {
+		t.Errorf("condition = %v, want ErrImportKeyWhereNothingImports", violation.Condition())
 	}
 	if violation.SchemaRefuses() {
 		t.Errorf("the schema accepts this document, so the refusal must not read as the schema's")
@@ -293,7 +296,10 @@ func assertImportKeyRefusal(t *testing.T, err error, kind Kind, path string, fie
 		}
 	}
 	msg := err.Error()
-	for _, want := range []string{ErrEntityEnvelope().Error(), string(kind), path, adviceWriteEntriesInPlace} {
+	if want := ErrImportKeyWhereNothingImports().Error(); !strings.HasPrefix(msg, want) {
+		t.Errorf("the refusal must open with the condition's registered sentence %q; got %v", want, msg)
+	}
+	for _, want := range []string{string(kind), path, adviceWriteEntriesInPlace} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("the rendered refusal must carry %q; got %v", want, msg)
 		}

@@ -6,161 +6,267 @@ package envelope
 import (
 	"fmt"
 	"slices"
-	"strings"
 
-	"go.yaml.in/yaml/v3"
-
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	aggerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	jsonvalidator "github.com/aggrega-ai/aggrega-cli/pkg/validator/jsonschema"
 )
 
+// ErrImportKeyWhereNothingImports is the sentinel for an authored document that
+// writes `$import` as a key of a map whose field does not accept `$import:`.
+//
+// `$import:` replaces a field's whole content only where the field accepts it: a
+// Recipe's or FeatureRecipe's valuesMapping, workload and each artifacts entry, a
+// Release's parameters, a Component's or Feature's schema, each of its pillars and
+// its sockets' value and infra contracts. The maps an entity writes as names —
+// assertions, provides, locals, output labels, a structured source, attachment
+// slots, an Aggregate's parameters and exported components, a Plugin's runtime
+// configuration — hold their entries as written, so a `$import` key in one of them
+// is read as one more entry under that name: in assertions a rule whose body is
+// the reference text and which therefore never fails, in provides a published key
+// named `$import`. The author asked for the content to come from elsewhere, and
+// nothing would say it did not.
+//
+// It is asked by this package's gate, after the document has passed its kind's
+// schema. The schema admits the key because these maps are open maps of names,
+// and narrowing them would refuse documents the schema of an earlier release
+// accepts, so the rule is applied here instead. The rule is declared as a check
+// for each authored kind that writes such a map, each reading the keys the
+// presented document writes into its maps of names, and the gate presents the
+// document and invokes the one for its kind. The violation is reported as an
+// *Error, one finding per field positioned at its `$import` key, and it matches
+// ErrEntityEnvelope as well as this sentinel, so a caller gating on the gate's one
+// sentinel still catches it.
+//
+// Writing one entry of these maps as `{$import: …}` is a different refusal: the
+// schema refuses it, because an entry's value is text.
+func ErrImportKeyWhereNothingImports() error { return errImportKeyWhereNothingImports }
+
+var errImportKeyWhereNothingImports = aggerrors.Register("import-key-where-nothing-imports", aggerrors.Meta{
+	ShortCode: "E0383",
+	Message:   "a `$import` key is written in a field that does not accept `$import:`; write the field's entries in place",
+	RulePlace: aggerrors.RuleOverAuthoredInput(),
+})
+
 // importKey is the key that, written as the only key of a field's map, asks for
 // the field's whole content to be read from elsewhere.
 const importKey = "$import"
-
-// importFormFields names, for each authored entity kind, the fields directly
-// under `spec` that accept `$import:`: a map written `{$import: <reference>}`
-// there is resolved as the field's whole content rather than read as a map.
-//
-// Each field is resolved by its own reader, which is where the rules over the
-// reference itself live:
-//
-//   - a Recipe's or FeatureRecipe's valuesMapping and workload, by the
-//     content-shape dispatch of types.ValuesMapping and types.WorkloadTemplate,
-//     against a file beside the entity or a MappingLibrary or WorkloadLibrary
-//     entry;
-//   - a Release's parameters, by types.ParametersBlock, against a file beside
-//     the Release;
-//   - a Component's or Feature's schema, by the substitution the catalog applies
-//     as the entity is parsed, against a file beside the entity.
-//
-// Each entry of a Recipe's or FeatureRecipe's artifacts accepts `$import:` too,
-// one level down; the artifacts map itself does not, and its schema already
-// refuses a key spelled `$import`, so it needs no place here.
-//
-// A kind listed with no fields has no field at the spec level that accepts
-// `$import:`. A kind not listed is not an authored entity — a lockfile, a
-// configuration file, a rendered Workload — and the rule does not ask it.
-//
-// This is a deliberate second statement of which fields accept `$import:`: the
-// readers above are the first, and each is written against its own typed shape
-// rather than against a list a gate could read. It is kept beside them because
-// drift fails loudly in the direction that silently loses content: a field a
-// reader learns to import from, and that is not listed here, is refused by this
-// gate the first time a document writes it, naming the field; and
-// TestImportKeyWhereSomethingImportsPasses pins that every field listed here
-// passes the gate.
-var importFormFields = map[Kind][]string{
-	KindComponent:       {"schema"},
-	KindFeature:         {"schema"},
-	KindRecipe:          {"valuesMapping", "workload"},
-	KindFeatureRecipe:   {"valuesMapping", "workload"},
-	KindRelease:         {"parameters"},
-	KindAggregate:       nil,
-	KindManifest:        nil,
-	KindPlugin:          nil,
-	KindSchemaLibrary:   nil,
-	KindMappingLibrary:  nil,
-	KindWorkloadLibrary: nil,
-	KindArtifactLibrary: nil,
-}
-
-// importKeyFixedMaps names, for each authored entity kind, the maps below a
-// `spec` field that the rule reads as well: maps at a fixed path whose keys are
-// handed on as names, so a `$import` key there is read as an entry exactly as it
-// is in a map directly under `spec`. Each path is the keys beneath `spec`, in
-// order. A Plugin's `runtime.configKV` is handed to the plugin as configuration
-// entries.
-var importKeyFixedMaps = map[Kind][][]string{
-	KindPlugin: {{"runtime", "configKV"}},
-}
 
 // adviceWriteEntriesInPlace is the advice for a `$import` key written where
 // nothing imports.
 const adviceWriteEntriesInPlace = "write the field's entries in the document itself, each under its own name; " +
 	"`$import:` replaces a field's whole content only where that field accepts it"
 
-// importKeyWhereNothingImports refuses a document that writes `$import` as a key
-// of a map directly under `spec` whose field does not accept `$import:`, and
-// returns nil for every other document.
+// namedMap is one map of names a presented document writes: the field a finding
+// names, as its path beneath `spec`, and the keys the map writes.
+type namedMap struct {
+	field string
+	keys  []string
+}
+
+// importKeysInNamedMaps is the rule itself: no map of names holds a key spelled
+// `$import`. It raises one objection per map that does, in the order the maps are
+// given, each carrying the field's path beneath `spec` as its one value.
 //
-// Such a map is read as an ordinary map holding an entry named `$import`. In
-// assertions that entry is a rule whose body is the reference text, so it never
-// fails, and every guardrail the author meant to bring in is absent; in provides
-// it is a published key named `$import`, in locals a local of that name. The
-// author asked for the field's content to come from elsewhere, and nothing says
-// it did not. The schema admits the key because these maps are open string maps,
-// and narrowing them would refuse documents the schema of an earlier release
-// accepts, so the refusal is applied here, to a document the schema accepted.
+// It is one function over every authored kind that writes such a map, and the
+// declarations below hand it the maps each was invoked for. The rule does not vary
+// by kind; which maps a kind writes is the document-kind axis the declarations
+// express. Each declaration lists its kind's maps in the order the kind's schema
+// declares the fields, so two runs over one document report the same fields in the
+// same order.
+func importKeysInNamedMaps(s constraint.DocumentSubject, maps []namedMap) []constraint.Objection {
+	var out []constraint.Objection
+	for _, m := range maps {
+		if slices.Contains(m.keys, importKey) {
+			out = append(out, s.RaiseWithAdvice(
+				ErrImportKeyWhereNothingImports(),
+				adviceWriteEntriesInPlace,
+				constraint.Uncaptioned(m.field),
+			))
+		}
+	}
+	return out
+}
+
+// writtenSourceKey presents a structured source's key as a map of names: the key
+// alone where the source writes it, and nothing where it does not.
+func writtenSourceKey(written bool) []string {
+	if written {
+		return []string{importKey}
+	}
+	return nil
+}
+
+// recipeNamedMapsHoldNoImportKey refuses a Recipe writing `$import` in one of its
+// maps of names: its structured source, locals, provides, output labels and
+// assertions.
 //
-// It reports under ErrEntityEnvelope, the gate's own condition, rather than a
-// condition of its own. Writing one entry of these maps as `{$import: …}` is the
-// same mistake one level down, and the schema refuses that spelling under this
-// condition because the entry's value must be a string — so both spellings of
-// the one mistake carry one code. The condition is set on the violation
-// explicitly, which is what tells a surface that the schema accepted the
-// document: the refusal is labelled as a rule beyond the schema, not as the
-// schema's.
+// It is one of several declarations of one rule, and the plurality is forced by
+// the check type rather than chosen: a check reads one presentation, and each
+// authored kind's facts are filed apart. All raise the same condition, so the
+// diagnostic an author reads does not turn on which kind they wrote.
+var recipeNamedMapsHoldNoImportKey = constraint.Check[
+	constraint.DocumentView,
+	constraint.DocumentSubject,
+]{
+	Sentinel: ErrImportKeyWhereNothingImports(),
+	Severity: constraint.SeverityFatal,
+	Run: func(v constraint.DocumentView, s constraint.DocumentSubject) []constraint.Objection {
+		doc := s.SourceFile()
+		_, source := v.RecipeAuthoredSourceField(doc, importKey)
+		return importKeysInNamedMaps(s, []namedMap{
+			{field: "source", keys: writtenSourceKey(source)},
+			{field: "locals", keys: v.RecipeLocalNames(doc)},
+			{field: "provides", keys: v.RecipeProvidesKeys(doc)},
+			{field: "outputLabels", keys: v.RecipeOutputLabelKeys(doc)},
+			{field: "assertions", keys: v.RecipeAssertionNames(doc)},
+		})
+	},
+}
+
+// featureRecipeNamedMapsHoldNoImportKey refuses a FeatureRecipe writing `$import`
+// in one of its maps of names: its structured source, locals, provides and
+// assertions. Why the rule has a declaration per kind is stated on the Recipe's.
+var featureRecipeNamedMapsHoldNoImportKey = constraint.Check[
+	constraint.DocumentView,
+	constraint.DocumentSubject,
+]{
+	Sentinel: ErrImportKeyWhereNothingImports(),
+	Severity: constraint.SeverityFatal,
+	Run: func(v constraint.DocumentView, s constraint.DocumentSubject) []constraint.Objection {
+		doc := s.SourceFile()
+		_, source := v.FeatureRecipeAuthoredSourceField(doc, importKey)
+		return importKeysInNamedMaps(s, []namedMap{
+			{field: "locals", keys: v.FeatureRecipeLocalNames(doc)},
+			{field: "provides", keys: v.FeatureRecipeProvidesKeys(doc)},
+			{field: "source", keys: writtenSourceKey(source)},
+			{field: "assertions", keys: v.FeatureRecipeAssertionNames(doc)},
+		})
+	},
+}
+
+// componentNamedMapsHoldNoImportKey refuses a Component writing `$import` in one
+// of its maps of names: its featuresSchema and assertions. Why the rule has a
+// declaration per kind is stated on the Recipe's.
+var componentNamedMapsHoldNoImportKey = constraint.Check[
+	constraint.DocumentView,
+	constraint.DocumentSubject,
+]{
+	Sentinel: ErrImportKeyWhereNothingImports(),
+	Severity: constraint.SeverityFatal,
+	Run: func(v constraint.DocumentView, s constraint.DocumentSubject) []constraint.Objection {
+		doc := s.SourceFile()
+		return importKeysInNamedMaps(s, []namedMap{
+			{field: "featuresSchema", keys: v.ComponentAttachmentSlotNames(doc)},
+			{field: "assertions", keys: v.ComponentAssertionNames(doc)},
+		})
+	},
+}
+
+// featureNamedMapsHoldNoImportKey refuses a Feature writing `$import` in one of
+// its maps of names: its featuresSchema and assertions. Why the rule has a
+// declaration per kind is stated on the Recipe's.
+var featureNamedMapsHoldNoImportKey = constraint.Check[
+	constraint.DocumentView,
+	constraint.DocumentSubject,
+]{
+	Sentinel: ErrImportKeyWhereNothingImports(),
+	Severity: constraint.SeverityFatal,
+	Run: func(v constraint.DocumentView, s constraint.DocumentSubject) []constraint.Objection {
+		doc := s.SourceFile()
+		return importKeysInNamedMaps(s, []namedMap{
+			{field: "featuresSchema", keys: v.FeatureAttachmentSlotNames(doc)},
+			{field: "assertions", keys: v.FeatureAssertionNames(doc)},
+		})
+	},
+}
+
+// aggregateNamedMapsHoldNoImportKey refuses an Aggregate writing `$import` in one
+// of its maps of names: its parameters and exportedComponents. Why the rule has a
+// declaration per kind is stated on the Recipe's.
+var aggregateNamedMapsHoldNoImportKey = constraint.Check[
+	constraint.DocumentView,
+	constraint.DocumentSubject,
+]{
+	Sentinel: ErrImportKeyWhereNothingImports(),
+	Severity: constraint.SeverityFatal,
+	Run: func(v constraint.DocumentView, s constraint.DocumentSubject) []constraint.Objection {
+		doc := s.SourceFile()
+		return importKeysInNamedMaps(s, []namedMap{
+			{field: "parameters", keys: v.DeclaredParameterKeys(doc)},
+			{field: "exportedComponents", keys: v.AggregateExportedComponentNames(doc)},
+		})
+	},
+}
+
+// pluginNamedMapsHoldNoImportKey refuses a Plugin entity writing `$import` in its
+// runtime.configKV map. Why the rule has a declaration per kind is stated on the
+// Recipe's.
+var pluginNamedMapsHoldNoImportKey = constraint.Check[
+	constraint.DocumentView,
+	constraint.DocumentSubject,
+]{
+	Sentinel: ErrImportKeyWhereNothingImports(),
+	Severity: constraint.SeverityFatal,
+	Run: func(v constraint.DocumentView, s constraint.DocumentSubject) []constraint.Objection {
+		return importKeysInNamedMaps(s, []namedMap{
+			{field: "runtime.configKV", keys: v.PluginRuntimeConfigKeys(s.SourceFile())},
+		})
+	},
+}
+
+// importKeyObjections presents a document and invokes the declaration of the rule
+// for its kind, returning what the rule raised; a kind that writes no map of names
+// is not asked, and neither is a document presentDocument does not present.
+func importKeyObjections(kind Kind, path string, data []byte) []constraint.Objection {
+	view, presented := presentDocument(kind, path, data)
+	if !presented {
+		return nil
+	}
+	switch kind {
+	case KindRecipe:
+		return constraint.RunOnDocument(path, view, recipeNamedMapsHoldNoImportKey)
+	case KindFeatureRecipe:
+		return constraint.RunOnDocument(path, view, featureRecipeNamedMapsHoldNoImportKey)
+	case KindComponent:
+		return constraint.RunOnDocument(path, view, componentNamedMapsHoldNoImportKey)
+	case KindFeature:
+		return constraint.RunOnDocument(path, view, featureNamedMapsHoldNoImportKey)
+	case KindAggregate:
+		return constraint.RunOnDocument(path, view, aggregateNamedMapsHoldNoImportKey)
+	case KindPlugin:
+		return constraint.RunOnDocument(path, view, pluginNamedMapsHoldNoImportKey)
+	}
+	return nil
+}
+
+// importKeyWhereNothingImports refuses a document writing `$import` as a key of a
+// map whose field does not accept `$import:`, and returns nil for every other
+// document.
 //
-// Only the root of each field is read, together with the maps at a fixed path
-// importKeyFixedMaps names. Below that a map is the field's own content — a
-// value, a nested schema, a provider's source keys — and a key there is the
-// author's, just as only a field-root `$import:` replaces content where it is
-// resolved. A map is read as a decode reads it: an alias as the map it names,
-// and a merge key `<<` as the keys of the map or maps it merges, because a field
-// decoded into a plain Go map receives those keys.
-//
-// The findings follow the order the fields are written in, one per field, then
-// one per fixed map in the order importKeyFixedMaps lists them, each positioned
-// at the `$import` key where the document writes it in that map itself.
+// It renders what the rule raised into this package's *Error: one finding per
+// field, positioned at the field's `$import` key where the document writes the key
+// in that map itself, its sentence naming the field. The condition and the advice
+// are read off the objections rather than named here, because the rule is what
+// raised them.
 func importKeyWhereNothingImports(key compiledKey, path string, data []byte) error {
-	accepting, asked := importFormFields[key.kind]
-	if !asked {
-		return nil
-	}
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		// The bytes passed the schema, so they parse; were they not to parse as a
-		// node tree, the typed decode that follows the gate is what refuses them,
-		// and this rule adds no refusal in front of that one.
-		return nil
-	}
-	spec := mappingEntry(documentRoot(&doc), "spec")
-	if spec == nil {
-		return nil
-	}
-	var fields []string
-	for _, entry := range mappingEntries(spec) {
-		name := entry.key
-		if name.Kind != yaml.ScalarNode || slices.Contains(accepting, name.Value) {
-			continue
-		}
-		if mappingEntry(entry.value, importKey) != nil {
-			fields = append(fields, name.Value)
-		}
-	}
-	for _, at := range importKeyFixedMaps[key.kind] {
-		m := spec
-		for _, k := range at {
-			m = mappingEntry(m, k)
-		}
-		if mappingEntry(m, importKey) != nil {
-			fields = append(fields, strings.Join(at, "."))
-		}
-	}
-	if len(fields) == 0 {
+	objections := importKeyObjections(key.kind, path, data)
+	if len(objections) == 0 {
 		return nil
 	}
 
 	e := &Error{
 		Kind:      key.kind,
 		Path:      path,
-		condition: ErrEntityEnvelope(),
-		advice:    adviceWriteEntriesInPlace,
+		condition: objections[0].Sentinel(),
+		advice:    objections[0].Advice(),
 	}
 	locate, _ := fieldLocator(data, path)
-	e.Positions = make(map[string]aggerrors.SourceLocation, len(fields))
-	for _, field := range fields {
+	e.Positions = make(map[string]aggerrors.SourceLocation, len(objections))
+	for _, o := range objections {
+		// The rule supplies the field's path beneath spec as its one value; see
+		// importKeysInNamedMaps.
+		field := o.Detail()[0]
 		at := "spec." + field + "." + importKey
 		if loc, ok := locate(at); ok {
 			e.Positions[at] = loc
@@ -172,91 +278,4 @@ func importKeyWhereNothingImports(key compiledKey, path string, data []byte) err
 		})
 	}
 	return e
-}
-
-// documentRoot returns the node a parsed document's content starts at: the
-// document node's one child, followed through an alias.
-func documentRoot(doc *yaml.Node) *yaml.Node {
-	n := doc
-	if n.Kind == yaml.DocumentNode {
-		if len(n.Content) == 0 {
-			return nil
-		}
-		n = n.Content[0]
-	}
-	return followAlias(n)
-}
-
-// mappingEntry returns the value under key in the mapping n, followed through an
-// alias, or nil where n is not a mapping or carries no such key. The keys are
-// those mappingEntries reads.
-func mappingEntry(n *yaml.Node, key string) *yaml.Node {
-	for _, e := range mappingEntries(n) {
-		if e.key.Kind == yaml.ScalarNode && e.key.Value == key {
-			return followAlias(e.value)
-		}
-	}
-	return nil
-}
-
-// keyValue is one key of a mapping and the value written under it.
-type keyValue struct{ key, value *yaml.Node }
-
-// mappingEntries returns the keys of the mapping n as a decode into a Go map
-// reads them, or nil where n is not a mapping: n followed through an alias, the
-// keys n writes itself in the order written, then the keys of each map a merge
-// key `<<` names, in the order merged, a key already read winning over a later
-// one. A merged map is expanded the same way, and a map merged twice is read
-// once.
-func mappingEntries(n *yaml.Node) []keyValue {
-	var out []keyValue
-	seen := map[string]bool{}
-	visited := map[*yaml.Node]bool{}
-	var read func(m *yaml.Node)
-	read = func(m *yaml.Node) {
-		m = followAlias(m)
-		if m == nil || m.Kind != yaml.MappingNode || visited[m] {
-			return
-		}
-		visited[m] = true
-		var merged []*yaml.Node
-		for i := 0; i+1 < len(m.Content); i += 2 {
-			k, v := m.Content[i], m.Content[i+1]
-			if k.Kind == yaml.ScalarNode && k.ShortTag() == mergeTag {
-				merged = append(merged, v)
-				continue
-			}
-			if k.Kind == yaml.ScalarNode {
-				if seen[k.Value] {
-					continue
-				}
-				seen[k.Value] = true
-			}
-			out = append(out, keyValue{key: k, value: v})
-		}
-		for _, v := range merged {
-			if v = followAlias(v); v != nil && v.Kind == yaml.SequenceNode {
-				for _, item := range v.Content {
-					read(item)
-				}
-				continue
-			}
-			read(v)
-		}
-	}
-	read(n)
-	return out
-}
-
-// mergeTag is the tag a YAML merge key `<<` resolves to.
-const mergeTag = "!!merge"
-
-// followAlias returns the node an alias names, or n itself when it is not an
-// alias. A document whose anchor is aliased inside its own content is refused
-// before any rule runs, so the chain ends.
-func followAlias(n *yaml.Node) *yaml.Node {
-	for n != nil && n.Kind == yaml.AliasNode {
-		n = n.Alias
-	}
-	return n
 }

@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -301,6 +303,40 @@ func TestValidateBrokenEntityHaltsLoudly(t *testing.T) {
 	}
 	if want := envelope.ErrEntityEnvelope().Error(); !strings.Contains(err.Error(), want) {
 		t.Errorf("diagnostic does not carry the envelope condition's registered sentence %q: %v", want, err)
+	}
+}
+
+// TestValidateImportKeyWhereNothingImportsHaltsLoudly drives a Recipe whose
+// assertions map is written as one `$import:` through the single-entity command:
+// the shipped validate fixture with that one change. The map holds no import
+// form, so the document is refused under its own condition, naming the field,
+// rather than read as one assertion named `$import` that never fails.
+func TestValidateImportKeyWhereNothingImportsHaltsLoudly(t *testing.T) {
+	fixture, err := os.ReadFile(validateRecipePath)
+	if err != nil {
+		t.Fatalf("read the validate Recipe fixture: %v", err)
+	}
+	const anchor = "  implements: example/compute/service\n"
+	if strings.Count(string(fixture), anchor) != 1 {
+		t.Fatalf("the validate Recipe fixture no longer writes %q once", anchor)
+	}
+	doc := strings.Replace(string(fixture), anchor,
+		anchor+"  assertions:\n    $import: Guards#/mappings/Probe\n", 1)
+	path := filepath.Join(t.TempDir(), "recipe.yaml")
+	if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
+		t.Fatalf("write the Recipe: %v", err)
+	}
+
+	var buf bytes.Buffer
+	err = dispatchValidate(context.Background(), resolveTempWorkspace(t, tempWorkspaceOptions{}), path, "", []string{validateCatalogDir}, false, &buf)
+	if err == nil {
+		t.Fatalf("a Recipe writing its assertions map as `$import:` was accepted; output:\n%s", buf.String())
+	}
+	if !errors.Is(err, envelope.ErrImportKeyWhereNothingImports()) {
+		t.Fatalf("the refusal does not carry the import-key-where-nothing-imports condition: %v", err)
+	}
+	if !strings.Contains(err.Error(), "spec.assertions does not accept `$import:`") {
+		t.Errorf("the refusal must name the field it refuses: %v", err)
 	}
 }
 

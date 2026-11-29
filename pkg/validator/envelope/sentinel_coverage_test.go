@@ -31,9 +31,10 @@ import (
 // function's returns rather than over interesting inputs.
 //
 // Every return opens with the sentence of the condition it reports. For most
-// of them that is ErrEntityEnvelope's; the repeated step id and the two retired
-// versions each report a condition of their own, whose sentence they open with
-// instead, and they match ErrEntityEnvelope all the same.
+// of them that is ErrEntityEnvelope's; the repeated step id, the `$import` key
+// and the two retired versions each report a condition of their own, whose
+// sentence they open with instead, and they match ErrEntityEnvelope all the
+// same.
 func TestValidateBytes_EveryFailureCarriesTheSentinel(t *testing.T) {
 	t.Parallel()
 
@@ -100,13 +101,12 @@ spec:
 			wantCondition:       ErrDuplicatePipelineStepID(),
 		},
 		{
-			// The gate's own condition, set explicitly on a document the
-			// schema accepts, so the sentence it opens with is that condition's.
 			name: "import key where nothing imports",
 			kind: KindRecipe,
 			doc: []byte(importKeyDocumentHead(KindRecipe) + "  assertions:\n    $import: Guards#/mappings/Probe\n" +
 				importKeyDocumentTail(KindRecipe)),
 			wantMessageFragment: adviceWriteEntriesInPlace,
+			wantCondition:       ErrImportKeyWhereNothingImports(),
 		},
 		{
 			name:                "retired api version",

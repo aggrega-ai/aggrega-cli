@@ -31,7 +31,8 @@ func stageLabelFeatureRecipe(extra string, ids ...string) string {
 // schema is labelled schema, exactly as it always was, and so is one declaring a
 // retired API or plugin ABI version, which the schema refuses too. A document the
 // schema accepts and the gate refuses under a condition of its own — a pipeline
-// repeating a step id — is labelled shape, because a schema label would tell
+// repeating a step id, a `$import` key in a map whose field does not accept
+// `$import:` — is labelled shape, because a schema label would tell
 // the reader the schema refused a document it accepts. Each row carries one
 // fault, and the row's condition is asserted by its identity and its short code
 // as well as by the label, so a row cannot pass by reaching the other path.
@@ -51,6 +52,15 @@ func TestEnvelopeRefusalStageLabel(t *testing.T) {
 			wantLabel: "shape: ",
 			condition: envelope.ErrDuplicatePipelineStepID(),
 			shortCode: "E0370",
+		},
+		{
+			name: "a `$import` key in a map that does not accept it is labelled shape",
+			doc: "apiVersion: aggrega.ai/v1beta1\nkind: FeatureRecipe\nmetadata:\n  name: retry-policy\n  version: 1.0.0\n" +
+				"spec:\n  capability: helm\n  implements: core/retry-policy:1.0.0\n" +
+				"  injectMapping: |\n    env: {}\n  assertions:\n    $import: Guards#/mappings/Probe\n",
+			wantLabel: "shape: ",
+			condition: envelope.ErrImportKeyWhereNothingImports(),
+			shortCode: "E0383",
 		},
 		{
 			name: "a retired api version keeps the schema label under its own condition",
