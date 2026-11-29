@@ -48,7 +48,13 @@
 // Beside the rows it writes the image rows of the container products: each
 // Recipe whose locals name a literal image default maps the image's
 // repository, as the Compose image table reads one, to the Recipe and its
-// Component, with the infra key the Recipe reads the image's tag from. For a
+// Component, with the infra key the Recipe reads the whole image from, on the
+// host whose body it renders: the Recipe of a row of the table, of a server
+// or a worker of the product's own type, rendering an ArtifactLibrary entry
+// the product renders, whose row maps a resource running the image before the
+// image row refines it. Several products naming one repository on one host
+// are refused, naming them, unless the hand table chooses one of them there,
+// or none. For a
 // format that asks for them it writes, too, the one feature type each Recipe's
 // assertions admit at a credential slot, where they admit one, whether or not
 // the Recipe gives a row, and how each Recipe names the resource that is its
@@ -205,7 +211,7 @@ func run(f format, hub, out, revision string, report bool) error {
 	if err != nil {
 		return err
 	}
-	images, err := generateImagesFromHub(hub, f)
+	images, err := generateImagesFromHub(hub, f, rows, f.table())
 	if err != nil {
 		return err
 	}

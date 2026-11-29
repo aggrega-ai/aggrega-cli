@@ -236,7 +236,8 @@ func TestCloudFormationReadsOverrideAliases(t *testing.T) {
 // of the service, and none where it publishes none. server-ecs and
 // worker-ecs, which render one fragment, are told apart by the Whens the
 // importer's table writes for them, and the container product, which names
-// its default image, maps that image to itself.
+// its default image and renders the fragment server-ecs renders, maps that
+// image to itself on server-ecs.
 func TestCloudFormationResolvesImportedFragments(t *testing.T) {
 	t.Parallel()
 	rows, _ := cfnRowsOrFail(t)
@@ -266,12 +267,12 @@ func TestCloudFormationResolvesImportedFragments(t *testing.T) {
 	equal(t, "the product's key", product.Key, "AWS::ECS::Service")
 	equal(t, "the product's When", product.When, []cloudimport.Pred(nil))
 	equal(t, "the product's Component", product.Component, "core/devtool/acme-board")
-	images, err := generateImagesFromHub(cfnMiniatureHub, cfnFormatOrFail(t))
+	images, err := generateImagesFromHub(cfnMiniatureHub, cfnFormatOrFail(t), rows, cloudimport.Table{})
 	if err != nil {
 		t.Fatalf("generate the image rows: %v", err)
 	}
 	equal(t, "the image rows", images, []cloudimport.ImageRow{{Repository: "ghcr.io/acme/board",
-		Component: "core/devtool/acme-board", Recipe: "acme-board-ecs", ImageKey: "image"}})
+		Component: "core/devtool/acme-board", Recipe: "acme-board-ecs", ImageKey: "image", Host: "server-ecs"}})
 
 	f := cfnFormatOrFail(t)
 	f.whens = nil

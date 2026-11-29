@@ -354,7 +354,7 @@ func TestTerraformLibraryBackedRow(t *testing.T) {
 			t.Errorf("the note does not say %q: %s", want, n)
 		}
 	}
-	images, err := generateImagesFromHub(tfMiniatureHub, tfFormatOrFail(t))
+	images, err := generateImagesFromHub(tfMiniatureHub, tfFormatOrFail(t), rows, cloudimport.Table{})
 	if err != nil {
 		t.Fatal(err)
 	}

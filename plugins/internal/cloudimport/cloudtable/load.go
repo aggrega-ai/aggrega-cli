@@ -31,6 +31,10 @@ var (
 	artifactLibraryDir = filepath.Join("aggrega-catalog", "artifactlibrary")
 )
 
+// artifactsFragment is the fragment prefix of a reference to an ArtifactLibrary
+// entry.
+const artifactsFragment = "/artifacts/"
+
 // recipeDir and featureRecipeDir are where a hub checkout keeps the Recipes and
 // the FeatureRecipes of a capability.
 func recipeDir(capability string) string {
@@ -282,6 +286,9 @@ func (h *hubCatalog) read(r types.Recipe) (recipeSource, error) {
 			bundle, err := libraryimport.Artifact(a.Import, h.libs.Artifacts)
 			if err != nil {
 				return refuse(a.Import, err)
+			}
+			if library, entry, ok := libraryimport.SplitRef(a.Import, artifactsFragment); ok {
+				out.bodies = append(out.bodies, library+"#"+artifactsFragment+entry)
 			}
 			for _, name := range bundle.Files.Keys() {
 				body, _ := bundle.Files.Get(name)

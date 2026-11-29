@@ -98,6 +98,9 @@ func render(rows []cloudimport.Row, images []cloudimport.ImageRow, revision stri
 		if r.ImageKey != "" {
 			fmt.Fprintf(&b, ", ImageKey: %q", r.ImageKey)
 		}
+		if r.Host != "" {
+			fmt.Fprintf(&b, ", Host: %q", r.Host)
+		}
 		b.WriteString("},\n")
 	}
 	b.WriteString("}\n")

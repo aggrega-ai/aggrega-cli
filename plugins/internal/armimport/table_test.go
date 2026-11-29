@@ -74,6 +74,37 @@ func TestArmContainerAppIngressChoosesItsComponent(t *testing.T) {
 	}
 }
 
+// TestArmContainerAppsOfOneProductImageMapToTheProductOfTheirHost maps two
+// container apps running one repository, which a server product names on
+// server-container-apps and a worker product on worker-container-apps: the
+// app taking ingress maps to the server product, the other to the worker
+// product.
+func TestArmContainerAppsOfOneProductImageMapToTheProductOfTheirHost(t *testing.T) {
+	const appType = "Microsoft.App/containerApps"
+	table := Table()
+	table.Images = []cloudimport.ImageRow{
+		{Repository: "langgenius/dify-api", Component: "core/ai-agent/dify", Recipe: "dify-container-apps",
+			ImageKey: "image", Host: "server-container-apps"},
+		{Repository: "langgenius/dify-api", Component: "core/ai-agent/dify-worker",
+			Recipe: "dify-worker-container-apps", ImageKey: "image", Host: "worker-container-apps"},
+	}
+	const template = `"template": {"containers": [{"name": "app", "image": "langgenius/dify-api:1.4.0"}]}`
+	server := &cloudimport.Node{ID: "web", Type: appType, Form: cloudimport.FormRaw, Body: []cloudimport.Prop{
+		prop(`{"configuration": {"ingress": {"targetPort": 5001}}, `+template+`}`, "properties")}}
+	worker := &cloudimport.Node{ID: "worker", Type: appType, Form: cloudimport.FormRaw,
+		Body: []cloudimport.Prop{prop(`{`+template+`}`, "properties")}}
+	for _, c := range []struct {
+		n      *cloudimport.Node
+		recipe string
+	}{{server, "dify-container-apps"}, {worker, "dify-worker-container-apps"}} {
+		row, _, ok := table.Resolve(c.n, &cloudimport.Graph{Nodes: []*cloudimport.Node{c.n}})
+		if !ok || row.Recipe != c.recipe {
+			t.Errorf("the container app %s resolves to %s by %s (%v), want the Recipe %s", c.n.ID, row.Component,
+				row.Recipe, ok, c.recipe)
+		}
+	}
+}
+
 // TestArmSiteKindChoosesItsComponent maps an App Service site whose kind
 // names a function app to the function Component, and a site of any other
 // kind to the server Component, but a Logic Apps Standard site, whose kind

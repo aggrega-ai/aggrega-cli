@@ -308,6 +308,57 @@ Resources:
 		"api: cloudformation/server-ecs")
 }
 
+// TestEcsServicesOfOneProductImageMapToTheProductOfTheirHost maps two Amazon
+// ECS services whose main containers run one repository, which a server
+// product names on server-ecs and a worker product on worker-ecs: the service
+// mapping to server-ecs maps to the server product, the one mapping to
+// worker-ecs to the worker product.
+func TestEcsServicesOfOneProductImageMapToTheProductOfTheirHost(t *testing.T) {
+	t.Parallel()
+	f := Format
+	f.Table = Table()
+	f.Table.Images = []cloudimport.ImageRow{
+		{Repository: "ghcr.io/acme/board", Component: "core/devtool/acme-board-worker",
+			Recipe: "acme-board-worker-ecs", ImageKey: "image", Host: "worker-ecs"},
+		{Repository: "ghcr.io/acme/board", Component: "core/devtool/acme-board", Recipe: "acme-board-ecs",
+			ImageKey: "image", Host: "server-ecs"},
+	}
+	view := goldenView(t)
+	for name, typ := range map[string]string{"core/devtool/acme-board": "server",
+		"core/devtool/acme-board-worker": "worker"} {
+		view.Components = append(view.Components, aggrega.CatalogComponent{Name: name, Version: "1.0.0",
+			Labels: map[string]string{"component.aggrega.ai/category": "compute", "component.aggrega.ai/type": typ,
+				"component.aggrega.ai/upstream-licensing": "not-applicable"}})
+	}
+	slices.SortFunc(view.Components, func(a, b aggrega.CatalogComponent) int { return strings.Compare(a.Name, b.Name) })
+	out := cloudimport.Import(aggrega.ImportInput{Format: formatName, Target: target, Catalog: view,
+		Sources: []aggrega.ImportSource{src("template.yaml", []byte(`AWSTemplateFormatVersion: "2010-09-09"
+Resources:
+  Board:
+    Type: AWS::ECS::Service
+    Properties:
+      TaskDefinition: !Ref BoardTask
+  BoardTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ContainerDefinitions: [{Name: board, Image: "ghcr.io/acme/board:2.4.0", PortMappings: [{ContainerPort: 3000}]}]
+  Jobs:
+    Type: AWS::ECS::Service
+    Properties:
+      TaskDefinition: !Ref JobsTask
+  JobsTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ContainerDefinitions: [{Name: jobs, Image: "ghcr.io/acme/board:2.4.0"}]
+`))}}, f, parse)
+	holds(t, "the decision on Board", mappedTo(t, out, "Board", "core/devtool/acme-board").Rationale,
+		"realized on cloudformation by the Recipe acme-board-ecs")
+	holds(t, "the decision on Jobs", mappedTo(t, out, "Jobs", "core/devtool/acme-board-worker").Rationale,
+		"realized on cloudformation by the Recipe acme-board-worker-ecs")
+	holds(t, "the Manifest", fileText(t, out, "manifest.yaml"), "board: cloudformation/acme-board-ecs",
+		"jobs: cloudformation/acme-board-worker-ecs")
+}
+
 // TestZipPackagedSamFunctionLeavesTheImageToTheOperator maps a SAM function
 // whose code is a .zip package to the function, its decision saying the
 // Recipe runs a container image built from its CodeUri, infra.image left in

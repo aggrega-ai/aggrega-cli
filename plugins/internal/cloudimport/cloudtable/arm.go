@@ -34,6 +34,10 @@ type recipeSource struct {
 	provides      []entry
 	valuesMapping string
 	fragments     []fragment
+	// bodies are the ArtifactLibrary entries its artifacts import, each named
+	// <Library>#/artifacts/<Entry> with no version, in the order written: the
+	// bodies it renders.
+	bodies []string
 	// module holds the files of the local directory a Recipe writes its
 	// source as the path of, each named by its path within that directory
 	// with slashes, in lexical order; none for a Recipe sourcing no local

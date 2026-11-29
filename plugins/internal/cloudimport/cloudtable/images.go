@@ -5,6 +5,7 @@ package main
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strings"
 
@@ -79,33 +80,83 @@ func readsInfraKey(text, key string) bool {
 	return found
 }
 
-// imageConflict is two or more Recipes naming one image repository.
+// imageConflict is two or more Recipes naming one image repository on one
+// host, or one of them on none.
 type imageConflict struct {
 	repositories []string
 	recipes      [][]string
 }
 
-// Error names each repository with the Recipes naming it, and what to do.
+// Error names each repository with the Recipes naming it and their hosts, and
+// what to do.
 func (c *imageConflict) Error() string {
 	var lines []string
 	for i, repository := range c.repositories {
 		lines = append(lines, "the image repository "+repository+" is named by the Recipes "+
 			strings.Join(c.recipes[i], " and "))
 	}
-	return strings.Join(lines, "; ") + "; an image maps to one container product's Recipe, and the hub's text does " +
-		"not say which, so no table is written: name a repository in one of them alone"
+	return strings.Join(lines, "; ") + "; an image maps, on the host whose row maps a resource running it, to one " +
+		"container product's Recipe, and the hub's text does not say which, so no table is written: choose one of " +
+		"them, or none, for the repository on that host in the importer's table.go (its ImageChoices), or name the " +
+		"repository in one of them alone"
+}
+
+// add records the rows of one repository that conflict.
+func (c *imageConflict) add(capability string, rows []cloudimport.ImageRow) {
+	var recipes []string
+	for _, r := range rows {
+		recipes = append(recipes, capability+"/"+r.Recipe+" implementing "+r.Component+" on "+hostText(r.Host))
+	}
+	c.repositories = append(c.repositories, rows[0].Repository)
+	c.recipes = append(c.recipes, recipes)
+}
+
+// hostText names the host an image row names, or says it refines the row of
+// any host.
+func hostText(host string) string {
+	if host == "" {
+		return "any host"
+	}
+	return host
+}
+
+// rendered is what a product's host is told by: the bodies a Recipe renders
+// and the type label of the Component it implements.
+type rendered struct {
+	typ    string
+	bodies []string
+}
+
+// productImage is a product Recipe's image row, with what tells its host.
+type productImage struct {
+	row      cloudimport.ImageRow
+	identity string
+	rendered
 }
 
 // generateImages generates the image rows of h's capability: one for each
 // Recipe, read at the version a reference naming it without one resolves to,
-// whose locals name a literal default image, ordered by repository. A Recipe
-// implementing a Component the hub holds no version of is refused, and so are
-// two Recipes naming one repository.
-func generateImages(h *hubCatalog) ([]cloudimport.ImageRow, error) {
+// whose locals name a literal default image, naming as its host the Recipe of
+// rows, the table's generated rows, or of the hand rows of hand that renders
+// a body the product renders — an ArtifactLibrary entry both import, at any
+// version — and implements a Component whose type label is the product's
+// Component's, a product's own Recipe excepted; no host where none does. A
+// product two such Recipes would host is refused, naming them. The
+// rows are ordered by repository, host and Recipe, and hand's image choices
+// are applied to them in order: of the rows of a choice's repository and
+// host, the one of the Recipe chosen is kept and every other is not written,
+// or none is where it chooses none; a choice matching no row, choosing a
+// Recipe none of them names, or choosing the one Recipe naming it there, is
+// refused. A Recipe implementing a Component the hub holds no version of is
+// refused, and so are two Recipes naming one repository on one host, or one
+// of them on no host, which refines the row of any host.
+func generateImages(h *hubCatalog, rows []cloudimport.Row, hand cloudimport.Table) ([]cloudimport.ImageRow, error) {
 	var (
-		rows    []cloudimport.ImageRow
-		missing missingComponent
+		products []productImage
+		missing  missingComponent
 	)
+	renders := map[string]rendered{}
+	isProduct := map[string]bool{}
 	for _, name := range h.recipeNames() {
 		r, ok := h.recipe(name)
 		if !ok {
@@ -115,50 +166,135 @@ func generateImages(h *hubCatalog) ([]cloudimport.ImageRow, error) {
 		if err != nil {
 			return nil, err
 		}
+		renders[name] = rendered{typ: h.labels[src.component][cloudimport.TypeLabel], bodies: src.bodies}
 		row, ok := imageRowOf(src)
 		if !ok {
 			continue
 		}
+		identity := h.capability + "/" + name + ":" + r.Metadata.Version
 		if _, ok := h.labels[row.Component]; !ok {
-			missing.recipes = append(missing.recipes, h.capability+"/"+name+":"+r.Metadata.Version)
+			missing.recipes = append(missing.recipes, identity)
 			missing.components = append(missing.components, row.Component)
 			continue
 		}
-		rows = append(rows, row)
+		isProduct[name] = true
+		products = append(products, productImage{row: row, identity: identity, rendered: renders[name]})
 	}
 	if len(missing.recipes) > 0 {
 		return nil, &missing
 	}
-	slices.SortFunc(rows, func(a, b cloudimport.ImageRow) int {
-		return cmp.Or(cmp.Compare(a.Repository, b.Repository), cmp.Compare(a.Recipe, b.Recipe))
+	named := map[string]bool{}
+	for _, r := range slices.Concat(rows, hand.Hand) {
+		if _, held := renders[r.Recipe]; held && !isProduct[r.Recipe] {
+			named[r.Recipe] = true
+		}
+	}
+	hosts := slices.Sorted(maps.Keys(named))
+	var (
+		images  []cloudimport.ImageRow
+		refused refusedRecipes
+	)
+	for _, p := range products {
+		var on, shared []string
+		for _, host := range hosts {
+			hr := renders[host]
+			if p.typ == "" || hr.typ != p.typ {
+				continue
+			}
+			if i := slices.IndexFunc(p.bodies, func(b string) bool { return slices.Contains(hr.bodies, b) }); i >= 0 {
+				on = append(on, host)
+				if !slices.Contains(shared, p.bodies[i]) {
+					shared = append(shared, p.bodies[i])
+				}
+			}
+		}
+		if len(on) > 1 {
+			refused.lines = append(refused.lines, "the Recipe "+p.identity+" renders what the hosts "+
+				strings.Join(on, " and ")+" of its type, "+p.typ+", render ("+strings.Join(shared, ", ")+"), so "+
+				"the host whose row its image refines is not known: list each of them but one in notImported in the "+
+				"importer's table.go")
+			continue
+		}
+		row := p.row
+		if len(on) == 1 {
+			row.Host = on[0]
+		}
+		images = append(images, row)
+	}
+	if len(refused.lines) > 0 {
+		return nil, &refused
+	}
+	slices.SortFunc(images, func(a, b cloudimport.ImageRow) int {
+		return cmp.Or(cmp.Compare(a.Repository, b.Repository), cmp.Compare(a.Host, b.Host),
+			cmp.Compare(a.Recipe, b.Recipe))
 	})
+	for _, c := range hand.ImageChoices {
+		var there []string
+		for _, r := range images {
+			if r.Repository == c.Repository && r.Host == c.Host {
+				there = append(there, r.Recipe)
+			}
+		}
+		chosen, where := "no Recipe", "the image repository "+c.Repository+" on "+hostText(c.Host)
+		if c.Recipe != "" {
+			chosen = "the Recipe " + c.Recipe
+		}
+		switch {
+		case len(there) == 0:
+			refused.lines = append(refused.lines, "the importer's table.go chooses "+chosen+" for "+where+", which "+
+				"no product Recipe names there: remove the choice")
+		case c.Recipe != "" && !slices.Contains(there, c.Recipe):
+			refused.lines = append(refused.lines, "the importer's table.go chooses "+chosen+" for "+where+", which "+
+				"is not one of the Recipes naming it there, "+strings.Join(there, " and ")+": choose one of them, or none")
+		case c.Recipe != "" && len(there) == 1:
+			refused.lines = append(refused.lines, "the importer's table.go chooses "+chosen+" for "+where+", which "+
+				"no other Recipe names there: remove the choice")
+		default:
+			images = slices.DeleteFunc(images, func(r cloudimport.ImageRow) bool {
+				return r.Repository == c.Repository && r.Host == c.Host && r.Recipe != c.Recipe
+			})
+		}
+	}
+	if len(refused.lines) > 0 {
+		return nil, &refused
+	}
 	var conflict imageConflict
-	for i := 0; i < len(rows); {
+	for i := 0; i < len(images); {
 		j := i + 1
-		for j < len(rows) && rows[j].Repository == rows[i].Repository {
+		for j < len(images) && images[j].Repository == images[i].Repository {
 			j++
 		}
-		if j-i > 1 {
-			var recipes []string
-			for _, r := range rows[i:j] {
-				recipes = append(recipes, h.capability+"/"+r.Recipe+" implementing "+r.Component)
+		// The rows are ordered by host, so a row of no host comes first.
+		if group := images[i:j]; group[0].Host == "" && len(group) > 1 {
+			conflict.add(h.capability, group)
+		} else {
+			for k := 0; k < len(group); {
+				l := k + 1
+				for l < len(group) && group[l].Host == group[k].Host {
+					l++
+				}
+				if l-k > 1 {
+					conflict.add(h.capability, group[k:l])
+				}
+				k = l
 			}
-			conflict.repositories = append(conflict.repositories, rows[i].Repository)
-			conflict.recipes = append(conflict.recipes, recipes)
 		}
 		i = j
 	}
 	if len(conflict.repositories) > 0 {
 		return nil, &conflict
 	}
-	return rows, nil
+	return images, nil
 }
 
-// generateImagesFromHub generates f's image rows from the checkout at hub.
-func generateImagesFromHub(hub string, f format) ([]cloudimport.ImageRow, error) {
+// generateImagesFromHub generates f's image rows from the checkout at hub, its
+// hosts read from rows, the table's generated rows, and from hand, the
+// importer's hand table, whose image choices are applied.
+func generateImagesFromHub(hub string, f format, rows []cloudimport.Row,
+	hand cloudimport.Table) ([]cloudimport.ImageRow, error) {
 	h, err := loadHub(hub, f.capability)
 	if err != nil {
 		return nil, err
 	}
-	return generateImages(h)
+	return generateImages(h, rows, hand)
 }

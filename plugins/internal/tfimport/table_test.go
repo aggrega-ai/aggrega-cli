@@ -367,6 +367,52 @@ resource "aws_ecs_service" "jobs" {
 	}
 }
 
+// TestEcsServicesOfOneProductImageMapToTheProductOfTheirHost reads two Amazon
+// ECS services running one task definition whose image names a repository
+// that a server product names on server-ecs, a worker product on worker-ecs
+// and another server product on server-cloud-run: the service registering its
+// tasks with a load balancer maps to the product on server-ecs, the other to
+// the product on worker-ecs, and neither to the product on Cloud Run.
+func TestEcsServicesOfOneProductImageMapToTheProductOfTheirHost(t *testing.T) {
+	g := related(t, filesOf("main.tf", `resource "aws_ecs_task_definition" "app" {
+  family                = "app"
+  container_definitions = jsonencode([{ name = "app", image = "langgenius/dify-api:1.4.0" }])
+}
+
+resource "aws_ecs_service" "web" {
+  name            = "web"
+  task_definition = aws_ecs_task_definition.app.arn
+
+  load_balancer {
+    target_group_arn = "arn:aws:elasticloadbalancing:eu-west-1:111122223333:targetgroup/web/1"
+    container_name   = "app"
+    container_port   = 5001
+  }
+}
+
+resource "aws_ecs_service" "jobs" {
+  name            = "jobs"
+  task_definition = aws_ecs_task_definition.app.arn
+}
+`))
+	table := Table()
+	table.Images = []cloudimport.ImageRow{
+		{Repository: "langgenius/dify-api", Component: "core/ai-agent/dify", Recipe: "dify-cloud-run",
+			ImageKey: "image", Host: "server-cloud-run"},
+		{Repository: "langgenius/dify-api", Component: "core/ai-agent/dify", Recipe: "dify-ecs", ImageKey: "image",
+			Host: "server-ecs"},
+		{Repository: "langgenius/dify-api", Component: "core/ai-agent/dify-worker", Recipe: "dify-worker-ecs",
+			ImageKey: "image", Host: "worker-ecs"},
+	}
+	for id, want := range map[string]string{"aws_ecs_service.web": "dify-ecs", "aws_ecs_service.jobs": "dify-worker-ecs"} {
+		n := nodeOf(t, g, id)
+		row, _, ok := table.Resolve(n, &cloudimport.Graph{Nodes: []*cloudimport.Node{n}})
+		if !ok || row.Recipe != want {
+			t.Errorf("%s resolves to %s by %s (%v), want the Recipe %s", id, row.Component, row.Recipe, ok, want)
+		}
+	}
+}
+
 // TestContainerAppIngressDecides reads two container apps: the one taking
 // ingress is a server, placing its main container's image and its ingress's
 // target port, and the other a worker.

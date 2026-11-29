@@ -267,14 +267,29 @@ type NotImported struct {
 }
 
 // ImageRow maps a compute node whose main container runs an image of
-// Repository to the container product Component and Recipe whose literal
-// default image names that repository.
+// Repository, and whose row names Host as its Recipe, any Recipe where Host is
+// empty, to the container product Component and Recipe whose literal default
+// image names that repository.
 type ImageRow struct {
 	Repository, Component, Recipe string
 	// ImageKey is the infra key under which a Release writes the whole image
 	// the Recipe runs, its repository and its tag together, in place of the
 	// default; empty where the Recipe reads no such key.
 	ImageKey string
+	// Host is the Recipe of the server or worker of the product's own type
+	// whose body the product's Recipe renders: the generic host whose row a
+	// node running an image of Repository is mapped by before the image row
+	// refines it. Empty where no such host is known, and then the image row
+	// refines the row of any Recipe.
+	Host string
+}
+
+// ImageChoice is the hand table's choice among the product Recipes whose
+// image rows name one repository on one host: of the image rows of
+// Repository whose Host is Host, empty included, the one of Recipe is kept and
+// every other is not written, or none is where Recipe is empty.
+type ImageChoice struct {
+	Repository, Host, Recipe string
 }
 
 // Table is a format's mapping table.
@@ -288,6 +303,10 @@ type Table struct {
 	NotImported []NotImported
 	// Images are the container product rows.
 	Images []ImageRow
+	// ImageChoices are the hand table's choices for the repositories several
+	// product Recipes name on one host, which the generated image rows are
+	// read with.
+	ImageChoices []ImageChoice
 }
 
 // Contradiction is a field a hand row sets over a different value of the

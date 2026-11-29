@@ -167,7 +167,7 @@ func checkTableIsWhatTheHubGenerates(t *testing.T, f format) {
 	if err != nil {
 		t.Fatalf("generate the %s table from %s: %v\n%s", f.capability, hub(t), err, strings.Join(notes, "\n"))
 	}
-	images, err := generateImagesFromHub(hub(t), f)
+	images, err := generateImagesFromHub(hub(t), f, rows, f.table())
 	if err != nil {
 		t.Fatalf("generate the %s image rows from %s: %v", f.capability, hub(t), err)
 	}

@@ -184,6 +184,43 @@ func TestImageRowMapsAComputeNodeToItsProduct(t *testing.T) {
 	}
 }
 
+// TestImageRowRefinesTheRowOfItsHost resolves a server node whose image names
+// a repository two image rows name, each on its own host, and requires the
+// one whose host is the Recipe of the row mapping the node to refine it,
+// whichever order the table holds them in; an image row of another host alone
+// keeps the row, and one of no host refines it.
+func TestImageRowRefinesTheRowOfItsHost(t *testing.T) {
+	row := *postgresRow()
+	row.Key = toyServer
+	row.Traits = map[string]string{"component.aggrega.ai/type": "server"}
+	row.Infra = []Placement{{From: []string{"image"}, Key: "image"}}
+	n := toyServerNode("app")
+	n.Body = append(n.Body, Prop{Name: "image", Value: text("ghcr.io/acme/board:1.2.0")})
+	onHost := ImageRow{Repository: "ghcr.io/acme/board", Component: "core/devtool/acme-board",
+		Recipe: "acme-board-on-host", Host: row.Recipe}
+	elsewhere := ImageRow{Repository: "ghcr.io/acme/board", Component: "core/devtool/acme-board-worker",
+		Recipe: "acme-board-elsewhere", Host: "worker-elsewhere"}
+	hostless := onHost
+	hostless.Recipe, hostless.Host = "acme-board-hostless", ""
+	for _, c := range []struct {
+		case_  string
+		images []ImageRow
+		recipe string
+	}{
+		{"its host first", []ImageRow{onHost, elsewhere}, onHost.Recipe},
+		{"its host last", []ImageRow{elsewhere, onHost}, onHost.Recipe},
+		{"another host alone", []ImageRow{elsewhere}, row.Recipe},
+		{"no host", []ImageRow{hostless}, hostless.Recipe},
+	} {
+		table := Table{Generated: []Row{row}, Images: c.images}
+		got, _, ok := table.Resolve(n, nil)
+		if !ok || got.Recipe != c.recipe {
+			t.Errorf("%s: the node resolves to %s by %s (%v), want the Recipe %s", c.case_, got.Component, got.Recipe,
+				ok, c.recipe)
+		}
+	}
+}
+
 // readInGraph is a server whose body holds the properties of the toy thing
 // part in place of its reference to it, the thing reading the server's
 // network, and the node of type typ standing for the server where it is not
