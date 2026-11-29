@@ -112,8 +112,8 @@ func TestAnImageThatIsNotLiteralGivesNoImageRow(t *testing.T) {
 
 // TestTwoProductsClaimingOneRepositoryAreRefused adds a Recipe naming, with
 // another tag, the repository another names, neither rendering a body a host
-// renders, and requires a refusal naming the repository and both Recipes,
-// with no rows.
+// renders, and requires a refusal naming the repository and both Recipes, each
+// on any host, with no rows.
 func TestTwoProductsClaimingOneRepositoryAreRefused(t *testing.T) {
 	t.Parallel()
 	root := hubWith(t, map[string]string{"aggrega-catalog/recipe/arm/rival/1.0.0/recipe.yaml": productRecipe("rival",
@@ -126,7 +126,9 @@ func TestTwoProductsClaimingOneRepositoryAreRefused(t *testing.T) {
 	if !errors.As(err, &conflict) || images != nil {
 		t.Fatalf("two products of one repository generated %v, %v; want a refusal", images, err)
 	}
-	for _, want := range []string{"ghcr.io/acme/product", "acme-product", "rival"} {
+	for _, want := range []string{"ghcr.io/acme/product",
+		"arm/acme-product implementing core/compute/acme-app on any host",
+		"arm/rival implementing core/compute/acme-app on any host"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the refusal does not name %q: %v", want, err)
 		}
@@ -213,12 +215,20 @@ func TestOneRepositoryOnTwoHostsGivesARowOnEach(t *testing.T) {
 		t.Fatalf("with no row of worker-ecs, the worker product generated %v, %v; want it hostless, refused "+
 			"beside acme-board-ecs", images, err)
 	}
+	for _, want := range []string{"the image repository ghcr.io/acme/board is named by the Recipes",
+		"cloudformation/acme-board-worker-ecs implementing core/devtool/acme-board-worker on any host",
+		"cloudformation/acme-board-ecs implementing core/devtool/acme-board on server-ecs"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal does not say %q: %v", want, err)
+		}
+	}
 }
 
 // TestAProductWhoseBodyTwoHostsOfItsTypeRenderIsRefused gives the table a row
 // of a second server rendering the service body server-ecs renders, and
 // requires the product rendering it to be refused, naming the product, the
-// body and both hosts, with no rows.
+// body and both hosts, and what listing a host in notImported costs, with no
+// rows.
 func TestAProductWhoseBodyTwoHostsOfItsTypeRenderIsRefused(t *testing.T) {
 	t.Parallel()
 	spot := "apiVersion: aggrega.ai/v1beta1\nkind: Recipe\nmetadata:\n  name: server-ecs-spot\n  version: 1.0.0\n" +
@@ -234,7 +244,7 @@ func TestAProductWhoseBodyTwoHostsOfItsTypeRenderIsRefused(t *testing.T) {
 		t.Fatalf("a product whose body two servers render generated %v, %v; want a refusal", images, err)
 	}
 	for _, want := range []string{"cloudformation/acme-board-ecs", "EcsFargateFragment#/artifacts/Service",
-		"server-ecs and server-ecs-spot"} {
+		"server-ecs and server-ecs-spot", "drops every row of those hosts from the table"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the refusal does not name %q: %v", want, err)
 		}
@@ -247,7 +257,10 @@ func TestAProductWhoseBodyTwoHostsOfItsTypeRenderIsRefused(t *testing.T) {
 // naming the repository, the host and both Recipes, but not acme-board-ecs,
 // alone on server-ecs; then the hand table's choice of one of them on that
 // host, or of none, to write that one row, or none, there; and a choice no
-// conflict needs to be refused, naming what it chooses.
+// conflict needs to be refused, saying why: one matching no row, one choosing
+// a Recipe the rows there do not name, one choosing the one Recipe there, and
+// one choosing none for a row that conflicts with no other, which would drop
+// acme-board-ecs's mapping.
 func TestProductsNamingOneRepositoryOnOneHostAreRefusedUntilTheHandTableChooses(t *testing.T) {
 	t.Parallel()
 	root := cfnHubWithProducts(t, map[string]string{
@@ -297,11 +310,18 @@ func TestProductsNamingOneRepositoryOnOneHostAreRefusedUntilTheHandTableChooses(
 		names  []string
 	}{
 		{"a host no product names it on", cloudimport.ImageChoice{Repository: "ghcr.io/acme/board",
-			Host: "task-ecs"}, []string{"ghcr.io/acme/board", "task-ecs"}},
+			Host: "task-ecs"}, []string{"chooses no Recipe for the image repository ghcr.io/acme/board on task-ecs, " +
+			"which no product Recipe names there"}},
 		{"a Recipe not naming it there", cloudimport.ImageChoice{Repository: "ghcr.io/acme/board",
-			Host: "worker-ecs", Recipe: "acme-board-ecs"}, []string{"acme-board-ecs", "worker-ecs"}},
+			Host: "worker-ecs", Recipe: "acme-board-ecs"}, []string{"chooses the Recipe acme-board-ecs for the image " +
+			"repository ghcr.io/acme/board on worker-ecs, which is not one of the Recipes naming it there, " +
+			"acme-board-worker-ecs"}},
 		{"a Recipe naming it there alone", cloudimport.ImageChoice{Repository: "ghcr.io/acme/board",
-			Host: "server-ecs", Recipe: "acme-board-ecs"}, []string{"acme-board-ecs", "server-ecs"}},
+			Host: "server-ecs", Recipe: "acme-board-ecs"}, []string{"chooses the Recipe acme-board-ecs for the image " +
+			"repository ghcr.io/acme/board on server-ecs, which no other Recipe names there"}},
+		{"none for a row conflicting with no other", cloudimport.ImageChoice{Repository: "ghcr.io/acme/board",
+			Host: "server-ecs"}, []string{"chooses no Recipe for the image repository ghcr.io/acme/board on " +
+			"server-ecs, whose one Recipe there, acme-board-ecs, conflicts with no other"}},
 	} {
 		images, err := generateWith(worker, c.choice)
 		var refused *refusedRecipes
@@ -322,7 +342,8 @@ func TestProductsNamingOneRepositoryOnOneHostAreRefusedUntilTheHandTableChooses(
 // acme-board-ecs names on server-ecs, and requires a refusal naming both,
 // since an image row of no host refines the row of any host; the hand table's
 // choice of none for the repository with no host writes acme-board-ecs's row
-// alone.
+// alone, and its choice of none on server-ecs, whose row conflicts with the
+// hostless one, writes the hostless row alone.
 func TestAHostlessProductAndAHostedOneOfOneRepositoryAreRefused(t *testing.T) {
 	t.Parallel()
 	root := cfnHubWithProducts(t, map[string]string{"acme-board-own": cfnProduct("acme-board-own",
@@ -346,6 +367,13 @@ func TestAHostlessProductAndAHostedOneOfOneRepositoryAreRefused(t *testing.T) {
 	}
 	equal(t, "the image rows", images, []cloudimport.ImageRow{
 		boardRow("core/devtool/acme-board", "acme-board-ecs", "server-ecs")})
+	images, err = generateImagesFromHub(root, cfnFormatOrFail(t), rows, cloudimport.Table{
+		ImageChoices: []cloudimport.ImageChoice{{Repository: "ghcr.io/acme/board", Host: "server-ecs"}}})
+	if err != nil {
+		t.Fatalf("with none chosen on server-ecs, generate the image rows: %v", err)
+	}
+	equal(t, "the image rows with none chosen on server-ecs", images, []cloudimport.ImageRow{{
+		Repository: "ghcr.io/acme/board", Component: "core/devtool/acme-board", Recipe: "acme-board-own"}})
 }
 
 // TestAProductImplementingAnAbsentComponentIsRefused requires an image row's

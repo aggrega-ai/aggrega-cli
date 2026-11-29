@@ -285,9 +285,10 @@ type ImageRow struct {
 }
 
 // ImageChoice is the hand table's choice among the product Recipes whose
-// image rows name one repository on one host: of the image rows of
-// Repository whose Host is Host, empty included, the one of Recipe is kept and
-// every other is not written, or none is where Recipe is empty.
+// image rows name one repository on one host, which may be the empty host of
+// the rows naming none: of the image rows of Repository whose Host is Host,
+// the one of Recipe is kept and every other is not written, or none is where
+// Recipe is empty.
 type ImageChoice struct {
 	Repository, Host, Recipe string
 }

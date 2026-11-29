@@ -78,6 +78,10 @@ func TestArmContainerAppIngressChoosesItsComponent(t *testing.T) {
 // container apps running one repository, which a server product names on
 // server-container-apps and a worker product on worker-container-apps: the
 // app taking ingress maps to the server product, the other to the worker
+// product. The arm generator writes no such hosted row today, since the arm
+// container app Recipes source a module and import no ArtifactLibrary body,
+// so the hosted rows hold the shared core's refinement in the arm table's
+// rows; the hostless row the generator does write maps both apps to its
 // product.
 func TestArmContainerAppsOfOneProductImageMapToTheProductOfTheirHost(t *testing.T) {
 	const appType = "Microsoft.App/containerApps"
@@ -101,6 +105,15 @@ func TestArmContainerAppsOfOneProductImageMapToTheProductOfTheirHost(t *testing.
 		if !ok || row.Recipe != c.recipe {
 			t.Errorf("the container app %s resolves to %s by %s (%v), want the Recipe %s", c.n.ID, row.Component,
 				row.Recipe, ok, c.recipe)
+		}
+	}
+	table.Images = []cloudimport.ImageRow{{Repository: "langgenius/dify-api", Component: "core/ai-agent/dify",
+		Recipe: "dify-container-apps", ImageKey: "image"}}
+	for _, n := range []*cloudimport.Node{server, worker} {
+		row, _, ok := table.Resolve(n, &cloudimport.Graph{Nodes: []*cloudimport.Node{n}})
+		if !ok || row.Recipe != "dify-container-apps" {
+			t.Errorf("with a hostless image row, the container app %s resolves to %s by %s (%v), want the Recipe "+
+				"dify-container-apps", n.ID, row.Component, row.Recipe, ok)
 		}
 	}
 }

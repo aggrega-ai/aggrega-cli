@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/gotmpl"
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/imageref"
 )
@@ -134,22 +135,27 @@ type productImage struct {
 	rendered
 }
 
-// generateImages generates the image rows of h's capability: one for each
-// Recipe, read at the version a reference naming it without one resolves to,
-// whose locals name a literal default image, naming as its host the Recipe of
-// rows, the table's generated rows, or of the hand rows of hand that renders
-// a body the product renders — an ArtifactLibrary entry both import, at any
-// version — and implements a Component whose type label is the product's
-// Component's, a product's own Recipe excepted; no host where none does. A
-// product two such Recipes would host is refused, naming them. The
-// rows are ordered by repository, host and Recipe, and hand's image choices
-// are applied to them in order: of the rows of a choice's repository and
-// host, the one of the Recipe chosen is kept and every other is not written,
-// or none is where it chooses none; a choice matching no row, choosing a
-// Recipe none of them names, or choosing the one Recipe naming it there, is
-// refused. A Recipe implementing a Component the hub holds no version of is
-// refused, and so are two Recipes naming one repository on one host, or one
-// of them on no host, which refines the row of any host.
+// generateImages generates the image rows of h's capability, ordered by
+// repository, host and Recipe. A product is a Recipe, read at the version a
+// reference naming it without one resolves to, whose locals name a literal
+// default image ([imageRowOf]), and each gives one row. A product
+// implementing a Component the hub holds no version of is refused.
+//
+// A row's host is the Recipe of rows, the table's generated rows, or of the
+// hand rows of hand, a product's own excepted, that renders a body the
+// product renders — an ArtifactLibrary entry both import, at any version —
+// and implements a Component whose type label is the product's Component's.
+// A row names no host where no such Recipe is found, and a product two such
+// Recipes would host is refused, naming them.
+//
+// hand's image choices are applied to the rows in order: of the rows of a
+// choice's repository and host, the one of the Recipe chosen is kept and
+// every other is not written, or none is where it chooses none. A choice is
+// refused where it matches no row, chooses a Recipe the rows there do not
+// name, chooses the one Recipe there, or chooses none for a row conflicting
+// with no other, which would drop that product's mapping. Two rows left
+// naming one repository on one host, or one of them on no host, which
+// refines the row of any host, are refused.
 func generateImages(h *hubCatalog, rows []cloudimport.Row, hand cloudimport.Table) ([]cloudimport.ImageRow, error) {
 	var (
 		products []productImage
@@ -166,7 +172,7 @@ func generateImages(h *hubCatalog, rows []cloudimport.Row, hand cloudimport.Tabl
 		if err != nil {
 			return nil, err
 		}
-		renders[name] = rendered{typ: h.labels[src.component][cloudimport.TypeLabel], bodies: src.bodies}
+		renders[name] = rendered{typ: h.labels[src.component][types.ComponentTypeLabel], bodies: src.bodies}
 		row, ok := imageRowOf(src)
 		if !ok {
 			continue
@@ -211,8 +217,9 @@ func generateImages(h *hubCatalog, rows []cloudimport.Row, hand cloudimport.Tabl
 		if len(on) > 1 {
 			refused.lines = append(refused.lines, "the Recipe "+p.identity+" renders what the hosts "+
 				strings.Join(on, " and ")+" of its type, "+p.typ+", render ("+strings.Join(shared, ", ")+"), so "+
-				"the host whose row its image refines is not known: list each of them but one in notImported in the "+
-				"importer's table.go")
+				"the host whose row its image refines is not known: tell those hosts' bodies apart, or list each "+
+				"of them but one in notImported in the importer's table.go, which drops every row of those hosts "+
+				"from the table, not this product's image row alone")
 			continue
 		}
 		row := p.row
@@ -249,6 +256,10 @@ func generateImages(h *hubCatalog, rows []cloudimport.Row, hand cloudimport.Tabl
 		case c.Recipe != "" && len(there) == 1:
 			refused.lines = append(refused.lines, "the importer's table.go chooses "+chosen+" for "+where+", which "+
 				"no other Recipe names there: remove the choice")
+		case c.Recipe == "" && !conflicting(images, c.Repository, c.Host):
+			refused.lines = append(refused.lines, "the importer's table.go chooses "+chosen+" for "+where+", whose "+
+				"one Recipe there, "+there[0]+", conflicts with no other: remove the choice, which would drop that "+
+				"product's image row")
 		default:
 			images = slices.DeleteFunc(images, func(r cloudimport.ImageRow) bool {
 				return r.Repository == c.Repository && r.Host == c.Host && r.Recipe != c.Recipe
@@ -285,6 +296,23 @@ func generateImages(h *hubCatalog, rows []cloudimport.Row, hand cloudimport.Tabl
 		return nil, &conflict
 	}
 	return images, nil
+}
+
+// conflicting reports whether the rows of images naming repository on host
+// conflict with another row: there are two of them, or a row of repository
+// is on no host where host is one, or on a host where host is none.
+func conflicting(images []cloudimport.ImageRow, repository, host string) bool {
+	n := 0
+	for _, r := range images {
+		switch {
+		case r.Repository != repository:
+		case r.Host == host:
+			n++
+		case r.Host == "" || host == "":
+			return true
+		}
+	}
+	return n > 1
 }
 
 // generateImagesFromHub generates f's image rows from the checkout at hub, its

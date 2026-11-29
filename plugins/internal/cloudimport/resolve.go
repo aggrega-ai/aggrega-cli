@@ -77,8 +77,11 @@ func (t Table) Resolve(n *Node, g *Graph) (Row, []Row, bool) {
 // under.
 const imagePlaced = "image"
 
-// TypeLabel is the label naming a Component's type.
-const TypeLabel = "component.aggrega.ai/type"
+// typeLabel is the label naming a Component's type. It is a copy of
+// types.ComponentTypeLabel, kept here so the importer guests built on this
+// package do not link pkg/types and what it imports for one constant;
+// TestTheTypeLabelIsTheCatalogsOwn holds the two equal.
+const typeLabel = "component.aggrega.ai/type"
 
 // productTypes are the types of the rows a container product's row replaces:
 // a long-running container, a server or a worker, which is what a container
@@ -98,7 +101,7 @@ var productTypes = []string{"server", "worker"}
 // or worker (productTypes), r places no image, or n's image cannot be read
 // so.
 func (t Table) product(r Row, n *Node, read reader) Row {
-	if len(t.Images) == 0 || !slices.Contains(productTypes, r.Traits[TypeLabel]) {
+	if len(t.Images) == 0 || !slices.Contains(productTypes, r.Traits[typeLabel]) {
 		return r
 	}
 	at := slices.IndexFunc(r.Infra, func(p Placement) bool { return p.Key == imagePlaced })

@@ -9,7 +9,19 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
+
+// TestTheTypeLabelIsTheCatalogsOwn requires the type label the core reads a
+// row's type at to be the catalog's own, types.ComponentTypeLabel, of which it
+// holds a copy so the importer guests do not link pkg/types.
+func TestTheTypeLabelIsTheCatalogsOwn(t *testing.T) {
+	if typeLabel != types.ComponentTypeLabel {
+		t.Errorf("the core reads a row's type at %q, and the catalog names it %q", typeLabel,
+			types.ComponentTypeLabel)
+	}
+}
 
 // sitesTable holds two rows of sitesType: the row of every kind, first in
 // table order, and the row of a kind containing functionapp.

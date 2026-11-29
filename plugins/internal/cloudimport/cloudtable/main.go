@@ -54,11 +54,10 @@
 // the product renders, whose row maps a resource running the image before the
 // image row refines it. Several products naming one repository on one host
 // are refused, naming them, unless the hand table chooses one of them there,
-// or none. For a
-// format that asks for them it writes, too, the one feature type each Recipe's
-// assertions admit at a credential slot, where they admit one, whether or not
-// the Recipe gives a row, and how each Recipe names the resource that is its
-// instance.
+// or none. For a format that asks for them it writes, too, the one feature
+// type each Recipe's assertions admit at a credential slot, where they admit
+// one, whether or not the Recipe gives a row, and how each Recipe names the
+// resource that is its instance.
 //
 // The table names the aggrega-hub commit it was generated from: the last
 // commit that changed a path the generator reads — the catalog's directories
