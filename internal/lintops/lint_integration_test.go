@@ -255,6 +255,70 @@ func dispatchAndCheckRule(t *testing.T, pluginPath string, c participationCase) 
 	return false
 }
 
+// TestProvidesImportKeyAdvisoryNamesTheBuildRefusal dispatches the
+// provides-declared-by-component rule through the shipped guest on the
+// participation Recipe with one key added to its provides block, a key spelled
+// `$import`. provides does not accept `$import:`, so validating or building the
+// Recipe refuses it: the advisory on that key says the build refuses it and
+// steers to writing the keys in place, and it neither says the key is accepted
+// nor suggests declaring it on the Component. The undeclared key beside it keeps
+// the ordinary remedy.
+func TestProvidesImportKeyAdvisoryNamesTheBuildRefusal(t *testing.T) {
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "publishing-linter.wasm")
+	fixture := string(readFixture(t, "participation", "provides_undeclared.yaml"))
+	const anchor = "    provider: \"{{ .values.provider_name }}\"\n"
+	if strings.Count(fixture, anchor) != 1 {
+		t.Fatalf("the participation fixture no longer writes %q once", anchor)
+	}
+	doc := strings.Replace(fixture, anchor, anchor+"    $import: Endpoints#/mappings/Probe\n", 1)
+	proposedJSON, header, err := yamlToLinterJSON([]byte(doc))
+	if err != nil {
+		t.Fatalf("yaml→json: %v", err)
+	}
+	pluginBytes, err := os.ReadFile(pluginPath)
+	if err != nil {
+		t.Fatalf("read plugin %s: %v", pluginPath, err)
+	}
+	findings, err := validator.DispatchPublishingLinter(context.Background(),
+		wasm.PluginSpec{Name: "publishing-linter", Bytes: pluginBytes}, "",
+		validator.LinterInput{
+			RuleID:               "provides-declared-by-component",
+			EntityKind:           header.Kind,
+			Proposed:             proposedJSON,
+			Policies:             buildParticipationPolicies(),
+			ImplementedComponent: implementedComponentFixture(t),
+		})
+	if err != nil {
+		t.Fatalf("dispatch the provides rule: %v", err)
+	}
+
+	byKey := map[string]string{}
+	for _, f := range findings {
+		for _, key := range []string{"$import", "provider"} {
+			if strings.Contains(f.Message, "publishes the provides key \""+key+"\"") {
+				byKey[key] = f.Message
+			}
+		}
+	}
+	importMsg, ok := byKey["$import"]
+	if !ok {
+		t.Fatalf("no finding names the provides key \"$import\"; findings: %+v", findings)
+	}
+	for _, want := range []string{"the build refuses", "write the provides keys in place"} {
+		if !strings.Contains(importMsg, want) {
+			t.Errorf("the finding on `$import` must carry %q: %s", want, importMsg)
+		}
+	}
+	for _, unwanted := range []string{"is accepted when the build renders", "on the component"} {
+		if strings.Contains(importMsg, unwanted) {
+			t.Errorf("the finding on `$import` must not carry %q: %s", unwanted, importMsg)
+		}
+	}
+	if other := byKey["provider"]; !strings.Contains(other, "Declaring \"provider\" on the component is what makes the two agree") {
+		t.Errorf("an undeclared key other than `$import` keeps the ordinary remedy; got %q", other)
+	}
+}
+
 // buildParticipationPolicies builds a Policies value with every
 // opt-out flag at its default, so each rule under test is active.
 func buildParticipationPolicies() validator.Policies {

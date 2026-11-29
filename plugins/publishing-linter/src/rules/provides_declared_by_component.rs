@@ -18,6 +18,11 @@
 //! so the rule emits a non-halting `warn` and an enterprise catalog that
 //! deliberately publishes beyond the declared contract may opt out.
 //!
+//! One key is the exception: a key spelled `$import`. provides does not
+//! accept `$import:`, so validating or building the Recipe refuses it, and
+//! declaring it on the Component would fix nothing. Its finding says the
+//! build refuses it and steers to writing the keys in place.
+//!
 //! Scope and limits, all three deliberate:
 //!
 //!   - It covers one direction only. The opposite direction — a Component
@@ -45,6 +50,12 @@ pub const RULE_ID: &str = "provides-declared-by-component";
 /// published bag and the Component schema's pillar are spelled the same,
 /// which is what makes the two readable as one contract.
 pub const PROVIDES_KEY: &str = "provides";
+
+/// The key that asks for a field's whole content to be read from elsewhere.
+/// provides does not accept it, so a key spelled so is not one the Component
+/// could declare: the build refuses the Recipe, and the finding says that
+/// instead of the ordinary remedy.
+pub const IMPORT_KEY: &str = "$import";
 
 pub fn classify(input: &LinterInput) -> Vec<Diagnostic> {
     if input.entity_kind != "Recipe" {
@@ -131,6 +142,9 @@ fn describe_declared(declared: &BTreeSet<String>) -> String {
 }
 
 fn finding(key: &str, component_name: &str, declared_list: &str) -> Diagnostic {
+    if key == IMPORT_KEY {
+        return import_key_finding();
+    }
     Diagnostic {
         rule_id: RULE_ID.to_string(),
         severity: "warn".to_string(),
@@ -142,6 +156,24 @@ fn finding(key: &str, component_name: &str, declared_list: &str) -> Diagnostic {
              reference is checked against the component's declared contract rather than against \
              what a recipe publishes. Declaring {key:?} on the component is what makes the two \
              agree, and it is the standard-catalog convention."
+        ),
+        ..Default::default()
+    }
+}
+
+/// The finding for a provides key spelled `$import`. Declaring the key on the
+/// Component would not make the two agree, and the build does not accept it:
+/// provides does not accept `$import:`, so validating or building the Recipe
+/// refuses it. The finding says so and steers to the one fix.
+fn import_key_finding() -> Diagnostic {
+    Diagnostic {
+        rule_id: RULE_ID.to_string(),
+        severity: "warn".to_string(),
+        message: format!(
+            "this recipe publishes the provides key {IMPORT_KEY:?}, which the build refuses: provides \
+             does not accept `$import:`, so the key would be read as a published key named \
+             {IMPORT_KEY:?} rather than import anything, and validating or building the recipe \
+             stops on it; write the provides keys in place, each under its own name."
         ),
         ..Default::default()
     }

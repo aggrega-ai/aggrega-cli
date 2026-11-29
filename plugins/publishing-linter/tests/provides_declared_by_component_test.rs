@@ -25,6 +25,8 @@
 //!    is silent, and the escaped body authored as a mapping is read on.
 //!  - Entity kinds other than Recipe.
 //!  - The suppression flag.
+//!  - A key spelled `$import` names the build's refusal instead of the
+//!    ordinary remedy, and the key beside it keeps the ordinary one.
 //!  - The finding's severity is `warn`, so the rule never halts.
 
 mod common;
@@ -152,6 +154,52 @@ fn every_offending_key_gets_its_own_finding_in_a_reproducible_order() {
         reported_keys(&messages),
         vec!["alpha".to_string(), "zone".to_string()],
         "one finding per offending key, ordered by key so a run is reproducible"
+    );
+}
+
+#[test]
+fn a_provides_key_spelled_import_says_the_build_refuses_it() {
+    // A `$import` key in provides is not a key the Component could declare: the
+    // build refuses the Recipe, because provides does not accept `$import:`. The
+    // finding says so and steers to writing the keys in place, and it neither
+    // says the key is accepted nor suggests declaring it on the Component. The
+    // other undeclared key beside it keeps the ordinary remedy.
+    let messages = classify(
+        "Recipe",
+        recipe(json!({
+            "$import": "Endpoints#/mappings/Probe",
+            "endpoint": "{{ .infra.endpoint }}",
+            "provider": "{{ .values.provider_name }}",
+        })),
+        Some(component_providing(endpoint_and_model())),
+    );
+    assert_eq!(
+        reported_keys(&messages),
+        vec!["$import".to_string(), "provider".to_string()]
+    );
+    let import = &messages[0];
+    assert!(
+        import.contains("the build refuses"),
+        "the finding on `$import` says the build refuses it: {import}"
+    );
+    assert!(
+        import.contains("write the provides keys in place"),
+        "the finding on `$import` steers to writing the keys in place: {import}"
+    );
+    assert!(
+        !import.contains("is accepted when the build renders"),
+        "the finding on `$import` must not say the key is accepted: {import}"
+    );
+    assert!(
+        !import.contains("on the component"),
+        "the finding on `$import` must not suggest declaring it on the component: {import}"
+    );
+    let other = &messages[1];
+    assert!(
+        other.contains("is accepted when the build renders")
+            && other
+                .contains("Declaring \"provider\" on the component is what makes the two agree"),
+        "an undeclared key other than `$import` keeps the ordinary remedy: {other}"
     );
 }
 
