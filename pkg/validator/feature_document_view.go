@@ -80,6 +80,11 @@ const (
 	featureSchemaBlock       featurePresentation = "the Feature's authored schema block"
 	featureExtendsChainShape featurePresentation = "the shape of the chain the Feature extends"
 	featureDeclaredSelectors featurePresentation = "the selectors the Feature's own document declares"
+
+	// featureMapsOfNames is read by the document envelope's gate, which presents
+	// the Feature as it arrives; no presentation built here carries it, so asking
+	// one of them for it is refused.
+	featureMapsOfNames featurePresentation = "the keys the Feature's own document writes into its maps of names, which the document envelope's gate presents"
 )
 
 type featureDocumentView struct {
@@ -208,6 +213,22 @@ func (v featureDocumentView) FeatureSlotSelectors(document string) []constraint.
 	v.refuseOtherDocument(document, "FeatureSlotSelectors")
 	v.refuseOtherPresentation(featureDeclaredSelectors, "FeatureSlotSelectors")
 	return v.slotSelectors
+}
+
+// FeatureAssertionNames is presented where the document envelope's gate reads the
+// Feature as it arrives, and no presentation built here carries it.
+func (v featureDocumentView) FeatureAssertionNames(document string) []string {
+	v.refuseOtherDocument(document, "FeatureAssertionNames")
+	v.refuseOtherPresentation(featureMapsOfNames, "FeatureAssertionNames")
+	return nil
+}
+
+// FeatureAttachmentSlotNames is presented where the document envelope's gate
+// reads the Feature as it arrives, and no presentation built here carries it.
+func (v featureDocumentView) FeatureAttachmentSlotNames(document string) []string {
+	v.refuseOtherDocument(document, "FeatureAttachmentSlotNames")
+	v.refuseOtherPresentation(featureMapsOfNames, "FeatureAttachmentSlotNames")
+	return nil
 }
 
 // refuseOtherPresentation refuses an accessor call for a fact this value was not

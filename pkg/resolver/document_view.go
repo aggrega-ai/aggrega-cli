@@ -78,6 +78,16 @@ func (v aggregateDocumentView) DeclaredParameterKeys(document string) []string {
 	return v.contract.Keys()
 }
 
+// AggregateExportedComponentNames is presented where the document envelope's gate
+// reads the Aggregate as it arrives, and this presentation, built for parameter
+// interpolation, does not carry it: an empty answer would be indistinguishable
+// from an Aggregate exporting nothing.
+func (v aggregateDocumentView) AggregateExportedComponentNames(document string) []string {
+	v.refuseOtherDocument(document, "AggregateExportedComponentNames")
+	panic("aggregateDocumentView.AggregateExportedComponentNames is not presented here: " +
+		"the document envelope's gate presents the keys an Aggregate's document writes into its maps of names")
+}
+
 // manifestDocumentView presents one authored Manifest to a check as named facts:
 // the annotation binding keys its registry declares, the Feature each of those
 // bindings routes to, and the entries of its recipe mapping table with the

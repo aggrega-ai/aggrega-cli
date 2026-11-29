@@ -829,6 +829,18 @@ var facts = []factDecl{
 			"contract declares, in author order.",
 	},
 	{
+		Name:        "aggregate-exported-component-names",
+		Stage:       "document",
+		SourceField: "types.AggregateSpec.ExportedComponents",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "AggregateExportedComponentNames are the public names the presented " +
+			"Aggregate's exportedComponents map declares, in author order.\n\nThey are " +
+			"the keys as authored, so a key no reference could ever name is among " +
+			"them, and an Aggregate declaring no such map declares none.",
+	},
+	{
 		Name:        "entity-assertion-name-set",
 		Stage:       "document",
 		SourceField: "types.ComponentSpec.Assertions",
@@ -905,6 +917,55 @@ var facts = []factDecl{
 			"carried in the author's order, is what the Component's own fact " +
 			"states; it is not restated here, because a fact's documentation has " +
 			"one home and a second copy would be the one that drifts.",
+	},
+	{
+		Name:        "component-assertion-names",
+		Stage:       "document",
+		SourceField: "types.ComponentSpec.Assertions",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "ComponentAssertionNames are the assertion names the presented " +
+			"Component's own document declares, in author order.\n\nThey are read off " +
+			"the document as written and not off the chain it extends, which is what " +
+			"the entity assertion name set answers: a name a base declares is that " +
+			"base's to answer for, in its own file. A Component declaring no " +
+			"assertions declares none.",
+	},
+	{
+		Name:        "component-attachment-slot-names",
+		Stage:       "document",
+		SourceField: "types.ComponentSpec.FeaturesSchema",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "ComponentAttachmentSlotNames are the attachment slots the presented " +
+			"Component's own featuresSchema map declares, in author order. A Component " +
+			"declaring no such map declares none.",
+	},
+	{
+		Name:        "feature-assertion-names",
+		Stage:       "document",
+		SourceField: "types.FeatureSpec.Assertions",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "FeatureAssertionNames are the assertion names the presented Feature's " +
+			"own document declares, in author order.\n\nIt is the Component's fact for " +
+			"the other authored kind that writes the block, declared twice because a " +
+			"fact is filed under exactly one document kind; what it reads is what the " +
+			"Component's fact states.",
+	},
+	{
+		Name:        "feature-attachment-slot-names",
+		Stage:       "document",
+		SourceField: "types.FeatureSpec.FeaturesSchema",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "FeatureAttachmentSlotNames are the attachment slots the presented " +
+			"Feature's own featuresSchema map declares, in author order, declared " +
+			"beside the Component's fact for the reason the assertion names are.",
 	},
 	{
 		Name:         "component-socket-selectors",
@@ -1558,6 +1619,39 @@ var facts = []factDecl{
 			"about the document as written. A Recipe declaring no pipeline " +
 			"declares none.",
 	},
+	{
+		Name:        "recipe-assertion-names",
+		Stage:       "document",
+		SourceField: "types.RecipeSpec.Assertions",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "RecipeAssertionNames are the assertion names the presented Recipe " +
+			"declares, in author order. A Recipe declaring no assertions declares none.",
+	},
+	{
+		Name:        "recipe-provides-keys",
+		Stage:       "document",
+		SourceField: "types.RecipeSpec.Provides",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "RecipeProvidesKeys are the keys the presented Recipe's provides block " +
+			"publishes, in author order.\n\nThey are the keys as authored, whether or " +
+			"not the Component the Recipe implements declares them, so a key no " +
+			"consumer could read is among them. A Recipe declaring no provides block " +
+			"declares none.",
+	},
+	{
+		Name:        "recipe-local-names",
+		Stage:       "document",
+		SourceField: "types.RecipeSpec.Locals",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "RecipeLocalNames are the names the presented Recipe's locals block " +
+			"declares, in author order. A Recipe declaring no locals block declares none.",
+	},
 
 	{
 		Name:        "manifest-recipe-mapping-entries",
@@ -1803,6 +1897,53 @@ var facts = []factDecl{
 			"is filed under exactly one document kind. What it reads, and why its " +
 			"order is the steps' own, is what the Recipe's fact states; it is not " +
 			"restated here, because a fact's documentation has one home.",
+	},
+	{
+		Name:        "feature-recipe-assertion-names",
+		Stage:       "document",
+		SourceField: "types.FeatureRecipeSpec.Assertions",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "FeatureRecipeAssertionNames are the assertion names the presented " +
+			"FeatureRecipe declares, in author order: the Recipe's fact for the other " +
+			"authored kind that writes the block, declared twice because a fact is " +
+			"filed under exactly one document kind.",
+	},
+	{
+		Name:        "feature-recipe-provides-keys",
+		Stage:       "document",
+		SourceField: "types.FeatureRecipeSpec.Provides",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "FeatureRecipeProvidesKeys are the keys the presented FeatureRecipe's " +
+			"provides block publishes, in author order; what it reads is what the " +
+			"Recipe's fact states.",
+	},
+	{
+		Name:        "feature-recipe-local-names",
+		Stage:       "document",
+		SourceField: "types.FeatureRecipeSpec.Locals",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "FeatureRecipeLocalNames are the names the presented FeatureRecipe's " +
+			"locals block declares, in author order; what it reads is what the " +
+			"Recipe's fact states.",
+	},
+	{
+		Name:         "plugin-runtime-config-keys",
+		Stage:        "document",
+		SourceField:  "types.PluginRuntime.ConfigKV",
+		DocumentKind: "Plugin",
+		Subject:      []string{"document"},
+		Params:       []paramDecl{{Name: "document", Type: "string"}},
+		Returns:      "[]string",
+		Doc: "PluginRuntimeConfigKeys are the keys the presented Plugin's " +
+			"runtime.configKV map declares, in author order: the configuration entries " +
+			"the host hands the plugin by name. A Plugin declaring no such map declares " +
+			"none.",
 	},
 	{
 		Name:        "release-boundary-placements",

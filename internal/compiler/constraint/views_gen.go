@@ -959,6 +959,15 @@ type DocumentView interface {
 	// types.AggregateSpec.Parameters.
 	DeclaredParameterKeys(document string) []string
 
+	// AggregateExportedComponentNames are the public names the presented
+	// Aggregate's exportedComponents map declares, in author order.
+	//
+	// They are the keys as authored, so a key no reference could ever name is
+	// among them, and an Aggregate declaring no such map declares none.
+	//
+	// Keyed by document; read from types.AggregateSpec.ExportedComponents.
+	AggregateExportedComponentNames(document string) []string
+
 	// EntityAssertionNameSet are the assertion names an entity declares across
 	// its resolved inheritance chain, in author order with the chain root's
 	// first.
@@ -1024,6 +1033,41 @@ type DocumentView interface {
 	//
 	// Keyed by (document, schema-pillar); read from types.FeatureSpec.Schema.
 	FeatureSchemaPillarKeys(document string) []string
+
+	// ComponentAssertionNames are the assertion names the presented
+	// Component's own document declares, in author order.
+	//
+	// They are read off the document as written and not off the chain it
+	// extends, which is what the entity assertion name set answers: a name a
+	// base declares is that base's to answer for, in its own file. A Component
+	// declaring no assertions declares none.
+	//
+	// Keyed by document; read from types.ComponentSpec.Assertions.
+	ComponentAssertionNames(document string) []string
+
+	// ComponentAttachmentSlotNames are the attachment slots the presented
+	// Component's own featuresSchema map declares, in author order. A
+	// Component declaring no such map declares none.
+	//
+	// Keyed by document; read from types.ComponentSpec.FeaturesSchema.
+	ComponentAttachmentSlotNames(document string) []string
+
+	// FeatureAssertionNames are the assertion names the presented Feature's
+	// own document declares, in author order.
+	//
+	// It is the Component's fact for the other authored kind that writes the
+	// block, declared twice because a fact is filed under exactly one document
+	// kind; what it reads is what the Component's fact states.
+	//
+	// Keyed by document; read from types.FeatureSpec.Assertions.
+	FeatureAssertionNames(document string) []string
+
+	// FeatureAttachmentSlotNames are the attachment slots the presented
+	// Feature's own featuresSchema map declares, in author order, declared
+	// beside the Component's fact for the reason the assertion names are.
+	//
+	// Keyed by document; read from types.FeatureSpec.FeaturesSchema.
+	FeatureAttachmentSlotNames(document string) []string
 
 	// ComponentSocketSelectors are the label selectors the presented
 	// Component's own document declares on its dependency sockets, one per
@@ -1596,6 +1640,30 @@ type DocumentView interface {
 	// Keyed by document; read from types.RecipeSpec.Pipeline.
 	RecipePipelineStepIds(document string) []string
 
+	// RecipeAssertionNames are the assertion names the presented Recipe
+	// declares, in author order. A Recipe declaring no assertions declares
+	// none.
+	//
+	// Keyed by document; read from types.RecipeSpec.Assertions.
+	RecipeAssertionNames(document string) []string
+
+	// RecipeProvidesKeys are the keys the presented Recipe's provides block
+	// publishes, in author order.
+	//
+	// They are the keys as authored, whether or not the Component the Recipe
+	// implements declares them, so a key no consumer could read is among them.
+	// A Recipe declaring no provides block declares none.
+	//
+	// Keyed by document; read from types.RecipeSpec.Provides.
+	RecipeProvidesKeys(document string) []string
+
+	// RecipeLocalNames are the names the presented Recipe's locals block
+	// declares, in author order. A Recipe declaring no locals block declares
+	// none.
+	//
+	// Keyed by document; read from types.RecipeSpec.Locals.
+	RecipeLocalNames(document string) []string
+
 	// ManifestRecipeMappingEntries are the entries of the presented Manifest's
 	// recipe mapping table, in author order within each axis: the components
 	// tier before the features tier, and within each tier the type axis before
@@ -1742,6 +1810,36 @@ type DocumentView interface {
 	//
 	// Keyed by document; read from types.FeatureRecipeSpec.Pipeline.
 	FeatureRecipePipelineStepIds(document string) []string
+
+	// FeatureRecipeAssertionNames are the assertion names the presented
+	// FeatureRecipe declares, in author order: the Recipe's fact for the other
+	// authored kind that writes the block, declared twice because a fact is
+	// filed under exactly one document kind.
+	//
+	// Keyed by document; read from types.FeatureRecipeSpec.Assertions.
+	FeatureRecipeAssertionNames(document string) []string
+
+	// FeatureRecipeProvidesKeys are the keys the presented FeatureRecipe's
+	// provides block publishes, in author order; what it reads is what the
+	// Recipe's fact states.
+	//
+	// Keyed by document; read from types.FeatureRecipeSpec.Provides.
+	FeatureRecipeProvidesKeys(document string) []string
+
+	// FeatureRecipeLocalNames are the names the presented FeatureRecipe's
+	// locals block declares, in author order; what it reads is what the
+	// Recipe's fact states.
+	//
+	// Keyed by document; read from types.FeatureRecipeSpec.Locals.
+	FeatureRecipeLocalNames(document string) []string
+
+	// PluginRuntimeConfigKeys are the keys the presented Plugin's
+	// runtime.configKV map declares, in author order: the configuration
+	// entries the host hands the plugin by name. A Plugin declaring no such
+	// map declares none.
+	//
+	// Keyed by document; read from types.PluginRuntime.ConfigKV.
+	PluginRuntimeConfigKeys(document string) []string
 
 	// ReleaseBoundaryPlacements is everything the presented Release's
 	// boundaries place, in the order the document declares it — a boundary's

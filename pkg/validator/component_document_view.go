@@ -58,6 +58,11 @@ const (
 	componentExtendsChainShape componentPresentation = "the shape of the chain the Component extends"
 	componentSchemaBlock       componentPresentation = "the Component's authored schema block"
 	componentDeclaredSelectors componentPresentation = "the selectors the Component's own document declares"
+
+	// componentMapsOfNames is read by the document envelope's gate, which
+	// presents the Component as it arrives; no presentation built here carries
+	// it, so asking one of them for it is refused.
+	componentMapsOfNames componentPresentation = "the keys the Component's own document writes into its maps of names, which the document envelope's gate presents"
 )
 
 type componentDocumentView struct {
@@ -294,6 +299,22 @@ func (v componentDocumentView) ComponentSlotSelectors(document string) []constra
 	v.refuseOtherDocument(document, "ComponentSlotSelectors")
 	v.refuseOtherPresentation(componentDeclaredSelectors, "ComponentSlotSelectors")
 	return v.slotSelectors
+}
+
+// ComponentAssertionNames is presented where the document envelope's gate reads
+// the Component as it arrives, and no presentation built here carries it.
+func (v componentDocumentView) ComponentAssertionNames(document string) []string {
+	v.refuseOtherDocument(document, "ComponentAssertionNames")
+	v.refuseOtherPresentation(componentMapsOfNames, "ComponentAssertionNames")
+	return nil
+}
+
+// ComponentAttachmentSlotNames is presented where the document envelope's gate
+// reads the Component as it arrives, and no presentation built here carries it.
+func (v componentDocumentView) ComponentAttachmentSlotNames(document string) []string {
+	v.refuseOtherDocument(document, "ComponentAttachmentSlotNames")
+	v.refuseOtherPresentation(componentMapsOfNames, "ComponentAttachmentSlotNames")
+	return nil
 }
 
 // refuseOtherPresentation refuses an accessor call for a fact this value was not

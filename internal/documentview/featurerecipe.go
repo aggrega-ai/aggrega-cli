@@ -84,6 +84,12 @@ type FeatureRecipe struct {
 	// pipelineStepIDs are the ids the pipeline's steps declare, one per step, in
 	// the order the steps are written.
 	pipelineStepIDs []string
+
+	// assertionNames, providesKeys and localNames are the keys the assertions,
+	// provides and locals blocks write, each in author order.
+	assertionNames []string
+	providesKeys   []string
+	localNames     []string
 }
 
 // NewFeatureRecipe presents the FeatureRecipe a load is holding: the
@@ -106,6 +112,9 @@ func NewFeatureRecipe(path string, fr *types.FeatureRecipe) FeatureRecipe {
 		sourceReferenceInURLKey: inURLKey,
 		sourceFields:            authoredSourceFields(fr.Spec.Source),
 		pipelineStepIDs:         authoredPipelineStepIDs(fr.Spec.Pipeline),
+		assertionNames:          authoredKeys(&fr.Spec.Assertions),
+		providesKeys:            authoredKeys(&fr.Spec.Provides),
+		localNames:              authoredKeys(&fr.Spec.Locals),
 	}
 }
 
@@ -163,6 +172,27 @@ func (v FeatureRecipe) FeatureRecipeSourceKindOciModule(kind string) (takesModul
 // from the served set's one declaration.
 func (v FeatureRecipe) FeatureRecipeSourceKindServed(kind string) bool {
 	return sourcekind.Served(kind)
+}
+
+// FeatureRecipeAssertionNames returns the assertion names the presented
+// FeatureRecipe declares, in author order.
+func (v FeatureRecipe) FeatureRecipeAssertionNames(document string) []string {
+	v.refuseOtherDocument(document, "FeatureRecipeAssertionNames")
+	return v.assertionNames
+}
+
+// FeatureRecipeProvidesKeys returns the keys the presented FeatureRecipe's
+// provides block publishes, in author order.
+func (v FeatureRecipe) FeatureRecipeProvidesKeys(document string) []string {
+	v.refuseOtherDocument(document, "FeatureRecipeProvidesKeys")
+	return v.providesKeys
+}
+
+// FeatureRecipeLocalNames returns the names the presented FeatureRecipe's locals
+// block declares, in author order.
+func (v FeatureRecipe) FeatureRecipeLocalNames(document string) []string {
+	v.refuseOtherDocument(document, "FeatureRecipeLocalNames")
+	return v.localNames
 }
 
 // refuseOtherDocument refuses an accessor call naming a document this value was

@@ -50,6 +50,30 @@ func (AggregateDocumentBase) FeatureSchemaPillarKeys(document string) []string {
 	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
 }
 
+// ComponentAssertionNames panics. This view does not carry
+// component-assertion-names, which a Component document carries.
+func (AggregateDocumentBase) ComponentAssertionNames(document string) []string {
+	panic("this view does not carry component-assertion-names, which a Component document carries")
+}
+
+// ComponentAttachmentSlotNames panics. This view does not carry
+// component-attachment-slot-names, which a Component document carries.
+func (AggregateDocumentBase) ComponentAttachmentSlotNames(document string) []string {
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+}
+
+// FeatureAssertionNames panics. This view does not carry
+// feature-assertion-names, which a Feature document carries.
+func (AggregateDocumentBase) FeatureAssertionNames(document string) []string {
+	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+}
+
+// FeatureAttachmentSlotNames panics. This view does not carry
+// feature-attachment-slot-names, which a Feature document carries.
+func (AggregateDocumentBase) FeatureAttachmentSlotNames(document string) []string {
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+}
+
 // ComponentSocketSelectors panics. This view does not carry
 // component-socket-selectors, which a Component document carries.
 func (AggregateDocumentBase) ComponentSocketSelectors(document string) []DeclaredSelector {
@@ -251,6 +275,24 @@ func (AggregateDocumentBase) RecipePipelineStepIds(document string) []string {
 	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
 }
 
+// RecipeAssertionNames panics. This view does not carry
+// recipe-assertion-names, which a Recipe document carries.
+func (AggregateDocumentBase) RecipeAssertionNames(document string) []string {
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+}
+
+// RecipeProvidesKeys panics. This view does not carry
+// recipe-provides-keys, which a Recipe document carries.
+func (AggregateDocumentBase) RecipeProvidesKeys(document string) []string {
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+}
+
+// RecipeLocalNames panics. This view does not carry recipe-local-names,
+// which a Recipe document carries.
+func (AggregateDocumentBase) RecipeLocalNames(document string) []string {
+	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+}
+
 // ManifestRecipeMappingEntries panics. This view does not carry
 // manifest-recipe-mapping-entries, which a Manifest document carries.
 func (AggregateDocumentBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
@@ -318,6 +360,30 @@ func (AggregateDocumentBase) FeatureRecipePipelineStepIds(document string) []str
 	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
 }
 
+// FeatureRecipeAssertionNames panics. This view does not carry
+// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+func (AggregateDocumentBase) FeatureRecipeAssertionNames(document string) []string {
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeProvidesKeys panics. This view does not carry
+// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+func (AggregateDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeLocalNames panics. This view does not carry
+// feature-recipe-local-names, which a FeatureRecipe document carries.
+func (AggregateDocumentBase) FeatureRecipeLocalNames(document string) []string {
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+}
+
+// PluginRuntimeConfigKeys panics. This view does not carry
+// plugin-runtime-config-keys, which a Plugin document carries.
+func (AggregateDocumentBase) PluginRuntimeConfigKeys(document string) []string {
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+}
+
 // ReleaseBoundaryPlacements panics. This view does not carry
 // release-boundary-placements, which a Release document carries.
 func (AggregateDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
@@ -352,10 +418,28 @@ func (ComponentDocumentBase) DeclaredParameterKeys(document string) []string {
 	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
 }
 
+// AggregateExportedComponentNames panics. This view does not carry
+// aggregate-exported-component-names, which an Aggregate document carries.
+func (ComponentDocumentBase) AggregateExportedComponentNames(document string) []string {
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+}
+
 // FeatureSchemaPillarKeys panics. This view does not carry
 // feature-schema-pillar-keys, which a Feature document carries.
 func (ComponentDocumentBase) FeatureSchemaPillarKeys(document string) []string {
 	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+}
+
+// FeatureAssertionNames panics. This view does not carry
+// feature-assertion-names, which a Feature document carries.
+func (ComponentDocumentBase) FeatureAssertionNames(document string) []string {
+	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+}
+
+// FeatureAttachmentSlotNames panics. This view does not carry
+// feature-attachment-slot-names, which a Feature document carries.
+func (ComponentDocumentBase) FeatureAttachmentSlotNames(document string) []string {
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
 }
 
 // FeatureSocketSelectors panics. This view does not carry
@@ -535,6 +619,24 @@ func (ComponentDocumentBase) RecipePipelineStepIds(document string) []string {
 	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
 }
 
+// RecipeAssertionNames panics. This view does not carry
+// recipe-assertion-names, which a Recipe document carries.
+func (ComponentDocumentBase) RecipeAssertionNames(document string) []string {
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+}
+
+// RecipeProvidesKeys panics. This view does not carry
+// recipe-provides-keys, which a Recipe document carries.
+func (ComponentDocumentBase) RecipeProvidesKeys(document string) []string {
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+}
+
+// RecipeLocalNames panics. This view does not carry recipe-local-names,
+// which a Recipe document carries.
+func (ComponentDocumentBase) RecipeLocalNames(document string) []string {
+	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+}
+
 // ManifestRecipeMappingEntries panics. This view does not carry
 // manifest-recipe-mapping-entries, which a Manifest document carries.
 func (ComponentDocumentBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
@@ -602,6 +704,30 @@ func (ComponentDocumentBase) FeatureRecipePipelineStepIds(document string) []str
 	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
 }
 
+// FeatureRecipeAssertionNames panics. This view does not carry
+// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+func (ComponentDocumentBase) FeatureRecipeAssertionNames(document string) []string {
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeProvidesKeys panics. This view does not carry
+// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+func (ComponentDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeLocalNames panics. This view does not carry
+// feature-recipe-local-names, which a FeatureRecipe document carries.
+func (ComponentDocumentBase) FeatureRecipeLocalNames(document string) []string {
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+}
+
+// PluginRuntimeConfigKeys panics. This view does not carry
+// plugin-runtime-config-keys, which a Plugin document carries.
+func (ComponentDocumentBase) PluginRuntimeConfigKeys(document string) []string {
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+}
+
 // ReleaseBoundaryPlacements panics. This view does not carry
 // release-boundary-placements, which a Release document carries.
 func (ComponentDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
@@ -636,6 +762,12 @@ func (FeatureDocumentBase) DeclaredParameterKeys(document string) []string {
 	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
 }
 
+// AggregateExportedComponentNames panics. This view does not carry
+// aggregate-exported-component-names, which an Aggregate document carries.
+func (FeatureDocumentBase) AggregateExportedComponentNames(document string) []string {
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+}
+
 // EntityAssertionNameSet panics. This view does not carry
 // entity-assertion-name-set, which a Component document carries.
 func (FeatureDocumentBase) EntityAssertionNameSet(document string) []string {
@@ -652,6 +784,18 @@ func (FeatureDocumentBase) EntityAssertionDeclaringEntity(document string, asser
 // component-schema-pillar-keys, which a Component document carries.
 func (FeatureDocumentBase) ComponentSchemaPillarKeys(document string) []string {
 	panic("this view does not carry component-schema-pillar-keys, which a Component document carries")
+}
+
+// ComponentAssertionNames panics. This view does not carry
+// component-assertion-names, which a Component document carries.
+func (FeatureDocumentBase) ComponentAssertionNames(document string) []string {
+	panic("this view does not carry component-assertion-names, which a Component document carries")
+}
+
+// ComponentAttachmentSlotNames panics. This view does not carry
+// component-attachment-slot-names, which a Component document carries.
+func (FeatureDocumentBase) ComponentAttachmentSlotNames(document string) []string {
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
@@ -831,6 +975,24 @@ func (FeatureDocumentBase) RecipePipelineStepIds(document string) []string {
 	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
 }
 
+// RecipeAssertionNames panics. This view does not carry
+// recipe-assertion-names, which a Recipe document carries.
+func (FeatureDocumentBase) RecipeAssertionNames(document string) []string {
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+}
+
+// RecipeProvidesKeys panics. This view does not carry
+// recipe-provides-keys, which a Recipe document carries.
+func (FeatureDocumentBase) RecipeProvidesKeys(document string) []string {
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+}
+
+// RecipeLocalNames panics. This view does not carry recipe-local-names,
+// which a Recipe document carries.
+func (FeatureDocumentBase) RecipeLocalNames(document string) []string {
+	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+}
+
 // ManifestRecipeMappingEntries panics. This view does not carry
 // manifest-recipe-mapping-entries, which a Manifest document carries.
 func (FeatureDocumentBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
@@ -898,6 +1060,30 @@ func (FeatureDocumentBase) FeatureRecipePipelineStepIds(document string) []strin
 	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
 }
 
+// FeatureRecipeAssertionNames panics. This view does not carry
+// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+func (FeatureDocumentBase) FeatureRecipeAssertionNames(document string) []string {
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeProvidesKeys panics. This view does not carry
+// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+func (FeatureDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeLocalNames panics. This view does not carry
+// feature-recipe-local-names, which a FeatureRecipe document carries.
+func (FeatureDocumentBase) FeatureRecipeLocalNames(document string) []string {
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+}
+
+// PluginRuntimeConfigKeys panics. This view does not carry
+// plugin-runtime-config-keys, which a Plugin document carries.
+func (FeatureDocumentBase) PluginRuntimeConfigKeys(document string) []string {
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+}
+
 // ReleaseBoundaryPlacements panics. This view does not carry
 // release-boundary-placements, which a Release document carries.
 func (FeatureDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
@@ -932,6 +1118,12 @@ func (ManifestDocumentBase) DeclaredParameterKeys(document string) []string {
 	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
 }
 
+// AggregateExportedComponentNames panics. This view does not carry
+// aggregate-exported-component-names, which an Aggregate document carries.
+func (ManifestDocumentBase) AggregateExportedComponentNames(document string) []string {
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+}
+
 // EntityAssertionNameSet panics. This view does not carry
 // entity-assertion-name-set, which a Component document carries.
 func (ManifestDocumentBase) EntityAssertionNameSet(document string) []string {
@@ -954,6 +1146,30 @@ func (ManifestDocumentBase) ComponentSchemaPillarKeys(document string) []string 
 // feature-schema-pillar-keys, which a Feature document carries.
 func (ManifestDocumentBase) FeatureSchemaPillarKeys(document string) []string {
 	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+}
+
+// ComponentAssertionNames panics. This view does not carry
+// component-assertion-names, which a Component document carries.
+func (ManifestDocumentBase) ComponentAssertionNames(document string) []string {
+	panic("this view does not carry component-assertion-names, which a Component document carries")
+}
+
+// ComponentAttachmentSlotNames panics. This view does not carry
+// component-attachment-slot-names, which a Component document carries.
+func (ManifestDocumentBase) ComponentAttachmentSlotNames(document string) []string {
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+}
+
+// FeatureAssertionNames panics. This view does not carry
+// feature-assertion-names, which a Feature document carries.
+func (ManifestDocumentBase) FeatureAssertionNames(document string) []string {
+	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+}
+
+// FeatureAttachmentSlotNames panics. This view does not carry
+// feature-attachment-slot-names, which a Feature document carries.
+func (ManifestDocumentBase) FeatureAttachmentSlotNames(document string) []string {
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
@@ -1115,6 +1331,24 @@ func (ManifestDocumentBase) RecipePipelineStepIds(document string) []string {
 	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
 }
 
+// RecipeAssertionNames panics. This view does not carry
+// recipe-assertion-names, which a Recipe document carries.
+func (ManifestDocumentBase) RecipeAssertionNames(document string) []string {
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+}
+
+// RecipeProvidesKeys panics. This view does not carry
+// recipe-provides-keys, which a Recipe document carries.
+func (ManifestDocumentBase) RecipeProvidesKeys(document string) []string {
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+}
+
+// RecipeLocalNames panics. This view does not carry recipe-local-names,
+// which a Recipe document carries.
+func (ManifestDocumentBase) RecipeLocalNames(document string) []string {
+	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+}
+
 // FeatureRecipeSourceDeclared panics. This view does not carry
 // feature-recipe-source-declared, which a FeatureRecipe document carries.
 func (ManifestDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
@@ -1170,6 +1404,30 @@ func (ManifestDocumentBase) FeatureRecipePipelineStepIds(document string) []stri
 	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
 }
 
+// FeatureRecipeAssertionNames panics. This view does not carry
+// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+func (ManifestDocumentBase) FeatureRecipeAssertionNames(document string) []string {
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeProvidesKeys panics. This view does not carry
+// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+func (ManifestDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeLocalNames panics. This view does not carry
+// feature-recipe-local-names, which a FeatureRecipe document carries.
+func (ManifestDocumentBase) FeatureRecipeLocalNames(document string) []string {
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+}
+
+// PluginRuntimeConfigKeys panics. This view does not carry
+// plugin-runtime-config-keys, which a Plugin document carries.
+func (ManifestDocumentBase) PluginRuntimeConfigKeys(document string) []string {
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+}
+
 // ReleaseBoundaryPlacements panics. This view does not carry
 // release-boundary-placements, which a Release document carries.
 func (ManifestDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
@@ -1204,6 +1462,12 @@ func (ReleaseDocumentBase) DeclaredParameterKeys(document string) []string {
 	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
 }
 
+// AggregateExportedComponentNames panics. This view does not carry
+// aggregate-exported-component-names, which an Aggregate document carries.
+func (ReleaseDocumentBase) AggregateExportedComponentNames(document string) []string {
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+}
+
 // EntityAssertionNameSet panics. This view does not carry
 // entity-assertion-name-set, which a Component document carries.
 func (ReleaseDocumentBase) EntityAssertionNameSet(document string) []string {
@@ -1226,6 +1490,30 @@ func (ReleaseDocumentBase) ComponentSchemaPillarKeys(document string) []string {
 // feature-schema-pillar-keys, which a Feature document carries.
 func (ReleaseDocumentBase) FeatureSchemaPillarKeys(document string) []string {
 	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+}
+
+// ComponentAssertionNames panics. This view does not carry
+// component-assertion-names, which a Component document carries.
+func (ReleaseDocumentBase) ComponentAssertionNames(document string) []string {
+	panic("this view does not carry component-assertion-names, which a Component document carries")
+}
+
+// ComponentAttachmentSlotNames panics. This view does not carry
+// component-attachment-slot-names, which a Component document carries.
+func (ReleaseDocumentBase) ComponentAttachmentSlotNames(document string) []string {
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+}
+
+// FeatureAssertionNames panics. This view does not carry
+// feature-assertion-names, which a Feature document carries.
+func (ReleaseDocumentBase) FeatureAssertionNames(document string) []string {
+	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+}
+
+// FeatureAttachmentSlotNames panics. This view does not carry
+// feature-attachment-slot-names, which a Feature document carries.
+func (ReleaseDocumentBase) FeatureAttachmentSlotNames(document string) []string {
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
@@ -1396,6 +1684,24 @@ func (ReleaseDocumentBase) RecipePipelineStepIds(document string) []string {
 	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
 }
 
+// RecipeAssertionNames panics. This view does not carry
+// recipe-assertion-names, which a Recipe document carries.
+func (ReleaseDocumentBase) RecipeAssertionNames(document string) []string {
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+}
+
+// RecipeProvidesKeys panics. This view does not carry
+// recipe-provides-keys, which a Recipe document carries.
+func (ReleaseDocumentBase) RecipeProvidesKeys(document string) []string {
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+}
+
+// RecipeLocalNames panics. This view does not carry recipe-local-names,
+// which a Recipe document carries.
+func (ReleaseDocumentBase) RecipeLocalNames(document string) []string {
+	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+}
+
 // ManifestRecipeMappingEntries panics. This view does not carry
 // manifest-recipe-mapping-entries, which a Manifest document carries.
 func (ReleaseDocumentBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
@@ -1463,6 +1769,30 @@ func (ReleaseDocumentBase) FeatureRecipePipelineStepIds(document string) []strin
 	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
 }
 
+// FeatureRecipeAssertionNames panics. This view does not carry
+// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+func (ReleaseDocumentBase) FeatureRecipeAssertionNames(document string) []string {
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeProvidesKeys panics. This view does not carry
+// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+func (ReleaseDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeLocalNames panics. This view does not carry
+// feature-recipe-local-names, which a FeatureRecipe document carries.
+func (ReleaseDocumentBase) FeatureRecipeLocalNames(document string) []string {
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+}
+
+// PluginRuntimeConfigKeys panics. This view does not carry
+// plugin-runtime-config-keys, which a Plugin document carries.
+func (ReleaseDocumentBase) PluginRuntimeConfigKeys(document string) []string {
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+}
+
 // RecipeDocumentBase is a base for an implementation of DocumentView that
 // presents a Recipe.
 //
@@ -1491,6 +1821,12 @@ func (RecipeDocumentBase) DeclaredParameterKeys(document string) []string {
 	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
 }
 
+// AggregateExportedComponentNames panics. This view does not carry
+// aggregate-exported-component-names, which an Aggregate document carries.
+func (RecipeDocumentBase) AggregateExportedComponentNames(document string) []string {
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+}
+
 // EntityAssertionNameSet panics. This view does not carry
 // entity-assertion-name-set, which a Component document carries.
 func (RecipeDocumentBase) EntityAssertionNameSet(document string) []string {
@@ -1513,6 +1849,30 @@ func (RecipeDocumentBase) ComponentSchemaPillarKeys(document string) []string {
 // feature-schema-pillar-keys, which a Feature document carries.
 func (RecipeDocumentBase) FeatureSchemaPillarKeys(document string) []string {
 	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+}
+
+// ComponentAssertionNames panics. This view does not carry
+// component-assertion-names, which a Component document carries.
+func (RecipeDocumentBase) ComponentAssertionNames(document string) []string {
+	panic("this view does not carry component-assertion-names, which a Component document carries")
+}
+
+// ComponentAttachmentSlotNames panics. This view does not carry
+// component-attachment-slot-names, which a Component document carries.
+func (RecipeDocumentBase) ComponentAttachmentSlotNames(document string) []string {
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+}
+
+// FeatureAssertionNames panics. This view does not carry
+// feature-assertion-names, which a Feature document carries.
+func (RecipeDocumentBase) FeatureAssertionNames(document string) []string {
+	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+}
+
+// FeatureAttachmentSlotNames panics. This view does not carry
+// feature-attachment-slot-names, which a Feature document carries.
+func (RecipeDocumentBase) FeatureAttachmentSlotNames(document string) []string {
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
@@ -1705,6 +2065,30 @@ func (RecipeDocumentBase) FeatureRecipePipelineStepIds(document string) []string
 	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
 }
 
+// FeatureRecipeAssertionNames panics. This view does not carry
+// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+func (RecipeDocumentBase) FeatureRecipeAssertionNames(document string) []string {
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeProvidesKeys panics. This view does not carry
+// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+func (RecipeDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeLocalNames panics. This view does not carry
+// feature-recipe-local-names, which a FeatureRecipe document carries.
+func (RecipeDocumentBase) FeatureRecipeLocalNames(document string) []string {
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+}
+
+// PluginRuntimeConfigKeys panics. This view does not carry
+// plugin-runtime-config-keys, which a Plugin document carries.
+func (RecipeDocumentBase) PluginRuntimeConfigKeys(document string) []string {
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+}
+
 // ReleaseBoundaryPlacements panics. This view does not carry
 // release-boundary-placements, which a Release document carries.
 func (RecipeDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
@@ -1740,6 +2124,12 @@ func (FeatureRecipeDocumentBase) DeclaredParameterKeys(document string) []string
 	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
 }
 
+// AggregateExportedComponentNames panics. This view does not carry
+// aggregate-exported-component-names, which an Aggregate document carries.
+func (FeatureRecipeDocumentBase) AggregateExportedComponentNames(document string) []string {
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+}
+
 // EntityAssertionNameSet panics. This view does not carry
 // entity-assertion-name-set, which a Component document carries.
 func (FeatureRecipeDocumentBase) EntityAssertionNameSet(document string) []string {
@@ -1762,6 +2152,30 @@ func (FeatureRecipeDocumentBase) ComponentSchemaPillarKeys(document string) []st
 // feature-schema-pillar-keys, which a Feature document carries.
 func (FeatureRecipeDocumentBase) FeatureSchemaPillarKeys(document string) []string {
 	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+}
+
+// ComponentAssertionNames panics. This view does not carry
+// component-assertion-names, which a Component document carries.
+func (FeatureRecipeDocumentBase) ComponentAssertionNames(document string) []string {
+	panic("this view does not carry component-assertion-names, which a Component document carries")
+}
+
+// ComponentAttachmentSlotNames panics. This view does not carry
+// component-attachment-slot-names, which a Component document carries.
+func (FeatureRecipeDocumentBase) ComponentAttachmentSlotNames(document string) []string {
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+}
+
+// FeatureAssertionNames panics. This view does not carry
+// feature-assertion-names, which a Feature document carries.
+func (FeatureRecipeDocumentBase) FeatureAssertionNames(document string) []string {
+	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+}
+
+// FeatureAttachmentSlotNames panics. This view does not carry
+// feature-attachment-slot-names, which a Feature document carries.
+func (FeatureRecipeDocumentBase) FeatureAttachmentSlotNames(document string) []string {
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
@@ -1965,6 +2379,24 @@ func (FeatureRecipeDocumentBase) RecipePipelineStepIds(document string) []string
 	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
 }
 
+// RecipeAssertionNames panics. This view does not carry
+// recipe-assertion-names, which a Recipe document carries.
+func (FeatureRecipeDocumentBase) RecipeAssertionNames(document string) []string {
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+}
+
+// RecipeProvidesKeys panics. This view does not carry
+// recipe-provides-keys, which a Recipe document carries.
+func (FeatureRecipeDocumentBase) RecipeProvidesKeys(document string) []string {
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+}
+
+// RecipeLocalNames panics. This view does not carry recipe-local-names,
+// which a Recipe document carries.
+func (FeatureRecipeDocumentBase) RecipeLocalNames(document string) []string {
+	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+}
+
 // ManifestRecipeMappingEntries panics. This view does not carry
 // manifest-recipe-mapping-entries, which a Manifest document carries.
 func (FeatureRecipeDocumentBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
@@ -1977,9 +2409,407 @@ func (FeatureRecipeDocumentBase) ManifestRecipeMappingReference(document string,
 	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries")
 }
 
+// PluginRuntimeConfigKeys panics. This view does not carry
+// plugin-runtime-config-keys, which a Plugin document carries.
+func (FeatureRecipeDocumentBase) PluginRuntimeConfigKeys(document string) []string {
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+}
+
 // ReleaseBoundaryPlacements panics. This view does not carry
 // release-boundary-placements, which a Release document carries.
 func (FeatureRecipeDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
+	panic("this view does not carry release-boundary-placements, which a Release document carries")
+}
+
+// PluginDocumentBase is a base for an implementation of DocumentView that
+// presents a Plugin.
+//
+// It declares a refusing method for every document-stage fact a Plugin
+// does not carry, and for none of the facts it does. The omission is the
+// design rather than an economy: a base supplying this kind's own facts
+// would satisfy PluginDocumentFacts by method promotion, so the assertion
+// would hold an implementation to nothing and a fact declared for this
+// kind would compile everywhere and refuse only when it was read.
+//
+// An implementation embeds it, writes a body for each fact this kind
+// carries, and asserts PluginDocumentFacts. A fact then declared for this
+// kind fails to compile on those implementations, and a fact declared for
+// another kind does not reach them.
+type PluginDocumentBase struct{}
+
+// RawAggregateText panics. This view does not carry raw-aggregate-text,
+// which an Aggregate document carries.
+func (PluginDocumentBase) RawAggregateText(document string) []byte {
+	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries")
+}
+
+// DeclaredParameterKeys panics. This view does not carry
+// declared-parameter-keys, which an Aggregate document carries.
+func (PluginDocumentBase) DeclaredParameterKeys(document string) []string {
+	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
+}
+
+// AggregateExportedComponentNames panics. This view does not carry
+// aggregate-exported-component-names, which an Aggregate document carries.
+func (PluginDocumentBase) AggregateExportedComponentNames(document string) []string {
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+}
+
+// EntityAssertionNameSet panics. This view does not carry
+// entity-assertion-name-set, which a Component document carries.
+func (PluginDocumentBase) EntityAssertionNameSet(document string) []string {
+	panic("this view does not carry entity-assertion-name-set, which a Component document carries")
+}
+
+// EntityAssertionDeclaringEntity panics. This view does not carry
+// entity-assertion-declaring-entity, which a Component document carries.
+func (PluginDocumentBase) EntityAssertionDeclaringEntity(document string, assertion string) (string, bool) {
+	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries")
+}
+
+// ComponentSchemaPillarKeys panics. This view does not carry
+// component-schema-pillar-keys, which a Component document carries.
+func (PluginDocumentBase) ComponentSchemaPillarKeys(document string) []string {
+	panic("this view does not carry component-schema-pillar-keys, which a Component document carries")
+}
+
+// FeatureSchemaPillarKeys panics. This view does not carry
+// feature-schema-pillar-keys, which a Feature document carries.
+func (PluginDocumentBase) FeatureSchemaPillarKeys(document string) []string {
+	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+}
+
+// ComponentAssertionNames panics. This view does not carry
+// component-assertion-names, which a Component document carries.
+func (PluginDocumentBase) ComponentAssertionNames(document string) []string {
+	panic("this view does not carry component-assertion-names, which a Component document carries")
+}
+
+// ComponentAttachmentSlotNames panics. This view does not carry
+// component-attachment-slot-names, which a Component document carries.
+func (PluginDocumentBase) ComponentAttachmentSlotNames(document string) []string {
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+}
+
+// FeatureAssertionNames panics. This view does not carry
+// feature-assertion-names, which a Feature document carries.
+func (PluginDocumentBase) FeatureAssertionNames(document string) []string {
+	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+}
+
+// FeatureAttachmentSlotNames panics. This view does not carry
+// feature-attachment-slot-names, which a Feature document carries.
+func (PluginDocumentBase) FeatureAttachmentSlotNames(document string) []string {
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+}
+
+// ComponentSocketSelectors panics. This view does not carry
+// component-socket-selectors, which a Component document carries.
+func (PluginDocumentBase) ComponentSocketSelectors(document string) []DeclaredSelector {
+	panic("this view does not carry component-socket-selectors, which a Component document carries")
+}
+
+// ComponentSlotSelectors panics. This view does not carry
+// component-slot-selectors, which a Component document carries.
+func (PluginDocumentBase) ComponentSlotSelectors(document string) []DeclaredSelector {
+	panic("this view does not carry component-slot-selectors, which a Component document carries")
+}
+
+// FeatureSocketSelectors panics. This view does not carry
+// feature-socket-selectors, which a Feature document carries.
+func (PluginDocumentBase) FeatureSocketSelectors(document string) []DeclaredSelector {
+	panic("this view does not carry feature-socket-selectors, which a Feature document carries")
+}
+
+// FeatureSlotSelectors panics. This view does not carry
+// feature-slot-selectors, which a Feature document carries.
+func (PluginDocumentBase) FeatureSlotSelectors(document string) []DeclaredSelector {
+	panic("this view does not carry feature-slot-selectors, which a Feature document carries")
+}
+
+// ComponentExtendsChainCycleEdge panics. This view does not carry
+// component-extends-chain-cycle-edge, which a Component document carries.
+func (PluginDocumentBase) ComponentExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
+	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries")
+}
+
+// ComponentExtendsChainLength panics. This view does not carry
+// component-extends-chain-length, which a Component document carries.
+func (PluginDocumentBase) ComponentExtendsChainLength(document string) (int, bool) {
+	panic("this view does not carry component-extends-chain-length, which a Component document carries")
+}
+
+// FeatureExtendsChainCycleEdge panics. This view does not carry
+// feature-extends-chain-cycle-edge, which a Feature document carries.
+func (PluginDocumentBase) FeatureExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
+	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries")
+}
+
+// FeatureExtendsChainLength panics. This view does not carry
+// feature-extends-chain-length, which a Feature document carries.
+func (PluginDocumentBase) FeatureExtendsChainLength(document string) (int, bool) {
+	panic("this view does not carry feature-extends-chain-length, which a Feature document carries")
+}
+
+// ManifestExtendsChainCycleEdge panics. This view does not carry
+// manifest-extends-chain-cycle-edge, which a Manifest document carries.
+func (PluginDocumentBase) ManifestExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
+	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries")
+}
+
+// ManifestExtendsChainLength panics. This view does not carry
+// manifest-extends-chain-length, which a Manifest document carries.
+func (PluginDocumentBase) ManifestExtendsChainLength(document string) (int, bool) {
+	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries")
+}
+
+// ReleaseExtendsChainCycleEdge panics. This view does not carry
+// release-extends-chain-cycle-edge, which a Release document carries.
+func (PluginDocumentBase) ReleaseExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
+	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries")
+}
+
+// ReleaseExtendsChainLength panics. This view does not carry
+// release-extends-chain-length, which a Release document carries.
+func (PluginDocumentBase) ReleaseExtendsChainLength(document string) (int, bool) {
+	panic("this view does not carry release-extends-chain-length, which a Release document carries")
+}
+
+// ReleaseExtendsChainBoundariesDeclaredBy panics. This view does not carry
+// release-extends-chain-boundaries-declared-by, which a Release document
+// carries.
+func (PluginDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document string) (string, bool) {
+	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries")
+}
+
+// ReleaseExtendsChainComponentsDeclaredBy panics. This view does not carry
+// release-extends-chain-components-declared-by, which a Release document
+// carries.
+func (PluginDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
+	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+}
+
+// ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
+// not carry release-extends-chain-inherited-literal-directories, which a
+// Release document carries.
+func (PluginDocumentBase) ReleaseExtendsChainInheritedLiteralDirectories(document string) []string {
+	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries")
+}
+
+// ManifestAnnotationBindingKeys panics. This view does not carry
+// manifest-annotation-binding-keys, which a Manifest document carries.
+func (PluginDocumentBase) ManifestAnnotationBindingKeys(document string) []string {
+	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries")
+}
+
+// ManifestAnnotationBindingFeature panics. This view does not carry
+// manifest-annotation-binding-feature, which a Manifest document carries.
+func (PluginDocumentBase) ManifestAnnotationBindingFeature(document string, binding string) (string, bool) {
+	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries")
+}
+
+// ManifestAnnotationBindingRoutes panics. This view does not carry
+// manifest-annotation-binding-routes, which a Manifest document carries.
+func (PluginDocumentBase) ManifestAnnotationBindingRoutes(document string, binding string) []AnnotationBindingRoute {
+	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries")
+}
+
+// AnnotationBindingSubkeyTarget panics. This view does not carry
+// annotation-binding-subkey-target, which a Manifest document carries.
+func (PluginDocumentBase) AnnotationBindingSubkeyTarget(binding string, subkey string) (AnnotationSubkeyTarget, bool) {
+	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries")
+}
+
+// AnnotationBindingDeclaredRoutes panics. This view does not carry
+// annotation-binding-declared-routes, which a Manifest document carries.
+func (PluginDocumentBase) AnnotationBindingDeclaredRoutes(binding string) ([]AnnotationBindingRoute, bool) {
+	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries")
+}
+
+// RecipeValuesMappingDeclared panics. This view does not carry
+// recipe-values-mapping-declared, which a Recipe document carries.
+func (PluginDocumentBase) RecipeValuesMappingDeclared(document string) bool {
+	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries")
+}
+
+// RecipeSourceDeclared panics. This view does not carry
+// recipe-source-declared, which a Recipe document carries.
+func (PluginDocumentBase) RecipeSourceDeclared(document string) bool {
+	panic("this view does not carry recipe-source-declared, which a Recipe document carries")
+}
+
+// RecipeSourceEntryWritten panics. This view does not carry
+// recipe-source-entry-written, which a Recipe document carries.
+func (PluginDocumentBase) RecipeSourceEntryWritten(document string) bool {
+	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries")
+}
+
+// RecipeWorkloadDeclared panics. This view does not carry
+// recipe-workload-declared, which a Recipe document carries.
+func (PluginDocumentBase) RecipeWorkloadDeclared(document string) bool {
+	panic("this view does not carry recipe-workload-declared, which a Recipe document carries")
+}
+
+// RecipeArtifactsDeclared panics. This view does not carry
+// recipe-artifacts-declared, which a Recipe document carries.
+func (PluginDocumentBase) RecipeArtifactsDeclared(document string) bool {
+	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries")
+}
+
+// RecipeAuthoredSourceKind panics. This view does not carry
+// recipe-authored-source-kind, which a Recipe document carries.
+func (PluginDocumentBase) RecipeAuthoredSourceKind(document string) (string, bool) {
+	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries")
+}
+
+// RecipeSourceKindServed panics. This view does not carry
+// recipe-source-kind-served, which a Recipe document carries.
+func (PluginDocumentBase) RecipeSourceKindServed(kind string) bool {
+	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries")
+}
+
+// RecipeAuthoredSourceField panics. This view does not carry
+// recipe-authored-source-field, which a Recipe document carries.
+func (PluginDocumentBase) RecipeAuthoredSourceField(document string, key string) (string, bool) {
+	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries")
+}
+
+// RecipeSourceKindOciModule panics. This view does not carry
+// recipe-source-kind-oci-module, which a Recipe document carries.
+func (PluginDocumentBase) RecipeSourceKindOciModule(kind string) (bool, bool) {
+	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries")
+}
+
+// RecipeAuthoredSourceReference panics. This view does not carry
+// recipe-authored-source-reference, which a Recipe document carries.
+func (PluginDocumentBase) RecipeAuthoredSourceReference(document string) (string, bool) {
+	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries")
+}
+
+// RecipeOutputLabelKeys panics. This view does not carry
+// recipe-output-label-keys, which a Recipe document carries.
+func (PluginDocumentBase) RecipeOutputLabelKeys(document string) []string {
+	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries")
+}
+
+// RecipeOutputComponentLabelKeys panics. This view does not carry
+// recipe-output-component-label-keys, which a Recipe document carries.
+func (PluginDocumentBase) RecipeOutputComponentLabelKeys(document string) []string {
+	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries")
+}
+
+// RecipePipelineStepIds panics. This view does not carry
+// recipe-pipeline-step-ids, which a Recipe document carries.
+func (PluginDocumentBase) RecipePipelineStepIds(document string) []string {
+	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
+}
+
+// RecipeAssertionNames panics. This view does not carry
+// recipe-assertion-names, which a Recipe document carries.
+func (PluginDocumentBase) RecipeAssertionNames(document string) []string {
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+}
+
+// RecipeProvidesKeys panics. This view does not carry
+// recipe-provides-keys, which a Recipe document carries.
+func (PluginDocumentBase) RecipeProvidesKeys(document string) []string {
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+}
+
+// RecipeLocalNames panics. This view does not carry recipe-local-names,
+// which a Recipe document carries.
+func (PluginDocumentBase) RecipeLocalNames(document string) []string {
+	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+}
+
+// ManifestRecipeMappingEntries panics. This view does not carry
+// manifest-recipe-mapping-entries, which a Manifest document carries.
+func (PluginDocumentBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
+	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries")
+}
+
+// ManifestRecipeMappingReference panics. This view does not carry
+// manifest-recipe-mapping-reference, which a Manifest document carries.
+func (PluginDocumentBase) ManifestRecipeMappingReference(document string, tier string, axis string, key string) (string, bool) {
+	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries")
+}
+
+// FeatureRecipeSourceDeclared panics. This view does not carry
+// feature-recipe-source-declared, which a FeatureRecipe document carries.
+func (PluginDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
+	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeValuesMappingDeclared panics. This view does not carry
+// feature-recipe-values-mapping-declared, which a FeatureRecipe document
+// carries.
+func (PluginDocumentBase) FeatureRecipeValuesMappingDeclared(document string) bool {
+	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeAuthoredSourceKind panics. This view does not carry
+// feature-recipe-authored-source-kind, which a FeatureRecipe document
+// carries.
+func (PluginDocumentBase) FeatureRecipeAuthoredSourceKind(document string) (string, bool) {
+	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeSourceKindServed panics. This view does not carry
+// feature-recipe-source-kind-served, which a FeatureRecipe document
+// carries.
+func (PluginDocumentBase) FeatureRecipeSourceKindServed(kind string) bool {
+	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeAuthoredSourceField panics. This view does not carry
+// feature-recipe-authored-source-field, which a FeatureRecipe document
+// carries.
+func (PluginDocumentBase) FeatureRecipeAuthoredSourceField(document string, key string) (string, bool) {
+	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeSourceKindOciModule panics. This view does not carry
+// feature-recipe-source-kind-oci-module, which a FeatureRecipe document
+// carries.
+func (PluginDocumentBase) FeatureRecipeSourceKindOciModule(kind string) (bool, bool) {
+	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeAuthoredSourceReference panics. This view does not carry
+// feature-recipe-authored-source-reference, which a FeatureRecipe document
+// carries.
+func (PluginDocumentBase) FeatureRecipeAuthoredSourceReference(document string) (string, bool) {
+	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipePipelineStepIds panics. This view does not carry
+// feature-recipe-pipeline-step-ids, which a FeatureRecipe document
+// carries.
+func (PluginDocumentBase) FeatureRecipePipelineStepIds(document string) []string {
+	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeAssertionNames panics. This view does not carry
+// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+func (PluginDocumentBase) FeatureRecipeAssertionNames(document string) []string {
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeProvidesKeys panics. This view does not carry
+// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+func (PluginDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeLocalNames panics. This view does not carry
+// feature-recipe-local-names, which a FeatureRecipe document carries.
+func (PluginDocumentBase) FeatureRecipeLocalNames(document string) []string {
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+}
+
+// ReleaseBoundaryPlacements panics. This view does not carry
+// release-boundary-placements, which a Release document carries.
+func (PluginDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
 	panic("this view does not carry release-boundary-placements, which a Release document carries")
 }
 
@@ -2014,6 +2844,12 @@ func (CatalogViewBase) DeclaredParameterKeys(document string) []string {
 	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
 }
 
+// AggregateExportedComponentNames panics. This view does not carry
+// aggregate-exported-component-names, which an Aggregate document carries.
+func (CatalogViewBase) AggregateExportedComponentNames(document string) []string {
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+}
+
 // EntityAssertionNameSet panics. This view does not carry
 // entity-assertion-name-set, which a Component document carries.
 func (CatalogViewBase) EntityAssertionNameSet(document string) []string {
@@ -2036,6 +2872,30 @@ func (CatalogViewBase) ComponentSchemaPillarKeys(document string) []string {
 // feature-schema-pillar-keys, which a Feature document carries.
 func (CatalogViewBase) FeatureSchemaPillarKeys(document string) []string {
 	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+}
+
+// ComponentAssertionNames panics. This view does not carry
+// component-assertion-names, which a Component document carries.
+func (CatalogViewBase) ComponentAssertionNames(document string) []string {
+	panic("this view does not carry component-assertion-names, which a Component document carries")
+}
+
+// ComponentAttachmentSlotNames panics. This view does not carry
+// component-attachment-slot-names, which a Component document carries.
+func (CatalogViewBase) ComponentAttachmentSlotNames(document string) []string {
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+}
+
+// FeatureAssertionNames panics. This view does not carry
+// feature-assertion-names, which a Feature document carries.
+func (CatalogViewBase) FeatureAssertionNames(document string) []string {
+	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+}
+
+// FeatureAttachmentSlotNames panics. This view does not carry
+// feature-attachment-slot-names, which a Feature document carries.
+func (CatalogViewBase) FeatureAttachmentSlotNames(document string) []string {
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
@@ -2239,6 +3099,24 @@ func (CatalogViewBase) RecipePipelineStepIds(document string) []string {
 	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
 }
 
+// RecipeAssertionNames panics. This view does not carry
+// recipe-assertion-names, which a Recipe document carries.
+func (CatalogViewBase) RecipeAssertionNames(document string) []string {
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+}
+
+// RecipeProvidesKeys panics. This view does not carry
+// recipe-provides-keys, which a Recipe document carries.
+func (CatalogViewBase) RecipeProvidesKeys(document string) []string {
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+}
+
+// RecipeLocalNames panics. This view does not carry recipe-local-names,
+// which a Recipe document carries.
+func (CatalogViewBase) RecipeLocalNames(document string) []string {
+	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+}
+
 // ManifestRecipeMappingEntries panics. This view does not carry
 // manifest-recipe-mapping-entries, which a Manifest document carries.
 func (CatalogViewBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
@@ -2304,6 +3182,30 @@ func (CatalogViewBase) FeatureRecipeAuthoredSourceReference(document string) (st
 // carries.
 func (CatalogViewBase) FeatureRecipePipelineStepIds(document string) []string {
 	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeAssertionNames panics. This view does not carry
+// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+func (CatalogViewBase) FeatureRecipeAssertionNames(document string) []string {
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeProvidesKeys panics. This view does not carry
+// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+func (CatalogViewBase) FeatureRecipeProvidesKeys(document string) []string {
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+}
+
+// FeatureRecipeLocalNames panics. This view does not carry
+// feature-recipe-local-names, which a FeatureRecipe document carries.
+func (CatalogViewBase) FeatureRecipeLocalNames(document string) []string {
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+}
+
+// PluginRuntimeConfigKeys panics. This view does not carry
+// plugin-runtime-config-keys, which a Plugin document carries.
+func (CatalogViewBase) PluginRuntimeConfigKeys(document string) []string {
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
 }
 
 // ReleaseBoundaryPlacements panics. This view does not carry
@@ -3814,6 +4716,7 @@ func (RenderedViewBase) BoundaryAttachmentOutputRouting(boundary string, attachm
 type AggregateDocumentFacts interface {
 	RawAggregateText(document string) []byte
 	DeclaredParameterKeys(document string) []string
+	AggregateExportedComponentNames(document string) []string
 }
 
 // ComponentDocumentFacts are the document-stage facts a Component carries.
@@ -3832,6 +4735,8 @@ type ComponentDocumentFacts interface {
 	EntityAssertionNameSet(document string) []string
 	EntityAssertionDeclaringEntity(document string, assertion string) (string, bool)
 	ComponentSchemaPillarKeys(document string) []string
+	ComponentAssertionNames(document string) []string
+	ComponentAttachmentSlotNames(document string) []string
 	ComponentSocketSelectors(document string) []DeclaredSelector
 	ComponentSlotSelectors(document string) []DeclaredSelector
 	ComponentExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool)
@@ -3852,6 +4757,8 @@ type ComponentDocumentFacts interface {
 // and a second copy would be the one that drifts.
 type FeatureDocumentFacts interface {
 	FeatureSchemaPillarKeys(document string) []string
+	FeatureAssertionNames(document string) []string
+	FeatureAttachmentSlotNames(document string) []string
 	FeatureSocketSelectors(document string) []DeclaredSelector
 	FeatureSlotSelectors(document string) []DeclaredSelector
 	FeatureExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool)
@@ -3929,6 +4836,9 @@ type RecipeDocumentFacts interface {
 	RecipeOutputLabelKeys(document string) []string
 	RecipeOutputComponentLabelKeys(document string) []string
 	RecipePipelineStepIds(document string) []string
+	RecipeAssertionNames(document string) []string
+	RecipeProvidesKeys(document string) []string
+	RecipeLocalNames(document string) []string
 }
 
 // FeatureRecipeDocumentFacts are the document-stage facts a FeatureRecipe
@@ -3953,6 +4863,25 @@ type FeatureRecipeDocumentFacts interface {
 	FeatureRecipeSourceKindOciModule(kind string) (bool, bool)
 	FeatureRecipeAuthoredSourceReference(document string) (string, bool)
 	FeatureRecipePipelineStepIds(document string) []string
+	FeatureRecipeAssertionNames(document string) []string
+	FeatureRecipeProvidesKeys(document string) []string
+	FeatureRecipeLocalNames(document string) []string
+}
+
+// PluginDocumentFacts are the document-stage facts a Plugin carries.
+//
+// An implementation presenting a Plugin asserts it, and that assertion is
+// the thing a refusing base cannot supply. A fact declared for this kind
+// then fails to compile on the implementations claiming it, and on no
+// other; without the assertion the same declaration compiles everywhere
+// and refuses when it is read, which moves the discovery from building to
+// running.
+//
+// Each method is an accessor the view chain declares and documents. The
+// documentation is not repeated here: a fact's documentation has one home,
+// and a second copy would be the one that drifts.
+type PluginDocumentFacts interface {
+	PluginRuntimeConfigKeys(document string) []string
 }
 
 // CatalogStageFacts are the facts the catalog stage declares itself, and

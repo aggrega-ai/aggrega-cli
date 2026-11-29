@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Cognitio s.r.l.
 
-// Package documentview presents one authored Recipe or FeatureRecipe to a
-// document-stage check as the named facts that kind carries.
+// Package documentview presents one authored document to a document-stage check
+// as the named facts its kind carries.
 //
-// It is the one presentation of each kind, and it sits below every package that
-// reads such a document so that each of them presents it through the same
-// producers: the load-time shape rules and the document envelope's gate both
-// present a Recipe here, and a fact one of them reads cannot come to be produced
-// differently for the other.
+// For a Recipe and a FeatureRecipe it is the one presentation of the kind, and it
+// sits below every package that reads such a document so that each of them
+// presents it through the same producers: the load-time shape rules and the
+// document envelope's gate both present a Recipe here, and a fact one of them
+// reads cannot come to be produced differently for the other.
+//
+// For a Component, a Feature, an Aggregate and a Plugin it presents the keys the
+// document writes into its maps of names, as the document arrives at the
+// document envelope's gate and before anything resolves it. The facts those
+// kinds carry about what a resolve produced are presented beside that resolve,
+// and the presentations here refuse them.
 package documentview
 
 import (
@@ -105,6 +111,12 @@ type Recipe struct {
 	// pipelineStepIDs are the ids the pipeline's steps declare, one per step, in
 	// the order the steps are written.
 	pipelineStepIDs []string
+
+	// assertionNames, providesKeys and localNames are the keys the assertions,
+	// provides and locals blocks write, each in author order.
+	assertionNames []string
+	providesKeys   []string
+	localNames     []string
 }
 
 // authoredOutputLabelKeys returns the keys a literal output-label block
@@ -185,6 +197,9 @@ func NewRecipe(path string, r *types.Recipe) Recipe {
 		outputLabelKeys:          authoredOutputLabelKeys(r.Spec.OutputLabels),
 		outputComponentLabelKeys: authoredOutputComponentLabelKeys(r.Spec.OutputComponentLabels),
 		pipelineStepIDs:          authoredPipelineStepIDs(r.Spec.Pipeline),
+		assertionNames:           authoredKeys(&r.Spec.Assertions),
+		providesKeys:             authoredKeys(&r.Spec.Provides),
+		localNames:               authoredKeys(&r.Spec.Locals),
 	}
 }
 
@@ -357,6 +372,27 @@ func (v Recipe) RecipeOutputComponentLabelKeys(document string) []string {
 func (v Recipe) RecipePipelineStepIds(document string) []string {
 	v.refuseOtherDocument(document, "RecipePipelineStepIds")
 	return v.pipelineStepIDs
+}
+
+// RecipeAssertionNames returns the assertion names the presented Recipe declares,
+// in author order.
+func (v Recipe) RecipeAssertionNames(document string) []string {
+	v.refuseOtherDocument(document, "RecipeAssertionNames")
+	return v.assertionNames
+}
+
+// RecipeProvidesKeys returns the keys the presented Recipe's provides block
+// publishes, in author order.
+func (v Recipe) RecipeProvidesKeys(document string) []string {
+	v.refuseOtherDocument(document, "RecipeProvidesKeys")
+	return v.providesKeys
+}
+
+// RecipeLocalNames returns the names the presented Recipe's locals block
+// declares, in author order.
+func (v Recipe) RecipeLocalNames(document string) []string {
+	v.refuseOtherDocument(document, "RecipeLocalNames")
+	return v.localNames
 }
 
 // refuseOtherDocument refuses an accessor call naming a document this value was
