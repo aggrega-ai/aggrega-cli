@@ -847,6 +847,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "audit-logging-azure-api-management", Reason: "a FeatureRecipe, binding core/audit-logging on the " +
 		"API Management gateway's Recipe to a halt: it emits nothing, so no resource of a configuration is an " +
 		"instance of it"},
+	{Recipe: "autogen-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on AutoGen from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "azure-managed", Reason: referenceRealization},
 	{Recipe: "backup-aws-backup", Reason: "a FeatureRecipe, realizing core/backup with an AWS Backup vault, plan " +
 		"and selection" + attachedFeature},
@@ -866,6 +869,9 @@ var notImported = []cloudimport.NotImported{
 		"name as an override, awslogs_group, so an instance of it could not be wired to them"},
 	{Recipe: "cohere", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
+	{Recipe: "crewai-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on CrewAI from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "databricks", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, so no resource of a configuration is an instance of it"},
 	{Recipe: "external-object-store", Reason: "realizes an example Component, and an import maps to no example"},
@@ -880,6 +886,9 @@ var notImported = []cloudimport.NotImported{
 		"configuration is an instance of it"},
 	{Recipe: "generated-secret", Reason: "a FeatureRecipe, realizing core/generated-secret: it emits nothing, the " +
 		"service owning its credential, so no resource of a configuration is an instance of it"},
+	{Recipe: "google-adk-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on ADK from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "google-cloud-observability", Reason: referenceRealization},
 	{Recipe: "google-secret-manager-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a " +
 		"reference to a version of a Google Cloud Secret Manager secret that exists, by its resource name: it " +
@@ -892,10 +901,16 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a reference to an " +
 		"Azure Key Vault secret that exists, by its resource ID: it emits nothing, so no resource of a " +
 		"configuration is an instance of it"},
+	{Recipe: "langgraph-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on LangGraph from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "letta", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
 	{Recipe: "lindy", Reason: referenceRealization},
+	{Recipe: "llamaindex-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on LlamaIndex from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys a task it starts without starting it, so no resource of a " +
 		"configuration is an instance of it"},
@@ -911,6 +926,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "openai", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
+	{Recipe: "openai-agents-sdk-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders " +
+		"and names no default image, the Release naming the application's, so nothing a configuration writes tells " +
+		"an application built on the OpenAI Agents SDK from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "openai-compatible", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, so no resource of a configuration is an instance of it"},
 	{Recipe: "openai-embedding", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -935,6 +953,9 @@ var notImported = []cloudimport.NotImported{
 		"names a certificate, that certificate added to the listener" + attachedFeature},
 	{Recipe: "public-ingress-native", Reason: "a FeatureRecipe, realizing core/public-ingress as the ingress the " +
 		"server's own Recipe configures: it emits nothing, so no resource of a configuration is an instance of it"},
+	{Recipe: "pydantic-ai-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Pydantic AI from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "random-password", Reason: "a FeatureRecipe, realizing core/random-password as a password the " +
 		"configuration draws when it is applied" + attachedFeature},
 	{Recipe: "replicate", Reason: "a reference realization: it writes no resource and publishes the service's " +
