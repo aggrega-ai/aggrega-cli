@@ -76,7 +76,7 @@ func TestEveryDeclaredKeyLeftEmptyIsReadUnderACatalogSchema(t *testing.T) {
 		t.Errorf("the origin reads as %+v; want the referenced schema's folded description, sensitive", got[2])
 	}
 
-	found := readPlaceholdersUnder(schema, schema, doc.Content[0], data, nil, false)
+	found := readPlaceholdersUnder(schema, schema, doc.Content[0], data, nil, readRequired)
 	if len(found) != 1 || found[0].path != "infra.port" {
 		t.Errorf("the required-only reading over the same document found %+v; want infra.port alone", found)
 	}
@@ -160,5 +160,78 @@ func TestADraftedDocumentOfAnyKindTheBinaryCarriesIsReadAgainstItsKind(t *testin
 	}
 	if _, err := PlaceholdersOf(envelope.Kind("Nonesuch"), []byte(release), "x.yaml"); err == nil {
 		t.Error("a kind the binary carries no schema for was read")
+	}
+}
+
+// TestAKeyAnOpenObjectAdmitsLeftEmptyIsRead reads a drafted entry against a
+// contract whose infra pillar is closed and holds open objects: besides every
+// declared key, every key an open object admits and the entry writes empty is
+// read, at any depth beneath it, described by the schema the object admits the
+// key under and never by the object's own description; a key a closed object
+// does not declare — closed by its own additionalProperties or by a member of
+// its allOf — and a value whose admitted schema takes no string are not. The
+// declared-keys reading over the same document reads the declared keys alone.
+//
+// 🔴 PLANTED DEFECTS:
+//   - read the declared keys alone in PlaceholdersAdmitted (pass readDeclared to
+//     readPlaceholdersUnder): the subnet, the zone and the label vanish.
+//   - leave allOf out of closed: the gated member is read.
+func TestAKeyAnOpenObjectAdmitsLeftEmptyIsRead(t *testing.T) {
+	t.Parallel()
+	schema := map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"infra": map[string]any{
+				"type":                 "object",
+				"additionalProperties": false,
+				"properties": map[string]any{
+					"image": map[string]any{"type": "string"},
+					"overrides": map[string]any{"type": "object", "additionalProperties": true,
+						"description": "Realization-specific overrides. Accepts any nested structure."},
+					"labels": map[string]any{"type": "object",
+						"additionalProperties": map[string]any{"type": "string", "description": "A label's value."}},
+					"sized": map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "integer"}},
+					"shut": map[string]any{"type": "object", "additionalProperties": false,
+						"properties": map[string]any{"a": map[string]any{"type": "string"}}},
+					"gated": map[string]any{"type": "object",
+						"allOf": []any{map[string]any{"additionalProperties": false}}},
+				},
+			},
+		},
+	}
+	data := []byte("infra:\n  image: \"\"\n  undeclared: \"\"\n  overrides:\n    subnet_id: \"\"\n    location: westeurope\n" +
+		"    network:\n      zone: \"\"\n  labels:\n    team: \"\"\n  sized:\n    count: \"\"\n  shut:\n    a: \"\"\n" +
+		"    b: \"\"\n  gated:\n    c: \"\"\n")
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	prefix := []string{"spec", "components", "api"}
+
+	got := PlaceholdersAdmitted(schema, doc.Content[0], data, prefix)
+	var paths []string
+	for _, p := range got {
+		paths = append(paths, p.KeyPath)
+	}
+	want := []string{"spec.components.api.infra.image", "spec.components.api.infra.overrides.subnet_id",
+		"spec.components.api.infra.overrides.network.zone", "spec.components.api.infra.labels.team",
+		"spec.components.api.infra.shut.a"}
+	if !slices.Equal(paths, want) {
+		t.Fatalf("read %v; want %v", paths, want)
+	}
+	if subnet := got[1]; subnet.Description != "" || subnet.Takes != "a value that is not empty" || subnet.Sensitive ||
+		!slices.Equal(subnet.Keys, []string{"spec", "components", "api", "infra", "overrides", "subnet_id"}) {
+		t.Errorf("the subnet reads as %+v; want no description of its own and any non-empty value", subnet)
+	}
+	if label := got[3]; label.Description != "A label's value." {
+		t.Errorf("the label reads as %+v; want the description of the schema the labels admit it under", label)
+	}
+
+	var declared []string
+	for _, p := range PlaceholdersUnder(schema, doc.Content[0], data, prefix) {
+		declared = append(declared, p.KeyPath)
+	}
+	if want := []string{"spec.components.api.infra.image", "spec.components.api.infra.shut.a"}; !slices.Equal(declared, want) {
+		t.Errorf("the declared-keys reading read %v; want %v", declared, want)
 	}
 }

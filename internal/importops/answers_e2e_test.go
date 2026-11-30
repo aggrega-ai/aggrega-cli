@@ -121,8 +121,8 @@ func (p *recordingPull) pull(_ context.Context, release string) ([]string, error
 // 🔴 PLANTED DEFECTS:
 //   - read only the kind schemas in readOwed (return before the catalog reading):
 //     the model, image and origin rows vanish and the key list reddens.
-//   - have the declared-keys reading follow the required lists (pass false to
-//     readPlaceholdersUnder in PlaceholdersUnder): none of the catalog values is
+//   - have the declared-keys reading follow the required lists (pass readRequired
+//     to readPlaceholdersUnder in PlaceholdersUnder): none of the catalog values is
 //     required, so the same three rows vanish.
 func TestAnImportNobodyIsAskedInListsEveryValueItsDraftsOwe(t *testing.T) {
 	t.Parallel()
@@ -439,6 +439,107 @@ func TestAValueDeclaredThroughAPillarDefinitionIsOwedAndAsked(t *testing.T) {
 	}
 	if !strings.Contains(string(release), `image: "example/server:1.0.0"`) || !strings.Contains(string(release), `note: "kept"`) {
 		t.Errorf("the drafted Release does not carry the answered image beside the kept note:\n%s", release)
+	}
+}
+
+// openObjectsComponent is the owing Component's schema with an object open to
+// any key in each pillar: settings among its values, overrides among its infra.
+const openObjectsComponent = `    values:
+      model: { type: string, description: "The model the server calls." }
+      settings: { type: object, additionalProperties: true }
+    infra:
+      image: { type: string, description: "Container image running the server." }
+      note: { type: string }
+      overrides: { type: object, additionalProperties: true, description: "Realization-specific overrides." }
+`
+
+// subnetComment is the comment the owing Release with open objects writes above
+// the subnet it leaves empty.
+const subnetComment = "Left for the Release, since the source cannot supply it: the subnet the server joins."
+
+// TestAValueLeftEmptyInAnOpenObjectOfTheReleaseIsOwed imports the owing drafts
+// against a Component whose values and infra each hold an object open to any
+// key, the drafted Release leaving a subnet and a zone empty inside the open
+// infra object and the drafted Aggregate a mode inside the open values object:
+// the subnet and the zone are owed in the order the Release writes them, the
+// subnet described by the comment written above it and the zone, which has none,
+// by what it takes; the mode is not, since only a Release is read for keys an
+// object admits without declaring them, and neither is the key the closed infra
+// pillar does not declare. The answers file lists the subnet under its comment,
+// and once it answers the subnet and the zone, a sync writes both into the
+// drafted Release in place of their empty values and owes neither.
+//
+// 🔴 PLANTED DEFECTS:
+//   - read the Release with the declared-keys reading (validateops.PlaceholdersUnder
+//     in place of PlaceholdersAdmitted in owedReader.under): the subnet and the
+//     zone are not owed.
+//   - read the Aggregate for admitted keys too: the mode is owed.
+func TestAValueLeftEmptyInAnOpenObjectOfTheReleaseIsOwed(t *testing.T) {
+	t.Parallel()
+	rw := editedOwingWorkspace(t, catalogEdit{rel: "components/owing.yaml", body: importopstest.OwingComponent,
+		written: "    values:\n      model: { type: string, description: \"The model the server calls.\" }\n" +
+			"    infra:\n      image: { type: string, description: \"Container image running the server.\" }\n" +
+			"      note: { type: string }\n",
+		replacement: openObjectsComponent})
+	aggregate := strings.Replace(importopstest.OwingAggregate, "        model: \"\"\n",
+		"        model: \"\"\n        settings:\n          mode: \"\"\n", 1)
+	release := strings.Replace(importopstest.OwingRelease, "        extra: \"\"\n", "        extra: \"\"\n"+
+		"        overrides:\n          # "+subnetComment+"\n          subnet_id: \"\"\n          location: \"westeurope\"\n"+
+		"          network:\n            zone: \"\"\n", 1)
+	if aggregate == importopstest.OwingAggregate || release == importopstest.OwingRelease {
+		t.Fatal("the owing drafts no longer read as this case edits them")
+	}
+	source := importopstest.WriteSource(t, filepath.Join(t.TempDir(), "drafts.txt"), importopstest.DraftSetBody(
+		abi.ScaffoldFile{Path: "aggregate.yaml", Content: aggregate}, abi.ScaffoldFile{Path: "release.yaml", Content: release}))
+	outputDir := filepath.Join(rw.Root(), "drafts")
+	res := owingImport(t, rw, source, outputDir, Options{})
+
+	const subnet, zone = "spec.components.api.infra.overrides.subnet_id", "spec.components.api.infra.overrides.network.zone"
+	want := []string{
+		"aggregate.yaml spec.components.api.values.model",
+		"release.yaml spec.manifest",
+		"release.yaml spec.components.api.infra.image",
+		"release.yaml " + subnet,
+		"release.yaml " + zone,
+		"release.yaml spec.components.api.features.cred.infra.origin",
+	}
+	if got := owedKeys(res.Owed); !slices.Equal(got, want) {
+		t.Fatalf("the drafts owe\n  %v\nwant\n  %v", got, want)
+	}
+	if got := res.Owed[3].Question(); got != subnetComment || res.Owed[3].Sensitive {
+		t.Errorf("the subnet is described as %q (sensitive %v); want the comment above it, %q", got,
+			res.Owed[3].Sensitive, subnetComment)
+	}
+	if got := res.Owed[4].Question(); got != "a value that is not empty" {
+		t.Errorf("the zone is described as %q; want what it takes", got)
+	}
+	answers := filepath.Join(filepath.Dir(source), AnswersFileName)
+	written, err := os.ReadFile(answers)
+	if err != nil {
+		t.Fatalf("read the answers file: %v", err)
+	}
+	if !strings.Contains(string(written), "  # "+subnetComment+"\n  "+subnet+": \"\"\n") {
+		t.Errorf("the answers file does not list the subnet, unanswered, under its comment:\n%s", written)
+	}
+
+	const subnetID = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-net/providers/" +
+		"Microsoft.Network/virtualNetworks/vnet-core/subnets/snet-app"
+	body := "release.yaml:\n  " + subnet + ": \"" + subnetID + "\"\n  " + zone + ": \"1\"\n"
+	if err := os.WriteFile(answers, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	synced := owingImport(t, rw, source, outputDir, Options{Sync: true})
+	if got := owedKeys(synced.Owed); slices.Contains(got, "release.yaml "+subnet) || slices.Contains(got, "release.yaml "+zone) {
+		t.Errorf("the answered subnet or zone is still owed: %v", got)
+	}
+	drafted, err := os.ReadFile(filepath.Join(outputDir, "release.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	answered := strings.NewReplacer(`subnet_id: ""`, `subnet_id: "`+subnetID+`"`, `zone: ""`, `zone: "1"`).Replace(release)
+	if string(drafted) != answered {
+		t.Errorf("the synced Release is\n%s\nwant the subnet and the zone answered and nothing else moved\n%s", drafted,
+			answered)
 	}
 }
 

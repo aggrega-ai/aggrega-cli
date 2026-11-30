@@ -107,9 +107,9 @@ type owedCatalog interface {
 // says one is supplied, in the order the drafts are written and, within a
 // document, in the order its keys are.
 //
-// Two schemas are read, by one reading ([validateops.PlaceholdersOf] and
-// [validateops.PlaceholdersUnder], the reading `aggrega validate` reports an
-// empty required value under):
+// Two schemas are read, by one reading ([validateops.PlaceholdersOf],
+// [validateops.PlaceholdersUnder] and [validateops.PlaceholdersAdmitted], the
+// reading `aggrega validate` reports an empty required value under):
 //
 //   - each drafted document's own kind schema, for every value it requires;
 //   - the catalog schema each drafted instance or attachment is of — a drafted
@@ -118,7 +118,12 @@ type owedCatalog interface {
 //     entry's infra against the Component the Aggregate names it as, and the
 //     Release's parameters against the drafted Aggregate's own declarations —
 //     for every value written empty under a key that schema declares, required
-//     or not. Nothing supplied such a value, so the draft cannot have meant it.
+//     or not, and, in a drafted Release entry, under a key an object of that
+//     schema open to any key admits. Nothing supplied such a value, so the draft
+//     cannot have meant it: a Release entry's open objects hold keys its Recipe
+//     reads rather than keys a schema names, such as the identifier of an
+//     existing resource an import leaves for the operator, and every value there
+//     is the Release's to supply.
 //
 // What is not a YAML document of a kind the binary carries a schema for is not
 // read, and neither is the text of a block scalar — a flow or an application's
@@ -210,9 +215,24 @@ func sortedOwed(drafted []draftedFile, owed []Owed) []Owed {
 // is the Release's own enumeration; which type each instance is of is read off
 // the one reading the drafted Manifest is composed from ([readDraftNeeds]), keyed
 // by the id a build gives each instance and the name it gives each attachment.
+//
+// admitted says the document read is a drafted Release, whose entries are read
+// for the keys an open object admits as well as the declared ones ([owedReader.under]).
 type owedReader struct {
-	lookup resolver.CatalogLookup
-	needs  draftNeeds
+	lookup   resolver.CatalogLookup
+	needs    draftNeeds
+	admitted bool
+}
+
+// under reads node against schema, a pillar's: every key the schema declares and,
+// where the reader reads a drafted Release, every key an object of it open to any
+// key admits.
+func (r owedReader) under(schema map[string]any, node *yaml.Node, data []byte,
+	path []string) []validateops.Placeholder {
+	if r.admitted {
+		return validateops.PlaceholdersAdmitted(schema, node, data, path)
+	}
+	return validateops.PlaceholdersUnder(schema, node, data, path)
 }
 
 // aggregate reads the drafted Aggregate's instances: their own pillars against
@@ -256,8 +276,11 @@ func (r owedReader) aggregate(top *yaml.Node, data []byte) []validateops.Placeho
 // written at are the Release's own enumeration ([types.BoundaryComponentDeclarations]);
 // this reads the entry's node off that key path. A Release declaring its
 // components at the top level is read as the one boundary those components form,
-// whose key paths open at spec.
+// whose key paths open at spec. Each entry is read for the keys an open object
+// admits too; the parameters, which the Aggregate declares, are read for the
+// declared ones alone.
 func (r owedReader) release(top *yaml.Node, data []byte, aggregateContent string) []validateops.Placeholder {
+	r.admitted = true
 	_, spec := mappingEntry(top, "spec")
 	var out []validateops.Placeholder
 	if _, params := mappingEntry(spec, "parameters"); params != nil {
@@ -326,7 +349,7 @@ func (r owedReader) instance(typ string, n *yaml.Node, data []byte, path []strin
 	var out []validateops.Placeholder
 	if typ != "" {
 		if schema, ok := resolver.CompileComponentSchema(r.lookup, typ); ok {
-			out = append(out, pillarPlaceholders(schema, n, data, path)...)
+			out = append(out, r.pillarPlaceholders(schema, n, data, path)...)
 		}
 	}
 	_, feats := mappingEntry(n, "features")
@@ -341,7 +364,7 @@ func (r owedReader) instance(typ string, n *yaml.Node, data []byte, path []strin
 						continue
 					}
 					if schema, ok := resolver.CompileSocketPillarSchema(r.lookup, typ, socket, pillar); ok {
-						out = append(out, pillarPlaceholders(schema, conn, data, connPath)...)
+						out = append(out, r.pillarPlaceholders(schema, conn, data, connPath)...)
 					}
 				}
 			}
@@ -367,7 +390,7 @@ func (r owedReader) attachments(n *yaml.Node, data []byte, path []string, alias 
 			return
 		}
 		if schema, ok := resolver.CompileFeatureSchema(r.lookup, typ); ok {
-			out = append(out, pillarPlaceholders(schema, att, data, append(append([]string(nil), path...), slot))...)
+			out = append(out, r.pillarPlaceholders(schema, att, data, append(append([]string(nil), path...), slot))...)
 		}
 	})
 	return out
@@ -376,7 +399,8 @@ func (r owedReader) attachments(n *yaml.Node, data []byte, path []string, alias 
 // pillarPlaceholders reads n — an instance, an attachment or a connection — against
 // compiled, a contract compiled with each pillar it declares nested under the
 // pillar's name: each pillar n writes, in the order it writes them, is read against
-// that pillar's own schema, its key path continuing path with the pillar's name.
+// that pillar's own schema ([owedReader.under]), its key path continuing path with
+// the pillar's name.
 //
 // 🔴 Reading each pillar against its own schema, rather than n against compiled, is
 // what makes a reference inside a pillar resolve as the catalog resolves it: a
@@ -384,7 +408,8 @@ func (r owedReader) attachments(n *yaml.Node, data []byte, path []string, alias 
 // declares, or "#/properties/<name>" naming another of its properties — is read
 // from the root of that pillar's schema, and from the root of compiled it names
 // nothing, so the value under it would go unread.
-func pillarPlaceholders(compiled map[string]any, n *yaml.Node, data []byte, path []string) []validateops.Placeholder {
+func (r owedReader) pillarPlaceholders(compiled map[string]any, n *yaml.Node, data []byte,
+	path []string) []validateops.Placeholder {
 	pillars, _ := compiled["properties"].(map[string]any)
 	var out []validateops.Placeholder
 	read := map[string]bool{}
@@ -394,7 +419,7 @@ func pillarPlaceholders(compiled map[string]any, n *yaml.Node, data []byte, path
 			return
 		}
 		read[pillar] = true
-		out = append(out, validateops.PlaceholdersUnder(schema, value, data, slices.Concat(path, []string{pillar}))...)
+		out = append(out, r.under(schema, value, data, slices.Concat(path, []string{pillar}))...)
 	})
 	return out
 }

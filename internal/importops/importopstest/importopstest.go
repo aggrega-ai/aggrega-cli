@@ -720,8 +720,8 @@ spec:
 // holds: an instance of example/owing whose model is empty, carrying an
 // example/credential attachment, and a Release naming no Manifest whose entry
 // leaves the image and the credential's origin empty. A key no schema declares
-// written empty (extra), a declared key written with a value (note), and an empty
-// string inside a block scalar (definition) are not owed.
+// or admits written empty (extra), a declared key written with a value (note),
+// and an empty string inside a block scalar (definition) are not owed.
 const OwingAggregate = "apiVersion: " + apiversion.APIVersion + "\n" + `kind: Aggregate
 metadata:
   name: owing

@@ -1,0 +1,21 @@
+{
+  // A container app placed in a managed environment the operator owns, which
+  // the template names by its resource ID.
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "resources": [
+    {
+      "type": "Microsoft.App/containerApps",
+      "apiVersion": "2024-03-01",
+      "name": "web",
+      "location": "westeurope",
+      "properties": {
+        "environmentId": "[resourceId('Microsoft.App/managedEnvironments', 'cae-shared')]",
+        "configuration": { "ingress": { "external": false, "targetPort": 8080 } },
+        "template": {
+          "containers": [ { "name": "web", "image": "ghcr.io/example/web:1.4.2" } ]
+        }
+      }
+    }
+  ]
+}

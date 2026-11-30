@@ -1,0 +1,30 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: A service in an ECS cluster the template declares, which the operator owns once the service is imported.
+Resources:
+  Cluster:
+    Type: AWS::ECS::Cluster
+  ApiTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: orders-api
+      Cpu: "256"
+      Memory: "512"
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      ExecutionRoleArn: arn:aws:iam::123456789012:role/orders-exec
+      ContainerDefinitions:
+        - Name: api
+          Image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/orders-api:1.4.2
+          PortMappings:
+            - ContainerPort: 8080
+  Api:
+    Type: AWS::ECS::Service
+    Properties:
+      Cluster: !Ref Cluster
+      DesiredCount: 1
+      LaunchType: FARGATE
+      TaskDefinition: !Ref ApiTask
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          Subnets: [subnet-0a1b2c3d]
+          AssignPublicIp: DISABLED

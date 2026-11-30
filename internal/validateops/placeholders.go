@@ -254,7 +254,30 @@ func PlaceholdersUnder(schema map[string]any, node *yaml.Node, data []byte, pref
 	if schema == nil || node == nil {
 		return nil
 	}
-	return exported(readPlaceholdersUnder(schema, schema, node, data, prefix, true))
+	return exported(readPlaceholdersUnder(schema, schema, node, data, prefix, readDeclared))
+}
+
+// PlaceholdersAdmitted reads node as [PlaceholdersUnder] does, and also reads
+// every key a mapping writes that its schema admits without declaring — a member
+// of an object open to keys it does not name — against the schema the object
+// admits such a key under, descending every such mapping the same way. A value
+// read so is described by that schema alone, never by the open object's own
+// description, which says what the object holds rather than what one member of
+// it is; where that schema says nothing, the value takes any non-empty value.
+//
+// An object is open where its additionalProperties is true, a schema, or absent,
+// and neither it nor a member of its allOf sets additionalProperties or
+// unevaluatedProperties to false. A key admitted only through patternProperties
+// is not read.
+//
+// It is the reading of a document whose every value someone supplies by hand,
+// such as a drafted Release: a value left empty there, under a key an object
+// admits, is one nothing supplied, whether or not a schema names the key.
+func PlaceholdersAdmitted(schema map[string]any, node *yaml.Node, data []byte, prefix []string) []Placeholder {
+	if schema == nil || node == nil {
+		return nil
+	}
+	return exported(readPlaceholdersUnder(schema, schema, node, data, prefix, readAdmitted))
 }
 
 // exported projects found placeholders onto the exported shape.
@@ -324,27 +347,42 @@ func readPlaceholders(kind envelope.Kind, data []byte, path string) ([]placehold
 		}
 		top = top.Content[0]
 	}
-	return readPlaceholdersUnder(root, root, top, data, nil, false), nil
+	return readPlaceholdersUnder(root, root, top, data, nil, readRequired), nil
 }
 
-// readPlaceholdersUnder is the one walk both readings take: it reads node against
-// schema, a schema inside the document root its references resolve against, and
-// returns the values node leaves as an empty string, ordered by where each sits,
-// each path opening with prefix. With declared false it follows the `required`
-// lists as [readPlaceholders] describes; with declared true it reads every key
-// node writes that schema declares a property for, required or not, and descends
-// every such mapping — the reading of a drafted value no source supplied, under a
-// key a catalog entity's schema declares.
+// keyReading is which keys of a mapping a walk reads.
+type keyReading int
+
+const (
+	// readRequired reads the keys the schema requires, as [readPlaceholders]
+	// describes.
+	readRequired keyReading = iota
+	// readDeclared reads every key the schema declares a property for, required
+	// or not.
+	readDeclared
+	// readAdmitted reads every key the schema declares a property for, and every
+	// other key an open object admits ([PlaceholdersAdmitted]).
+	readAdmitted
+)
+
+// readPlaceholdersUnder is the one walk every reading takes: it reads node
+// against schema, a schema inside the document root its references resolve
+// against, and returns the values node leaves as an empty string, ordered by
+// where each sits, each path opening with prefix. reading says which keys of each
+// mapping are read: the required ones, as [readPlaceholders] describes; every key
+// the schema declares a property for, required or not, descending every such
+// mapping — the reading of a drafted value no source supplied, under a key a
+// catalog entity's schema declares; or those and every key an open object admits.
 func readPlaceholdersUnder(root, schema map[string]any, node *yaml.Node, data []byte, prefix []string,
-	declared bool) []placeholder {
+	reading keyReading) []placeholder {
 	r := placeholderReader{
 		root: root,
 		// The refusal prints each position for a reader of the document, so its
 		// column counts characters, the unit yaml.v3 records a node's column in:
 		// an index counting bytes would print a later column on a line where a
 		// multi-byte character precedes the key.
-		idx:      yamlpos.BuildLineIndexWithEncoding(data, yamlpos.PositionEncodingUTF32),
-		declared: declared,
+		idx:     yamlpos.BuildLineIndexWithEncoding(data, yamlpos.PositionEncodingUTF32),
+		reading: reading,
 	}
 	r.walk(schema, node, prefix, 0)
 	sort.SliceStable(r.found, func(i, j int) bool {
@@ -361,30 +399,66 @@ func readPlaceholdersUnder(root, schema map[string]any, node *yaml.Node, data []
 const maxSchemaDepth = 64
 
 // placeholderReader carries one walk: the schema document references resolve
-// against, the index positions are converted through, whether every declared key
-// is read rather than only the required ones, and what was found.
+// against, the index positions are converted through, which keys of each mapping
+// are read, and what was found.
 type placeholderReader struct {
-	root     map[string]any
-	idx      yamlpos.LineIndex
-	declared bool
-	found    []placeholder
+	root    map[string]any
+	idx     yamlpos.LineIndex
+	reading keyReading
+	found   []placeholder
 }
 
 // namesOf returns the keys a mapping of the document is read under: the names the
-// schema requires, or, where every declared key is read, each key the mapping
-// writes that the schema declares a property for, in the order it writes them.
+// schema requires; or each key the mapping writes that the schema declares a
+// property for, or, where admitted keys are read too, that an open object admits,
+// in the order it writes them.
 func (r *placeholderReader) namesOf(schema map[string]any, node *yaml.Node) []string {
-	if !r.declared {
+	if r.reading == readRequired {
 		return r.requiredOf(schema, node, 0)
 	}
+	open := r.reading == readAdmitted && r.admittedOf(schema) != nil
 	var names []string
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		name := node.Content[i].Value
-		if r.propertyOf(schema, name, 0) != nil {
+		if open || r.propertyOf(schema, name, 0) != nil {
 			names = append(names, name)
 		}
 	}
 	return dedupe(names)
+}
+
+// admittedOf returns the schema an open object admits a key it does not declare
+// under, as [PlaceholdersAdmitted] reads it: the schema its additionalProperties
+// gives, or one saying nothing where that is true or absent. It is nil where the
+// object is closed: its additionalProperties or unevaluatedProperties, or a
+// member of its allOf's, is false.
+func (r *placeholderReader) admittedOf(schema map[string]any) map[string]any {
+	schema = r.resolve(schema, 0)
+	if schema == nil || r.closed(schema, 0) {
+		return nil
+	}
+	if admitted, ok := schema["additionalProperties"].(map[string]any); ok {
+		return admitted
+	}
+	return map[string]any{}
+}
+
+// closed reports whether schema, or a member of its allOf, refuses every key it
+// does not declare.
+func (r *placeholderReader) closed(schema map[string]any, depth int) bool {
+	schema = r.resolve(schema, depth)
+	if schema == nil || depth > maxSchemaDepth {
+		return false
+	}
+	if schema["additionalProperties"] == false || schema["unevaluatedProperties"] == false {
+		return true
+	}
+	for _, member := range asSlice(schema["allOf"]) {
+		if m, ok := member.(map[string]any); ok && r.closed(m, depth+1) {
+			return true
+		}
+	}
+	return false
 }
 
 // walk reads one mapping of the document against the schema that governs it.
@@ -404,6 +478,9 @@ func (r *placeholderReader) walk(schema map[string]any, node *yaml.Node, keyPath
 			continue
 		}
 		written := r.propertyOf(schema, name, 0)
+		if written == nil && r.reading == readAdmitted {
+			written = r.admittedOf(schema)
+		}
 		prop := r.resolve(written, 0)
 		path := append(append([]string(nil), keyPath...), name)
 		switch {
