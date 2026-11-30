@@ -231,6 +231,14 @@ func (v featureDocumentView) FeatureAttachmentSlotNames(document string) []strin
 	return nil
 }
 
+// FeatureSelectorImportKeyTerms is presented where the document envelope's gate
+// reads the Feature as it arrives, and no presentation built here carries it.
+func (v featureDocumentView) FeatureSelectorImportKeyTerms(document string) []string {
+	v.refuseOtherDocument(document, "FeatureSelectorImportKeyTerms")
+	v.refuseOtherPresentation(featureMapsOfNames, "FeatureSelectorImportKeyTerms")
+	return nil
+}
+
 // refuseOtherPresentation refuses an accessor call for a fact this value was not
 // built to answer, because answering would report an absence the document does not
 // have — a rule cannot tell an empty answer from a Feature that declared nothing.

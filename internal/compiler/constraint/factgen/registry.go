@@ -841,6 +841,24 @@ var facts = []factDecl{
 			"them, and an Aggregate declaring no such map declares none.",
 	},
 	{
+		Name:        "aggregate-instance-import-key-blocks",
+		Stage:       "document",
+		SourceField: "types.AggregateSpec.Components",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "AggregateInstanceImportKeyBlocks are the per-instance blocks of the " +
+			"presented Aggregate that write `$import` as a key at their root, each " +
+			"named by its path beneath `spec`: subsystems before components, each " +
+			"scope in author order.\n\nA block is the `values` or `annotations` of a component, of a " +
+			"subsystem or of an attachment, and the `values` of a connection a " +
+			"component or an attachment draws, wherever in the nesting of subsystems " +
+			"it is written. The blocks are read as the document writes them, so a " +
+			"block the contract a Component or Feature declares would admit a key " +
+			"in is among them: `$import` is a language directive, and what a " +
+			"contract admits does not make it content.",
+	},
+	{
 		Name:        "entity-assertion-name-set",
 		Stage:       "document",
 		SourceField: "types.ComponentSpec.Assertions",
@@ -966,6 +984,21 @@ var facts = []factDecl{
 		Doc: "FeatureAttachmentSlotNames are the attachment slots the presented " +
 			"Feature's own featuresSchema map declares, in author order, declared " +
 			"beside the Component's fact for the reason the assertion names are.",
+	},
+	{
+		Name:        "feature-selector-import-key-terms",
+		Stage:       "document",
+		SourceField: "types.FeatureSpec.AppliesToAnyOf",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "FeatureSelectorImportKeyTerms are the entries of the presented " +
+			"Feature's appliesToAnyOf list that write a flat key-value map with " +
+			"`$import` among its keys, each named by its path beneath `spec`, in " +
+			"list order.\n\nThe map form of an entry takes its keys as label " +
+			"names, so the key is read as one more label requirement and " +
+			"nothing is imported. An entry written as a selector string is not " +
+			"read: it holds no key.",
 	},
 	{
 		Name:         "component-socket-selectors",
@@ -1226,6 +1259,25 @@ var facts = []factDecl{
 			"along it declares them at all.\n\nIt is the counterpart of the " +
 			"chain's boundaries fact, and the reason both exist rather than one " +
 			"answering both sides is stated there.",
+	},
+	{
+		Name:        "release-instance-import-key-blocks",
+		Stage:       "document",
+		SourceField: "types.ReleaseSpec.Components",
+		Subject:     []string{"document"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "ReleaseInstanceImportKeyBlocks are the per-instance blocks of the " +
+			"presented Release that write `$import` as a key at their root, each " +
+			"named by its path beneath `spec`: boundaries before components, each " +
+			"scope in author order.\n\nA block is the `annotations` of a boundary or of a routed " +
+			"component, the `infra` of a routed component, of an attachment and of a " +
+			"connection a component draws, and the `infra` of an attachment on such a " +
+			"connection, in every boundary and routed sub-module the document " +
+			"writes. The blocks are read as the document writes them, so a block " +
+			"the contract a Component or Feature declares would admit a key in is " +
+			"among them: `$import` is a language directive, and what a contract " +
+			"admits does not make it content.",
 	},
 	{
 		Name:         "release-extends-chain-inherited-literal-directories",

@@ -74,6 +74,12 @@ func (AggregateDocumentBase) FeatureAttachmentSlotNames(document string) []strin
 	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
 }
 
+// FeatureSelectorImportKeyTerms panics. This view does not carry
+// feature-selector-import-key-terms, which a Feature document carries.
+func (AggregateDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
+}
+
 // ComponentSocketSelectors panics. This view does not carry
 // component-socket-selectors, which a Component document carries.
 func (AggregateDocumentBase) ComponentSocketSelectors(document string) []DeclaredSelector {
@@ -158,6 +164,12 @@ func (AggregateDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document st
 // carries.
 func (AggregateDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
 	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+}
+
+// ReleaseInstanceImportKeyBlocks panics. This view does not carry
+// release-instance-import-key-blocks, which a Release document carries.
+func (AggregateDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
@@ -424,6 +436,13 @@ func (ComponentDocumentBase) AggregateExportedComponentNames(document string) []
 	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
 }
 
+// AggregateInstanceImportKeyBlocks panics. This view does not carry
+// aggregate-instance-import-key-blocks, which an Aggregate document
+// carries.
+func (ComponentDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+}
+
 // FeatureSchemaPillarKeys panics. This view does not carry
 // feature-schema-pillar-keys, which a Feature document carries.
 func (ComponentDocumentBase) FeatureSchemaPillarKeys(document string) []string {
@@ -440,6 +459,12 @@ func (ComponentDocumentBase) FeatureAssertionNames(document string) []string {
 // feature-attachment-slot-names, which a Feature document carries.
 func (ComponentDocumentBase) FeatureAttachmentSlotNames(document string) []string {
 	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+}
+
+// FeatureSelectorImportKeyTerms panics. This view does not carry
+// feature-selector-import-key-terms, which a Feature document carries.
+func (ComponentDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
 }
 
 // FeatureSocketSelectors panics. This view does not carry
@@ -502,6 +527,12 @@ func (ComponentDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document st
 // carries.
 func (ComponentDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
 	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+}
+
+// ReleaseInstanceImportKeyBlocks panics. This view does not carry
+// release-instance-import-key-blocks, which a Release document carries.
+func (ComponentDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
@@ -768,6 +799,13 @@ func (FeatureDocumentBase) AggregateExportedComponentNames(document string) []st
 	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
 }
 
+// AggregateInstanceImportKeyBlocks panics. This view does not carry
+// aggregate-instance-import-key-blocks, which an Aggregate document
+// carries.
+func (FeatureDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+}
+
 // EntityAssertionNameSet panics. This view does not carry
 // entity-assertion-name-set, which a Component document carries.
 func (FeatureDocumentBase) EntityAssertionNameSet(document string) []string {
@@ -858,6 +896,12 @@ func (FeatureDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document stri
 // carries.
 func (FeatureDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
 	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+}
+
+// ReleaseInstanceImportKeyBlocks panics. This view does not carry
+// release-instance-import-key-blocks, which a Release document carries.
+func (FeatureDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
@@ -1124,6 +1168,13 @@ func (ManifestDocumentBase) AggregateExportedComponentNames(document string) []s
 	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
 }
 
+// AggregateInstanceImportKeyBlocks panics. This view does not carry
+// aggregate-instance-import-key-blocks, which an Aggregate document
+// carries.
+func (ManifestDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+}
+
 // EntityAssertionNameSet panics. This view does not carry
 // entity-assertion-name-set, which a Component document carries.
 func (ManifestDocumentBase) EntityAssertionNameSet(document string) []string {
@@ -1170,6 +1221,12 @@ func (ManifestDocumentBase) FeatureAssertionNames(document string) []string {
 // feature-attachment-slot-names, which a Feature document carries.
 func (ManifestDocumentBase) FeatureAttachmentSlotNames(document string) []string {
 	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+}
+
+// FeatureSelectorImportKeyTerms panics. This view does not carry
+// feature-selector-import-key-terms, which a Feature document carries.
+func (ManifestDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
@@ -1244,6 +1301,12 @@ func (ManifestDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document str
 // carries.
 func (ManifestDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
 	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+}
+
+// ReleaseInstanceImportKeyBlocks panics. This view does not carry
+// release-instance-import-key-blocks, which a Release document carries.
+func (ManifestDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
@@ -1468,6 +1531,13 @@ func (ReleaseDocumentBase) AggregateExportedComponentNames(document string) []st
 	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
 }
 
+// AggregateInstanceImportKeyBlocks panics. This view does not carry
+// aggregate-instance-import-key-blocks, which an Aggregate document
+// carries.
+func (ReleaseDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+}
+
 // EntityAssertionNameSet panics. This view does not carry
 // entity-assertion-name-set, which a Component document carries.
 func (ReleaseDocumentBase) EntityAssertionNameSet(document string) []string {
@@ -1514,6 +1584,12 @@ func (ReleaseDocumentBase) FeatureAssertionNames(document string) []string {
 // feature-attachment-slot-names, which a Feature document carries.
 func (ReleaseDocumentBase) FeatureAttachmentSlotNames(document string) []string {
 	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+}
+
+// FeatureSelectorImportKeyTerms panics. This view does not carry
+// feature-selector-import-key-terms, which a Feature document carries.
+func (ReleaseDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
@@ -1827,6 +1903,13 @@ func (RecipeDocumentBase) AggregateExportedComponentNames(document string) []str
 	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
 }
 
+// AggregateInstanceImportKeyBlocks panics. This view does not carry
+// aggregate-instance-import-key-blocks, which an Aggregate document
+// carries.
+func (RecipeDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+}
+
 // EntityAssertionNameSet panics. This view does not carry
 // entity-assertion-name-set, which a Component document carries.
 func (RecipeDocumentBase) EntityAssertionNameSet(document string) []string {
@@ -1873,6 +1956,12 @@ func (RecipeDocumentBase) FeatureAssertionNames(document string) []string {
 // feature-attachment-slot-names, which a Feature document carries.
 func (RecipeDocumentBase) FeatureAttachmentSlotNames(document string) []string {
 	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+}
+
+// FeatureSelectorImportKeyTerms panics. This view does not carry
+// feature-selector-import-key-terms, which a Feature document carries.
+func (RecipeDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
@@ -1959,6 +2048,12 @@ func (RecipeDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document strin
 // carries.
 func (RecipeDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
 	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+}
+
+// ReleaseInstanceImportKeyBlocks panics. This view does not carry
+// release-instance-import-key-blocks, which a Release document carries.
+func (RecipeDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
@@ -2130,6 +2225,13 @@ func (FeatureRecipeDocumentBase) AggregateExportedComponentNames(document string
 	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
 }
 
+// AggregateInstanceImportKeyBlocks panics. This view does not carry
+// aggregate-instance-import-key-blocks, which an Aggregate document
+// carries.
+func (FeatureRecipeDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+}
+
 // EntityAssertionNameSet panics. This view does not carry
 // entity-assertion-name-set, which a Component document carries.
 func (FeatureRecipeDocumentBase) EntityAssertionNameSet(document string) []string {
@@ -2176,6 +2278,12 @@ func (FeatureRecipeDocumentBase) FeatureAssertionNames(document string) []string
 // feature-attachment-slot-names, which a Feature document carries.
 func (FeatureRecipeDocumentBase) FeatureAttachmentSlotNames(document string) []string {
 	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+}
+
+// FeatureSelectorImportKeyTerms panics. This view does not carry
+// feature-selector-import-key-terms, which a Feature document carries.
+func (FeatureRecipeDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
@@ -2262,6 +2370,12 @@ func (FeatureRecipeDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(documen
 // carries.
 func (FeatureRecipeDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
 	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+}
+
+// ReleaseInstanceImportKeyBlocks panics. This view does not carry
+// release-instance-import-key-blocks, which a Release document carries.
+func (FeatureRecipeDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
@@ -2455,6 +2569,13 @@ func (PluginDocumentBase) AggregateExportedComponentNames(document string) []str
 	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
 }
 
+// AggregateInstanceImportKeyBlocks panics. This view does not carry
+// aggregate-instance-import-key-blocks, which an Aggregate document
+// carries.
+func (PluginDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+}
+
 // EntityAssertionNameSet panics. This view does not carry
 // entity-assertion-name-set, which a Component document carries.
 func (PluginDocumentBase) EntityAssertionNameSet(document string) []string {
@@ -2501,6 +2622,12 @@ func (PluginDocumentBase) FeatureAssertionNames(document string) []string {
 // feature-attachment-slot-names, which a Feature document carries.
 func (PluginDocumentBase) FeatureAttachmentSlotNames(document string) []string {
 	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+}
+
+// FeatureSelectorImportKeyTerms panics. This view does not carry
+// feature-selector-import-key-terms, which a Feature document carries.
+func (PluginDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
@@ -2587,6 +2714,12 @@ func (PluginDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document strin
 // carries.
 func (PluginDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
 	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+}
+
+// ReleaseInstanceImportKeyBlocks panics. This view does not carry
+// release-instance-import-key-blocks, which a Release document carries.
+func (PluginDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
@@ -2850,6 +2983,13 @@ func (CatalogViewBase) AggregateExportedComponentNames(document string) []string
 	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
 }
 
+// AggregateInstanceImportKeyBlocks panics. This view does not carry
+// aggregate-instance-import-key-blocks, which an Aggregate document
+// carries.
+func (CatalogViewBase) AggregateInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+}
+
 // EntityAssertionNameSet panics. This view does not carry
 // entity-assertion-name-set, which a Component document carries.
 func (CatalogViewBase) EntityAssertionNameSet(document string) []string {
@@ -2896,6 +3036,12 @@ func (CatalogViewBase) FeatureAssertionNames(document string) []string {
 // feature-attachment-slot-names, which a Feature document carries.
 func (CatalogViewBase) FeatureAttachmentSlotNames(document string) []string {
 	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+}
+
+// FeatureSelectorImportKeyTerms panics. This view does not carry
+// feature-selector-import-key-terms, which a Feature document carries.
+func (CatalogViewBase) FeatureSelectorImportKeyTerms(document string) []string {
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
@@ -2982,6 +3128,12 @@ func (CatalogViewBase) ReleaseExtendsChainBoundariesDeclaredBy(document string) 
 // carries.
 func (CatalogViewBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
 	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+}
+
+// ReleaseInstanceImportKeyBlocks panics. This view does not carry
+// release-instance-import-key-blocks, which a Release document carries.
+func (CatalogViewBase) ReleaseInstanceImportKeyBlocks(document string) []string {
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
@@ -4717,6 +4869,7 @@ type AggregateDocumentFacts interface {
 	RawAggregateText(document string) []byte
 	DeclaredParameterKeys(document string) []string
 	AggregateExportedComponentNames(document string) []string
+	AggregateInstanceImportKeyBlocks(document string) []string
 }
 
 // ComponentDocumentFacts are the document-stage facts a Component carries.
@@ -4759,6 +4912,7 @@ type FeatureDocumentFacts interface {
 	FeatureSchemaPillarKeys(document string) []string
 	FeatureAssertionNames(document string) []string
 	FeatureAttachmentSlotNames(document string) []string
+	FeatureSelectorImportKeyTerms(document string) []string
 	FeatureSocketSelectors(document string) []DeclaredSelector
 	FeatureSlotSelectors(document string) []DeclaredSelector
 	FeatureExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool)
@@ -4806,6 +4960,7 @@ type ReleaseDocumentFacts interface {
 	ReleaseExtendsChainLength(document string) (int, bool)
 	ReleaseExtendsChainBoundariesDeclaredBy(document string) (string, bool)
 	ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool)
+	ReleaseInstanceImportKeyBlocks(document string) []string
 	ReleaseExtendsChainInheritedLiteralDirectories(document string) []string
 	ReleaseBoundaryPlacements() []BoundaryPlacement
 }

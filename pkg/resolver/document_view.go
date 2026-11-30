@@ -88,6 +88,16 @@ func (v aggregateDocumentView) AggregateExportedComponentNames(document string) 
 		"the document envelope's gate presents the keys an Aggregate's document writes into its maps of names")
 }
 
+// AggregateInstanceImportKeyBlocks is presented where the document envelope's gate
+// reads the Aggregate as it arrives, and this presentation, built for parameter
+// interpolation, does not carry it: an empty answer would be indistinguishable
+// from an Aggregate whose blocks write no such key.
+func (v aggregateDocumentView) AggregateInstanceImportKeyBlocks(document string) []string {
+	v.refuseOtherDocument(document, "AggregateInstanceImportKeyBlocks")
+	panic("aggregateDocumentView.AggregateInstanceImportKeyBlocks is not presented here: " +
+		"the document envelope's gate presents the per-instance blocks an Aggregate's document writes `$import` into")
+}
+
 // manifestDocumentView presents one authored Manifest to a check as named facts:
 // the annotation binding keys its registry declares, the Feature each of those
 // bindings routes to, and the entries of its recipe mapping table with the

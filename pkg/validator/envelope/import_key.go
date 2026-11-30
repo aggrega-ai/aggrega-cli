@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/documentview"
 	aggerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	jsonvalidator "github.com/aggrega-ai/aggrega-cli/pkg/validator/jsonschema"
 )
@@ -38,6 +39,14 @@ import (
 // ErrEntityEnvelope as well as this sentinel, so a caller gating on the gate's one
 // sentinel still catches it.
 //
+// The per-instance blocks are refused the same way. A component's or an attachment's
+// `values` in an Aggregate, `infra` in a Release, the `annotations` of either, the
+// `values` or `infra` of a connection a component or an attachment draws, and a
+// Feature's appliesToAnyOf entries written as a flat map each hold their keys as
+// written, whatever the contract of the Component or Feature they configure admits:
+// `$import` is a language directive, so a block never takes content from it, and a
+// key spelled so is one more entry named `$import` that nothing says is not wanted.
+//
 // Writing one entry of these maps as `{$import: …}` is a different refusal: the
 // schema refuses it, because an entry's value is text.
 func ErrImportKeyWhereNothingImports() error { return errImportKeyWhereNothingImports }
@@ -50,7 +59,7 @@ var errImportKeyWhereNothingImports = aggerrors.Register("import-key-where-nothi
 
 // importKey is the key that, written as the only key of a field's map, asks for
 // the field's whole content to be read from elsewhere.
-const importKey = "$import"
+const importKey = documentview.ImportKey
 
 // adviceWriteEntriesInPlace is the advice for a `$import` key written where
 // nothing imports.
@@ -84,6 +93,23 @@ func importKeysInNamedMaps(s constraint.DocumentSubject, maps []namedMap) []cons
 				constraint.Uncaptioned(m.field),
 			))
 		}
+	}
+	return out
+}
+
+// importKeysInBlocks is the same rule over the per-instance blocks of an authored
+// document: the document's presentation names each block that writes the key, as
+// its path beneath `spec`, and the rule raises one objection per block in the order
+// given. The condition is the one importKeysInNamedMaps raises, so the diagnostic
+// does not turn on whether the key sits in a map directly under `spec` or deeper.
+func importKeysInBlocks(s constraint.DocumentSubject, blocks []string) []constraint.Objection {
+	var out []constraint.Objection
+	for _, block := range blocks {
+		out = append(out, s.RaiseWithAdvice(
+			ErrImportKeyWhereNothingImports(),
+			adviceWriteEntriesInPlace,
+			constraint.Uncaptioned(block),
+		))
 	}
 	return out
 }
@@ -164,8 +190,9 @@ var componentNamedMapsHoldNoImportKey = constraint.Check[
 }
 
 // featureNamedMapsHoldNoImportKey refuses a Feature writing `$import` in one of
-// its maps of names: its featuresSchema and assertions. Why the rule has a
-// declaration per kind is stated on the Recipe's.
+// its maps of names, its featuresSchema and assertions, or as a key of an
+// appliesToAnyOf entry written as a flat map. Why the rule has a declaration per
+// kind is stated on the Recipe's.
 var featureNamedMapsHoldNoImportKey = constraint.Check[
 	constraint.DocumentView,
 	constraint.DocumentSubject,
@@ -174,15 +201,17 @@ var featureNamedMapsHoldNoImportKey = constraint.Check[
 	Severity: constraint.SeverityFatal,
 	Run: func(v constraint.DocumentView, s constraint.DocumentSubject) []constraint.Objection {
 		doc := s.SourceFile()
-		return importKeysInNamedMaps(s, []namedMap{
+		return append(importKeysInNamedMaps(s, []namedMap{
 			{field: "featuresSchema", keys: v.FeatureAttachmentSlotNames(doc)},
 			{field: "assertions", keys: v.FeatureAssertionNames(doc)},
-		})
+		}), importKeysInBlocks(s, v.FeatureSelectorImportKeyTerms(doc))...)
 	},
 }
 
 // aggregateNamedMapsHoldNoImportKey refuses an Aggregate writing `$import` in one
-// of its maps of names: its parameters and exportedComponents. Why the rule has a
+// of its maps of names, its parameters and exportedComponents, or at the root of a
+// per-instance block: the `values` and `annotations` of its components, subsystems
+// and attachments and the `values` of the connections they draw. Why the rule has a
 // declaration per kind is stated on the Recipe's.
 var aggregateNamedMapsHoldNoImportKey = constraint.Check[
 	constraint.DocumentView,
@@ -192,10 +221,26 @@ var aggregateNamedMapsHoldNoImportKey = constraint.Check[
 	Severity: constraint.SeverityFatal,
 	Run: func(v constraint.DocumentView, s constraint.DocumentSubject) []constraint.Objection {
 		doc := s.SourceFile()
-		return importKeysInNamedMaps(s, []namedMap{
+		return append(importKeysInNamedMaps(s, []namedMap{
 			{field: "parameters", keys: v.DeclaredParameterKeys(doc)},
 			{field: "exportedComponents", keys: v.AggregateExportedComponentNames(doc)},
-		})
+		}), importKeysInBlocks(s, v.AggregateInstanceImportKeyBlocks(doc))...)
+	},
+}
+
+// releaseInstanceBlocksHoldNoImportKey refuses a Release writing `$import` at the
+// root of a per-instance block: the `annotations` of its boundaries and routed
+// components, and the `infra` of its routed components, attachments and the
+// connections they draw. Why the rule has a declaration per kind is stated on the
+// Recipe's.
+var releaseInstanceBlocksHoldNoImportKey = constraint.Check[
+	constraint.DocumentView,
+	constraint.DocumentSubject,
+]{
+	Sentinel: ErrImportKeyWhereNothingImports(),
+	Severity: constraint.SeverityFatal,
+	Run: func(v constraint.DocumentView, s constraint.DocumentSubject) []constraint.Objection {
+		return importKeysInBlocks(s, v.ReleaseInstanceImportKeyBlocks(s.SourceFile()))
 	},
 }
 
@@ -234,6 +279,8 @@ func importKeyObjections(kind Kind, path string, data []byte) []constraint.Objec
 		return constraint.RunOnDocument(path, view, featureNamedMapsHoldNoImportKey)
 	case KindAggregate:
 		return constraint.RunOnDocument(path, view, aggregateNamedMapsHoldNoImportKey)
+	case KindRelease:
+		return constraint.RunOnDocument(path, view, releaseInstanceBlocksHoldNoImportKey)
 	case KindPlugin:
 		return constraint.RunOnDocument(path, view, pluginNamedMapsHoldNoImportKey)
 	}

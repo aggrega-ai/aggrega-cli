@@ -27,6 +27,10 @@ type Aggregate struct {
 	// and exportedComponents maps write, each in author order.
 	parameterKeys []string
 	exportedNames []string
+
+	// importKeyBlocks are the per-instance blocks the document writes `$import`
+	// into, in the order [aggregateInstanceImportKeyBlocks] reads them.
+	importKeyBlocks []string
 }
 
 // NewAggregate presents the Aggregate a reader is holding: the file it was read
@@ -36,6 +40,8 @@ func NewAggregate(path string, a *types.Aggregate) Aggregate {
 		path:          path,
 		parameterKeys: authoredKeys(&a.Spec.Parameters),
 		exportedNames: authoredKeys(&a.Spec.ExportedComponents),
+
+		importKeyBlocks: aggregateInstanceImportKeyBlocks(&a.Spec),
 	}
 }
 
@@ -53,10 +59,19 @@ func (v Aggregate) AggregateExportedComponentNames(document string) []string {
 	return v.exportedNames
 }
 
+// AggregateInstanceImportKeyBlocks returns the per-instance blocks the presented
+// Aggregate writes `$import` into at their root, each named by its path beneath
+// `spec`.
+func (v Aggregate) AggregateInstanceImportKeyBlocks(document string) []string {
+	refuseOtherPath("Aggregate", "AggregateInstanceImportKeyBlocks", document, v.path)
+	return v.importKeyBlocks
+}
+
 // RawAggregateText is not presented here; see [Aggregate].
 func (v Aggregate) RawAggregateText(string) []byte {
 	refuseUnpresented("Aggregate", "RawAggregateText",
-		"the keys an Aggregate's document writes into its parameters and exportedComponents maps")
+		"the keys an Aggregate's document writes into its parameters and exportedComponents maps, "+
+			"and the per-instance blocks it writes `$import` into")
 	return nil
 }
 

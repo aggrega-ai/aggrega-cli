@@ -968,6 +968,22 @@ type DocumentView interface {
 	// Keyed by document; read from types.AggregateSpec.ExportedComponents.
 	AggregateExportedComponentNames(document string) []string
 
+	// AggregateInstanceImportKeyBlocks are the per-instance blocks of the
+	// presented Aggregate that write `$import` as a key at their root, each
+	// named by its path beneath `spec`: subsystems before components, each
+	// scope in author order.
+	//
+	// A block is the `values` or `annotations` of a component, of a subsystem
+	// or of an attachment, and the `values` of a connection a component or an
+	// attachment draws, wherever in the nesting of subsystems it is written.
+	// The blocks are read as the document writes them, so a block the contract
+	// a Component or Feature declares would admit a key in is among them:
+	// `$import` is a language directive, and what a contract admits does not
+	// make it content.
+	//
+	// Keyed by document; read from types.AggregateSpec.Components.
+	AggregateInstanceImportKeyBlocks(document string) []string
+
 	// EntityAssertionNameSet are the assertion names an entity declares across
 	// its resolved inheritance chain, in author order with the chain root's
 	// first.
@@ -1068,6 +1084,17 @@ type DocumentView interface {
 	//
 	// Keyed by document; read from types.FeatureSpec.FeaturesSchema.
 	FeatureAttachmentSlotNames(document string) []string
+
+	// FeatureSelectorImportKeyTerms are the entries of the presented Feature's
+	// appliesToAnyOf list that write a flat key-value map with `$import` among
+	// its keys, each named by its path beneath `spec`, in list order.
+	//
+	// The map form of an entry takes its keys as label names, so the key is
+	// read as one more label requirement and nothing is imported. An entry
+	// written as a selector string is not read: it holds no key.
+	//
+	// Keyed by document; read from types.FeatureSpec.AppliesToAnyOf.
+	FeatureSelectorImportKeyTerms(document string) []string
 
 	// ComponentSocketSelectors are the label selectors the presented
 	// Component's own document declares on its dependency sockets, one per
@@ -1290,6 +1317,23 @@ type DocumentView interface {
 	//
 	// Keyed by document; read from types.ReleaseSpec.Components.
 	ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool)
+
+	// ReleaseInstanceImportKeyBlocks are the per-instance blocks of the
+	// presented Release that write `$import` as a key at their root, each
+	// named by its path beneath `spec`: boundaries before components, each
+	// scope in author order.
+	//
+	// A block is the `annotations` of a boundary or of a routed component, the
+	// `infra` of a routed component, of an attachment and of a connection a
+	// component draws, and the `infra` of an attachment on such a connection,
+	// in every boundary and routed sub-module the document writes. The blocks
+	// are read as the document writes them, so a block the contract a
+	// Component or Feature declares would admit a key in is among them:
+	// `$import` is a language directive, and what a contract admits does not
+	// make it content.
+	//
+	// Keyed by document; read from types.ReleaseSpec.Components.
+	ReleaseInstanceImportKeyBlocks(document string) []string
 
 	// ReleaseExtendsChainInheritedLiteralDirectories are the boundaries whose
 	// output directory the presented Release inherited from the Release it

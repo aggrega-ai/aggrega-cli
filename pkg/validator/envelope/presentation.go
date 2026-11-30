@@ -56,6 +56,12 @@ func presentDocument(kind Kind, path string, data []byte) (constraint.DocumentVi
 			return nil, false
 		}
 		return documentview.NewAggregate(path, &a), true
+	case KindRelease:
+		var r types.Release
+		if yaml.Unmarshal(data, &r) != nil {
+			return nil, false
+		}
+		return documentview.NewRelease(path, &r), true
 	case KindPlugin:
 		var p types.Plugin
 		if yaml.Unmarshal(data, &p) != nil {

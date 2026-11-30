@@ -24,11 +24,16 @@ type Feature struct {
 	// and featuresSchema maps write, each in author order.
 	assertionNames []string
 	slotNames      []string
+
+	// importKeyTerms are the appliesToAnyOf entries the document writes `$import`
+	// into as a key.
+	importKeyTerms []string
 }
 
 // featureCarries names what Feature presents, for the refusal of what it does
 // not.
-const featureCarries = "the keys a Feature's own document writes into its assertions and featuresSchema maps"
+const featureCarries = "the keys a Feature's own document writes into its assertions and featuresSchema maps, " +
+	"and the appliesToAnyOf entries it writes `$import` into"
 
 // NewFeature presents the Feature a reader is holding: the file it was read
 // from, and the keys read out of that document.
@@ -37,6 +42,7 @@ func NewFeature(path string, f *types.Feature) Feature {
 		path:           path,
 		assertionNames: authoredKeys(&f.Spec.Assertions),
 		slotNames:      authoredKeys(&f.Spec.FeaturesSchema),
+		importKeyTerms: featureSelectorImportKeyTerms(&f.Spec),
 	}
 }
 
@@ -52,6 +58,14 @@ func (v Feature) FeatureAssertionNames(document string) []string {
 func (v Feature) FeatureAttachmentSlotNames(document string) []string {
 	refuseOtherPath("Feature", "FeatureAttachmentSlotNames", document, v.path)
 	return v.slotNames
+}
+
+// FeatureSelectorImportKeyTerms returns the appliesToAnyOf entries of the
+// presented Feature that write `$import` as a key, each named by its path beneath
+// `spec`.
+func (v Feature) FeatureSelectorImportKeyTerms(document string) []string {
+	refuseOtherPath("Feature", "FeatureSelectorImportKeyTerms", document, v.path)
+	return v.importKeyTerms
 }
 
 // FeatureSchemaPillarKeys is not presented here; see [Feature].

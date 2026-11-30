@@ -258,6 +258,13 @@ func (v releaseChainDocumentView) ReleaseExtendsChainLength(document string) (in
 	return v.shape.length()
 }
 
+// ReleaseInstanceImportKeyBlocks refuses: this view carries a chain's shape, and
+// the blocks a Release's document writes `$import` into are read from the document
+// itself.
+func (v releaseChainDocumentView) ReleaseInstanceImportKeyBlocks(string) []string {
+	panic(v.refusal("ReleaseInstanceImportKeyBlocks"))
+}
+
 // ReleaseBoundaryPlacements refuses: this view carries a chain's shape.
 func (v releaseChainDocumentView) ReleaseBoundaryPlacements() []constraint.BoundaryPlacement {
 	panic(v.refusal("ReleaseBoundaryPlacements"))

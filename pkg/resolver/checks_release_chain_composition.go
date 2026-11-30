@@ -86,6 +86,15 @@ func (v releaseChainCompositionView) ReleaseExtendsChainInheritedLiteralDirector
 	return v.inheritedLiteralDirs
 }
 
+// ReleaseInstanceImportKeyBlocks refuses: this view carries what a fold found, and
+// the blocks a Release's document writes `$import` into are read from the document
+// itself.
+func (v releaseChainCompositionView) ReleaseInstanceImportKeyBlocks(document string) []string {
+	v.refuseOtherDocument(document, "ReleaseInstanceImportKeyBlocks")
+	panic("releaseChainCompositionView.ReleaseInstanceImportKeyBlocks is not presented here: " +
+		"the document envelope's gate presents the blocks a Release's document writes `$import` into")
+}
+
 // ReleaseExtendsChainCycleEdge refuses: this view carries what a fold found, and
 // whether the chain closed on itself was decided before the fold ran.
 func (v releaseChainCompositionView) ReleaseExtendsChainCycleEdge(

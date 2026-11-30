@@ -145,6 +145,17 @@ func (v releaseDocumentView) ReleaseExtendsChainInheritedLiteralDirectories(
 	panic(v.refuseChainFact("ReleaseExtendsChainInheritedLiteralDirectories"))
 }
 
+// ReleaseInstanceImportKeyBlocks refuses: the document envelope's gate presents the
+// per-instance blocks a Release's document writes `$import` into, and this view,
+// built for the placements its boundaries make, does not carry them. An empty
+// answer would be indistinguishable from a Release whose blocks write no such key.
+func (v releaseDocumentView) ReleaseInstanceImportKeyBlocks(document string) []string {
+	panic(fmt.Sprintf(
+		"releaseDocumentView.ReleaseInstanceImportKeyBlocks asked about document %q of a view "+
+			"built for the placements a Release's boundaries make: present the document envelope's view",
+		document))
+}
+
 // refuseChainFact is what this view says about a chain fact, which it was not
 // built to answer.
 func (v releaseDocumentView) refuseChainFact(accessor string) string {
