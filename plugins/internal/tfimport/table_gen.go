@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the terraform Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "0c996ee2fc702ed5f2cb2b8b7f82c298bed7cdda"
+const TableRevision = "1aa1aacd7a3c6b73738b31335509f1df3270632d"
 
 // generatedRows are the mapping table's rows read from the hub's terraform Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -511,7 +511,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"enable_telemetry"}, Key: "enable_telemetry"},
 			{From: []string{"tags"}, Key: "tags"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/azure-data-factory/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-data-factory/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "Azure/avm-res-dbforpostgresql-flexibleserver/azurerm",
