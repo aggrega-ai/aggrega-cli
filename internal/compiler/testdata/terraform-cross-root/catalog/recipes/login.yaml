@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: tfxroot-login
+  version: 1.0.0
+  description: The sign-in service as a module kept beside the Recipe, publishing one output as a module reference and one as a literal.
+spec:
+  capability: terraform
+  implements: example/tfxroot/login:1.0.0
+  source: ./modules/login
+  provides:
+    oidc_discovery_url: "${module.{{ .context.instance_id }}.oidc_discovery_url}"
+    endpoint: "https://login.example.com"

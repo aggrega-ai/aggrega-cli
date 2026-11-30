@@ -376,7 +376,7 @@ func assembleBoundaryFromInput(in rendercore.AssembleBoundaryInput) (rendercore.
 		components = append(components, terraformcore.RootComponent{ID: n.ID, OutputDirectory: n.OutputDirectory, SyncWave: n.SyncWave, Values: n.Values})
 	}
 
-	files, err := terraformcore.AssembleRoot(components)
+	files, err := terraformcore.AssembleRootIn(components, terraformcore.RootScope{Path: in.BoundaryPath, Edges: in.Edges})
 	if err != nil {
 		return rendercore.AssembleBoundaryOutput{}, err
 	}

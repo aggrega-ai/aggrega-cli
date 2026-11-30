@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: example/tfxroot/app
+  version: 1.0.0
+  labels:
+    component.aggrega.ai/type: server
+spec:
+  usesSchema:
+    login:
+      selector: "component.aggrega.ai/type=resource"

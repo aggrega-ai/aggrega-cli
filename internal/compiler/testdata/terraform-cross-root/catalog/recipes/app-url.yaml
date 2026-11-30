@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: tfxroot-app-url
+  version: 1.0.0
+  description: The consumer injecting the sign-in service's oidc_discovery_url into its container environment.
+spec:
+  capability: terraform
+  implements: example/tfxroot/app:1.0.0
+  source: ./modules/app
+  valuesMapping: |
+    config:
+      environment:
+        OIDC_DISCOVERY_URL: "{{ .context.uses.idp.provides.oidc_discovery_url }}"

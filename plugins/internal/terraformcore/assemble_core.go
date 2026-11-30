@@ -8,7 +8,11 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
+	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
+	"github.com/hashicorp/hcl/v2"
+	"github.com/hashicorp/hcl/v2/hclsyntax"
 )
 
 // RootConfigFileName is the output filename of the root configuration the
@@ -119,6 +123,30 @@ type RootComponent struct {
 // argument's name must match the input variable it binds — see
 // [ValidModuleArgumentName].
 func AssembleRoot(components []RootComponent) ([]rendercore.RenderedFile, error) {
+	return AssembleRootIn(components, RootScope{})
+}
+
+// RootScope is what names the root configuration being assembled to a reader: the
+// path it lands at and the graph's uses edges, which let a refusal of a reference
+// to a module this root does not declare say which edge it follows.
+type RootScope struct {
+	// Path is the evaluated output path of this root configuration.
+	Path string
+	// Edges is every uses edge of the graph; either end may render in another root.
+	Edges []rendercore.RenderEdge
+}
+
+// AssembleRootIn is [AssembleRoot] for a root whose scope is known. Beyond what
+// [AssembleRoot] states, it refuses a module input that reads
+// `module.<name>.<output>` where this root declares no module of that name, once,
+// naming every such reference. Terraform resolves a reference only against the
+// modules its own configuration declares, and a producer's Recipe writes the
+// outputs it provides as a reference valid inside the root declaring it, so a
+// consumer rendered into another root configuration would otherwise build into a
+// root the engine refuses. A reference the engine resolves elsewhere (a variable,
+// a data source, a resource) and an expression that does not parse are not
+// judged here.
+func AssembleRootIn(components []RootComponent, scope RootScope) ([]rendercore.RenderedFile, error) {
 	moduleNames := make([]string, len(components))
 	claimedBy := make(map[string]string, len(components))
 	for i, c := range components {
@@ -161,6 +189,9 @@ func AssembleRoot(components []RootComponent) ([]rendercore.RenderedFile, error)
 			return nil, err
 		}
 		arguments[i] = args
+	}
+	if err := refuseUndeclaredModuleReferences(components, arguments, claimedBy, scope); err != nil {
+		return nil, err
 	}
 	deps := waveDependencies(components, moduleNames)
 
@@ -314,4 +345,66 @@ func ModuleName(componentID string) string {
 		out = append([]byte{'_'}, out...)
 	}
 	return string(out)
+}
+
+// refuseUndeclaredModuleReferences halts once, naming every module input whose
+// expression reads a module this root configuration does not declare, in
+// component, argument and traversal order.
+func refuseUndeclaredModuleReferences(components []RootComponent, arguments [][]moduleArgument, declared map[string]string, scope RootScope) error {
+	var findings []string
+	var firstID string
+	for i, c := range components {
+		for _, a := range arguments[i] {
+			expr, diags := hclsyntax.ParseExpression([]byte(a.expression), "", hcl.InitialPos)
+			if diags.HasErrors() {
+				continue
+			}
+			for _, traversal := range expr.Variables() {
+				if traversal.RootName() != "module" || len(traversal) < 2 {
+					continue
+				}
+				step, ok := traversal[1].(hcl.TraverseAttr)
+				if !ok {
+					continue
+				}
+				if _, here := declared[step.Name]; here {
+					continue
+				}
+				reference := "module." + step.Name
+				if len(traversal) > 2 {
+					if out, ok := traversal[2].(hcl.TraverseAttr); ok {
+						reference += "." + out.Name
+					}
+				}
+				if firstID == "" {
+					firstID = c.ID
+				}
+				findings = append(findings, fmt.Sprintf("component %q reads %s through %s; %s",
+					c.ID, reference, moduleInputList([]string{a.name}), undeclaredModuleCause(c.ID, step.Name, scope)))
+			}
+		}
+	}
+	if len(findings) == 0 {
+		return nil
+	}
+	root := ""
+	if scope.Path != "" {
+		root = fmt.Sprintf(" at %q", scope.Path)
+	}
+	return cerrors.Wrap(plugincondition.ErrPluginRequiredInputUnresolved(),
+		cerrors.TranslationError, cerrors.SourceLocation{Instance: firstID},
+		fmt.Sprintf("terraform-provider: the root configuration%s reads a module it does not declare: %s; Terraform refuses a reference to a module its configuration does not declare, and one root configuration reads none of another's outputs: render both components in one directory, or deliver nothing that reads the other root's module",
+			root, strings.Join(findings, "; ")))
+}
+
+// undeclaredModuleCause states why name is not declared in this root: the edge
+// that points at a component rendered elsewhere when the graph has one, else the
+// bare fact.
+func undeclaredModuleCause(source, name string, scope RootScope) string {
+	for _, e := range scope.Edges {
+		if e.Source == source && ModuleName(e.Target) == name {
+			return fmt.Sprintf("the edge %s -> %s points at a component rendered in another root configuration", e.Source, e.Target)
+		}
+	}
+	return "no module of that name is declared in this root"
 }
