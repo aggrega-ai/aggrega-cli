@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: tfsens-login
+  version: 1.0.0
+  description: The sign-in service as a module kept beside the Recipe, publishing its outputs as references.
+spec:
+  capability: terraform
+  implements: example/tfsens/login:1.0.0
+  source: ./modules/login
+  provides:
+    api_key: "${module.{{ .context.instance_id }}.api_key}"
+    domain: "${module.{{ .context.instance_id }}.domain}"

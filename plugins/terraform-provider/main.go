@@ -73,6 +73,15 @@
 // sensitive input is stored in state in the clear, so protecting state remains a
 // matter of how the state backend is configured.
 //
+// Where the payload instead marks the output of the node's values mapping as
+// depending on a value an author declared sensitive, no input can be marked: the
+// mapping's keys are its own invention, and the mark covers its output as a
+// whole. The guest then refuses every module input the mapping binds to a literal
+// — an object holding a reference among them, which the module writes wherever it
+// uses the input, a container's environment or the state — and names each one,
+// quoting no value. An input bound to exactly one interpolation passes, because
+// the engine evaluates it.
+//
 // The guest never rewrites the module: it passes the vendored bytes through. It
 // does read the module's Terraform configuration files — validate_node_input
 // parses each one with the HCL library and reports one diagnostic per syntax
@@ -269,6 +278,13 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 			// its own directory, and the `variable` blocks it marks are declared
 			// there — so the file that declares an input and the file that marks it
 			// are siblings by construction rather than by a second placement rule.
+			//
+			// A mapping whose output depends on a value declared sensitive is marked
+			// as a whole, so before any input is marked, each literal it binds is
+			// refused: which of them carries the value cannot be told.
+			if err := terraformcore.RefuseSensitiveMapping(in.Node.ID, in.Node.Values, in.Node.SensitiveValues); err != nil {
+				return rendercore.RenderNodeOutput{}, err
+			}
 			override, err := terraformcore.SensitivityOverride(in.Node.Values, in.Node.SensitiveRenderedKeys)
 			if err != nil {
 				return rendercore.RenderNodeOutput{}, err

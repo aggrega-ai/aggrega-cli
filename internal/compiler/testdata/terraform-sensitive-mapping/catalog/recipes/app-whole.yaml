@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: tfsens-app-whole
+  version: 1.0.0
+  description: The consumer binding the sign-in service's api_key to a module input of its own, as one interpolation.
+spec:
+  capability: terraform
+  implements: example/tfsens/app:1.0.0
+  source: ./modules/app
+  valuesMapping: |
+    api_key: "{{ .context.uses.idp.provides.api_key }}"

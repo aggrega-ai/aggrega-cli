@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: tfsens-app-plain
+  version: 1.0.0
+  description: The consumer writing only the sign-in service's domain, which is not declared sensitive, into the same object.
+spec:
+  capability: terraform
+  implements: example/tfsens/app:1.0.0
+  source: ./modules/app
+  valuesMapping: |
+    config:
+      environment:
+        LOGIN_DOMAIN: "{{ .context.uses.idp.provides.domain }}"

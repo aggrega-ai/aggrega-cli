@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: example/tfsens/app
+  version: 1.0.0
+  labels:
+    component.aggrega.ai/type: server
+spec:
+  # A consumer of the sign-in service. It declares nothing sensitive itself, so
+  # a marked values mapping is attributable to the producer's declaration alone.
+  usesSchema:
+    login:
+      selector: "component.aggrega.ai/type=resource"

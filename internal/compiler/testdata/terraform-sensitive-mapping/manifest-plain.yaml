@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Manifest
+metadata:
+  name: terraform-sensitive-mapping-plain
+  version: "1.0.0"
+spec:
+  mappings:
+    components:
+      type:
+        example/tfsens/login:1.0.0: tfsens-login:1.0.0
+        example/tfsens/app:1.0.0: tfsens-app-plain:1.0.0

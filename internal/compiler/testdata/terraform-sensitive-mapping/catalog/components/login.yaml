@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: example/tfsens/login
+  version: 1.0.0
+  labels:
+    component.aggrega.ai/type: resource
+spec:
+  # A sign-in service publishing one key declared sensitive and one that is not.
+  schema:
+    provides:
+      api_key: { type: string, required: true, sensitive: true }
+      domain: { type: string, required: true }

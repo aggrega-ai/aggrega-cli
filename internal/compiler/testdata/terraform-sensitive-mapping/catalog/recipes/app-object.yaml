@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: tfsens-app-object
+  version: 1.0.0
+  description: The consumer writing the sign-in service's api_key into an object the module reads as its container environment.
+spec:
+  capability: terraform
+  implements: example/tfsens/app:1.0.0
+  source: ./modules/app
+  # config is an object holding the reference, a literal the root configuration
+  # writes as it stands; domain is one interpolation, which Terraform evaluates.
+  valuesMapping: |
+    config:
+      environment:
+        LOGIN_API_KEY: "{{ .context.uses.idp.provides.api_key }}"
+    domain: "{{ .context.uses.idp.provides.domain }}"
