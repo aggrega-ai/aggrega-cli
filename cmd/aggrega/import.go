@@ -225,10 +225,12 @@ string under a comment saying what it is. After drafting, import reads every
 drafted document against its own schema and against the catalog schema of each
 Component, Feature and connection it declares, and lists every value still
 empty where that schema requires one, or where it declares the key and nothing
-supplied it, and in the drafted Release also where an object of that schema
-open to any key admits the key — such as the identifier of an existing resource
-the source names in a form the drafts do not carry — each described by the
-schema's own description, or else by the comment above the key. The values are
+supplied it, and in the drafted Release also where the draft leaves a value for
+the Release under a key an object of that schema open to any key admits — such
+as the identifier of an existing resource the source names in a form the drafts
+do not carry, never an empty string the source itself writes there — each
+described by the schema's own description, or else by the comment above the
+key. The values are
 answered from the answers file: --answers names it, and without it import reads
 the one the import's entry in the record beside the drafts names, or else
 import-answers.yaml beside the source file, or inside the source directory. The answers file holds, under

@@ -8,8 +8,11 @@ package importops
 // drafted Release — the existing resource a catalog Recipe takes by its literal
 // identifier, under an infra key no schema names — is asked for in the answers
 // file, and that its answer reaches the Release through a sync as any other owed
-// value's does. Each case imports a source committed under testdata/<format>/
-// left-pointer over a workspace whose catalog folder holds the standard catalog.
+// value's does; that an empty string the source itself writes there is a value,
+// not asked for; and that a pointer the Recipe takes as a list is named above the
+// entry, not asked for as text. Each case imports a source committed under
+// testdata/<format>/left-pointer over a workspace whose catalog folder holds the
+// standard catalog.
 
 import (
 	"os"
@@ -22,13 +25,9 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
-// leftHeading opens the comment the importer kit writes above every value a
-// drafted Release leaves empty, and leftPointerLead the comment every cloud
-// importer writes above a pointer it leaves for the operator.
-const (
-	leftHeading     = "Left for the Release, since the source cannot supply it:"
-	leftPointerLead = leftHeading + " infra.overrides."
-)
+// leftPointerLead opens the comment every cloud importer writes above a pointer
+// it leaves for the operator under infra.overrides.
+var leftPointerLead = leftHeading() + " infra.overrides."
 
 // assertLeftPointerAsked imports the directory source into a fresh directory of
 // the workspace at wsDir and holds the import to the one pointer the source
@@ -41,7 +40,11 @@ const (
 //   - once the answers file answers it, a sync of the drafts owes nothing, and
 //     the drafted Release holds the answer in place of the empty value, every
 //     other byte as the import drafted it.
-func assertLeftPointerAsked(t *testing.T, rw *workspaceconfig.ResolvedWorkspace, wsDir, source, key, answer string) {
+//
+// It returns the Release the import drafted, for a case to read what else it
+// holds.
+func assertLeftPointerAsked(t *testing.T, rw *workspaceconfig.ResolvedWorkspace, wsDir, source, key,
+	answer string) string {
 	t.Helper()
 	outputDir := filepath.Join(wsDir, "drafts")
 	res, err := armImport(t, rw, source, "", outputDir, false, authoredcontent.DeliveryWrite)
@@ -73,7 +76,7 @@ func assertLeftPointerAsked(t *testing.T, rw *workspaceconfig.ResolvedWorkspace,
 	if v, ok := listed["release.yaml"][key]; !ok || v != "" {
 		t.Fatalf("the answers file lists %v; want %s, unanswered", listed, key)
 	}
-	if body, _ := os.ReadFile(answers); !strings.Contains(string(body), "# "+leftHeading) {
+	if body, _ := os.ReadFile(answers); !strings.Contains(string(body), "# "+leftHeading()) {
 		t.Errorf("the answers file does not describe the pointer above its key:\n%s", body)
 	}
 
@@ -97,17 +100,25 @@ func assertLeftPointerAsked(t *testing.T, rw *workspaceconfig.ResolvedWorkspace,
 		t.Errorf("the synced Release is (%v)\n%s\nwant the answer in place of the empty pointer and nothing else moved\n%s",
 			err, got, want)
 	}
+	return string(drafted)
 }
 
 // TestAnArmImportAsksForThePointerItLeavesEmpty imports a container app placed
 // in a managed environment the template names by a resourceId expression, which
-// the catalog Recipe takes as the environment's literal resource ID.
+// the catalog Recipe takes as the environment's literal resource ID, and pulling
+// from a registry server a template parameter names, whose literal default is
+// the empty string: the environment is asked for, and the registry server,
+// written empty beneath the comment naming the parameter, is not.
 func TestAnArmImportAsksForThePointerItLeavesEmpty(t *testing.T) {
 	rw, wsDir := armWorkspace(t, nil)
-	assertLeftPointerAsked(t, rw, wsDir, armSource(t, "left-pointer"),
+	release := assertLeftPointerAsked(t, rw, wsDir, armSource(t, "left-pointer"),
 		"spec.components.web.infra.overrides.container_app_environment_id",
 		"/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-apps/providers/"+
 			"Microsoft.App/managedEnvironments/cae-shared")
+	if !strings.Contains(release, "          # From the template parameter registryServer, its literal default.\n"+
+		"          registry_server: \"\"\n") {
+		t.Errorf("the Release does not write the registry server the source writes empty:\n%s", release)
+	}
 }
 
 // TestACloudFormationImportAsksForThePointerItLeavesEmpty imports an ECS service
@@ -121,9 +132,16 @@ func TestACloudFormationImportAsksForThePointerItLeavesEmpty(t *testing.T) {
 
 // TestATerraformImportAsksForThePointerItLeavesEmpty imports an ECS service in a
 // cluster the configuration declares, which the catalog Recipe takes by its
-// literal identifier.
+// literal identifier, and in the subnets a data source looks up, which the
+// Recipe takes as a list: the cluster is asked for, and the subnets are named in
+// the comment above the entry and written as no key, since the answers file
+// writes an answer as text.
 func TestATerraformImportAsksForThePointerItLeavesEmpty(t *testing.T) {
 	rw, wsDir := terraformWorkspace(t, nil)
-	assertLeftPointerAsked(t, rw, wsDir, terraformSource(t, "left-pointer"),
+	release := assertLeftPointerAsked(t, rw, wsDir, terraformSource(t, "left-pointer"),
 		"spec.components.ecs-service-api.infra.overrides.cluster", "arn:aws:ecs:eu-west-1:123456789012:cluster/orders")
+	if !strings.Contains(release, "    #   - infra.overrides.subnet_ids, the pointer to the resource "+
+		"data.aws_subnets.private (aws_subnets)") || strings.Contains(release, "subnet_ids:") {
+		t.Errorf("the Release does not name the subnets above the entry, or writes them as a key:\n%s", release)
+	}
 }

@@ -249,9 +249,11 @@ func TestOnlyOnePointerFormIsAProvides(t *testing.T) {
 // TestTheOverridesHeaderIsReadLiterally reads the header block a Recipe writes
 // above its provides: each key whose parenthesis opens with a path alone, or a
 // path followed by a semicolon or a colon, is placed from that path, a list
-// index read as its own segment and a nested key under its parent's name; a
-// parenthesis opening with words, or with a path a comma follows, a refused
-// key with none, and a line after the block, give nothing.
+// index read as its own segment and a nested key under its parent's name, and
+// marked NonString where its description declares a type that is neither a
+// string nor a choice among quoted strings; a parenthesis opening with words,
+// or with a path a comma follows, a refused key with none, and a line after the
+// block, give nothing.
 func TestTheOverridesHeaderIsReadLiterally(t *testing.T) {
 	t.Parallel()
 	document := "spec:\n" +
@@ -271,6 +273,11 @@ func TestTheOverridesHeaderIsReadLiterally(t *testing.T) {
 		"  #                    - bool (database.accessKeysAuthentication)\n" +
 		"  #   host             - string (published as provides.host; not passed to the module)\n" +
 		"  #   registry_password - refused: the password is read from Key Vault\n" +
+		"  #   subnet_ids       - []string (subnetResourceIds), required\n" +
+		"  #   tags             - map[string]string (tags)\n" +
+		"  #   replicas         - integer (replicaCount)\n" +
+		"  #   tier             - \"Basic\" or \"Premium\" (tier)\n" +
+		"  #   network_mode     - string, required (networkMode)\n" +
 		"  #\n" +
 		"  #   later            - string (later)\n" +
 		"  provides: {}\n"
@@ -279,10 +286,15 @@ func TestTheOverridesHeaderIsReadLiterally(t *testing.T) {
 	place := func(key string, from ...string) cloudimport.Placement {
 		return cloudimport.Placement{From: from, Key: key}
 	}
+	nonString := func(key string, from ...string) cloudimport.Placement {
+		return cloudimport.Placement{From: from, Key: key, NonString: true}
+	}
 	want := []cloudimport.Placement{place("subnet_id", "delegatedSubnetResourceId"), place("location", "location"),
 		place("registry_server", "registries", "0", "server"), place("acr_sku", "acrSku"),
 		place("custom.vnet_id", "customVirtualNetworkResourceId"),
-		place("long_named_key_with_no_room", "database", "accessKeysAuthentication")}
+		nonString("long_named_key_with_no_room", "database", "accessKeysAuthentication"),
+		nonString("subnet_ids", "subnetResourceIds"), nonString("tags", "tags"), nonString("replicas", "replicaCount"),
+		place("tier", "tier"), place("network_mode", "networkMode")}
 	if !reflect.DeepEqual(row.Overrides, want) {
 		t.Errorf("the header gave\n%#v\nwant\n%#v", row.Overrides, want)
 	}

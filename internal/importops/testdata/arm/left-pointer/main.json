@@ -1,8 +1,12 @@
 {
   // A container app placed in a managed environment the operator owns, which
-  // the template names by its resource ID.
+  // the template names by its resource ID, pulling from a registry server a
+  // parameter names, whose literal default is the empty string.
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
   "contentVersion": "1.0.0.0",
+  "parameters": {
+    "registryServer": { "type": "string", "defaultValue": "" }
+  },
   "resources": [
     {
       "type": "Microsoft.App/containerApps",
@@ -11,7 +15,10 @@
       "location": "westeurope",
       "properties": {
         "environmentId": "[resourceId('Microsoft.App/managedEnvironments', 'cae-shared')]",
-        "configuration": { "ingress": { "external": false, "targetPort": 8080 } },
+        "configuration": {
+          "ingress": { "external": false, "targetPort": 8080 },
+          "registries": [ { "server": "[parameters('registryServer')]" } ]
+        },
         "template": {
           "containers": [ { "name": "web", "image": "ghcr.io/example/web:1.4.2" } ]
         }

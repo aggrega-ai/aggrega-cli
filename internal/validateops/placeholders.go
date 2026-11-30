@@ -36,6 +36,7 @@ type placeholder struct {
 	takes       string
 	description string
 	sensitive   bool
+	undeclared  bool
 }
 
 // placeholderError reports every placeholder a document carries, at once, each
@@ -169,6 +170,10 @@ type Placeholder struct {
 	// address it. A surface positioning the placeholder converts this node into
 	// its own position units rather than resolving KeyPath.
 	Key *yaml.Node
+
+	// Undeclared reports that no schema declares the key: an open object admits
+	// it, or one an open object admits holds it ([PlaceholdersAdmitted]).
+	Undeclared bool
 }
 
 // Placeholders is the single-entity scope's reading of a document's
@@ -260,19 +265,21 @@ func PlaceholdersUnder(schema map[string]any, node *yaml.Node, data []byte, pref
 // PlaceholdersAdmitted reads node as [PlaceholdersUnder] does, and also reads
 // every key a mapping writes that its schema admits without declaring — a member
 // of an object open to keys it does not name — against the schema the object
-// admits such a key under, descending every such mapping the same way. A value
-// read so is described by that schema alone, never by the open object's own
-// description, which says what the object holds rather than what one member of
-// it is; where that schema says nothing, the value takes any non-empty value.
+// admits such a key under, descending every such mapping the same way; each
+// value read so, and each beneath it, is marked Undeclared. A value read so is
+// described by that schema alone, never by the open object's own description,
+// which says what the object holds rather than what one member of it is; where
+// that schema says nothing, the value takes any non-empty value.
 //
 // An object is open where its additionalProperties is true, a schema, or absent,
 // and neither it nor a member of its allOf sets additionalProperties or
-// unevaluatedProperties to false. A key admitted only through patternProperties
-// is not read.
+// unevaluatedProperties to false. patternProperties is not read: a key it names
+// is read against the schema additionalProperties gives where the object is
+// open, and not read where it is not.
 //
-// It is the reading of a document whose every value someone supplies by hand,
-// such as a drafted Release: a value left empty there, under a key an object
-// admits, is one nothing supplied, whether or not a schema names the key.
+// It is the reading of a document whose undeclared keys a reader of its own
+// tells apart — a drafted Release, whose open objects hold the keys a Recipe
+// reads — and it leaves to that reader which undeclared value is owed.
 func PlaceholdersAdmitted(schema map[string]any, node *yaml.Node, data []byte, prefix []string) []Placeholder {
 	if schema == nil || node == nil {
 		return nil
@@ -285,7 +292,7 @@ func exported(found []placeholder) []Placeholder {
 	out := make([]Placeholder, 0, len(found))
 	for _, p := range found {
 		out = append(out, Placeholder{KeyPath: p.path, Takes: p.takes, Keys: p.keys, Description: p.description,
-			Sensitive: p.sensitive, Key: p.key})
+			Sensitive: p.sensitive, Key: p.key, Undeclared: p.undeclared})
 	}
 	return out
 }
@@ -384,7 +391,7 @@ func readPlaceholdersUnder(root, schema map[string]any, node *yaml.Node, data []
 		idx:     yamlpos.BuildLineIndexWithEncoding(data, yamlpos.PositionEncodingUTF32),
 		reading: reading,
 	}
-	r.walk(schema, node, prefix, 0)
+	r.walk(schema, node, prefix, 0, false)
 	sort.SliceStable(r.found, func(i, j int) bool {
 		if r.found[i].line != r.found[j].line {
 			return r.found[i].line < r.found[j].line
@@ -462,7 +469,10 @@ func (r *placeholderReader) closed(schema map[string]any, depth int) bool {
 }
 
 // walk reads one mapping of the document against the schema that governs it.
-func (r *placeholderReader) walk(schema map[string]any, node *yaml.Node, keyPath []string, depth int) {
+// undeclared says the mapping sits beneath a key no schema declares, which an
+// open object admits.
+func (r *placeholderReader) walk(schema map[string]any, node *yaml.Node, keyPath []string, depth int,
+	undeclared bool) {
 	node = dealias(node)
 	schema = r.resolve(schema, 0)
 	if schema == nil || node == nil || node.Kind != yaml.MappingNode || depth > maxSchemaDepth {
@@ -477,9 +487,9 @@ func (r *placeholderReader) walk(schema map[string]any, node *yaml.Node, keyPath
 		if value == nil {
 			continue
 		}
-		written := r.propertyOf(schema, name, 0)
+		written, admitted := r.propertyOf(schema, name, 0), undeclared
 		if written == nil && r.reading == readAdmitted {
-			written = r.admittedOf(schema)
+			written, admitted = r.admittedOf(schema), true
 		}
 		prop := r.resolve(written, 0)
 		path := append(append([]string(nil), keyPath...), name)
@@ -499,9 +509,10 @@ func (r *placeholderReader) walk(schema map[string]any, node *yaml.Node, keyPath
 				takes:       takes(prop, description),
 				description: strings.Join(strings.Fields(description), " "),
 				sensitive:   sensitive,
+				undeclared:  admitted,
 			})
 		case value.Kind == yaml.MappingNode:
-			r.walk(prop, value, path, depth+1)
+			r.walk(prop, value, path, depth+1, admitted)
 		}
 	}
 }

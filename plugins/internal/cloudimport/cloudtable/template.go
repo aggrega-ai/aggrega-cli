@@ -842,15 +842,33 @@ type headerItem struct {
 }
 
 // placementsOf returns each header key whose description names a path,
-// placed from it.
+// placed from it, marked NonString where the description declares a type that
+// is not a string ([declaresNonString]).
 func placementsOf(items []*headerItem) []cloudimport.Placement {
 	var out []cloudimport.Placement
 	for _, it := range items {
-		if from := descriptionPath(strings.Join(it.desc, " ")); from != nil {
-			out = append(out, cloudimport.Placement{From: from, Key: it.key})
+		desc := strings.Join(it.desc, " ")
+		if from := descriptionPath(desc); from != nil {
+			out = append(out, cloudimport.Placement{From: from, Key: it.key, NonString: declaresNonString(desc)})
 		}
 	}
 	return out
+}
+
+// declaresNonString reports whether a header key's description declares its
+// value of a type that is not a string: the text before its first parenthesis
+// names one — []string, map[string]string, bool, integer, object, a list — and
+// opens neither with the word string nor with a quoted value, the choice among
+// strings a key such as "Enabled" or "Disabled" declares. A description naming
+// no type declares none.
+func declaresNonString(desc string) bool {
+	typ, _, _ := strings.Cut(desc, "(")
+	typ = strings.TrimSpace(typ)
+	if typ == "" || strings.HasPrefix(typ, `"`) {
+		return false
+	}
+	words := strings.FieldsFunc(typ, func(r rune) bool { return r == ' ' || r == ',' || r == ';' || r == ':' })
+	return len(words) > 0 && words[0] != "string"
 }
 
 // descriptionPath returns the path the description's first parenthesis opens

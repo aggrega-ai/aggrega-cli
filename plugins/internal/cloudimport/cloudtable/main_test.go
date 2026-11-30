@@ -111,7 +111,8 @@ func armFormatOrFail(t *testing.T) format {
 // TestTheMiniatureHubGeneratesItsRows generates the arm rows of the miniature
 // hub and requires each as its Recipe writes it: the resource its fragment keys
 // by the instance's symbol, with the kind it writes as its When, its whole
-// values and infra, its overrides header and the identifier it publishes; the
+// values and infra, its overrides header — a key the header declares of a type
+// that is not a string marked so — and the identifier it publishes; the
 // module a Recipe sources, with its parameters and the module output it
 // publishes; the key and kind alone of a resource a library's fragment builds
 // with dict; and the module the version of a Recipe an unversioned reference
@@ -131,6 +132,12 @@ func TestTheMiniatureHubGeneratesItsRows(t *testing.T) {
 	place := func(key string, from ...string) cloudimport.Placement {
 		return cloudimport.Placement{From: from, Key: key}
 	}
+	// nonString marks a placement whose header declares a type that is not a
+	// string.
+	nonString := func(p cloudimport.Placement) cloudimport.Placement {
+		p.NonString = true
+		return p
+	}
 	want := []cloudimport.Row{
 		{Key: "Microsoft.Acme/app", Component: "core/compute/acme-app", Category: "compute", Recipe: "app-module",
 			Traits: map[string]string{"component.aggrega.ai/type": "server"}, Form: cloudimport.FormAVM,
@@ -145,7 +152,7 @@ func TestTheMiniatureHubGeneratesItsRows(t *testing.T) {
 			Infra:  []cloudimport.Placement{place("memory_gb", "memoryGB"), place("ha.replicas", "replicas")},
 			Overrides: []cloudimport.Placement{place("sku_name", "skuName"), place("location", "location"),
 				place("network.subnet_id", "networkConfig", "subnetResourceId"),
-				place("default_access_policy_enabled", "accessPolicy", "enabled")},
+				nonString(place("default_access_policy_enabled", "accessPolicy", "enabled"))},
 			Provides: []cloudimport.Placement{place("host", "outputs", "hostName", "value")},
 			Origin:   "generated aggrega-catalog/recipe/arm/cache-module/1.0.0/recipe.yaml"},
 		{Key: "Microsoft.Acme/namespaces", Component: "core/messaging/acme-queue", Category: "messaging", Recipe: "queue-library",
@@ -161,7 +168,7 @@ func TestTheMiniatureHubGeneratesItsRows(t *testing.T) {
 			Infra: []cloudimport.Placement{place("storage_size", "properties", "capacityGB"),
 				place("zone", "properties", "zones", "0")},
 			Overrides: []cloudimport.Placement{place("subnet_id", "properties", "network", "subnetId"),
-				place("replicas", "properties", "replicaCount"), place("zones", "zones", "0")},
+				nonString(place("replicas", "properties", "replicaCount")), nonString(place("zones", "zones", "0"))},
 			Provides: []cloudimport.Placement{{Key: "id"}},
 			Origin:   "generated aggrega-catalog/recipe/arm/store-inline/1.0.0/recipe.yaml"},
 	}

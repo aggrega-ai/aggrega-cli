@@ -453,27 +453,38 @@ const openObjectsComponent = `    values:
       overrides: { type: object, additionalProperties: true, description: "Realization-specific overrides." }
 `
 
-// subnetComment is the comment the owing Release with open objects writes above
-// the subnet it leaves empty.
-const subnetComment = "Left for the Release, since the source cannot supply it: the subnet the server joins."
+// The comments the owing drafts with open objects write: above the subnet and
+// the zone the Release leaves for the Release to supply, beneath the importer
+// kit's heading, and above a region the source itself wrote empty.
+var (
+	subnetComment = leftHeading() + " the subnet the server joins."
+	zoneComment   = leftHeading() + " the zone the server runs in."
+	regionComment = "From the template parameter region, its literal default."
+)
 
 // TestAValueLeftEmptyInAnOpenObjectOfTheReleaseIsOwed imports the owing drafts
 // against a Component whose values and infra each hold an object open to any
-// key, the drafted Release leaving a subnet and a zone empty inside the open
-// infra object and the drafted Aggregate a mode inside the open values object:
-// the subnet and the zone are owed in the order the Release writes them, the
-// subnet described by the comment written above it and the zone, which has none,
-// by what it takes; the mode is not, since only a Release is read for keys an
-// object admits without declaring them, and neither is the key the closed infra
-// pillar does not declare. The answers file lists the subnet under its comment,
-// and once it answers the subnet and the zone, a sync writes both into the
-// drafted Release in place of their empty values and owes neither.
+// key. Inside the open infra object, the drafted Release leaves a subnet and,
+// one mapping deeper, a zone for the Release beneath the importer kit's heading,
+// and writes a region the source wrote empty, beneath a comment of its own, and
+// a tier with no comment; inside the open values object, the drafted Aggregate
+// writes a mode empty beneath the same heading. The subnet and the zone are owed,
+// in the order the Release writes them, each described by the comment above it;
+// the region and the tier are not, since an empty string the draft did not leave
+// for the Release is a value; the mode is not, since only a Release is read for
+// keys an object admits without declaring them; and neither is the key the closed
+// infra pillar does not declare. The answers file lists the subnet under its
+// comment, and once it answers the subnet and the zone, a sync writes both into
+// the drafted Release in place of their empty values and owes neither.
 //
 // 🔴 PLANTED DEFECTS:
 //   - read the Release with the declared-keys reading (validateops.PlaceholdersUnder
 //     in place of PlaceholdersAdmitted in owedReader.under): the subnet and the
 //     zone are not owed.
-//   - read the Aggregate for admitted keys too: the mode is owed.
+//   - drop the leftForTheRelease test in owedReader.under: the region and the tier
+//     are owed.
+//   - read the Aggregate for admitted keys too (admitted set on the reader readOwed
+//     builds): the mode is owed.
 func TestAValueLeftEmptyInAnOpenObjectOfTheReleaseIsOwed(t *testing.T) {
 	t.Parallel()
 	rw := editedOwingWorkspace(t, catalogEdit{rel: "components/owing.yaml", body: importopstest.OwingComponent,
@@ -482,10 +493,11 @@ func TestAValueLeftEmptyInAnOpenObjectOfTheReleaseIsOwed(t *testing.T) {
 			"      note: { type: string }\n",
 		replacement: openObjectsComponent})
 	aggregate := strings.Replace(importopstest.OwingAggregate, "        model: \"\"\n",
-		"        model: \"\"\n        settings:\n          mode: \"\"\n", 1)
+		"        model: \"\"\n        settings:\n          # "+zoneComment+"\n          mode: \"\"\n", 1)
 	release := strings.Replace(importopstest.OwingRelease, "        extra: \"\"\n", "        extra: \"\"\n"+
-		"        overrides:\n          # "+subnetComment+"\n          subnet_id: \"\"\n          location: \"westeurope\"\n"+
-		"          network:\n            zone: \"\"\n", 1)
+		"        overrides:\n          # "+subnetComment+"\n          subnet_id: \"\"\n"+
+		"          # "+regionComment+"\n          region: \"\"\n          location: \"westeurope\"\n"+
+		"          network:\n            # "+zoneComment+"\n            zone: \"\"\n          tier: \"\"\n", 1)
 	if aggregate == importopstest.OwingAggregate || release == importopstest.OwingRelease {
 		t.Fatal("the owing drafts no longer read as this case edits them")
 	}
@@ -506,12 +518,11 @@ func TestAValueLeftEmptyInAnOpenObjectOfTheReleaseIsOwed(t *testing.T) {
 	if got := owedKeys(res.Owed); !slices.Equal(got, want) {
 		t.Fatalf("the drafts owe\n  %v\nwant\n  %v", got, want)
 	}
-	if got := res.Owed[3].Question(); got != subnetComment || res.Owed[3].Sensitive {
-		t.Errorf("the subnet is described as %q (sensitive %v); want the comment above it, %q", got,
-			res.Owed[3].Sensitive, subnetComment)
-	}
-	if got := res.Owed[4].Question(); got != "a value that is not empty" {
-		t.Errorf("the zone is described as %q; want what it takes", got)
+	for i, comment := range map[int]string{3: subnetComment, 4: zoneComment} {
+		if got := res.Owed[i].Question(); got != comment || res.Owed[i].Sensitive {
+			t.Errorf("%s is described as %q (sensitive %v); want the comment above it, %q", res.Owed[i].Key(), got,
+				res.Owed[i].Sensitive, comment)
+		}
 	}
 	answers := filepath.Join(filepath.Dir(source), AnswersFileName)
 	written, err := os.ReadFile(answers)

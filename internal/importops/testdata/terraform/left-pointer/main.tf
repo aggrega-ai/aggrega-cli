@@ -1,5 +1,12 @@
 # A service in an ECS cluster the configuration declares, which the operator
-# owns once the service is imported.
+# owns once the service is imported, in the subnets a data source looks up.
+
+data "aws_subnets" "private" {
+  filter {
+    name   = "tag:Tier"
+    values = ["private"]
+  }
+}
 
 resource "aws_ecs_cluster" "main" {
   name = "orders"
@@ -27,6 +34,6 @@ resource "aws_ecs_service" "api" {
   desired_count   = 1
 
   network_configuration {
-    subnets = ["subnet-0a1b2c3d"]
+    subnets = data.aws_subnets.private.ids
   }
 }

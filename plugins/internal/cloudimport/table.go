@@ -124,6 +124,12 @@ type Placement struct {
 	Key string
 	// Conv converts the value on its way.
 	Conv Conv
+	// NonString says the Recipe takes a value of another type than a string at
+	// Key — a list, a map, a boolean, a number — as the header listing the
+	// infra.overrides keys it reads declares. A value left for the Release there
+	// is named in the comment above the entry rather than written as an empty
+	// string, which would be neither a value still owed nor a valid one.
+	NonString bool
 }
 
 // Fold is a child or extension resource a row writes into the instance of its

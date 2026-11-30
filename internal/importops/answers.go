@@ -18,10 +18,11 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
-	// The host uses the importer kit for one thing only: to write an answer into a
-	// drafted document exactly as an importer's own writer would — its one
-	// double-quoted scalar writer, and for an Aggregate its one template escape —
-	// so an answered draft reads as one the importer wrote with that value.
+	// The host uses the importer kit to write an answer into a drafted document
+	// exactly as an importer's own writer would — its one double-quoted scalar
+	// writer, and for an Aggregate its one template escape — so an answered draft
+	// reads as one the importer wrote with that value; and, in owed.go, to read the
+	// heading the kit writes above a value it leaves for the Release.
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/importer"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/entitykind"

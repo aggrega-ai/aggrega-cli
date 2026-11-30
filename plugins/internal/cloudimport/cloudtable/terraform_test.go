@@ -488,7 +488,7 @@ func TestTerraformDiscriminatorOnASingleRecipeKey(t *testing.T) {
 		Key: "engine_version", Conv: "string"}})
 	equal(t, "the overrides", r.Overrides, []cloudimport.Placement{
 		placedAt("instance_type", "host_instance_type"),
-		placedAt("subnet_ids", "subnet_ids"),
+		{From: []string{"subnet_ids"}, Key: "subnet_ids", NonString: true},
 		placedAt("deployment_mode", "deployment_mode"),
 	})
 	equal(t, "the provides", r.Provides, []cloudimport.Placement{placedAt("endpoint", "instances", "0",

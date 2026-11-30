@@ -164,10 +164,11 @@ func (w *aggregateWriter) entry(cl *Classified) importer.ReleaseEntry {
 	switch {
 	case cl.Class == ClassMapped && cl.Row != nil:
 		for _, p := range cl.Row.Infra {
-			b.place(w.readOff(cl, p.From), append([]string{"infra"}, strings.Split(p.Key, ".")...), p.Conv, false)
+			b.place(w.readOff(cl, p.From), append([]string{"infra"}, strings.Split(p.Key, ".")...), p.Conv, false,
+				p.NonString)
 		}
 		for _, p := range cl.Row.Overrides {
-			b.place(w.readOff(cl, p.From), []string{"infra", "overrides", p.Key}, p.Conv, false)
+			b.place(w.readOff(cl, p.From), []string{"infra", "overrides", p.Key}, p.Conv, false, p.NonString)
 		}
 		for _, child := range w.out {
 			if child.Class != ClassFolded || child.Into != n.ID || len(w.cs.folding[child.Node.ID]) > 0 {
@@ -175,7 +176,7 @@ func (w *aggregateWriter) entry(cl *Classified) importer.ReleaseEntry {
 			}
 			for _, fold := range childFolds(cl.Row, child.Node.Type) {
 				if len(fold.Key) > 1 && fold.Key[0] == "infra" {
-					b.place(childRead(child.Node, fold.From), fold.Key, "", false)
+					b.place(childRead(child.Node, fold.From), fold.Key, "", false, false)
 				}
 			}
 		}
@@ -197,9 +198,10 @@ func (w *aggregateWriter) entry(cl *Classified) importer.ReleaseEntry {
 			}
 			switch in.Source.Pillar {
 			case schemadraft.PillarInfra:
-				b.place(nodeRead(n, in.Property.Path), []string{"infra", in.Source.Key}, "", in.Required)
+				b.place(nodeRead(n, in.Property.Path), []string{"infra", in.Source.Key}, "", in.Required, false)
 			case schemadraft.PillarOverrides:
-				b.place(nodeRead(n, in.Property.Path), []string{"infra", "overrides", in.Source.Key}, "", in.Required)
+				b.place(nodeRead(n, in.Property.Path), []string{"infra", "overrides", in.Source.Key}, "", in.Required,
+					false)
 			}
 		}
 		b.e.Comments = append(b.e.Comments, w.draftedSecrets(cl)...)
@@ -531,8 +533,9 @@ type entryBuilder struct {
 // place writes the value r reads at dest, a key path of the entry, converted
 // by conv: its text, or the key left for the answers file, or a warning where
 // the value cannot be written. A key the node read does not write is left
-// where owed is set.
-func (b *entryBuilder) place(r read, dest []string, conv Conv, owed bool) {
+// where owed is set. nonString says the Recipe takes another type than a string
+// at dest, so a value left there is left as [entryBuilder.left] says.
+func (b *entryBuilder) place(r read, dest []string, conv Conv, owed, nonString bool) {
 	w := b.w
 	if r.node == nil {
 		return
@@ -545,7 +548,7 @@ func (b *entryBuilder) place(r read, dest []string, conv Conv, owed bool) {
 			w.notCarriedHere(site, r.why)
 		case owed:
 			b.left(dest, "the property "+pathText(r.from)+", which another resource drafted with it writes and "+
-				r.node.ID+" does not")
+				r.node.ID+" does not", nonString)
 		}
 		return
 	}
@@ -566,7 +569,7 @@ func (b *entryBuilder) place(r read, dest []string, conv Conv, owed bool) {
 		if o.warn {
 			why = "the source's value, which the draft does not write"
 		}
-		b.left(dest, why)
+		b.left(dest, why, nonString)
 	}
 }
 
@@ -584,7 +587,7 @@ func (b *entryBuilder) required(reqs []Requirement) {
 			b.e.Left = append(b.e.Left, importer.LeftImage(req.Why))
 			continue
 		}
-		b.left(dest, req.Why)
+		b.left(dest, req.Why, false)
 	}
 }
 
@@ -608,9 +611,13 @@ func (b *entryBuilder) writes(key string) bool {
 }
 
 // left leaves the key at dest for the answers file, why saying what is owed.
-func (b *entryBuilder) left(dest []string, why string) {
+// A key whose Recipe takes another type than a string there (nonString) is left
+// as a non-string item, which the Release names in the comment above the entry
+// rather than writing an empty string the answers file would ask for as text.
+func (b *entryBuilder) left(dest []string, why string, nonString bool) {
 	if plainPath(dest) {
-		b.e.Left = append(b.e.Left, importer.LeftItem{Path: strings.Join(dest, "."), Text: why})
+		b.e.Left = append(b.e.Left, importer.LeftItem{Path: strings.Join(dest, "."), Text: why,
+			NonString: nonString})
 		return
 	}
 	b.e.Left = append(b.e.Left, importer.LeftItem{Text: strings.Join(dest, ".") + ", " + why})

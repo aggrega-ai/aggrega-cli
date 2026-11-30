@@ -19,6 +19,8 @@ spec:
           size: "20Gi"
         overrides:
           instance_class: "db.t4g.micro"
+    # Left for the Release, since the source cannot supply it:
+    #   - infra.overrides.subnet_ids, the pointer to the resource data.aws_subnets.private (aws_subnets), which the configuration looks up as a data source by filter.name = tag:Tier and filter.values = [private], which the draft leaves to the operator; the catalog Recipe takes the resource's literal identifier: write it
     # Properties the source writes and the draft does not place: name, task_definition.family, task_definition.cpu, task_definition.memory, task_definition.network_mode, task_definition.requires_compatibilities, task_definition.container_definitions.0.name, load_balancer.
     # Environment variables the source sets and no connection delivers: STAGE = {the template parameter environment}.
     ecs-service-api:
@@ -29,8 +31,6 @@ spec:
         overrides:
           # Left for the Release, since the source cannot supply it: infra.overrides.cluster, the pointer to the resource aws_ecs_cluster.main (aws_ecs_cluster), which the draft leaves to the operator; the catalog Recipe takes the resource's literal identifier: write it
           cluster: ""
-          # Left for the Release, since the source cannot supply it: infra.overrides.subnet_ids, the pointer to the resource data.aws_subnets.private (aws_subnets), which the configuration looks up as a data source by filter.name = tag:Tier and filter.values = [private], which the draft leaves to the operator; the catalog Recipe takes the resource's literal identifier: write it
-          subnet_ids: ""
     # Module parameters the source sets and the draft does not translate: identifier.
     orders-db:
       infra:

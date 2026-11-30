@@ -166,11 +166,12 @@ func TestADraftedDocumentOfAnyKindTheBinaryCarriesIsReadAgainstItsKind(t *testin
 // TestAKeyAnOpenObjectAdmitsLeftEmptyIsRead reads a drafted entry against a
 // contract whose infra pillar is closed and holds open objects: besides every
 // declared key, every key an open object admits and the entry writes empty is
-// read, at any depth beneath it, described by the schema the object admits the
-// key under and never by the object's own description; a key a closed object
-// does not declare — closed by its own additionalProperties or by a member of
-// its allOf — and a value whose admitted schema takes no string are not. The
-// declared-keys reading over the same document reads the declared keys alone.
+// read, at any depth beneath it, marked undeclared and described by the schema
+// the object admits the key under, never by the object's own description; a key
+// a closed object does not declare — closed by its own additionalProperties or
+// by a member of its allOf — and a value whose admitted schema takes no string
+// are not. The declared-keys reading over the same document reads the declared
+// keys alone.
 //
 // 🔴 PLANTED DEFECTS:
 //   - read the declared keys alone in PlaceholdersAdmitted (pass readDeclared to
@@ -218,6 +219,11 @@ func TestAKeyAnOpenObjectAdmitsLeftEmptyIsRead(t *testing.T) {
 		"spec.components.api.infra.shut.a"}
 	if !slices.Equal(paths, want) {
 		t.Fatalf("read %v; want %v", paths, want)
+	}
+	for i, undeclared := range []bool{false, true, true, true, false} {
+		if got[i].Undeclared != undeclared {
+			t.Errorf("%s reads as undeclared %v; want %v", got[i].KeyPath, got[i].Undeclared, undeclared)
+		}
 	}
 	if subnet := got[1]; subnet.Description != "" || subnet.Takes != "a value that is not empty" || subnet.Sensitive ||
 		!slices.Equal(subnet.Keys, []string{"spec", "components", "api", "infra", "overrides", "subnet_id"}) {

@@ -135,6 +135,9 @@ func writePlacements(b *bytes.Buffer, field string, ps []cloudimport.Placement) 
 		if p.Conv != "" {
 			fmt.Fprintf(b, ", Conv: %q", p.Conv)
 		}
+		if p.NonString {
+			b.WriteString(", NonString: true")
+		}
 		b.WriteString("},\n")
 	}
 	b.WriteString("},\n")

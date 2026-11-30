@@ -92,3 +92,34 @@ func TestPointerNoteNamesHowTheSourceFindsTheResource(t *testing.T) {
 	mentions(t, "the Release", release, "the pointer to the resource vault (Microsoft.KeyVault/vaults), which the "+
 		"draft leaves to the operator;")
 }
+
+// TestAPointerTheRecipeTakesAsNoStringIsNamedAboveTheEntry leaves a mapped
+// instance's pointer at an override its Recipe takes as another type than a
+// string — a list of subnets — and the same pointer at one it takes as a
+// string: the first is named in the comment above the entry and written as no
+// key, since an empty string there would be neither a value still owed nor a
+// valid one, and the second is written as a key holding an empty string beneath
+// the comment naming it.
+//
+// 🔴 PLANTED DEFECT: drop NonString from the left item entryBuilder.left builds:
+// the list's pointer is written as subnet_ids: "" in the entry's body.
+func TestAPointerTheRecipeTakesAsNoStringIsNamedAboveTheEntry(t *testing.T) {
+	f := releaseFormat()
+	pg := f.Table.Generated[0]
+	pg.Overrides = append(pg.Overrides, Placement{From: pathSubnetRef, Key: "subnet_ids", NonString: true})
+	f.Table.Generated[0] = pg
+	in := edgeView()
+	in.Target = "arm"
+	_, _, release, _, _ := released(t, in, f, &Graph{Nodes: []*Node{
+		mappedServer(leaf(Ref{Node: "subnet"}, pathSubnetRef...)), subnetNode()}})
+
+	named := "    # Left for the Release, since the source cannot supply it:\n" +
+		"    #   - infra.overrides.subnet_ids, the pointer to the resource subnet " +
+		"(Microsoft.Network/virtualNetworks/subnets), which the draft leaves to the operator and the source names as \"" +
+		subnetPointer + "\"; the catalog Recipe takes the resource's literal identifier: write it\n"
+	mentions(t, "the Release", release, named)
+	mentions(t, "the Release", release, "          delegated_subnet_id: \"\"\n")
+	if strings.Contains(release, "subnet_ids:") {
+		t.Errorf("the Release writes the list's pointer as a key:\n%s", release)
+	}
+}

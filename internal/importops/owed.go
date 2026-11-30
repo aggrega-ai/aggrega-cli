@@ -8,10 +8,13 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"go.yaml.in/yaml/v3"
 
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
+	"github.com/aggrega-ai/aggrega-pdk/go/pkg/aggrega"
+	"github.com/aggrega-ai/aggrega-pdk/go/pkg/importer"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/validateops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/entitykind"
@@ -107,9 +110,9 @@ type owedCatalog interface {
 // says one is supplied, in the order the drafts are written and, within a
 // document, in the order its keys are.
 //
-// Two schemas are read, by one reading ([validateops.PlaceholdersOf],
-// [validateops.PlaceholdersUnder] and [validateops.PlaceholdersAdmitted], the
-// reading `aggrega validate` reports an empty required value under):
+// Two schemas are read, by the one walk `aggrega validate` reports an empty
+// required value through ([validateops.PlaceholdersOf], and over every declared
+// key [validateops.PlaceholdersUnder] and [validateops.PlaceholdersAdmitted]):
 //
 //   - each drafted document's own kind schema, for every value it requires;
 //   - the catalog schema each drafted instance or attachment is of — a drafted
@@ -118,12 +121,14 @@ type owedCatalog interface {
 //     entry's infra against the Component the Aggregate names it as, and the
 //     Release's parameters against the drafted Aggregate's own declarations —
 //     for every value written empty under a key that schema declares, required
-//     or not, and, in a drafted Release entry, under a key an object of that
-//     schema open to any key admits. Nothing supplied such a value, so the draft
-//     cannot have meant it: a Release entry's open objects hold keys its Recipe
-//     reads rather than keys a schema names, such as the identifier of an
-//     existing resource an import leaves for the operator, and every value there
-//     is the Release's to supply.
+//     or not. Nothing supplied such a value, so the draft cannot have meant it.
+//     In a drafted Release entry, a value written empty under a key no schema
+//     declares and an open object of that schema admits — a key a Recipe reads
+//     rather than one a schema names, such as the identifier of an existing
+//     resource — is owed where the draft left it for the Release, the comment
+//     directly above its key opening with the heading the importer kit writes
+//     above every value it leaves ([leftForTheRelease]); an empty string the
+//     source itself wrote there is a value, and is not owed.
 //
 // What is not a YAML document of a kind the binary carries a schema for is not
 // read, and neither is the text of a block scalar — a flow or an application's
@@ -226,14 +231,50 @@ type owedReader struct {
 
 // under reads node against schema, a pillar's: every key the schema declares and,
 // where the reader reads a drafted Release, every key an object of it open to any
-// key admits.
+// key admits whose value the draft left for the Release ([leftForTheRelease]).
 func (r owedReader) under(schema map[string]any, node *yaml.Node, data []byte,
 	path []string) []validateops.Placeholder {
-	if r.admitted {
-		return validateops.PlaceholdersAdmitted(schema, node, data, path)
+	if !r.admitted {
+		return validateops.PlaceholdersUnder(schema, node, data, path)
 	}
-	return validateops.PlaceholdersUnder(schema, node, data, path)
+	return slices.DeleteFunc(validateops.PlaceholdersAdmitted(schema, node, data, path),
+		func(p validateops.Placeholder) bool { return p.Undeclared && !leftForTheRelease(p.Key) })
 }
+
+// leftForTheRelease reports whether the comment the draft writes directly above
+// key opens with the heading the importer kit writes above every value it leaves
+// for the Release to supply ([leftHeading]): a value the source wrote, an empty
+// string included, carries a comment of the importer's or none.
+func leftForTheRelease(key *yaml.Node) bool {
+	heading := leftHeading()
+	return heading != "" && strings.HasPrefix(keyComment(key), heading+" ")
+}
+
+// leftHeading is the heading the importer kit writes above every value a drafted
+// Release leaves for the Release to supply, read off the kit's own writer: the
+// comment [importer.DraftRelease] writes directly above a parameter it leaves,
+// less the parameter's name. The kit is the heading's one home, and the version
+// of it this module builds against names the heading nowhere else; empty where
+// the writer's output holds no such comment, so no undeclared value is owed.
+var leftHeading = sync.OnceValue(func() string {
+	const name = "owed"
+	out := importer.DraftRelease(aggrega.ImportInput{}, aggrega.EmittedEntity{Kind: "Aggregate", Name: name},
+		importer.ReleaseDraft{Parameters: []importer.LeftItem{{Path: name}}})
+	if len(out) == 0 {
+		return ""
+	}
+	lines := strings.Split(out[0].Body, "\n")
+	for i := 1; i < len(lines); i++ {
+		if strings.TrimSpace(lines[i]) != name+`: ""` {
+			continue
+		}
+		comment := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(lines[i-1]), "#"))
+		if heading, ok := strings.CutSuffix(comment, " "+name); ok {
+			return heading
+		}
+	}
+	return ""
+})
 
 // aggregate reads the drafted Aggregate's instances: their own pillars against
 // their Components, their attachments against their Features, and their
