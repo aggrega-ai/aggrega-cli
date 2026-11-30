@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the terraform Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "b3df6cad7c060f35ff244c3fb369697e4f2dc861"
+const TableRevision = "cb35840e6740b89f099b7f847ef0db13a2db4d98"
 
 // generatedRows are the mapping table's rows read from the hub's terraform Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -729,7 +729,7 @@ var generatedRows = []cloudimport.Row{
 			{Key: "values.model", Type: "string"},
 			{Key: "values.deployment_name", Type: "string"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/azure-openai-embedding/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-openai-embedding/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "azurerm_cognitive_deployment",
@@ -756,7 +756,7 @@ var generatedRows = []cloudimport.Row{
 			{Key: "values.model", Type: "string"},
 			{Key: "values.deployment_name", Type: "string"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/azure-openai/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-openai/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "azurerm_container_app",
