@@ -19,6 +19,7 @@ import (
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/cfncore/cfntemplate"
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/sensitivemapping"
 )
 
 // The attributes of a CloudFormation parameter declaration this core reads, each
@@ -229,7 +230,7 @@ func BindSourced(files []SourcedFile, rootIsDir bool, in BindInput, nodeID strin
 	// declaration. The first conversion in the source's order is the one a template
 	// that only references the parameter takes, so which template that is never
 	// depends on anything but the order the source lists them in.
-	var sensitiveLiterals []string
+	sensitiveLiterals := sensitivemapping.NewLiterals(in.SensitiveValues)
 	declaredValues := make([]map[string]any, len(templates))
 	sourceValue := map[string]any{}
 	for ti, t := range templates {
@@ -241,7 +242,7 @@ func BindSourced(files []SourcedFile, rootIsDir bool, in BindInput, nodeID strin
 				continue
 			}
 			decl, _ := params[name].(map[string]any)
-			if err := refuseSensitiveBinding(name, t.path, b, decl, in, &sensitiveLiterals); err != nil {
+			if err := refuseSensitiveBinding(name, t.path, b, decl, sensitiveLiterals); err != nil {
 				return nil, err
 			}
 			v, err := parameterValue(name, t.path, b, decl)
@@ -319,12 +320,15 @@ func BindSourced(files []SourcedFile, rootIsDir bool, in BindInput, nodeID strin
 		out[t.index] = SourcedFile{Path: t.path, Content: body}
 	}
 
-	if len(sensitiveLiterals) > 0 {
-		sort.Strings(sensitiveLiterals)
-		return nil, cerrors.Wrap(plugincondition.ErrPluginValueNotRepresentable(),
-			cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeID},
-			fmt.Sprintf("cloudformation-provider: the Recipe's or FeatureRecipe's valuesMapping reads a value declared sensitive, so a literal it produces is refused, and %s would write a literal into the template as it stands; bind each to a dynamic reference ({{resolve:secretsmanager:…}} or {{resolve:ssm-secure:…}}) or an intrinsic function, or leave it unbound for a deploy-time value",
-				pluralParameters(sensitiveLiterals)))
+	if err := sensitiveLiterals.Refusal(sensitivemapping.Wording{
+		Provider: "cloudformation-provider",
+		Location: cerrors.SourceLocation{Instance: nodeID},
+		Mapping:  "the Recipe's or FeatureRecipe's valuesMapping",
+		Inputs:   pluralParameters,
+		Output:   "the template",
+		Remedy:   "bind each to a dynamic reference ({{resolve:secretsmanager:…}} or {{resolve:ssm-secure:…}}) or an intrinsic function, or leave it unbound for a deploy-time value",
+	}); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -337,25 +341,18 @@ func BindSourced(files []SourcedFile, rootIsDir bool, in BindInput, nodeID strin
 var boundSections = []string{sectionResources, sectionOutputs, sectionConditions, sectionRules, sectionGlobals}
 
 // refuseSensitiveBinding refuses a literal binding that may carry secret material
-// into the template: a literal bound to a NoEcho parameter is refused here, and a
-// literal binding of a node whose whole values are marked is recorded rather than
-// refused, so one refusal names every such parameter. A dynamic reference and an
-// intrinsic pass either way.
-func refuseSensitiveBinding(name, path string, b boundValue, decl map[string]any, in BindInput, sensitiveLiterals *[]string) error {
+// into the template: a literal bound to a NoEcho parameter is refused here, and
+// every binding is handed to sensitiveLiterals, which records a literal of a node
+// whose whole values are marked rather than refusing it, so one refusal names
+// every such parameter. A dynamic reference and an intrinsic pass either way.
+func refuseSensitiveBinding(name, path string, b boundValue, decl map[string]any, sensitiveLiterals *sensitivemapping.Literals) error {
 	if truthy(decl[parameterNoEcho]) && b.literal() {
 		return cerrors.Wrap(plugincondition.ErrPluginValueNotRepresentable(),
 			cerrors.TranslationError, cerrors.SourceLocation{},
 			fmt.Sprintf("cloudformation-provider: parameter %q of template %q is declared NoEcho, and the value bound to it would be written into the template as it stands; bind a dynamic reference ({{resolve:secretsmanager:…}} or {{resolve:ssm-secure:…}}) or an intrinsic function instead, or leave the parameter unbound for a deploy-time value",
 				name, path))
 	}
-	if in.SensitiveValues && b.literal() {
-		for _, seen := range *sensitiveLiterals {
-			if seen == name {
-				return nil
-			}
-		}
-		*sensitiveLiterals = append(*sensitiveLiterals, name)
-	}
+	sensitiveLiterals.Add(name, b.literal())
 	return nil
 }
 

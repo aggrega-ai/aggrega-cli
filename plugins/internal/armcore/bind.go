@@ -13,6 +13,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/armcore/armexpr"
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/sensitivemapping"
 )
 
 // The parameter attributes the binding reads, and the parameter types it
@@ -98,7 +99,8 @@ func bindParameters(n SourcedNode, template map[string]any) (map[string]any, err
 	}
 
 	bindings := map[string]any{}
-	var sensitiveLiterals, unbound []string
+	sensitiveLiterals := sensitivemapping.NewLiterals(n.SensitiveValues)
+	var unbound []string
 	for _, name := range sortedKeys(declared) {
 		decl, _ := declared[name].(map[string]any)
 		key, mapped := keyByDeclared[name]
@@ -112,15 +114,17 @@ func bindParameters(n SourcedNode, template map[string]any) (map[string]any, err
 		if err != nil {
 			return nil, err
 		}
-		if literal && n.SensitiveValues {
-			sensitiveLiterals = append(sensitiveLiterals, name)
-		}
+		sensitiveLiterals.Add(name, literal)
 		bindings[name] = entry
 	}
-	if len(sensitiveLiterals) > 0 {
-		return nil, refuse(plugincondition.ErrPluginValueNotRepresentable,
-			fmt.Sprintf("the values mapping of %s reads a value declared sensitive, so a literal it produces is refused, and %s would write a literal into the template as it stands; bind each to an expression or a Key Vault reference",
-				where, parameterList(sensitiveLiterals)))
+	if err := sensitiveLiterals.Refusal(sensitivemapping.Wording{
+		Provider: "arm-provider",
+		Mapping:  "the values mapping of " + where,
+		Inputs:   parameterList,
+		Output:   "the template",
+		Remedy:   "bind each to an expression or a Key Vault reference",
+	}); err != nil {
+		return nil, err
 	}
 	if len(unbound) > 0 {
 		return nil, refuse(plugincondition.ErrPluginRequiredInputUnresolved,
