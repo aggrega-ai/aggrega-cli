@@ -9,27 +9,31 @@
 // sensitive reaches the target with no per-key marking — the same shape the
 // Recipe case reports, with the same lever. The renders here differ in exactly
 // one authored fact each from the mapped component-scope case: whether the
-// FeatureRecipe declares a values mapping, or whether the attachment sits on the
-// boundary rather than on the component. So the advisory's presence in one and
-// absence in another is attributable to that one fact.
+// FeatureRecipe declares a values mapping, whether the attachment sits on the
+// boundary rather than on the component, or whether the mapping writes the
+// declared leaf. So the advisory's presence in one and absence in another, and
+// the halt in the last, are attributable to that one fact.
 
 package renderer_test
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
+	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
 const (
 	// The leaf the attached Feature declares sensitive, the rendered input the
-	// FeatureRecipe's mapping writes it to, and the value authored for it. The
+	// FeatureRecipe's mapping writes, and the value authored for the leaf. The
 	// value is a planted stand-in, asserted to appear in no diagnostic's text.
 	unconveyedFeatLeaf    = "token"
 	unconveyedMappedInput = "token_arg"
@@ -49,8 +53,12 @@ const (
 // Feature declares a values leaf sensitive.
 type unconveyedCase struct {
 	// mapped selects whether the attachment's FeatureRecipe declares a values
-	// mapping reading that leaf.
+	// mapping. The mapping writes a literal of its own, which depends on no value
+	// declared sensitive, so the terraform provider binds it.
 	mapped bool
+	// readsLeaf makes that mapping write the declared leaf instead, so its output
+	// depends on a value declared sensitive and the literal it binds is refused.
+	readsLeaf bool
 	// boundaryScope selects an attachment declared on the host's boundary over
 	// one declared on the component. A boundary-scope attachment renders against
 	// an empty values pillar, so its mapping writes a literal there.
@@ -69,6 +77,17 @@ func (c unconveyedCase) attachmentDir() string {
 // renderUnconveyedAttachment drives RenderAll over one case and returns the
 // build's structured advisories and emitted files.
 func renderUnconveyedAttachment(t *testing.T, c unconveyedCase) ([]renderer.Diagnostic, map[string]renderer.AssembledFile) {
+	t.Helper()
+	result, err := renderUnconveyedAttachmentE(t, c)
+	if err != nil {
+		t.Fatalf("RenderAll (%+v): %v", c, err)
+	}
+	return result.Diagnostics, result.Files
+}
+
+// renderUnconveyedAttachmentE drives RenderAll over one case and returns what it
+// returns, so a case that halts can assert the halt.
+func renderUnconveyedAttachmentE(t *testing.T, c unconveyedCase) (*renderer.RenderResult, error) {
 	t.Helper()
 
 	hostModule := declSensModule(t, unconveyedHostLeaf)
@@ -181,10 +200,12 @@ func renderUnconveyedAttachment(t *testing.T, c unconveyedCase) ([]renderer.Diag
 		frRecipe.Spec.ValuesMapping = types.ValuesMapping{Inline: unconveyedMappedInput + `: "boundary-literal"` + "\n"}
 	case c.boundaryScope:
 		frRecipe.Spec.ExecutionScope = "boundary"
-	case c.mapped:
+	case c.mapped && c.readsLeaf:
 		frRecipe.Spec.ValuesMapping = types.ValuesMapping{
 			Inline: unconveyedMappedInput + `: "{{ .values.` + unconveyedFeatLeaf + ` }}"` + "\n",
 		}
+	case c.mapped:
+		frRecipe.Spec.ValuesMapping = types.ValuesMapping{Inline: unconveyedMappedInput + `: "component-literal"` + "\n"}
 	}
 
 	lookup := renderer.RecipeLookup{
@@ -202,11 +223,7 @@ func renderUnconveyedAttachment(t *testing.T, c unconveyedCase) ([]renderer.Diag
 		},
 	}
 
-	result, err := renderer.RenderAll(context.Background(), input, lookup, wasmEngineFactory(t))
-	if err != nil {
-		t.Fatalf("RenderAll (%+v): %v", c, err)
-	}
-	return result.Diagnostics, result.Files
+	return renderer.RenderAll(context.Background(), input, lookup, wasmEngineFactory(t))
 }
 
 // unconveyedAdvisories is every advisory of the unconveyed-sensitivity class in
@@ -221,16 +238,19 @@ func unconveyedAdvisories(diags []renderer.Diagnostic) []renderer.Diagnostic {
 	return out
 }
 
-// TestRenderAll_AttachmentSensitivityNotConveyed holds the three cases through
-// one render path. A mapped component-scope attachment raises exactly one
-// advisory, leading with the attachment's name, naming the Feature's
-// declaration and the FeatureRecipe, located at the host node, and quoting no
-// value. The same attachment with no mapping raises none, while its own
+// TestRenderAll_AttachmentSensitivityNotConveyed holds the cases through one
+// render path. A mapped component-scope attachment raises exactly one advisory,
+// leading with the attachment's name, naming the Feature's declaration and the
+// FeatureRecipe, located at the host node, and quoting no value: the advisory
+// answers the shape, a mapping beside a declared leaf, whatever the mapping
+// reads. The same attachment with no mapping raises none, while its own
 // declaration still marks its rendered input — which shows the declarations
 // reached the attachment's render, so the silence is the predicate's answer
-// rather than a render that read nothing. And a mapped attachment on the
-// boundary raises none: its values pillar is empty by construction, so there is
-// no lever for the advisory to name.
+// rather than a render that read nothing. A mapped attachment on the boundary
+// raises none: its values pillar is empty by construction, so there is no lever
+// for the advisory to name. And a mapping that writes the declared leaf into a
+// literal module input halts: its output depends on a value declared sensitive,
+// and the terraform provider refuses every literal such a mapping binds.
 func TestRenderAll_AttachmentSensitivityNotConveyed(t *testing.T) {
 	t.Parallel()
 
@@ -265,6 +285,26 @@ func TestRenderAll_AttachmentSensitivityNotConveyed(t *testing.T) {
 			if strings.Contains(other.Message, unconveyedPlanted) {
 				t.Errorf("a diagnostic quotes the value declared sensitive: %q", other.Message)
 			}
+		}
+	})
+
+	t.Run("a component-scope FeatureRecipe writing the declared leaf into a literal halts", func(t *testing.T) {
+		t.Parallel()
+		_, err := renderUnconveyedAttachmentE(t, unconveyedCase{mapped: true, readsLeaf: true})
+		if err == nil {
+			t.Fatal("a values mapping writing a leaf its Feature declares sensitive into a literal module input rendered")
+		}
+		if !errors.Is(err, plugincondition.ErrPluginValueNotRepresentable()) {
+			t.Fatalf("the render halted with %s, want the plugin-value-not-representable condition", cerrors.CauseChain(err))
+		}
+		chain := cerrors.CauseChain(err)
+		for _, want := range []string{"terraform-provider:", `module input "` + unconveyedMappedInput + `"`, "declared sensitive"} {
+			if !strings.Contains(chain, want) {
+				t.Errorf("the halt does not say %q: %s", want, chain)
+			}
+		}
+		if strings.Contains(chain, unconveyedPlanted) {
+			t.Errorf("the halt quotes the value declared sensitive: %s", chain)
 		}
 	})
 
