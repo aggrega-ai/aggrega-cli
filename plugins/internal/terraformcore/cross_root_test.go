@@ -59,19 +59,14 @@ func TestAssembleRootRefusesAReferenceToAnUndeclaredModuleNamingTheEdge(t *testi
 	}
 }
 
-// TestAssembleRootRefusesAReferenceToAnUndeclaredModuleWithoutAnEdge uses the
-// no-edge wording.
-func TestAssembleRootRefusesAReferenceToAnUndeclaredModuleWithoutAnEdge(t *testing.T) {
+// TestAssembleRootPassesAReferenceNoEdgeReaches leaves a reference to an
+// undeclared module to Terraform when no edge of the graph reaches a component of
+// that name: the root's own files can declare module blocks the assembler is not
+// handed.
+func TestAssembleRootPassesAReferenceNoEdgeReaches(t *testing.T) {
 	t.Parallel()
-	_, err := terraformcore.AssembleRootIn([]terraformcore.RootComponent{valued("api", "url", "${module.ghost.url}")}, crossRootScope())
-	msg := requireUnresolved(t, err)
-	for _, want := range []string{"module.ghost.url", "no module of that name is declared in this root"} {
-		if !strings.Contains(msg, want) {
-			t.Errorf("the halt does not say %q: %s", want, msg)
-		}
-	}
-	if strings.Contains(msg, "another root configuration") {
-		t.Errorf("the halt names an edge there is none of: %s", msg)
+	if _, err := terraformcore.AssembleRootIn([]terraformcore.RootComponent{valued("api", "url", "${module.ghost.url}")}, crossRootScope()); err != nil {
+		t.Fatalf("a reference no edge reaches was refused: %v", err)
 	}
 }
 
@@ -82,7 +77,7 @@ func TestAssembleRootNamesEveryDanglingReference(t *testing.T) {
 	_, err := terraformcore.AssembleRootIn([]terraformcore.RootComponent{
 		valued("api", "url", "${module.idp.url}"),
 		valued("worker", "key", "x-${module.vault.key}"),
-	}, crossRootScope())
+	}, crossRootScope(rendercore.RenderEdge{Source: "api", Target: "idp"}, rendercore.RenderEdge{Source: "worker", Target: "vault"}))
 	msg := requireUnresolved(t, err)
 	first, second := strings.Index(msg, "module.idp.url"), strings.Index(msg, "module.vault.key")
 	if first < 0 || second < 0 || first > second {
@@ -125,32 +120,24 @@ func TestAssembleRootDoesNotJudgeAnExpressionItCannotParse(t *testing.T) {
 // one input once.
 func TestAssembleRootNamesARepeatedReferenceOnce(t *testing.T) {
 	t.Parallel()
-	_, err := terraformcore.AssembleRootIn([]terraformcore.RootComponent{valued("api", "url", "${module.x.a}-${module.x.a}")}, crossRootScope())
+	_, err := terraformcore.AssembleRootIn([]terraformcore.RootComponent{valued("api", "url", "${module.x.a}-${module.x.a}")}, crossRootScope(rendercore.RenderEdge{Source: "api", Target: "x"}))
 	msg := requireUnresolved(t, err)
 	if n := strings.Count(msg, "module.x.a"); n != 1 {
 		t.Errorf("the reference is named %d times, want once: %s", n, msg)
 	}
 }
 
-// TestAssembleRootNamesAContributorByItsDirectory names a contributor that is not
-// a graph component by the directory its files sit in, never by the dispatch
-// identity it arrives under.
-func TestAssembleRootNamesAContributorByItsDirectory(t *testing.T) {
+// TestAssembleRootPassesANonComponentContributorsReference leaves the reference of
+// a contributor that is not a graph component to Terraform: edges name graph
+// components only, so none reaches it.
+func TestAssembleRootPassesANonComponentContributorsReference(t *testing.T) {
 	t.Parallel()
 	var values types.OrderedMap[any]
 	values.Set("url", "${module.ghost.url}")
 	attached := terraformcore.RootComponent{ID: "feature#api/aux", OutputDirectory: "modules/api--aux", Values: values}
-	_, err := terraformcore.AssembleRootIn([]terraformcore.RootComponent{attached}, crossRootScope())
-	msg := requireUnresolved(t, err)
-	if strings.Contains(msg, "feature#api") {
-		t.Errorf("the halt quotes the dispatch identity: %s", msg)
-	}
-	if !strings.Contains(msg, `"modules/api--aux"`) {
-		t.Errorf("the halt does not name the directory: %s", msg)
-	}
-	var ce *cerrors.CompilerError
-	if errors.As(err, &ce) && ce.Source().Instance != "" {
-		t.Errorf("the finding carries the dispatch identity as its instance: %q", ce.Source().Instance)
+	if _, err := terraformcore.AssembleRootIn([]terraformcore.RootComponent{attached},
+		crossRootScope(rendercore.RenderEdge{Source: "api", Target: "ghost"})); err != nil {
+		t.Fatalf("a non-component contributor's reference was refused: %v", err)
 	}
 }
 

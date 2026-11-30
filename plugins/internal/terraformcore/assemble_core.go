@@ -123,8 +123,8 @@ type RootComponent struct {
 // argument's name must match the input variable it binds — see
 // [ValidModuleArgumentName].
 //
-// AssembleRoot applies the refusal of a reference to a module the root does not
-// declare that [AssembleRootIn] states, with no root path or edge to name.
+// AssembleRoot applies the refusal [AssembleRootIn] states, with no edge in
+// scope, so no reference is refused.
 func AssembleRoot(components []RootComponent) ([]rendercore.RenderedFile, error) {
 	return AssembleRootIn(components, RootScope{})
 }
@@ -141,14 +141,14 @@ type RootScope struct {
 
 // AssembleRootIn is [AssembleRoot] for a root whose scope is known. Beyond what
 // [AssembleRoot] states, it refuses a module input that reads
-// `module.<name>.<output>` where this root declares no module of that name, once,
-// naming every such reference. Terraform resolves a reference only against the
-// modules its own configuration declares, and a producer's Recipe writes the
-// outputs it provides as a reference valid inside the root declaring it, so a
-// consumer rendered into another root configuration would otherwise build into a
-// root the engine refuses. A reference the engine resolves elsewhere (a variable,
-// a data source, a resource) and an expression that does not parse are not
-// judged here.
+// `module.<name>.<output>` where this root declares no module of that name and a
+// uses edge of the component reaches a component of that name rendered in another
+// root, once, naming every such reference. A producer's Recipe writes the outputs
+// it provides as a reference valid inside the root declaring it, so a consumer
+// rendered into another root configuration would otherwise build into a root the
+// engine refuses. Any other reference, one to a module no edge places in another
+// root included, and an expression that does not parse are left to Terraform: the
+// root's own files can declare module blocks this assembler is not handed.
 func AssembleRootIn(components []RootComponent, scope RootScope) ([]rendercore.RenderedFile, error) {
 	moduleNames := make([]string, len(components))
 	claimedBy := make(map[string]string, len(components))
@@ -351,24 +351,22 @@ func ModuleName(componentID string) string {
 }
 
 // refuseUndeclaredModuleReferences halts once, naming every module input whose
-// expression reads a module this root configuration does not declare, in
+// expression reads a module this root configuration does not declare and that a
+// uses edge of the component reaches in another root configuration, in
 // component, argument and traversal order. A reference an input reads more than
 // once is named once.
 //
-// A contributor is named as the sibling refusals name it: by its identifier when
-// that is the plain component the directory is named from, and otherwise by the
-// directory its files sit in, because any other identifier is a dispatch identity
-// no author wrote. Only the first form locates the finding at an instance.
+// The edge is what makes the halt certain. The root's own files, such as a
+// Recipe's boundary artifacts, are written beside this assembly and can declare
+// module blocks the assembler is not handed, so an undeclared name alone proves
+// nothing: Terraform judges it. A name the graph's edges place in another root is
+// a component this root cannot reach. Edges name graph components only, so a
+// contributor that is not one never matches and its references pass.
 func refuseUndeclaredModuleReferences(components []RootComponent, arguments [][]moduleArgument, declared map[string]string, scope RootScope) error {
 	var findings []string
 	var firstInstance string
 	seen := map[string]bool{}
 	for i, c := range components {
-		plain := moduleNameBasis(c.OutputDirectory) == c.ID
-		who := fmt.Sprintf("the contributor whose files sit in %q", c.OutputDirectory)
-		if plain {
-			who = fmt.Sprintf("component %q", c.ID)
-		}
 		for _, a := range arguments[i] {
 			expr, diags := hclsyntax.ParseExpression([]byte(a.expression), "", hcl.InitialPos)
 			if diags.HasErrors() {
@@ -385,22 +383,26 @@ func refuseUndeclaredModuleReferences(components []RootComponent, arguments [][]
 				if _, here := declared[step.Name]; here {
 					continue
 				}
+				target, reached := edgeTarget(c.ID, step.Name, scope)
+				if !reached {
+					continue
+				}
 				reference := "module." + step.Name
 				if len(traversal) > 2 {
 					if out, ok := traversal[2].(hcl.TraverseAttr); ok {
 						reference += "." + out.Name
 					}
 				}
-				key := fmt.Sprintf("%d\x00%s\x00%s", i, a.name, reference)
+				key := fmt.Sprintf("%d/%s/%s", i, a.name, reference)
 				if seen[key] {
 					continue
 				}
 				seen[key] = true
-				if len(findings) == 0 && plain {
+				if len(findings) == 0 {
 					firstInstance = c.ID
 				}
-				findings = append(findings, fmt.Sprintf("%s reads %s through %s; %s",
-					who, reference, moduleInputList([]string{a.name}), undeclaredModuleCause(c.ID, step.Name, scope)))
+				findings = append(findings, fmt.Sprintf("component %q reads %s through %s; the edge %s -> %s points at a component rendered in another root configuration",
+					c.ID, reference, moduleInputList([]string{a.name}), c.ID, target))
 			}
 		}
 	}
@@ -417,17 +419,15 @@ func refuseUndeclaredModuleReferences(components []RootComponent, arguments [][]
 			root, strings.Join(findings, "; ")))
 }
 
-// undeclaredModuleCause states why name is not declared in this root: the edge
-// that points at a component rendered elsewhere when the graph has one, else the
-// bare fact.
-func undeclaredModuleCause(source, name string, scope RootScope) string {
-	// An id outside the plain alphabet is mapped into a module name that may not
-	// equal the reference the Recipe wrote, so such an edge can fail to match and
-	// the wording without an edge stands in its place.
+// edgeTarget returns the target of the edge from source whose module name is
+// name. An id outside the plain alphabet is mapped into a module name that may
+// not equal the reference the Recipe wrote, so such an edge can fail to match and
+// its reference is left to Terraform.
+func edgeTarget(source, name string, scope RootScope) (string, bool) {
 	for _, e := range scope.Edges {
 		if e.Source == source && ModuleName(e.Target) == name {
-			return fmt.Sprintf("the edge %s -> %s points at a component rendered in another root configuration", e.Source, e.Target)
+			return e.Target, true
 		}
 	}
-	return "no module of that name is declared in this root"
+	return "", false
 }
