@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Cognitio s.r.l.
 
+//go:build integration
+
 package main
 
 // End-to-end proofs, through the real command tree, that what `aggrega import`
@@ -18,7 +20,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -29,24 +30,6 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/importops"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops/importopstest"
 )
-
-// terraformFixtures is where the committed configurations the cases import sit.
-const terraformFixtures = "../../internal/importops/testdata/terraform"
-
-// terraformFixtureDir is the absolute directory of the committed
-// configurations, taken from where this file sits so that it holds after a
-// case changes its working directory.
-func terraformFixtureDir(t *testing.T) string {
-	t.Helper()
-	_, file, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("cannot locate the committed configurations")
-	}
-	return filepath.Join(filepath.Dir(file), filepath.FromSlash(terraformFixtures))
-}
-
-// terraformImporterURI is the core importer the cases carry.
-const terraformImporterURI = "importer/terraform"
 
 // terraformAnswers are the answers a case gives, by drafted file and key path.
 type terraformAnswers map[string]map[string]string

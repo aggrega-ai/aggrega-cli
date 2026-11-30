@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Cognitio s.r.l.
 
+//go:build integration
+
 package main
 
 // End-to-end proof, through the real command tree, that a template whose

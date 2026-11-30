@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Cognitio s.r.l.
 
+//go:build integration
+
 package main
 
 // End-to-end proof, through the real command tree, that what `aggrega import`
@@ -23,14 +25,6 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/embeddedentities"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops/importopstest"
 )
-
-// armBuildBackFixture is the committed template the case imports: a storage
-// account and an Event Hubs namespace the catalog maps, a virtual network the
-// operator owns, and a static web app no row maps.
-const armBuildBackFixture = "../../internal/importops/testdata/arm/build-back"
-
-// armImporterURI is the core importer the case carries.
-const armImporterURI = "importer/arm"
 
 // armBuildWorkspace lays an offline workspace at a fresh root whose catalog
 // folder holds every entity of the standard catalog at hub but its Plugin

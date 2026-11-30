@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Cognitio s.r.l.
 
+//go:build integration
+
 package main
 
 // End-to-end proof, through the real command tree, that what `aggrega import`
@@ -22,14 +24,6 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/embeddedentities"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops/importopstest"
 )
-
-// cfnBuildBackFixture is the committed template the cases import: a PostgreSQL
-// instance the catalog maps, reading two exported values, a log group the
-// operator owns, and an MSK cluster no row maps.
-const cfnBuildBackFixture = "../../internal/importops/testdata/cloudformation/build-back"
-
-// cfnImporterURI is the core importer the cases carry.
-const cfnImporterURI = "importer/cloudformation"
 
 // cfnBuildBack imports the template directory source at a fresh workspace and
 // builds the drafts, returning the workspace's root. The import names no target,
