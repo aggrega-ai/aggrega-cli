@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Manifest
+metadata:
+  name: terraform-cross-root-inject
+  version: "1.0.0"
+spec:
+  mappings:
+    components:
+      type:
+        example/tfxroot/login:1.0.0: tfxroot-login:1.0.0
+        example/tfxroot/app:1.0.0: tfxroot-app-inject:1.0.0

@@ -12,3 +12,4 @@ spec:
   usesSchema:
     login:
       selector: "component.aggrega.ai/type=resource"
+      inject: [env]

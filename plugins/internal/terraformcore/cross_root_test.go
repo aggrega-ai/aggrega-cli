@@ -120,3 +120,49 @@ func TestAssembleRootDoesNotJudgeAnExpressionItCannotParse(t *testing.T) {
 		t.Fatalf("an expression that does not parse was judged: %v", err)
 	}
 }
+
+// TestAssembleRootNamesARepeatedReferenceOnce lists one reference read twice by
+// one input once.
+func TestAssembleRootNamesARepeatedReferenceOnce(t *testing.T) {
+	t.Parallel()
+	_, err := terraformcore.AssembleRootIn([]terraformcore.RootComponent{valued("api", "url", "${module.x.a}-${module.x.a}")}, crossRootScope())
+	msg := requireUnresolved(t, err)
+	if n := strings.Count(msg, "module.x.a"); n != 1 {
+		t.Errorf("the reference is named %d times, want once: %s", n, msg)
+	}
+}
+
+// TestAssembleRootNamesAContributorByItsDirectory names a contributor that is not
+// a graph component by the directory its files sit in, never by the dispatch
+// identity it arrives under.
+func TestAssembleRootNamesAContributorByItsDirectory(t *testing.T) {
+	t.Parallel()
+	var values types.OrderedMap[any]
+	values.Set("url", "${module.ghost.url}")
+	attached := terraformcore.RootComponent{ID: "feature#api/aux", OutputDirectory: "modules/api--aux", Values: values}
+	_, err := terraformcore.AssembleRootIn([]terraformcore.RootComponent{attached}, crossRootScope())
+	msg := requireUnresolved(t, err)
+	if strings.Contains(msg, "feature#api") {
+		t.Errorf("the halt quotes the dispatch identity: %s", msg)
+	}
+	if !strings.Contains(msg, `"modules/api--aux"`) {
+		t.Errorf("the halt does not name the directory: %s", msg)
+	}
+	var ce *cerrors.CompilerError
+	if errors.As(err, &ce) && ce.Source().Instance != "" {
+		t.Errorf("the finding carries the dispatch identity as its instance: %q", ce.Source().Instance)
+	}
+}
+
+// TestAssembleRootPassesAnEscapedReferenceAndAMappedName keeps building an
+// escaped literal and a reference under a module name mapped from a dotted id.
+func TestAssembleRootPassesAnEscapedReferenceAndAMappedName(t *testing.T) {
+	t.Parallel()
+	_, err := terraformcore.AssembleRootIn([]terraformcore.RootComponent{
+		valued("a.b", "name", "b"),
+		valued("api", "escaped", "$${module.ghost.url}", "mapped", "${module.a_b.x}"),
+	}, crossRootScope())
+	if err != nil {
+		t.Fatalf("assembly refused: %v", err)
+	}
+}

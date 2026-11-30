@@ -122,6 +122,9 @@ type RootComponent struct {
 // grammar for an argument name is refused instead of mapped, because an
 // argument's name must match the input variable it binds — see
 // [ValidModuleArgumentName].
+//
+// AssembleRoot applies the refusal of a reference to a module the root does not
+// declare that [AssembleRootIn] states, with no root path or edge to name.
 func AssembleRoot(components []RootComponent) ([]rendercore.RenderedFile, error) {
 	return AssembleRootIn(components, RootScope{})
 }
@@ -349,11 +352,23 @@ func ModuleName(componentID string) string {
 
 // refuseUndeclaredModuleReferences halts once, naming every module input whose
 // expression reads a module this root configuration does not declare, in
-// component, argument and traversal order.
+// component, argument and traversal order. A reference an input reads more than
+// once is named once.
+//
+// A contributor is named as the sibling refusals name it: by its identifier when
+// that is the plain component the directory is named from, and otherwise by the
+// directory its files sit in, because any other identifier is a dispatch identity
+// no author wrote. Only the first form locates the finding at an instance.
 func refuseUndeclaredModuleReferences(components []RootComponent, arguments [][]moduleArgument, declared map[string]string, scope RootScope) error {
 	var findings []string
-	var firstID string
+	var firstInstance string
+	seen := map[string]bool{}
 	for i, c := range components {
+		plain := moduleNameBasis(c.OutputDirectory) == c.ID
+		who := fmt.Sprintf("the contributor whose files sit in %q", c.OutputDirectory)
+		if plain {
+			who = fmt.Sprintf("component %q", c.ID)
+		}
 		for _, a := range arguments[i] {
 			expr, diags := hclsyntax.ParseExpression([]byte(a.expression), "", hcl.InitialPos)
 			if diags.HasErrors() {
@@ -376,11 +391,16 @@ func refuseUndeclaredModuleReferences(components []RootComponent, arguments [][]
 						reference += "." + out.Name
 					}
 				}
-				if firstID == "" {
-					firstID = c.ID
+				key := fmt.Sprintf("%d\x00%s\x00%s", i, a.name, reference)
+				if seen[key] {
+					continue
 				}
-				findings = append(findings, fmt.Sprintf("component %q reads %s through %s; %s",
-					c.ID, reference, moduleInputList([]string{a.name}), undeclaredModuleCause(c.ID, step.Name, scope)))
+				seen[key] = true
+				if len(findings) == 0 && plain {
+					firstInstance = c.ID
+				}
+				findings = append(findings, fmt.Sprintf("%s reads %s through %s; %s",
+					who, reference, moduleInputList([]string{a.name}), undeclaredModuleCause(c.ID, step.Name, scope)))
 			}
 		}
 	}
@@ -392,7 +412,7 @@ func refuseUndeclaredModuleReferences(components []RootComponent, arguments [][]
 		root = fmt.Sprintf(" at %q", scope.Path)
 	}
 	return cerrors.Wrap(plugincondition.ErrPluginRequiredInputUnresolved(),
-		cerrors.TranslationError, cerrors.SourceLocation{Instance: firstID},
+		cerrors.TranslationError, cerrors.SourceLocation{Instance: firstInstance},
 		fmt.Sprintf("terraform-provider: the root configuration%s reads a module it does not declare: %s; Terraform refuses a reference to a module its configuration does not declare, and one root configuration reads none of another's outputs: render both components in one directory, or deliver nothing that reads the other root's module",
 			root, strings.Join(findings, "; ")))
 }
@@ -401,6 +421,9 @@ func refuseUndeclaredModuleReferences(components []RootComponent, arguments [][]
 // that points at a component rendered elsewhere when the graph has one, else the
 // bare fact.
 func undeclaredModuleCause(source, name string, scope RootScope) string {
+	// An id outside the plain alphabet is mapped into a module name that may not
+	// equal the reference the Recipe wrote, so such an edge can fail to match and
+	// the wording without an edge stands in its place.
 	for _, e := range scope.Edges {
 		if e.Source == source && ModuleName(e.Target) == name {
 			return fmt.Sprintf("the edge %s -> %s points at a component rendered in another root configuration", e.Source, e.Target)

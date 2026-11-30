@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: tfxroot-app-inject
+  version: 1.0.0
+  description: The consumer writing each environment entry its connection's inject block dictates into its container environment.
+spec:
+  capability: terraform
+  implements: example/tfxroot/app:1.0.0
+  source: ./modules/app
+  valuesMapping: |
+    config:
+      environment:
+    {{- range $name, $value := optional (default dict .context.inject) "env" dict }}
+        {{ $name }}: "{{ $value }}"
+    {{- end }}

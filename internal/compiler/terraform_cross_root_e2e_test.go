@@ -81,3 +81,25 @@ func TestTerraformCrossRootLiteralAcrossRootsBuilds(t *testing.T) {
 		t.Fatalf("no root configuration for the consumer's directory among the artifacts")
 	}
 }
+
+// TestTerraformCrossRootRefusesAReferenceDeliveredThroughInject builds the
+// consumer that receives the producer's module reference through the inject
+// block of its connection, across two directories: one halt, naming the input
+// the consumer's Recipe wrote the entry into.
+func TestTerraformCrossRootRefusesAReferenceDeliveredThroughInject(t *testing.T) {
+	t.Parallel()
+	_, err := pipelinetest.BuildE(t, terraformCrossRootInput("release-two-inject.yaml"))
+	if err == nil {
+		t.Fatal("an injected reference to a module the root does not declare built cleanly")
+	}
+	findings := pipelinetest.Findings(err, plugincondition.ErrPluginRequiredInputUnresolved())
+	if len(findings) != 1 {
+		t.Fatalf("want one plugin-required-input-unresolved finding, got %d: %s", len(findings), cerrors.CauseChain(err))
+	}
+	msg := cerrors.CauseChain(findings[0])
+	for _, want := range []string{`component "app"`, `module input "config"`, "module.idp.oidc_discovery_url", "app -> idp"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("the halt does not say %q: %s", want, msg)
+		}
+	}
+}
