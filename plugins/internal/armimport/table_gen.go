@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the arm Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "5185622a69b029870d695c2a8d7f9ae010d33dc3"
+const TableRevision = "60b6c8f729c8d151b72a9d291501107feb6d77d6"
 
 // generatedRows are the mapping table's rows read from the hub's arm Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -290,7 +290,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"location"}, Key: "location"},
 			{From: []string{"tags"}, Key: "tags"},
 		},
-		Origin: "generated aggrega-catalog/recipe/arm/azure-logic-apps/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/arm/azure-logic-apps/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "Microsoft.Search/searchServices",
