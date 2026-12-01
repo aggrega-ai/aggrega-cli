@@ -839,6 +839,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "agent-framework-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Agent Framework from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "agent-framework-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Agent Framework from the generic worker; a service registered with no load balancer " +
+		"maps to worker-ecs"},
 	{Recipe: "agent-invocation-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the agent-invocation tool from the generic function; a function maps to " +
@@ -868,6 +872,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "autogpt-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on AutoGPT from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "autogpt-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on AutoGPT from the generic worker; a service registered with no load balancer maps to " +
+		"worker-ecs"},
 	{Recipe: "azure-managed", Reason: referenceRealization},
 	{Recipe: "backup-aws-backup", Reason: "a FeatureRecipe, realizing core/backup with an AWS Backup vault, plan " +
 		"and selection" + attachedFeature},
@@ -885,6 +893,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "claude-agent-sdk-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on the Claude Agent SDK from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "claude-agent-sdk-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on the Claude Agent SDK from the generic worker; a service registered with no load " +
+		"balancer maps to worker-ecs"},
 	{Recipe: "cloud-vision", Reason: referenceRealization},
 	{Recipe: "cloudwatch", Reason: "a log group is substrate in an import, since the compute Recipes read one by " +
 		"name as an override, awslogs_group, so an instance of it could not be wired to them"},
@@ -926,6 +938,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "dynamiq-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Dynamiq from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "dynamiq-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Dynamiq from the generic worker; a service registered with no load balancer maps to " +
+		"worker-ecs"},
 	{Recipe: "email-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the email tool from the generic function; a function maps to function-lambda"},
@@ -967,6 +983,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "griptape-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Griptape from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "griptape-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Griptape from the generic worker; a service registered with no load balancer maps to " +
+		"worker-ecs"},
 	{Recipe: "grpc-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the gRPC tool from the generic function; a function maps to function-lambda"},
@@ -976,6 +996,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "haystack-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Haystack from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "haystack-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Haystack from the generic worker; a service registered with no load balancer maps to " +
+		"worker-ecs"},
 	{Recipe: "http-request-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the HTTP-request tool from the generic function; a function maps to " +
@@ -1003,6 +1027,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "livekit-agent-worker-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LiveKit Agents from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "livekit-agent-worker-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names " +
+		"no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on LiveKit Agents from the generic worker; a service registered with no load balancer " +
+		"maps to worker-ecs"},
 	{Recipe: "llamaindex-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LlamaIndex from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -1022,6 +1050,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "mastra-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Mastra from the generic server; a service maps to server-cloud-run"},
+	{Recipe: "mastra-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Mastra from the generic server; a service registered with a load balancer maps to " +
+		"server-ecs"},
 	{Recipe: "mistral", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "model-invocation-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
