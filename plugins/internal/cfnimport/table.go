@@ -236,6 +236,10 @@ var notImported = []cloudimport.NotImported{
 		"infra.endpoint names, which defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "anthropic-agent", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
 		"defaults to the service's own, so no resource of a template is an instance of it"},
+	{Recipe: "autogen-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a template writes tells an application " +
+		"built on AutoGen from the generic worker; a service registered with no load balancer and mapping no port " +
+		"maps to worker-ecs"},
 	{Recipe: "backup-aws-backup", Reason: "a FeatureRecipe, realizing core/backup with an AWS Backup vault, plan " +
 		"and selection: a Feature is attached to an instance, so no resource of a template is an instance of it"},
 	{Recipe: "backup-native", Reason: "a FeatureRecipe, realizing core/backup as the automated backups the " +
@@ -262,6 +266,10 @@ var notImported = []cloudimport.NotImported{
 		"resource stands for the instance, and a template's user pool and client are drafted from the source"},
 	{Recipe: "cohere", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
 		"address, so no resource of a template is an instance of it"},
+	{Recipe: "crewai-ecs", Reason: "renders the Amazon ECS service fragment server-ecs renders, its container " +
+		"mapping the application's port, and names no default image, the Release naming the application's, so " +
+		"nothing a template writes tells an application built on CrewAI from the generic server; a service " +
+		"mapping a port maps to server-ecs"},
 	{Recipe: "databricks", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "datastore-query-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
@@ -293,12 +301,20 @@ var notImported = []cloudimport.NotImported{
 		"from the generic function; a function maps to function-lambda"},
 	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
+	{Recipe: "langgraph-ecs", Reason: "renders the Amazon ECS service fragment server-ecs renders, its container " +
+		"mapping the application's port, and names no default image, the Release naming the application's, so " +
+		"nothing a template writes tells an application built on LangGraph from the generic server; a service " +
+		"mapping a port maps to server-ecs"},
 	{Recipe: "letta", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
 		"defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "lex", Reason: "its provides name two resources, the bot and its alias, so no one resource stands " +
 		"for the instance, and a template's bot, version and alias are drafted from the source"},
 	{Recipe: "lindy", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, so no " +
 		"resource of a template is an instance of it"},
+	{Recipe: "llamaindex-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a template writes tells an application " +
+		"built on LlamaIndex from the generic worker; a service registered with no load balancer and mapping no " +
+		"port maps to worker-ecs"},
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys its task definition unstarted, so no resource of a template is an " +
 		"instance of it"},
@@ -326,6 +342,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "public-ingress-ecs", Reason: "a FeatureRecipe that publishes an ECS service through the operator's " +
 		"load balancer: it renders a target group, a listener rule and a listener certificate, and no resource " +
 		"is its own to read back"},
+	{Recipe: "pydantic-ai-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a template writes tells an application " +
+		"built on Pydantic AI from the generic worker; a service registered with no load balancer and mapping no " +
+		"port maps to worker-ecs"},
 	{Recipe: "random-password", Reason: "a FeatureRecipe, realizing core/random-password as a Secrets Manager " +
 		"secret the stack generates: a Feature is attached to an instance, so no resource of a template is an " +
 		"instance of it"},
