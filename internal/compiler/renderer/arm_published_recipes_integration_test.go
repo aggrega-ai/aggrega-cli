@@ -57,7 +57,8 @@ type armPublishedCase struct {
 	passwordSlot string
 	// mappingLibrary is the directory under mappinglibrary of the catalog that
 	// holds the MappingLibrary the Recipe's valuesMapping imports; empty when the
-	// Recipe's mapping is its own.
+	// Recipe's mapping is its own. The version loaded is the one the import names
+	// as its floor, or 1.0.0 for an import naming none.
 	mappingLibrary string
 	// node names the component the Recipe renders; the empty string is "api".
 	node string
@@ -112,6 +113,46 @@ func armPublishedCases() []armPublishedCase {
 			infra: `{"image":"registry.example.com/orders-worker:1.0.0","replicas":1,"compute":{"cpu":"250m","memory":"512Mi"},
 				"overrides":{"container_app_environment_id":"` + environment + `"}}`,
 			values: `{"concurrency":4}`,
+		},
+		{
+			recipe:         "crewai-container-apps",
+			fixture:        "container-app",
+			mappingLibrary: "container-app-parameters",
+			infra: `{"image":"registry.example.com/crew:1.0.0","port":8000,"compute":{"cpu":"500m","memory":"1Gi"},
+				"overrides":{"container_app_environment_id":"` + environment + `"}}`,
+			values: `{"role":"Researcher","goal":"Collect the facts a question needs","backstory":"A careful analyst","allow_delegation":false,"log_level":"INFO"}`,
+		},
+		{
+			recipe:         "langgraph-container-apps",
+			fixture:        "container-app",
+			mappingLibrary: "container-app-parameters",
+			infra: `{"image":"registry.example.com/graph:1.0.0","port":8000,"compute":{"cpu":"500m","memory":"1Gi"},
+				"overrides":{"container_app_environment_id":"` + environment + `"}}`,
+			values: `{"graph_entrypoint":"agent.graph:graph","recursion_limit":25}`,
+		},
+		{
+			recipe:         "autogen-container-apps",
+			fixture:        "container-app",
+			mappingLibrary: "container-app-parameters",
+			infra: `{"image":"registry.example.com/team:1.0.0","compute":{"cpu":"500m","memory":"1Gi"},
+				"overrides":{"container_app_environment_id":"` + environment + `"}}`,
+			values: `{"agent_name":"planner","system_message":"[planner] You plan the work"}`,
+		},
+		{
+			recipe:         "llamaindex-container-apps",
+			fixture:        "container-app",
+			mappingLibrary: "container-app-parameters",
+			infra: `{"image":"registry.example.com/index:1.0.0","compute":{"cpu":"500m","memory":"1Gi"},
+				"overrides":{"container_app_environment_id":"` + environment + `"}}`,
+			values: `{"agent_mode":"react","max_function_calls":10,"log_level":"INFO"}`,
+		},
+		{
+			recipe:         "pydantic-ai-container-apps",
+			fixture:        "container-app",
+			mappingLibrary: "container-app-parameters",
+			infra: `{"image":"registry.example.com/typed:1.0.0","compute":{"cpu":"500m","memory":"1Gi"},
+				"overrides":{"container_app_environment_id":"` + environment + `"}}`,
+			values: `{"result_type":"Answer","retries":1}`,
 		},
 		{
 			recipe:  "redis-azure-managed",
@@ -235,12 +276,19 @@ func armPublishedFixture(t *testing.T, fixture string) string {
 }
 
 // armPublishedMappingLibraries loads the published MappingLibrary in the given
-// directory of the catalog, keyed by name as a valuesMapping import names it.
-func armPublishedMappingLibraries(t *testing.T, dir string) map[string]types.MappingLibrary {
+// directory of the catalog at the version the Recipe's valuesMapping import names
+// as its floor, or at 1.0.0 for an import naming none, keyed by name as the import
+// names it.
+func armPublishedMappingLibraries(t *testing.T, dir string, recipe *types.Recipe) map[string]types.MappingLibrary {
 	t.Helper()
-	cat, err := catalog.LoadAll("", wasmtest.SiblingPath(t, "aggrega-hub", "aggrega-catalog", "mappinglibrary", dir, "1.0.0"))
+	library, _, _ := strings.Cut(recipe.Spec.ValuesMapping.Import, "#")
+	version, floored := types.ParseVersionPin(library).Pin()
+	if !floored {
+		version = "1.0.0"
+	}
+	cat, err := catalog.LoadAll("", wasmtest.SiblingPath(t, "aggrega-hub", "aggrega-catalog", "mappinglibrary", dir, version))
 	if err != nil {
-		t.Fatalf("loading the MappingLibrary %s: %v", dir, err)
+		t.Fatalf("loading the MappingLibrary %s at %s: %v", dir, version, err)
 	}
 	libraries := map[string]types.MappingLibrary{}
 	for _, library := range cat.MappingLibraryVersions {
@@ -312,7 +360,7 @@ func renderArmPublished(t *testing.T, c armPublishedCase) (map[string]renderer.A
 		FeatureRecipe: func(_, _ string) (*types.FeatureRecipe, bool) { return nil, false },
 	}
 	if c.mappingLibrary != "" {
-		input.MappingLibraries = armPublishedMappingLibraries(t, c.mappingLibrary)
+		input.MappingLibraries = armPublishedMappingLibraries(t, c.mappingLibrary, recipe)
 	}
 	if c.password {
 		lookup.FeatureRecipe = armPublishedPassword(t, cmp.Or(c.passwordSlot, "password"), &input)
