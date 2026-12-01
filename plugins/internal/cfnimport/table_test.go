@@ -605,7 +605,8 @@ Resources:
 // TestNotImportedNamesEveryEntityNoRowReaches lists, of the hub's
 // cloudformation Recipes and FeatureRecipes, those no row reaches with the
 // reason, each FeatureRecipe, the Recipe of an example Component, the log
-// group and each reference realization among them, and no older version.
+// group, each reference realization and each Recipe running a tool on AWS
+// Lambda among them, and no older version.
 func TestNotImportedNamesEveryEntityNoRowReaches(t *testing.T) {
 	t.Parallel()
 	var names []string
@@ -615,13 +616,17 @@ func TestNotImportedNamesEveryEntityNoRowReaches(t *testing.T) {
 		}
 		names = append(names, n.Recipe)
 	}
-	want := []string{"a2a-remote", "ai21", "anthropic", "anthropic-agent", "backup-aws-backup", "backup-native",
-		"bedrock", "bedrock-agent", "bedrock-embedding", "bedrock-guardrails", "bland", "cloudflare-ai-gateway",
-		"cloudwatch", "cognito", "cohere", "databricks", "db-reader", "gemini", "gemini-agent", "generated-secret",
-		"gumloop", "huggingface", "letta", "lex", "lindy", "manual-trigger", "mistral", "nvidia-api", "openai",
-		"openai-compatible", "openai-embedding", "parameter-secret", "promptlayer", "public-ingress-ecs",
-		"random-password", "replicate", "retell", "sagemaker", "search", "secrets-manager-secret",
-		"secrets-manager-secret-set", "shared-config", "storage-alarm", "telnyx", "twilio", "vapi", "vonage"}
+	want := []string{"a2a-remote", "agent-invocation-lambda", "ai21", "anthropic", "anthropic-agent",
+		"backup-aws-backup", "backup-native", "bedrock", "bedrock-agent", "bedrock-embedding",
+		"bedrock-guardrails", "bland", "cloudflare-ai-gateway", "cloudwatch", "code-interpreter-lambda",
+		"cognito", "cohere", "databricks", "datastore-query-lambda", "db-reader", "email-lambda",
+		"event-publisher-lambda", "file-parser-lambda", "gemini", "gemini-agent", "generated-secret",
+		"grpc-lambda", "gumloop", "http-request-lambda", "huggingface", "letta", "lex", "lindy",
+		"manual-trigger", "mistral", "model-invocation-lambda", "nvidia-api", "openai", "openai-compatible",
+		"openai-embedding", "openapi-lambda", "parameter-secret", "promptlayer", "public-ingress-ecs",
+		"random-password", "replicate", "retell", "retrieval-lambda", "sagemaker", "search",
+		"secrets-manager-secret", "secrets-manager-secret-set", "shared-config", "storage-alarm", "telnyx",
+		"twilio", "vapi", "vonage"}
 	if !slices.Equal(names, want) {
 		t.Errorf("notImported lists %q, want %q", names, want)
 	}
