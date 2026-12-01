@@ -559,6 +559,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "audit-logging-azure-api-management", Reason: "a FeatureRecipe, binding core/audit-logging on the " +
 		"azure-api-management Recipe's API to a halt: it emits nothing, so no resource of a template is an " +
 		"instance of it"},
+	{Recipe: "autogen-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on AutoGen from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "azure-managed", Reason: "a reference realization: it writes no resource and publishes the endpoint " +
 		"infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "azure-openai", Reason: "the model each deployment of an Azure OpenAI account serves chooses " +
@@ -581,6 +585,11 @@ var notImported = []cloudimport.NotImported{
 		"and infra.provider_endpoint, so no resource of a template is an instance of it"},
 	{Recipe: "cohere", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
+	{Recipe: "crewai-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the application's port " +
+		"included, and names no default image, the Release naming the application's, so nothing a template " +
+		"writes tells an application built on CrewAI from the generic server; an app with ingress maps to " +
+		"server-container-apps"},
 	{Recipe: "databricks", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "foundry-agent-service", Reason: "a reference realization: it writes no resource and publishes the " +
@@ -597,11 +606,20 @@ var notImported = []cloudimport.NotImported{
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret on a Key Vault " +
 		"secret: the importer attaches a Feature for a secret a template reads, and maps no resource to it"},
+	{Recipe: "langgraph-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the application's port " +
+		"included, and names no default image, the Release naming the application's, so nothing a template " +
+		"writes tells an application built on LangGraph from the generic server; an app with ingress maps to " +
+		"server-container-apps"},
 	{Recipe: "letta", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
 	{Recipe: "lindy", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, so no resource of a template is an instance of it"},
+	{Recipe: "llamaindex-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on LlamaIndex from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys a Container Apps job with a manual trigger, so no resource of a " +
 		"template is an instance of it"},
@@ -629,6 +647,10 @@ var notImported = []cloudimport.NotImported{
 		"template is an instance of it"},
 	{Recipe: "public-ingress-native", Reason: "a FeatureRecipe, realizing core/public-ingress: it emits nothing, " +
 		"and the Recipe realizing the server publishes it, so no resource of a template is an instance of it"},
+	{Recipe: "pydantic-ai-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on Pydantic AI from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "replicate", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "retell", Reason: "a reference realization: it writes no resource and publishes the address " +
