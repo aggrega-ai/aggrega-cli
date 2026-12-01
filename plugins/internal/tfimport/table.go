@@ -853,6 +853,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "autogen-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on AutoGen from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "autogen-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
+		"writes tells an application built on AutoGen from the generic worker; an app with no ingress maps to " +
+		"worker-container-apps"},
 	{Recipe: "autogen-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names " +
 		"no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on AutoGen from the generic worker; a service registered with no load balancer maps to " +
@@ -885,6 +889,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "crewai-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on CrewAI from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "crewai-container-apps", Reason: "renders the Container Apps app body server-container-apps " +
+		"renders, internal ingress on the application's port included, and names no default image, the Release " +
+		"naming the application's, so nothing a configuration writes tells an application built on CrewAI from " +
+		"the generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "crewai-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on CrewAI from the generic worker; a service registered with no load balancer maps to " +
@@ -921,6 +929,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "google-adk-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on ADK from the generic server; a service maps to server-cloud-run"},
+	{Recipe: "google-adk-container-apps", Reason: "renders the Container Apps app body server-container-apps " +
+		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
+		"writes tells an application built on ADK from the generic server; an app with ingress maps to " +
+		"server-container-apps"},
 	{Recipe: "google-adk-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on ADK from the generic server; a service registered with a load balancer maps to " +
@@ -946,6 +958,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "langgraph-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LangGraph from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "langgraph-container-apps", Reason: "renders the Container Apps app body server-container-apps " +
+		"renders, internal ingress on the application's port included, and names no default image, the Release " +
+		"naming the application's, so nothing a configuration writes tells an application built on LangGraph " +
+		"from the generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "langgraph-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names " +
 		"no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LangGraph from the generic worker; a service registered with no load balancer maps " +
@@ -960,6 +976,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "llamaindex-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LlamaIndex from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "llamaindex-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
+		"writes tells an application built on LlamaIndex from the generic worker; an app with no ingress maps to " +
+		"worker-container-apps"},
 	{Recipe: "llamaindex-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LlamaIndex from the generic worker; a service registered with no load balancer maps " +
@@ -985,6 +1005,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "openai-agents-sdk-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders " +
 		"and names no default image, the Release naming the application's, so nothing a configuration writes tells " +
 		"an application built on the OpenAI Agents SDK from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "openai-agents-sdk-container-apps", Reason: "renders the Container Apps app body " +
+		"worker-container-apps renders and names no default image, the Release naming the application's, so " +
+		"nothing a configuration writes tells an application built on the OpenAI Agents SDK from the generic " +
+		"worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "openai-agents-sdk-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders " +
 		"and names no default image, the Release naming the application's, so nothing a configuration writes " +
 		"tells an application built on the OpenAI Agents SDK from the generic worker; a service registered with " +
@@ -1016,6 +1040,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "pydantic-ai-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Pydantic AI from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "pydantic-ai-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
+		"writes tells an application built on Pydantic AI from the generic worker; an app with no ingress maps " +
+		"to worker-container-apps"},
 	{Recipe: "pydantic-ai-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Pydantic AI from the generic worker; a service registered with no load balancer " +
