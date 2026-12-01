@@ -1054,6 +1054,9 @@ var notImported = []cloudimport.NotImported{
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Mastra from the generic server; a service registered with a load balancer maps to " +
 		"server-ecs"},
+	{Recipe: "metagpt-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on MetaGPT from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "mistral", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "model-invocation-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
@@ -1088,13 +1091,25 @@ var notImported = []cloudimport.NotImported{
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the OpenAPI tool from the generic function; a function maps to " +
 		"function-lambda"},
+	{Recipe: "openclaw-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on OpenClaw from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "openhands-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on OpenHands from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "period-budget-azure-api-management", Reason: "a FeatureRecipe, realizing core/period-budget as a " +
 		"token limit in the API Management API's policy" + attachedFeature},
 	{Recipe: "period-budget-cloudflare-ai-gateway", Reason: "a FeatureRecipe, realizing core/period-budget as a " +
 		"spend-limit rule on the Cloudflare AI Gateway's own resource" + attachedFeature},
+	{Recipe: "phidata-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Phidata from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "prompt-injection-shield-azure-api-management", Reason: "a FeatureRecipe, realizing " +
 		"core/prompt-injection-shield as a content safety check in the API Management API's policy" +
 		attachedFeature},
+	{Recipe: "promptflow-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Prompt flow from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "promptlayer", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
@@ -1133,6 +1148,9 @@ var notImported = []cloudimport.NotImported{
 		"retry in the API Management API's policy" + attachedFeature},
 	{Recipe: "retry-policy-cloudflare-ai-gateway", Reason: "a FeatureRecipe, realizing core/retry-policy as the " +
 		"Cloudflare AI Gateway's own retry count" + attachedFeature},
+	{Recipe: "rivet-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Rivet from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "s3-object-store-gcs", Reason: "sources the Cloud Storage module gcs sources, through the same " +
 		"mapping, and nothing a configuration writes tells a bucket serving an S3-compatible object store from " +
 		"one serving core/storage/gcs, so a call of the module maps to gcs; the importer's mapping_overrides " +
@@ -1149,6 +1167,9 @@ var notImported = []cloudimport.NotImported{
 		"resource of a configuration is an instance of it"},
 	{Recipe: "semantic-caching-azure-api-management", Reason: "a FeatureRecipe, realizing core/semantic-caching " +
 		"as a cache lookup and store in the API Management API's policy" + attachedFeature},
+	{Recipe: "semantic-kernel-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Semantic Kernel from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "shared-config-app-configuration", Reason: "a FeatureRecipe, realizing core/shared-config as one " +
 		"App Configuration key-value of the boundary holding the boundary's tier: the key-value it writes is " +
 		"none a configuration writes, so no resource of a configuration is an instance of it"},
@@ -1158,6 +1179,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "shared-config-ssm-parameter", Reason: "a FeatureRecipe, realizing core/shared-config as one SSM " +
 		"parameter of the boundary holding the boundary's tier: the parameter it writes is none a configuration " +
 		"writes, so no resource of a configuration is an instance of it"},
+	{Recipe: "smolagents-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on smolagents from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "telnyx", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
