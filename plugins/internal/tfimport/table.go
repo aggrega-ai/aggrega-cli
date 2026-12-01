@@ -836,6 +836,9 @@ const attachedFeature = ": a Feature is attached to an instance, so no resource 
 // reaches, each with the reason. A Recipe listed here generates no row.
 var notImported = []cloudimport.NotImported{
 	{Recipe: "a2a-remote", Reason: referenceRealization},
+	{Recipe: "agent-framework-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Agent Framework from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "ai21", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -854,6 +857,9 @@ var notImported = []cloudimport.NotImported{
 		"no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on AutoGen from the generic worker; a service registered with no load balancer maps to " +
 		"worker-ecs"},
+	{Recipe: "autogpt-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on AutoGPT from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "azure-managed", Reason: referenceRealization},
 	{Recipe: "backup-aws-backup", Reason: "a FeatureRecipe, realizing core/backup with an AWS Backup vault, plan " +
 		"and selection" + attachedFeature},
@@ -868,6 +874,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "bland", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
+	{Recipe: "claude-agent-sdk-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on the Claude Agent SDK from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "cloud-vision", Reason: referenceRealization},
 	{Recipe: "cloudwatch", Reason: "a log group is substrate in an import, since the compute Recipes read one by " +
 		"name as an override, awslogs_group, so an instance of it could not be wired to them"},
@@ -894,6 +903,9 @@ var notImported = []cloudimport.NotImported{
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the Dify code sandbox from the generic server; a service " +
 		"registered with a load balancer maps to server-ecs"},
+	{Recipe: "dynamiq-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Dynamiq from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "external-object-store", Reason: "realizes an example Component, and an import maps to no example"},
 	{Recipe: "foundry-agent-service", Reason: referenceRealization},
 	{Recipe: "function-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders, and " +
@@ -917,9 +929,15 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "google-secret-manager-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a " +
 		"reference to a version of a Google Cloud Secret Manager secret that exists, by its resource name: it " +
 		"emits nothing, so no resource of a configuration is an instance of it"},
+	{Recipe: "griptape-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Griptape from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "gumloop", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
+	{Recipe: "haystack-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Haystack from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a reference to an " +
@@ -936,6 +954,9 @@ var notImported = []cloudimport.NotImported{
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
 	{Recipe: "lindy", Reason: referenceRealization},
+	{Recipe: "livekit-agent-worker-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on LiveKit Agents from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "llamaindex-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LlamaIndex from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -948,6 +969,9 @@ var notImported = []cloudimport.NotImported{
 		"configuration is an instance of it"},
 	{Recipe: "mariadb-rds-module", Reason: "renders the RDS instance of the literal engine mariadb that " +
 		"mariadb-rds renders for the same Component, so such an instance maps to mariadb-rds"},
+	{Recipe: "mastra-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Mastra from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "mistral", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "mysql-rds-module", Reason: "renders the RDS instance of the literal engine mysql that mysql-rds " +
