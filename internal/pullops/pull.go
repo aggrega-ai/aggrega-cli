@@ -1351,7 +1351,7 @@ func Run(ctx context.Context, cfg Config) (Result, error) {
 			// fetches each distinct source once: the pin step resolves the
 			// authored-identity sources of the entities this Release builds a second
 			// time, and those are the same requests the descent has just made.
-			srcResolver := resolveEachSourceOnce(cfg.sourceResolver(ctx, wsCfg))
+			srcResolver := resolveEachSourceOnce(cfg.offlineSourceResolver(ctx, wsCfg, pinReuse.Prior, workspaceRoot, cacheDir))
 			// Ahead of the source descent, which fetches and digests every remote
 			// source the closure names. The descent itself now runs under this
 			// context — the shim carries it into each source's fetch — so a

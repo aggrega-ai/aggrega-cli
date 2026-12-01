@@ -83,6 +83,114 @@ func ErrFetchNotFound() error { return oci.ErrFetchNotFound() }
 // pkg/oci, on the same terms as ErrFetchNotFound above.
 func ErrFetchIntegrity() error { return oci.ErrFetchIntegrity() }
 
+// LookupVerified finds the lockfile row for the artifact the caller names and
+// verifies the cached archive against it exactly as [LookupAndExtract] does, but
+// extracts nothing: it returns the row when the cache holds an archive that
+// agrees with it. The errors are LookupAndExtract's: ErrFetchNotFound where the
+// lockfile has no row or the cache holds no complete slot, ErrFetchIntegrity where
+// the archive disagrees with its pins.
+func LookupVerified(lf *lockfile.Lockfile, kind, url, chart, moduleSubdir, version, ref, workspaceRoot, cacheDir string) (*lockfile.SourceArtifact, error) {
+	entry, _, _, err := verifiedSlot(lf, kind, url, chart, moduleSubdir, version, ref, workspaceRoot, cacheDir)
+	return entry, err
+}
+
+// verifiedSlot is the find-and-verify half both readers share: it returns the
+// row, the slot directory and the archive bytes once every pin agrees.
+func verifiedSlot(lf *lockfile.Lockfile, kind, url, chart, moduleSubdir, version, ref, workspaceRoot, cacheDir string) (*lockfile.SourceArtifact, string, []byte, error) {
+	if lf == nil {
+		return nil, "", nil, fmt.Errorf("sourcecache: lockfile is nil: %w", ErrFetchNotFound())
+	}
+	entry, found := lf.FindSourceArtifact(kind, url, chart, moduleSubdir, version, ref)
+	if !found {
+		// The reference is named only where the source declares one, so the line
+		// reports the terms the lookup actually used rather than an empty field the
+		// reader would have to know to ignore.
+		refPart := ""
+		if ref != "" {
+			refPart = fmt.Sprintf(" ref=%s", ref)
+		}
+		return nil, "", nil, fmt.Errorf("no lockfile entry for kind=%s url=%s chart=%s module_subdir=%s version=%s%s: %w",
+			kind, url, chart, moduleSubdir, version, refPart, ErrFetchNotFound())
+	}
+	// The slot is addressed by the version the row PINS, never by the one the
+	// document authored. Acquisition wrote the slot under whatever it resolved to,
+	// so the resolved value is the only one that addresses it — the two are the
+	// same string for a kind that pins the authored version verbatim, which is why
+	// reading the authored one worked for as long as those were the only sources a
+	// build could reach.
+	slot, err := SlotPath(workspaceRoot, cacheDir, kind, url, chart, moduleSubdir, entry.PinnedVersion, entry.Digest)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	blobPath := filepath.Join(slot, cacheslot.BlobFile)
+	// Every file the slot holds is judged before any is read, against the root the
+	// slot's write was held to: one leading through a link out of it is refused with
+	// the read hold's condition, naming the link, and nothing is read at all.
+	heldTo := writescope.RootForCache(workspaceRoot, cacheDir)
+	for _, name := range []string{cacheslot.BlobFile, "metadata.yaml", cacheslot.ManifestFile} {
+		if err := readscope.CheckCacheRead(heldTo, filepath.Join(slot, name)); err != nil {
+			return nil, "", nil, err
+		}
+	}
+	blobBytes, err := os.ReadFile(blobPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, "", nil, fmt.Errorf("sourcecache: cache blob missing at %s: %w", blobPath, ErrFetchNotFound())
+		}
+		return nil, "", nil, fmt.Errorf("sourcecache: read blob %s: %w", blobPath, err)
+	}
+
+	gotDigest := digest.ContentDigest(blobBytes)
+	if gotDigest != entry.Digest {
+		return nil, "", nil, fmt.Errorf("sourcecache: blob digest %s mismatches lockfile digest %s: %w",
+			gotDigest, entry.Digest, ErrFetchIntegrity())
+	}
+	meta, err := metadata.Read(filepath.Join(slot, "metadata.yaml"))
+	if err != nil {
+		return nil, "", nil, fmt.Errorf("sourcecache: read metadata: %w", err)
+	}
+	if meta.Digest != entry.Digest {
+		return nil, "", nil, fmt.Errorf("sourcecache: metadata digest %s mismatches lockfile digest %s: %w",
+			meta.Digest, entry.Digest, ErrFetchIntegrity())
+	}
+
+	// Manifest authority. An OCI-distributed source (see kindExpectsManifest)
+	// persists its OCI manifest beside the artifact; it is the root the archive is verified
+	// against — the manifest is an independent record of the expected content, so
+	// a forged archive is caught even when every recorded content pin (this slot's
+	// metadata.yaml and the lockfile entry) has been forged to match it. When the
+	// lockfile entry records a manifest_digest, the manifest itself is first
+	// anchored to that independent pin (a fully-forged manifest is caught before it
+	// becomes the authority a content check would trust), then the content is
+	// verified against the manifest's layer digest — the same order the catalog
+	// entity and plugin reads use. An empty pin (a pre-existing lockfile written
+	// before source manifest pinning) keeps the content-vs-manifest check only.
+	// Because an OCI source always persists its manifest, a manifest-less slot for
+	// an OCI kind is an incomplete cache entry and reads as a miss so the caller
+	// re-pulls, mirroring the entity and plugin reads. A non-OCI source (an HTTPS
+	// chart, a git module) has no manifest by construction and keeps the
+	// git-tracked lockfile content pin verified above as its root of trust.
+	manifestBytes, mrerr := os.ReadFile(filepath.Join(slot, cacheslot.ManifestFile))
+	switch {
+	case mrerr == nil:
+		if entry.ManifestDigest != "" {
+			if verr := oci.VerifyManifestDigest(manifestBytes, entry.ManifestDigest); verr != nil {
+				return nil, "", nil, fmt.Errorf("sourcecache: cached manifest for %s: %w", blobPath, verr)
+			}
+		}
+		if verr := oci.VerifyContentAgainstManifest(manifestBytes, blobBytes, meta.Mediatype); verr != nil {
+			return nil, "", nil, fmt.Errorf("sourcecache: %s: %w", blobPath, verr)
+		}
+	case os.IsNotExist(mrerr):
+		if kindExpectsManifest(kind) {
+			return nil, "", nil, fmt.Errorf("sourcecache: %s cached without its OCI manifest; run `aggrega pull --release <release>` first: %w", blobPath, ErrFetchNotFound())
+		}
+	default:
+		return nil, "", nil, fmt.Errorf("sourcecache: read manifest for %s: %w", blobPath, mrerr)
+	}
+	return entry, slot, blobBytes, nil
+}
+
 // LookupAndExtract looks up the lockfile entry for the artifact the caller
 // resolved, verifies the full SHA-256 of the cached `.tgz`
 // against the entry's digest AND the cache slot's metadata.yaml
@@ -120,98 +228,10 @@ func ErrFetchIntegrity() error { return oci.ErrFetchIntegrity() }
 // and the read hold's refusal (readscope.ErrReadLeadsOutOfWorkspace) is returned
 // naming the link.
 func LookupAndExtract(lf *lockfile.Lockfile, kind, url, chart, moduleSubdir, version, ref, workspaceRoot, cacheDir string) (string, error) {
-	if lf == nil {
-		return "", fmt.Errorf("sourcecache: lockfile is nil: %w", ErrFetchNotFound())
-	}
-	entry, found := lf.FindSourceArtifact(kind, url, chart, moduleSubdir, version, ref)
-	if !found {
-		// The reference is named only where the source declares one, so the line
-		// reports the terms the lookup actually used rather than an empty field the
-		// reader would have to know to ignore.
-		refPart := ""
-		if ref != "" {
-			refPart = fmt.Sprintf(" ref=%s", ref)
-		}
-		return "", fmt.Errorf("no lockfile entry for kind=%s url=%s chart=%s module_subdir=%s version=%s%s: %w",
-			kind, url, chart, moduleSubdir, version, refPart, ErrFetchNotFound())
-	}
-	// The slot is addressed by the version the row PINS, never by the one the
-	// document authored. Acquisition wrote the slot under whatever it resolved to,
-	// so the resolved value is the only one that addresses it — the two are the
-	// same string for a kind that pins the authored version verbatim, which is why
-	// reading the authored one worked for as long as those were the only sources a
-	// build could reach.
-	slot, err := SlotPath(workspaceRoot, cacheDir, kind, url, chart, moduleSubdir, entry.PinnedVersion, entry.Digest)
+	_, slot, blobBytes, err := verifiedSlot(lf, kind, url, chart, moduleSubdir, version, ref, workspaceRoot, cacheDir)
 	if err != nil {
 		return "", err
 	}
-	blobPath := filepath.Join(slot, cacheslot.BlobFile)
-	// Every file the slot holds is judged before any is read, against the root the
-	// slot's write was held to: one leading through a link out of it is refused with
-	// the read hold's condition, naming the link, and nothing is read at all.
-	heldTo := writescope.RootForCache(workspaceRoot, cacheDir)
-	for _, name := range []string{cacheslot.BlobFile, "metadata.yaml", cacheslot.ManifestFile} {
-		if err := readscope.CheckCacheRead(heldTo, filepath.Join(slot, name)); err != nil {
-			return "", err
-		}
-	}
-	blobBytes, err := os.ReadFile(blobPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return "", fmt.Errorf("sourcecache: cache blob missing at %s: %w", blobPath, ErrFetchNotFound())
-		}
-		return "", fmt.Errorf("sourcecache: read blob %s: %w", blobPath, err)
-	}
-
-	gotDigest := digest.ContentDigest(blobBytes)
-	if gotDigest != entry.Digest {
-		return "", fmt.Errorf("sourcecache: blob digest %s mismatches lockfile digest %s: %w",
-			gotDigest, entry.Digest, ErrFetchIntegrity())
-	}
-	meta, err := metadata.Read(filepath.Join(slot, "metadata.yaml"))
-	if err != nil {
-		return "", fmt.Errorf("sourcecache: read metadata: %w", err)
-	}
-	if meta.Digest != entry.Digest {
-		return "", fmt.Errorf("sourcecache: metadata digest %s mismatches lockfile digest %s: %w",
-			meta.Digest, entry.Digest, ErrFetchIntegrity())
-	}
-
-	// Manifest authority. An OCI-distributed source (see kindExpectsManifest)
-	// persists its OCI manifest beside the artifact; it is the root the archive is verified
-	// against — the manifest is an independent record of the expected content, so
-	// a forged archive is caught even when every recorded content pin (this slot's
-	// metadata.yaml and the lockfile entry) has been forged to match it. When the
-	// lockfile entry records a manifest_digest, the manifest itself is first
-	// anchored to that independent pin (a fully-forged manifest is caught before it
-	// becomes the authority a content check would trust), then the content is
-	// verified against the manifest's layer digest — the same order the catalog
-	// entity and plugin reads use. An empty pin (a pre-existing lockfile written
-	// before source manifest pinning) keeps the content-vs-manifest check only.
-	// Because an OCI source always persists its manifest, a manifest-less slot for
-	// an OCI kind is an incomplete cache entry and reads as a miss so the caller
-	// re-pulls, mirroring the entity and plugin reads. A non-OCI source (an HTTPS
-	// chart, a git module) has no manifest by construction and keeps the
-	// git-tracked lockfile content pin verified above as its root of trust.
-	manifestBytes, mrerr := os.ReadFile(filepath.Join(slot, cacheslot.ManifestFile))
-	switch {
-	case mrerr == nil:
-		if entry.ManifestDigest != "" {
-			if verr := oci.VerifyManifestDigest(manifestBytes, entry.ManifestDigest); verr != nil {
-				return "", fmt.Errorf("sourcecache: cached manifest for %s: %w", blobPath, verr)
-			}
-		}
-		if verr := oci.VerifyContentAgainstManifest(manifestBytes, blobBytes, meta.Mediatype); verr != nil {
-			return "", fmt.Errorf("sourcecache: %s: %w", blobPath, verr)
-		}
-	case os.IsNotExist(mrerr):
-		if kindExpectsManifest(kind) {
-			return "", fmt.Errorf("sourcecache: %s cached without its OCI manifest; run `aggrega pull --release <release>` first: %w", blobPath, ErrFetchNotFound())
-		}
-	default:
-		return "", fmt.Errorf("sourcecache: read manifest for %s: %w", blobPath, mrerr)
-	}
-
 	row, hasRow := sourcekind.OCIArtifactOf(kind)
 	if !hasRow {
 		return RegenerateExtracted(workspaceRoot, cacheDir, slot, blobBytes)

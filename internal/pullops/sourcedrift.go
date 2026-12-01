@@ -13,6 +13,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 	"github.com/aggrega-ai/aggrega-cli/pkg/egress"
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
+	"github.com/aggrega-ai/aggrega-cli/pkg/sourcecache"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -166,4 +167,54 @@ func verifyRecordedSourceReferences(
 		return err
 	}
 	return lockfile.VerifySourceReferences(lf, fresh)
+}
+
+// cachedPinResolver answers a source the prior lockfile pins and the content
+// cache holds from that row, and asks next about every other. The row is found and
+// the archive verified by the read a build performs ([sourcecache.LookupVerified]),
+// so an offline pull and a build agree on what counts as held. A cache that lacks
+// the archive falls through to next, whose offline refusal names the source; an
+// archive that disagrees with its row is returned as the integrity failure it is,
+// never refetched.
+type cachedPinResolver struct {
+	next                    closure.SourceResolver
+	prior                   *lockfile.Lockfile
+	workspaceRoot, cacheDir string
+}
+
+func (c cachedPinResolver) Resolve(spec closure.SourceSpec) (*closure.ResolvedSource, error) {
+	row, err := sourcecache.LookupVerified(c.prior, spec.Kind, spec.URL, spec.Chart, spec.ModuleSubdir,
+		spec.Version, spec.Ref, c.workspaceRoot, c.cacheDir)
+	switch {
+	case err == nil:
+		return &closure.ResolvedSource{
+			Kind:           row.Kind,
+			URL:            row.URL,
+			Chart:          row.Chart,
+			ModuleSubdir:   row.ModuleSubdir,
+			PinnedVersion:  row.PinnedVersion,
+			Digest:         row.Digest,
+			ManifestDigest: row.ManifestDigest,
+			Mediatype:      row.Mediatype,
+			ResolvedURL:    row.ResolvedURL,
+			OriginalSource: spec.OriginalSource,
+		}, nil
+	case errors.Is(err, sourcecache.ErrFetchNotFound()):
+		return c.next.Resolve(spec)
+	default:
+		return nil, err
+	}
+}
+
+// offlineSourceResolver is the resolver a pull uses for the closure's sources:
+// the one [Config.sourceResolver] decides on, read through the prior lockfile and
+// the cache when the workspace is offline, where a fetch is refused and a pinned,
+// cached source needs none.
+func (c Config) offlineSourceResolver(ctx context.Context, wsCfg workspaceconfig.Config, prior *lockfile.Lockfile,
+	workspaceRoot, cacheDir string) closure.SourceResolver {
+	next := c.sourceResolver(ctx, wsCfg)
+	if !wsCfg.Offline || prior == nil {
+		return next
+	}
+	return cachedPinResolver{next: next, prior: prior, workspaceRoot: workspaceRoot, cacheDir: cacheDir}
 }
