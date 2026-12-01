@@ -98,7 +98,7 @@ func LookupVerified(lf *lockfile.Lockfile, kind, url, chart, moduleSubdir, versi
 // row, the slot directory and the archive bytes once every pin agrees.
 func verifiedSlot(lf *lockfile.Lockfile, kind, url, chart, moduleSubdir, version, ref, workspaceRoot, cacheDir string) (*lockfile.SourceArtifact, string, []byte, error) {
 	if lf == nil {
-		return nil, "", nil, fmt.Errorf("sourcecache: lockfile is nil: %w", ErrFetchNotFound())
+		return nil, "", nil, fmt.Errorf("lockfile is nil: %w", ErrFetchNotFound())
 	}
 	entry, found := lf.FindSourceArtifact(kind, url, chart, moduleSubdir, version, ref)
 	if !found {
@@ -135,22 +135,22 @@ func verifiedSlot(lf *lockfile.Lockfile, kind, url, chart, moduleSubdir, version
 	blobBytes, err := os.ReadFile(blobPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, "", nil, fmt.Errorf("sourcecache: cache blob missing at %s: %w", blobPath, ErrFetchNotFound())
+			return nil, "", nil, fmt.Errorf("cache blob missing at %s: %w", blobPath, ErrFetchNotFound())
 		}
-		return nil, "", nil, fmt.Errorf("sourcecache: read blob %s: %w", blobPath, err)
+		return nil, "", nil, fmt.Errorf("read blob %s: %w", blobPath, err)
 	}
 
 	gotDigest := digest.ContentDigest(blobBytes)
 	if gotDigest != entry.Digest {
-		return nil, "", nil, fmt.Errorf("sourcecache: blob digest %s mismatches lockfile digest %s: %w",
+		return nil, "", nil, fmt.Errorf("blob digest %s mismatches lockfile digest %s: %w",
 			gotDigest, entry.Digest, ErrFetchIntegrity())
 	}
 	meta, err := metadata.Read(filepath.Join(slot, "metadata.yaml"))
 	if err != nil {
-		return nil, "", nil, fmt.Errorf("sourcecache: read metadata: %w", err)
+		return nil, "", nil, fmt.Errorf("read metadata: %w", err)
 	}
 	if meta.Digest != entry.Digest {
-		return nil, "", nil, fmt.Errorf("sourcecache: metadata digest %s mismatches lockfile digest %s: %w",
+		return nil, "", nil, fmt.Errorf("metadata digest %s mismatches lockfile digest %s: %w",
 			meta.Digest, entry.Digest, ErrFetchIntegrity())
 	}
 
@@ -175,18 +175,18 @@ func verifiedSlot(lf *lockfile.Lockfile, kind, url, chart, moduleSubdir, version
 	case mrerr == nil:
 		if entry.ManifestDigest != "" {
 			if verr := oci.VerifyManifestDigest(manifestBytes, entry.ManifestDigest); verr != nil {
-				return nil, "", nil, fmt.Errorf("sourcecache: cached manifest for %s: %w", blobPath, verr)
+				return nil, "", nil, fmt.Errorf("cached manifest for %s: %w", blobPath, verr)
 			}
 		}
 		if verr := oci.VerifyContentAgainstManifest(manifestBytes, blobBytes, meta.Mediatype); verr != nil {
-			return nil, "", nil, fmt.Errorf("sourcecache: %s: %w", blobPath, verr)
+			return nil, "", nil, fmt.Errorf("%s: %w", blobPath, verr)
 		}
 	case os.IsNotExist(mrerr):
 		if kindExpectsManifest(kind) {
-			return nil, "", nil, fmt.Errorf("sourcecache: %s cached without its OCI manifest; run `aggrega pull --release <release>` first: %w", blobPath, ErrFetchNotFound())
+			return nil, "", nil, fmt.Errorf("%s cached without its OCI manifest; run `aggrega pull --release <release>` first: %w", blobPath, ErrFetchNotFound())
 		}
 	default:
-		return nil, "", nil, fmt.Errorf("sourcecache: read manifest for %s: %w", blobPath, mrerr)
+		return nil, "", nil, fmt.Errorf("read manifest for %s: %w", blobPath, mrerr)
 	}
 	return entry, slot, blobBytes, nil
 }
