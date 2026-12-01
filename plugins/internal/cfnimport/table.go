@@ -227,6 +227,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "a2a-remote", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, with " +
 		"the agent's card location, protocol and credential header, so no resource of a template is an " +
 		"instance of it"},
+	{Recipe: "agent-invocation-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
+		"the Release naming the tool's, so nothing a template writes tells the agent-invocation " +
+		"tool from the generic function; a function maps to function-lambda"},
 	{Recipe: "ai21", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
 		"address, so no resource of a template is an instance of it"},
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -252,21 +255,42 @@ var notImported = []cloudimport.NotImported{
 		"infra.provider_endpoint, so no resource of a template is an instance of it"},
 	{Recipe: "cloudwatch", Reason: "a log group is substrate in an import, since the compute Recipes read one by " +
 		"name as an override, awslogs-group and LogGroup, so an instance of it could not be wired to them"},
+	{Recipe: "code-interpreter-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
+		"the Release naming the tool's, so nothing a template writes tells the code-interpreter " +
+		"tool from the generic function; a function maps to function-lambda"},
 	{Recipe: "cognito", Reason: "its provides name two resources, the user pool and its client, so no one " +
 		"resource stands for the instance, and a template's user pool and client are drafted from the source"},
 	{Recipe: "cohere", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
 		"address, so no resource of a template is an instance of it"},
 	{Recipe: "databricks", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, so no resource of a template is an instance of it"},
+	{Recipe: "datastore-query-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
+		"the Release naming the tool's, so nothing a template writes tells the datastore-query tool " +
+		"from the generic function; a function maps to function-lambda"},
 	{Recipe: "db-reader", Reason: "realizes an example Component"},
+	{Recipe: "email-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
+		"the Release naming the tool's, so nothing a template writes tells the email tool from the " +
+		"generic function; a function maps to function-lambda"},
+	{Recipe: "event-publisher-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
+		"the Release naming the tool's, so nothing a template writes tells the event-publisher tool " +
+		"from the generic function; a function maps to function-lambda"},
+	{Recipe: "file-parser-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
+		"the Release naming the tool's, so nothing a template writes tells the file-parser tool " +
+		"from the generic function; a function maps to function-lambda"},
 	{Recipe: "gemini", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
 		"address, so no resource of a template is an instance of it"},
 	{Recipe: "gemini-agent", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
 		"defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "generated-secret", Reason: "a FeatureRecipe, realizing core/generated-secret: it emits nothing, the " +
 		"service owning its credential, so no resource of a template is an instance of it"},
+	{Recipe: "grpc-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
+		"the Release naming the tool's, so nothing a template writes tells the gRPC tool from the " +
+		"generic function; a function maps to function-lambda"},
 	{Recipe: "gumloop", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
 		"defaults to the service's own, so no resource of a template is an instance of it"},
+	{Recipe: "http-request-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
+		"the Release naming the tool's, so nothing a template writes tells the HTTP-request tool " +
+		"from the generic function; a function maps to function-lambda"},
 	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "letta", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
@@ -280,6 +304,9 @@ var notImported = []cloudimport.NotImported{
 		"instance of it"},
 	{Recipe: "mistral", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
 		"address, so no resource of a template is an instance of it"},
+	{Recipe: "model-invocation-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
+		"the Release naming the tool's, so nothing a template writes tells the model-invocation " +
+		"tool from the generic function; a function maps to function-lambda"},
 	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "openai", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -289,6 +316,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "openai-embedding", Reason: "a reference realization: it writes no resource and publishes the " +
 		"address infra.endpoint names, which defaults to the service's own, so no resource of a template is an " +
 		"instance of it"},
+	{Recipe: "openapi-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
+		"the Release naming the tool's, so nothing a template writes tells the OpenAPI tool from " +
+		"the generic function; a function maps to function-lambda"},
 	{Recipe: "parameter-secret", Reason: "a FeatureRecipe, realizing core/secret-value as a NoEcho parameter of the " +
 		"stack: a parameter is no resource, so no resource of a template is an instance of it"},
 	{Recipe: "promptlayer", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
@@ -303,6 +333,9 @@ var notImported = []cloudimport.NotImported{
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "retell", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
 		"defaults to the service's own, so no resource of a template is an instance of it"},
+	{Recipe: "retrieval-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
+		"the Release naming the tool's, so nothing a template writes tells the retrieval tool from " +
+		"the generic function; a function maps to function-lambda"},
 	{Recipe: "sagemaker", Reason: "a reference realization: it writes no resource and publishes the runtime " +
 		"endpoint infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "search", Reason: "a reference realization: it writes no resource and publishes the address " +
