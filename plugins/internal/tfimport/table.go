@@ -839,6 +839,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "agent-framework-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Agent Framework from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "agent-invocation-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
+		"and names no default image, the Release naming the tool's, so nothing a configuration " +
+		"writes tells the agent-invocation tool from the generic function; a function maps to " +
+		"function-lambda"},
 	{Recipe: "ai21", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -884,6 +888,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "cloud-vision", Reason: referenceRealization},
 	{Recipe: "cloudwatch", Reason: "a log group is substrate in an import, since the compute Recipes read one by " +
 		"name as an override, awslogs_group, so an instance of it could not be wired to them"},
+	{Recipe: "code-interpreter-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
+		"and names no default image, the Release naming the tool's, so nothing a configuration " +
+		"writes tells the code-interpreter tool from the generic function; a function maps to " +
+		"function-lambda"},
 	{Recipe: "cohere", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "crewai-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
@@ -899,6 +907,10 @@ var notImported = []cloudimport.NotImported{
 		"worker-ecs"},
 	{Recipe: "databricks", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, so no resource of a configuration is an instance of it"},
+	{Recipe: "datastore-query-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
+		"and names no default image, the Release naming the tool's, so nothing a configuration " +
+		"writes tells the datastore-query tool from the generic function; a function maps to " +
+		"function-lambda"},
 	{Recipe: "dify-sandbox-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
 		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells the Dify code sandbox from the generic " +
@@ -914,7 +926,18 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "dynamiq-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Dynamiq from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "email-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
+		"and names no default image, the Release naming the tool's, so nothing a configuration " +
+		"writes tells the email tool from the generic function; a function maps to function-lambda"},
+	{Recipe: "event-publisher-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
+		"and names no default image, the Release naming the tool's, so nothing a configuration " +
+		"writes tells the event-publisher tool from the generic function; a function maps to " +
+		"function-lambda"},
 	{Recipe: "external-object-store", Reason: "realizes an example Component, and an import maps to no example"},
+	{Recipe: "file-parser-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
+		"and names no default image, the Release naming the tool's, so nothing a configuration " +
+		"writes tells the file-parser tool from the generic function; a function maps to " +
+		"function-lambda"},
 	{Recipe: "foundry-agent-service", Reason: referenceRealization},
 	{Recipe: "function-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders, and " +
 		"nothing a configuration writes tells a function from a server, so a service maps to server-cloud-run; " +
@@ -944,12 +967,19 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "griptape-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Griptape from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "grpc-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
+		"and names no default image, the Release naming the tool's, so nothing a configuration " +
+		"writes tells the gRPC tool from the generic function; a function maps to function-lambda"},
 	{Recipe: "gumloop", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
 	{Recipe: "haystack-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Haystack from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "http-request-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
+		"and names no default image, the Release naming the tool's, so nothing a configuration " +
+		"writes tells the HTTP-request tool from the generic function; a function maps to " +
+		"function-lambda"},
 	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a reference to an " +
@@ -994,6 +1024,10 @@ var notImported = []cloudimport.NotImported{
 		"application built on Mastra from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "mistral", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
+	{Recipe: "model-invocation-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
+		"and names no default image, the Release naming the tool's, so nothing a configuration " +
+		"writes tells the model-invocation tool from the generic function; a function maps to " +
+		"function-lambda"},
 	{Recipe: "mysql-rds-module", Reason: "renders the RDS instance of the literal engine mysql that mysql-rds " +
 		"renders for the same Component, so such an instance maps to mysql-rds"},
 	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -1018,6 +1052,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "openai-embedding", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
+	{Recipe: "openapi-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
+		"and names no default image, the Release naming the tool's, so nothing a configuration " +
+		"writes tells the OpenAPI tool from the generic function; a function maps to " +
+		"function-lambda"},
 	{Recipe: "period-budget-azure-api-management", Reason: "a FeatureRecipe, realizing core/period-budget as a " +
 		"token limit in the API Management API's policy" + attachedFeature},
 	{Recipe: "period-budget-cloudflare-ai-gateway", Reason: "a FeatureRecipe, realizing core/period-budget as a " +
@@ -1055,6 +1093,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "retell", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
+	{Recipe: "retrieval-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
+		"and names no default image, the Release naming the tool's, so nothing a configuration " +
+		"writes tells the retrieval tool from the generic function; a function maps to " +
+		"function-lambda"},
 	{Recipe: "retry-policy-azure-api-management", Reason: "a FeatureRecipe, realizing core/retry-policy as a " +
 		"retry in the API Management API's policy" + attachedFeature},
 	{Recipe: "retry-policy-cloudflare-ai-gateway", Reason: "a FeatureRecipe, realizing core/retry-policy as the " +
