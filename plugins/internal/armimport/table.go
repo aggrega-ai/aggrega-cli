@@ -548,6 +548,11 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "a2a-remote", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, with where the agent's card is read and where a caller " +
 		"obtains a token, so no resource of a template is an instance of it"},
+	{Recipe: "agent-framework-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the application's port " +
+		"included, and names no default image, the Release naming the application's, so nothing a template " +
+		"writes tells an application built on Microsoft Agent Framework from the generic server; an app with ingress maps to " +
+		"server-container-apps"},
 	{Recipe: "ai21", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -562,6 +567,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "autogen-container-apps", Reason: "binds the parameters of the container app module " +
 		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
 		"the application's, so nothing a template writes tells an application built on AutoGen from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
+	{Recipe: "autogpt-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on AutoGPT from the " +
 		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "azure-managed", Reason: "a reference realization: it writes no resource and publishes the endpoint " +
 		"infra.endpoint names, so no resource of a template is an instance of it"},
@@ -580,6 +589,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "bland", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
+	{Recipe: "claude-agent-sdk-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on the Claude Agent SDK from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "cloudflare-ai-gateway", Reason: "a reference realization: it writes no resource and publishes the address of a " +
 		"gateway that already exists, composed from infra.account_id, infra.gateway_id " +
 		"and infra.provider_endpoint, so no resource of a template is an instance of it"},
@@ -592,6 +605,10 @@ var notImported = []cloudimport.NotImported{
 		"server-container-apps"},
 	{Recipe: "databricks", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, so no resource of a template is an instance of it"},
+	{Recipe: "dynamiq-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on Dynamiq from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "foundry-agent-service", Reason: "a reference realization: it writes no resource and publishes the " +
 		"agent the endpoint infra.endpoint names serves, so no resource of a template is an instance of it"},
 	{Recipe: "gemini", Reason: "a reference realization: it writes no resource and publishes the service's " +
@@ -599,9 +616,17 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "gemini-agent", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
+	{Recipe: "griptape-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on Griptape from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "gumloop", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
+	{Recipe: "haystack-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on Haystack from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret on a Key Vault " +
