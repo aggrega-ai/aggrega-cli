@@ -227,6 +227,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "a2a-remote", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, with " +
 		"the agent's card location, protocol and credential header, so no resource of a template is an " +
 		"instance of it"},
+	{Recipe: "agent-framework-ecs", Reason: "renders the Amazon ECS service fragment server-ecs renders, its " +
+		"container mapping the application's port, and names no default image, the Release naming the " +
+		"application's, so nothing a template writes tells an application built on Agent Framework from the " +
+		"generic server; a service mapping a port maps to server-ecs"},
 	{Recipe: "agent-invocation-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
 		"the Release naming the tool's, so nothing a template writes tells the agent-invocation " +
 		"tool from the generic function; a function maps to function-lambda"},
@@ -239,6 +243,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "autogen-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a template writes tells an application " +
 		"built on AutoGen from the generic worker; a service registered with no load balancer and mapping no port " +
+		"maps to worker-ecs"},
+	{Recipe: "autogpt-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a template writes tells an AutoGPT " +
+		"application from the generic worker; a service registered with no load balancer and mapping no port " +
 		"maps to worker-ecs"},
 	{Recipe: "backup-aws-backup", Reason: "a FeatureRecipe, realizing core/backup with an AWS Backup vault, plan " +
 		"and selection: a Feature is attached to an instance, so no resource of a template is an instance of it"},
@@ -254,6 +262,10 @@ var notImported = []cloudimport.NotImported{
 		"one resource stands for the instance, and a template's guardrail and version are drafted from the source"},
 	{Recipe: "bland", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
 		"defaults to the service's own, so no resource of a template is an instance of it"},
+	{Recipe: "claude-agent-sdk-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names " +
+		"no default image, the Release naming the application's, so nothing a template writes tells an " +
+		"application built on the Claude Agent SDK from the generic worker; a service registered with no load " +
+		"balancer and mapping no port maps to worker-ecs"},
 	{Recipe: "cloudflare-ai-gateway", Reason: "a reference realization: it writes no resource and publishes the " +
 		"address of a gateway that already exists, composed from infra.account_id, infra.gateway_id and " +
 		"infra.provider_endpoint, so no resource of a template is an instance of it"},
@@ -276,6 +288,10 @@ var notImported = []cloudimport.NotImported{
 		"the Release naming the tool's, so nothing a template writes tells the datastore-query tool " +
 		"from the generic function; a function maps to function-lambda"},
 	{Recipe: "db-reader", Reason: "realizes an example Component"},
+	{Recipe: "dynamiq-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a template writes tells an application " +
+		"built on Dynamiq from the generic worker; a service registered with no load balancer and mapping no port " +
+		"maps to worker-ecs"},
 	{Recipe: "email-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
 		"the Release naming the tool's, so nothing a template writes tells the email tool from the " +
 		"generic function; a function maps to function-lambda"},
@@ -291,11 +307,19 @@ var notImported = []cloudimport.NotImported{
 		"defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "generated-secret", Reason: "a FeatureRecipe, realizing core/generated-secret: it emits nothing, the " +
 		"service owning its credential, so no resource of a template is an instance of it"},
+	{Recipe: "griptape-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a template writes tells an application " +
+		"built on Griptape from the generic worker; a service registered with no load balancer and mapping no " +
+		"port maps to worker-ecs"},
 	{Recipe: "grpc-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
 		"the Release naming the tool's, so nothing a template writes tells the gRPC tool from the " +
 		"generic function; a function maps to function-lambda"},
 	{Recipe: "gumloop", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
 		"defaults to the service's own, so no resource of a template is an instance of it"},
+	{Recipe: "haystack-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a template writes tells an application " +
+		"built on Haystack from the generic worker; a service registered with no load balancer and mapping no " +
+		"port maps to worker-ecs"},
 	{Recipe: "http-request-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
 		"the Release naming the tool's, so nothing a template writes tells the HTTP-request tool " +
 		"from the generic function; a function maps to function-lambda"},
