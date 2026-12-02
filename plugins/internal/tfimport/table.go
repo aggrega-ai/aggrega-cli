@@ -950,6 +950,10 @@ var notImported = []cloudimport.NotImported{
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the Dify server from the generic server; a service maps to " +
 		"server-cloud-run"},
+	{Recipe: "dify-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and " +
+		"names its default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells the Dify API server from the generic server; an app with ingress " +
+		"maps to server-container-apps"},
 	{Recipe: "dify-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default image by a " +
 		"template, its tag read from infra.engine_version, which the image table reads as no image, so nothing a " +
 		"configuration writes tells the Dify server from the generic server; a service registered with a load " +
@@ -970,6 +974,10 @@ var notImported = []cloudimport.NotImported{
 		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
 		"no image, so nothing a configuration writes tells the Dify front end from the generic server; a service " +
 		"maps to server-cloud-run"},
+	{Recipe: "dify-web-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and " +
+		"names its default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells the Dify front end from the generic server; an app with ingress " +
+		"maps to server-container-apps"},
 	{Recipe: "dify-web-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default " +
 		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
 		"nothing a configuration writes tells the Dify front end from the generic server; a service registered " +
@@ -978,6 +986,10 @@ var notImported = []cloudimport.NotImported{
 		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
 		"image table reads as no image, so nothing a configuration writes tells the Dify scheduler from the " +
 		"generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "dify-worker-beat-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names its default image by a template, its tag read from infra.engine_version, which the image table " +
+		"reads as no image, so nothing a configuration writes tells the Dify scheduler from the generic worker; an app " +
+		"with no ingress maps to worker-container-apps"},
 	{Recipe: "dify-worker-beat-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names its " +
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the Dify scheduler from the generic worker; a service " +
@@ -986,6 +998,10 @@ var notImported = []cloudimport.NotImported{
 		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells the Dify task worker from the generic worker; " +
 		"a worker pool maps to worker-cloud-run"},
+	{Recipe: "dify-worker-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders " +
+		"and names its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
+		"no image, so nothing a configuration writes tells the Dify task worker from the generic worker; an app with no " +
+		"ingress maps to worker-container-apps"},
 	{Recipe: "dify-worker-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names its " +
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the Dify task worker from the generic worker; a service " +
@@ -1161,6 +1177,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "n8n-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no " +
 		"default image, the Release naming n8n's, so nothing a configuration writes tells the n8n platform from " +
 		"the generic server; a service maps to server-cloud-run"},
+	{Recipe: "n8n-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names " +
+		"no default image, the Release naming n8n's, so nothing a configuration writes tells the n8n platform from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "n8n-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no default image, " +
 		"the Release naming n8n's, so nothing a configuration writes tells the n8n platform from the generic " +
 		"server; a service registered with a load balancer maps to server-ecs"},
