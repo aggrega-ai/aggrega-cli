@@ -648,6 +648,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys a Container Apps job with a manual trigger, so no resource of a " +
 		"template is an instance of it"},
+	{Recipe: "metagpt-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on MetaGPT from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "mistral", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -661,12 +665,28 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "openai-embedding", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
+	{Recipe: "openclaw-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on OpenClaw from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
+	{Recipe: "openhands-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on OpenHands from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "period-budget-azure-api-management", Reason: "a FeatureRecipe, realizing core/period-budget as an " +
 		"element of the API Management API policy the azure-api-management Recipe writes: no deployed " +
 		"resource is its own, so no resource of a template is an instance of it"},
+	{Recipe: "phidata-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on Phidata from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "prompt-injection-shield-azure-api-management", Reason: "a FeatureRecipe, realizing " +
 		"core/prompt-injection-shield as an element of the API Management API policy the azure-api-management " +
 		"Recipe writes: no deployed resource is its own, so no resource of a template is an instance of it"},
+	{Recipe: "promptflow-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on Prompt flow from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "promptlayer", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
@@ -684,15 +704,27 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "retry-policy-azure-api-management", Reason: "a FeatureRecipe, realizing core/retry-policy as an " +
 		"element of the API Management API policy the azure-api-management Recipe writes: no deployed " +
 		"resource is its own, so no resource of a template is an instance of it"},
+	{Recipe: "rivet-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on Rivet from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "search", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
 	{Recipe: "semantic-caching-azure-api-management", Reason: "a FeatureRecipe, realizing core/semantic-caching " +
 		"as an element of the API Management API policy the azure-api-management Recipe writes: no deployed " +
 		"resource is its own, so no resource of a template is an instance of it"},
+	{Recipe: "semantic-kernel-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on Semantic Kernel from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "shared-config-app-configuration", Reason: "a FeatureRecipe, realizing core/shared-config as a " +
 		"key-value in the operator's App Configuration store: the key-value is a boundary attachment's, not a " +
 		"component's, so no row maps a resource of a template to it"},
+	{Recipe: "smolagents-container-apps", Reason: "binds the parameters of the container app module " +
+		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
+		"the application's, so nothing a template writes tells an application built on smolagents from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "telnyx", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
