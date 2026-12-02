@@ -839,6 +839,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "agent-framework-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Agent Framework from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "agent-framework-container-apps", Reason: "renders the Container Apps app body server-container-apps renders, internal ingress on the " +
+		"application's port included, and names no default image, the Release naming the application's, " +
+		"so nothing a configuration writes tells an application built on Agent Framework from the generic " +
+		"server; an app with ingress maps to server-container-apps"},
 	{Recipe: "agent-framework-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Agent Framework from the generic worker; a service registered with no load balancer " +
@@ -872,6 +876,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "autogpt-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on AutoGPT from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "autogpt-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders and names no default image, " +
+		"the Release naming the application's, so nothing a configuration writes tells an AutoGPT " +
+		"application from the generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "autogpt-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on AutoGPT from the generic worker; a service registered with no load balancer maps to " +
@@ -893,6 +900,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "claude-agent-sdk-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on the Claude Agent SDK from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "claude-agent-sdk-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders and names no default image, " +
+		"the Release naming the application's, so nothing a configuration writes tells an application " +
+		"built on the Claude Agent SDK from the generic worker; an app with no ingress maps to " +
+		"worker-container-apps"},
 	{Recipe: "claude-agent-sdk-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on the Claude Agent SDK from the generic worker; a service registered with no load " +
@@ -938,6 +949,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "dynamiq-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Dynamiq from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "dynamiq-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders and names no default image, " +
+		"the Release naming the application's, so nothing a configuration writes tells a Dynamiq " +
+		"application from the generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "dynamiq-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Dynamiq from the generic worker; a service registered with no load balancer maps to " +
@@ -983,6 +997,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "griptape-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Griptape from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "griptape-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders and names no default image, " +
+		"the Release naming the application's, so nothing a configuration writes tells a Griptape " +
+		"application from the generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "griptape-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Griptape from the generic worker; a service registered with no load balancer maps to " +
@@ -996,6 +1013,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "haystack-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Haystack from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "haystack-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders and names no default image, " +
+		"the Release naming the application's, so nothing a configuration writes tells a Haystack " +
+		"application from the generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "haystack-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Haystack from the generic worker; a service registered with no load balancer maps to " +
@@ -1027,6 +1047,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "livekit-agent-worker-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LiveKit Agents from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "livekit-agent-worker-container-apps", Reason: "renders the Container Apps app body server-container-apps renders, internal ingress on the " +
+		"worker's health port included, and names no default image, the Release naming the application's, " +
+		"so nothing a configuration writes tells an application built on LiveKit Agents from the generic " +
+		"server; an app with ingress maps to server-container-apps"},
 	{Recipe: "livekit-agent-worker-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names " +
 		"no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LiveKit Agents from the generic worker; a service registered with no load balancer " +
@@ -1050,6 +1074,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "mastra-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Mastra from the generic server; a service maps to server-cloud-run"},
+	{Recipe: "mastra-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no default image, " +
+		"the Release naming the application's, so nothing a configuration writes tells an application " +
+		"built on Mastra from the generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "mastra-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Mastra from the generic server; a service registered with a load balancer maps to " +
