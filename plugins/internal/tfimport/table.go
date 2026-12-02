@@ -1373,6 +1373,10 @@ var notImported = []cloudimport.NotImported{
 		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells Text Embeddings Inference from the generic " +
 		"server; an app with ingress maps to server-container-apps"},
+	{Recipe: "tei-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells Text Embeddings Inference from the generic server; a " +
+		"service registered with a load balancer maps to server-ecs"},
 	{Recipe: "telnyx", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
