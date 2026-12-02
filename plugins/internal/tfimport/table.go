@@ -900,6 +900,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "bland", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
+	{Recipe: "browser-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the browser-driving " +
+		"tool from the generic server; a service registered with a load balancer maps to server-ecs"},
 	{Recipe: "claude-agent-sdk-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on the Claude Agent SDK from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -920,6 +923,9 @@ var notImported = []cloudimport.NotImported{
 		"function-lambda"},
 	{Recipe: "cohere", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
+	{Recipe: "computer-use-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the virtual-desktop " +
+		"tool from the generic server; a service registered with a load balancer maps to server-ecs"},
 	{Recipe: "crewai-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on CrewAI from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -1106,6 +1112,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "mastra-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Mastra from the generic server; a service registered with a load balancer maps to " +
+		"server-ecs"},
+	{Recipe: "mcp-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no " +
+		"default image, the Release naming the server's, so nothing a configuration writes tells the Model Context " +
+		"Protocol server tool from the generic server; a service registered with a load balancer maps to " +
 		"server-ecs"},
 	{Recipe: "metagpt-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
