@@ -1100,6 +1100,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "metagpt-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on MetaGPT from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "metagpt-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
+		"writes tells an application built on MetaGPT from the generic worker; an app with no ingress maps to " +
+		"worker-container-apps"},
 	{Recipe: "metagpt-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
 		"Release naming the application's, so nothing a configuration writes tells an application " +
 		"built on MetaGPT from the generic worker; a service registered with no load balancer " +
@@ -1144,6 +1148,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "openclaw-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on OpenClaw from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "openclaw-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
+		"writes tells an application built on OpenClaw from the generic worker; an app with no ingress maps to " +
+		"worker-container-apps"},
 	{Recipe: "openclaw-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
 		"Release naming the application's, so nothing a configuration writes tells an application " +
 		"built on OpenClaw from the generic worker; a service registered with no load balancer " +
@@ -1151,6 +1159,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "openhands-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on OpenHands from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "openhands-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
+		"writes tells an application built on OpenHands from the generic worker; an app with no ingress maps to " +
+		"worker-container-apps"},
 	{Recipe: "openhands-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
 		"Release naming the application's, so nothing a configuration writes tells an application " +
 		"built on OpenHands from the generic worker; a service registered with no load balancer " +
@@ -1162,6 +1174,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "phidata-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Phidata from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "phidata-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
+		"writes tells an application built on Phidata from the generic worker; an app with no ingress maps to " +
+		"worker-container-apps"},
 	{Recipe: "phidata-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
 		"Release naming the application's, so nothing a configuration writes tells an application " +
 		"built on Phidata from the generic worker; a service registered with no load balancer " +
@@ -1172,6 +1188,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "promptflow-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Prompt flow from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "promptflow-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
+		"writes tells an application built on Prompt flow from the generic worker; an app with no ingress maps " +
+		"to worker-container-apps"},
 	{Recipe: "promptflow-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
 		"Release naming the application's, so nothing a configuration writes tells an application " +
 		"built on Prompt flow from the generic worker; a service registered with no load balancer " +
@@ -1217,6 +1237,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "rivet-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Rivet from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "rivet-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
+		"writes tells an application built on Rivet from the generic worker; an app with no ingress maps to " +
+		"worker-container-apps"},
 	{Recipe: "rivet-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
 		"Release naming the application's, so nothing a configuration writes tells an application " +
 		"built on Rivet from the generic worker; a service registered with no load balancer maps " +
@@ -1240,6 +1264,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "semantic-kernel-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Semantic Kernel from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "semantic-kernel-container-apps", Reason: "renders the Container Apps app body " +
+		"worker-container-apps renders and names no default image, the Release naming the application's, so " +
+		"nothing a configuration writes tells an application built on Semantic Kernel from the generic worker; an " +
+		"app with no ingress maps to worker-container-apps"},
 	{Recipe: "semantic-kernel-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
 		"Release naming the application's, so nothing a configuration writes tells an application " +
 		"built on Semantic Kernel from the generic worker; a service registered with no load " +
@@ -1256,6 +1284,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "smolagents-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on smolagents from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "smolagents-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
+		"writes tells an application built on smolagents from the generic worker; an app with no ingress maps to " +
+		"worker-container-apps"},
 	{Recipe: "smolagents-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
 		"Release naming the application's, so nothing a configuration writes tells an application " +
 		"built on smolagents from the generic worker; a service registered with no load balancer " +
