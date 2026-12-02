@@ -1214,9 +1214,25 @@ var notImported = []cloudimport.NotImported{
 		"Release naming the application's, so nothing a configuration writes tells an application " +
 		"built on smolagents from the generic worker; a service registered with no load balancer " +
 		"maps to worker-ecs"},
+	{Recipe: "tei-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells Text Embeddings Inference from the generic server; a " +
+		"service maps to server-cloud-run"},
+	{Recipe: "tei-container-apps", Reason: "renders the Container Apps app body server-container-apps renders " +
+		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
+		"reads as no image, so nothing a configuration writes tells Text Embeddings Inference from the generic " +
+		"server; an app with ingress maps to server-container-apps"},
 	{Recipe: "telnyx", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
+	{Recipe: "tgi-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells Text Generation Inference from the generic server; a " +
+		"service maps to server-cloud-run"},
+	{Recipe: "tgi-container-apps", Reason: "renders the Container Apps app body server-container-apps renders " +
+		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
+		"reads as no image, so nothing a configuration writes tells Text Generation Inference from the generic " +
+		"server; an app with ingress maps to server-container-apps"},
 	{Recipe: "twilio", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
