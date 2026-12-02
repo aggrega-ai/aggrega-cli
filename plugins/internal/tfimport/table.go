@@ -950,6 +950,10 @@ var notImported = []cloudimport.NotImported{
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the Dify server from the generic server; a service maps to " +
 		"server-cloud-run"},
+	{Recipe: "dify-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default image by a " +
+		"template, its tag read from infra.engine_version, which the image table reads as no image, so nothing a " +
+		"configuration writes tells the Dify server from the generic server; a service registered with a load " +
+		"balancer maps to server-ecs"},
 	{Recipe: "dify-sandbox-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
 		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells the Dify code sandbox from the generic " +
@@ -966,14 +970,26 @@ var notImported = []cloudimport.NotImported{
 		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
 		"no image, so nothing a configuration writes tells the Dify front end from the generic server; a service " +
 		"maps to server-cloud-run"},
+	{Recipe: "dify-web-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default " +
+		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
+		"nothing a configuration writes tells the Dify front end from the generic server; a service registered " +
+		"with a load balancer maps to server-ecs"},
 	{Recipe: "dify-worker-beat-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run " +
 		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
 		"image table reads as no image, so nothing a configuration writes tells the Dify scheduler from the " +
 		"generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "dify-worker-beat-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells the Dify scheduler from the generic worker; a service " +
+		"registered with no load balancer maps to worker-ecs"},
 	{Recipe: "dify-worker-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells the Dify task worker from the generic worker; " +
 		"a worker pool maps to worker-cloud-run"},
+	{Recipe: "dify-worker-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells the Dify task worker from the generic worker; a service " +
+		"registered with no load balancer maps to worker-ecs"},
 	{Recipe: "dynamiq-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Dynamiq from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -1145,6 +1161,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "n8n-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no " +
 		"default image, the Release naming n8n's, so nothing a configuration writes tells the n8n platform from " +
 		"the generic server; a service maps to server-cloud-run"},
+	{Recipe: "n8n-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no default image, " +
+		"the Release naming n8n's, so nothing a configuration writes tells the n8n platform from the generic " +
+		"server; a service registered with a load balancer maps to server-ecs"},
 	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
