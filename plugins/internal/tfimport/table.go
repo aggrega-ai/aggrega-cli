@@ -839,6 +839,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "adminer-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders; its " +
 		"literal default image adminer:4 gives it an image row, so a service running an Adminer image maps to it " +
 		"through that row, and no row of its own reaches it"},
+	{Recipe: "adminer-ecs", Reason: "renders the Amazon ECS service body server-ecs renders; its literal default " +
+		"image adminer:4 gives it an image row, so a service running an Adminer image maps to it through that " +
+		"row, and no row of its own reaches it"},
 	{Recipe: "agent-framework-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Agent Framework from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -1061,6 +1064,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "kong-ai-pii-service-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run " +
 		"renders and names no default image, the Release naming the service's, so nothing a configuration writes " +
 		"tells the Kong AI PII service from the generic server; a service maps to server-cloud-run"},
+	{Recipe: "kong-ai-pii-service-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names " +
+		"no default image, the Release naming the service's, so nothing a configuration writes tells the Kong AI " +
+		"PII service from the generic server; a service registered with a load balancer maps to server-ecs"},
 	{Recipe: "langgraph-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LangGraph from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -1206,10 +1212,18 @@ var notImported = []cloudimport.NotImported{
 		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells the Presidio analyzer from the generic " +
 		"server; a service maps to server-cloud-run"},
+	{Recipe: "presidio-analyzer-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names " +
+		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
+		"no image, so nothing a configuration writes tells the Presidio analyzer from the generic server; a " +
+		"service registered with a load balancer maps to server-ecs"},
 	{Recipe: "presidio-anonymizer-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run " +
 		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
 		"image table reads as no image, so nothing a configuration writes tells the Presidio anonymizer from the " +
 		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "presidio-anonymizer-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names " +
+		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
+		"no image, so nothing a configuration writes tells the Presidio anonymizer from the generic server; a " +
+		"service registered with a load balancer maps to server-ecs"},
 	{Recipe: "prompt-injection-shield-azure-api-management", Reason: "a FeatureRecipe, realizing " +
 		"core/prompt-injection-shield as a content safety check in the API Management API's policy" +
 		attachedFeature},
@@ -1324,6 +1338,10 @@ var notImported = []cloudimport.NotImported{
 		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells the SuperTokens core from the generic " +
 		"server; a service maps to server-cloud-run"},
+	{Recipe: "supertokens-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells the SuperTokens core from the generic server; a service " +
+		"registered with a load balancer maps to server-ecs"},
 	{Recipe: "tei-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names its " +
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells Text Embeddings Inference from the generic server; a " +

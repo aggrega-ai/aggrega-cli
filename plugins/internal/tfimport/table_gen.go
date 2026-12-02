@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the terraform Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "211dc713cb8aa87f474c1cbfdb57be502ed7bddb"
+const TableRevision = "9d2d59521df9ccf3019b5e5c6fe2f67e193079d0"
 
 // generatedRows are the mapping table's rows read from the hub's terraform Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -2248,6 +2248,7 @@ var generatedRows = []cloudimport.Row{
 // Recipes, one per Recipe whose locals name a literal image default, ordered by repository.
 var generatedImages = []cloudimport.ImageRow{
 	{Repository: "adminer", Component: "core/devtool/adminer", Recipe: "adminer-cloud-run", ImageKey: "image", Host: "server-cloud-run"},
+	{Repository: "adminer", Component: "core/devtool/adminer", Recipe: "adminer-ecs", ImageKey: "image", Host: "server-ecs"},
 }
 
 // generatedSlotFeatures are the feature types the hub's terraform Recipes admit at a
