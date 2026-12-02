@@ -1164,6 +1164,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "n8n-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no default image, " +
 		"the Release naming n8n's, so nothing a configuration writes tells the n8n platform from the generic " +
 		"server; a service registered with a load balancer maps to server-ecs"},
+	{Recipe: "nats-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default " +
+		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, " +
+		"so nothing a configuration writes tells the NATS server from the generic server; a service registered " +
+		"with a load balancer maps to server-ecs"},
 	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},

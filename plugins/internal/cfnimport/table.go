@@ -351,6 +351,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "model-invocation-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
 		"the Release naming the tool's, so nothing a template writes tells the model-invocation " +
 		"tool from the generic function; a function maps to function-lambda"},
+	{Recipe: "nats-ecs", Reason: "renders the Amazon ECS service fragment server-ecs renders and names its default " +
+		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, " +
+		"so nothing a template writes tells the NATS server from the generic server; a service registered with " +
+		"a load balancer maps to server-ecs"},
 	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "openai", Reason: "a reference realization: it writes no resource and publishes the address " +

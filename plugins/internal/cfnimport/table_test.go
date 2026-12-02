@@ -624,7 +624,7 @@ func TestNotImportedNamesEveryEntityNoRowReaches(t *testing.T) {
 		"datastore-query-lambda", "db-reader", "dynamiq-ecs", "email-lambda", "event-publisher-lambda",
 		"file-parser-lambda", "gemini", "gemini-agent", "generated-secret", "griptape-ecs", "grpc-lambda", "gumloop",
 		"haystack-ecs", "http-request-lambda", "huggingface", "langgraph-ecs", "letta", "lex", "lindy",
-		"llamaindex-ecs", "manual-trigger", "metagpt-ecs", "mistral", "model-invocation-lambda", "nvidia-api",
+		"llamaindex-ecs", "manual-trigger", "metagpt-ecs", "mistral", "model-invocation-lambda", "nats-ecs", "nvidia-api",
 		"openai", "openai-compatible", "openai-embedding", "openapi-lambda", "openclaw-ecs", "openhands-ecs",
 		"parameter-secret", "phidata-ecs", "promptflow-ecs", "promptlayer", "public-ingress-ecs", "pydantic-ai-ecs",
 		"random-password", "replicate", "retell", "retrieval-lambda", "rivet-ecs", "sagemaker", "search",
