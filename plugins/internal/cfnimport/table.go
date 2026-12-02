@@ -342,6 +342,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "manual-trigger", Reason: "a FeatureRecipe, realizing core/manual-trigger: it emits nothing, and the " +
 		"Recipe realizing the task deploys its task definition unstarted, so no resource of a template is an " +
 		"instance of it"},
+	{Recipe: "metagpt-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no default image, the " +
+		"Release naming the application's, so nothing a template writes tells an application built on " +
+		"MetaGPT from the generic worker; a service registered with no load balancer and mapping no port " +
+		"maps to worker-ecs"},
 	{Recipe: "mistral", Reason: "a reference realization: it writes no resource and publishes the service's fixed " +
 		"address, so no resource of a template is an instance of it"},
 	{Recipe: "model-invocation-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
@@ -359,8 +363,24 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "openapi-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
 		"the Release naming the tool's, so nothing a template writes tells the OpenAPI tool from " +
 		"the generic function; a function maps to function-lambda"},
+	{Recipe: "openclaw-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no default image, the " +
+		"Release naming the application's, so nothing a template writes tells an application built on " +
+		"OpenClaw from the generic worker; a service registered with no load balancer and mapping no port " +
+		"maps to worker-ecs"},
+	{Recipe: "openhands-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no default image, the " +
+		"Release naming the application's, so nothing a template writes tells an application built on " +
+		"OpenHands from the generic worker; a service registered with no load balancer and mapping no " +
+		"port maps to worker-ecs"},
 	{Recipe: "parameter-secret", Reason: "a FeatureRecipe, realizing core/secret-value as a NoEcho parameter of the " +
 		"stack: a parameter is no resource, so no resource of a template is an instance of it"},
+	{Recipe: "phidata-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no default image, the " +
+		"Release naming the application's, so nothing a template writes tells an application built on " +
+		"Phidata from the generic worker; a service registered with no load balancer and mapping no port " +
+		"maps to worker-ecs"},
+	{Recipe: "promptflow-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no default image, the " +
+		"Release naming the application's, so nothing a template writes tells an application built on " +
+		"Prompt flow from the generic worker; a service registered with no load balancer and mapping no " +
+		"port maps to worker-ecs"},
 	{Recipe: "promptlayer", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +
 		"defaults to the service's own, so no resource of a template is an instance of it"},
 	{Recipe: "public-ingress-ecs", Reason: "a FeatureRecipe that publishes an ECS service through the operator's " +
@@ -380,6 +400,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "retrieval-lambda", Reason: "renders the Lambda function fragment function-lambda renders and names no default image, " +
 		"the Release naming the tool's, so nothing a template writes tells the retrieval tool from " +
 		"the generic function; a function maps to function-lambda"},
+	{Recipe: "rivet-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no default image, the " +
+		"Release naming the application's, so nothing a template writes tells an application built on " +
+		"Rivet from the generic worker; a service registered with no load balancer and mapping no port " +
+		"maps to worker-ecs"},
 	{Recipe: "sagemaker", Reason: "a reference realization: it writes no resource and publishes the runtime " +
 		"endpoint infra.endpoint names, so no resource of a template is an instance of it"},
 	{Recipe: "search", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -389,9 +413,17 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "secrets-manager-secret-set", Reason: "a FeatureRecipe, realizing core/referenced-secret-set on an AWS " +
 		"Secrets Manager secret that already exists: it emits nothing, so no resource of a template is an instance " +
 		"of it"},
+	{Recipe: "semantic-kernel-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no default image, the " +
+		"Release naming the application's, so nothing a template writes tells an application built on " +
+		"Semantic Kernel from the generic worker; a service registered with no load balancer and mapping " +
+		"no port maps to worker-ecs"},
 	{Recipe: "shared-config", Reason: "a FeatureRecipe, realizing core/shared-config as one SSM parameter of the " +
 		"boundary holding the boundary's tier: the parameter it writes is none a template writes, so no resource " +
 		"of a template is an instance of it"},
+	{Recipe: "smolagents-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no default image, the " +
+		"Release naming the application's, so nothing a template writes tells an application built on " +
+		"smolagents from the generic worker; a service registered with no load balancer and mapping no " +
+		"port maps to worker-ecs"},
 	{Recipe: "storage-alarm", Reason: "a FeatureRecipe, realizing the example Feature example/storage-alarm: a " +
 		"Feature is attached to an instance, and an import maps to no example"},
 	{Recipe: "telnyx", Reason: "a reference realization: it writes no resource and publishes the address infra.endpoint names, which " +

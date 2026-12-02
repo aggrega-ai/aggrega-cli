@@ -622,13 +622,14 @@ func TestNotImportedNamesEveryEntityNoRowReaches(t *testing.T) {
 		"bedrock-embedding", "bedrock-guardrails", "bland", "claude-agent-sdk-ecs", "cloudflare-ai-gateway",
 		"cloudwatch", "code-interpreter-lambda", "cognito", "cohere", "crewai-ecs", "databricks",
 		"datastore-query-lambda", "db-reader", "dynamiq-ecs", "email-lambda", "event-publisher-lambda",
-		"file-parser-lambda", "gemini", "gemini-agent", "generated-secret", "griptape-ecs", "grpc-lambda",
-		"gumloop", "haystack-ecs", "http-request-lambda", "huggingface", "langgraph-ecs", "letta", "lex", "lindy",
-		"llamaindex-ecs", "manual-trigger", "mistral", "model-invocation-lambda", "nvidia-api", "openai",
-		"openai-compatible", "openai-embedding", "openapi-lambda", "parameter-secret", "promptlayer",
-		"public-ingress-ecs", "pydantic-ai-ecs", "random-password", "replicate", "retell", "retrieval-lambda",
-		"sagemaker", "search", "secrets-manager-secret", "secrets-manager-secret-set", "shared-config",
-		"storage-alarm", "telnyx", "twilio", "vapi", "vonage"}
+		"file-parser-lambda", "gemini", "gemini-agent", "generated-secret", "griptape-ecs", "grpc-lambda", "gumloop",
+		"haystack-ecs", "http-request-lambda", "huggingface", "langgraph-ecs", "letta", "lex", "lindy",
+		"llamaindex-ecs", "manual-trigger", "metagpt-ecs", "mistral", "model-invocation-lambda", "nvidia-api",
+		"openai", "openai-compatible", "openai-embedding", "openapi-lambda", "openclaw-ecs", "openhands-ecs",
+		"parameter-secret", "phidata-ecs", "promptflow-ecs", "promptlayer", "public-ingress-ecs", "pydantic-ai-ecs",
+		"random-password", "replicate", "retell", "retrieval-lambda", "rivet-ecs", "sagemaker", "search",
+		"secrets-manager-secret", "secrets-manager-secret-set", "semantic-kernel-ecs", "shared-config",
+		"smolagents-ecs", "storage-alarm", "telnyx", "twilio", "vapi", "vonage"}
 	if !slices.Equal(names, want) {
 		t.Errorf("notImported lists %q, want %q", names, want)
 	}
