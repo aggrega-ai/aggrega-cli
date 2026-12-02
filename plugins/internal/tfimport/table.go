@@ -1350,6 +1350,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "twilio", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
+	{Recipe: "tyk-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default " +
+		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
+		"nothing a configuration writes tells Tyk Gateway from the generic server; a service registered with a " +
+		"load balancer maps to server-ecs"},
 	{Recipe: "vapi", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
