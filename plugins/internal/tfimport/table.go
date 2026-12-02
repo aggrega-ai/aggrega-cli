@@ -836,6 +836,9 @@ const attachedFeature = ": a Feature is attached to an instance, so no resource 
 // reaches, each with the reason. A Recipe listed here generates no row.
 var notImported = []cloudimport.NotImported{
 	{Recipe: "a2a-remote", Reason: referenceRealization},
+	{Recipe: "adminer-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders; its " +
+		"literal default image adminer:4 gives it an image row, so a service running an Adminer image maps to it " +
+		"through that row, and no row of its own reaches it"},
 	{Recipe: "agent-framework-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Agent Framework from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -984,6 +987,10 @@ var notImported = []cloudimport.NotImported{
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the file-parser tool from the generic function; a function maps to " +
 		"function-lambda"},
+	{Recipe: "fms-guardrails-orchestrator-cloud-run", Reason: "renders the Cloud Run service body " +
+		"server-cloud-run renders and names no default image, the Release naming the orchestrator's, so nothing a " +
+		"configuration writes tells the FMS Guardrails Orchestrator from the generic server; a service maps to " +
+		"server-cloud-run"},
 	{Recipe: "foundry-agent-service", Reason: referenceRealization},
 	{Recipe: "function-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders, and " +
 		"nothing a configuration writes tells a function from a server, so a service maps to server-cloud-run; " +
@@ -1045,6 +1052,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a reference to an " +
 		"Azure Key Vault secret that exists, by its resource ID: it emits nothing, so no resource of a " +
 		"configuration is an instance of it"},
+	{Recipe: "kong-ai-pii-service-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run " +
+		"renders and names no default image, the Release naming the service's, so nothing a configuration writes " +
+		"tells the Kong AI PII service from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "langgraph-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LangGraph from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -1182,6 +1192,14 @@ var notImported = []cloudimport.NotImported{
 		"Release naming the application's, so nothing a configuration writes tells an application " +
 		"built on Phidata from the generic worker; a service registered with no load balancer " +
 		"maps to worker-ecs"},
+	{Recipe: "presidio-analyzer-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders " +
+		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
+		"reads as no image, so nothing a configuration writes tells the Presidio analyzer from the generic " +
+		"server; a service maps to server-cloud-run"},
+	{Recipe: "presidio-anonymizer-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run " +
+		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
+		"image table reads as no image, so nothing a configuration writes tells the Presidio anonymizer from the " +
+		"generic server; a service maps to server-cloud-run"},
 	{Recipe: "prompt-injection-shield-azure-api-management", Reason: "a FeatureRecipe, realizing " +
 		"core/prompt-injection-shield as a content safety check in the API Management API's policy" +
 		attachedFeature},
@@ -1292,6 +1310,10 @@ var notImported = []cloudimport.NotImported{
 		"Release naming the application's, so nothing a configuration writes tells an application " +
 		"built on smolagents from the generic worker; a service registered with no load balancer " +
 		"maps to worker-ecs"},
+	{Recipe: "supertokens-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
+		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
+		"reads as no image, so nothing a configuration writes tells the SuperTokens core from the generic " +
+		"server; a service maps to server-cloud-run"},
 	{Recipe: "tei-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names its " +
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells Text Embeddings Inference from the generic server; a " +
@@ -1311,6 +1333,10 @@ var notImported = []cloudimport.NotImported{
 		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells Text Generation Inference from the generic " +
 		"server; an app with ingress maps to server-container-apps"},
+	{Recipe: "trustyai-guardrails-gateway-cloud-run", Reason: "renders the Cloud Run service body " +
+		"server-cloud-run renders and names no default image, the Release naming the gateway's, so nothing a " +
+		"configuration writes tells TrustyAI's guardrails gateway from the generic server; a service maps to " +
+		"server-cloud-run"},
 	{Recipe: "twilio", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
