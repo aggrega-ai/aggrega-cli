@@ -1239,6 +1239,10 @@ var notImported = []cloudimport.NotImported{
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the NGINX gateway from the generic server; a service maps to " +
 		"server-cloud-run"},
+	{Recipe: "nginx-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells NGINX from the generic server; an app with ingress maps " +
+		"to server-container-apps"},
 	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
@@ -1491,6 +1495,10 @@ var notImported = []cloudimport.NotImported{
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells Tyk Gateway from the generic server; a service maps to " +
 		"server-cloud-run"},
+	{Recipe: "tyk-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells Tyk Gateway from the generic server; an app with ingress maps " +
+		"to server-container-apps"},
 	{Recipe: "tyk-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default " +
 		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
 		"nothing a configuration writes tells Tyk Gateway from the generic server; a service registered with a " +
