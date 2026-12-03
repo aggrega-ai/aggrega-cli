@@ -664,6 +664,11 @@ var notImported = []cloudimport.NotImported{
 		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "mistral", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
+	{Recipe: "nats-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the client port included, " +
+		"and names its default image by a template, its tag read from infra.engine_version, which the image " +
+		"table reads as no image, so nothing a template writes tells the NATS server from the generic server; " +
+		"an app with ingress maps to server-container-apps"},
 	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},

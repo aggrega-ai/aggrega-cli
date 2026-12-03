@@ -283,6 +283,14 @@ func armPublishedCases() []armPublishedCase {
 			values: `{}`,
 		},
 		{
+			recipe:         "nats-container-apps",
+			fixture:        "container-app",
+			mappingLibrary: "container-app-parameters",
+			infra: `{"engine_version":"2.11-alpine","port":4222,"compute":{"cpu":"100m","memory":"128Mi"},
+				"overrides":{"container_app_environment_id":"` + environment + `"}}`,
+			values: `{"user":"nats_client"}`,
+		},
+		{
 			recipe:  "redis-azure-managed",
 			fixture: "redis-enterprise",
 			infra:   `{"port":6379,"client_tls":true,"overrides":{"sku_name":"Balanced_B5","high_availability_enabled":true}}`,
