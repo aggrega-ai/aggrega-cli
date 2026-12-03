@@ -1121,6 +1121,10 @@ var notImported = []cloudimport.NotImported{
 		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
 		"image table reads as no image, so nothing a configuration writes tells the Fluent Bit forwarder from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
+	{Recipe: "fluentd-container-apps", Reason: "renders the Container Apps app body server-container-apps renders " +
+		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
+		"reads as no image, so nothing a configuration writes tells the Fluentd aggregator from the generic " +
+		"server; an app with ingress maps to server-container-apps"},
 	{Recipe: "fms-guardrails-orchestrator-cloud-run", Reason: "renders the Cloud Run service body " +
 		"server-cloud-run renders and names no default image, the Release naming the orchestrator's, so nothing a " +
 		"configuration writes tells the FMS Guardrails Orchestrator from the generic server; a service maps to " +
@@ -1336,6 +1340,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "nemo-guardrails-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no default image, " +
 		"the Release naming the image, so nothing a configuration writes tells NeMo Guardrails from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
+	{Recipe: "nemoguard-jailbreak-detect-container-apps", Reason: "renders the Container Apps app body " +
+		"server-container-apps renders and names its default image by a template, read from infra.image, which the " +
+		"image table reads as no image, so nothing a configuration writes tells the NemoGuard JailbreakDetect " +
+		"classifier from the generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "nginx-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names its " +
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the NGINX gateway from the generic server; a service maps to " +
