@@ -988,6 +988,10 @@ var notImported = []cloudimport.NotImported{
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the Dify code sandbox from the generic server; a service " +
 		"registered with a load balancer maps to server-ecs"},
+	{Recipe: "dify-ssrf-proxy-container-apps", Reason: "renders the Container Apps app body server-container-apps " +
+		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
+		"image table reads as no image, so nothing a configuration writes tells the Dify egress proxy from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "dify-web-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names " +
 		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
 		"no image, so nothing a configuration writes tells the Dify front end from the generic server; a service " +
@@ -1183,6 +1187,14 @@ var notImported = []cloudimport.NotImported{
 		"no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LiveKit Agents from the generic worker; a service registered with no load balancer " +
 		"maps to worker-ecs"},
+	{Recipe: "livekit-server-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells the LiveKit media server from the generic server; a " +
+		"service registered with a load balancer maps to server-ecs"},
+	{Recipe: "livekit-sip-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells the LiveKit SIP bridge from the generic server; a " +
+		"service registered with a load balancer maps to server-ecs"},
 	{Recipe: "llamaindex-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LlamaIndex from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -1247,6 +1259,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "n8n-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no default image, " +
 		"the Release naming n8n's, so nothing a configuration writes tells the n8n platform from the generic " +
 		"server; a service registered with a load balancer maps to server-ecs"},
+	{Recipe: "nats-container-apps", Reason: "renders the Container Apps app body server-container-apps renders " +
+		"and names its default image by a template, its tag read from infra.engine_version, which the image " +
+		"table reads as no image, so nothing a configuration writes tells the NATS server from the generic " +
+		"server; an app with ingress maps to server-container-apps"},
 	{Recipe: "nats-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default " +
 		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, " +
 		"so nothing a configuration writes tells the NATS server from the generic server; a service registered " +
