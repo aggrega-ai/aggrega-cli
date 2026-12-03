@@ -1055,6 +1055,10 @@ var notImported = []cloudimport.NotImported{
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the file-parser tool from the generic function; a function maps to " +
 		"function-lambda"},
+	{Recipe: "fluent-bit-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
+		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
+		"reads as no image, so nothing a configuration writes tells the Fluent Bit forwarder from the generic " +
+		"server; a service maps to server-cloud-run"},
 	{Recipe: "fms-guardrails-orchestrator-cloud-run", Reason: "renders the Cloud Run service body " +
 		"server-cloud-run renders and names no default image, the Release naming the orchestrator's, so nothing a " +
 		"configuration writes tells the FMS Guardrails Orchestrator from the generic server; a service maps to " +
@@ -1294,6 +1298,10 @@ var notImported = []cloudimport.NotImported{
 		"Release naming the application's, so nothing a configuration writes tells an application " +
 		"built on OpenHands from the generic worker; a service registered with no load balancer " +
 		"maps to worker-ecs"},
+	{Recipe: "otel-collector-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders " +
+		"and names its default image by a template, its tag read from infra.engine_version, which the image " +
+		"table reads as no image, so nothing a configuration writes tells the OpenTelemetry Collector from the " +
+		"generic server; a service maps to server-cloud-run"},
 	{Recipe: "period-budget-azure-api-management", Reason: "a FeatureRecipe, realizing core/period-budget as a " +
 		"token limit in the API Management API's policy" + attachedFeature},
 	{Recipe: "period-budget-cloudflare-ai-gateway", Reason: "a FeatureRecipe, realizing core/period-budget as a " +
