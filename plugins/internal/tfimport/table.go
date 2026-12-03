@@ -984,6 +984,8 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "computer-use-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the virtual-desktop " +
 		"tool from the generic server; a service registered with a load balancer maps to server-ecs"},
+	{Recipe: "concurrency-limit-nginx", Reason: "a FeatureRecipe, realizing core/concurrency-limit as a " +
+		"limit_conn setting the NGINX server configuration carries" + attachedFeature},
 	{Recipe: "crewai-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on CrewAI from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -1606,6 +1608,8 @@ var notImported = []cloudimport.NotImported{
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the Thanos Store Gateway from the generic server; a service " +
 		"registered with a load balancer maps to server-ecs"},
+	{Recipe: "traffic-shadowing-nginx", Reason: "a FeatureRecipe, realizing core/traffic-shadowing as a " +
+		"mirror the NGINX server configuration carries" + attachedFeature},
 	{Recipe: "trustyai-guardrails-gateway-cloud-run", Reason: "renders the Cloud Run service body " +
 		"server-cloud-run renders and names no default image, the Release naming the gateway's, so nothing a " +
 		"configuration writes tells TrustyAI's guardrails gateway from the generic server; a service maps to " +
@@ -1628,6 +1632,8 @@ var notImported = []cloudimport.NotImported{
 		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
 		"nothing a configuration writes tells Tyk Gateway from the generic server; a service registered with a " +
 		"load balancer maps to server-ecs"},
+	{Recipe: "upstream-key-pinning-tyk", Reason: "a FeatureRecipe, realizing core/upstream-key-pinning as the " +
+		"pinned public keys Tyk Gateway reads from its environment" + attachedFeature},
 	{Recipe: "vapi", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
