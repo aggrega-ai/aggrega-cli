@@ -870,6 +870,10 @@ var notImported = []cloudimport.NotImported{
 		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
 		"no image, so nothing a configuration writes tells the Agenta control-plane API from the generic server; a " +
 		"service maps to server-cloud-run"},
+	{Recipe: "agenta-cron-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and names " +
+		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
+		"no image, so nothing a configuration writes tells the Agenta scheduler from the generic worker; a " +
+		"worker pool maps to worker-cloud-run"},
 	{Recipe: "agenta-migrations-cloud-run", Reason: "renders the Cloud Run job body task-cloud-run renders and names " +
 		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
 		"no image, so nothing a configuration writes tells the Agenta database migrations from the generic task; a " +
