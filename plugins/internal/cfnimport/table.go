@@ -325,6 +325,10 @@ var notImported = []cloudimport.NotImported{
 		"from the generic function; a function maps to function-lambda"},
 	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
+	{Recipe: "kong-ai-pii-service-ecs", Reason: "renders the Amazon ECS service fragment server-ecs renders, its container " +
+		"mapping the service's port, and names no default image, the Release naming the service's, since Kong's " +
+		"terms govern the image, so nothing a template writes tells the Kong AI PII service from the generic " +
+		"server; a service mapping a port maps to server-ecs"},
 	{Recipe: "langgraph-ecs", Reason: "renders the Amazon ECS service fragment server-ecs renders, its container " +
 		"mapping the application's port, and names no default image, the Release naming the application's, so " +
 		"nothing a template writes tells an application built on LangGraph from the generic server; a service " +

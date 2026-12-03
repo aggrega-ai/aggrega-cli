@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the cloudformation Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "9b2ba8d630996172ac6c6d64151bedde4d3ec6ed"
+const TableRevision = "34e2d935d2edf19a42689f68a3e7c51a316d7c8f"
 
 // generatedRows are the mapping table's rows read from the hub's cloudformation Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -204,6 +204,28 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"Arn"}, Key: "arn"},
 		},
 		Origin: "generated aggrega-catalog/recipe/cloudformation/ecr/1.0.0/recipe.yaml",
+	},
+	{
+		Key:       "AWS::ECS::Service",
+		Component: "core/devtool/adminer",
+		Category:  "devtool",
+		Recipe:    "adminer-ecs",
+		Traits: map[string]string{
+			"component.aggrega.ai/type":               "server",
+			"component.aggrega.ai/upstream-licensing": "osi-approved",
+		},
+		Form: cloudimport.FormRaw,
+		Overrides: []cloudimport.Placement{
+			{From: []string{"Properties", "Cluster"}, Key: "Cluster"},
+			{From: []string{"Properties", "NetworkConfiguration", "AwsvpcConfiguration", "Subnets"}, Key: "Subnets"},
+			{From: []string{"Properties", "NetworkConfiguration", "AwsvpcConfiguration", "SecurityGroups"}, Key: "SecurityGroups"},
+			{From: []string{"Properties", "NetworkConfiguration", "AwsvpcConfiguration", "AssignPublicIp"}, Key: "AssignPublicIp"},
+			{From: []string{"Properties", "LoadBalancers", "0", "TargetGroupArn"}, Key: "TargetGroupArn"},
+			{From: []string{"Properties", "TaskDefinition", "ExecutionRoleArn"}, Key: "ExecutionRoleArn"},
+			{From: []string{"Properties", "TaskDefinition", "TaskRoleArn"}, Key: "TaskRoleArn"},
+			{From: []string{"Properties", "TaskDefinition", "ContainerDefinitions", "0", "LogConfiguration", "Options", "awslogs-group"}, Key: "awslogs-group"},
+		},
+		Origin: "generated aggrega-catalog/recipe/cloudformation/adminer-ecs/1.0.0/recipe.yaml",
 	},
 	{
 		Key:       "AWS::ECS::Service",
@@ -971,7 +993,9 @@ var generatedRows = []cloudimport.Row{
 
 // generatedImages are the mapping table's container product rows read from the hub's cloudformation
 // Recipes, one per Recipe whose locals name a literal image default, ordered by repository.
-var generatedImages = []cloudimport.ImageRow{}
+var generatedImages = []cloudimport.ImageRow{
+	{Repository: "adminer", Component: "core/devtool/adminer", Recipe: "adminer-ecs", ImageKey: "image", Host: "server-ecs"},
+}
 
 // generatedSlotFeatures are the feature types the hub's cloudformation Recipes admit at a
 // credential slot, one per Recipe and slot whose assertions admit one alone,
@@ -994,6 +1018,7 @@ var generatedSlotFeatures = []SlotFeature{
 // their instance: the capitalised words of the instance's key followed by
 // Suffix, one per Recipe whose text keys it so, ordered by Recipe.
 var generatedLogicalIDs = []RecipeLogicalID{
+	{Recipe: "adminer-ecs", Suffix: ""},
 	{Recipe: "amazon-api-gateway", Suffix: "Api"},
 	{Recipe: "athena", Suffix: "WorkGroup"},
 	{Recipe: "aws-certificate-manager", Suffix: "Certificate"},
