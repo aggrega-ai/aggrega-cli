@@ -425,7 +425,7 @@ func evaluateArtifactText(
 	if err := preCheckArtifactTemplateParses(outputName, tmplText, leftDelim, rightDelim); err != nil {
 		return "", false, err
 	}
-	rendered, err = EvalTemplateWithDelims(
+	rendered, err = evalArtifactTemplate(
 		fmt.Sprintf("%s[%s/%s]", block.templateName, state.RecipeName, outputName),
 		tmplText, tmplCtx, leftDelim, rightDelim, state.Withheld,
 	)

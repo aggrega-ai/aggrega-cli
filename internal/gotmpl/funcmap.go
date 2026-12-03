@@ -4,6 +4,7 @@
 package gotmpl
 
 import (
+	"fmt"
 	"maps"
 	"text/template"
 
@@ -49,8 +50,9 @@ func FuncMap() template.FuncMap {
 // implementation directly.
 func Helpers() template.FuncMap {
 	helpers := template.FuncMap{
-		"optional":         optional,
-		"capitalizedWords": capitalizedWords,
+		"optional":            optional,
+		"capitalizedWords":    capitalizedWords,
+		DeclaredSensitiveName: declaredSensitiveUnbound,
 	}
 	// Iterating a map is safe here where it usually would not be: the loop only
 	// assigns distinct keys into another map, so the merged set is the same
@@ -124,4 +126,19 @@ func optional(m map[string]any, key string, fallback any) any {
 		return v
 	}
 	return fallback
+}
+
+// DeclaredSensitiveName is the authored name of the template function that asks
+// whether a datum a template reads is one its producer declares sensitive. The
+// name is bound here only so that every surface that parses a template, whether
+// or not it can answer, accepts it: a surface that holds the declarations
+// replaces this binding with one that answers, and every other surface reaches
+// [declaredSensitiveUnbound].
+const DeclaredSensitiveName = "declaredSensitive"
+
+// declaredSensitiveUnbound is the binding of [DeclaredSensitiveName] on a surface
+// that holds no declarations. It halts rather than answer false, since a false
+// from a surface that cannot know would read as "not sensitive".
+func declaredSensitiveUnbound(...string) (bool, error) {
+	return false, fmt.Errorf("%s: this surface carries no sensitivity declarations to answer from", DeclaredSensitiveName)
 }
