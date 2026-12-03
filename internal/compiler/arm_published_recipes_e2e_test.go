@@ -421,6 +421,8 @@ func TestArmRecipesReadAttachmentsByExactLeaf(t *testing.T) {
 	nilSafeLeaf := write("recipe/arm/nil-safe-leaf/1.0.0", "{{- with optional (optional $ \"features\" dict) \"backup\" nil -}}\nkind: {{ .type }}\n{{- end }}")
 	nilSafeSet := write("recipe/arm/nil-safe-set/1.0.0", "{{- range $name, $_ := (optional $ \"features\" dict) -}}\nkind: {{ $name }}\n{{- end }}")
 	nilSafeVariable := write("recipe/arm/nil-safe-variable/1.0.0", "{{- with optional (optional $ \"features\" dict) $leaf nil -}}\nkind: x\n{{- end }}")
+	handedOn := write("recipe/arm/handed-on/1.0.0", "{{- $out := toJson .features }}\nkind: x")
+	nilSafeComputed := write("recipe/arm/nil-safe-computed/1.0.0", "{{- with optional (optional $ \"features\" dict) (printf \"%s\" \"backup\") nil -}}\nkind: x\n{{- end }}")
 	rootRanged := write("recipe/arm/root-ranged/1.0.0", "{{- range $name, $_ := $.features }}\nkind: {{ $name }}\n{{- end }}")
 	exact := write("recipe/arm/exact/1.0.0", "kind: \"{{ .features.password.type }}\"\nsecret: \"{{ .features.password.provides.name }}\"")
 	writeImport := func(rel, ref string) string {
@@ -453,15 +455,15 @@ func TestArmRecipesReadAttachmentsByExactLeaf(t *testing.T) {
 	if err != nil {
 		t.Fatalf("scanning the planted tree: %v", err)
 	}
-	if scanned != 14 {
-		t.Fatalf("the scan read %d of the 14 planted files", scanned)
+	if scanned != 16 {
+		t.Fatalf("the scan read %d of the 16 planted files", scanned)
 	}
 	var messages []string
 	for _, finding := range findings {
 		messages = append(messages, finding.message)
 	}
 	text := strings.Join(messages, "\n")
-	for _, plantedFile := range []string{ranged, defaulted, optionalDot, indexed, aliased, rootRanged, nilSafeSet, nilSafeVariable, importRanged, importChained, importMissing} {
+	for _, plantedFile := range []string{ranged, defaulted, optionalDot, indexed, aliased, rootRanged, handedOn, nilSafeComputed, nilSafeSet, nilSafeVariable, importRanged, importChained, importMissing} {
 		if !strings.Contains(text, plantedFile) {
 			t.Fatalf("the scan does not name the planted match %s, so a clean result proves nothing:\n%s", plantedFile, text)
 		}
