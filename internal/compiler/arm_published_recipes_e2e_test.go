@@ -22,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -194,18 +195,25 @@ func TestArmFragmentEntitiesBuild(t *testing.T) {
 }
 
 // armFeaturesReadPattern matches a read of the attachment set in a mapping's
-// template text, in any spelling: `.features` not continued by `.<name>` (ranging
-// over it, defaulting it to a dictionary, handing it whole to a function), and
-// the key "features" named as a string (`optional . "features" dict`,
-// `index $edge "features"`, `dig "features"`). A template that binds the set to
-// a variable is flagged at the binding, since binding the set is the read.
+// template text, in any spelling that names it: `.features` not continued by
+// `.<name>` (ranging over it, defaulting it to a dictionary, handing it whole to
+// a function), and the key "features" named as a string
+// (`optional . "features" dict`, `index $edge "features"`, `dig "features"`). A
+// template that binds the set to a variable is flagged at the binding, since
+// binding the set is the read. The scan reads template text and does not
+// evaluate it: a dot that is the root context only in some positions (`toJson .`
+// inside a `with`, `range $k, $v := .`) is indistinguishable from a sub-value by
+// its text, so a set dumped through the bare root context is not seen.
 var armFeaturesReadPattern = regexp.MustCompile("\\.features(?:[^.A-Za-z_]|$)|[\"'`]features[\"'`]")
 
 // armLeafOfSetPattern matches a read of one named leaf through a nil-safe
 // lookup of the set, `optional (optional $ "features" dict) "backup" nil`: a
 // Release with no attachment has no `features` key, so this is the exact-leaf
-// read spelled so that it does not fail there. The leaf must be a literal name.
-var armLeafOfSetPattern = regexp.MustCompile(`\(optional [^()]*"features" dict\) "[A-Za-z0-9_]+"`)
+// read spelled so that it does not fail there. The leaf is a string literal
+// written directly under `features`, the outer `optional` stands right before the
+// inner lookup, and a default follows the literal; the same lookup as an
+// argument to any other function reads the set.
+var armLeafOfSetPattern = regexp.MustCompile(`optional \(optional [^()\s]+ "features" dict\) "[A-Za-z0-9_]+" [^\s()}]+`)
 
 // armSetRead returns the span of the first read of the attachment set in text,
 // leaving a literal-leaf read through a nil-safe lookup out of account.
@@ -224,9 +232,11 @@ type armSetReadExemption struct {
 // armSetReadExemptions lists the entries that range over the attachment set. A
 // Recipe states which attachments it supports as architecture; these entries
 // serve every container Recipe, so they walk whatever attached and refuse or
-// label from its names, types and labels. Each listed entry must account for at
-// least one finding, so an entry that stops ranging, or is renamed, fails the
-// test until its exemption is removed.
+// label from its names, types and labels. An exempt entry also covers the
+// entries it chains to, since the scan reads the terminal template of the entry
+// a Recipe imports. Each listed entry must account for at least one finding, so
+// an entry that stops ranging, or is renamed, fails the test until its
+// exemption is removed.
 var armSetReadExemptions = []armSetReadExemption{
 	{"ContainerAppParameters", "1.2.0", "AppParameters", "ranges over the attachments to refuse a public ingress on an attached Feature that forbids it, a secret reference that names no declared secret, and a secret of a kind the platform cannot read, and to label what is attached; it prints no attachment value"},
 	{"ContainerAppParameters", "1.2.0", "JobParameters", "ranges over the attachments for the same refusals and labels as AppParameters, for a Recipe that runs a job"},
@@ -402,6 +412,7 @@ func TestArmRecipesReadAttachmentsByExactLeaf(t *testing.T) {
 	t.Parallel()
 
 	planted := t.TempDir()
+	var plantedPaths []string
 	write := func(rel, mapping string) string {
 		path := filepath.Join(planted, rel, "recipe.yaml")
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -411,13 +422,18 @@ func TestArmRecipesReadAttachmentsByExactLeaf(t *testing.T) {
 		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 			t.Fatalf("writing the planted Recipe: %v", err)
 		}
+		plantedPaths = append(plantedPaths, path)
 		return path
 	}
 	ranged := write("recipe/arm/ranged/1.0.0", "{{- range $name, $_ := (default dict .features) }}\nkind: {{ $name }}\n{{- end }}")
 	defaulted := write("recipe/arm/defaulted/1.0.0", "{{- $f := default dict .features }}\nkind: x")
 	optionalDot := write("recipe/arm/optional-dot/1.0.0", "{{- range $name, $_ := optional . \"features\" dict }}\nkind: {{ $name }}\n{{- end }}")
 	indexed := write("recipe/arm/indexed/1.0.0", "{{- range $name, $_ := index $ \"features\" }}\nkind: {{ $name }}\n{{- end }}")
-	aliased := write("recipe/arm/aliased/1.0.0", "{{- $set := default dict (optional . \"features\" dict) }}\nkind: x")
+	aliased := write("recipe/arm/aliased/1.0.0", "{{- $features := default dict (optional . \"features\" dict) }}\nkind: {{ len $features }}")
+	bare := write("recipe/arm/bare/1.0.0", "kind: {{ .features }}")
+	nilSafePrintf := write("recipe/arm/nil-safe-printf/1.0.0", "kind: {{ printf \"%v %s\" (optional $ \"features\" dict) \"x\" }}")
+	nilSafeDict := write("recipe/arm/nil-safe-dict/1.0.0", "kind: {{ dict \"k\" (optional $ \"features\" dict) \"v\" 1 | toJson }}")
+	nilSafeList := write("recipe/arm/nil-safe-list/1.0.0", "kind: {{ list (optional $ \"features\" dict) \"a\" | toJson }}")
 	nilSafeLeaf := write("recipe/arm/nil-safe-leaf/1.0.0", "{{- with optional (optional $ \"features\" dict) \"backup\" nil -}}\nkind: {{ .type }}\n{{- end }}")
 	nilSafeSet := write("recipe/arm/nil-safe-set/1.0.0", "{{- range $name, $_ := (optional $ \"features\" dict) -}}\nkind: {{ $name }}\n{{- end }}")
 	nilSafeVariable := write("recipe/arm/nil-safe-variable/1.0.0", "{{- with optional (optional $ \"features\" dict) $leaf nil -}}\nkind: x\n{{- end }}")
@@ -434,6 +450,7 @@ func TestArmRecipesReadAttachmentsByExactLeaf(t *testing.T) {
 		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 			t.Fatalf("writing the planted Recipe: %v", err)
 		}
+		plantedPaths = append(plantedPaths, path)
 		return path
 	}
 	libraryPath := filepath.Join(planted, "mappinglibrary", "planted-mappings", "1.0.0", "library.yaml")
@@ -455,53 +472,63 @@ func TestArmRecipesReadAttachmentsByExactLeaf(t *testing.T) {
 	if err != nil {
 		t.Fatalf("scanning the planted tree: %v", err)
 	}
-	if scanned != 16 {
-		t.Fatalf("the scan read %d of the 16 planted files", scanned)
+	if scanned != len(plantedPaths) {
+		t.Fatalf("the scan read %d of the %d planted files", scanned, len(plantedPaths))
+	}
+	const setRead = "valuesMapping reads the attachment set other than by exact leaf"
+	// messageFor returns the message of the finding on file, or "" for none.
+	messageFor := func(list []string, file string) string {
+		for _, m := range list {
+			if strings.HasPrefix(m, file+":") {
+				return m
+			}
+		}
+		return ""
 	}
 	var messages []string
 	for _, finding := range findings {
 		messages = append(messages, finding.message)
 	}
-	text := strings.Join(messages, "\n")
-	for _, plantedFile := range []string{ranged, defaulted, optionalDot, indexed, aliased, rootRanged, handedOn, nilSafeComputed, nilSafeSet, nilSafeVariable, importRanged, importChained, importMissing} {
-		if !strings.Contains(text, plantedFile) {
-			t.Fatalf("the scan does not name the planted match %s, so a clean result proves nothing:\n%s", plantedFile, text)
+	for _, plantedFile := range []string{ranged, defaulted, optionalDot, indexed, aliased, bare, rootRanged, handedOn, nilSafeComputed, nilSafeSet, nilSafeVariable, nilSafePrintf, nilSafeDict, nilSafeList} {
+		if m := messageFor(messages, plantedFile); !strings.Contains(m, setRead) {
+			t.Fatalf("the scan does not report the planted set read %s, so a clean result proves nothing; its finding is %q", plantedFile, m)
 		}
+	}
+	for _, plantedFile := range []string{importRanged, importChained} {
+		if m := messageFor(messages, plantedFile); !strings.Contains(m, "which reads the attachment set other than by exact leaf") {
+			t.Fatalf("the scan does not report the planted import %s as a set read; its finding is %q", plantedFile, m)
+		}
+	}
+	if m := messageFor(messages, importMissing); !strings.Contains(m, `entry "NoSuchEntry" in MappingLibrary "PlantedMappings"`) {
+		t.Fatalf("the scan does not report the import of an absent entry by the resolver's refusal; its finding is %q", m)
 	}
 	for _, cleanFile := range []string{exact, importExact, nilSafeLeaf} {
-		if strings.Contains(text, cleanFile) {
-			t.Fatalf("the scan names a mapping that reads one leaf by exact path, %s:\n%s", cleanFile, text)
-		}
-	}
-
-	// The earlier pattern saw `.features` only, so the spellings that name the key
-	// as a string are what the widened scan adds.
-	narrow := regexp.MustCompile(`\.features(?:[^.A-Za-z_]|$)`)
-	for _, spelling := range []string{optionalDot, indexed, aliased} {
-		raw, err := os.ReadFile(spelling)
-		if err != nil {
-			t.Fatalf("reading the planted Recipe: %v", err)
-		}
-		if narrow.Match(raw) {
-			t.Fatalf("%s is read by the narrower pattern, so it does not show the widened one: %s", spelling, raw)
+		if m := messageFor(messages, cleanFile); m != "" {
+			t.Fatalf("the scan reports a mapping that reads one leaf by exact path, %s: %s", cleanFile, m)
 		}
 	}
 
 	// An exemption covers its own entry's finding and nothing else; one that
 	// covers none is reported.
-	planted3 := []armSetReadExemption{
+	plantedExemptions := []armSetReadExemption{
 		{"PlantedMappings", "1.0.0", "RangesFeatures", "planted"},
 		{"PlantedMappings", "1.0.0", "NoLongerRanges", "planted stale"},
 	}
-	remaining := strings.Join(armUnexempted(findings, planted3), "\n")
-	if strings.Contains(remaining, importRanged) {
-		t.Fatalf("the exemption does not cover the finding of the entry it names:\n%s", remaining)
+	remaining := armUnexempted(findings, plantedExemptions)
+	if m := messageFor(remaining, importRanged); m != "" {
+		t.Fatalf("the exemption does not cover the finding of the entry it names: %s", m)
 	}
-	if !strings.Contains(remaining, importChained) || !strings.Contains(remaining, ranged) {
-		t.Fatalf("an exemption covers a finding of another entry or of a Recipe's own mapping:\n%s", remaining)
+	if m := messageFor(remaining, importChained); !strings.Contains(m, "which reads the attachment set") {
+		t.Fatalf("an exemption covers the finding of another entry; the finding is %q", m)
 	}
-	if !strings.Contains(remaining, "the exemption for PlantedMappings 1.0.0 entry NoLongerRanges matches no finding") {
-		t.Fatalf("a stale exemption is not reported:\n%s", remaining)
+	if m := messageFor(remaining, ranged); !strings.Contains(m, setRead) {
+		t.Fatalf("an exemption covers a Recipe's own mapping; its finding is %q", m)
+	}
+	if !slices.Contains(remaining, "the exemption for PlantedMappings 1.0.0 entry NoLongerRanges matches no finding: remove it") {
+		t.Fatalf("a stale exemption is not reported:\n%s", strings.Join(remaining, "\n"))
+	}
+	if len(remaining) != len(findings) {
+		t.Fatalf("exempting one entry left %d reports of %d findings plus one stale exemption", len(remaining), len(findings))
 	}
 
 	wasmtest.SkipWithoutSiblings(t, flowEscapeHub)
