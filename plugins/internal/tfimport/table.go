@@ -863,6 +863,34 @@ var notImported = []cloudimport.NotImported{
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the agent-invocation tool from the generic function; a function maps to " +
 		"function-lambda"},
+	{Recipe: "agenta-api-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names " +
+		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
+		"no image, so nothing a configuration writes tells the Agenta control-plane API from the generic server; a " +
+		"service maps to server-cloud-run"},
+	{Recipe: "agenta-migrations-cloud-run", Reason: "renders the Cloud Run job body task-cloud-run renders and names " +
+		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
+		"no image, so nothing a configuration writes tells the Agenta database migrations from the generic task; a " +
+		"job maps to task-cloud-run"},
+	{Recipe: "agenta-services-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
+		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
+		"reads as no image, so nothing a configuration writes tells the Agenta model-facing service from the " +
+		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "agenta-web-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names " +
+		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
+		"no image, so nothing a configuration writes tells the Agenta front end from the generic server; a service " +
+		"maps to server-cloud-run"},
+	{Recipe: "agenta-web-mobile-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
+		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
+		"reads as no image, so nothing a configuration writes tells the Agenta mobile front end from the generic " +
+		"server; a service maps to server-cloud-run"},
+	{Recipe: "agenta-worker-queues-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run " +
+		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
+		"image table reads as no image, so nothing a configuration writes tells the Agenta queue worker from the " +
+		"generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "agenta-worker-streams-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run " +
+		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
+		"image table reads as no image, so nothing a configuration writes tells the Agenta stream worker from the " +
+		"generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "ai21", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
