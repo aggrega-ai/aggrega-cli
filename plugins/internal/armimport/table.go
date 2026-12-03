@@ -548,6 +548,11 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "a2a-remote", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, with where the agent's card is read and where a caller " +
 		"obtains a token, so no resource of a template is an instance of it"},
+	{Recipe: "adminer-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the container's port " +
+		"included; its literal default image adminer:4 gives it an image row, so an app running an Adminer " +
+		"image maps to it through that row, and no row of its own reaches it; an app with ingress maps to " +
+		"server-container-apps"},
 	{Recipe: "agent-framework-container-apps", Reason: "binds the parameters of the container app module " +
 		"server-container-apps binds, through the same entry, internal ingress on the application's port " +
 		"included, and names no default image, the Release naming the application's, so nothing a template " +
@@ -631,6 +636,11 @@ var notImported = []cloudimport.NotImported{
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret on a Key Vault " +
 		"secret: the importer attaches a Feature for a secret a template reads, and maps no resource to it"},
+	{Recipe: "kong-ai-pii-service-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the service's port " +
+		"included, and names no default image, the Release naming the service's, since Kong's terms govern " +
+		"the image, so nothing a template writes tells the Kong AI PII service from the generic server; an " +
+		"app with ingress maps to server-container-apps"},
 	{Recipe: "langgraph-container-apps", Reason: "binds the parameters of the container app module " +
 		"server-container-apps binds, through the same entry, internal ingress on the application's port " +
 		"included, and names no default image, the Release naming the application's, so nothing a template " +

@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the arm Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "3fba3090233b09df5f891b429587e2e637ab5504"
+const TableRevision = "071e8fe5b93ed3046d3a9081d571a92a09239729"
 
 // generatedRows are the mapping table's rows read from the hub's arm Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -388,4 +388,6 @@ var generatedRows = []cloudimport.Row{
 
 // generatedImages are the mapping table's container product rows read from the hub's arm
 // Recipes, one per Recipe whose locals name a literal image default, ordered by repository.
-var generatedImages = []cloudimport.ImageRow{}
+var generatedImages = []cloudimport.ImageRow{
+	{Repository: "adminer", Component: "core/devtool/adminer", Recipe: "adminer-container-apps", ImageKey: "image"},
+}
