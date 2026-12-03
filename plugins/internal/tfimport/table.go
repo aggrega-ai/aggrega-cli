@@ -839,6 +839,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "adminer-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders; its " +
 		"literal default image adminer:4 gives it an image row, so a service running an Adminer image maps to it " +
 		"through that row, and no row of its own reaches it"},
+	{Recipe: "adminer-container-apps", Reason: "renders the Container Apps app body server-container-apps renders; its literal default image " +
+		"adminer:4 gives it an image row, so an app running an Adminer image maps to it through that row, " +
+		"and no row of its own reaches it"},
 	{Recipe: "adminer-ecs", Reason: "renders the Amazon ECS service body server-ecs renders; its literal default " +
 		"image adminer:4 gives it an image row, so a service running an Adminer image maps to it through that " +
 		"row, and no row of its own reaches it"},
@@ -1056,6 +1059,9 @@ var notImported = []cloudimport.NotImported{
 		"server-cloud-run renders and names no default image, the Release naming the orchestrator's, so nothing a " +
 		"configuration writes tells the FMS Guardrails Orchestrator from the generic server; a service maps to " +
 		"server-cloud-run"},
+	{Recipe: "fms-guardrails-orchestrator-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no default image, " +
+		"the Release naming the image, so nothing a configuration writes tells the FMS Guardrails " +
+		"Orchestrator from the generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "foundry-agent-service", Reason: referenceRealization},
 	{Recipe: "function-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders, and " +
 		"nothing a configuration writes tells a function from a server, so a service maps to server-cloud-run; " +
@@ -1126,6 +1132,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "kong-ai-pii-service-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run " +
 		"renders and names no default image, the Release naming the service's, so nothing a configuration writes " +
 		"tells the Kong AI PII service from the generic server; a service maps to server-cloud-run"},
+	{Recipe: "kong-ai-pii-service-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no default image, " +
+		"the Release naming the image, so nothing a configuration writes tells the Kong AI PII service " +
+		"from the generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "kong-ai-pii-service-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names " +
 		"no default image, the Release naming the service's, so nothing a configuration writes tells the Kong AI " +
 		"PII service from the generic server; a service registered with a load balancer maps to server-ecs"},
@@ -1223,6 +1232,9 @@ var notImported = []cloudimport.NotImported{
 		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, " +
 		"so nothing a configuration writes tells the NATS server from the generic server; a service registered " +
 		"with a load balancer maps to server-ecs"},
+	{Recipe: "nemo-guardrails-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no default image, " +
+		"the Release naming the image, so nothing a configuration writes tells NeMo Guardrails from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
@@ -1293,6 +1305,10 @@ var notImported = []cloudimport.NotImported{
 		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells the Presidio analyzer from the generic " +
 		"server; a service maps to server-cloud-run"},
+	{Recipe: "presidio-analyzer-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names its default image by " +
+		"a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
+		"nothing a configuration writes tells the Presidio analyzer from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
 	{Recipe: "presidio-analyzer-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names " +
 		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
 		"no image, so nothing a configuration writes tells the Presidio analyzer from the generic server; a " +
@@ -1301,6 +1317,10 @@ var notImported = []cloudimport.NotImported{
 		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
 		"image table reads as no image, so nothing a configuration writes tells the Presidio anonymizer from the " +
 		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "presidio-anonymizer-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names its default image by " +
+		"a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
+		"nothing a configuration writes tells the Presidio anonymizer from the generic server; an app " +
+		"with ingress maps to server-container-apps"},
 	{Recipe: "presidio-anonymizer-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names " +
 		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
 		"no image, so nothing a configuration writes tells the Presidio anonymizer from the generic server; a " +
@@ -1422,6 +1442,10 @@ var notImported = []cloudimport.NotImported{
 		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells the SuperTokens core from the generic " +
 		"server; a service maps to server-cloud-run"},
+	{Recipe: "supertokens-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names its default image by " +
+		"a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
+		"nothing a configuration writes tells SuperTokens from the generic server; an app with ingress " +
+		"maps to server-container-apps"},
 	{Recipe: "supertokens-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its " +
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the SuperTokens core from the generic server; a service " +
@@ -1453,6 +1477,9 @@ var notImported = []cloudimport.NotImported{
 		"server-cloud-run renders and names no default image, the Release naming the gateway's, so nothing a " +
 		"configuration writes tells TrustyAI's guardrails gateway from the generic server; a service maps to " +
 		"server-cloud-run"},
+	{Recipe: "trustyai-guardrails-gateway-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no default image, " +
+		"the Release naming the image, so nothing a configuration writes tells TrustyAI's guardrails " +
+		"gateway from the generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "twilio", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
