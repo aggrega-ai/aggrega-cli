@@ -859,6 +859,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "agent-invocation-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the agent-invocation tool " +
 		"from the generic server; a service maps to server-cloud-run"},
+	{Recipe: "agent-invocation-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the agent-invocation tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "agent-invocation-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the agent-invocation tool from the generic function; a function maps to " +
@@ -940,6 +943,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "browser-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the browser tool from the " +
 		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "browser-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the browser tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "browser-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the browser-driving " +
 		"tool from the generic server; a service registered with a load balancer maps to server-ecs"},
@@ -960,6 +966,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "code-interpreter-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the code-interpreter tool " +
 		"from the generic server; a service maps to server-cloud-run"},
+	{Recipe: "code-interpreter-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the code-interpreter tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "code-interpreter-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the code-interpreter tool from the generic function; a function maps to " +
@@ -969,6 +978,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "computer-use-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the computer-use tool from " +
 		"the generic server; a service maps to server-cloud-run"},
+	{Recipe: "computer-use-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the computer-use tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "computer-use-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the virtual-desktop " +
 		"tool from the generic server; a service registered with a load balancer maps to server-ecs"},
@@ -988,6 +1000,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "datastore-query-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the datastore-query tool from " +
 		"the generic server; a service maps to server-cloud-run"},
+	{Recipe: "datastore-query-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the datastore-query tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "datastore-query-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the datastore-query tool from the generic function; a function maps to " +
@@ -1069,12 +1084,18 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "email-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the email tool from the " +
 		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "email-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the email tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "email-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the email tool from the generic function; a function maps to function-lambda"},
 	{Recipe: "event-publisher-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the event-publisher tool from " +
 		"the generic server; a service maps to server-cloud-run"},
+	{Recipe: "event-publisher-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the event-publisher tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "event-publisher-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the event-publisher tool from the generic function; a function maps to " +
@@ -1083,6 +1104,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "file-parser-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the file-parser tool from the " +
 		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "file-parser-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the file-parser tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "file-parser-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the file-parser tool from the generic function; a function maps to " +
@@ -1141,6 +1165,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "grpc-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the grpc tool from the " +
 		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "grpc-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the grpc tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "grpc-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the gRPC tool from the generic function; a function maps to function-lambda"},
@@ -1160,6 +1187,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "http-request-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the http-request tool from " +
 		"the generic server; a service maps to server-cloud-run"},
+	{Recipe: "http-request-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the http-request tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "http-request-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the HTTP-request tool from the generic function; a function maps to " +
@@ -1252,6 +1282,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "mcp-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the MCP server tool from the " +
 		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "mcp-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the MCP server tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "mcp-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no " +
 		"default image, the Release naming the server's, so nothing a configuration writes tells the Model Context " +
 		"Protocol server tool from the generic server; a service registered with a load balancer maps to " +
@@ -1272,6 +1305,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "model-invocation-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the model-invocation tool " +
 		"from the generic server; a service maps to server-cloud-run"},
+	{Recipe: "model-invocation-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the model-invocation tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "model-invocation-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the model-invocation tool from the generic function; a function maps to " +
@@ -1331,6 +1367,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "openapi-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the openapi tool from the " +
 		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "openapi-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the openapi tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "openapi-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the OpenAPI tool from the generic function; a function maps to " +
@@ -1455,6 +1494,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "retrieval-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
 		"Release naming the tool's, so nothing a configuration writes tells the retrieval tool from the " +
 		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "retrieval-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the retrieval tool from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "retrieval-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
 		"and names no default image, the Release naming the tool's, so nothing a configuration " +
 		"writes tells the retrieval tool from the generic function; a function maps to " +

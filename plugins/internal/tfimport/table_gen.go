@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the terraform Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "75138d1f039c26c4483deac1b809665c69565742"
+const TableRevision = "eb99db8ac33ff48af185ff2fa1faa6a725576dd3"
 
 // generatedRows are the mapping table's rows read from the hub's terraform Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -2261,6 +2261,7 @@ var generatedSlotFeatures = []SlotFeature{
 	{Recipe: "mariadb-rds-module", Slot: "root_password", Feature: "core/generated-secret"},
 	{Recipe: "mariadb-rds-terraform-aws-modules", Slot: "root_password", Feature: "core/generated-secret"},
 	{Recipe: "mcp-cloud-run", Slot: "server_env", Feature: "core/referenced-secret"},
+	{Recipe: "mcp-container-apps", Slot: "server_env", Feature: "core/referenced-secret"},
 	{Recipe: "mysql-aurora", Slot: "root_password", Feature: "core/generated-secret"},
 	{Recipe: "mysql-cloud-sql", Slot: "root_password", Feature: "core/random-password"},
 	{Recipe: "mysql-flexible-server", Slot: "root_password", Feature: "core/random-password"},
