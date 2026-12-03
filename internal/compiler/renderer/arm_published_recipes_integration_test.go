@@ -267,6 +267,22 @@ func armPublishedCases() []armPublishedCase {
 			values: `{"agent_type":"ToolCallingAgent","max_steps":10}`,
 		},
 		{
+			recipe:         "adminer-container-apps",
+			fixture:        "container-app",
+			mappingLibrary: "container-app-parameters",
+			infra: `{"compute":{"cpu":"500m","memory":"1Gi"},
+				"overrides":{"container_app_environment_id":"` + environment + `"}}`,
+			values: `{"design":"nette"}`,
+		},
+		{
+			recipe:         "kong-ai-pii-service-container-apps",
+			fixture:        "container-app",
+			mappingLibrary: "container-app-parameters",
+			infra: `{"image":"registry.example.com/pii:1.0.0","compute":{"cpu":"500m","memory":"1Gi"},
+				"overrides":{"container_app_environment_id":"` + environment + `"}}`,
+			values: `{}`,
+		},
+		{
 			recipe:  "redis-azure-managed",
 			fixture: "redis-enterprise",
 			infra:   `{"port":6379,"client_tls":true,"overrides":{"sku_name":"Balanced_B5","high_availability_enabled":true}}`,
