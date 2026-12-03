@@ -558,6 +558,12 @@ var notImported = []cloudimport.NotImported{
 		"included, and names no default image, the Release naming the application's, so nothing a template " +
 		"writes tells an application built on Microsoft Agent Framework from the generic server; an app with ingress maps to " +
 		"server-container-apps"},
+	{Recipe: "agent-invocation-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the container's port " +
+		"included, and an app scaled between infra.min_replicas and infra.max_replicas where the " +
+		"template's minimum is not its maximum, and names no default image, the Release naming the " +
+		"tool's, so nothing a template writes tells the agent-invocation tool from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
 	{Recipe: "ai21", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "anthropic", Reason: "a reference realization: it writes no resource and publishes the address " +
@@ -601,6 +607,12 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "cloudflare-ai-gateway", Reason: "a reference realization: it writes no resource and publishes the address of a " +
 		"gateway that already exists, composed from infra.account_id, infra.gateway_id " +
 		"and infra.provider_endpoint, so no resource of a template is an instance of it"},
+	{Recipe: "code-interpreter-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the container's port " +
+		"included, and an app scaled between infra.min_replicas and infra.max_replicas where the " +
+		"template's minimum is not its maximum, and names no default image, the Release naming the " +
+		"tool's, so nothing a template writes tells the code-interpreter tool from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
 	{Recipe: "cohere", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "crewai-container-apps", Reason: "binds the parameters of the container app module " +
@@ -610,10 +622,34 @@ var notImported = []cloudimport.NotImported{
 		"server-container-apps"},
 	{Recipe: "databricks", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, so no resource of a template is an instance of it"},
+	{Recipe: "datastore-query-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the container's port " +
+		"included, and an app scaled between infra.min_replicas and infra.max_replicas where the " +
+		"template's minimum is not its maximum, and names no default image, the Release naming the " +
+		"tool's, so nothing a template writes tells the datastore-query tool from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
 	{Recipe: "dynamiq-container-apps", Reason: "binds the parameters of the container app module " +
 		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
 		"the application's, so nothing a template writes tells an application built on Dynamiq from the " +
 		"generic worker; an app with no ingress maps to worker-container-apps"},
+	{Recipe: "email-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the container's port " +
+		"included, and an app scaled between infra.min_replicas and infra.max_replicas where the " +
+		"template's minimum is not its maximum, and names no default image, the Release naming the " +
+		"tool's, so nothing a template writes tells the email tool from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
+	{Recipe: "event-publisher-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the container's port " +
+		"included, and an app scaled between infra.min_replicas and infra.max_replicas where the " +
+		"template's minimum is not its maximum, and names no default image, the Release naming the " +
+		"tool's, so nothing a template writes tells the event-publisher tool from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
+	{Recipe: "file-parser-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the container's port " +
+		"included, and an app scaled between infra.min_replicas and infra.max_replicas where the " +
+		"template's minimum is not its maximum, and names no default image, the Release naming the " +
+		"tool's, so nothing a template writes tells the file-parser tool from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
 	{Recipe: "foundry-agent-service", Reason: "a reference realization: it writes no resource and publishes the " +
 		"agent the endpoint infra.endpoint names serves, so no resource of a template is an instance of it"},
 	{Recipe: "gemini", Reason: "a reference realization: it writes no resource and publishes the service's " +
@@ -625,6 +661,12 @@ var notImported = []cloudimport.NotImported{
 		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
 		"the application's, so nothing a template writes tells an application built on Griptape from the " +
 		"generic worker; an app with no ingress maps to worker-container-apps"},
+	{Recipe: "grpc-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the container's port " +
+		"included, and an app scaled between infra.min_replicas and infra.max_replicas where the " +
+		"template's minimum is not its maximum, and names no default image, the Release naming the " +
+		"tool's, so nothing a template writes tells the grpc tool from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
 	{Recipe: "gumloop", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
@@ -632,6 +674,12 @@ var notImported = []cloudimport.NotImported{
 		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
 		"the application's, so nothing a template writes tells an application built on Haystack from the " +
 		"generic worker; an app with no ingress maps to worker-container-apps"},
+	{Recipe: "http-request-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the container's port " +
+		"included, and an app scaled between infra.min_replicas and infra.max_replicas where the " +
+		"template's minimum is not its maximum, and names no default image, the Release naming the " +
+		"tool's, so nothing a template writes tells the http-request tool from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
 	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret on a Key Vault " +
@@ -664,6 +712,12 @@ var notImported = []cloudimport.NotImported{
 		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "mistral", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a template is an instance of it"},
+	{Recipe: "model-invocation-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the container's port " +
+		"included, and an app scaled between infra.min_replicas and infra.max_replicas where the " +
+		"template's minimum is not its maximum, and names no default image, the Release naming the " +
+		"tool's, so nothing a template writes tells the model-invocation tool from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
 	{Recipe: "nats-container-apps", Reason: "binds the parameters of the container app module " +
 		"server-container-apps binds, through the same entry, internal ingress on the client port included, " +
 		"and names its default image by a template, its tag read from infra.engine_version, which the image " +
@@ -680,6 +734,12 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "openai-embedding", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
+	{Recipe: "openapi-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the container's port " +
+		"included, and an app scaled between infra.min_replicas and infra.max_replicas where the " +
+		"template's minimum is not its maximum, and names no default image, the Release naming the " +
+		"tool's, so nothing a template writes tells the openapi tool from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
 	{Recipe: "openclaw-container-apps", Reason: "binds the parameters of the container app module " +
 		"worker-container-apps binds, through the same entry, and names no default image, the Release naming " +
 		"the application's, so nothing a template writes tells an application built on OpenClaw from the " +
@@ -716,6 +776,12 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "retell", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"template is an instance of it"},
+	{Recipe: "retrieval-container-apps", Reason: "binds the parameters of the container app module " +
+		"server-container-apps binds, through the same entry, internal ingress on the container's port " +
+		"included, and an app scaled between infra.min_replicas and infra.max_replicas where the " +
+		"template's minimum is not its maximum, and names no default image, the Release naming the " +
+		"tool's, so nothing a template writes tells the retrieval tool from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
 	{Recipe: "retry-policy-azure-api-management", Reason: "a FeatureRecipe, realizing core/retry-policy as an " +
 		"element of the API Management API policy the azure-api-management Recipe writes: no deployed " +
 		"resource is its own, so no resource of a template is an instance of it"},
