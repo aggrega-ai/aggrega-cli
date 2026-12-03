@@ -1059,6 +1059,10 @@ var notImported = []cloudimport.NotImported{
 		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells the Fluent Bit forwarder from the generic " +
 		"server; a service maps to server-cloud-run"},
+	{Recipe: "fluent-bit-container-apps", Reason: "renders the Container Apps app body server-container-apps " +
+		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
+		"image table reads as no image, so nothing a configuration writes tells the Fluent Bit forwarder from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "fms-guardrails-orchestrator-cloud-run", Reason: "renders the Cloud Run service body " +
 		"server-cloud-run renders and names no default image, the Release naming the orchestrator's, so nothing a " +
 		"configuration writes tells the FMS Guardrails Orchestrator from the generic server; a service maps to " +
@@ -1302,6 +1306,10 @@ var notImported = []cloudimport.NotImported{
 		"and names its default image by a template, its tag read from infra.engine_version, which the image " +
 		"table reads as no image, so nothing a configuration writes tells the OpenTelemetry Collector from the " +
 		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "otel-collector-container-apps", Reason: "renders the Container Apps app body server-container-apps " +
+		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
+		"image table reads as no image, so nothing a configuration writes tells the OpenTelemetry Collector from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "otel-collector-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its " +
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the OpenTelemetry Collector from the generic server; a service " +
@@ -1493,6 +1501,10 @@ var notImported = []cloudimport.NotImported{
 		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells Text Generation Inference from the generic " +
 		"server; an app with ingress maps to server-container-apps"},
+	{Recipe: "thanos-store-container-apps", Reason: "renders the Container Apps app body server-container-apps " +
+		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
+		"image table reads as no image, so nothing a configuration writes tells the Thanos Store Gateway from the " +
+		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "thanos-store-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its " +
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the Thanos Store Gateway from the generic server; a service " +
