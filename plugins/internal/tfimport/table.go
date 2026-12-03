@@ -1137,6 +1137,17 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a reference to an " +
 		"Azure Key Vault secret that exists, by its resource ID: it emits nothing, so no resource of a " +
 		"configuration is an instance of it"},
+	{Recipe: "keycloak-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names its default " +
+		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
+		"nothing a configuration writes tells Keycloak from the generic server; a service maps to server-cloud-run"},
+	{Recipe: "keycloak-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and " +
+		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
+		"reads as no image, so nothing a configuration writes tells Keycloak from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
+	{Recipe: "keycloak-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default " +
+		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
+		"nothing a configuration writes tells Keycloak from the generic server; a service registered with a load " +
+		"balancer maps to server-ecs"},
 	{Recipe: "kong-ai-pii-service-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run " +
 		"renders and names no default image, the Release naming the service's, so nothing a configuration writes " +
 		"tells the Kong AI PII service from the generic server; a service maps to server-cloud-run"},
