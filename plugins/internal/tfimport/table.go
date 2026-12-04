@@ -1523,6 +1523,8 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "prompt-injection-shield-azure-api-management", Reason: "a FeatureRecipe, realizing " +
 		"core/prompt-injection-shield as a content safety check in the API Management API's policy" +
 		attachedFeature},
+	{Recipe: "prompt-injection-shield-nginx", Reason: "a FeatureRecipe, realizing core/prompt-injection-shield as " +
+		"the guard's address the NGINX server configuration forwards to" + attachedFeature},
 	{Recipe: "promptflow-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Prompt flow from the generic worker; a worker pool maps to worker-cloud-run"},
