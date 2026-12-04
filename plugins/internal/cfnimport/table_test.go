@@ -622,7 +622,7 @@ func TestNotImportedNamesEveryEntityNoRowReaches(t *testing.T) {
 		"autogen-ecs", "autogpt-ecs", "backup-aws-backup", "backup-native", "bedrock", "bedrock-agent",
 		"bedrock-embedding", "bedrock-guardrails", "bland", "claude-agent-sdk-ecs", "cloudflare-ai-gateway",
 		"cloudwatch", "code-interpreter-lambda", "cognito", "cohere", "crewai-ecs", "databricks",
-		"datastore-query-lambda", "db-reader", "dynamiq-ecs", "email-lambda", "event-publisher-lambda",
+		"datastore-query-lambda", "db-reader", "documentdb-ecs", "dynamiq-ecs", "email-lambda", "event-publisher-lambda",
 		"file-parser-lambda", "gemini", "gemini-agent", "generated-secret", "griptape-ecs", "grpc-lambda", "gumloop",
 		"haystack-ecs", "http-request-lambda", "huggingface", "kong-ai-pii-service-ecs", "langgraph-ecs", "letta", "lex", "lindy",
 		"llamaindex-ecs", "manual-trigger", "metagpt-ecs", "mistral", "model-invocation-lambda", "nats-ecs", "nvidia-api",

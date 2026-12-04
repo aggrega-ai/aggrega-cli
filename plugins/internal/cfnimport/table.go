@@ -288,6 +288,10 @@ var notImported = []cloudimport.NotImported{
 		"the Release naming the tool's, so nothing a template writes tells the datastore-query tool " +
 		"from the generic function; a function maps to function-lambda"},
 	{Recipe: "db-reader", Reason: "realizes an example Component"},
+	{Recipe: "documentdb-ecs", Reason: "renders the Amazon ECS service fragment server-ecs renders and names its default image by a " +
+		"template, its tag read from infra.engine_version, which the image table reads as no image, " +
+		"so nothing a template writes tells the DocumentDB server from the generic server; a service " +
+		"registered with a load balancer maps to server-ecs"},
 	{Recipe: "dynamiq-ecs", Reason: "renders the Amazon ECS service fragment worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a template writes tells an application " +
 		"built on Dynamiq from the generic worker; a service registered with no load balancer and mapping no port " +

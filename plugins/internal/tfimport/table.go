@@ -1137,6 +1137,10 @@ var notImported = []cloudimport.NotImported{
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the Dify task worker from the generic worker; a service " +
 		"registered with no load balancer maps to worker-ecs"},
+	{Recipe: "documentdb-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default image by a " +
+		"template, its tag read from infra.engine_version, which the image table reads as no image, " +
+		"so nothing a configuration writes tells the DocumentDB server from the generic server; a " +
+		"service registered with a load balancer maps to server-ecs"},
 	{Recipe: "dynamiq-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Dynamiq from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -1147,6 +1151,10 @@ var notImported = []cloudimport.NotImported{
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Dynamiq from the generic worker; a service registered with no load balancer maps to " +
 		"worker-ecs"},
+	{Recipe: "elasticsearch-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default image by a " +
+		"template, its tag read from infra.engine_version, which the image table reads as no image, " +
+		"so nothing a configuration writes tells the Elasticsearch server from the generic server; a " +
+		"service registered with a load balancer maps to server-ecs"},
 	{Recipe: "email-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the email tool from " +
 		"the generic server; a service maps to server-cloud-run"},
@@ -1167,6 +1175,10 @@ var notImported = []cloudimport.NotImported{
 		"configuration writes tells the event-publisher tool from the generic function; a function maps to " +
 		"function-lambda"},
 	{Recipe: "external-object-store", Reason: "realizes an example Component, and an import maps to no example"},
+	{Recipe: "ferretdb-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default image by a " +
+		"template, its tag read from infra.engine_version, which the image table reads as no image, " +
+		"so nothing a configuration writes tells the FerretDB proxy from the generic server; a " +
+		"service registered with a load balancer maps to server-ecs"},
 	{Recipe: "file-parser-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names " +
 		"no default image, the Release naming the tool's, so nothing a configuration writes tells the file-parser " +
 		"tool from the generic server; a service maps to server-cloud-run"},
@@ -1177,6 +1189,18 @@ var notImported = []cloudimport.NotImported{
 		"function-lambda renders and names no default image, the Release naming the tool's, so nothing a " +
 		"configuration writes tells the file-parser tool from the generic function; a function maps to " +
 		"function-lambda"},
+	{Recipe: "filesystem-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
+		"Release naming the tool's, so nothing a configuration writes tells the file-tree tool from " +
+		"the generic server; a service maps to server-cloud-run"},
+	{Recipe: "filesystem-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no default " +
+		"image, the Release naming the tool's, so nothing a configuration writes tells the file-tree " +
+		"tool from the generic server; an app with ingress maps to server-container-apps"},
+	{Recipe: "filesystem-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no default image, the " +
+		"Release naming the tool's, so nothing a configuration writes tells the file-tree tool from " +
+		"the generic server; a service registered with a load balancer maps to server-ecs"},
+	{Recipe: "flowise-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no default image, the " +
+		"Release naming Flowise's, so nothing a configuration writes tells the Flowise platform from " +
+		"the generic server; a service registered with a load balancer maps to server-ecs"},
 	{Recipe: "fluent-bit-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
 		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells the Fluent Bit forwarder from the generic " +
@@ -1524,7 +1548,7 @@ var notImported = []cloudimport.NotImported{
 		"core/prompt-injection-shield as a content safety check in the API Management API's policy" +
 		attachedFeature},
 	{Recipe: "prompt-injection-shield-nginx", Reason: "a FeatureRecipe, realizing core/prompt-injection-shield as " +
-		"the guard's address the NGINX server configuration forwards to" + attachedFeature},
+		"the NGINX server configuration forwarding every request to the guard" + attachedFeature},
 	{Recipe: "promptflow-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Prompt flow from the generic worker; a worker pool maps to worker-cloud-run"},
