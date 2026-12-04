@@ -1717,6 +1717,18 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "vertex-ai", Reason: referenceRealization},
 	{Recipe: "vertex-ai-agent", Reason: referenceRealization},
 	{Recipe: "vertex-ai-embedding", Reason: referenceRealization},
+	{Recipe: "vllm-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells vLLM from the generic server; a service maps to " +
+		"server-cloud-run"},
+	{Recipe: "vllm-container-apps", Reason: "renders the Container Apps app body server-container-apps renders " +
+		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
+		"reads as no image, so nothing a configuration writes tells vLLM from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
+	{Recipe: "vllm-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells vLLM from the generic server; a service registered with a " +
+		"load balancer maps to server-ecs"},
 	{Recipe: "vonage", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
