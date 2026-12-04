@@ -1667,6 +1667,10 @@ var notImported = []cloudimport.NotImported{
 		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells Text Generation Inference from the generic " +
 		"server; an app with ingress maps to server-container-apps"},
+	{Recipe: "thanos-store-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells the Thanos Store Gateway from the generic server; a " +
+		"service maps to server-cloud-run"},
 	{Recipe: "thanos-store-container-apps", Reason: "renders the Container Apps app body server-container-apps " +
 		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
 		"image table reads as no image, so nothing a configuration writes tells the Thanos Store Gateway from the " +
