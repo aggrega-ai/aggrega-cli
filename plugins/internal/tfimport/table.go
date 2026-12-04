@@ -839,32 +839,32 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "adminer-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders; its " +
 		"literal default image adminer:4 gives it an image row, so a service running an Adminer image maps to it " +
 		"through that row, and no row of its own reaches it"},
-	{Recipe: "adminer-container-apps", Reason: "renders the Container Apps app body server-container-apps renders; its literal default image " +
-		"adminer:4 gives it an image row, so an app running an Adminer image maps to it through that row, " +
-		"and no row of its own reaches it"},
+	{Recipe: "adminer-container-apps", Reason: "renders the Container Apps app body server-container-apps renders; " +
+		"its literal default image adminer:4 gives it an image row, so an app running an Adminer image maps to it " +
+		"through that row, and no row of its own reaches it"},
 	{Recipe: "adminer-ecs", Reason: "renders the Amazon ECS service body server-ecs renders; its literal default " +
 		"image adminer:4 gives it an image row, so a service running an Adminer image maps to it through that " +
 		"row, and no row of its own reaches it"},
-	{Recipe: "agent-framework-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
-		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
-		"application built on Agent Framework from the generic worker; a worker pool maps to worker-cloud-run"},
-	{Recipe: "agent-framework-container-apps", Reason: "renders the Container Apps app body server-container-apps renders, internal ingress on the " +
-		"application's port included, and names no default image, the Release naming the application's, " +
-		"so nothing a configuration writes tells an application built on Agent Framework from the generic " +
-		"server; an app with ingress maps to server-container-apps"},
+	{Recipe: "agent-framework-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders " +
+		"and names no default image, the Release naming the application's, so nothing a configuration writes tells " +
+		"an application built on Agent Framework from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "agent-framework-container-apps", Reason: "renders the Container Apps app body server-container-apps " +
+		"renders, internal ingress on the application's port included, and names no default image, the Release " +
+		"naming the application's, so nothing a configuration writes tells an application built on Agent Framework " +
+		"from the generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "agent-framework-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Agent Framework from the generic worker; a service registered with no load balancer " +
 		"maps to worker-ecs"},
-	{Recipe: "agent-invocation-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the agent-invocation tool " +
-		"from the generic server; a service maps to server-cloud-run"},
+	{Recipe: "agent-invocation-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
+		"names no default image, the Release naming the tool's, so nothing a configuration writes tells the " +
+		"agent-invocation tool from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "agent-invocation-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the agent-invocation tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
-	{Recipe: "agent-invocation-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
-		"and names no default image, the Release naming the tool's, so nothing a configuration " +
-		"writes tells the agent-invocation tool from the generic function; a function maps to " +
+	{Recipe: "agent-invocation-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module " +
+		"function-lambda renders and names no default image, the Release naming the tool's, so nothing a " +
+		"configuration writes tells the agent-invocation tool from the generic function; a function maps to " +
 		"function-lambda"},
 	{Recipe: "agenta-api-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names " +
 		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
@@ -923,9 +923,9 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "autogpt-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on AutoGPT from the generic worker; a worker pool maps to worker-cloud-run"},
-	{Recipe: "autogpt-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders and names no default image, " +
-		"the Release naming the application's, so nothing a configuration writes tells an AutoGPT " +
-		"application from the generic worker; an app with no ingress maps to worker-container-apps"},
+	{Recipe: "autogpt-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders " +
+		"and names no default image, the Release naming the application's, so nothing a configuration writes tells " +
+		"an AutoGPT application from the generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "autogpt-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on AutoGPT from the generic worker; a service registered with no load balancer maps to " +
@@ -944,21 +944,21 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "bland", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
-	{Recipe: "browser-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the browser tool from the " +
-		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "browser-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the browser tool from " +
+		"the generic server; a service maps to server-cloud-run"},
 	{Recipe: "browser-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the browser tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "browser-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the browser-driving " +
 		"tool from the generic server; a service registered with a load balancer maps to server-ecs"},
-	{Recipe: "claude-agent-sdk-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
-		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
-		"application built on the Claude Agent SDK from the generic worker; a worker pool maps to worker-cloud-run"},
-	{Recipe: "claude-agent-sdk-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders and names no default image, " +
-		"the Release naming the application's, so nothing a configuration writes tells an application " +
-		"built on the Claude Agent SDK from the generic worker; an app with no ingress maps to " +
+	{Recipe: "claude-agent-sdk-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders " +
+		"and names no default image, the Release naming the application's, so nothing a configuration writes tells " +
+		"an application built on the Claude Agent SDK from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "claude-agent-sdk-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names no default image, the Release naming the application's, so nothing a configuration writes " +
+		"tells an application built on the Claude Agent SDK from the generic worker; an app with no ingress maps to " +
 		"worker-container-apps"},
 	{Recipe: "claude-agent-sdk-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
@@ -967,21 +967,21 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "cloud-vision", Reason: referenceRealization},
 	{Recipe: "cloudwatch", Reason: "a log group is substrate in an import, since the compute Recipes read one by " +
 		"name as an override, awslogs_group, so an instance of it could not be wired to them"},
-	{Recipe: "code-interpreter-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the code-interpreter tool " +
-		"from the generic server; a service maps to server-cloud-run"},
+	{Recipe: "code-interpreter-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
+		"names no default image, the Release naming the tool's, so nothing a configuration writes tells the " +
+		"code-interpreter tool from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "code-interpreter-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the code-interpreter tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
-	{Recipe: "code-interpreter-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
-		"and names no default image, the Release naming the tool's, so nothing a configuration " +
-		"writes tells the code-interpreter tool from the generic function; a function maps to " +
+	{Recipe: "code-interpreter-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module " +
+		"function-lambda renders and names no default image, the Release naming the tool's, so nothing a " +
+		"configuration writes tells the code-interpreter tool from the generic function; a function maps to " +
 		"function-lambda"},
 	{Recipe: "cohere", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
-	{Recipe: "computer-use-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the computer-use tool from " +
-		"the generic server; a service maps to server-cloud-run"},
+	{Recipe: "computer-use-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
+		"names no default image, the Release naming the tool's, so nothing a configuration writes tells the " +
+		"computer-use tool from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "computer-use-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the computer-use tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
@@ -1003,27 +1003,27 @@ var notImported = []cloudimport.NotImported{
 		"worker-ecs"},
 	{Recipe: "databricks", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, so no resource of a configuration is an instance of it"},
-	{Recipe: "datastore-query-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the datastore-query tool from " +
-		"the generic server; a service maps to server-cloud-run"},
+	{Recipe: "datastore-query-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
+		"names no default image, the Release naming the tool's, so nothing a configuration writes tells the " +
+		"datastore-query tool from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "datastore-query-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the datastore-query tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
-	{Recipe: "datastore-query-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
-		"and names no default image, the Release naming the tool's, so nothing a configuration " +
-		"writes tells the datastore-query tool from the generic function; a function maps to " +
+	{Recipe: "datastore-query-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module " +
+		"function-lambda renders and names no default image, the Release naming the tool's, so nothing a " +
+		"configuration writes tells the datastore-query tool from the generic function; a function maps to " +
 		"function-lambda"},
 	{Recipe: "dify-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names its " +
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the Dify server from the generic server; a service maps to " +
 		"server-cloud-run"},
 	{Recipe: "dify-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and " +
-		"names its default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
-		"image, so nothing a configuration writes tells the Dify API server from the generic server; an app with ingress " +
-		"maps to server-container-apps"},
-	{Recipe: "dify-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default image by a " +
-		"template, its tag read from infra.engine_version, which the image table reads as no image, so nothing a " +
-		"configuration writes tells the Dify server from the generic server; a service registered with a load " +
+		"names its default image by a template, its tag read from infra.engine_version, which the image table reads " +
+		"as no image, so nothing a configuration writes tells the Dify API server from the generic server; an app " +
+		"with ingress maps to server-container-apps"},
+	{Recipe: "dify-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default image " +
+		"by a template, its tag read from infra.engine_version, which the image table reads as no image, so nothing " +
+		"a configuration writes tells the Dify server from the generic server; a service registered with a load " +
 		"balancer maps to server-ecs"},
 	{Recipe: "dify-sandbox-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
 		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
@@ -1045,10 +1045,10 @@ var notImported = []cloudimport.NotImported{
 		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
 		"no image, so nothing a configuration writes tells the Dify front end from the generic server; a service " +
 		"maps to server-cloud-run"},
-	{Recipe: "dify-web-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and " +
-		"names its default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
-		"image, so nothing a configuration writes tells the Dify front end from the generic server; an app with ingress " +
-		"maps to server-container-apps"},
+	{Recipe: "dify-web-container-apps", Reason: "renders the Container Apps app body server-container-apps renders " +
+		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
+		"reads as no image, so nothing a configuration writes tells the Dify front end from the generic server; an " +
+		"app with ingress maps to server-container-apps"},
 	{Recipe: "dify-web-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default " +
 		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
 		"nothing a configuration writes tells the Dify front end from the generic server; a service registered " +
@@ -1058,9 +1058,9 @@ var notImported = []cloudimport.NotImported{
 		"image table reads as no image, so nothing a configuration writes tells the Dify scheduler from the " +
 		"generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "dify-worker-beat-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
-		"renders and names its default image by a template, its tag read from infra.engine_version, which the image table " +
-		"reads as no image, so nothing a configuration writes tells the Dify scheduler from the generic worker; an app " +
-		"with no ingress maps to worker-container-apps"},
+		"renders and names its default image by a template, its tag read from infra.engine_version, which the image " +
+		"table reads as no image, so nothing a configuration writes tells the Dify scheduler from the generic " +
+		"worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "dify-worker-beat-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names its " +
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the Dify scheduler from the generic worker; a service " +
@@ -1069,10 +1069,10 @@ var notImported = []cloudimport.NotImported{
 		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells the Dify task worker from the generic worker; " +
 		"a worker pool maps to worker-cloud-run"},
-	{Recipe: "dify-worker-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders " +
-		"and names its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
-		"no image, so nothing a configuration writes tells the Dify task worker from the generic worker; an app with no " +
-		"ingress maps to worker-container-apps"},
+	{Recipe: "dify-worker-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names its default image by a template, its tag read from infra.engine_version, which the image " +
+		"table reads as no image, so nothing a configuration writes tells the Dify task worker from the generic " +
+		"worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "dify-worker-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names its " +
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the Dify task worker from the generic worker; a service " +
@@ -1080,42 +1080,42 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "dynamiq-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Dynamiq from the generic worker; a worker pool maps to worker-cloud-run"},
-	{Recipe: "dynamiq-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders and names no default image, " +
-		"the Release naming the application's, so nothing a configuration writes tells a Dynamiq " +
-		"application from the generic worker; an app with no ingress maps to worker-container-apps"},
+	{Recipe: "dynamiq-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders " +
+		"and names no default image, the Release naming the application's, so nothing a configuration writes tells a " +
+		"Dynamiq application from the generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "dynamiq-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Dynamiq from the generic worker; a service registered with no load balancer maps to " +
 		"worker-ecs"},
-	{Recipe: "email-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the email tool from the " +
-		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "email-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the email tool from " +
+		"the generic server; a service maps to server-cloud-run"},
 	{Recipe: "email-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the email tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
-	{Recipe: "email-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
-		"and names no default image, the Release naming the tool's, so nothing a configuration " +
-		"writes tells the email tool from the generic function; a function maps to function-lambda"},
-	{Recipe: "event-publisher-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the event-publisher tool from " +
-		"the generic server; a service maps to server-cloud-run"},
+	{Recipe: "email-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module " +
+		"function-lambda renders and names no default image, the Release naming the tool's, so nothing a " +
+		"configuration writes tells the email tool from the generic function; a function maps to function-lambda"},
+	{Recipe: "event-publisher-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
+		"names no default image, the Release naming the tool's, so nothing a configuration writes tells the " +
+		"event-publisher tool from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "event-publisher-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the event-publisher tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
-	{Recipe: "event-publisher-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
-		"and names no default image, the Release naming the tool's, so nothing a configuration " +
-		"writes tells the event-publisher tool from the generic function; a function maps to " +
+	{Recipe: "event-publisher-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module " +
+		"function-lambda renders and names no default image, the Release naming the tool's, so nothing a " +
+		"configuration writes tells the event-publisher tool from the generic function; a function maps to " +
 		"function-lambda"},
 	{Recipe: "external-object-store", Reason: "realizes an example Component, and an import maps to no example"},
-	{Recipe: "file-parser-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the file-parser tool from the " +
-		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "file-parser-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names " +
+		"no default image, the Release naming the tool's, so nothing a configuration writes tells the file-parser " +
+		"tool from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "file-parser-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the file-parser tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
-	{Recipe: "file-parser-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
-		"and names no default image, the Release naming the tool's, so nothing a configuration " +
-		"writes tells the file-parser tool from the generic function; a function maps to " +
+	{Recipe: "file-parser-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module " +
+		"function-lambda renders and names no default image, the Release naming the tool's, so nothing a " +
+		"configuration writes tells the file-parser tool from the generic function; a function maps to " +
 		"function-lambda"},
 	{Recipe: "fluent-bit-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
 		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
@@ -1133,9 +1133,10 @@ var notImported = []cloudimport.NotImported{
 		"server-cloud-run renders and names no default image, the Release naming the orchestrator's, so nothing a " +
 		"configuration writes tells the FMS Guardrails Orchestrator from the generic server; a service maps to " +
 		"server-cloud-run"},
-	{Recipe: "fms-guardrails-orchestrator-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no default image, " +
-		"the Release naming the image, so nothing a configuration writes tells the FMS Guardrails " +
-		"Orchestrator from the generic server; an app with ingress maps to server-container-apps"},
+	{Recipe: "fms-guardrails-orchestrator-container-apps", Reason: "renders the Container Apps app body " +
+		"server-container-apps renders and names no default image, the Release naming the image, so nothing a " +
+		"configuration writes tells the FMS Guardrails Orchestrator from the generic server; an app with ingress " +
+		"maps to server-container-apps"},
 	{Recipe: "foundry-agent-service", Reason: referenceRealization},
 	{Recipe: "function-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders, and " +
 		"nothing a configuration writes tells a function from a server, so a service maps to server-cloud-run; " +
@@ -1165,55 +1166,56 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "griptape-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Griptape from the generic worker; a worker pool maps to worker-cloud-run"},
-	{Recipe: "griptape-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders and names no default image, " +
-		"the Release naming the application's, so nothing a configuration writes tells a Griptape " +
-		"application from the generic worker; an app with no ingress maps to worker-container-apps"},
+	{Recipe: "griptape-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders " +
+		"and names no default image, the Release naming the application's, so nothing a configuration writes tells a " +
+		"Griptape application from the generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "griptape-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Griptape from the generic worker; a service registered with no load balancer maps to " +
 		"worker-ecs"},
-	{Recipe: "grpc-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the grpc tool from the " +
-		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "grpc-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the grpc tool from " +
+		"the generic server; a service maps to server-cloud-run"},
 	{Recipe: "grpc-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the grpc tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
-	{Recipe: "grpc-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
-		"and names no default image, the Release naming the tool's, so nothing a configuration " +
-		"writes tells the gRPC tool from the generic function; a function maps to function-lambda"},
+	{Recipe: "grpc-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module " +
+		"function-lambda renders and names no default image, the Release naming the tool's, so nothing a " +
+		"configuration writes tells the gRPC tool from the generic function; a function maps to function-lambda"},
 	{Recipe: "gumloop", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
 	{Recipe: "haystack-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Haystack from the generic worker; a worker pool maps to worker-cloud-run"},
-	{Recipe: "haystack-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders and names no default image, " +
-		"the Release naming the application's, so nothing a configuration writes tells a Haystack " +
-		"application from the generic worker; an app with no ingress maps to worker-container-apps"},
+	{Recipe: "haystack-container-apps", Reason: "renders the Container Apps app body worker-container-apps renders " +
+		"and names no default image, the Release naming the application's, so nothing a configuration writes tells a " +
+		"Haystack application from the generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "haystack-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Haystack from the generic worker; a service registered with no load balancer maps to " +
 		"worker-ecs"},
-	{Recipe: "http-request-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the http-request tool from " +
-		"the generic server; a service maps to server-cloud-run"},
+	{Recipe: "http-request-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
+		"names no default image, the Release naming the tool's, so nothing a configuration writes tells the " +
+		"http-request tool from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "http-request-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the http-request tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
-	{Recipe: "http-request-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
-		"and names no default image, the Release naming the tool's, so nothing a configuration " +
-		"writes tells the HTTP-request tool from the generic function; a function maps to " +
+	{Recipe: "http-request-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module " +
+		"function-lambda renders and names no default image, the Release naming the tool's, so nothing a " +
+		"configuration writes tells the HTTP-request tool from the generic function; a function maps to " +
 		"function-lambda"},
 	{Recipe: "huggingface", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
 	{Recipe: "key-vault-secret", Reason: "a FeatureRecipe, realizing core/referenced-secret as a reference to an " +
 		"Azure Key Vault secret that exists, by its resource ID: it emits nothing, so no resource of a " +
 		"configuration is an instance of it"},
-	{Recipe: "keycloak-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names its default " +
-		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
-		"nothing a configuration writes tells Keycloak from the generic server; a service maps to server-cloud-run"},
-	{Recipe: "keycloak-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and " +
-		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
+	{Recipe: "keycloak-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names " +
+		"its default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells Keycloak from the generic server; a service maps to " +
+		"server-cloud-run"},
+	{Recipe: "keycloak-container-apps", Reason: "renders the Container Apps app body server-container-apps renders " +
+		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells Keycloak from the generic server; an app with " +
 		"ingress maps to server-container-apps"},
 	{Recipe: "keycloak-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default " +
@@ -1223,9 +1225,10 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "kong-ai-pii-service-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run " +
 		"renders and names no default image, the Release naming the service's, so nothing a configuration writes " +
 		"tells the Kong AI PII service from the generic server; a service maps to server-cloud-run"},
-	{Recipe: "kong-ai-pii-service-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no default image, " +
-		"the Release naming the image, so nothing a configuration writes tells the Kong AI PII service " +
-		"from the generic server; an app with ingress maps to server-container-apps"},
+	{Recipe: "kong-ai-pii-service-container-apps", Reason: "renders the Container Apps app body " +
+		"server-container-apps renders and names no default image, the Release naming the image, so nothing a " +
+		"configuration writes tells the Kong AI PII service from the generic server; an app with ingress maps to " +
+		"server-container-apps"},
 	{Recipe: "kong-ai-pii-service-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names " +
 		"no default image, the Release naming the service's, so nothing a configuration writes tells the Kong AI " +
 		"PII service from the generic server; a service registered with a load balancer maps to server-ecs"},
@@ -1244,13 +1247,13 @@ var notImported = []cloudimport.NotImported{
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
 	{Recipe: "lindy", Reason: referenceRealization},
-	{Recipe: "livekit-agent-worker-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
-		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
-		"application built on LiveKit Agents from the generic worker; a worker pool maps to worker-cloud-run"},
-	{Recipe: "livekit-agent-worker-container-apps", Reason: "renders the Container Apps app body server-container-apps renders, internal ingress on the " +
-		"worker's health port included, and names no default image, the Release naming the application's, " +
-		"so nothing a configuration writes tells an application built on LiveKit Agents from the generic " +
-		"server; an app with ingress maps to server-container-apps"},
+	{Recipe: "livekit-agent-worker-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run " +
+		"renders and names no default image, the Release naming the application's, so nothing a configuration writes " +
+		"tells an application built on LiveKit Agents from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "livekit-agent-worker-container-apps", Reason: "renders the Container Apps app body " +
+		"server-container-apps renders, internal ingress on the worker's health port included, and names no default " +
+		"image, the Release naming the application's, so nothing a configuration writes tells an application built " +
+		"on LiveKit Agents from the generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "livekit-agent-worker-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names " +
 		"no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on LiveKit Agents from the generic worker; a service registered with no load balancer " +
@@ -1282,16 +1285,16 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "mastra-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Mastra from the generic server; a service maps to server-cloud-run"},
-	{Recipe: "mastra-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no default image, " +
-		"the Release naming the application's, so nothing a configuration writes tells an application " +
-		"built on Mastra from the generic server; an app with ingress maps to server-container-apps"},
+	{Recipe: "mastra-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and " +
+		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
+		"application built on Mastra from the generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "mastra-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no " +
 		"default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on Mastra from the generic server; a service registered with a load balancer maps to " +
 		"server-ecs"},
-	{Recipe: "mcp-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the MCP server tool from the " +
-		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "mcp-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the MCP server tool " +
+		"from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "mcp-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the MCP server tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
@@ -1306,30 +1309,29 @@ var notImported = []cloudimport.NotImported{
 		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
 		"writes tells an application built on MetaGPT from the generic worker; an app with no ingress maps to " +
 		"worker-container-apps"},
-	{Recipe: "metagpt-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
-		"Release naming the application's, so nothing a configuration writes tells an application " +
-		"built on MetaGPT from the generic worker; a service registered with no load balancer " +
-		"maps to worker-ecs"},
+	{Recipe: "metagpt-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default " +
+		"image, the Release naming the application's, so nothing a configuration writes tells an application built " +
+		"on MetaGPT from the generic worker; a service registered with no load balancer maps to worker-ecs"},
 	{Recipe: "mistral", Reason: "a reference realization: it writes no resource and publishes the service's " +
 		"fixed address, so no resource of a configuration is an instance of it"},
-	{Recipe: "model-invocation-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the model-invocation tool " +
-		"from the generic server; a service maps to server-cloud-run"},
+	{Recipe: "model-invocation-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
+		"names no default image, the Release naming the tool's, so nothing a configuration writes tells the " +
+		"model-invocation tool from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "model-invocation-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the model-invocation tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
-	{Recipe: "model-invocation-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
-		"and names no default image, the Release naming the tool's, so nothing a configuration " +
-		"writes tells the model-invocation tool from the generic function; a function maps to " +
+	{Recipe: "model-invocation-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module " +
+		"function-lambda renders and names no default image, the Release naming the tool's, so nothing a " +
+		"configuration writes tells the model-invocation tool from the generic function; a function maps to " +
 		"function-lambda"},
 	{Recipe: "mysql-rds-module", Reason: "renders the RDS instance of the literal engine mysql that mysql-rds " +
 		"renders for the same Component, so such an instance maps to mysql-rds"},
 	{Recipe: "n8n-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no " +
 		"default image, the Release naming n8n's, so nothing a configuration writes tells the n8n platform from " +
 		"the generic server; a service maps to server-cloud-run"},
-	{Recipe: "n8n-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names " +
-		"no default image, the Release naming n8n's, so nothing a configuration writes tells the n8n platform from the " +
-		"generic server; an app with ingress maps to server-container-apps"},
+	{Recipe: "n8n-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and " +
+		"names no default image, the Release naming n8n's, so nothing a configuration writes tells the n8n platform " +
+		"from the generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "n8n-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names no default image, " +
 		"the Release naming n8n's, so nothing a configuration writes tells the n8n platform from the generic " +
 		"server; a service registered with a load balancer maps to server-ecs"},
@@ -1341,9 +1343,9 @@ var notImported = []cloudimport.NotImported{
 		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, " +
 		"so nothing a configuration writes tells the NATS server from the generic server; a service registered " +
 		"with a load balancer maps to server-ecs"},
-	{Recipe: "nemo-guardrails-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no default image, " +
-		"the Release naming the image, so nothing a configuration writes tells NeMo Guardrails from the " +
-		"generic server; an app with ingress maps to server-container-apps"},
+	{Recipe: "nemo-guardrails-container-apps", Reason: "renders the Container Apps app body server-container-apps " +
+		"renders and names no default image, the Release naming the image, so nothing a configuration writes tells " +
+		"NeMo Guardrails from the generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "nemoguard-jailbreak-detect-container-apps", Reason: "renders the Container Apps app body " +
 		"server-container-apps renders and names its default image by a template, read from infra.image, which the " +
 		"image table reads as no image, so nothing a configuration writes tells the NemoGuard JailbreakDetect " +
@@ -1352,10 +1354,10 @@ var notImported = []cloudimport.NotImported{
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the NGINX gateway from the generic server; a service maps to " +
 		"server-cloud-run"},
-	{Recipe: "nginx-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names its " +
-		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
-		"image, so nothing a configuration writes tells NGINX from the generic server; an app with ingress maps " +
-		"to server-container-apps"},
+	{Recipe: "nginx-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and " +
+		"names its default image by a template, its tag read from infra.engine_version, which the image table reads " +
+		"as no image, so nothing a configuration writes tells NGINX from the generic server; an app with ingress " +
+		"maps to server-container-apps"},
 	{Recipe: "nvidia-api", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
@@ -1364,7 +1366,8 @@ var notImported = []cloudimport.NotImported{
 		"configuration is an instance of it"},
 	{Recipe: "openai-agents-sdk-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders " +
 		"and names no default image, the Release naming the application's, so nothing a configuration writes tells " +
-		"an application built on the OpenAI Agents SDK from the generic worker; a worker pool maps to worker-cloud-run"},
+		"an application built on the OpenAI Agents SDK from the generic worker; a worker pool maps to " +
+		"worker-cloud-run"},
 	{Recipe: "openai-agents-sdk-container-apps", Reason: "renders the Container Apps app body " +
 		"worker-container-apps renders and names no default image, the Release naming the application's, so " +
 		"nothing a configuration writes tells an application built on the OpenAI Agents SDK from the generic " +
@@ -1378,16 +1381,15 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "openai-embedding", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
-	{Recipe: "openapi-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the openapi tool from the " +
-		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "openapi-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no " +
+		"default image, the Release naming the tool's, so nothing a configuration writes tells the openapi tool from " +
+		"the generic server; a service maps to server-cloud-run"},
 	{Recipe: "openapi-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the openapi tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
-	{Recipe: "openapi-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
-		"and names no default image, the Release naming the tool's, so nothing a configuration " +
-		"writes tells the OpenAPI tool from the generic function; a function maps to " +
-		"function-lambda"},
+	{Recipe: "openapi-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module " +
+		"function-lambda renders and names no default image, the Release naming the tool's, so nothing a " +
+		"configuration writes tells the OpenAPI tool from the generic function; a function maps to function-lambda"},
 	{Recipe: "openclaw-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on OpenClaw from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -1395,10 +1397,9 @@ var notImported = []cloudimport.NotImported{
 		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
 		"writes tells an application built on OpenClaw from the generic worker; an app with no ingress maps to " +
 		"worker-container-apps"},
-	{Recipe: "openclaw-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
-		"Release naming the application's, so nothing a configuration writes tells an application " +
-		"built on OpenClaw from the generic worker; a service registered with no load balancer " +
-		"maps to worker-ecs"},
+	{Recipe: "openclaw-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default " +
+		"image, the Release naming the application's, so nothing a configuration writes tells an application built " +
+		"on OpenClaw from the generic worker; a service registered with no load balancer maps to worker-ecs"},
 	{Recipe: "openhands-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
 		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
 		"application built on OpenHands from the generic worker; a worker pool maps to worker-cloud-run"},
@@ -1406,10 +1407,9 @@ var notImported = []cloudimport.NotImported{
 		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
 		"writes tells an application built on OpenHands from the generic worker; an app with no ingress maps to " +
 		"worker-container-apps"},
-	{Recipe: "openhands-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
-		"Release naming the application's, so nothing a configuration writes tells an application " +
-		"built on OpenHands from the generic worker; a service registered with no load balancer " +
-		"maps to worker-ecs"},
+	{Recipe: "openhands-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default " +
+		"image, the Release naming the application's, so nothing a configuration writes tells an application built " +
+		"on OpenHands from the generic worker; a service registered with no load balancer maps to worker-ecs"},
 	{Recipe: "otel-collector-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders " +
 		"and names its default image by a template, its tag read from infra.engine_version, which the image " +
 		"table reads as no image, so nothing a configuration writes tells the OpenTelemetry Collector from the " +
@@ -1420,8 +1420,8 @@ var notImported = []cloudimport.NotImported{
 		"generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "otel-collector-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its " +
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
-		"image, so nothing a configuration writes tells the OpenTelemetry Collector from the generic server; a service " +
-		"registered with a load balancer maps to server-ecs"},
+		"image, so nothing a configuration writes tells the OpenTelemetry Collector from the generic server; a " +
+		"service registered with a load balancer maps to server-ecs"},
 	{Recipe: "period-budget-azure-api-management", Reason: "a FeatureRecipe, realizing core/period-budget as a " +
 		"token limit in the API Management API's policy" + attachedFeature},
 	{Recipe: "period-budget-cloudflare-ai-gateway", Reason: "a FeatureRecipe, realizing core/period-budget as a " +
@@ -1433,18 +1433,17 @@ var notImported = []cloudimport.NotImported{
 		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
 		"writes tells an application built on Phidata from the generic worker; an app with no ingress maps to " +
 		"worker-container-apps"},
-	{Recipe: "phidata-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
-		"Release naming the application's, so nothing a configuration writes tells an application " +
-		"built on Phidata from the generic worker; a service registered with no load balancer " +
-		"maps to worker-ecs"},
+	{Recipe: "phidata-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default " +
+		"image, the Release naming the application's, so nothing a configuration writes tells an application built " +
+		"on Phidata from the generic worker; a service registered with no load balancer maps to worker-ecs"},
 	{Recipe: "presidio-analyzer-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders " +
 		"and names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells the Presidio analyzer from the generic " +
 		"server; a service maps to server-cloud-run"},
-	{Recipe: "presidio-analyzer-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names its default image by " +
-		"a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
-		"nothing a configuration writes tells the Presidio analyzer from the generic server; an app with " +
-		"ingress maps to server-container-apps"},
+	{Recipe: "presidio-analyzer-container-apps", Reason: "renders the Container Apps app body server-container-apps " +
+		"renders and names its default image by a template, its tag read from infra.engine_version, which the image " +
+		"table reads as no image, so nothing a configuration writes tells the Presidio analyzer from the generic " +
+		"server; an app with ingress maps to server-container-apps"},
 	{Recipe: "presidio-analyzer-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names " +
 		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
 		"no image, so nothing a configuration writes tells the Presidio analyzer from the generic server; a " +
@@ -1453,10 +1452,10 @@ var notImported = []cloudimport.NotImported{
 		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
 		"image table reads as no image, so nothing a configuration writes tells the Presidio anonymizer from the " +
 		"generic server; a service maps to server-cloud-run"},
-	{Recipe: "presidio-anonymizer-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names its default image by " +
-		"a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
-		"nothing a configuration writes tells the Presidio anonymizer from the generic server; an app " +
-		"with ingress maps to server-container-apps"},
+	{Recipe: "presidio-anonymizer-container-apps", Reason: "renders the Container Apps app body " +
+		"server-container-apps renders and names its default image by a template, its tag read from " +
+		"infra.engine_version, which the image table reads as no image, so nothing a configuration writes tells the " +
+		"Presidio anonymizer from the generic server; an app with ingress maps to server-container-apps"},
 	{Recipe: "presidio-anonymizer-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names " +
 		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
 		"no image, so nothing a configuration writes tells the Presidio anonymizer from the generic server; a " +
@@ -1471,10 +1470,9 @@ var notImported = []cloudimport.NotImported{
 		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
 		"writes tells an application built on Prompt flow from the generic worker; an app with no ingress maps " +
 		"to worker-container-apps"},
-	{Recipe: "promptflow-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
-		"Release naming the application's, so nothing a configuration writes tells an application " +
-		"built on Prompt flow from the generic worker; a service registered with no load balancer " +
-		"maps to worker-ecs"},
+	{Recipe: "promptflow-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default " +
+		"image, the Release naming the application's, so nothing a configuration writes tells an application built " +
+		"on Prompt flow from the generic worker; a service registered with no load balancer maps to worker-ecs"},
 	{Recipe: "promptlayer", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
@@ -1505,16 +1503,15 @@ var notImported = []cloudimport.NotImported{
 	{Recipe: "retell", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
-	{Recipe: "retrieval-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names no default image, the " +
-		"Release naming the tool's, so nothing a configuration writes tells the retrieval tool from the " +
-		"generic server; a service maps to server-cloud-run"},
+	{Recipe: "retrieval-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and names " +
+		"no default image, the Release naming the tool's, so nothing a configuration writes tells the retrieval tool " +
+		"from the generic server; a service maps to server-cloud-run"},
 	{Recipe: "retrieval-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no " +
 		"default image, the Release naming the tool's, so nothing a configuration writes tells the retrieval tool from the " +
 		"generic server; an app with ingress maps to server-container-apps"},
-	{Recipe: "retrieval-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module function-lambda renders " +
-		"and names no default image, the Release naming the tool's, so nothing a configuration " +
-		"writes tells the retrieval tool from the generic function; a function maps to " +
-		"function-lambda"},
+	{Recipe: "retrieval-lambda", Reason: "renders the arguments of the terraform-aws-modules Lambda module " +
+		"function-lambda renders and names no default image, the Release naming the tool's, so nothing a " +
+		"configuration writes tells the retrieval tool from the generic function; a function maps to function-lambda"},
 	{Recipe: "retry-policy-azure-api-management", Reason: "a FeatureRecipe, realizing core/retry-policy as a " +
 		"retry in the API Management API's policy" + attachedFeature},
 	{Recipe: "retry-policy-cloudflare-ai-gateway", Reason: "a FeatureRecipe, realizing core/retry-policy as the " +
@@ -1526,10 +1523,9 @@ var notImported = []cloudimport.NotImported{
 		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
 		"writes tells an application built on Rivet from the generic worker; an app with no ingress maps to " +
 		"worker-container-apps"},
-	{Recipe: "rivet-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
-		"Release naming the application's, so nothing a configuration writes tells an application " +
-		"built on Rivet from the generic worker; a service registered with no load balancer maps " +
-		"to worker-ecs"},
+	{Recipe: "rivet-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default " +
+		"image, the Release naming the application's, so nothing a configuration writes tells an application built " +
+		"on Rivet from the generic worker; a service registered with no load balancer maps to worker-ecs"},
 	{Recipe: "s3-object-store-gcs", Reason: "sources the Cloud Storage module gcs sources, through the same " +
 		"mapping, and nothing a configuration writes tells a bucket serving an S3-compatible object store from " +
 		"one serving core/storage/gcs, so a call of the module maps to gcs; the importer's mapping_overrides " +
@@ -1546,17 +1542,17 @@ var notImported = []cloudimport.NotImported{
 		"resource of a configuration is an instance of it"},
 	{Recipe: "semantic-caching-azure-api-management", Reason: "a FeatureRecipe, realizing core/semantic-caching " +
 		"as a cache lookup and store in the API Management API's policy" + attachedFeature},
-	{Recipe: "semantic-kernel-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders and " +
-		"names no default image, the Release naming the application's, so nothing a configuration writes tells an " +
-		"application built on Semantic Kernel from the generic worker; a worker pool maps to worker-cloud-run"},
+	{Recipe: "semantic-kernel-cloud-run", Reason: "renders the Cloud Run worker pool body worker-cloud-run renders " +
+		"and names no default image, the Release naming the application's, so nothing a configuration writes tells " +
+		"an application built on Semantic Kernel from the generic worker; a worker pool maps to worker-cloud-run"},
 	{Recipe: "semantic-kernel-container-apps", Reason: "renders the Container Apps app body " +
 		"worker-container-apps renders and names no default image, the Release naming the application's, so " +
 		"nothing a configuration writes tells an application built on Semantic Kernel from the generic worker; an " +
 		"app with no ingress maps to worker-container-apps"},
-	{Recipe: "semantic-kernel-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
-		"Release naming the application's, so nothing a configuration writes tells an application " +
-		"built on Semantic Kernel from the generic worker; a service registered with no load " +
-		"balancer maps to worker-ecs"},
+	{Recipe: "semantic-kernel-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no " +
+		"default image, the Release naming the application's, so nothing a configuration writes tells an application " +
+		"built on Semantic Kernel from the generic worker; a service registered with no load balancer maps to " +
+		"worker-ecs"},
 	{Recipe: "shared-config-app-configuration", Reason: "a FeatureRecipe, realizing core/shared-config as one " +
 		"App Configuration key-value of the boundary holding the boundary's tier: the key-value it writes is " +
 		"none a configuration writes, so no resource of a configuration is an instance of it"},
@@ -1573,18 +1569,17 @@ var notImported = []cloudimport.NotImported{
 		"renders and names no default image, the Release naming the application's, so nothing a configuration " +
 		"writes tells an application built on smolagents from the generic worker; an app with no ingress maps to " +
 		"worker-container-apps"},
-	{Recipe: "smolagents-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default image, the " +
-		"Release naming the application's, so nothing a configuration writes tells an application " +
-		"built on smolagents from the generic worker; a service registered with no load balancer " +
-		"maps to worker-ecs"},
+	{Recipe: "smolagents-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names no default " +
+		"image, the Release naming the application's, so nothing a configuration writes tells an application built " +
+		"on smolagents from the generic worker; a service registered with no load balancer maps to worker-ecs"},
 	{Recipe: "supertokens-cloud-run", Reason: "renders the Cloud Run service body server-cloud-run renders and " +
 		"names its default image by a template, its tag read from infra.engine_version, which the image table " +
 		"reads as no image, so nothing a configuration writes tells the SuperTokens core from the generic " +
 		"server; a service maps to server-cloud-run"},
-	{Recipe: "supertokens-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names its default image by " +
-		"a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
-		"nothing a configuration writes tells SuperTokens from the generic server; an app with ingress " +
-		"maps to server-container-apps"},
+	{Recipe: "supertokens-container-apps", Reason: "renders the Container Apps app body server-container-apps " +
+		"renders and names its default image by a template, its tag read from infra.engine_version, which the image " +
+		"table reads as no image, so nothing a configuration writes tells SuperTokens from the generic server; an " +
+		"app with ingress maps to server-container-apps"},
 	{Recipe: "supertokens-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its " +
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells the SuperTokens core from the generic server; a service " +
@@ -1626,9 +1621,10 @@ var notImported = []cloudimport.NotImported{
 		"server-cloud-run renders and names no default image, the Release naming the gateway's, so nothing a " +
 		"configuration writes tells TrustyAI's guardrails gateway from the generic server; a service maps to " +
 		"server-cloud-run"},
-	{Recipe: "trustyai-guardrails-gateway-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names no default image, " +
-		"the Release naming the image, so nothing a configuration writes tells TrustyAI's guardrails " +
-		"gateway from the generic server; an app with ingress maps to server-container-apps"},
+	{Recipe: "trustyai-guardrails-gateway-container-apps", Reason: "renders the Container Apps app body " +
+		"server-container-apps renders and names no default image, the Release naming the image, so nothing a " +
+		"configuration writes tells TrustyAI's guardrails gateway from the generic server; an app with ingress maps " +
+		"to server-container-apps"},
 	{Recipe: "twilio", Reason: "a reference realization: it writes no resource and publishes the address " +
 		"infra.endpoint names, which defaults to the service's own, so no resource of a " +
 		"configuration is an instance of it"},
@@ -1636,10 +1632,10 @@ var notImported = []cloudimport.NotImported{
 		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
 		"image, so nothing a configuration writes tells Tyk Gateway from the generic server; a service maps to " +
 		"server-cloud-run"},
-	{Recipe: "tyk-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and names its " +
-		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
-		"image, so nothing a configuration writes tells Tyk Gateway from the generic server; an app with ingress maps " +
-		"to server-container-apps"},
+	{Recipe: "tyk-container-apps", Reason: "renders the Container Apps app body server-container-apps renders and " +
+		"names its default image by a template, its tag read from infra.engine_version, which the image table reads " +
+		"as no image, so nothing a configuration writes tells Tyk Gateway from the generic server; an app with " +
+		"ingress maps to server-container-apps"},
 	{Recipe: "tyk-ecs", Reason: "renders the Amazon ECS service body server-ecs renders and names its default " +
 		"image by a template, its tag read from infra.engine_version, which the image table reads as no image, so " +
 		"nothing a configuration writes tells Tyk Gateway from the generic server; a service registered with a " +

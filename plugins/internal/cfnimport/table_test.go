@@ -606,8 +606,9 @@ Resources:
 // cloudformation Recipes and FeatureRecipes, those no row reaches with the
 // reason, each FeatureRecipe, the Recipe of an example Component, the log
 // group, each reference realization, each Recipe running a tool on AWS
-// Lambda and each Recipe running an agent framework on Amazon ECS among them,
-// and no older version.
+// Lambda, each Recipe running an agent framework on Amazon ECS, the messaging
+// server on Amazon ECS and a server product on Amazon ECS that names no default
+// image among them, and no older version.
 func TestNotImportedNamesEveryEntityNoRowReaches(t *testing.T) {
 	t.Parallel()
 	var names []string

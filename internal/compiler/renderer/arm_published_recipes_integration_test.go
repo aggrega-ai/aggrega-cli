@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -732,6 +733,49 @@ func TestArmPublishedRecipesPinTelemetryOff(t *testing.T) {
 				t.Fatalf("%s rendered no nested deployment", c.recipe)
 			}
 		})
+	}
+}
+
+// TestArmPublishedNatsIngressCarriesTCPAtTheClientPort holds that the NATS
+// Recipe binds the app module's ingressTransport to tcp and its exposedPort to
+// the client port, so a client reaches the server over TCP at that port.
+func TestArmPublishedNatsIngressCarriesTCPAtTheClientPort(t *testing.T) {
+	t.Parallel()
+	wasmtest.SkipWithoutSiblings(t, "../../../../aggrega-hub/aggrega-catalog")
+
+	var nats armPublishedCase
+	for _, c := range armPublishedCases() {
+		if c.recipe == "nats-container-apps" {
+			nats = c
+		}
+	}
+	if nats.recipe == "" {
+		t.Fatal("armPublishedCases has no case for nats-container-apps")
+	}
+	files, err := renderArmPublished(t, nats)
+	if err != nil {
+		t.Fatalf("rendering nats-container-apps: %s", cerrors.CauseChain(err))
+	}
+	resources, _ := armAssembledTemplate(t, files)["resources"].(map[string]any)
+	bound := map[string]string{}
+	for _, raw := range resources {
+		body, _ := raw.(map[string]any)
+		if body["type"] != "Microsoft.Resources/deployments" {
+			continue
+		}
+		properties, _ := body["properties"].(map[string]any)
+		parameters, _ := properties["parameters"].(map[string]any)
+		for _, name := range []string{"ingressTransport", "exposedPort"} {
+			if parameter, ok := parameters[name].(map[string]any); ok {
+				bound[name] = fmt.Sprint(parameter["value"])
+			}
+		}
+	}
+	if bound["ingressTransport"] != "tcp" {
+		t.Errorf("the app module is bound ingressTransport %q, want tcp", bound["ingressTransport"])
+	}
+	if bound["exposedPort"] != "4222" {
+		t.Errorf("the app module is bound exposedPort %q, want 4222", bound["exposedPort"])
 	}
 }
 
