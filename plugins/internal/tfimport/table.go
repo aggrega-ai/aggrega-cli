@@ -886,10 +886,18 @@ var notImported = []cloudimport.NotImported{
 		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
 		"no image, so nothing a configuration writes tells the Agenta database migrations from the generic task; a " +
 		"job maps to task-cloud-run"},
+	{Recipe: "agenta-cron-container-apps", Reason: "renders the Container Apps app body worker-container-apps " +
+		"renders and names its default image by a template, its tag read from infra.engine_version, which the " +
+		"image table reads as no image, so nothing a configuration writes tells the Agenta scheduler from the " +
+		"generic worker; an app with no ingress maps to worker-container-apps"},
 	{Recipe: "agenta-migrations-container-apps", Reason: "renders the Container Apps job body task-container-apps renders and names its default image by a " +
 		"template, its tag read from infra.engine_version, which the image table reads as no image, so " +
 		"nothing a configuration writes tells the Agenta database migrations from the generic task; a job " +
 		"maps to task-container-apps"},
+	{Recipe: "agenta-cron-ecs", Reason: "renders the Amazon ECS service body worker-ecs renders and names its " +
+		"default image by a template, its tag read from infra.engine_version, which the image table reads as no " +
+		"image, so nothing a configuration writes tells the Agenta scheduler from the generic worker; a service " +
+		"registered with no load balancer maps to worker-ecs"},
 	{Recipe: "agenta-migrations-ecs", Reason: "renders the Amazon ECS task definition body task-ecs renders and names " +
 		"its default image by a template, its tag read from infra.engine_version, which the image table reads as " +
 		"no image, so nothing a configuration writes tells the Agenta database migrations from the generic task; " +
