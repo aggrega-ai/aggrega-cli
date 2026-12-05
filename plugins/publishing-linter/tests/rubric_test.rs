@@ -148,6 +148,50 @@ fn mappinglibrary_major_body_changed() {
     assert_eq!(classify_once(&fixture("MappingLibrary", prev, prop)), "MAJOR");
 }
 
+#[test]
+fn mappinglibrary_major_body_changed_beside_added_entry() {
+    let prev = json!({"kind": "MappingLibrary", "spec": {"mappings": {"SimpleValues": "image: {{ .Values.image }}"}}});
+    let prop = json!({"kind": "MappingLibrary", "spec": {"mappings": {"SimpleValues": "image: {{ .Values.image | quote }}", "Replicas": "replicas: 1"}}});
+    assert_eq!(classify_once(&fixture("MappingLibrary", prev, prop)), "MAJOR");
+}
+
+// ----- ArtifactLibrary -----
+
+#[test]
+fn artifactlibrary_patch_same_entries() {
+    let prev = json!({"kind": "ArtifactLibrary", "spec": {"artifacts": {"Service": {"main.tf": "a"}}}});
+    let prop = json!({"kind": "ArtifactLibrary", "spec": {"artifacts": {"Service": {"main.tf": "a"}}}});
+    assert_eq!(classify_once(&fixture("ArtifactLibrary", prev, prop)), "PATCH");
+}
+
+#[test]
+fn artifactlibrary_minor_entry_added() {
+    let prev = json!({"kind": "ArtifactLibrary", "spec": {"artifacts": {"Service": {"main.tf": "a"}}}});
+    let prop = json!({"kind": "ArtifactLibrary", "spec": {"artifacts": {"Service": {"main.tf": "a"}, "Job": {"main.tf": "b"}}}});
+    assert_eq!(classify_once(&fixture("ArtifactLibrary", prev, prop)), "MINOR");
+}
+
+#[test]
+fn artifactlibrary_major_entry_removed() {
+    let prev = json!({"kind": "ArtifactLibrary", "spec": {"artifacts": {"Service": {"main.tf": "a"}, "Job": {"main.tf": "b"}}}});
+    let prop = json!({"kind": "ArtifactLibrary", "spec": {"artifacts": {"Service": {"main.tf": "a"}}}});
+    assert_eq!(classify_once(&fixture("ArtifactLibrary", prev, prop)), "MAJOR");
+}
+
+#[test]
+fn artifactlibrary_major_body_changed() {
+    let prev = json!({"kind": "ArtifactLibrary", "spec": {"artifacts": {"Service": {"main.tf": "a"}}}});
+    let prop = json!({"kind": "ArtifactLibrary", "spec": {"artifacts": {"Service": {"main.tf": "b"}}}});
+    assert_eq!(classify_once(&fixture("ArtifactLibrary", prev, prop)), "MAJOR");
+}
+
+#[test]
+fn artifactlibrary_major_file_added_to_bundle() {
+    let prev = json!({"kind": "ArtifactLibrary", "spec": {"artifacts": {"Service": {"main.tf": "a"}}}});
+    let prop = json!({"kind": "ArtifactLibrary", "spec": {"artifacts": {"Service": {"main.tf": "a", "variables.tf": "v"}}}});
+    assert_eq!(classify_once(&fixture("ArtifactLibrary", prev, prop)), "MAJOR");
+}
+
 // ----- Recipe -----
 
 #[test]

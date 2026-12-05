@@ -1,0 +1,9 @@
+apiVersion: aggrega.ai/v1beta1
+kind: ArtifactLibrary
+metadata:
+  name: BaseArtifacts
+  version: 1.0.0
+spec:
+  artifacts:
+    Service:
+      main.tf: 'resource "probe" "service" {}'

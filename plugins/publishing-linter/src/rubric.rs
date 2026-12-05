@@ -30,7 +30,10 @@
 //! - Component / Feature: JSON-Schema-aware diff via
 //!   shared walker over the documented field allowlists per kind.
 //! - SchemaLibrary: per-entry diff under spec.schemas + spec.templates.
-//! - MappingLibrary: entry-key-level diff (opaque template strings).
+//! - MappingLibrary: entry-level diff (opaque template strings): a
+//!   removed or changed entry is MAJOR, an added entry MINOR.
+//! - ArtifactLibrary: the same entry-level diff over `spec.artifacts`;
+//!   a bundle whose file set or any file body changes is a changed entry.
 //! - Recipe / FeatureRecipe: load-bearing-field diff.
 //! - Aggregate: catalog-aggregate diff.
 //! - Plugin: describe()-surface diff (exports, served capabilities,
@@ -82,6 +85,7 @@ fn classify_one(input: &LinterInput) -> (String, String) {
         "Feature" => classify_with_allowlists(previous, proposed, FEATURE_DOCS_PATHS, FEATURE_FIELD_PATHS, "Feature"),
         "SchemaLibrary" => classify_schema_library(previous, proposed),
         "MappingLibrary" => classify_mapping_library(previous, proposed),
+        "ArtifactLibrary" => classify_entry_library(previous, proposed, "artifacts", "ArtifactLibrary"),
         "Recipe" => classify_recipe_like(previous, proposed, "Recipe"),
         "FeatureRecipe" => classify_recipe_like(previous, proposed, "FeatureRecipe"),
         "Aggregate" => classify_aggregate(previous, proposed),
@@ -208,37 +212,49 @@ fn classify_schema_library(previous: &Value, proposed: &Value) -> (String, Strin
 }
 
 fn classify_mapping_library(previous: &Value, proposed: &Value) -> (String, String) {
-    let prev_mappings = get_path(previous, "spec.mappings");
-    let prop_mappings = get_path(proposed, "spec.mappings");
+    classify_entry_library(previous, proposed, "mappings", "MappingLibrary")
+}
 
-    let (verdict, msg) = diff_named_entries(prev_mappings, prop_mappings, "spec.mappings");
+/// `classify_entry_library` compares a library kind whose `spec.<field>`
+/// is a map of named entries with opaque bodies. A removed entry is MAJOR;
+/// so is a changed body in any entry present in both versions (entry
+/// bodies are opaque, so any change is treated conservatively); an added
+/// entry is MINOR only when no present entry changed; otherwise PATCH.
+fn classify_entry_library(
+    previous: &Value,
+    proposed: &Value,
+    field: &str,
+    kind: &str,
+) -> (String, String) {
+    let path = format!("spec.{field}");
+    let prev_entries = get_path(previous, &path);
+    let prop_entries = get_path(proposed, &path);
+
+    let (verdict, msg) = diff_named_entries(prev_entries, prop_entries, &path);
     if verdict == "MAJOR" {
-        return (verdict, format!("MappingLibrary: {msg}"));
+        return (verdict, format!("{kind}: {msg}"));
     }
-    if verdict == "MINOR" {
-        return (
-            "MINOR".to_string(),
-            format!("MappingLibrary: additive entries in {msg}"),
-        );
-    }
-    // Check whether any existing entry's body changed (structural
-    // pathway: opaque template strings; any body change is MAJOR
-    // pending semantic equivalence analysis a future implementation may relax).
     if let (Some(Value::Object(prev_map)), Some(Value::Object(prop_map))) =
-        (prev_mappings, prop_mappings)
+        (prev_entries, prop_entries)
     {
         for (key, prev_value) in prev_map {
             if let Some(prop_value) = prop_map.get(key) {
                 if prev_value != prop_value {
                     return (
                         "MAJOR".to_string(),
-                        format!("MappingLibrary: entry {key:?} body changed (structural pathway)"),
+                        format!("{kind}: entry {key:?} body changed (structural pathway)"),
                     );
                 }
             }
         }
     }
-    ("PATCH".to_string(), "MappingLibrary: no diff detected".to_string())
+    if verdict == "MINOR" {
+        return (
+            "MINOR".to_string(),
+            format!("{kind}: additive entries in {msg}"),
+        );
+    }
+    ("PATCH".to_string(), format!("{kind}: no diff detected"))
 }
 
 fn classify_recipe_like(previous: &Value, proposed: &Value, kind: &str) -> (String, String) {
