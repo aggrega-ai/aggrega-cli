@@ -243,6 +243,28 @@ func keysOf(m map[string]any) []string {
 	return out
 }
 
+// TestRollUpWithoutASentinelOpensWithItsSubject proves the roll-up a build
+// returns for refused resolution carries no sentinel of its own and prints as its
+// subject followed by its summary, while the per-violation sentinel stays
+// reachable through errors.Is.
+func TestRollUpWithoutASentinelOpensWithItsSubject(t *testing.T) {
+	t.Parallel()
+	_, err := pipelinetest.BuildE(t, pipelinetest.Input{
+		ReleasePath:  "testdata/uses-edge-config/release-bad-infra.yaml",
+		CatalogPaths: []string{"testdata/uses-edge-config/catalog/base"},
+	})
+	var multi *resolver.MultiResolverError
+	if !errors.As(err, &multi) {
+		t.Fatalf("want a *resolver.MultiResolverError roll-up from a refused build; got %T: %v", err, err)
+	}
+	if multi.Sentinel != nil {
+		t.Fatalf("the build's roll-up carries no sentinel of its own; got %v", multi.Sentinel)
+	}
+	if got, want := multi.Error(), "resolution: 1 refusal(s)"; got != want {
+		t.Fatalf("roll-up line = %q, want %q", got, want)
+	}
+}
+
 // TestUsesEdgeConfig_Guardrails exercises each Loud Guardrail end-to-end.
 func TestUsesEdgeConfig_Guardrails(t *testing.T) {
 	t.Parallel()

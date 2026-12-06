@@ -553,8 +553,9 @@ func runRenderPolicySocket(ctx context.Context, inputs Inputs, catalogLookup res
 }
 
 // attachmentSettings returns the free-form settings object the attachment
-// declared, handed to the plugin verbatim, or nil when the attachment declares
-// none. The host acts on none of its content; the one thing it does with it is
+// declared, or nil when the attachment declares none. It reaches the plugin
+// decoded and re-encoded as JSON, so its keys arrive sorted rather than in the
+// order the author wrote them. The host acts on none of its content; the one thing it does with it is
 // check it against the settings schema the plugin declares, at dispatch
 // ([invokeSocketPlugin]). The accessor is role-agnostic — every governance role
 // reads an attachment's settings through it.

@@ -647,6 +647,35 @@ func TestRenderStagePolicySocketInfoE2E(t *testing.T) {
 	assertArtifactsByteIdentical(t, res.Artifacts, res2.Artifacts)
 }
 
+// TestRenderStagePolicySocketWarnE2E proves a render-stage warn verdict flags on
+// stderr and the build proceeds to produce artifacts, with byte-identical output.
+func TestRenderStagePolicySocketWarnE2E(t *testing.T) {
+	ctx := context.Background()
+
+	var res *pipeline.Result
+	stderr := captureStderr(t, func() {
+		inputs, buildLookup, recipeLookup, subAgg := renderPolicyInputs(t, analyzer.SeverityWarn)
+		r, err := runPipelineCompleted(ctx, inputs, buildLookup, recipeLookup, subAgg, pipeline.Options{})
+		if err != nil {
+			t.Fatalf("render-stage warn: unexpected halt: %v", err)
+		}
+		res = r
+	})
+	if res == nil || len(res.Artifacts) == 0 {
+		t.Fatalf("render-stage warn build produced no artifacts")
+	}
+	if !strings.Contains(stderr, "warning:") || !strings.Contains(stderr, "render stage saw") {
+		t.Errorf("render-stage warn did not flag on stderr:\n%s", stderr)
+	}
+
+	inputs2, buildLookup2, recipeLookup2, subAgg2 := renderPolicyInputs(t, analyzer.SeverityWarn)
+	res2, err := runPipelineCompleted(ctx, inputs2, buildLookup2, recipeLookup2, subAgg2, pipeline.Options{})
+	if err != nil {
+		t.Fatalf("render-stage warn (second build): %v", err)
+	}
+	assertArtifactsByteIdentical(t, res.Artifacts, res2.Artifacts)
+}
+
 // governanceMultiroleURI is the single URI the four-role proof attaches at every
 // governance role; governanceMultiroleVerdictMsg is the substring the guest's
 // verdict export writes, used to count verdict emissions per stage.
