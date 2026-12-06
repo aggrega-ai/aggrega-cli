@@ -4,9 +4,11 @@
 package main
 
 import (
+	"io"
 	"os"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/signing"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
@@ -40,6 +42,31 @@ func workspaceRootFromFlagOrEnv(cmd *cobra.Command, flagValue string, look func(
 		return v, workspaceconfig.EnvWorkspaceRootSource
 	}
 	return "", ""
+}
+
+// workspaceRootFromArgs resolves the workspace-root override from a raw
+// argument vector, for the code that runs while the command tree is still being
+// built and so has no parsed command to ask. It pre-scans args for the global
+// workspace-root flag, tolerating every flag it does not know, and applies the
+// rule workspaceRootFromFlagOrEnv states: the flag wins when present (even
+// empty), otherwise the environment variable fills in. ok reports whether either
+// supplied a value, and root is that value, empty for an explicit empty flag.
+func workspaceRootFromArgs(args []string, look func(string) string) (root string, ok bool) {
+	fs := pflag.NewFlagSet("workspace-root", pflag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.ParseErrorsWhitelist.UnknownFlags = true
+	fs.BoolP("help", "h", false, "")
+	flagValue := fs.String(workspaceRootFlagName, "", "")
+	// A malformed vector stops the scan; whatever was read before it still stands,
+	// and the command's own parse reports the fault.
+	_ = fs.Parse(args)
+	if fs.Changed(workspaceRootFlagName) {
+		return *flagValue, true
+	}
+	if v := envLookupOrGetenv(look)(envWorkspaceRoot); v != "" {
+		return v, true
+	}
+	return "", false
 }
 
 // helpCatalogDir is the --catalog flag's help text, held once because four

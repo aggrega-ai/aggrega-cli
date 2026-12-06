@@ -117,7 +117,7 @@ func runAsMachine(t *testing.T, platform machinedirs.Platform, env map[string]st
 	lookup := frozenEnv(env)
 	prev := cliPluginRegistrations
 	cliPluginRegistrations = func() []cliCommandReg {
-		return cliRegistrationsResolving(context.Background(), ws, platform, lookup)
+		return cliRegistrationsResolving(context.Background(), nil, ws, platform, lookup)
 	}
 	defer func() { cliPluginRegistrations = prev }()
 
@@ -281,7 +281,7 @@ func TestRegistrationStillWarnsWhenTheProjectsConfigurationCannotBeRead(t *testi
 	}
 	warnings := withRegistrationWarnings(t)
 
-	regs := cliRegistrationsResolving(t.Context(), ws, machinedirs.Windows, frozenEnv(map[string]string{
+	regs := cliRegistrationsResolving(t.Context(), nil, ws, machinedirs.Windows, frozenEnv(map[string]string{
 		"APPDATA": filepath.Join(t.TempDir(), "AppData", "Roaming"),
 	}))
 	if len(regs) != 0 {

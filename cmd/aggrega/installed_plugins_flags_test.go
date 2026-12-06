@@ -21,6 +21,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	"github.com/aggrega-ai/aggrega-cli/pkg/digest"
+	"github.com/aggrega-ai/aggrega-cli/pkg/machinedirs"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator/envelope"
 	jsonvalidator "github.com/aggrega-ai/aggrega-cli/pkg/validator/jsonschema"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
@@ -527,4 +528,103 @@ func TestPluginFlagGuardAgreesWithTheEntitySchema(t *testing.T) {
 			t.Fatalf("the planted divergence was not reported as expected:\n got %q\nwant %q", got, want)
 		}
 	})
+}
+
+// writeWorkspaceDeclaring writes a workspace directory whose configuration
+// carries the given plugins.cli entries (none when pins is empty) and returns it.
+func writeWorkspaceDeclaring(t *testing.T, uri, pin string) string {
+	t.Helper()
+	dir := t.TempDir()
+	body := "workspace: {}\noffline: true\n"
+	if uri != "" {
+		body += "plugins:\n  cli:\n    - uri: " + uri + "\n      digest: " + pin + "\n"
+	}
+	if err := os.WriteFile(filepath.Join(dir, workspaceconfig.ConfigFilename), []byte(body), 0o644); err != nil {
+		t.Fatalf("seed config: %v", err)
+	}
+	return dir
+}
+
+// TestCLIRegistrationsHonourWorkspaceRootFlag proves the command line's
+// --workspace-root selects the workspace whose CLI plugins register: the working
+// directory's workspace declares none, the named one declares a plugin, and that
+// plugin's command is registered.
+func TestCLIRegistrationsHonourWorkspaceRootFlag(t *testing.T) {
+	// Not parallel: mutates process-global cliPluginRegistrations and the warning writer.
+	nonce := fmt.Sprintf("%d-%d", time.Now().UnixNano(), os.Getpid())
+	pin := digest.ContentDigest([]byte("workspace-root registration " + nonce))
+	writeDescribeCache(pin, wasm.PluginDescriptor{
+		AbiVersion: wasm.ABIVersion,
+		PluginType: "cli",
+		Commands:   []wasm.PluginCLICommand{{Name: "rootgreet"}},
+		Exports:    []wasm.PluginExport{{Name: "cli_run"}},
+	})
+	uri := filepath.Join(t.TempDir(), "absent.wasm")
+	first := writeWorkspaceDeclaring(t, "", "")
+	second := writeWorkspaceDeclaring(t, uri, pin)
+	home := t.TempDir()
+	lookup := frozenEnv(map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "cfg"), "APPDATA": filepath.Join(home, "cfg")})
+
+	warn := withRegistrationWarnings(t)
+	got := cliRegistrationsResolving(t.Context(), []string{"--workspace-root", second, "rootgreet"}, first, machinedirs.Host(), lookup)
+	if len(got) != 1 || got[0].name != "rootgreet" {
+		t.Fatalf("registrations under --workspace-root = %+v; want the named workspace's rootgreet", got)
+	}
+	if len(cliRegistrationsResolving(t.Context(), nil, first, machinedirs.Host(), lookup)) != 0 {
+		t.Fatalf("without the flag, the working directory's workspace registered a plugin")
+	}
+
+	// A root that does not validate registers nothing and says nothing here.
+	missing := filepath.Join(t.TempDir(), "absent-root")
+	if regs := cliRegistrationsResolving(t.Context(), []string{"--workspace-root=" + missing}, first, machinedirs.Host(), lookup); len(regs) != 0 {
+		t.Fatalf("an invalid root registered %d command(s)", len(regs))
+	}
+	if warn.Len() != 0 {
+		t.Fatalf("an invalid root wrote a registration warning: %q", warn.String())
+	}
+}
+
+// TestWorkspaceRootFromArgsForms proves the argument pre-scan returns what
+// workspaceRootFromFlagOrEnv returns for the same command line.
+func TestWorkspaceRootFromArgsForms(t *testing.T) {
+	t.Parallel()
+	env := frozenEnv(map[string]string{envWorkspaceRoot: "/from/env"})
+	rows := []struct {
+		name string
+		args []string
+		look func(string) string
+		want string
+		ok   bool
+	}{
+		{"equals form", []string{"--workspace-root=/d"}, nil, "/d", true},
+		{"separate value", []string{"--workspace-root", "/d", "build"}, nil, "/d", true},
+		{"explicit empty beats env", []string{"--workspace-root="}, env, "", true},
+		{"unknown flag before it", []string{"--no-such-flag", "--workspace-root=/d"}, nil, "/d", true},
+		{"environment fallback", []string{"build"}, env, "/from/env", true},
+		{"neither", []string{"build"}, frozenEnv(nil), "", false},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			look := row.look
+			if look == nil {
+				look = frozenEnv(nil)
+			}
+			root, ok := workspaceRootFromArgs(row.args, look)
+			if root != row.want || ok != row.ok {
+				t.Fatalf("workspaceRootFromArgs(%q) = (%q, %v); want (%q, %v)", row.args, root, ok, row.want, row.ok)
+			}
+			// The same command line through the cobra helper.
+			cmd := &cobra.Command{Use: "x"}
+			var flagVal string
+			cmd.Flags().StringVar(&flagVal, workspaceRootFlagName, "", "")
+			cmd.Flags().Bool("no-such-flag", false, "")
+			if err := cmd.Flags().Parse(row.args); err != nil {
+				t.Skipf("cobra parse: %v", err)
+			}
+			cobraRoot, _ := workspaceRootFromFlagOrEnv(cmd, flagVal, look)
+			if cobraRoot != root {
+				t.Fatalf("pre-scan %q differs from workspaceRootFromFlagOrEnv %q", root, cobraRoot)
+			}
+		})
+	}
 }

@@ -175,12 +175,18 @@ func productionCLIPluginRegistrations() []cliCommandReg {
 // configured guest; a guest call whose context ends unwinds rather than being
 // noticed only once the guest next returns.
 func productionCLIPluginRegistrationsContext(ctx context.Context) []cliCommandReg {
-	return cliRegistrationsResolving(ctx, "", machinedirs.Host(), envLookupOrGetenv(nil))
+	return cliRegistrationsResolving(ctx, os.Args[1:], "", machinedirs.Host(), envLookupOrGetenv(nil))
 }
 
 // cliRegistrationsResolving resolves the workspace from start, on platform and
 // reading the environment through lookup, and projects its plugins.cli list
 // into the commands to register.
+//
+// args is the command line the tree is built for: the workspace root it names
+// (--workspace-root, else AGGREGA_WORKSPACE_ROOT) selects the workspace whose
+// plugins register, as it selects the workspace the command then runs in. A root
+// that does not validate registers nothing and says nothing, because the command
+// itself refuses it in its own words.
 //
 // A global configuration file named for this run — by AGGREGA_CONFIG — that
 // does not exist yet is not a failure here. It declares no command extension,
@@ -193,11 +199,19 @@ func productionCLIPluginRegistrationsContext(ctx context.Context) []cliCommandRe
 // reads its configuration, which halts on the missing file in its own words.
 // Every other failure to resolve is reported once and leaves no command
 // registered.
-func cliRegistrationsResolving(ctx context.Context, start string, platform machinedirs.Platform, lookup func(string) string) []cliCommandReg {
-	rw, err := workspaceconfig.ResolveOn(platform, start, "", lookup)
+func cliRegistrationsResolving(ctx context.Context, args []string, start string, platform machinedirs.Platform, lookup func(string) string) []cliCommandReg {
+	flagRoot := ""
+	if named, ok := workspaceRootFromArgs(args, lookup); ok {
+		root, err := validateWorkspaceRootFlag(named, "")
+		if err != nil {
+			return nil
+		}
+		flagRoot = root
+	}
+	rw, err := workspaceconfig.ResolveOn(platform, start, flagRoot, lookup)
 	var missing *workspaceconfig.GlobalConfigNotFoundError
 	if errors.As(err, &missing) {
-		rw, err = workspaceconfig.ResolveWithoutGlobalOn(platform, start, "", lookup)
+		rw, err = workspaceconfig.ResolveWithoutGlobalOn(platform, start, flagRoot, lookup)
 	}
 	if err != nil {
 		fmt.Fprintf(pluginRegistrationWarnWriter, "warning: ignoring configured CLI plugins: %v\n", err)
