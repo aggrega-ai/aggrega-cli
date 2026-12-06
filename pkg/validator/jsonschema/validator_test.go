@@ -250,8 +250,8 @@ db_size:
 
 // TestValidateXAggregaWhenFalsyElseFails verifies that when the
 // predicate is falsy and the else: branch validation fails on the
-// instance, the adapter emits findings rebased to the when-node's
-// instance path. Triggers libraryErrorToFindingsWithPathPrefix.
+// instance, the adapter emits findings beneath the when-node's
+// instance path.
 func TestValidateXAggregaWhenFalsyElseFails(t *testing.T) {
 	t.Parallel()
 
@@ -637,8 +637,7 @@ outer:
 
 // TestValidateXAggregaWhenFalsyElseDeepFailure verifies that when an
 // else: branch validation fails on a deeply-nested property, the
-// adapter rebases the path correctly (covers
-// libraryErrorToFindingsWithPathPrefix's subPath-nonempty branch).
+// finding is named beneath the when-node's instance path.
 func TestValidateXAggregaWhenFalsyElseDeepFailure(t *testing.T) {
 	t.Parallel()
 

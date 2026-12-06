@@ -197,9 +197,11 @@ func TestFormatTakesPartInCombinatorMatching(t *testing.T) {
 	}
 }
 
-// TestFormatIsCheckedWhereTheLibraryEvaluatesAWholeSubtree drives the regions the
-// walk hands whole to the library, where the sweep checks format, and pins one row
-// of the sweep's stated bound.
+// TestFormatIsCheckedWhereTheLibraryEvaluatesAWholeSubtree drives the subtrees a
+// library call once checked whole — the definition a reference beside a
+// constraint names, a pointer into a declared property, the then: and else:
+// branches of a when-gated node — and pins that format is checked in each as the
+// walk checks it everywhere, a combinator branch inside one included.
 func TestFormatIsCheckedWhereTheLibraryEvaluatesAWholeSubtree(t *testing.T) {
 	t.Parallel()
 	rows := []struct {
@@ -252,7 +254,7 @@ func TestFormatIsCheckedWhereTheLibraryEvaluatesAWholeSubtree(t *testing.T) {
 			wantRefused: []string{"tls.ca"},
 		},
 		{
-			name: "coverage bound: a oneOf inside a region the library evaluates whole",
+			name: "a oneOf inside the definition a reference beside a constraint names, where the format decides the branch",
 			schema: `{"$defs":{"Either":{"oneOf":[{"type":"string","format":"uri"},{"type":"integer"}]}},` +
 				`"type":"object","properties":{"v":{"$ref":"#/$defs/Either","minLength":1}}}`,
 			instance:    map[string]any{"v": "::::"},

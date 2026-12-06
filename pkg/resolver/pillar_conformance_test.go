@@ -325,18 +325,11 @@ values:
 // Where the reference is the whole pillar, the validator stands the definition in
 // for the pillar and refuses each failing value at its own path. Where the
 // reference is written beside other keywords — the pillar's own properties, or a
-// property's — it checks the definition whole at the position holding the
-// reference, so a failure inside the definition is reported at that position,
-// quoting the value from beneath it. Every row asserts the declared value appears
-// nowhere in clear text; rows whose undeclared value fails assert that value is
-// still shown, because a withholding that replaced every message would pass a
-// placeholder-only check.
-//
-// The row where both fail beside the pillar's own properties pins a limit rather
-// than a guarantee: the finding at the position holding the reference is an
-// ancestor of the sibling's, and the leaf-most reduction keeps the sibling's alone.
-// The build still halts on it, and the declared leaf's refusal is reported — and
-// withheld — once the sibling conforms, which the row before it shows.
+// property's — it walks the definition in place beside them, so a failure inside
+// the definition is reported at its own path too. Every row asserts the declared
+// value appears nowhere in clear text; rows whose undeclared value fails assert
+// that value is still shown, because a withholding that replaced every message
+// would pass a placeholder-only check.
 func TestPillarConformance_WholePillarBehindAReferenceIsWithheld(t *testing.T) {
 	t.Parallel()
 	const besidePillarProperties = `values:
@@ -387,13 +380,13 @@ values:
 			schema: besidePillarProperties,
 			instance: pillarInstance("marked", "WHOLE-PILLAR-PLAINTEXT",
 				"plain", "A-SIBLING-VALUE-LONG-ENOUGH-TO-SATISFY-ITS-BOUND"),
-			declaredAt: "marked", withheldAt: ".values",
+			declaredAt: "marked", withheldAt: ".values.marked",
 		},
 		{
 			name:       "beside the pillar's own properties, both failing",
 			schema:     besidePillarProperties,
 			instance:   pillarInstance("marked", "WHOLE-PILLAR-PLAINTEXT", "plain", "SIBLING-IN-THE-CLEAR"),
-			declaredAt: "marked", shownAt: ".values.plain",
+			declaredAt: "marked", withheldAt: ".values.marked", shownAt: ".values.plain",
 		},
 		{
 			name: "beside a property's own properties, the declared leaf failing alone",
@@ -413,7 +406,7 @@ values:
 				out.Set("creds", creds)
 				return out
 			},
-			declaredAt: "creds.marked", withheldAt: ".values.creds",
+			declaredAt: "creds.marked", withheldAt: ".values.creds.marked",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

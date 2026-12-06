@@ -4,9 +4,10 @@
 package jsonschema
 
 import (
-	"fmt"
+	"encoding/json"
 	"net/url"
-	"sort"
+	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -17,51 +18,6 @@ import (
 // and the pointer reader alike, so a pointer this package composes and a
 // pointer it takes apart cannot disagree about their shape.
 const propertiesSegment = "properties"
-
-// unresolvedPosition records a position whose schema cannot be checked on
-// its own, together with where that position sits in the schema document.
-//
-// A position is checked on its own so that a value failing there is named
-// at its own place rather than at whichever of its siblings a map iteration
-// reached first. Standing a position up on its own means resolving it as
-// though it were a whole document, and a reference resolves then only if it
-// names something the position still carries — which, after the definitions
-// in scope are carried onto it, means a name in those definitions and
-// nothing else. A reference pointing at a declared property, or into
-// another document, or through a definition into somewhere outside the
-// definitions, names something the standalone position does not have.
-//
-// Such a position cannot be stood up, so it is recorded here and checked
-// through the whole document instead, where the reference does resolve. The
-// pointer is what reaches it there, and what makes the check attributable: a
-// failure the check reports says where in the schema it happened, and a
-// location at or beneath this pointer is a failure at this position.
-type unresolvedPosition struct {
-	// instancePath is the dot-delimited position in the instance, the same
-	// path space every finding uses.
-	instancePath string
-
-	// pointer is the position's own location in the schema document, as
-	// authored: inside a reusable definition where the walk descended into
-	// the definition in place of a reference naming it (see
-	// addressInDocument). The check reaches the position by this location, so
-	// a failure's location chain passes through it before any reference
-	// inside the position moves the chain to whatever the reference named.
-	pointer string
-
-	// checked is the position's own schema reached through the whole
-	// document, so every reference inside it resolves where it was written.
-	// Nil where no schema in the document could be found for the position.
-	checked *jsonschema.Resolved
-}
-
-// wholeDocumentURI is the address a position's check loads the whole document
-// from. The document is served from memory by the loader the check is resolved
-// with, so the address names nothing outside this package: it exists because a
-// reference has to be written against some address. It never reaches a
-// finding, because the library names a schema by its own identifier or by its
-// location in the document, never by the address the document was loaded from.
-const wholeDocumentURI = "urn:validator:whole-document"
 
 // childPointer appends one declared-property step to a schema-document
 // pointer.
@@ -85,121 +41,526 @@ func memberPointer(pointer, keyword, member string) string {
 	return keywordPointer(pointer, keyword) + "/" + escapePointerSegment(member)
 }
 
-// recordUnresolvedPosition notes a position the construction sweep could
-// not stand up on its own, together with its schema reached through the
-// whole document, so the per-call check can decide it from its own value.
+// The walk checks every position on its own: it resolves the position's schema
+// as though it were a whole document, with the definitions in scope carried onto
+// it, and a reference resolves there only when it names one of those
+// definitions. A reference written any other way names something the standalone
+// position does not carry — a pointer into a declared property or into the
+// inside of a definition, an anchor, the draft-07 definitions keyword, a
+// reference read against an identifier a schema below the root declares — so
+// such a position cannot be stood up as written.
 //
-// The instance root is never recorded: its own resolution failure is
-// propagated to the caller as a malformed schema rather than tolerated, so
-// a root entry could only ever be unreachable. The root is resolved before
-// any position beneath it is visited, so the whole document is always there
-// to reach a recorded position through.
-func (a *googleAdapter) recordUnresolvedPosition(instancePath, pointer string) {
-	if instancePath == "" {
-		return
+// Handing such a position to the schema library whole would cost the one thing
+// the walk exists for. The library stops at the first failure it meets and
+// reaches it by iterating maps, so where a value fails in more than one place
+// inside the position, which of them a report names changes between calls, and
+// the place is named at the position rather than at the value at fault.
+//
+// So such a document is rewritten before anything is built: every schema a
+// reference names is copied into the definitions at the document's root under a
+// name of its own, and every reference is pointed at its copy. Each reference
+// then names a definition the walk carries onto every position, so every
+// position stands up on its own and is walked like any other — each failure
+// named at the value at fault, every one of several named, the same ones on every
+// call. What a reference named is found exactly as the schema library finds it
+// (see referenceIndex), and the copy is of the schema as authored, so the
+// rewritten document accepts and refuses exactly what the authored one does.
+
+// carriedNameStem is how a definition a reference was carried to is named, before
+// the stem is lengthened to differ from every definition the document declares.
+const carriedNameStem = "carried-"
+
+// draft-07 is the one dialect besides 2020-12 the schema library validates, and the
+// only one whose identifiers and anchors it reads differently; these are the two
+// spellings of its meta-schema it recognises.
+const (
+	draft07Dialect       = "http://json-schema.org/draft-07/schema#"
+	draft07SecureDialect = "https://json-schema.org/draft-07/schema#"
+)
+
+// carriedDocument is a schema document with every reference it holds pointed at
+// a definition at its root, ready for the walk to stand each position up.
+type carriedDocument struct {
+	// schema is the document the index is built from: the caller's own where
+	// nothing needed carrying or nothing could be, a rewritten copy otherwise.
+	// The caller's document is never altered.
+	schema *jsonschema.Schema
+
+	// cited maps the name of each definition a reference was carried to onto the
+	// name a diagnostic cites for it: the definition's own name where the copy is
+	// of one of the document's root definitions, and empty where it is a copy of
+	// any other schema, which has no name an author wrote. Nil when nothing was
+	// carried.
+	cited map[string]string
+}
+
+// carryReferences rewrites document so every position stands up on its own, and
+// returns it with what a diagnostic cites for each definition it added.
+//
+// A document whose references all name one of its root definitions by name, and
+// which declares no anchor, no identifier below its root and no draft-07
+// definitions block, needs nothing carried and is returned as it is — every
+// schema shipped with the compiler is one.
+//
+// A document that does need carrying is first resolved whole, because carrying
+// reads its references the way the library resolved them, and a document the
+// library cannot resolve has nothing to read; the error returned is the one the
+// root's own resolution would raise.
+//
+// Three shapes cannot be carried faithfully, and a document carrying one is
+// refused, naming where: checked any other way it would be judged against a
+// reading that differs from the document's. A dynamic reference resolves against
+// the resources the evaluation has entered, outermost first, so in a document
+// that embeds a resource under an identifier of its own it may name a different
+// schema depending on where the evaluation started, and the walk starts one at
+// every position it checks; a schema carrying both a reference and a dynamic
+// reference has no single reference the walk can stand in for what both name;
+// and a reference naming an identifier or an anchor two different schemas
+// declare names whichever of them the library happened to keep.
+func carryReferences(document *jsonschema.Schema) (carriedDocument, error) {
+	if !needsCarrying(document) {
+		return carriedDocument{schema: document}, nil
 	}
-	position := unresolvedPosition{instancePath: instancePath, pointer: pointer}
-	if whole, ok := a.subResolved[""]; ok {
-		if address, found := addressInDocument(whole.Schema(), pointer); found {
-			position.pointer = address
-			position.checked = positionThroughDocument(whole.Schema(), address)
+	if _, err := document.Resolve(nil); err != nil {
+		return carriedDocument{}, rootResolveError(err)
+	}
+	index, refusal := indexReferences(document)
+	if refusal != nil {
+		return carriedDocument{}, refusal
+	}
+
+	c := &carrying{
+		document:       document,
+		index:          index,
+		stem:           carriedStem(document),
+		names:          map[*jsonschema.Schema]string{},
+		cited:          map[string]string{},
+		rootDefinition: map[*jsonschema.Schema]string{},
+	}
+	// Only the identity of each definition is read, so the order this map is
+	// filled in does not reach anything.
+	for name, definition := range document.Defs {
+		c.rootDefinition[definition] = name
+	}
+
+	carried := c.copy(document, false)
+	// Copying a schema a reference named can reach further references, each
+	// appended in the order it was met, so the list grows while it is read.
+	for i := 0; i < len(c.pending) && c.refused == ""; i++ {
+		target := c.pending[i]
+		if carried.Defs == nil {
+			carried.Defs = map[string]*jsonschema.Schema{}
+		}
+		carried.Defs[c.names[target]] = c.copy(target, true)
+	}
+	if c.refused != "" {
+		// A reference naming an identifier or an anchor two schemas declare:
+		// the library resolved it to one of them by an order of its own.
+		return carriedDocument{}, &AdapterError{
+			Keyword: "$ref",
+			Message: c.refused,
+			Err:     ErrSchemaResolve(),
 		}
 	}
-	a.unresolved = append(a.unresolved, position)
+	return carriedDocument{schema: carried, cited: c.cited}, nil
 }
 
-// addressInDocument returns where in document the schema lies at the position
-// the walk composed pointer for, and false where no schema lies there.
-//
-// The walk composes a position's pointer from the property names it descends
-// by. Where a position carries nothing but a reference naming a whole reusable
-// definition, the walk descends into the definition in the reference's place
-// (see substituteRefOnly), so the properties it goes on to name are declared in
-// the definition, not at the location holding the reference. The steps are
-// therefore read off the document one at a time, and a step the location does
-// not declare, at a location holding such a reference, is taken from the
-// definition the reference names instead: the location the library reaches
-// when it follows the reference, and the one a failure inside the definition
-// is reported at.
-func addressInDocument(document *jsonschema.Schema, pointer string) (string, bool) {
-	if !strings.HasPrefix(pointer, "/") {
-		return "", false
-	}
-	segments := strings.Split(pointer[1:], "/")
-	if len(segments)%2 != 0 {
-		return "", false
-	}
-	address := ""
-	for i := 0; i < len(segments); i += 2 {
-		step := "/" + segments[i] + "/" + segments[i+1]
-		if schemaAtPointer(document, address+step) == nil {
-			holder := schemaAtPointer(document, address)
-			if holder == nil || !refOnly(holder) {
-				return "", false
-			}
-			if _, _, ok := localDefsTarget(holder.Ref, document.Defs); !ok {
-				return "", false
-			}
-			address = strings.TrimPrefix(holder.Ref, "#")
-			if schemaAtPointer(document, address+step) == nil {
-				return "", false
+// needsCarrying reports whether document holds anything a standalone position
+// does not carry: a reference other than one naming a root definition by name, a
+// dynamic reference, an anchor, an identifier below the root, or the draft-07
+// definitions block, which the definitions carried onto a position do not
+// include.
+func needsCarrying(document *jsonschema.Schema) bool {
+	var visit func(s *jsonschema.Schema) bool
+	visit = func(s *jsonschema.Schema) bool {
+		if s.Ref != "" {
+			if _, _, named := localDefsTarget(s.Ref, document.Defs); !named {
+				return true
 			}
 		}
-		address += step
-	}
-	return address, true
-}
-
-// positionThroughDocument stands up the schema at pointer by reaching it in
-// the whole document rather than by copying it out. The check it returns is a
-// schema whose one keyword is a reference to pointer in the document, resolved
-// with a loader that serves the document from memory, so every reference
-// inside the position resolves exactly where it does in the document, while a
-// value given to the check is judged by the position's schema and by nothing
-// outside it.
-//
-// The document is the schema the instance root was resolved from, copied, so
-// that resolving it again leaves the one the walk reads untouched. The check
-// carries the document's dialect, so the position is judged under the same
-// draft. It returns nil where pointer addresses no schema in the document.
-func positionThroughDocument(whole *jsonschema.Schema, pointer string) *jsonschema.Resolved {
-	document := whole.CloneSchemas()
-	position := &jsonschema.Schema{
-		Schema: document.Schema,
-		Ref:    wholeDocumentURI + "#" + (&url.URL{Fragment: pointer}).EscapedFragment(),
-	}
-	resolved, err := position.Resolve(&jsonschema.ResolveOptions{
-		Loader: func(uri *url.URL) (*jsonschema.Schema, error) {
-			if uri.String() != wholeDocumentURI {
-				return nil, fmt.Errorf("no schema is served at %s", uri)
-			}
-			return document, nil
-		},
-	})
-	if err != nil {
-		return nil
-	}
-	return resolved
-}
-
-// isUnresolvedPosition reports whether the instance path names a position
-// the construction sweep recorded rather than indexed.
-//
-// The walk asks this to tell a declared position it cannot check from a key
-// the schema never declared, which look identical from the index alone —
-// both are simply absent from it — and which a closed parent must treat as
-// opposites.
-//
-// The scan is linear over a list that is empty for every schema whose
-// references name definitions, and short otherwise, so it costs nothing
-// where nothing is recorded and stays proportional to what is.
-func (a *googleAdapter) isUnresolvedPosition(instancePath string) bool {
-	for _, position := range a.unresolved {
-		if position.instancePath == instancePath {
+		if s.DynamicRef != "" || s.Anchor != "" || s.DynamicAnchor != "" || s.Definitions != nil ||
+			(s != document && s.ID != "") {
 			return true
 		}
+		for _, child := range subSchemas(s) {
+			if visit(child.schema) {
+				return true
+			}
+		}
+		return false
 	}
-	return false
+	return visit(document)
+}
+
+// carriedStem returns the stem the carried definitions are named with: one no
+// definition the document declares, at any depth, begins with, so a carried name
+// can neither collide with an authored one nor be shadowed by one nearer a
+// position.
+func carriedStem(document *jsonschema.Schema) string {
+	declared := map[string]bool{}
+	var visit func(s *jsonschema.Schema)
+	visit = func(s *jsonschema.Schema) {
+		for name := range s.Defs {
+			declared[name] = true
+		}
+		for name := range s.Definitions {
+			declared[name] = true
+		}
+		for _, child := range subSchemas(s) {
+			visit(child.schema)
+		}
+	}
+	visit(document)
+	stem := carriedNameStem
+	for {
+		clash := false
+		for name := range declared {
+			if strings.HasPrefix(name, stem) {
+				clash = true
+				break
+			}
+		}
+		if !clash {
+			return stem
+		}
+		stem = "_" + stem
+	}
+}
+
+// carrying holds the state of one rewrite: which schema of the authored
+// document each carried definition copies, and the ones still to be copied.
+type carrying struct {
+	document       *jsonschema.Schema
+	index          *referenceIndex
+	stem           string
+	names          map[*jsonschema.Schema]string
+	cited          map[string]string
+	rootDefinition map[*jsonschema.Schema]string
+	pending        []*jsonschema.Schema
+	refused        string
+}
+
+// copy returns a copy of n, a schema of the authored document, with every
+// reference in it pointed at the carried definition copying what the reference
+// names.
+//
+// What only located a schema for a reference is dropped from the copy: the
+// identifier of every schema below the root, and every anchor. Once each
+// reference names a root definition, an identifier would only move what such a
+// reference is read against, and an anchor is named by nothing; a schema copied
+// into the definitions also appears where it was written, and the two copies
+// would otherwise declare one anchor twice. The draft-07 definitions block is
+// carried under the 2020-12 keyword, which is the one the walk carries onto a
+// position. A carried definition drops the definitions it declares, which no
+// rewritten reference names any more.
+//
+// The children are copied in the fixed order subSchemas lists them in, so the
+// carried definitions are named in the same order on every run.
+func (c *carrying) copy(n *jsonschema.Schema, carriedDefinition bool) *jsonschema.Schema {
+	out := *n
+	if n.Ref != "" {
+		out.Ref = c.reference(n, n.Ref)
+	}
+	if n.DynamicRef != "" {
+		// A document reaching here embeds no resource, so the dynamic reference
+		// resolves to the schema its own text names.
+		out.Ref = c.reference(n, n.DynamicRef)
+		out.DynamicRef = ""
+	}
+	v := reflect.ValueOf(&out).Elem()
+	for i := 0; i < v.NumField(); i++ {
+		field := v.Field(i)
+		switch field.Type() {
+		case schemaPtrType:
+			if child, _ := field.Interface().(*jsonschema.Schema); child != nil {
+				field.Set(reflect.ValueOf(c.copy(child, false)))
+			}
+		case schemaSliceType:
+			if children := field.Interface().([]*jsonschema.Schema); children != nil {
+				copied := make([]*jsonschema.Schema, len(children))
+				for index, child := range children {
+					if child != nil {
+						copied[index] = c.copy(child, false)
+					}
+				}
+				field.Set(reflect.ValueOf(copied))
+			}
+		case schemaMapType:
+			if children := field.Interface().(map[string]*jsonschema.Schema); children != nil {
+				copied := make(map[string]*jsonschema.Schema, len(children))
+				for _, name := range sortedSchemaNames(children) {
+					if children[name] != nil {
+						copied[name] = c.copy(children[name], false)
+					}
+				}
+				field.Set(reflect.ValueOf(copied))
+			}
+		}
+	}
+	if carriedDefinition || n != c.document {
+		out.ID = ""
+	}
+	out.Anchor = ""
+	out.DynamicAnchor = ""
+	if out.Definitions != nil {
+		out.Defs = out.Definitions
+		out.Definitions = nil
+	}
+	if carriedDefinition {
+		out.Defs = nil
+	}
+	return &out
+}
+
+// reference returns the reference n carries as ref, rewritten to name the
+// carried definition copying the schema it names, and queues that schema to be
+// copied the first time it is named.
+func (c *carrying) reference(n *jsonschema.Schema, ref string) string {
+	target, reason := c.index.target(n, ref)
+	if target == nil {
+		if c.refused == "" {
+			c.refused = reason
+		}
+		return ref
+	}
+	name, named := c.names[target]
+	if !named {
+		name = c.stem + strconv.Itoa(len(c.names)+1)
+		c.names[target] = name
+		c.cited[name] = c.rootDefinition[target]
+		c.pending = append(c.pending, target)
+	}
+	return localDefsPrefix + name
+}
+
+// referenceIndex records, for one schema document, what every reference in it
+// is read against: the resource each schema belongs to, the address of each
+// resource, and the anchors each declares.
+//
+// It is a deliberate second reading of a document's references beside the
+// schema library's own, which keeps that reading to itself: carrying has to know
+// which schema each reference names, and the library offers no way to ask. It
+// follows the library's rules step for step — a resource is the root or a schema
+// declaring an identifier, an identifier is read against the enclosing resource,
+// a reference is read against its own schema's resource, and its fragment is a
+// pointer into the resource it names or an anchor declared there, with draft-07's
+// two differences — and the rewritten document is held to accepting and refusing
+// exactly what the authored one does by a test that validates both
+// (TestCarryingKeepsTheLibraryVerdict).
+type referenceIndex struct {
+	draft7    bool
+	resources map[string]*jsonschema.Schema
+	address   map[*jsonschema.Schema]*url.URL
+	resource  map[*jsonschema.Schema]*jsonschema.Schema
+	anchors   map[*jsonschema.Schema]map[string]*jsonschema.Schema
+
+	// declaredTwice names the resource addresses and the anchors, keyed by
+	// address and name, that two different schemas declare. The library keeps
+	// one of each by an order of its own, so a reference naming one is not
+	// carried: which schema it names is the library's choice, not the
+	// document's. Two declarations of one schema written out twice — as a
+	// pillar's own definitions are, once where the pillar declares them and
+	// once where they are carried to the document root — name the same thing
+	// whichever is kept, and are not recorded.
+	declaredTwice map[string]bool
+}
+
+// indexReferences reads document's resources and anchors, or returns the
+// refusal of a document that cannot be carried (see carryReferences). document
+// has been resolved whole by the library, so every identifier in it is well
+// formed and no anchor is declared twice.
+func indexReferences(document *jsonschema.Schema) (*referenceIndex, *AdapterError) {
+	index := &referenceIndex{
+		draft7:    document.Schema == draft07Dialect || document.Schema == draft07SecureDialect,
+		resources: map[string]*jsonschema.Schema{"": document},
+		address:   map[*jsonschema.Schema]*url.URL{document: {}},
+		resource:  map[*jsonschema.Schema]*jsonschema.Schema{},
+		anchors:   map[*jsonschema.Schema]map[string]*jsonschema.Schema{},
+
+		declaredTwice: map[string]bool{},
+	}
+	var embeddedAt, dynamicAt string
+	var refusal *AdapterError
+	var visit func(s, resource *jsonschema.Schema, pointer string)
+	visit = func(s, resource *jsonschema.Schema, pointer string) {
+		// draft-07 ignores everything beside a reference, an identifier included.
+		if s.ID != "" && !(index.draft7 && s.Ref != "") {
+			if id, err := url.Parse(s.ID); err == nil && id.Fragment != "" {
+				// draft-07 spells an anchor as an identifier holding only a
+				// fragment; 2020-12 refuses one when resolving.
+				index.anchor(resource, strings.TrimPrefix(s.ID, "#"), s)
+			} else if err == nil {
+				address := index.address[resource].ResolveReference(id)
+				if previous, taken := index.resources[address.String()]; taken && !sameSchema(previous, s) {
+					index.declaredTwice[address.String()] = true
+				}
+				index.resources[address.String()] = s
+				index.address[s] = address
+				resource = s
+				if s != document && embeddedAt == "" {
+					embeddedAt = pointer
+				}
+			}
+		}
+		index.resource[s] = resource
+		if !index.draft7 {
+			index.anchor(resource, s.Anchor, s)
+			index.anchor(resource, s.DynamicAnchor, s)
+		}
+		if s.DynamicRef != "" {
+			if dynamicAt == "" {
+				dynamicAt = pointer
+			}
+			if s.Ref != "" && refusal == nil {
+				refusal = &AdapterError{
+					Path:    instancePathFromPointer(pointer),
+					Keyword: "$dynamicRef",
+					Message: "the schema at #" + pointer + " carries both a reference and a dynamic reference, " +
+						"and the validator checks each position by standing one schema in for the reference " +
+						"there; write the dynamic reference in a schema of its own beside the reference, " +
+						"under allOf",
+					Err: ErrSchemaResolve(),
+				}
+			}
+		}
+		for _, child := range subSchemas(s) {
+			visit(child.schema, resource, pointer+"/"+child.segment)
+		}
+	}
+	visit(document, document, "")
+	if refusal == nil && dynamicAt != "" && embeddedAt != "" {
+		refusal = &AdapterError{
+			Path:    instancePathFromPointer(dynamicAt),
+			Keyword: "$dynamicRef",
+			Message: "the dynamic reference at #" + dynamicAt + " may name a different schema depending on " +
+				"where its evaluation starts, because the document embeds a resource under an identifier of its " +
+				"own at #" + embeddedAt + ", and the validator starts an evaluation at every position it checks",
+			Err: ErrSchemaResolve(),
+		}
+	}
+	if refusal != nil {
+		return nil, refusal
+	}
+	return index, nil
+}
+
+// anchor records that resource declares name at s.
+func (index *referenceIndex) anchor(resource *jsonschema.Schema, name string, s *jsonschema.Schema) {
+	if name == "" {
+		return
+	}
+	if index.anchors[resource] == nil {
+		index.anchors[resource] = map[string]*jsonschema.Schema{}
+	}
+	if previous, taken := index.anchors[resource][name]; taken && !sameSchema(previous, s) {
+		index.declaredTwice[anchorKey(index.address[resource], name)] = true
+	}
+	index.anchors[resource][name] = s
+}
+
+// sameSchema reports whether two schemas are one schema, or two copies of one
+// that encode identically.
+func sameSchema(a, b *jsonschema.Schema) bool {
+	if a == b {
+		return true
+	}
+	encodedA, errA := json.Marshal(a)
+	encodedB, errB := json.Marshal(b)
+	return errA == nil && errB == nil && string(encodedA) == string(encodedB)
+}
+
+// anchorKey is how an anchor declared in the resource at address is recorded
+// among the names declared twice: the address with the anchor as its fragment.
+func anchorKey(address *url.URL, name string) string {
+	key := *address
+	key.Fragment = name
+	return key.String()
+}
+
+// target returns the schema of the authored document the reference ref, held by
+// s, names, or nil with the reason it names none.
+func (index *referenceIndex) target(s *jsonschema.Schema, ref string) (*jsonschema.Schema, string) {
+	parsed, err := url.Parse(ref)
+	if err != nil {
+		return nil, "the reference " + strconv.Quote(ref) + " does not read as an address"
+	}
+	full := index.address[index.resource[s]].ResolveReference(parsed)
+	fragment := full.Fragment
+	resourceAddress := *full
+	resourceAddress.Fragment = ""
+	resource := index.resources[resourceAddress.String()]
+	if resource == nil {
+		return nil, "the reference " + strconv.Quote(ref) + " names a schema outside the document"
+	}
+	if index.declaredTwice[resourceAddress.String()] {
+		return nil, "the reference " + strconv.Quote(ref) + " names the identifier " +
+			strconv.Quote(resourceAddress.String()) + ", which more than one schema in the document declares"
+	}
+	var target *jsonschema.Schema
+	if fragment != "" && !strings.HasPrefix(fragment, "/") {
+		if index.declaredTwice[anchorKey(index.address[resource], fragment)] {
+			return nil, "the reference " + strconv.Quote(ref) + " names the anchor " + strconv.Quote(fragment) +
+				", which more than one schema in its resource declares"
+		}
+		target = index.anchors[resource][fragment]
+	} else {
+		target = schemaAtPointer(resource, fragment)
+	}
+	if target == nil {
+		return nil, "the reference " + strconv.Quote(ref) + " names nothing in the document"
+	}
+	return target, ""
+}
+
+// rootResolveError is the refusal of a schema whose root the library cannot
+// resolve, which is a schema nothing can be validated against.
+func rootResolveError(err error) *AdapterError {
+	return &AdapterError{
+		Path:    "",
+		Message: "schema.Resolve: " + err.Error(),
+		Err:     ErrSchemaResolve(),
+	}
+}
+
+// refuseStandingUp records, as the reason construction fails, the first
+// position whose schema does not resolve on its own.
+//
+// A position that cannot be stood up is not checked by the walk at all, and
+// neither is anything beneath it, so accepting the schema would leave every
+// value there accepted whatever it holds. Every reference has been carried to a
+// root definition by the time positions are built, so what reaches here is a
+// schema the library refuses for a reason of its own, which is quoted. The
+// first refusal stands: the construction sweep visits positions in a fixed
+// order, so the same schema is refused for the same position on every run.
+func (a *googleAdapter) refuseStandingUp(pointer string, err error) {
+	if a.refusal != nil {
+		return
+	}
+	a.refusal = &AdapterError{
+		Path:    instancePathFromPointer(pointer),
+		Message: "the schema at #" + pointer + " cannot be checked on its own: " + err.Error(),
+		Err:     ErrSchemaResolve(),
+	}
+}
+
+// citation returns the definition name a diagnostic cites for a position built
+// from the definition named name, where otherwise is what the position would
+// cite had the definition not been substituted for a reference there.
+//
+// A definition a reference was carried to cites the root definition it copies,
+// or, where it copies any other schema, what the position would cite had the
+// author written that schema in the reference's place: a carried name is one no
+// author wrote.
+func (a *googleAdapter) citation(name, otherwise string) string {
+	cited, carried := a.carried[name]
+	switch {
+	case !carried:
+		return name
+	case cited != "":
+		return cited
+	default:
+		return otherwise
+	}
 }
 
 // schemaLocations returns the locations a schema library's failure names,
@@ -255,125 +616,4 @@ func instancePathFromPointer(pointer string) string {
 		}
 	}
 	return strings.Join(out, ".")
-}
-
-// isPointerUnder reports whether location is pointer itself or a step
-// beneath it. The separator is required so that a sibling sharing a textual
-// prefix does not match.
-//
-// Both arguments are RFC 6901 JSON pointers, and every one begins with "/". The
-// shared containment check in pkg/pathscope judges names against a filesystem
-// root and would refuse every one of them, so this function must not be converted
-// to it. It is a deliberate non-filesystem carve-out.
-func isPointerUnder(location, pointer string) bool {
-	return location == pointer || strings.HasPrefix(location, pointer+"/")
-}
-
-// checkUnresolvedPositions checks the positions that could not be stood up
-// on their own, each by its own value against its own schema reached through
-// the whole document.
-//
-// The whole document is the only scope their references resolve in. A check
-// of the whole document, though, stops at the first failure the library finds,
-// and which failure that is depends on the order it visits a node's properties
-// in, which changes between calls: such a check can stop at a failure outside
-// every recorded position, or at one of them before it reaches the next, so
-// what it names would differ from call to call. Each position is instead
-// decided from its own value, as the caller's instance holds it, against its
-// own schema: a function of the instance and that position alone, so which
-// positions are named is the same on every call. Nothing at an enclosing value
-// takes part — a combinator, a conditional, a requirement, an enumeration, a
-// type — because the schema of a declared property applies to the property's
-// value whenever the value is present, whatever its siblings hold; its verdict
-// is therefore the one the whole document reaches wherever it reaches the
-// position, and the constraint at the enclosing value is the walk's to report
-// there.
-//
-// Judging only the position's own value is what stops the check from
-// reporting a second time on anything the walk covers, and it leaves nothing
-// the walk does not cover unchecked: a position that could not be stood up was
-// not descended into, so its whole subtree is a gap in the walk's coverage,
-// and that subtree is exactly what its own schema judges. A position whose
-// value is absent has nothing to check. A position beneath a when-gated value
-// is checked like any other, and its finding is withdrawn with the walk's when
-// the predicate is false. The findings are appended in position order, and the
-// caller's instance is read, never altered.
-//
-// A position is found in the instance by its dot-delimited path, so one whose
-// path runs through a property name containing a dot is not found there and
-// not checked, on any call.
-//
-// Each check is one library call over one value, with that call's two bounds.
-// It reports the first failure the library meets inside the position, so where
-// the value fails in more than one place inside it, one is named, and which one
-// can differ between calls where those places are reached through a map — two
-// declared properties, two keys matched by a pattern or left to additional
-// properties, two dependent schemas. And the failure is reported at the
-// position the location chain reached, which is as deep as the chain goes
-// before the reference moved it — the position itself where the reference sits
-// at the position, deeper where it sits below one.
-func (a *googleAdapter) checkUnresolvedPositions(instance any, rpt *Report) {
-	document := a.subResolved[""]
-	for _, position := range a.unresolved {
-		if position.checked == nil {
-			continue
-		}
-		value, present := navigate(instance, strings.Split(position.instancePath, "."))
-		if !present {
-			continue
-		}
-		err := position.checked.Validate(value)
-		if err == nil {
-			continue
-		}
-		path := position.instancePath
-		if deepest := locationBeforeMove(schemaLocations(err), position.pointer); deepest != "" {
-			if below := instancePathFromPointer(strings.TrimPrefix(deepest, position.pointer)); below != "" {
-				path = childPath(path, below)
-			}
-		}
-		// Nothing inside such a position was built, so a declaration of
-		// sensitivity there is read off the failure's own location chain,
-		// whose locations are pointers into the whole document.
-		rpt.append(a.libraryFinding(err, document, value, path, a.subDefinition[position.instancePath]))
-	}
-}
-
-// locationBeforeMove returns the deepest location the chain reaches at or
-// beneath pointer before a reference moves it elsewhere, or "" where the chain
-// never reaches pointer.
-//
-// Each step of a chain is beneath the one before it until a reference is
-// followed, and then the next location is wherever the reference points. So
-// the walk starts at the first location at or beneath pointer and stops at the
-// first step that is not beneath its predecessor. Taking the longest location
-// beneath pointer instead would be wrong exactly where it matters: a reference
-// pointing at a sibling inside the same recorded position moves the chain to a
-// location that is still beneath pointer, and naming it reports the referenced
-// field — which may hold a valid value — rather than the field carrying the
-// reference.
-func locationBeforeMove(locations []string, pointer string) string {
-	deepest := ""
-	for _, location := range locations {
-		if deepest == "" {
-			if isPointerUnder(location, pointer) {
-				deepest = location
-			}
-			continue
-		}
-		if !isPointerUnder(location, deepest) {
-			break
-		}
-		deepest = location
-	}
-	return deepest
-}
-
-// sortUnresolvedPositions orders the recorded positions by their location
-// in the schema document, so the order their findings are appended in does
-// not depend on the order the construction sweep happened to visit them in.
-func (a *googleAdapter) sortUnresolvedPositions() {
-	sort.Slice(a.unresolved, func(i, j int) bool {
-		return a.unresolved[i].pointer < a.unresolved[j].pointer
-	})
 }

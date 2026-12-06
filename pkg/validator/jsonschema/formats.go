@@ -215,34 +215,20 @@ func formatFinding(format string, value any, path, definition string) (Finding, 
 
 // libraryRegions lists the sub-schemas the library evaluates whole at a position,
 // on the walk's behalf, because the walk does not descend into them there: the
-// schema a reference names where the reference could not be substituted for the
-// position — it carries a constraint of its own beside it — and the then: branch
-// of a when-gated position, which the reduced copy keeps and the library applies.
+// schema a reference names where the walk leaves the reference as written. Its
+// callers ask only where the reference is not walked as a branch of its own, which
+// leaves a definition that names itself without a value between.
 //
 // The library checks everything in them except format, so each is swept for
-// format (see sweepFormats). The else: branch of a when-gated position is not
-// listed: it applies only when the predicate is false, which the walk does not
-// know, and the predicate pass sweeps it when it applies.
+// format (see sweepFormats).
 func (a *googleAdapter) libraryRegions(s *jsonschema.Schema) []*jsonschema.Schema {
-	if s == nil {
+	if s == nil || s.Ref == "" {
 		return nil
 	}
-	var out []*jsonschema.Schema
-	if s.Ref != "" {
-		if target := a.referenceTarget(s.Ref, s.Defs); target != nil {
-			out = append(out, target)
-		}
+	if target := a.referenceTarget(s.Ref, s.Defs); target != nil {
+		return []*jsonschema.Schema{target}
 	}
-	if carriesWhenPredicate(s) && s.Then != nil && isTrueSchema(s.If) {
-		out = append(out, s.Then)
-	}
-	return out
-}
-
-// isTrueSchema reports whether s is the schema every value satisfies, which is
-// how `true` decodes in a schema position.
-func isTrueSchema(s *jsonschema.Schema) bool {
-	return s != nil && reflect.ValueOf(*s).IsZero()
+	return nil
 }
 
 // referenceTarget resolves a reference into the document for the format sweep: a
@@ -315,9 +301,8 @@ type sweepKey struct {
 }
 
 // sweepFormats checks format across a region of the schema the library
-// evaluates whole — see libraryRegions, the unresolved positions and the else:
-// branch of a when-gated position — so a value there is held to its format as it
-// is everywhere the walk reaches itself.
+// evaluates whole — see libraryRegions — so a value there is held to its format
+// as it is everywhere the walk reaches itself.
 //
 // It follows the applicators that apply unconditionally: declared, pattern and
 // additional properties, array elements, allOf and in-document references. It does
@@ -352,7 +337,7 @@ func (a *googleAdapter) sweepFormats(s *jsonschema.Schema, instance any, path, d
 		target := a.referenceTarget(s.Ref, s.Defs)
 		inside := definition
 		if name, ok := strings.CutPrefix(s.Ref, localDefsPrefix); ok && !strings.Contains(name, "/") {
-			inside = name
+			inside = a.citation(name, definition)
 		}
 		a.sweepFormats(target, instance, path, inside, rpt, seen, sensitive)
 	}
@@ -402,17 +387,6 @@ func (a *googleAdapter) sweepFormats(s *jsonschema.Schema, instance any, path, d
 			}
 		}
 	}
-}
-
-// sweepSchema sweeps one region the library evaluates whole.
-//
-// The region starts out not sensitive: whether the position it is swept at holds
-// a sensitive value is that position's to decide, and it does so over everything
-// the position reports, the sweep's findings included.
-func (a *googleAdapter) sweepSchema(s *jsonschema.Schema, instance any, path, definition string, rpt *Report) {
-	start := len(rpt.Findings)
-	a.sweepFormats(s, instance, path, definition, rpt, map[sweepKey]bool{}, false)
-	withholdBesideWithheld(rpt.Findings[start:])
 }
 
 // sweepRegions sweeps every region the library evaluates whole at one position.

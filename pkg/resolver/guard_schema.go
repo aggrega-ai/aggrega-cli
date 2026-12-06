@@ -520,10 +520,9 @@ func pillarConformanceFindings(
 	// — drop any whose FieldPath is a strict segment-wise prefix of another's —
 	// so one violation maps to one finding while independent violations stay
 	// distinct. The reduction reads paths alone, so one independent violation
-	// does not stay distinct: a definition checked whole at the position holding
-	// a reference written beside other keywords is reported at that position, and
-	// a finding beneath it drops that report until the deeper one is fixed. The
-	// pillar still fails, so nothing builds past it.
+	// does not stay distinct: a value failing a constraint of its own position is
+	// reported at that position, and a finding beneath it drops that report until
+	// the deeper one is fixed. The pillar still fails, so nothing builds past it.
 	leaves := leafmostFindings(rpt.Findings)
 
 	declared := DeclaredSensitiveLeaves(compiled)

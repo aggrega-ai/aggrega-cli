@@ -204,16 +204,10 @@ func TestWalkRecursesPatternPropertiesAndDependentSchemas(t *testing.T) {
 	}
 }
 
-// TestIndexSubSchemasSkipsUnresolvable verifies indexSubSchemas
-// tolerates sub-schemas whose $ref targets are at the root's $defs:
-// the sub-schema's standalone Resolve fails (no $defs in the
-// sub-schema scope) but the root schema's Resolve succeeds (the
-// $defs are at the root). The indexer skips such cases silently;
-// validation continues via the deterministic walk for the
-// resolvable sub-schemas and via the standard library path for
-// $ref-using subtrees. (TestValidateAnyOfWithDefs covers the
-// downstream Validate behavior; this test exercises the indexer's
-// tolerance branch.)
+// TestIndexSubSchemasSkipsUnresolvable verifies indexSubSchemas stands
+// up a sub-schema whose $ref names one of the root's $defs: the
+// sub-schema's own scope carries no $defs, so the root's are carried
+// onto it, and the position is indexed and checked rather than left out.
 func TestIndexSubSchemasSkipsUnresolvable(t *testing.T) {
 	t.Parallel()
 
@@ -363,9 +357,9 @@ func TestWalkSchemaSerialisable(t *testing.T) {
 }
 
 // TestUnresolvableBranchPositionIsReported pins that a branch whose reference
-// cannot be stood up on its own is still checked: its enclosing position
-// carries the same reference, fails to resolve with it, and is recorded, so
-// the whole-document check reaches the branch and a value it refuses is named.
+// points into a declared property is walked like any other once the reference
+// is carried to a definition: a value it refuses is named at the value at
+// fault, inside the branch's own position.
 func TestUnresolvableBranchPositionIsReported(t *testing.T) {
 	t.Parallel()
 
@@ -373,13 +367,14 @@ func TestUnresolvableBranchPositionIsReported(t *testing.T) {
 		name     string
 		property string
 		document string
+		path     string
 	}{
-		{"an anyOf branch", `{"anyOf":[{"$ref":"#/properties/shape"},{"type":"integer"}]}`, `{"spec":"a"}`},
-		{"a oneOf branch", `{"oneOf":[{"$ref":"#/properties/shape"},{"type":"integer"}]}`, `{"spec":"a"}`},
-		{"an allOf branch", `{"allOf":[{"$ref":"#/properties/shape"}]}`, `{"spec":"a"}`},
-		{"an additionalProperties schema", `{"type":"object","additionalProperties":{"$ref":"#/properties/shape"}}`, `{"spec":{"k":"a"}}`},
-		{"a patternProperties schema", `{"type":"object","patternProperties":{"^k":{"$ref":"#/properties/shape"}}}`, `{"spec":{"k":"a"}}`},
-		{"an items schema", `{"type":"array","items":{"$ref":"#/properties/shape"}}`, `{"spec":["a"]}`},
+		{"an anyOf branch", `{"anyOf":[{"$ref":"#/properties/shape"},{"type":"integer"}]}`, `{"spec":"a"}`, "spec"},
+		{"a oneOf branch", `{"oneOf":[{"$ref":"#/properties/shape"},{"type":"integer"}]}`, `{"spec":"a"}`, "spec"},
+		{"an allOf branch", `{"allOf":[{"$ref":"#/properties/shape"}]}`, `{"spec":"a"}`, "spec"},
+		{"an additionalProperties schema", `{"type":"object","additionalProperties":{"$ref":"#/properties/shape"}}`, `{"spec":{"k":"a"}}`, "spec.k"},
+		{"a patternProperties schema", `{"type":"object","patternProperties":{"^k":{"$ref":"#/properties/shape"}}}`, `{"spec":{"k":"a"}}`, "spec.k"},
+		{"an items schema", `{"type":"array","items":{"$ref":"#/properties/shape"}}`, `{"spec":["a"]}`, "spec[0]"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -395,10 +390,10 @@ func TestUnresolvableBranchPositionIsReported(t *testing.T) {
 				t.Fatalf("validate: %v", err)
 			}
 			if len(report.Findings) != 1 {
-				t.Fatalf("expected exactly one finding, at spec; got %d: %v", len(report.Findings), report.Findings)
+				t.Fatalf("expected exactly one finding, at %s; got %d: %v", c.path, len(report.Findings), report.Findings)
 			}
-			if got := report.Findings[0].FieldPath; got != "spec" {
-				t.Errorf("finding named %q, want %q", got, "spec")
+			if got := report.Findings[0].FieldPath; got != c.path {
+				t.Errorf("finding named %q, want %q", got, c.path)
 			}
 		})
 	}

@@ -51,8 +51,8 @@ func TestDeclaresSensitiveCountsOnlyTheBooleanTrue(t *testing.T) {
 //   - aliased: a declaration written beside a reference, which the walk
 //     substitutes for the schema it names;
 //   - wrapped: a position whose reference carries a constraint of its own beside
-//     it, so the schema it names is checked whole and a sensitive property inside
-//     it is reported at the referring position;
+//     it, so the schema it names is walked as a branch applied in place and a
+//     sensitive property inside it is reported at its own path;
 //   - address: a format beneath a declaration, which the format sweep judges;
 //   - plain and entries[].label: neighbours that declare nothing.
 const sensitiveFixtureSchema = `{
@@ -117,9 +117,9 @@ func validateFixture(t *testing.T, instance map[string]any, opts ...Option) []Fi
 //
 // Planted defects each fail a row: dropping the inheritance fails the object row;
 // reading the declaration only after a reference is substituted fails the row
-// written beside one; reading only the position a finding lands on, rather than the
-// failure's location chain, fails the row checked whole behind a reference; and
-// leaving the format sweep unaware fails the format row.
+// written beside one; dropping the declaration from the branch a reference beside a
+// constraint names fails the row behind such a reference; and leaving the format
+// check unaware fails the format row.
 func TestAValueDeclaredSensitiveIsWithheldFromEveryFindingAtItsPosition(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -173,10 +173,11 @@ func TestAValueDeclaredSensitiveIsWithheldFromEveryFindingAtItsPosition(t *testi
 			value:    "x-6d5e4f",
 		},
 		{
-			name:     "a sensitive property inside a schema a reference names and the library checks whole",
+			name:     "a sensitive property inside the schema a reference beside a constraint names",
 			instance: map[string]any{"wrapped": map[string]any{"inner": "PRIVATE-7a8b9c"}},
-			path:     "wrapped",
+			path:     "wrapped.inner",
 			value:    "PRIVATE-7a8b9c",
+			expects:  `against /$defs/Holder: pattern: ` + redact.Placeholder() + ` does not satisfy pattern "^PUBLIC:"` + withheldNotice,
 		},
 		{
 			name:     "a format beneath a declaration",

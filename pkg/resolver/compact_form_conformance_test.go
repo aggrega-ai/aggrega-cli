@@ -106,7 +106,7 @@ func TestPillarConformance_EscapeHatchTakesJSONSchema(t *testing.T) {
 		), ".some_complex_field", "not allowed"},
 		{"a recursive element of the wrong type", object(
 			"tree", object("name", "a", "children", []any{object("name", "b", "children", []any{object("name", 5)})}),
-		), ".tree.children", `want "string"`},
+		), ".tree.children[0].children[0].name", `want "string"`},
 	})
 }
 
@@ -146,7 +146,7 @@ func TestPillarConformance_RequiredInsidePropertiesIsEnforced(t *testing.T) {
 // TestPillarConformance_PointerIntoAPropertyReadsFromItsPillar measures values
 // against a pointer into a declared property, spelled from the root of the
 // pillar it is written in: it resolves, and a value failing through it is
-// refused at the field carrying the pointer rather than at the field it names.
+// refused at the value at fault, as one failing through a definition is.
 func TestPillarConformance_PointerIntoAPropertyReadsFromItsPillar(t *testing.T) {
 	t.Parallel()
 
@@ -163,7 +163,7 @@ func TestPillarConformance_PointerIntoAPropertyReadsFromItsPillar(t *testing.T) 
 `, []conformanceCase{
 		{"conforming", object("primary", requests("250m"), "secondary", requests("500m")), "", ""},
 		{"an invalid value through the pointer", object("primary", requests("250m"), "secondary", requests("lots")),
-			".secondary.resources", "does not match"},
+			".secondary.resources.requests.cpu", "does not match"},
 	})
 }
 

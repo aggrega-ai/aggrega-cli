@@ -49,8 +49,9 @@ import (
 //     subtree, which includes any then: constraints in the
 //     compact-form-emitted shape).
 //     - On falsy + else: present: drop the walk's findings for this
-//     subtree and validate the sub-instance against the pre-resolved
-//     else: branch (findings rebased to the sub-instance's path).
+//     subtree and walk the sub-instance through the indexed else:
+//     branch, as a combinator branch is walked, so each failure is
+//     named at its own path.
 //     - On falsy + no else: present: drop the walk's findings for this
 //     subtree (no constraint applies when falsy and no else: was
 //     authored).
@@ -134,13 +135,6 @@ func (a *googleAdapter) Validate(instance any, ctx *Context) (*Report, error) {
 	// order, on every run.
 	a.deterministicWalk(instance, "", rpt)
 
-	// The positions the walk cannot reach, checked against the whole
-	// document because that is the only scope their references resolve in.
-	// Placed here so that a subtree switched off by a falsy predicate drops
-	// these findings along with the walk's, rather than keeping a finding
-	// for a constraint the author gated away.
-	a.checkUnresolvedPositions(instance, rpt)
-
 	// Predicate-inert mode: the caller lacks the correct parameter context for
 	// the conditional extensions, so do not evaluate them. The deterministic
 	// walk (Step 1) already validated the unconditional structural constraints;
@@ -221,23 +215,10 @@ nextWhen:
 		// Falsy: drop the walk's findings under this subtree.
 		rpt.Findings = filterOutPath(rpt.Findings, whenPathStr)
 
-		// If else: was authored, validate against it. An absent value has
+		// If else: was authored, walk the value through it. An absent value has
 		// nothing for it to check.
-		if wn.elseResolved != nil && present {
-			if err := wn.elseResolved.Validate(subInstance); err != nil {
-				start := len(rpt.Findings)
-				a.libraryErrorToFindingsWithPathPrefix(rpt, err, whenPathStr, subInstance)
-				// The branch is checked whole, so no position inside it was built
-				// to carry a declaration; the failure's own location chain is read
-				// for one instead.
-				if a.withholdSensitive || a.withholdEvery != "" {
-					node, sensitive := chainDeclaresSensitive(wn.elseResolved.Schema(), schemaLocations(err))
-					for i := start; i < len(rpt.Findings); i++ {
-						rpt.Findings[i] = a.withheldFindingAt(rpt.Findings[i], node, "", sensitive)
-					}
-				}
-			}
-			a.sweepSchema(wn.elseSchema, subInstance, whenPathStr, "", rpt)
+		if wn.elseBranch != nil && present {
+			rpt.Findings = append(rpt.Findings, a.walkBranch(wn.elseBranch, subInstance, whenPathStr).Findings...)
 		}
 
 		// Record this path as consumed; nested when: nodes inside it
@@ -354,6 +335,15 @@ func (a *googleAdapter) deterministicWalk(instance any, path string, rpt *Report
 		for _, k := range sortedKeys(m) {
 			subPath := childPath(path, k)
 
+			// Declared in Properties at a position where a definition that
+			// contains itself is met again: walked through the branch built
+			// for it, which closes on itself and so reaches as deep as the
+			// value goes.
+			if recursion, recursive := a.recursion[subPath]; recursive {
+				rpt.Findings = append(rpt.Findings, a.walkBranch(recursion, m[k], subPath).Findings...)
+				continue
+			}
+
 			// Arm 1: declared in Properties. Validated against the
 			// position's own constraints, with its declared property values
 			// pruned away — the recursion on the next line reaches those in
@@ -366,20 +356,6 @@ func (a *googleAdapter) deterministicWalk(instance any, path string, rpt *Report
 				}
 				a.checkFormatAt(subPath, m[k], rpt, a.subDefinition[subPath])
 				a.deterministicWalk(m[k], subPath, rpt)
-				continue
-			}
-
-			// Also declared, but as a position that could not be stood up on
-			// its own. It is still a declared property, so it must not fall
-			// through the arms below: a key the author was invited to write
-			// would otherwise be refused by a closed parent as one it never
-			// declared — a refusal naming the wrong problem, on a document
-			// that may have nothing wrong with it at all. Its constraints are
-			// checked against the whole document instead, which is the only
-			// scope its reference resolves in. That check is the library's, which
-			// ignores format, so the position's schema is swept for it here.
-			if a.isUnresolvedPosition(subPath) {
-				a.sweepSchema(a.unresolvedNodes[subPath], m[k], subPath, a.subDefinition[subPath], rpt)
 				continue
 			}
 
@@ -428,6 +404,12 @@ func (a *googleAdapter) deterministicWalk(instance any, path string, rpt *Report
 	}
 	if notBranch, ok := a.notIndexes[path]; ok {
 		evaluateNot(a, notBranch, instance, path, rpt)
+	}
+
+	// The schema a reference beside constraints of its own names, applied in
+	// place.
+	if reference, ok := a.references[path]; ok {
+		rpt.Findings = append(rpt.Findings, a.walkBranch(reference, instance, path).Findings...)
 	}
 
 	// DependentSchemas evaluation at this path.
@@ -656,6 +638,12 @@ func (a *googleAdapter) walkBranchPosition(bi *branchIndex, instance any, path s
 	}
 	if notBranch, ok := bi.notIndexes[""]; ok {
 		evaluateNot(a, notBranch, instance, path, rpt)
+	}
+
+	// The schema a reference beside the branch's own constraints names,
+	// applied in place.
+	if bi.reference != nil {
+		rpt.Findings = append(rpt.Findings, a.walkBranch(bi.reference, instance, path).Findings...)
 	}
 
 	// dependentSchemas at this branch.
@@ -921,42 +909,4 @@ func isUnderPath(child, path string) bool {
 		return true
 	}
 	return strings.HasPrefix(child, path+".") || strings.HasPrefix(child, path+"[")
-}
-
-// libraryErrorToFindingsWithPathPrefix appends the one finding a schema
-// library's failure against a sub-instance produces, placed in the root
-// instance's path space: the position the failure's location chain names
-// inside the sub-instance (see extractPath), beneath prefix, the sub-instance's
-// own path, or prefix itself where the chain names the sub-instance's root.
-// A nil error appends nothing.
-//
-// A library reports one failure per call, so one call yields one finding.
-func (a *googleAdapter) libraryErrorToFindingsWithPathPrefix(rpt *Report, err error, prefix string, instance any) {
-	if err == nil {
-		return
-	}
-	subPath := extractPath(err)
-	full := prefix
-	if subPath != "" {
-		full = prefix + "." + subPath
-	}
-	rpt.append(Finding{
-		FieldPath: full,
-		Keyword:   "validation",
-		Message:   findingMessage(err, instance, ""),
-	})
-}
-
-// extractPath reads the library error's location chain and returns the
-// dot-delimited instance position the failure belongs to ("tlsConfig").
-// Keywords that do not advance instance position (`then`, `else`, `if`,
-// `allOf`, `anyOf`, `oneOf`, `not`, numeric indices) are skipped.
-//
-// The whole chain is read, not its last location: a reference moves the
-// chain to the referenced declaration, so the last location names where the
-// constraint is declared while the position reached before the move names
-// the value that failed. The chain is read by schemaLocations, the one
-// reader of it, and the position by instancePathFromPointer.
-func extractPath(err error) string {
-	return instancePathFromPointer(locationBeforeMove(schemaLocations(err), ""))
 }

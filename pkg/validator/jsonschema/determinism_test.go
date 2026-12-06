@@ -5,6 +5,7 @@ package jsonschema
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -576,28 +577,34 @@ func TestAKeywordFamilyIsModelledWholeOrNotAtAll(t *testing.T) {
 	}
 }
 
-// requireStableAcrossPasses validates the same instance many times and
-// fails on the first pass whose rendered report differs, returning the
-// stable rendering for further assertions.
+// requireStableAcrossPasses validates the same instance many times and fails
+// when the rendered reports differ, naming every distinct report with the
+// number of passes that produced it, and returns the stable rendering for
+// further assertions.
 func requireStableAcrossPasses(t *testing.T, validator Validator, instance func() map[string]any, passes int) string {
 	t.Helper()
-	var first string
+	counts := map[string]int{}
+	var seen []string
 	for pass := 0; pass < passes; pass++ {
 		report, err := validator.Validate(instance(), nil)
 		if err != nil {
 			t.Fatalf("pass %d: Validate: %v", pass, err)
 		}
 		rendered := renderFindings(report)
-		if pass == 0 {
-			first = rendered
-			continue
+		if counts[rendered] == 0 {
+			seen = append(seen, rendered)
 		}
-		if rendered != first {
-			t.Fatalf("the report varies between validations of the same instance.\nfirst pass:\n%s\npass %d:\n%s",
-				first, pass, rendered)
-		}
+		counts[rendered]++
 	}
-	return first
+	if len(seen) > 1 {
+		var split strings.Builder
+		for _, rendered := range seen {
+			fmt.Fprintf(&split, "%d of %d passes:\n%s", counts[rendered], passes, rendered)
+		}
+		t.Fatalf("the report varies between validations of the same instance: %d distinct reports in %d passes.\n%s",
+			len(seen), passes, split.String())
+	}
+	return seen[0]
 }
 
 func mustValidator(t *testing.T, schemaJSON string) Validator {

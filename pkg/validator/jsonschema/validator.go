@@ -68,10 +68,11 @@ type Context struct {
 // the schema is resolved once at construction; each x-aggrega-when: and
 // x-aggrega-validate: node has its template pre-compiled; then: / else:
 // branches are pre-resolved and cached. Resolution errors surface at
-// construction time (fail-fast for the calling pipeline).
+// construction time (fail-fast for the calling pipeline), and so does a
+// position whose schema cannot be checked on its own.
 //
-// The schema must not be mutated after New returns; the adapter holds
-// references into it.
+// The schema is never modified, and must not be mutated after New returns;
+// the adapter holds references into it.
 //
 // Each Option adjusts how the Validator reports what it finds; with none it
 // reports as it always has.
@@ -101,16 +102,26 @@ func New(schema *jsonschema.Schema, opts ...Option) (Validator, error) {
 		return nil, err
 	}
 
+	// Every reference is pointed at a definition the walk carries onto each
+	// position, so every position stands up on its own and none is left to a
+	// library call over a whole subtree; see carryReferences. Both refusals above
+	// read the schema as the author wrote it, so what they name is a location in
+	// the author's document.
+	carried, err := carryReferences(schema)
+	if err != nil {
+		return nil, err
+	}
+	document := carried.schema
+
 	a := &googleAdapter{
-		root:                  schema,
+		root:                  document,
 		formats:               map[string]string{},
 		regions:               map[string][]*jsonschema.Schema{},
-		unresolvedNodes:       map[string]*jsonschema.Schema{},
 		subResolved:           map[string]*jsonschema.Resolved{},
 		subPruned:             map[string]*jsonschema.Resolved{},
 		subDefinition:         map[string]string{},
 		required:              map[string][]string{},
-		rootDefs:              schema.Defs,
+		rootDefs:              document.Defs,
 		additionalPropsBranch: map[string]*branchIndex{},
 		oneOfBranches:         map[string][]*branchIndex{},
 		allOfBranches:         map[string][]*branchIndex{},
@@ -120,15 +131,18 @@ func New(schema *jsonschema.Schema, opts ...Option) (Validator, error) {
 		dependentSchemas:      map[string][]*dependentEntry{},
 		keywords:              map[string]*positionKeywords{},
 		expanding:             map[string]bool{},
+		recursion:             map[string]*branchIndex{},
+		references:            map[string]*branchIndex{},
 		withholdSensitive:     chosen.withholdSensitive,
 		withholdEvery:         chosen.withholdEvery,
 		sensitive:             map[string]*jsonschema.Schema{},
+		carried:               carried.cited,
 	}
 
 	// First pass: walk the schema to find x-aggrega-when: and
-	// x-aggrega-validate: nodes; pre-compile templates; pre-resolve
-	// then: / else: branches.
-	if err := a.walk(schema, nil); err != nil {
+	// x-aggrega-validate: nodes; pre-compile templates; build the else:
+	// branch of each x-aggrega-when: node for the walk.
+	if err := a.walk(document, nil, ""); err != nil {
 		return nil, err
 	}
 
@@ -141,25 +155,19 @@ func New(schema *jsonschema.Schema, opts ...Option) (Validator, error) {
 	//
 	// The root path (path == "") is the schema's own Resolve. A root
 	// resolution failure propagates as ErrSchemaResolve — fail-fast
-	// for the calling pipeline. Sub-schema resolution failures (e.g.
-	// $ref to root-level $defs from a sub-context) are tolerated by
-	// indexSubSchemas and surface as a documented walker-
-	// completeness gap rather than a construction error.
-	if err := a.indexSubSchemas(schema, "", a.rootDefs, "", ""); err != nil {
+	// for the calling pipeline. A position below the root that does
+	// not resolve on its own refuses the schema as well, through
+	// a.refusal below, because nothing would check it.
+	if err := a.indexSubSchemas(document, "", a.rootDefs, "", ""); err != nil {
 		return nil, err
 	}
 
-	// A leftover-value keyword within reach whose own schema did not build
-	// refuses the schema too; see refuseUnmodelledTail.
+	// A position or branch that did not stand up on its own, or a
+	// leftover-value keyword within reach whose own schema did not build,
+	// refuses the schema too; see refuseStandingUp and refuseUnmodelledTail.
 	if a.refusal != nil {
 		return nil, a.refusal
 	}
-
-	// Positions the sweep could not stand up on their own are checked
-	// against the whole document per call, and ordering them by document
-	// location here is what keeps that check's attribution independent of
-	// the order the sweep happened to visit them in.
-	a.sortUnresolvedPositions()
 
 	return a, nil
 }
@@ -226,11 +234,11 @@ type googleAdapter struct {
 	// content.
 	validateNodes []validateNode
 
-	// rootDefs holds direct (un-cloned) references to the input
-	// schema's $defs entries. New() passes this map as the initial
-	// ambient $defs into indexSubSchemas; the walker threads the
-	// ambient set through recursion (parent's ambient unioned with
-	// each level's local $defs, local overriding) so any non-root
+	// rootDefs holds direct (un-cloned) references to the $defs entries
+	// at the root of the document the index is built from. New() passes
+	// this map as the initial ambient $defs into indexSubSchemas; the
+	// walker threads the ambient set through recursion (parent's ambient
+	// unioned with each level's local $defs, local overriding) so any non-root
 	// sub-schema's $ref → #/$defs/X resolves against the correct
 	// enclosing scope. Each graft point in indexSubSchemas clones
 	// the ambient entries via CloneSchemas() before installing them
@@ -241,25 +249,14 @@ type googleAdapter struct {
 	// preserved across the construction sweep. The un-cloned-handle
 	// posture matches the adapter's "schema must not be mutated
 	// after New returns" precondition: rootDefs is a read-only
-	// pointer into the input schema.
+	// pointer into that document.
 	rootDefs map[string]*jsonschema.Schema
 
-	// unresolved names the positions that could not be stood up as
-	// schemas in their own right, each with its location in the schema
-	// document. A position lands here when its own reference — or one
-	// below it — names something a standalone position does not carry,
-	// which is every reference shape but a name in the definitions in
-	// scope. Empty for a schema whose references all name definitions,
-	// which is what makes the per-call check over the whole document cost
-	// nothing at all for such a schema.
-	//
-	// The entries are what turns a blind spot into a checked position. A
-	// position that cannot be stood up is not descended into either, so
-	// its whole subtree is invisible to the walk; recording it lets the
-	// per-call check reach that subtree through the document, where the
-	// reference does resolve. Sorted by document location at construction,
-	// so attribution does not depend on visit order.
-	unresolved []unresolvedPosition
+	// carried maps the name of each definition a reference was carried to
+	// onto the name a diagnostic cites for it, empty where it copies a schema
+	// no author named; see carryReferences and citation. Nil for a document
+	// that needed nothing carried.
+	carried map[string]string
 
 	// additionalPropsBranch maps a parent path to its
 	// AdditionalProperties-as-schema branchIndex. Populated only when
@@ -289,16 +286,36 @@ type googleAdapter struct {
 	patternPropsResolved map[string][]*patternEntry
 
 	// expanding names the reusable definitions currently being substituted
-	// for a reference during index construction. A schema may define a
+	// for a reference at a position indexed by path. A schema may define a
 	// structure that contains itself — a subsystem holding subsystems, a
 	// provenance record pointing at a provenance record — and substituting
 	// such a definition for its own reference would never terminate. A
-	// definition already being expanded is left as the reference it was,
-	// which is the behaviour before substitution existed.
+	// position where a definition being expanded is met again is indexed as
+	// a branch instead, recorded in recursion.
 	//
 	// Construction is single-threaded (New builds the index before
 	// returning the adapter), so a plain map needs no guarding.
 	expanding map[string]bool
+
+	// recursion maps the instance path of each position where a definition
+	// being expanded is met again to the branch built for that definition,
+	// which closes on itself (see buildBranchIndex). The walk walks the branch
+	// at such a position in place of the index entries it has none of.
+	recursion map[string]*branchIndex
+
+	// references maps the instance path of each position carrying a reference
+	// beside constraints of its own to the branch built for the schema the
+	// reference names, which the walk applies there in place.
+	references map[string]*branchIndex
+
+	// expansions is the stack of definitions being substituted for a
+	// reference while branches are built, innermost last, and depth counts the
+	// values below the start of the construction the branch in hand applies
+	// to. Together they let a definition met again one value or more beneath
+	// where it is expanded close on the branch already being built for it.
+	// Construction only.
+	expansions []expansion
+	depth      int
 
 	// dependentSchemas maps a parent path to its trigger-key-keyed
 	// dependent sub-schemas. Each entry is (triggerKey,
@@ -314,8 +331,10 @@ type googleAdapter struct {
 	// families needs walking there.
 	keywords map[string]*positionKeywords
 
-	// root is the schema document New was handed, read to resolve an
-	// in-document reference inside a region the format sweep covers.
+	// root is the document the index is built from — the schema New was
+	// handed, with its references carried where they needed to be (see
+	// carryReferences) — read to resolve an in-document reference inside a
+	// region the format sweep covers.
 	root *jsonschema.Schema
 
 	// formats maps an instance path to the format its position declares, for
@@ -327,11 +346,6 @@ type googleAdapter struct {
 	// whole at that position on the walk's behalf, each swept for format; see
 	// libraryRegions.
 	regions map[string][]*jsonschema.Schema
-
-	// unresolvedNodes maps the instance path of each position that could not be
-	// stood up on its own to its schema, so the format sweep reaches the subtree
-	// the whole-document check covers for everything else.
-	unresolvedNodes map[string]*jsonschema.Schema
 
 	// refusal is the first position the construction sweep found it cannot
 	// enforce, and the error New returns for it; nil when there is none.
@@ -367,8 +381,9 @@ type googleAdapter struct {
 //
 // A branch is a leaf when it declares no properties, no nested
 // combinators (oneOf/allOf/anyOf/not), no patternProperties, no
-// dependentSchemas and no additionalProperties — the resolved field is
-// populated for exactly those, and nil otherwise. A leaf's constraints
+// dependentSchemas, no additionalProperties, nothing the keyword index
+// picks up and no reference beside constraints of its own — the resolved
+// field is populated for exactly those, and nil otherwise. A leaf's constraints
 // (type, pattern, enum, range) produce one stable message per call with
 // no map iteration behind them, so validating against it directly is
 // deterministic. A compound branch is walked construct by construct
@@ -399,6 +414,11 @@ type branchIndex struct {
 	// branch declares none. A branch excluded by `not` reports
 	// it as the reason a matching value is refused; see evaluateNot.
 	description string
+
+	// reference is the branch built for the schema a reference beside this
+	// branch's own constraints names, applied in place; nil where the branch
+	// carries no such reference.
+	reference *branchIndex
 
 	// ownPruned carries a compound branch's own constraints — the
 	// declared property names, closedness, the property-count bounds, the
@@ -473,14 +493,12 @@ type whenNode struct {
 	// schema authored no then: clause (rare in compact-form output).
 	thenResolved *jsonschema.Resolved
 
-	// elseResolved is the pre-resolved else: branch. nil when the
-	// author omitted else:, in which case no constraint applies when the
-	// predicate is falsy.
-	elseResolved *jsonschema.Resolved
-
-	// elseSchema is the else: branch as authored, swept for format when the
-	// predicate is falsy, since the library checking elseResolved ignores it.
-	elseSchema *jsonschema.Schema
+	// elseBranch is the else: branch, indexed for the walk exactly as a
+	// combinator branch is, so a value failing it in several places is named
+	// at each of them, the same ones on every call. nil when the author
+	// omitted else:, in which case no constraint applies when the predicate
+	// is falsy.
+	elseBranch *branchIndex
 }
 
 // validateNode is a single x-aggrega-validate: position with its

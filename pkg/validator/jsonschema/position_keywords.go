@@ -5,6 +5,7 @@ package jsonschema
 
 import (
 	"reflect"
+	"sort"
 	"strconv"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -52,10 +53,12 @@ type positionKeywords struct {
 	// report them.
 	closed bool
 
-	// conditional carries an if/then/else applicator, and is nil both when
-	// the position declares none and when the position carries a when:
-	// predicate. A predicate replaces the applicator rather than joining
-	// it, so the two are never evaluated together.
+	// conditional carries an if/then/else applicator, and is nil when the
+	// position declares none. At a position carrying a when: predicate it is
+	// the wrapper written for standard consumers — an if: every value
+	// satisfies, so its then: applies — and the walk evaluates it as any
+	// consumer would: the predicate's own pass keeps what it reports while the
+	// predicate holds and withdraws it while it does not.
 	conditional *conditionalBranches
 
 	// unevaluatedProperties and unevaluatedItems constrain what no other
@@ -66,6 +69,14 @@ type positionKeywords struct {
 	// populated.
 	unevaluatedProperties *tailConstraint
 	unevaluatedItems      *tailConstraint
+
+	// dependentRequired carries the position's dependentRequired triggers one
+	// to a schema, in trigger order. A library checking them together reaches
+	// them by iterating a map and stops at the first trigger whose requirement
+	// is unmet, so where several are, which one is named changes between
+	// calls; checked one at a time, each unmet requirement is named, in the
+	// library's own words, the same way on every call.
+	dependentRequired []*jsonschema.Resolved
 
 	// definition names the reusable definition this position was built from,
 	// its own or an enclosing one's, and is empty where none was. Every
@@ -111,6 +122,11 @@ func (a *googleAdapter) buildPositionKeywords(s *jsonschema.Schema, ambientDefs 
 		return nil
 	}
 
+	// Every keyword indexed here but the conditional constrains a value
+	// beneath this one — a key, an element, a leftover property — which is what
+	// lets a definition that contains itself close on itself there (see
+	// buildBranchIndex).
+	a.depth++
 	pk := &positionKeywords{
 		minProperties: s.MinProperties,
 		maxProperties: s.MaxProperties,
@@ -124,7 +140,9 @@ func (a *googleAdapter) buildPositionKeywords(s *jsonschema.Schema, ambientDefs 
 
 	// The element keywords are modelled together or not at all, and the reason
 	// is a correctness one rather than a tidiness one: a branch can fail to
-	// build — a reference that does not resolve on its own leaves one nil.
+	// build — a reference that does not resolve on its own leaves one nil. Such
+	// a failure refuses the schema (see refuseStandingUp), and the rule keeps a
+	// partial model from ever standing in for the whole one regardless.
 	//
 	// Two ways a partial model goes wrong, both silent. A positional list
 	// assembled by skipping the entries that failed would slide the surviving
@@ -158,20 +176,25 @@ func (a *googleAdapter) buildPositionKeywords(s *jsonschema.Schema, ambientDefs 
 		pk.items = uniformElements
 	}
 
-	// A when: predicate governs the node instead of if/then/else, so the
-	// applicator is left to the predicate's own pass and is neither indexed
-	// nor pruned here. Evaluating both would apply a constraint the author
-	// gated away.
+	// At a node carrying a when: predicate the applicator is the wrapper the
+	// compact form writes for standard consumers, and it is indexed like any
+	// other: walked here, its then: branch reports each failure at its own
+	// path, where a library call over the branch names whichever of several it
+	// reached first. What it reports is kept or withdrawn by the predicate's
+	// own pass, at the predicate's position, exactly as when the library
+	// applied it.
 	//
 	// Modelled only when every branch the author wrote was built, for the
 	// reason the element keywords are: a selector that failed to build would
 	// read as "matched" and apply the then: branch unconditionally, and a
 	// branch that failed to build would be pruned from the reduced copy and
 	// then checked by nothing.
-	if s.If != nil && !carriesWhenPredicate(s) {
+	if s.If != nil {
+		a.depth--
 		selector := a.buildBranchIndex(s.If, ambientDefs, enclosing, keywordPointer(pointer, "if"))
 		whenMatched := a.buildBranchIndex(s.Then, ambientDefs, enclosing, keywordPointer(pointer, "then"))
 		otherwise := a.buildBranchIndex(s.Else, ambientDefs, enclosing, keywordPointer(pointer, "else"))
+		a.depth++
 		if selector != nil &&
 			(s.Then == nil) == (whenMatched == nil) &&
 			(s.Else == nil) == (otherwise == nil) {
@@ -190,6 +213,15 @@ func (a *googleAdapter) buildPositionKeywords(s *jsonschema.Schema, ambientDefs 
 	if evaluatedSetOutOfReach(s, unevaluatedItemsKeyword) == "" {
 		pk.unevaluatedItems = a.buildTailConstraint(s.UnevaluatedItems, ambientDefs, enclosing,
 			keywordPointer(pointer, unevaluatedItemsKeyword))
+	}
+	a.depth--
+
+	for _, trigger := range sortedRequirementTriggers(s.DependentRequired) {
+		one := &jsonschema.Schema{DependentRequired: map[string][]string{trigger: s.DependentRequired[trigger]}}
+		// A schema holding nothing but property names always resolves.
+		if resolved, err := one.Resolve(nil); err == nil {
+			pk.dependentRequired = append(pk.dependentRequired, resolved)
+		}
 	}
 
 	if pk.isEmpty() {
@@ -218,7 +250,8 @@ func (a *googleAdapter) buildTailConstraint(s *jsonschema.Schema, ambientDefs ma
 // isEmpty reports whether the walk has nothing to evaluate at this
 // position beyond what branchIndex already covers.
 func (pk *positionKeywords) isEmpty() bool {
-	return len(pk.prefixItems) == 0 &&
+	return len(pk.dependentRequired) == 0 &&
+		len(pk.prefixItems) == 0 &&
 		pk.items == nil &&
 		pk.contains == nil &&
 		pk.propertyNames == nil &&
@@ -231,9 +264,9 @@ func (pk *positionKeywords) isEmpty() bool {
 }
 
 // carriesWhenPredicate reports whether the node's conditional extension
-// keyword governs it, in which case its if/then/else is the vestigial
-// wrapper emitted for standard consumers rather than a constraint this
-// adapter evaluates.
+// keyword governs it, in which case its if/then/else is the wrapper emitted
+// for standard consumers, and what the node reports stands only while the
+// predicate holds.
 func carriesWhenPredicate(s *jsonschema.Schema) bool {
 	if s == nil || s.Extra == nil {
 		return false
@@ -357,12 +390,13 @@ func leftoverKeyword(s *jsonschema.Schema, keyword string) *jsonschema.Schema {
 // the index did not model.
 //
 // [refuseUnreachableTails] has refused every node where that keyword is out of
-// reach before construction starts, so what reaches here is a keyword within
-// reach whose own schema did not build at the position, such as one holding
-// a reference to something other than the definitions in scope. The reduced
-// copy would keep it and read it against placeholder property schemas, and
-// the walk would not check it at all, so the schema is refused rather than
-// accepted with the keyword checked by nothing.
+// reach before construction starts, and a keyword within reach whose own
+// schema did not build has already refused the schema through
+// refuseStandingUp, so this is the backstop for a keyword the index left
+// unmodelled any other way. The reduced copy would keep it and read it
+// against placeholder property schemas, and the walk would not check it at
+// all, so the schema is refused rather than accepted with the keyword checked
+// by nothing.
 //
 // The first recorded refusal stands: the construction sweep visits positions
 // in a fixed order, so the same schema is refused for the same position on
@@ -425,6 +459,12 @@ func constrains(s *jsonschema.Schema) bool {
 func (a *googleAdapter) walkPositionKeywords(pk *positionKeywords, instance any, path string, rpt *Report) {
 	if pk == nil {
 		return
+	}
+
+	for _, requirement := range pk.dependentRequired {
+		if err := requirement.Validate(instance); err != nil {
+			rpt.append(a.libraryFinding(err, requirement, instance, path, pk.definition))
+		}
 	}
 
 	switch value := instance.(type) {
@@ -720,4 +760,15 @@ func matchesVerb(n int) string {
 // indices.
 func elementPath(path string, index int) string {
 	return path + "[" + strconv.Itoa(index) + "]"
+}
+
+// sortedRequirementTriggers returns the trigger names a dependentRequired
+// keyword declares, in ascending order.
+func sortedRequirementTriggers(requirements map[string][]string) []string {
+	triggers := make([]string, 0, len(requirements))
+	for trigger := range requirements {
+		triggers = append(triggers, trigger)
+	}
+	sort.Strings(triggers)
+	return triggers
 }

@@ -42,9 +42,9 @@ func cpuValues(secondaryCPU string) map[string]any {
 // TestNewUnderProperty_PointerReadsFromThePillar asserts a pointer written in a
 // schema carried at a property is read from the root of that schema — the
 // pillar it is written in — as a pointer into the definitions already is; that
-// a value failing through such a pointer is reported at the field carrying the
-// pointer, not at the field the pointer names; and that a pointer naming
-// nothing from that root is refused naming the pointer as written.
+// a value failing through such a pointer is reported at the value at fault, as
+// one failing through a pointer into the definitions is; and that a pointer
+// naming nothing from that root is refused naming the pointer as written.
 func TestNewUnderProperty_PointerReadsFromThePillar(t *testing.T) {
 	t.Parallel()
 
@@ -79,8 +79,8 @@ secondary:
 	if len(report.Findings) != 1 {
 		t.Fatalf("expected one finding, got %d: %v", len(report.Findings), report.Findings)
 	}
-	if got := report.Findings[0].FieldPath; got != "values.secondary.resources" {
-		t.Errorf("finding named %q, want the field carrying the pointer, %q", got, "values.secondary.resources")
+	if got := report.Findings[0].FieldPath; got != "values.secondary.resources.requests.cpu" {
+		t.Errorf("finding named %q, want the value at fault, %q", got, "values.secondary.resources.requests.cpu")
 	}
 	if !strings.Contains(report.Findings[0].Message, `"lots"`) {
 		t.Errorf("finding does not report the failing value: %q", report.Findings[0].Message)

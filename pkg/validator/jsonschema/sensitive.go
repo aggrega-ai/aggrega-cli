@@ -337,9 +337,8 @@ func (a *googleAdapter) enterSensitive(declared bool, node *jsonschema.Schema) f
 //
 // It runs once, over the finished report, because the findings at an indexed
 // position arrive from several places — the position's own check, the regions
-// the library evaluates whole there, a predicate's else: branch, the whole-document
-// check for a position that could not be stood up — and one pass over what they
-// produced reaches all of them without each having to remember to.
+// the library evaluates whole there, a predicate's else: branch — and one pass
+// over what they produced reaches all of them without each having to remember to.
 func (a *googleAdapter) withholdIndexed(rpt *Report) {
 	if !a.withholdSensitive || len(a.sensitive) == 0 {
 		return

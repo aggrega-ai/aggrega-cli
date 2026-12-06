@@ -109,14 +109,6 @@ func TestUnmodelledUnevaluatedKeywordRefusesTheSchema(t *testing.T) {
 			location: "#/$defs/Closed",
 			beside:   "allOf",
 		},
-		{
-			name: "a leftover schema that does not resolve at its own position",
-			schema: `{"type":"object","properties":{"a":{"type":"string"}},
-				"unevaluatedProperties":{"$ref":"#/properties/a"}}`,
-			keyword:  "unevaluatedProperties",
-			path:     "",
-			location: "#",
-		},
 	}
 
 	for _, c := range cases {
@@ -151,12 +143,9 @@ func TestUnmodelledUnevaluatedKeywordRefusesTheSchema(t *testing.T) {
 				!strings.Contains(refusal.Message, " at "+c.location+",") {
 				t.Errorf("refusal does not name the position %s: %q", c.location, refusal.Message)
 			}
-			if c.beside != "" && !strings.Contains(refusal.Message, "beside "+strconv.Quote(c.beside)) {
+			if !strings.Contains(refusal.Message, "beside "+strconv.Quote(c.beside)) {
 				t.Errorf("refusal does not name %q as what keeps the keyword from being enforced: %q",
 					c.beside, refusal.Message)
-			}
-			if c.beside == "" && !strings.Contains(refusal.Message, "does not resolve") {
-				t.Errorf("refusal does not say the keyword's own schema does not resolve: %q", refusal.Message)
 			}
 		})
 	}
@@ -197,6 +186,15 @@ func TestAModelledOrHarmlessLeftoverKeywordIsNotRefused(t *testing.T) {
 			refused:  `{"pair":["a","spill"]}`,
 			at:       "pair[1]",
 			keyword:  "unevaluatedItems",
+		},
+		{
+			name: "a leftover schema reached through a pointer into a declared property",
+			schema: `{"type":"object","properties":{"a":{"type":"string"}},
+				"unevaluatedProperties":{"$ref":"#/properties/a"}}`,
+			accepted: `{"a":"x","extra":"y"}`,
+			refused:  `{"a":"x","extra":1}`,
+			at:       "extra",
+			keyword:  "validation",
 		},
 		{
 			name: "unevaluatedProperties written as true beside allOf",

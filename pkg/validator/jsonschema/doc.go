@@ -13,11 +13,12 @@
 // library's default semantics for the first two:
 //
 //   - x-aggrega-when:  template predicate gating a JSON Schema subtree.
-//     When present on a node, the adapter ignores the node's if:/then:/
-//     else: keywords entirely; instead, it evaluates the predicate
-//     against the instance and the surrounding parameter context, then
-//     validates the instance against the then: branch (truthy) or the
-//     else: branch (falsy + else: authored) or skips (falsy + no else:).
+//     When present on a node, the adapter evaluates the predicate against
+//     the instance and the surrounding parameter context. While it holds,
+//     what the walk reports in the subtree stands, then: branch included;
+//     while it does not, all of that is withdrawn and the instance is
+//     walked through the else: branch where one is authored, and left
+//     unconstrained where none is.
 //   - x-aggrega-validate:  per-field template predicate; falsy result
 //     emits a Finding carrying the x-aggrega-validateMessage: content.
 //   - x-aggrega-selector:  pass-through metadata consumed elsewhere
@@ -30,11 +31,12 @@
 //     without passes it through.
 //
 // The wrapper that the compact-form compiler emits for non-trivial when:
-// cases (if: true + then: + optional else: + x-aggrega-when:) is
-// vestigial under this adapter — the adapter never reads if:/then:/
-// else: directly when x-aggrega-when: is present. The wrapper exists
-// only as a degraded-but-not-wrong fallback for standard JSON Schema
-// 2020-12 consumers that do not recognise x-aggrega-when:.
+// cases (if: true + then: + optional else: + x-aggrega-when:) is walked
+// as any consumer would read it — its if: accepts every value, so its
+// then: applies and its else: never does — and the predicate then decides
+// whether what it reported stands. The wrapper exists as a
+// degraded-but-not-wrong fallback for standard JSON Schema 2020-12
+// consumers that do not recognise x-aggrega-when:.
 //
 // The Validate entry point takes three arguments: the schema, the
 // instance, and a Context carrying the runtime scope template predicates
@@ -53,9 +55,8 @@
 // # Reproducible reports
 //
 // Two runs of the same Validate call over the same instance produce
-// byte-identical Reports, within one bound stated below. Both halves of that
-// are load-bearing and they are separate properties: the same findings, in the
-// same order.
+// byte-identical Reports. Both halves of that are load-bearing and they are
+// separate properties: the same findings, in the same order.
 //
 // The set is the harder half. A JSON Schema library evaluates an object's
 // declared properties, its key set and its combinator branches by iterating
@@ -65,16 +66,23 @@
 // happens to contain and leaves the contents varying. The adapter therefore
 // reaches every position itself, in an order fixed by the instance rather
 // than by a map, and asks the library only about positions where there is
-// nothing left to choose between, outside the bound that follows.
+// nothing left to choose between.
 //
-// The bound is the subtrees the adapter hands the library whole, listed where
-// format is described below: among them a position that cannot be stood up on
-// its own, and the else: branch of a node carrying x-aggrega-when:. Each is
-// checked with one library call, which reports the first failure it meets, so
-// a value failing in more than one place inside such a subtree yields one
-// finding; where those places are reached through a map, which of them the
-// finding describes, and so its message and possibly its path, can differ
-// between runs.
+// Every position is reached that way, the ones behind references included.
+// Before anything is built, a document whose references name anything but its
+// root definitions by name is rewritten so that every reference does, each
+// pointing at a copy of what it named (see carryReferences), so every position
+// stands up on its own and is walked; a position that still does not is
+// refused when the validator is built. A reference standing beside constraints
+// of its own is walked as a branch applied in place beside them, and a
+// definition met again inside its own expansion — a structure that contains
+// itself — is walked through the branch already built for it, as deep as the
+// value goes. The else: branch of a node carrying x-aggrega-when: and the
+// then: branch of the wrapper beside it are walked as a combinator branch is.
+// So no subtree is left to one library call that reports whichever of several
+// failures it meets first. The one reference left as written is a definition
+// that names itself without a value between — an allOf naming its own
+// definition, say — which no validator can finish checking.
 //
 // The order is the rendered FieldPath, then Keyword, then Message, each
 // compared as text. Two consequences follow from "as text" and are stated
@@ -126,8 +134,9 @@
 //   - The array keywords: prefixItems, items, contains and the contains
 //     count bounds.
 //   - The key constraints: propertyNames and the property-count bounds.
-//   - The conditional applicator if/then/else, except at a node carrying
-//     x-aggrega-when:, where the predicate governs instead.
+//   - The conditional applicator if/then/else, at a node carrying
+//     x-aggrega-when: too, where the predicate then decides whether what it
+//     reported stands.
 //   - The Aggrega extension keywords described above.
 //   - The format keyword, which the library records and does not evaluate.
 //     The names it may carry are the closed set package stringformat supports,
@@ -149,19 +158,17 @@
 // matches on both branches, and the one real type mismatch surfaces as a
 // spurious multiple-match at the combinator instead of at the value.
 //
-// Everything else — every other scalar constraint, so type, enum, const, the
-// numeric and string bounds, dependentRequired — is evaluated by the
-// underlying library at the single position that declares it. Those carry no
-// ordering hazard: one position, one constraint, one message, with no map
-// iterated to produce it.
+// Everything else — every other scalar constraint, so type, enum, const and
+// the numeric and string bounds — is evaluated by the underlying library at the
+// single position that declares it. Those carry no ordering hazard: one
+// position, one constraint, one message, with no map iterated to produce it.
+// dependentRequired is the one exception the library would iterate a map for,
+// and it is handed to the library one trigger at a time, in trigger order, so
+// each unmet requirement is named, in the library's own words, on every call.
 //
-// Where the library evaluates a whole subtree on the walk's behalf — the
-// schema a reference names where the reference carries a constraint of its own
-// beside it and so cannot stand in for it, the then: branch of a node carrying
-// x-aggrega-when: under the always-true if: the compact form emits, the else:
-// branch of such a node once its predicate is false, and a position that cannot
-// be stood up on its own (below) — format is still checked, by a sweep of that
-// subtree for it.
+// Where the library evaluates a whole subtree on the walk's behalf — the schema
+// a reference left as written names, as the reproducible-reports section
+// describes — format is still checked, by a sweep of that subtree for it.
 // The sweep follows only the applicators that apply unconditionally: declared,
 // pattern and additional properties, array elements, allOf and in-document
 // references. Inside anyOf, oneOf, not, if/then/else, dependentSchemas,
@@ -172,9 +179,8 @@
 //
 // # What it is not the authority for
 //
-// Two bounds, both deliberate, and neither of them silent: the first refuses
-// the schema when the validator is built, and the second is enforced by a
-// coarser route whose costs are stated with it.
+// Two bounds, both deliberate, and neither of them silent: each refuses the
+// schema when the validator is built, naming the position.
 //
 // unevaluatedProperties and unevaluatedItems are walked only where what
 // counts as already-reached is computable from the position that declares
@@ -188,58 +194,30 @@
 // it is written, because neither remaining choice is sound: computed anyway,
 // the set comes out too small and refuses values another applicator had in
 // fact accepted; left out, the keyword is checked by nothing and every value
-// passes it. So is a keyword within reach at a position the walk reduces,
-// where the keyword's own schema does not resolve and so cannot be built for
-// the walk to check. A keyword written as true
-// constrains nothing and is never refused. No schema shipped with the compiler
-// carries either keyword.
+// passes it. A keyword written as true constrains nothing and is never
+// refused. No schema shipped with the compiler carries either keyword.
 //
-// A position the adapter cannot resolve on its own is enforced, but not by
-// the walk, and what it loses is reporting precision rather than the
-// constraint — format included, which the sweep described above checks
-// there within the bound stated with it. Such a position is reached by a reference the adapter cannot
-// resolve standalone — a pointer into a declared property rather than into a
-// reusable definition, a pointer into another document, or a definition whose
-// own references reach outside the definitions in scope — because standing a
-// position up carries the definitions in scope onto it and nothing else, so
-// only a name among those definitions still resolves there.
+// A document whose references cannot be carried faithfully is refused too,
+// naming where, because checked any other way it would be judged against a
+// reading that differs from the document's. Three shapes cannot: a dynamic
+// reference in a document that embeds a resource under an identifier of its
+// own, which may name a different schema depending on where its evaluation
+// starts, while the walk starts one at every position it checks; a schema
+// carrying both a reference and a dynamic reference, which leaves no single
+// reference the walk can stand in for what both name; and a reference naming an
+// identifier or an anchor two different schemas declare, which names whichever
+// of them the library happened to keep. A position whose schema
+// still does not resolve on its own is refused, quoting the library's reason,
+// because a position the walk cannot stand up is checked by nothing, and
+// neither is anything beneath it.
 //
-// The constraints at such a position are checked through the whole document
-// instead, which is the one scope the reference does resolve in: the
-// position's own schema is reached there by its location in the document, and
-// the position's value, as the document being validated holds it, is judged
-// against that schema alone. Judging the value alone is what keeps the check
-// from reporting a second time on anything the walk already covered; it cannot
-// leave anything uncovered either, because a position that cannot be resolved
-// is not descended into, so its whole subtree is the walk's alone to miss, and
-// that subtree is what the position's schema judges.
-//
-// Each such position is decided by its own value and nothing else, so which of
-// them are named is the same on every call, whatever encloses them. A
-// combinator, a conditional, a requirement or an enumeration at an enclosing
-// value constrains that value rather than the position, and the walk reports
-// it there: the schema of a declared property applies to the property's value
-// whenever the value is present, whatever its siblings hold, so nothing around
-// the position changes what it decides or keeps it from being decided. Every
-// violated position is named, in position order — one declared inside a
-// reusable definition the walk reached through a reference among them — except
-// a position whose path runs through a property name containing a dot: a
-// position is looked up in the document being validated by its dot-delimited
-// path, where such a name reads as two, so that position is not checked here,
-// on any call.
-//
-// Two costs, both stated because neither is visible from a passing document,
-// and both those of the single library call each position is checked with.
-// The library stops at the first failure it finds, so one finding is reported
-// per position: where the value fails in more than one place inside the
-// position, one of them is named, and where those places are reached through a
-// map — two declared properties, two keys matched by a pattern or left to
-// additional properties, two dependent schemas — which one can differ between
-// calls. And the failure is named at the position the library's own location
-// chain reached before the reference moved it, so it lands on the position
-// carrying the reference rather than on the exact value beneath it. Prefer a
-// reference into a reusable definition, which resolves and is reported in full,
-// at the path of the value at fault.
-// TestNoShippedSchemaCarriesAPositionThatCannotBeStoodUp pins the count of such
-// positions at zero for every schema shipped with the compiler.
+// A reference is found the way the schema library finds it: against the
+// resource its schema belongs to — the document, or a schema below it that
+// declares an identifier of its own — as a pointer into the resource it names
+// or an anchor declared there. So a reference inside an embedded resource
+// names that resource's definitions and properties, never the root's, and a
+// position is checked against the schema the document applies there, at the
+// path of the value at fault, wherever the reference that reaches it points.
+// No schema shipped with the compiler needs its references carried;
+// TestNoShippedSchemaNeedsItsReferencesCarried pins that.
 package jsonschema

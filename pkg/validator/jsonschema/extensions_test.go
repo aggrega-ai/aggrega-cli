@@ -8,71 +8,6 @@ import (
 	"text/template"
 )
 
-// TestExtractPathRoot verifies extractPath returns empty for a root
-// validation failure.
-func TestExtractPathRoot(t *testing.T) {
-	t.Parallel()
-
-	err := &stubErr{msg: "validating root: required: missing properties: [\"name\"]"}
-	if got := extractPath(err); got != "" {
-		t.Errorf("root validation should produce empty path; got %q", got)
-	}
-}
-
-// TestExtractPathSingleProperty verifies extractPath returns the
-// single property name for a one-level-deep validation failure.
-func TestExtractPathSingleProperty(t *testing.T) {
-	t.Parallel()
-
-	err := &stubErr{msg: "validating root: validating /properties/port: minimum: 80 < 1024"}
-	if got := extractPath(err); got != "port" {
-		t.Errorf("expected `port`; got %q", got)
-	}
-}
-
-// TestExtractPathNested verifies extractPath traverses multiple
-// /properties/<name> segments.
-func TestExtractPathNested(t *testing.T) {
-	t.Parallel()
-
-	err := &stubErr{msg: "validating root: validating /properties/server: validating /properties/server/properties/listenPort: minimum: 80 < 1024"}
-	if got := extractPath(err); got != "server.listenPort" {
-		t.Errorf("expected `server.listenPort`; got %q", got)
-	}
-}
-
-// TestExtractPathSkipsThenElse verifies extractPath skips `then` and
-// `else` segments — those are schema-only positions that don't advance
-// the instance path.
-func TestExtractPathSkipsThenElse(t *testing.T) {
-	t.Parallel()
-
-	err := &stubErr{msg: "validating root: validating /properties/tlsConfig: validating /properties/tlsConfig/then: required: missing properties: [\"certPath\"]"}
-	if got := extractPath(err); got != "tlsConfig" {
-		t.Errorf("expected `tlsConfig` (then segment skipped); got %q", got)
-	}
-}
-
-// TestExtractPathNilErr verifies extractPath returns empty on nil.
-func TestExtractPathNilErr(t *testing.T) {
-	t.Parallel()
-
-	if got := extractPath(nil); got != "" {
-		t.Errorf("nil err should produce empty path; got %q", got)
-	}
-}
-
-// TestExtractPathNoValidatingPrefix verifies extractPath returns empty
-// for an error message without the `validating ` marker (defensive).
-func TestExtractPathNoValidatingPrefix(t *testing.T) {
-	t.Parallel()
-
-	err := &stubErr{msg: "some unrelated error"}
-	if got := extractPath(err); got != "" {
-		t.Errorf("unrecognised message should produce empty path; got %q", got)
-	}
-}
-
 // TestNavigateMissingPath verifies navigate returns (nil, false)
 // when the path does not exist in the instance.
 func TestNavigateMissingPath(t *testing.T) {
@@ -133,7 +68,7 @@ func TestFilterOutPathEmpty(t *testing.T) {
 	}
 }
 
-// stubErr is a minimal error type for testing the path extractor.
+// stubErr is a minimal error type carrying a library-shaped failure text.
 type stubErr struct {
 	msg string
 }
@@ -272,55 +207,6 @@ func mustParseTemplate(t *testing.T, src string) *template.Template {
 // (empty matches all) would silently drop all findings on a root-level
 // falsy when-node.
 
-// TestLibraryErrorToFindingsWithPathPrefixNil verifies that a nil error
-// appends no finding.
-func TestLibraryErrorToFindingsWithPathPrefixNil(t *testing.T) {
-	t.Parallel()
-
-	a := &googleAdapter{}
-	rpt := &Report{}
-	a.libraryErrorToFindingsWithPathPrefix(rpt, nil, "foo", nil)
-	if len(rpt.Findings) != 0 {
-		t.Errorf("a nil error should produce no findings; got %v", rpt.Findings)
-	}
-}
-
-// TestLibraryErrorToFindingsWithPathPrefix verifies the path-prefix
-// variant rebases sub-instance findings to the parent path.
-func TestLibraryErrorToFindingsWithPathPrefixActive(t *testing.T) {
-	t.Parallel()
-
-	a := &googleAdapter{}
-	rpt := &Report{}
-	a.libraryErrorToFindingsWithPathPrefix(
-		rpt,
-		&stubErr{msg: "validating root: validating /properties/inner: minimum fail"},
-		"outer",
-		nil,
-	)
-	if len(rpt.Findings) != 1 {
-		t.Fatalf("expected 1 finding; got %d", len(rpt.Findings))
-	}
-	if rpt.Findings[0].FieldPath != "outer.inner" {
-		t.Errorf("FieldPath should be `outer.inner`; got %q", rpt.Findings[0].FieldPath)
-	}
-
-	// Empty subPath case: extracted path is empty, full path is just the prefix.
-	rpt2 := &Report{}
-	a.libraryErrorToFindingsWithPathPrefix(
-		rpt2,
-		&stubErr{msg: "validating root: required: missing properties: [\"X\"]"},
-		"outer",
-		nil,
-	)
-	if len(rpt2.Findings) != 1 {
-		t.Fatalf("expected 1 finding; got %d", len(rpt2.Findings))
-	}
-	if rpt2.Findings[0].FieldPath != "outer" {
-		t.Errorf("FieldPath should be `outer` (no subpath); got %q", rpt2.Findings[0].FieldPath)
-	}
-}
-
 // TestJoinPathEmpty verifies joinPath returns "" for an empty slice.
 func TestJoinPathEmpty(t *testing.T) {
 	t.Parallel()
@@ -389,18 +275,5 @@ func TestFilterOutPathKeepsSiblings(t *testing.T) {
 		if f.FieldPath == "foo" || f.FieldPath == "foo.bar" {
 			t.Errorf("foo subtree should be dropped; got %v", f)
 		}
-	}
-}
-
-// TestExtractPathThroughAReferenceNamesTheInstancePosition pins that a
-// failure reached through a reference is attributed to the position that
-// carries the reference: the last location of the chain names where the
-// constraint is declared, not where the value sits.
-func TestExtractPathThroughAReferenceNamesTheInstancePosition(t *testing.T) {
-	t.Parallel()
-
-	err := &stubErr{msg: "validating root: validating /properties/probe: validating /$defs/Probe: minLength: length 1 is less than minimum 3"}
-	if got := extractPath(err); got != "probe" {
-		t.Errorf("extractPath named %q, want %q", got, "probe")
 	}
 }

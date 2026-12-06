@@ -37,6 +37,10 @@ type evaluatedByWalk struct {
 	oneOf            bool
 	not              bool
 	dependentSchemas bool
+
+	// reference reports that the walk applies the schema a reference beside
+	// the position's own constraints names, through a branch of its own.
+	reference bool
 }
 
 // pruneOwnKeywords returns a copy of s carrying every constraint that
@@ -66,11 +70,9 @@ type evaluatedByWalk struct {
 // families. The walk evaluates allOf, anyOf, oneOf, not and
 // dependentSchemas through its own branch structures, so those are removed
 // here unconditionally. if/then/else is removed only where the keyword
-// index reports the walk applies it, which is everywhere except a node
-// carrying a when: predicate — there the predicate governs and the
-// applicator is the vestigial wrapper, whose gated constraints reach the
-// instance through this copy and nowhere else, so removing it would drop
-// the constraint outright.
+// index reports the walk applies it, which is wherever every branch the
+// author wrote was built; where one was not, the applicator stays in this
+// copy, which is then the only place its constraint reaches the instance.
 //
 // What is preserved, and why:
 //
@@ -81,10 +83,10 @@ type evaluatedByWalk struct {
 //   - additionalProperties in its closed form, which is a statement about
 //     which keys the object may carry rather than a constraint on any
 //     child value.
-//   - Any reference, exactly as authored.
-//   - if/then/else where the walk does not evaluate the applicator — which
-//     is the case for a node carrying a when: predicate, whose gated
-//     constraints reach the instance through this copy and nowhere else.
+//   - A reference the walk does not apply through a branch of its own,
+//     exactly as authored.
+//   - if/then/else where the walk does not evaluate the applicator, whose
+//     constraint reaches the instance through this copy and nowhere else.
 //   - Every scalar keyword — type, enum, const, the numeric and string
 //     bounds, format, dependentRequired — untouched.
 //
@@ -130,6 +132,9 @@ func pruneOwnKeywords(s *jsonschema.Schema, walked evaluatedByWalk, modelled *po
 	if walked.dependentSchemas {
 		out.DependentSchemas = nil
 		out.DependencySchemas = nil
+	}
+	if walked.reference {
+		out.Ref = ""
 	}
 
 	if out.Properties != nil {
@@ -177,6 +182,9 @@ func pruneWalkedKeywords(out *jsonschema.Schema, modelled *positionKeywords) {
 	}
 	if modelled.propertyNames != nil {
 		out.PropertyNames = nil
+	}
+	if len(modelled.dependentRequired) > 0 {
+		out.DependentRequired = nil
 	}
 	if modelled.minProperties != nil {
 		out.MinProperties = nil

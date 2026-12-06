@@ -6,6 +6,7 @@ package jsonschema
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,8 +19,8 @@ import (
 
 // walk is the pre-walk phase of New. Walks the schema recursively,
 // collecting x-aggrega-when: and x-aggrega-validate: node positions,
-// pre-compiling their templates, and pre-resolving the then: / else:
-// branches of each x-aggrega-when: node.
+// pre-compiling their templates, and building the else: branch of each
+// x-aggrega-when: node for the walk.
 //
 // The walk follows JSON Schema 2020-12's standard subtree structure:
 // properties (recurse into each property's schema), items (recurse
@@ -35,10 +36,19 @@ import (
 // Composition keyword recursion (allOf/anyOf/oneOf) does not add path
 // segments — the composing entries apply at the same instance position.
 //
+// pointer is the node's own location in the schema document, composed as
+// indexSubSchemas composes a position's; it names a position construction
+// refuses. Every keyword holding several sub-schemas under names is visited in
+// name order, so the same schema is refused for the same position on every
+// run. The definitions a reference was carried to (see carryReferences) are
+// not visited: each copies a schema visited where it was written, and a
+// predicate found again among the definitions would be recorded at the
+// definitions' own level rather than at the position it gates.
+//
 // The walk completes silently on success. Errors are *AdapterError
 // wrapping ErrSchemaResolve (when a then: / else: branch fails to
 // resolve) or ErrExtensionEval (when a template fails to parse).
-func (a *googleAdapter) walk(s *jsonschema.Schema, instancePath []string) error {
+func (a *googleAdapter) walk(s *jsonschema.Schema, instancePath []string, pointer string) error {
 	if s == nil {
 		return nil
 	}
@@ -46,7 +56,7 @@ func (a *googleAdapter) walk(s *jsonschema.Schema, instancePath []string) error 
 	// Check Schema.Extra for x-aggrega-* extension keywords.
 	if s.Extra != nil {
 		if whenTpl, ok := s.Extra["x-aggrega-when"]; ok {
-			if err := a.collectWhenNode(s, instancePath, whenTpl); err != nil {
+			if err := a.collectWhenNode(s, instancePath, pointer, whenTpl); err != nil {
 				return err
 			}
 		}
@@ -63,17 +73,10 @@ func (a *googleAdapter) walk(s *jsonschema.Schema, instancePath []string) error 
 
 	// Properties: each property's schema is a sub-schema at instance
 	// path appended with the property name.
-	if s.Properties != nil {
-		propertyNames := make([]string, 0, len(s.Properties))
-		for name := range s.Properties {
-			propertyNames = append(propertyNames, name)
-		}
-		sort.Strings(propertyNames) // deterministic walk order
-		for _, name := range propertyNames {
-			subPath := append(append([]string{}, instancePath...), name)
-			if err := a.walk(s.Properties[name], subPath); err != nil {
-				return err
-			}
+	for _, name := range sortedSchemaNames(s.Properties) {
+		subPath := append(append([]string{}, instancePath...), name)
+		if err := a.walk(s.Properties[name], subPath, childPointer(pointer, name)); err != nil {
+			return err
 		}
 	}
 
@@ -82,47 +85,47 @@ func (a *googleAdapter) walk(s *jsonschema.Schema, instancePath []string) error 
 	// walk with the parent path so any nested predicates use the
 	// nearest known position. First-pass simplification.
 	if s.AdditionalProperties != nil {
-		if err := a.walk(s.AdditionalProperties, instancePath); err != nil {
+		if err := a.walk(s.AdditionalProperties, instancePath, keywordPointer(pointer, "additionalProperties")); err != nil {
 			return err
 		}
 	}
 
 	// Composition keywords: each composing entry applies at the same
 	// instance position as the parent node.
-	for _, sub := range s.AllOf {
-		if err := a.walk(sub, instancePath); err != nil {
+	for index, sub := range s.AllOf {
+		if err := a.walk(sub, instancePath, memberPointer(pointer, "allOf", strconv.Itoa(index))); err != nil {
 			return err
 		}
 	}
-	for _, sub := range s.AnyOf {
-		if err := a.walk(sub, instancePath); err != nil {
+	for index, sub := range s.AnyOf {
+		if err := a.walk(sub, instancePath, memberPointer(pointer, "anyOf", strconv.Itoa(index))); err != nil {
 			return err
 		}
 	}
-	for _, sub := range s.OneOf {
-		if err := a.walk(sub, instancePath); err != nil {
+	for index, sub := range s.OneOf {
+		if err := a.walk(sub, instancePath, memberPointer(pointer, "oneOf", strconv.Itoa(index))); err != nil {
 			return err
 		}
 	}
 	if s.Not != nil {
-		if err := a.walk(s.Not, instancePath); err != nil {
+		if err := a.walk(s.Not, instancePath, keywordPointer(pointer, "not")); err != nil {
 			return err
 		}
 	}
 
 	// If/Then/Else: same instance position as parent.
 	if s.If != nil {
-		if err := a.walk(s.If, instancePath); err != nil {
+		if err := a.walk(s.If, instancePath, keywordPointer(pointer, "if")); err != nil {
 			return err
 		}
 	}
 	if s.Then != nil {
-		if err := a.walk(s.Then, instancePath); err != nil {
+		if err := a.walk(s.Then, instancePath, keywordPointer(pointer, "then")); err != nil {
 			return err
 		}
 	}
 	if s.Else != nil {
-		if err := a.walk(s.Else, instancePath); err != nil {
+		if err := a.walk(s.Else, instancePath, keywordPointer(pointer, "else")); err != nil {
 			return err
 		}
 	}
@@ -130,13 +133,16 @@ func (a *googleAdapter) walk(s *jsonschema.Schema, instancePath []string) error 
 	// $defs entries are reusable definitions, not instance positions.
 	// Walk them so nested predicates (rare) are still discovered, but
 	// keep the instance path at the parent's level.
-	for _, sub := range s.Defs {
-		if err := a.walk(sub, instancePath); err != nil {
+	for _, name := range sortedSchemaNames(s.Defs) {
+		if _, carried := a.carried[name]; carried {
+			continue
+		}
+		if err := a.walk(s.Defs[name], instancePath, memberPointer(pointer, "$defs", name)); err != nil {
 			return err
 		}
 	}
-	for _, sub := range s.Definitions {
-		if err := a.walk(sub, instancePath); err != nil {
+	for _, name := range sortedSchemaNames(s.Definitions) {
+		if err := a.walk(s.Definitions[name], instancePath, memberPointer(pointer, "definitions", name)); err != nil {
 			return err
 		}
 	}
@@ -147,13 +153,13 @@ func (a *googleAdapter) walk(s *jsonschema.Schema, instancePath []string) error 
 	// pattern's instance positions are unknowable at construction
 	// (depend on the instance's runtime keys); first-pass simplification
 	// matching AdditionalProperties' treatment above.
-	for _, sub := range s.PatternProperties {
-		if err := a.walk(sub, instancePath); err != nil {
+	for _, pattern := range sortedSchemaNames(s.PatternProperties) {
+		if err := a.walk(s.PatternProperties[pattern], instancePath, memberPointer(pointer, "patternProperties", pattern)); err != nil {
 			return err
 		}
 	}
-	for _, sub := range s.DependentSchemas {
-		if err := a.walk(sub, instancePath); err != nil {
+	for _, trigger := range sortedSchemaNames(s.DependentSchemas) {
+		if err := a.walk(s.DependentSchemas[trigger], instancePath, memberPointer(pointer, "dependentSchemas", trigger)); err != nil {
 			return err
 		}
 	}
@@ -161,10 +167,27 @@ func (a *googleAdapter) walk(s *jsonschema.Schema, instancePath []string) error 
 	return nil
 }
 
+// sortedSchemaNames returns the names a keyword holding sub-schemas under names
+// declares, in ascending order.
+func sortedSchemaNames(children map[string]*jsonschema.Schema) []string {
+	names := make([]string, 0, len(children))
+	for name := range children {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
 // collectWhenNode records an x-aggrega-when: position in
-// a.whenNodes after pre-compiling its template and pre-resolving the
-// then: and else: branches.
-func (a *googleAdapter) collectWhenNode(s *jsonschema.Schema, instancePath []string, rawTpl any) error {
+// a.whenNodes after pre-compiling its template, pre-resolving the then:
+// branch and indexing the else: branch for the walk.
+//
+// The else: branch is resolved on its own, with nothing carried onto it, as it
+// always has been, so what it may reference is unchanged; it is then indexed
+// exactly as a combinator branch is, so the walk reaches every position in it
+// rather than handing it to the library whole. pointer is the node's own
+// location in the schema document.
+func (a *googleAdapter) collectWhenNode(s *jsonschema.Schema, instancePath []string, pointer string, rawTpl any) error {
 	tplStr, ok := rawTpl.(string)
 	if !ok {
 		return &AdapterError{
@@ -202,8 +225,7 @@ func (a *googleAdapter) collectWhenNode(s *jsonschema.Schema, instancePath []str
 		wn.thenResolved = resolved
 	}
 	if s.Else != nil {
-		resolved, err := s.Else.Resolve(nil)
-		if err != nil {
+		if _, err := s.Else.Resolve(nil); err != nil {
 			return &AdapterError{
 				Path:    joinPath(instancePath),
 				Keyword: "else",
@@ -211,8 +233,10 @@ func (a *googleAdapter) collectWhenNode(s *jsonschema.Schema, instancePath []str
 				Err:     ErrSchemaResolve(),
 			}
 		}
-		wn.elseResolved = resolved
-		wn.elseSchema = s.Else
+		// The branch resolved with nothing carried onto it, so indexing it the
+		// same way resolves it again; a nil here would mean the two disagree,
+		// and the refusal recorded with it is what New returns.
+		wn.elseBranch = a.buildBranchIndex(s.Else, nil, "", keywordPointer(pointer, "else"))
 	}
 
 	a.whenNodes = append(a.whenNodes, wn)
@@ -331,21 +355,15 @@ func sortedKeys(object map[string]any) []string {
 // names, so the recursion descends into that schema's properties
 // instead of stopping at a node that declares none.
 //
-// A position whose reference names something the graft cannot supply — a
-// declared property rather than a definition, another document, or a
-// definition whose own reference leaves the definitions behind — cannot be
-// stood up on its own and is recorded instead, with its location in the
-// schema document. The per-call check reaches those positions through the
-// whole document, where such a reference does resolve; see
-// unresolved_positions.go. Recording is what keeps the tolerance from being
-// silent: a position skipped and not recorded is not merely reported less
-// precisely, it is checked by nothing, and so is everything beneath it.
+// Every reference in the document names one of its root definitions by the
+// time the index is built (see carryReferences), so every position resolves
+// on its own. One that does not refuses the schema (see refuseStandingUp): a
+// position that is not indexed is checked by nothing, and neither is anything
+// beneath it.
 //
 // pointer is the position's own location in the schema document, threaded
-// alongside path for exactly that purpose. It is composed from the property
-// names as authored, before any reference is substituted, because that is
-// the location a failure's chain passes through on its way to whatever the
-// reference named.
+// alongside path to name a position construction refuses. It is composed
+// from the property names as authored, before any reference is substituted.
 func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambientDefs map[string]*jsonschema.Schema, enclosing, pointer string) error {
 	if s == nil {
 		return nil
@@ -378,22 +396,43 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 	// the permissive direction, which is the direction no positive test can
 	// see — a schema in this shape reads as stricter than one that inlines
 	// the same constraints while enforcing none of them.
+	//
+	// A definition that is itself only a reference is followed in turn, so a
+	// chain of them ends at the schema that declares something.
 	declaredSensitive := DeclaresSensitive(s.Extra)
 	definition := ""
-	if name, substituted, ok := substituteRefOnly(s); ok && !a.expanding[name] {
+	for {
+		name, substituted, ok := substituteRefOnly(s)
+		if !ok {
+			break
+		}
+		if a.expanding[name] {
+			// A definition met again inside its own expansion describes a
+			// structure that contains itself. Expanding it again here would
+			// never end, and leaving the reference would hand everything
+			// beneath this position to one library call; it is indexed as a
+			// branch instead, whose own recursion closes on itself (see
+			// buildBranchIndex), and the walk walks that branch here.
+			if recursion := a.buildBranchIndex(s, nil, definition, pointer); recursion != nil {
+				a.recursion[path] = recursion
+			}
+			return nil
+		}
 		s = substituted
 		// The definition becomes the root of the library call made at this
 		// position, and a library names its own call root as the root rather
 		// than by name — so without recording the name here, a diagnostic
-		// would no longer say which declared shape was violated.
-		definition = name
+		// would no longer say which declared shape was violated. In a chain
+		// the definition the position names is the one cited.
+		if definition == "" {
+			definition = a.citation(name, "")
+		}
 		a.expanding[name] = true
 		defer delete(a.expanding, name)
 	}
 
-	// Recorded before the position is resolved, so a position that cannot be
-	// stood up on its own is recorded too, and noted before anything beneath it
-	// is built, so every position inside it inherits the declaration.
+	// Noted before anything beneath the position is built, so every position
+	// inside it inherits the declaration.
 	defer a.enterSensitive(declaredSensitive, s)()
 	if a.sensitiveDepth > 0 {
 		a.sensitive[path] = s
@@ -425,26 +464,25 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 
 	// Resolve this sub-schema as a standalone root. The root schema
 	// (path == "") MUST resolve — propagating the error gives the
-	// calling pipeline a fail-fast on a malformed top-level schema.
-	// Sub-schemas (path != "") whose $ref targets remain unresolvable
-	// after the graft (cross-property refs; $defs chains escaping
-	// $defs scope) tolerate-skip from the deterministic-walk index
-	// rather than fail construction — those subtrees are the
-	// documented residual walker-completeness gap.
+	// calling pipeline a fail-fast on a malformed top-level schema. A
+	// position below the root that does not resolve refuses the schema
+	// once the sweep is over, rather than being left out of the index.
 	resolved, err := s.Resolve(nil)
 	if err != nil {
 		if path == "" {
-			return &AdapterError{
-				Path:    "",
-				Message: "schema.Resolve: " + err.Error(),
-				Err:     ErrSchemaResolve(),
-			}
+			return rootResolveError(err)
 		}
-		a.recordUnresolvedPosition(path, pointer)
-		a.unresolvedNodes[path] = s
+		a.refuseStandingUp(pointer, err)
 		return nil
 	}
 	a.subResolved[path] = resolved
+
+	// A reference beside constraints of its own applies the schema it names in
+	// place, beside them; that schema is walked here as a branch is.
+	reference := a.referenceBranch(s, "", pointer)
+	if reference != nil {
+		a.references[path] = reference
+	}
 
 	// The library ignores format, so the walk checks it at each position beside
 	// the constraints the library checks there, and sweeps for it any region the
@@ -452,7 +490,7 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 	if s.Format != "" {
 		a.formats[path] = s.Format
 	}
-	if regions := a.libraryRegions(s); len(regions) > 0 {
+	if regions := a.libraryRegions(s); reference == nil && len(regions) > 0 {
 		a.regions[path] = regions
 	}
 
@@ -615,6 +653,7 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 		oneOf:            hasOneOf,
 		not:              hasNot,
 		dependentSchemas: hasDependent,
+		reference:        reference != nil,
 	}, a.keywords[path])
 	if reducedResolved, reducedErr := reduced.Resolve(nil); reducedErr == nil {
 		a.subPruned[path] = reducedResolved
@@ -638,10 +677,10 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 // constraint (see refOnly), so an unrecognised shape keeps the behaviour
 // it had.
 //
-// Returns nil if Resolve fails after $defs graft (tolerate-skip per
-// the existing walker-completeness gap pattern; the corresponding
-// branch's validation surfaces as a documented gap rather than a
-// construction error).
+// Returns nil if Resolve fails after the $defs graft, having recorded the
+// branch as the reason construction fails (see refuseStandingUp): a branch left
+// out is checked by nothing, and a combinator missing one of its branches
+// decides a different question from the one the author wrote.
 //
 // pointer is the branch's own location in the schema document, composed as
 // indexSubSchemas composes a position's, and each sub-schema built here takes
@@ -673,20 +712,55 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 	// document; a refusal prints it on one line, so its runs of whitespace are
 	// collapsed to single spaces.
 	description := strings.Join(strings.Fields(s.Description), " ")
-	if name, substituted, ok := substituteRefOnly(s); ok && !a.expanding[name] {
+	// A definition that is itself only a reference is followed in turn, as
+	// indexSubSchemas follows one, and each definition followed is recorded as
+	// being expanded with this branch.
+	var expanded []string
+	for {
+		name, substituted, ok := substituteRefOnly(s)
+		if !ok || slices.Contains(expanded, name) {
+			break
+		}
+		if open := a.openExpansion(name); open != nil {
+			if open.depth == a.depth {
+				// Met again at the value it is being expanded at, a definition
+				// that contains itself without descending is left as the
+				// reference it is.
+				break
+			}
+			// The definition is being expanded further out, and the value in
+			// hand lies beneath the one it is expanded at: a structure that
+			// contains itself. The branch already being built for it is the
+			// branch here too, so the walk descends through it as far as the
+			// value goes, and no deeper — unless this reference declares the
+			// value sensitive where that branch does not, when it is expanded
+			// once more so the declaration travels with it.
+			if !declaredSensitive || open.branch.sensitive != nil {
+				return open.branch
+			}
+		}
 		s = substituted
-		definition = name
-		a.expanding[name] = true
-		defer delete(a.expanding, name)
+		if len(expanded) == 0 {
+			definition = a.citation(name, enclosing)
+		}
+		expanded = append(expanded, name)
 	}
 	defer a.enterSensitive(declaredSensitive, s)()
 
 	resolved, err := s.Resolve(nil)
 	if err != nil {
+		a.refuseStandingUp(pointer, err)
 		return nil
 	}
 
-	bi := &branchIndex{definition: definition, description: description, format: s.Format, regions: a.libraryRegions(s)}
+	bi := &branchIndex{definition: definition, description: description, format: s.Format}
+	for _, name := range expanded {
+		a.expansions = append(a.expansions, expansion{name: name, branch: bi, depth: a.depth})
+	}
+	defer func(open int) { a.expansions = a.expansions[:open] }(len(a.expansions) - len(expanded))
+	if bi.reference = a.referenceBranch(s, definition, pointer); bi.reference == nil {
+		bi.regions = a.libraryRegions(s)
+	}
 	if a.sensitiveDepth > 0 {
 		bi.sensitive = s
 	}
@@ -704,8 +778,8 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 
 	// Leaf-vs-compound decision: a branch is a leaf iff it has no
 	// Properties, no nested combinators, no patternProperties, no
-	// dependentSchemas, no additionalProperties, and nothing the keyword
-	// index picked up.
+	// dependentSchemas, no additionalProperties, nothing the keyword index
+	// picked up, and no reference beside constraints of its own.
 	isLeaf := s.Properties == nil &&
 		len(s.OneOf) == 0 &&
 		len(s.AllOf) == 0 &&
@@ -714,7 +788,8 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 		len(s.PatternProperties) == 0 &&
 		len(s.DependentSchemas) == 0 &&
 		s.AdditionalProperties == nil &&
-		bi.keywords == nil
+		bi.keywords == nil &&
+		bi.reference == nil
 
 	if isLeaf {
 		bi.resolved = resolved
@@ -729,6 +804,7 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 		bi.required[""] = req
 	}
 
+	a.depth++
 	if s.Properties != nil {
 		propertyNames := make([]string, 0, len(s.Properties))
 		for name := range s.Properties {
@@ -754,6 +830,7 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 			bi.additionalPropsBranch = map[string]*branchIndex{"": apBi}
 		}
 	}
+	a.depth--
 
 	if len(s.OneOf) > 0 {
 		branches := make([]*branchIndex, 0, len(s.OneOf))
@@ -809,7 +886,10 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 			if perr != nil {
 				continue
 			}
-			if sub := a.buildBranchIndex(s.PatternProperties[p], nextAmbient, definition, memberPointer(pointer, "patternProperties", p)); sub != nil {
+			a.depth++
+			sub := a.buildBranchIndex(s.PatternProperties[p], nextAmbient, definition, memberPointer(pointer, "patternProperties", p))
+			a.depth--
+			if sub != nil {
 				entries = append(entries, &patternEntry{pattern: re, branch: sub})
 			}
 		}
@@ -854,10 +934,48 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 		oneOf:            hasOneOf,
 		not:              hasNot,
 		dependentSchemas: hasDependent,
+		reference:        bi.reference != nil,
 	}, bi.keywords)
 	if reducedResolved, reducedErr := reduced.Resolve(nil); reducedErr == nil {
 		bi.ownPruned = reducedResolved
 	}
 
 	return bi
+}
+
+// expansion is one definition being substituted for a reference while a branch
+// is built: the branch built for it, and how many values below the start of the
+// construction the definition is expanded at.
+type expansion struct {
+	name   string
+	branch *branchIndex
+	depth  int
+}
+
+// openExpansion returns the innermost expansion of the definition named name
+// still being built, or nil when none is.
+func (a *googleAdapter) openExpansion(name string) *expansion {
+	for i := len(a.expansions) - 1; i >= 0; i-- {
+		if a.expansions[i].name == name {
+			return &a.expansions[i]
+		}
+	}
+	return nil
+}
+
+// referenceBranch indexes, as a branch, the schema a reference names where the
+// reference stands beside constraints of its own and so cannot be replaced by
+// what it names, or returns nil where s carries no reference or nothing beside
+// one. The schema it
+// names applies in place, beside those constraints, so the walk checks it at the
+// position as it checks a combinator's branch there, rather than leaving it to
+// one library call over the whole of it.
+//
+// definition is what the position cites; pointer is its location in the schema
+// document.
+func (a *googleAdapter) referenceBranch(s *jsonschema.Schema, definition, pointer string) *branchIndex {
+	if s.Ref == "" || refOnly(s) {
+		return nil
+	}
+	return a.buildBranchIndex(&jsonschema.Schema{Ref: s.Ref, Defs: s.Defs}, nil, definition, pointer)
 }

@@ -5,6 +5,7 @@ package jsonschema
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -20,8 +21,9 @@ import (
 // definitions. The second alters one thing and nothing else — that shape is
 // moved to a declared property, and the list's element reference is pointed
 // at it there. A reference naming a definition can be stood up on its own;
-// a reference naming a property cannot, because standing a position up
-// carries the definitions in scope onto it and nothing else.
+// a reference naming a property can be only once it is carried to a
+// definition, because standing a position up carries the definitions in scope
+// onto it and nothing else.
 //
 // The pairing is the whole point. A position that is checked by nothing
 // reports nothing, and nothing reads exactly like a document that is fine —
@@ -130,16 +132,10 @@ func TestRegistryShapeDecidesTheSameDocumentsThroughEitherAuthoring(t *testing.T
 	}
 
 	// Without this the test would pass on a schema that never exercised
-	// the case at all: if the alteration stopped producing a position that
-	// cannot be stood up, both authorings would agree for the ordinary
-	// reason and the agreement would prove nothing.
-	altered, ok := throughProperty.(*googleAdapter)
-	if !ok {
-		t.Fatal("expected the package's own adapter")
-	}
-	if len(altered.unresolved) == 0 {
-		t.Fatal("the altered authoring no longer places the registry list behind a reference that cannot be stood up; the pairing proves nothing in that state")
-	}
+	// the case at all: if the alteration stopped needing its references
+	// carried, both authorings would agree for the ordinary reason and the
+	// agreement would prove nothing.
+	requireCarried(t, throughProperty)
 
 	for _, document := range registryDocuments {
 		t.Run(document.name, func(t *testing.T) {
@@ -167,25 +163,35 @@ func TestRegistryShapeDecidesTheSameDocumentsThroughEitherAuthoring(t *testing.T
 	}
 }
 
-// TestPositionBehindARelocatedShapeReportsAtThatPosition pins where the
-// failure is named. The path is what an editor places a marker from, so it
-// is part of the contract rather than a detail of the message.
-func TestPositionBehindARelocatedShapeReportsAtThatPosition(t *testing.T) {
+// TestPositionBehindARelocatedShapeReportsAtTheValueAtFault pins where the
+// failure is named: at the value at fault, exactly where the shipped authoring
+// names it. The path is what an editor places a marker from, so it is part of
+// the contract rather than a detail of the message.
+func TestPositionBehindARelocatedShapeReportsAtTheValueAtFault(t *testing.T) {
 	t.Parallel()
 
-	v, err := New(registriesThroughProperty(t))
-	if err != nil {
-		t.Fatalf("build a validator: %v", err)
-	}
-	report, err := v.Validate(map[string]any{"registries": []any{map[string]any{}}}, nil)
-	if err != nil {
-		t.Fatalf("validate: %v", err)
-	}
-	if len(report.Findings) != 1 {
-		t.Fatalf("expected one finding, got %d: %v", len(report.Findings), report.Findings)
-	}
-	if report.Findings[0].FieldPath != "registries" {
-		t.Errorf("finding named %q, want %q", report.Findings[0].FieldPath, "registries")
+	document := map[string]any{"registries": []any{map[string]any{}}}
+	for _, authoring := range []struct {
+		name   string
+		schema *jsonschema.Schema
+	}{
+		{"shipped", registriesThroughDefinition(t)},
+		{"relocated", registriesThroughProperty(t)},
+	} {
+		v, err := New(authoring.schema)
+		if err != nil {
+			t.Fatalf("%s: build a validator: %v", authoring.name, err)
+		}
+		report, err := v.Validate(document, nil)
+		if err != nil {
+			t.Fatalf("%s: validate: %v", authoring.name, err)
+		}
+		if len(report.Findings) != 1 {
+			t.Fatalf("%s: expected one finding, got %d: %v", authoring.name, len(report.Findings), report.Findings)
+		}
+		if report.Findings[0].FieldPath != "registries[0].host" {
+			t.Errorf("%s: finding named %q, want %q", authoring.name, report.Findings[0].FieldPath, "registries[0].host")
+		}
 	}
 }
 
@@ -222,10 +228,11 @@ func TestPositionBehindARelocatedShapeReportsIdentically(t *testing.T) {
 	}
 }
 
-// TestSchemaLocationsReadsTheWholeChain pins the reason the attribution
-// reads every location rather than the last one: a reference moves the
-// chain, so the last location names where the constraint is declared while
-// an earlier one names where the value being checked sits.
+// TestSchemaLocationsReadsTheWholeChain pins the reason a failure's chain is
+// read location by location rather than by its last one: a reference moves the
+// chain, so the last location names where the constraint is declared while an
+// earlier one names where the value being checked sits, and a declaration of
+// sensitivity may sit on either.
 func TestSchemaLocationsReadsTheWholeChain(t *testing.T) {
 	t.Parallel()
 
@@ -255,19 +262,17 @@ func TestSchemaLocationsReadsTheWholeChain(t *testing.T) {
 	if last := locations[len(locations)-1]; last != "/properties/element" {
 		t.Errorf("last location %q; the chain is expected to end at the referenced declaration", last)
 	}
-	if !isPointerUnder(locations[len(locations)-2], "/properties/list") {
+	if !strings.HasPrefix(locations[len(locations)-2], "/properties/list/") {
 		t.Errorf("the location before the reference (%q) is expected to sit under the position that carries it",
 			locations[len(locations)-2])
 	}
 }
 
-// TestReportPrecisionDiffersBetweenTheTwoReferenceShapes pins the
-// difference the language reference teaches an author to expect: the same
-// constraint reached through a reusable definition names the value at
-// fault, and reached through a pointer into a declared property names the
-// field carrying the pointer. Both refuse the document; only the precision
-// differs, and the path is what an editor places its marker from.
-func TestReportPrecisionDiffersBetweenTheTwoReferenceShapes(t *testing.T) {
+// TestBothReferenceShapesNameTheValueAtFault pins that a constraint reached
+// through a pointer into a declared property is reported exactly as one reached
+// directly: at the value at fault, which is the path an editor places its
+// marker from.
+func TestBothReferenceShapesNameTheValueAtFault(t *testing.T) {
 	t.Parallel()
 
 	var s jsonschema.Schema
@@ -312,7 +317,7 @@ func TestReportPrecisionDiffersBetweenTheTwoReferenceShapes(t *testing.T) {
 		path     string
 	}{
 		{"reached directly", map[string]any{"primary": map[string]any{"resources": badValue}}, "primary.resources.requests.cpu"},
-		{"reached through a pointer into a property", map[string]any{"secondary": map[string]any{"resources": badValue}}, "secondary.resources"},
+		{"reached through a pointer into a property", map[string]any{"secondary": map[string]any{"resources": badValue}}, "secondary.resources.requests.cpu"},
 	} {
 		report, err := v.Validate(expected.document, nil)
 		if err != nil {
@@ -335,11 +340,11 @@ func TestReportPrecisionDiffersBetweenTheTwoReferenceShapes(t *testing.T) {
 	}
 }
 
-// TestNoShippedSchemaCarriesAPositionThatCannotBeStoodUp pins the coverage
-// contract at zero for every schema the product validates against, so a
-// schema starting to rely on the whole-document fallback surfaces here
-// rather than as a quietly coarser diagnostic.
-func TestNoShippedSchemaCarriesAPositionThatCannotBeStoodUp(t *testing.T) {
+// TestNoShippedSchemaNeedsItsReferencesCarried pins that every schema the
+// product validates against is indexed exactly as written: each reference in it
+// names a root definition, so the rewrite that carries references is never
+// applied to it and nothing about how it reports depends on that rewrite.
+func TestNoShippedSchemaNeedsItsReferencesCarried(t *testing.T) {
 	t.Parallel()
 
 	corpus := map[string]string{
@@ -376,16 +381,30 @@ func TestNoShippedSchemaCarriesAPositionThatCannotBeStoodUp(t *testing.T) {
 		if !ok {
 			t.Fatal("expected the package's own adapter")
 		}
-		for _, position := range a.unresolved {
-			t.Errorf("%s: position %q (at %s) cannot be stood up on its own",
-				kind, position.instancePath, position.pointer)
+		if a.root != &s || len(a.carried) != 0 {
+			t.Errorf("%s: the schema's references were carried (%d definitions added)", kind, len(a.carried))
 		}
 	}
 }
 
+// requireCarried fails the test unless v is the package's own adapter built
+// from a document whose references were carried, so a case meant to exercise
+// a reference the walk could not stand up as written cannot pass by having
+// stopped needing one.
+func requireCarried(t *testing.T, v Validator) {
+	t.Helper()
+	a, ok := v.(*googleAdapter)
+	if !ok {
+		t.Fatal("expected the package's own adapter")
+	}
+	if len(a.carried) == 0 {
+		t.Fatal("the schema no longer needs its references carried; the case proves nothing in that state")
+	}
+}
+
 // twoPositionsBehindCrossPropertyReferences carries two properties whose
-// references point into a declared property, so neither can be stood up on
-// its own.
+// references point into a declared property, so neither stands up on its own
+// until the references are carried.
 func twoPositionsBehindCrossPropertyReferences(t *testing.T) *jsonschema.Schema {
 	t.Helper()
 	var s jsonschema.Schema
@@ -402,23 +421,18 @@ func twoPositionsBehindCrossPropertyReferences(t *testing.T) *jsonschema.Schema 
 	return &s
 }
 
-// TestEveryViolatedUnresolvablePositionIsReported pins that a document
-// violating several positions that cannot be stood up is reported at each of
-// them, in position order, and identically on every call.
-func TestEveryViolatedUnresolvablePositionIsReported(t *testing.T) {
+// TestEveryViolatedPositionBehindAPointerIsReported pins that a document
+// violating several positions reached through pointers into a declared property
+// is reported at each of them, in position order, and identically on every
+// call.
+func TestEveryViolatedPositionBehindAPointerIsReported(t *testing.T) {
 	t.Parallel()
 
 	v, err := New(twoPositionsBehindCrossPropertyReferences(t))
 	if err != nil {
 		t.Fatalf("build a validator: %v", err)
 	}
-	a, ok := v.(*googleAdapter)
-	if !ok {
-		t.Fatal("expected the package's own adapter")
-	}
-	if len(a.unresolved) != 2 {
-		t.Fatalf("the synthetic schema no longer yields two unresolvable positions: %v", a.unresolved)
-	}
+	requireCarried(t, v)
 
 	var first string
 	for i := 0; i < 32; i++ {
@@ -445,7 +459,7 @@ func TestEveryViolatedUnresolvablePositionIsReported(t *testing.T) {
 		}
 	}
 
-	// The caller's document is not altered by the attribution.
+	// The caller's document is not altered.
 	document := map[string]any{"first": "a", "second": "b"}
 	if _, err := v.Validate(document, nil); err != nil {
 		t.Fatalf("validate: %v", err)
@@ -464,18 +478,18 @@ func TestEveryViolatedUnresolvablePositionIsReported(t *testing.T) {
 	}
 }
 
-// TestEveryViolatedUnresolvablePositionIsReportedPastAFailureOutsideThem pins
-// that a failure the whole-document check meets outside every position that
-// cannot be stood up does not hide those positions: a value the walk refuses
-// itself, at a property or inside a list element, and a constraint the walk
-// withdraws because its when-gate is false, are each passed over, and every
-// violated position is still named, with the same findings on every call.
+// TestEveryViolatedPositionBehindAPointerIsReportedPastAFailureOutsideThem pins
+// that a failure outside every position reached through a pointer does not hide
+// those positions: a value the walk refuses itself, at a property or inside a
+// list element, and a constraint the walk withdraws because its when-gate is
+// false, are each reported or withdrawn on their own, and every violated
+// position is still named, with the same findings on every call.
 //
 // The library reports one failure per check and visits a node's declared
-// properties in an order that changes between calls, so a check that stopped
-// at the first failure outside the positions would name none, one or both of
-// them depending on which it happened to meet first.
-func TestEveryViolatedUnresolvablePositionIsReportedPastAFailureOutsideThem(t *testing.T) {
+// properties in an order that changes between calls, so a check of the whole
+// document would name none, one or both of the positions depending on which
+// failure it happened to meet first.
+func TestEveryViolatedPositionBehindAPointerIsReportedPastAFailureOutsideThem(t *testing.T) {
 	t.Parallel()
 
 	v := mustValidator(t, `{
@@ -497,13 +511,7 @@ func TestEveryViolatedUnresolvablePositionIsReportedPastAFailureOutsideThem(t *t
     }
   }
 }`)
-	a, ok := v.(*googleAdapter)
-	if !ok {
-		t.Fatal("expected the package's own adapter")
-	}
-	if len(a.unresolved) != 2 {
-		t.Fatalf("the synthetic schema no longer yields two unresolvable positions: %v", a.unresolved)
-	}
+	requireCarried(t, v)
 
 	cases := []struct {
 		name     string
@@ -559,13 +567,13 @@ func TestEveryViolatedUnresolvablePositionIsReportedPastAFailureOutsideThem(t *t
 	}
 }
 
-// TestEveryCallNamesTheSameUnresolvablePositionsWhateverEnclosesThem pins that
-// which positions that cannot be stood up are named is decided by the
-// document alone, whatever encloses them: a requirement written inside a
-// combinator or a conditional at the value enclosing them, a check that value
-// fails before its properties are read, and a failure at the document root
-// each leave every violated position named, with the same report on every
-// call.
+// TestEveryCallNamesTheSamePositionsBehindReferencesWhateverEnclosesThem pins
+// that which positions reached through a pointer or an anchor are named is
+// decided by the document alone, whatever encloses them: a requirement written
+// inside a combinator or a conditional at the value enclosing them, a check
+// that value fails before its properties are read, and a failure at the
+// document root each leave every violated position named, with the same report
+// on every call.
 //
 // The library reports one failure per check and visits a node's declared
 // properties in an order that changes between calls. A check whose input
@@ -573,7 +581,7 @@ func TestEveryViolatedUnresolvablePositionIsReportedPastAFailureOutsideThem(t *t
 // different positions on different calls, and a check whose input is the
 // whole document can stop at a failure outside every position before it
 // reaches one.
-func TestEveryCallNamesTheSameUnresolvablePositionsWhateverEnclosesThem(t *testing.T) {
+func TestEveryCallNamesTheSamePositionsBehindReferencesWhateverEnclosesThem(t *testing.T) {
 	t.Parallel()
 
 	const positions = `
@@ -585,25 +593,25 @@ func TestEveryCallNamesTheSameUnresolvablePositionsWhateverEnclosesThem(t *testi
 	}
 
 	cases := []struct {
-		name     string
-		schema   string
-		document func() map[string]any
-		recorded []string
-		want     []string
+		name      string
+		schema    string
+		document  func() map[string]any
+		positions []string
+		want      []string
 	}{
 		{
-			name:     "a requirement inside a combinator at the root",
-			schema:   `{"type":"object","allOf":[{"required":["first"]}],"properties":{` + positions + `}}`,
-			document: twoViolated,
-			recorded: []string{"first", "second"},
-			want:     []string{"first", "second"},
+			name:      "a requirement inside a combinator at the root",
+			schema:    `{"type":"object","allOf":[{"required":["first"]}],"properties":{` + positions + `}}`,
+			document:  twoViolated,
+			positions: []string{"first", "second"},
+			want:      []string{"first", "second"},
 		},
 		{
-			name:     "a requirement inside a conditional at the root",
-			schema:   `{"type":"object","if":{"required":["second"]},"then":{"required":["first"]},"properties":{` + positions + `}}`,
-			document: twoViolated,
-			recorded: []string{"first", "second"},
-			want:     []string{"first", "second"},
+			name:      "a requirement inside a conditional at the root",
+			schema:    `{"type":"object","if":{"required":["second"]},"then":{"required":["first"]},"properties":{` + positions + `}}`,
+			document:  twoViolated,
+			positions: []string{"first", "second"},
+			want:      []string{"first", "second"},
 		},
 		{
 			name: "a position inside a value failing a check made before its properties are read",
@@ -616,8 +624,8 @@ func TestEveryCallNamesTheSameUnresolvablePositionsWhateverEnclosesThem(t *testi
 			document: func() map[string]any {
 				return map[string]any{"holder": map[string]any{"forbidden": true, "first": "a"}}
 			},
-			recorded: []string{"holder.first"},
-			want:     []string{"holder.first"},
+			positions: []string{"holder.first"},
+			want:      []string{"holder.first"},
 		},
 		{
 			name:   "positions beside a failure at the document root",
@@ -625,8 +633,8 @@ func TestEveryCallNamesTheSameUnresolvablePositionsWhateverEnclosesThem(t *testi
 			document: func() map[string]any {
 				return map[string]any{"forbidden": true, "first": "a", "second": "b"}
 			},
-			recorded: []string{"first", "second"},
-			want:     []string{"first", "second"},
+			positions: []string{"first", "second"},
+			want:      []string{"first", "second"},
 		},
 	}
 	for _, c := range cases {
@@ -634,18 +642,7 @@ func TestEveryCallNamesTheSameUnresolvablePositionsWhateverEnclosesThem(t *testi
 			t.Parallel()
 
 			v := mustValidator(t, c.schema)
-			a, ok := v.(*googleAdapter)
-			if !ok {
-				t.Fatal("expected the package's own adapter")
-			}
-			recorded := make([]string, 0, len(a.unresolved))
-			for _, position := range a.unresolved {
-				recorded = append(recorded, position.instancePath)
-			}
-			if strings.Join(recorded, ",") != strings.Join(c.recorded, ",") {
-				t.Fatalf("the schema records %v as positions that cannot be stood up, want %v; the case proves nothing in that state",
-					recorded, c.recorded)
-			}
+			requireCarried(t, v)
 
 			var first string
 			for i := 0; i < 64; i++ {
@@ -655,7 +652,7 @@ func TestEveryCallNamesTheSameUnresolvablePositionsWhateverEnclosesThem(t *testi
 				}
 				var named []string
 				for _, f := range report.Findings {
-					for _, position := range recorded {
+					for _, position := range c.positions {
 						if isUnderPath(f.FieldPath, position) {
 							named = append(named, f.FieldPath)
 							break
@@ -663,7 +660,7 @@ func TestEveryCallNamesTheSameUnresolvablePositionsWhateverEnclosesThem(t *testi
 					}
 				}
 				if strings.Join(named, ",") != strings.Join(c.want, ",") {
-					t.Fatalf("call %d named %v among the positions that cannot be stood up, want %v: %v",
+					t.Fatalf("call %d named %v among the positions behind references, want %v: %v",
 						i, named, c.want, report.Findings)
 				}
 				encoded, err := json.Marshal(report.Findings)
@@ -681,14 +678,11 @@ func TestEveryCallNamesTheSameUnresolvablePositionsWhateverEnclosesThem(t *testi
 }
 
 // TestAPositionInsideADefinitionReachedThroughAReferenceIsNamed pins that a
-// position that cannot be stood up, declared inside a reusable definition the
-// walk descends into in place of the reference naming it, is checked and named
-// at its own path. The walk names such a position by the property names it
-// descended by, which run through the location holding the reference rather
-// than through the definition, so the position has to be found where the
-// definition declares it; checked anywhere else, its value is judged by
-// nothing, or a failure inside it is credited to whichever recorded position
-// shares the location the reference names.
+// position behind a pointer into a declared property, declared inside a
+// reusable definition the walk descends into in place of the reference naming
+// it, is checked and named at its own path, and judged against the schema the
+// pointer names in the document rather than against the definition's own
+// property of the same name.
 func TestAPositionInsideADefinitionReachedThroughAReferenceIsNamed(t *testing.T) {
 	t.Parallel()
 
@@ -708,13 +702,7 @@ func TestAPositionInsideADefinitionReachedThroughAReferenceIsNamed(t *testing.T)
     }
   }
 }`)
-	a, ok := v.(*googleAdapter)
-	if !ok {
-		t.Fatal("expected the package's own adapter")
-	}
-	if !a.isUnresolvedPosition("holder.first") {
-		t.Fatalf("the schema no longer records holder.first as a position that cannot be stood up: %v", a.unresolved)
-	}
+	requireCarried(t, v)
 
 	var first string
 	for i := 0; i < 64; i++ {
@@ -736,13 +724,12 @@ func TestAPositionInsideADefinitionReachedThroughAReferenceIsNamed(t *testing.T)
 	}
 }
 
-// TestLeftoverItemsBesideAnItemsSchemaThatCannotBeStoodUpIsEnforced pins that
-// unevaluatedItems written beside an element schema the adapter cannot stand
-// up on its own is neither dropped nor applied with the element set computed
-// too small: the position is recorded and the whole-document check applies
-// the library's own reading, so an element the element schema accepts is not
-// reported as left over and one it refuses is named at the position.
-func TestLeftoverItemsBesideAnItemsSchemaThatCannotBeStoodUpIsEnforced(t *testing.T) {
+// TestLeftoverItemsBesideAnItemsSchemaBehindAPointerIsEnforced pins that
+// unevaluatedItems written beside an element schema reached through a pointer
+// into a declared property is neither dropped nor applied with the element set
+// computed too small: an element the element schema accepts is not reported as
+// left over, and one it refuses is named at its own index.
+func TestLeftoverItemsBesideAnItemsSchemaBehindAPointerIsEnforced(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
@@ -757,13 +744,7 @@ func TestLeftoverItemsBesideAnItemsSchemaThatCannotBeStoodUpIsEnforced(t *testin
 			v := mustValidator(t, `{"type":"object","properties":{
 				"shape":{"type":"string","minLength":3},
 				"rows":{"type":"array",`+c.items+`,"unevaluatedItems":false}}}`)
-			a, ok := v.(*googleAdapter)
-			if !ok {
-				t.Fatal("expected the package's own adapter")
-			}
-			if len(a.unresolved) != 1 {
-				t.Fatalf("the position is no longer recorded as unresolvable: %v", a.unresolved)
-			}
+			requireCarried(t, v)
 
 			report, err := v.Validate(map[string]any{"rows": []any{"abc"}}, nil)
 			if err != nil {
@@ -777,9 +758,441 @@ func TestLeftoverItemsBesideAnItemsSchemaThatCannotBeStoodUpIsEnforced(t *testin
 			if err != nil {
 				t.Fatalf("validate: %v", err)
 			}
-			if len(report.Findings) != 1 || report.Findings[0].FieldPath != "rows" {
-				t.Errorf("expected one finding at rows, got %v", report.Findings)
+			if len(report.Findings) != 1 || report.Findings[0].FieldPath != "rows[0]" {
+				t.Errorf("expected one finding at rows[0], got %v", report.Findings)
 			}
 		})
+	}
+}
+
+// TestEverySubtreeOnceCheckedWholeNamesEachFailureOnEveryCall pins that a value
+// failing in more than one place inside a subtree the schema library once
+// checked in one call is reported at every one of those places, the same
+// report on every call: a position reached through a pointer into a declared
+// property, whether the pointer sits at the position or below it; the else:
+// branch of a node carrying a when: predicate once the predicate is false, and
+// its then: branch while it holds; the closed form inside such a position,
+// whose refused keys the library names together in the order it meets them;
+// a pillar built under its property that holds a pointer of its own, failing
+// outside the pointer and through it; a position whose path runs through a
+// property name containing a dot; the definition a reference beside a
+// constraint of its own names; a definition met again inside its own
+// expansion, one and two levels down; and the triggers of one position's
+// dependentRequired.
+//
+// A library call stops at the first failure it meets and reaches it by
+// iterating maps, so a call over such a subtree names one of its failures, a
+// different one from call to call.
+func TestEverySubtreeOnceCheckedWholeNamesEachFailureOnEveryCall(t *testing.T) {
+	t.Parallel()
+
+	const pillar = `primary:
+  resources:
+    requests:
+      cpu: { type: string, minLength: 3 }
+      memory: { type: string, minLength: 3 }
+secondary:
+  resources: { $ref: "#/properties/primary/properties/resources" }
+name: { type: string, minLength: 3 }
+tag: { type: string, minLength: 3 }
+`
+	const dottedPillar = `shape: { type: string, minLength: 3 }
+labels:
+  properties:
+    app.kubernetes.io/name: { $ref: "#/properties/shape" }
+`
+	const recursiveNode = `{"$ref":"#/$defs/Node","$defs":{"Node":{"type":"object","properties":{
+		"name":{"type":"string","minLength":3},"tag":{"type":"string","minLength":3},"child":{"$ref":"#/$defs/Node"}}}}}`
+	underValues := func(source string) func(t *testing.T) Validator {
+		return func(t *testing.T) Validator {
+			v, err := NewUnderProperty("values", compilePillar(t, source), nil)
+			if err != nil {
+				t.Fatalf("NewUnderProperty: %v", err)
+			}
+			return v
+		}
+	}
+	fromJSON := func(schema string) func(t *testing.T) Validator {
+		return func(t *testing.T) Validator { return mustValidator(t, schema) }
+	}
+
+	cases := []struct {
+		name     string
+		build    func(t *testing.T) Validator
+		document func() map[string]any
+		want     []string
+	}{
+		{
+			name: "a pointer at the position naming an object",
+			build: fromJSON(`{"type":"object","properties":{
+				"pair":{"type":"object","properties":{"x":{"type":"string","minLength":3},"y":{"type":"string","minLength":3}}},
+				"first":{"$ref":"#/properties/pair"}}}`),
+			document: func() map[string]any { return map[string]any{"first": map[string]any{"x": "a", "y": "b"}} },
+			want:     []string{"first.x", "first.y"},
+		},
+		{
+			name: "pointers below the position",
+			build: fromJSON(`{"type":"object","properties":{
+				"shape":{"type":"string","minLength":3},
+				"holder":{"type":"object","properties":{"x":{"$ref":"#/properties/shape"},"y":{"$ref":"#/properties/shape"}}}}}`),
+			document: func() map[string]any { return map[string]any{"holder": map[string]any{"x": "a", "y": "b"}} },
+			want:     []string{"holder.x", "holder.y"},
+		},
+		{
+			name: "the else: branch of a when-gated node",
+			build: fromJSON(`{"type":"object","properties":{
+				"on":{"type":"boolean"},
+				"gated":{"type":"object","x-aggrega-when":"{{ eq $.on true }}","if":true,"then":{},
+					"else":{"type":"object","properties":{"x":{"type":"string","minLength":3},"y":{"type":"string","minLength":3}}}}}}`),
+			document: func() map[string]any {
+				return map[string]any{"on": false, "gated": map[string]any{"x": "a", "y": "b"}}
+			},
+			want: []string{"gated.x", "gated.y"},
+		},
+		{
+			name: "the then: branch of a when-gated node",
+			build: fromJSON(`{"type":"object","properties":{
+				"on":{"type":"boolean"},
+				"gated":{"type":"object","x-aggrega-when":"{{ eq $.on true }}","if":true,
+					"then":{"type":"object","properties":{"x":{"type":"string","minLength":3},"y":{"type":"string","minLength":3}}}}}}`),
+			document: func() map[string]any {
+				return map[string]any{"on": true, "gated": map[string]any{"x": "a", "y": "b"}}
+			},
+			want: []string{"gated.x", "gated.y"},
+		},
+		{
+			name: "the closed form inside a position behind a pointer",
+			build: fromJSON(`{"type":"object","properties":{
+				"shape":{"type":"object","properties":{"a":{}},"additionalProperties":false},
+				"first":{"$ref":"#/properties/shape"}}}`),
+			document: func() map[string]any {
+				return map[string]any{"first": map[string]any{"x": 1, "y": 2, "z": 3, "w": 4}}
+			},
+			want: []string{"first.w", "first.x", "first.y", "first.z"},
+		},
+		{
+			name:     "a pillar holding a pointer, failing outside it",
+			build:    underValues(pillar),
+			document: func() map[string]any { return map[string]any{"values": map[string]any{"name": "a", "tag": "b"}} },
+			want:     []string{"values.name", "values.tag"},
+		},
+		{
+			name:  "a pillar holding a pointer, failing through it",
+			build: underValues(pillar),
+			document: func() map[string]any {
+				return map[string]any{"values": map[string]any{"secondary": map[string]any{"resources": map[string]any{
+					"requests": map[string]any{"cpu": "a", "memory": "b"}}}}}
+			},
+			want: []string{"values.secondary.resources.requests.cpu", "values.secondary.resources.requests.memory"},
+		},
+		{
+			name: "a position below a property name containing a dot",
+			build: fromJSON(`{"type":"object","properties":{
+				"shape":{"type":"string","minLength":3},
+				"app.kubernetes.io":{"type":"object","properties":{"first":{"$ref":"#/properties/shape"}}}}}`),
+			document: func() map[string]any { return map[string]any{"app.kubernetes.io": map[string]any{"first": "a"}} },
+			want:     []string{"app.kubernetes.io.first"},
+		},
+		{
+			name: "the definition a reference beside a constraint of its own names",
+			build: fromJSON(`{"type":"object","properties":{
+				"p":{"$ref":"#/$defs/Pair","type":"object"}},
+				"$defs":{"Pair":{"type":"object","properties":{"x":{"type":"string","minLength":3},"y":{"type":"string","minLength":3}}}}}`),
+			document: func() map[string]any { return map[string]any{"p": map[string]any{"x": "a", "y": "b"}} },
+			want:     []string{"p.x", "p.y"},
+		},
+		{
+			name:  "a definition met again inside its own expansion",
+			build: fromJSON(recursiveNode),
+			document: func() map[string]any {
+				return map[string]any{"name": "okay", "tag": "okay", "child": map[string]any{"name": "a", "tag": "b"}}
+			},
+			want: []string{"child.name", "child.tag"},
+		},
+		{
+			name:  "a definition met again two levels down",
+			build: fromJSON(recursiveNode),
+			document: func() map[string]any {
+				return map[string]any{"name": "okay", "child": map[string]any{"name": "okay",
+					"child": map[string]any{"name": "a", "tag": "b"}}}
+			},
+			want: []string{"child.child.name", "child.child.tag"},
+		},
+		{
+			name:     "two dependentRequired triggers at one position",
+			build:    fromJSON(`{"type":"object","dependentRequired":{"a":["x"],"b":["y"]}}`),
+			document: func() map[string]any { return map[string]any{"a": 1, "b": 2} },
+			want:     []string{"", ""},
+		},
+		{
+			name:  "a pillar position named with a dot",
+			build: underValues(dottedPillar),
+			document: func() map[string]any {
+				return map[string]any{"values": map[string]any{"labels": map[string]any{"app.kubernetes.io/name": "a"}}}
+			},
+			want: []string{"values.labels.app.kubernetes.io/name"},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			v := c.build(t)
+			rendered := requireStableAcrossPasses(t, v, c.document, 64)
+			var paths []string
+			if rendered != "" {
+				for _, line := range strings.Split(strings.TrimSuffix(rendered, "\n"), "\n") {
+					paths = append(paths, strings.SplitN(line, "\t", 2)[0])
+				}
+			}
+			if strings.Join(paths, ",") != strings.Join(c.want, ",") {
+				t.Fatalf("named %v, want %v:\n%s", paths, c.want, rendered)
+			}
+		})
+	}
+}
+
+// TestCarryingKeepsTheLibraryVerdict holds the reading of references carrying
+// relies on to the schema library's own: for documents reaching a schema
+// through every kind of reference the library resolves — a pointer into a
+// declared property, a pointer into a definition's insides, an anchor, the
+// document itself, the draft-07 definitions block, a resource embedded under an
+// identifier of its own, and a dynamic reference in a document of one resource —
+// the validator accepts exactly the instances the library accepts against the
+// document as authored, and leaves that document as it was.
+func TestCarryingKeepsTheLibraryVerdict(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name      string
+		schema    string
+		instances []any
+	}{
+		{
+			name: "a pointer into a declared property",
+			schema: `{"type":"object","properties":{"shape":{"type":"object","required":["n"],"properties":{"n":{"type":"integer","minimum":2}}},
+				"first":{"$ref":"#/properties/shape"}}}`,
+			instances: []any{
+				map[string]any{"first": map[string]any{"n": 3.0}},
+				map[string]any{"first": map[string]any{"n": 1.0}},
+				map[string]any{"first": map[string]any{}},
+				map[string]any{"first": "text"},
+			},
+		},
+		{
+			name: "a pointer into the inside of a definition",
+			schema: `{"type":"object","$defs":{"A":{"type":"object","properties":{"inner":{"type":"string","pattern":"^[a-z]+$"}}}},
+				"properties":{"a":{"$ref":"#/$defs/A"},"b":{"$ref":"#/$defs/A/properties/inner"}}}`,
+			instances: []any{
+				map[string]any{"a": map[string]any{"inner": "ok"}, "b": "ok"},
+				map[string]any{"b": "NOT"},
+				map[string]any{"a": map[string]any{"inner": "NOT"}},
+			},
+		},
+		{
+			name: "an anchor",
+			schema: `{"type":"object","properties":{"pair":{"$anchor":"P","type":"object","properties":{"x":{"type":"string","minLength":3}}},
+				"first":{"$ref":"#P"}}}`,
+			instances: []any{
+				map[string]any{"first": map[string]any{"x": "abc"}},
+				map[string]any{"first": map[string]any{"x": "a"}},
+			},
+		},
+		{
+			name:   "the document itself",
+			schema: `{"type":"object","properties":{"name":{"type":"string","minLength":3},"child":{"$ref":"#"}}}`,
+			instances: []any{
+				map[string]any{"name": "abc", "child": map[string]any{"name": "def", "child": map[string]any{}}},
+				map[string]any{"child": map[string]any{"child": map[string]any{"name": "a"}}},
+			},
+		},
+		{
+			name: "the draft-07 definitions block",
+			schema: `{"$schema":"http://json-schema.org/draft-07/schema#","type":"object",
+				"definitions":{"N":{"type":"integer","maximum":5}},"properties":{"n":{"$ref":"#/definitions/N"}}}`,
+			instances: []any{
+				map[string]any{"n": 4.0},
+				map[string]any{"n": 6.0},
+			},
+		},
+		{
+			name: "a resource embedded under an identifier of its own",
+			schema: `{"$id":"https://example.test/root.json","type":"object",
+				"$defs":{"A":{"type":"object","properties":{"b":{"type":"string"}}}},
+				"properties":{
+					"r":{"$id":"https://example.test/r.json","type":"object",
+						"$defs":{"A":{"type":"object","properties":{"s":{"type":"string"},"b":{"$ref":"#/properties/s"}}}},
+						"properties":{"s":{"type":"string","minLength":3},"a":{"$ref":"#/$defs/A"}}},
+					"t":{"$ref":"r.json#/properties/s"},
+					"u":{"$ref":"https://example.test/root.json#/$defs/A"}}}`,
+			instances: []any{
+				map[string]any{"r": map[string]any{"a": map[string]any{"b": "abc"}}, "t": "abc", "u": map[string]any{"b": "x"}},
+				map[string]any{"r": map[string]any{"a": map[string]any{"b": "x"}}},
+				map[string]any{"t": "x"},
+				map[string]any{"u": map[string]any{"b": 1.0}},
+			},
+		},
+		{
+			name: "an anchor declared twice by one schema written out twice",
+			schema: `{"type":"object","$defs":{"P":{"$anchor":"P","type":"string","minLength":3}},
+				"properties":{"x":{"type":"object","$defs":{"P":{"$anchor":"P","type":"string","minLength":3}},
+					"properties":{"y":{"$ref":"#P"}}}}}`,
+			instances: []any{
+				map[string]any{"x": map[string]any{"y": "abc"}},
+				map[string]any{"x": map[string]any{"y": "a"}},
+			},
+		},
+		{
+			name: "a dynamic reference in a document of one resource",
+			schema: `{"type":"object","$defs":{"N":{"$dynamicAnchor":"n","type":"string","minLength":3}},
+				"properties":{"d":{"$dynamicRef":"#n"}}}`,
+			instances: []any{
+				map[string]any{"d": "abc"},
+				map[string]any{"d": "a"},
+			},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			var authored jsonschema.Schema
+			if err := json.Unmarshal([]byte(c.schema), &authored); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			before, err := json.Marshal(&authored)
+			if err != nil {
+				t.Fatalf("encode: %v", err)
+			}
+			v, err := New(&authored)
+			if err != nil {
+				t.Fatalf("New: %v", err)
+			}
+			requireCarried(t, v)
+			after, err := json.Marshal(&authored)
+			if err != nil {
+				t.Fatalf("encode: %v", err)
+			}
+			if string(before) != string(after) {
+				t.Fatalf("the caller's schema was altered\nbefore: %s\n after: %s", before, after)
+			}
+
+			var reference jsonschema.Schema
+			if err := json.Unmarshal([]byte(c.schema), &reference); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			library, err := reference.Resolve(nil)
+			if err != nil {
+				t.Fatalf("the library does not resolve the case: %v", err)
+			}
+			for _, instance := range c.instances {
+				libraryAccepts := library.Validate(instance) == nil
+				report, err := v.Validate(instance, nil)
+				if err != nil {
+					t.Fatalf("validate %v: %v", instance, err)
+				}
+				if accepts := len(report.Findings) == 0; accepts != libraryAccepts {
+					t.Errorf("instance %v: the validator accepts=%v, the library accepts=%v (findings: %v)",
+						instance, accepts, libraryAccepts, report.Findings)
+				}
+			}
+		})
+	}
+}
+
+// TestAResourceEmbeddedUnderItsOwnIdentifierReadsItsOwnDefinitions pins that a
+// reference inside a resource the document embeds under an identifier of its
+// own names that resource's definitions and properties, not the root's or a
+// definition's own: a pointer into the resource's properties, written inside
+// one of its definitions that declares a property of the same name, names the
+// resource's, both where the root declares a definition of the same name as the
+// resource's — which a reading from the root would judge the value against —
+// and where it declares none, which such a reading would find nothing for and
+// check the value against nothing. A value the resource's property refuses is
+// refused, at its own path.
+func TestAResourceEmbeddedUnderItsOwnIdentifierReadsItsOwnDefinitions(t *testing.T) {
+	t.Parallel()
+
+	const resource = `"r":{"$id":"https://example.test/r.json","type":"object",
+		"$defs":{"A":{"type":"object","properties":{"s":{"type":"string"},"b":{"$ref":"#/properties/s"}}}},
+		"properties":{"s":{"type":"string","minLength":3},"a":{"$ref":"#/$defs/A"}}}`
+	cases := []struct {
+		name string
+		root string
+	}{
+		{"the root declares a definition of the same name", `"A":{"type":"object","properties":{"b":{"type":"string"}}}`},
+		{"the root declares none of that name", `"Other":{"type":"object","properties":{"c":{"type":"string"}}}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			v := mustValidator(t, `{"type":"object","$defs":{`+c.root+`},"properties":{`+resource+`}}`)
+			rendered := requireStableAcrossPasses(t, v, func() map[string]any {
+				return map[string]any{"r": map[string]any{"a": map[string]any{"b": "x"}}}
+			}, 8)
+			if !strings.HasPrefix(rendered, "r.a.b\t") || strings.Count(rendered, "\n") != 1 {
+				t.Fatalf("expected one finding, at r.a.b; got:\n%s", rendered)
+			}
+		})
+	}
+}
+
+// TestADynamicReferenceBesideAnEmbeddedResourceIsRefused pins that a schema the
+// walk cannot check faithfully is refused when the validator is built, naming
+// the position and the reason, rather than checked against a reading that
+// differs from the document's. A dynamic reference resolves against the
+// resources the evaluation has entered, outermost first, and the walk starts an
+// evaluation at every position it checks, so in a document that embeds a
+// resource under an identifier of its own the reference may name a different
+// schema there than the document does.
+func TestADynamicReferenceBesideAnEmbeddedResourceIsRefused(t *testing.T) {
+	t.Parallel()
+
+	var s jsonschema.Schema
+	if err := json.Unmarshal([]byte(`{"$id":"https://example.test/root.json","type":"object",
+		"$defs":{"rootN":{"$dynamicAnchor":"n","type":"string","minLength":5}},
+		"properties":{"r":{"$id":"https://example.test/r.json","type":"object",
+			"$defs":{"rN":{"$dynamicAnchor":"n","type":"string","minLength":1}},
+			"properties":{"s":{"type":"string"},
+				"p":{"type":"object","properties":{"q":{"$ref":"#/properties/s"},"d":{"$dynamicRef":"#n"}}}}}}}`), &s); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	_, err := New(&s)
+	if err == nil {
+		t.Fatal("a schema whose dynamic reference the walk cannot resolve as the document does was accepted")
+	}
+	if !errors.Is(err, ErrSchemaResolve()) {
+		t.Fatalf("refused with %v, want the schema-resolution condition", err)
+	}
+	if !strings.Contains(err.Error(), "#/properties/r") || !strings.Contains(err.Error(), "dynamic reference") {
+		t.Errorf("the refusal does not name the position and the dynamic reference: %v", err)
+	}
+}
+
+// TestAReferenceToAnAnchorTwoSchemasDeclareIsRefused pins that a reference
+// naming an anchor two different schemas of one resource declare refuses the
+// schema when the validator is built, naming the reference and the anchor: the
+// library keeps one of the two by an order of its own, so which schema the
+// reference names is not the document's to say.
+func TestAReferenceToAnAnchorTwoSchemasDeclareIsRefused(t *testing.T) {
+	t.Parallel()
+
+	var s jsonschema.Schema
+	if err := json.Unmarshal([]byte(`{"type":"object","properties":{
+		"a":{"$anchor":"X","type":"string"},
+		"b":{"$anchor":"X","type":"integer"},
+		"c":{"$ref":"#X"}}}`), &s); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	_, err := New(&s)
+	if err == nil {
+		t.Fatal("a reference naming an anchor two different schemas declare was accepted")
+	}
+	if !errors.Is(err, ErrSchemaResolve()) {
+		t.Fatalf("refused with %v, want the schema-resolution condition", err)
+	}
+	if !strings.Contains(err.Error(), `"#X"`) || !strings.Contains(err.Error(), `anchor "X"`) {
+		t.Errorf("the refusal does not name the reference and the anchor: %v", err)
 	}
 }
