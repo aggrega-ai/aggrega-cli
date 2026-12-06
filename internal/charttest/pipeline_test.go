@@ -118,6 +118,22 @@ func TestRenderThroughDependencyPipelineRefusals(t *testing.T) {
 			wantOut: "name: present-sub",
 		},
 		{
+			name: "a chart whose kubeVersion range excludes the render capabilities is refused",
+			files: map[string]string{
+				"Chart.yaml":        "apiVersion: v2\nname: probe\nversion: 0.1.0\nkubeVersion: \">=99.0.0\"\n",
+				"templates/cm.yaml": validConfigMap,
+			},
+			wantErr: "which is incompatible with Kubernetes",
+		},
+		{
+			name: "a chart whose kubeVersion range admits the render capabilities is accepted",
+			files: map[string]string{
+				"Chart.yaml":        "apiVersion: v2\nname: probe\nversion: 0.1.0\nkubeVersion: \">=1.0.0\"\n",
+				"templates/cm.yaml": validConfigMap,
+			},
+			wantOut: "kind: ConfigMap",
+		},
+		{
 			name: "a valid chart carrying prose notes and a partial is accepted",
 			files: map[string]string{
 				"Chart.yaml":             validChartYAML,

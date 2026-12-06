@@ -16,6 +16,7 @@
 package charttest
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 
@@ -58,6 +59,11 @@ const notesSuffix = "NOTES.txt"
 //   - Values that violate the chart's own values.schema.json, through
 //     ToRenderValues, which validates them rather than skipping validation.
 //
+//   - A chart whose declared kubeVersion range the default render capabilities
+//     do not satisfy, through chartutil.IsCompatibleRange, the same check the
+//     command makes before it renders. A chart declaring no range is not
+//     checked, as the command does not check one.
+//
 //   - A rendered document that is not parseable YAML, through
 //     releaseutil.SortManifests — the same sorter call the command parses its
 //     own render with, and the reason a bogus render is caught before its
@@ -73,7 +79,7 @@ const notesSuffix = "NOTES.txt"
 //     caller wanting the stronger claim asserts the content itself.
 //
 // Refusals the command makes and this helper does not, so a chart carrying only
-// these is accepted here and rejected by the command. The two below are
+// these is accepted here and rejected by the command. The one below is
 // measured; the list is a floor rather than an enumeration, because the
 // command's full refusal set was never walked:
 //
@@ -81,9 +87,6 @@ const notesSuffix = "NOTES.txt"
 //     check for that is an unexported function inside the command's own main
 //     package, so no library call reaches it, and reproducing it would mean
 //     keeping a hand-written second copy of it in step by eye.
-//   - A chart whose kubeVersion range is incompatible with the capabilities it
-//     is rendered against. The render values here carry the library's default
-//     capability set and nothing compares the chart's declared range to it.
 //
 // A defect inside a chart nothing discovers is refused by neither this helper
 // nor `helm template`, which is the case the package comment describes: the
@@ -114,6 +117,11 @@ func RenderThroughDependencyPipeline(chartDir string) (string, error) {
 	}
 	if err := action.CheckDependencies(ch, accessor.MetaDependencies()); err != nil {
 		return "", err
+	}
+	if ch.Metadata.KubeVersion != "" &&
+		!chartutil.IsCompatibleRange(ch.Metadata.KubeVersion, common.DefaultCapabilities.KubeVersion.String()) {
+		return "", fmt.Errorf("chart requires kubeVersion: %s which is incompatible with Kubernetes %s",
+			ch.Metadata.KubeVersion, common.DefaultCapabilities.KubeVersion.Version)
 	}
 	if err := chartutil.ProcessDependencies(ch, ch.Values); err != nil {
 		return "", err
