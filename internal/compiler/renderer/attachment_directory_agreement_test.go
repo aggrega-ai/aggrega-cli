@@ -72,7 +72,7 @@ func requirePlacedUnderReportedDirectory(
 			if _, present := result.Files[want]; !present {
 				t.Errorf("contributor %q reports directory %q, yet its file %q is not written at %q; output paths %v",
 					wantContributor, dir, f.Name, want, heldPassFileKeys(result.Files))
-			} else if path.Dir(want) != path.Clean(prefix+dir) {
+			} else if path.Dir(want) != path.Clean(prefix+dir) { // a bundle entry named "key/file" nests one level deeper
 				t.Errorf("file %q is not directly under %q", want, dir)
 			}
 		}
