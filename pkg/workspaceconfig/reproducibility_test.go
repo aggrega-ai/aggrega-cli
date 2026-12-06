@@ -134,19 +134,21 @@ func TestGlobalOnlyBuildCriticalGateSocketScopedByAllPlugins(t *testing.T) {
 }
 
 // TestGlobalOnlyBuildCriticalAppendInBothIdentity: the load-bearing set-diff
-// case. The same socket attachment appended by BOTH layers composes once in the
-// full resolution, and the set-difference over entry identity reports nothing
-// because the entry's identity is present in the tree-only resolution.
+// case. Both layers append the same socket attachment identity (uri, capability,
+// function) with a different `with`, so the full resolution holds two entries and
+// the tree-only resolution one. The difference is taken over entry identity, not
+// over the multiset of entries, so it reports nothing: the identity is present in
+// the tree-only resolution.
 func TestGlobalOnlyBuildCriticalAppendInBothIdentity(t *testing.T) {
 	t.Parallel()
 	rw := resolveWithGlobal(t,
-		"plugins:\n  governance_append:\n    - uri: oci://h/mut:1\n      role: label-transform\n",
-		"workspace: {}\nplugins:\n  governance_append:\n    - uri: oci://h/mut:1\n      role: label-transform\n",
+		"plugins:\n  governance_append:\n    - uri: oci://h/mut:1\n      role: label-transform\n      with:\n        settings: {from: global}\n",
+		"workspace: {}\nplugins:\n  governance_append:\n    - uri: oci://h/mut:1\n      role: label-transform\n      with:\n        settings: {from: tree}\n",
 	)
-	// Sanity: the two identical appends compose to one entry in the full
+	// Sanity: the two appends differ in content, so both stay in the full
 	// resolution.
-	if n := len(rw.Config().Plugins.Governance); n != 1 {
-		t.Fatalf("full governance list: got %d entries, want 1 (an exact repeat counts once): %+v", n, rw.Config().Plugins.Governance)
+	if n := len(rw.Config().Plugins.Governance); n != 2 {
+		t.Fatalf("full governance list: got %d entries, want 2 (same identity, different with): %+v", n, rw.Config().Plugins.Governance)
 	}
 	got, err := rw.GlobalOnlyBuildCritical(false)
 	if err != nil {

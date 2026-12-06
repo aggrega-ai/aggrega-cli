@@ -34,8 +34,9 @@ func listsOf(cfg workspaceconfig.Config) [5]any {
 // TestCaptureOverAGlobalAppendCompanionResolvesWithoutDuplicates freezes a
 // workspace over a global file that adds entries through the `_append`
 // companions, then resolves again with the global file still present. The
-// captured file writes each list as its base list, which replaces the global
-// file's value for it, so the second resolution yields the first one's lists.
+// global file's `_append` entries still add on top of the captured lists, and an
+// entry written again with the same content counts once, so the second
+// resolution yields the first one's lists.
 func TestCaptureOverAGlobalAppendCompanionResolvesWithoutDuplicates(t *testing.T) {
 	rw, wsPath, globalPath := workspaceAt(t, "workspace:\n  catalog_dirs: []\n", captureGlobalAt(t))
 	before := listsOf(rw.Config())
@@ -76,5 +77,33 @@ func TestCaptureWithAnEmptyGlobalFileYieldsTheSameLists(t *testing.T) {
 	}
 	if got := listsOf(alone.Config()); !reflect.DeepEqual(got, before) {
 		t.Errorf("lists from the captured file alone = %v; want %v", got, before)
+	}
+}
+
+// TestCaptureThenResolveCountsAnEquivalentlyWrittenAppendOnce: the capture writes
+// an attachment's `with` through the YAML encoder, which drops an empty settings
+// map and writes 1.0 as 1. A global `importer_append` written either way is the
+// same entry once captured, so the second resolution neither halts nor repeats it.
+func TestCaptureThenResolveCountsAnEquivalentlyWrittenAppendOnce(t *testing.T) {
+	for name, with := range map[string]string{
+		"empty settings": "      with:\n        settings: {}\n",
+		"empty sources":  "      with:\n        sources: []\n",
+		"float one":      "      with:\n        settings:\n          ratio: 1.0\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			global := "plugins:\n  importer_append:\n    - uri: importer/alpha:1.0.0\n" + with
+			rw, wsPath, globalPath := workspaceAt(t, "workspace:\n  catalog_dirs: []\n", global)
+			if _, err := configops.Capture(rw, configops.CaptureOptions{AllPlugins: true}); err != nil {
+				t.Fatalf("Capture: %v", err)
+			}
+			lookup := frozenLookup(map[string]string{workspaceconfig.EnvConfigOverride: globalPath})
+			again, err := workspaceconfig.Resolve(filepath.Dir(wsPath), "", lookup)
+			if err != nil {
+				t.Fatalf("second resolve with the global layer present: %v", err)
+			}
+			if n := len(again.Config().Plugins.Importer); n != 1 {
+				t.Errorf("importer entries = %d; want 1: %+v", n, again.Config().Plugins.Importer)
+			}
+		})
 	}
 }

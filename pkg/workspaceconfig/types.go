@@ -788,8 +788,8 @@ type PluginRef struct {
 
 // PluginRefWith carries optional attachment-time inputs a plugin reads.
 // Sources names definition file paths the host reads at compile time and
-// hands to the plugin; Settings is a free-form settings object handed to the
-// plugin verbatim. Both are optional and socket-agnostic — the surface is
+// hands to the plugin; Settings is a free-form settings object, decoded and
+// handed to the plugin with its keys sorted by json.Marshal. Both are optional and socket-agnostic — the surface is
 // general so any socket may reuse it. Path resolution and reading of Sources
 // is performed by the host wiring; this type only carries the authored values.
 type PluginRefWith struct {

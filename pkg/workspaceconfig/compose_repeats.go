@@ -3,25 +3,55 @@
 
 package workspaceconfig
 
-import "reflect"
+import (
+	"fmt"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// repeatKey returns the encoding two entries are compared by. A plugin
+// attachment is encoded the way a configuration capture writes it, after the
+// differences that encoding erases are removed: a `with` that carries no sources
+// and no settings is the same as no `with`, and an empty list or map is the same
+// as an absent one. The YAML encoder also writes a whole-number float as the
+// integer, so `1.0` and `1` encode alike, and map keys are written in sorted
+// order. Content a reader takes as the same therefore compares equal, whether it
+// was authored or read back from a captured file. A catalog directory is
+// compared by its string.
+func repeatKey(v any) string {
+	if ref, ok := v.(PluginRef); ok {
+		if ref.With != nil && len(ref.With.Sources) == 0 && len(ref.With.Settings) == 0 {
+			ref.With = nil
+		} else if ref.With != nil {
+			with := *ref.With
+			with.PinnedSources = nil
+			ref.With = &with
+		}
+		v = ref
+	}
+	out, err := yaml.Marshal(v)
+	if err != nil {
+		// Not reachable for the entry types composed here; fall back to a
+		// rendering that still separates different values.
+		return fmt.Sprintf("%#v", v)
+	}
+	return string(out)
+}
 
 // firstOccurrences returns the positions of list that stay once an entry written
-// again with exactly the same content is counted once: the first occurrence of
-// each distinct entry, in list order. Entries are compared structurally, so the
-// same plugin listed with a different `with` or `role` is a different entry.
+// again with the same content is counted once: the first occurrence of each
+// distinct entry, in list order. Entries are compared by repeatKey, so the same
+// plugin listed with a different `with` or `role` is a different entry.
 func firstOccurrences[T any](list []T) []int {
 	keep := make([]int, 0, len(list))
+	seen := make(map[string]struct{}, len(list))
 	for i := range list {
-		repeat := false
-		for _, k := range keep {
-			if reflect.DeepEqual(list[k], list[i]) {
-				repeat = true
-				break
-			}
+		key := repeatKey(list[i])
+		if _, repeat := seen[key]; repeat {
+			continue
 		}
-		if !repeat {
-			keep = append(keep, i)
-		}
+		seen[key] = struct{}{}
+		keep = append(keep, i)
 	}
 	return keep
 }
