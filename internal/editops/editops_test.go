@@ -425,6 +425,51 @@ func TestAnEntryPresentCarryingSomethingElseIsRefused(t *testing.T) {
 	}
 }
 
+// TestEditorBufferReachesADocumentStageRule pins that the bytes an edit would
+// produce, never written to the workspace, are presented to the document-stage
+// rules the envelope validation holds. The fixture is accepted by the Aggregate
+// schema and carries one fault, a `$import` key in the parameters map, which no
+// schema rejects; only the document-stage rule does. The same edit over the
+// document without that key succeeds, so the refusal is the rule's.
+func TestEditorBufferReachesADocumentStageRule(t *testing.T) {
+	const head = `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: storefront
+  version: 1.4.2
+spec:
+  parameters:
+`
+	const tail = `  components:
+    web:
+      type: core/api-server:1.0.0
+`
+	edit := func(rel string) Options {
+		return Options{
+			File:  rel,
+			Kind:  KindAddComponent,
+			Node:  []string{"spec", "components"},
+			Name:  "db",
+			Value: "core/postgres:2.1.0",
+		}
+	}
+
+	cleanRoot, cleanRel := writeWorkspace(t, head+"    size:\n      type: string\n"+tail)
+	if _, err := Apply(t.Context(), cleanRoot, edit(cleanRel)); err != nil {
+		t.Fatalf("the control edit over a document without the fault is refused: %v", err)
+	}
+
+	faulty := head + "    $import:\n      type: string\n" + tail
+	root, rel := writeWorkspace(t, faulty)
+	_, err := Apply(t.Context(), root, edit(rel))
+	if !errors.Is(err, ErrEditRefusedInvalidResult()) {
+		t.Fatalf("want the invalid-result refusal; got %v", err)
+	}
+	if readBack(t, root, rel) != faulty {
+		t.Error("a refused edit changed the document")
+	}
+}
+
 // TestTheReportingDeliveryWritesNothing pins that the reporting delivery hands
 // back the content the write would have produced and leaves the file alone.
 //

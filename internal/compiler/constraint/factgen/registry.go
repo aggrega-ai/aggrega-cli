@@ -29,9 +29,12 @@ var stages = []stageDecl{
 		Holds: "one authored document as the loader hands it over: parsed and " +
 			"envelope-checked, neither normalized nor parameter-interpolated",
 		// The facts here are read out of bytes a caller hands over — a loader
-		// for a file in the workspace, an editor for a buffer never written —
-		// so this production reaches for nothing itself. That is the same
-		// property the stage's push traversal rests on.
+		// for a file in the workspace, and the envelope validation, which an
+		// editor runs over a buffer never written — so this production reaches
+		// for nothing itself. The buffer reaches the document-stage rules the
+		// envelope validation holds; no editor path builds a view for any other
+		// document-stage rule. That is the same property the stage's push
+		// traversal rests on.
 		HostPowers: noHostPowers,
 	},
 	{
