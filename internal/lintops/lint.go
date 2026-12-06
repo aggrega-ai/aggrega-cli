@@ -22,6 +22,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredshape"
 	"github.com/aggrega-ai/aggrega-cli/internal/entitypin"
 	"github.com/aggrega-ai/aggrega-cli/internal/opprogress"
+	"github.com/aggrega-ai/aggrega-cli/internal/validateops"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm/embedded"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
@@ -32,6 +33,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
+	"github.com/aggrega-ai/aggrega-cli/pkg/validator/envelope"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -382,6 +384,11 @@ func RunEntity(ctx context.Context, cfg Config) error {
 	if !prePublish {
 		aggregated = downgradeToWarning(aggregated)
 	}
+	// A document failing its kind's schema is reported beside the rule findings,
+	// at the advisory severity in both modes: the schema check needs no render and
+	// no registry, and an author reading a pass over such a document has been told
+	// something untrue. It stays advice for the reason the rule findings do.
+	aggregated = append(envelopeSchemaAdvisory(header.Kind, proposedBytes, cfg.EntityPath), aggregated...)
 
 	if firstPublication {
 		fmt.Fprintf(cfg.DiagOut,
@@ -1101,6 +1108,21 @@ func aggregateFindings(perRule [][]abi.Diagnostic) []abi.Diagnostic {
 		all = append(all, findings...)
 	}
 	return all
+}
+
+// envelopeSchemaAdvisory runs the envelope validation the single-entity validate
+// scope runs over the document and returns its refusal as one advisory finding,
+// or nothing when the document passes or is of a kind that scope does not
+// validate. The refusal's text is the validation's own, so lint and validate
+// word the same failure alike.
+func envelopeSchemaAdvisory(kind string, data []byte, path string) []abi.Diagnostic {
+	if !slices.Contains(validateops.SingleEntityKinds(), kind) {
+		return nil
+	}
+	if _, err := envelope.ValidateBytes(envelope.Kind(kind), data, path); err != nil {
+		return []abi.Diagnostic{{Severity: abi.SeverityWarn, Message: cerrors.CauseChain(err)}}
+	}
+	return nil
 }
 
 // downgradeToWarning re-severitizes every halting finding to the advisory
