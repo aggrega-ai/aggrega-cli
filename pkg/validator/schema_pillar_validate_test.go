@@ -12,6 +12,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -356,5 +357,31 @@ func TestPillarBodyCompileFailureRaisesItsOwnCondition(t *testing.T) {
 	}
 	if !errors.Is(err, compactform.ErrConstraintTypeMismatch()) {
 		t.Errorf("compactform's own identity must stay beneath the condition; got: %v", err)
+	}
+}
+
+// TestPillarBodyCompileFailureStatesTheCompactFormFailureOnce holds the one-line
+// form of the refusal, which a surface reporting the failure as a sentence prints,
+// to stating the compact-form failure once: the chain beneath the refusal already
+// carries it, so a refusal sentence repeating it would print it twice.
+func TestPillarBodyCompileFailureStatesTheCompactFormFailureOnce(t *testing.T) {
+	node := parseSchemaBody(t, `values:
+  port: { type: object, min: 5 }
+`)
+	err := ValidateSchemaPillars("Component", "core/bad-body", "fixtures/bad-body.yaml", "", node, nil)
+	if err == nil {
+		t.Fatal("expected a refusal for a pillar body that does not compile; got nil")
+	}
+	var compileErr *compactform.CompileError
+	if !errors.As(err, &compileErr) {
+		t.Fatalf("the compact-form failure must stay in the chain; got: %v", err)
+	}
+	failure := compileErr.Error()
+	chain := cerrors.CauseChain(err)
+	if n := strings.Count(chain, failure); n != 1 {
+		t.Errorf("the one-line refusal states the compact-form failure %d times, want once:\n%s", n, chain)
+	}
+	if !strings.Contains(chain, "spec.schema.values body failed to compile to JSON Schema 2020-12") {
+		t.Errorf("the one-line refusal must name the pillar whose body failed; got:\n%s", chain)
 	}
 }

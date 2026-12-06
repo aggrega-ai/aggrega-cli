@@ -138,13 +138,17 @@ func ValidateSchemaPillars(
 			opts = append(opts, compactform.WithSchemaLibraries(libraries))
 		}
 		if _, err := compactform.Compile(valueNode, opts...); err != nil {
+			// The compile failure is carried by the chain beneath the envelope and
+			// not repeated in its sentence: every surface printing the chain, the
+			// terminal's caused-by frames and the one-line forms alike, would
+			// otherwise state it twice.
 			return cerrors.Wrap(
 				fmt.Errorf("%w: %w", ErrSchemaPillarBodyCompile(), err),
 				cerrors.CatalogError,
 				cerrors.SourceLocation{File: nodeorigin.DocumentOr(valueNode, filePath), Line: valueNode.Line},
 				fmt.Sprintf(
-					"%s %q: %s body failed to compile to JSON Schema 2020-12: %s",
-					entityKind, entityName, schemasurface.Pillar(keyNode.Value), err.Error(),
+					"%s %q: %s body failed to compile to JSON Schema 2020-12",
+					entityKind, entityName, schemasurface.Pillar(keyNode.Value),
 				),
 			)
 		}
