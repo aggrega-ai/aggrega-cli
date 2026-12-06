@@ -36,9 +36,13 @@ type PolicyInput struct {
 	// path — and its content is opaque bytes the host does not parse. Absent when
 	// the attachment declares no sources.
 	Sources []PolicySource `json:"sources,omitempty"`
-	// Settings carries the free-form settings object the attachment declared,
-	// handed to the plugin verbatim. The host does not parse or act on it. Nil
-	// when the attachment declares no settings.
+	// Settings carries the free-form settings object the attachment declared. The
+	// host hands it to the plugin as the decoded document: its values unchanged,
+	// its keys in the order the host's JSON encoding writes them (sorted by key,
+	// not the author's order). The host does not parse or act on it. The frozen
+	// cross-language vector carries the author's order, so the compiler cannot
+	// reproduce it byte for byte from its side. Nil when the attachment declares
+	// no settings.
 	Settings map[string]any `json:"settings,omitempty"`
 }
 
@@ -83,8 +87,9 @@ type RenderPolicyInput struct {
 	// Sources and Settings carry the same attachment-declared inputs as on the
 	// IR-stage [PolicyInput]: the definition files read verbatim (paths
 	// as base names, content opaque, sorted by path) and the free-form settings
-	// object handed through untouched. Both are absent when the attachment
-	// declares none.
+	// object, handed over as the decoded document with its keys in the sorted
+	// order described on [PolicyInput.Settings]. Both are absent when the
+	// attachment declares none.
 	Sources  []PolicySource `json:"sources,omitempty"`
 	Settings map[string]any `json:"settings,omitempty"`
 }
