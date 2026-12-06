@@ -35,7 +35,7 @@ func newLogoutCmd() *cobra.Command {
 type logoutConfig struct {
 	Registry string
 
-	Store credentials.Store // nil → NewStoreFromDocker
+	Store credentials.Store // nil → oci.OpenCredentialStore(false)
 	Out   io.Writer         // nil → os.Stdout
 }
 
