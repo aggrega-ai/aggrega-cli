@@ -4,6 +4,7 @@
 package main
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -24,6 +25,7 @@ var adviceMarkers = []string{
 	"rename", "delete", "fix", "correct", "replace", "pass", "supply", "ensure",
 	"check", "try", "retry", "move", "write", "specify", "provide", "define",
 	"create", "install", "update", "make sure", "consider",
+	"attach", "name", "route", "reconcile", "reference", "register", "pin", "place",
 }
 
 // adviceAllowed holds the sentences that open a clause with a marker and are
@@ -47,11 +49,21 @@ var adviceAllowed = map[string]string{
 	"pkg/resolver.ErrReleaseChainComposesBothRoutingKeys":               "the sentence still carries its remedy (declare one routing shape); the remedy moves to the raise path and the entry goes",
 	"pkg/resolver.ErrSchemaContractCompileFailure":                      "the sentence still carries its remedy (correct or remove the contract); the remedy moves to the raise path and the entry goes",
 	"pkg/validator/envelope.ErrImportKeyWhereNothingImports":            "the sentence still carries its remedy (write the field's entries in place); the remedy moves to the raise path and the entry goes",
+	"internal/compiler/libraryimport.ErrHostInLibraryImport":            "the sentence still carries its remedy (reference the library by bare-name identity); the remedy moves to the raise path and the entry goes",
+	"internal/compiler/topology.ErrUnplacedComponent":                   "the sentence still carries its remedy (name it under a boundary's components or place its sub-module under aggregates); the remedy moves to the raise path and the entry goes",
+	"internal/compiler/topology.ErrUnplacedSubModule":                   "the sentence still carries its remedy (route it into a boundary or name its components there); the remedy moves to the raise path and the entry goes",
+	"pkg/compactform.ErrHostInLibraryRef":                               "the sentence still carries its remedy (reference the library by identity); the remedy moves to the raise path and the entry goes",
+	"pkg/registrytrust.ErrOfflineRegistrationWithoutTrustPolicy":        "the sentence still carries its remedy (register it once while online or pin its trust by hand); the remedy moves to the raise path and the entry goes",
+	"pkg/resolver.ErrFeatureMergeConflict":                              "the sentence still carries its remedy (reconcile the Aggregate and Release declarations); the remedy moves to the raise path and the entry goes",
+	"pkg/resolver.ErrMissingRequiredFeature":                            "the sentence still carries its remedy (attach a Feature of the required type); the remedy moves to the raise path and the entry goes",
+	"pkg/resolver.ErrUnknownUsesSocket":                                 "the sentence still carries its remedy (name a socket the entity declares); the remedy moves to the raise path and the entry goes",
+	"internal/compiler/rendercore.ErrReferenceFormRequiresEndpoint":     "a statement, not a remedy",
+	"pkg/types.ErrMalformedVersionPin":                                  "a statement, not a remedy",
 }
 
 // adviceClause matches a marker where a clause begins.
 var adviceClause = func() *regexp.Regexp {
-	return regexp.MustCompile(`(?i)(?:^|[.;:,(]\s+|\s(?:and|or|then|so)\s+)(` + strings.Join(adviceMarkers, "|") + `)\s`)
+	return regexp.MustCompile(`(?i)(?:^|[.;:,—]\s+|\(\s*|\s(?:and|or|then|so)\s+)(` + strings.Join(adviceMarkers, "|") + `)\s`)
 }()
 
 // adviceIn returns the marker a sentence carries as advice, and whether it does.
@@ -61,6 +73,28 @@ func adviceIn(sentence string) (string, bool) {
 		return "", false
 	}
 	return strings.ToLower(m[1]), true
+}
+
+// adviceFindings walks scanned identities and returns one finding per
+// registered sentence that carries advice and is not allow-listed, with the
+// count of declarations read. A re-export is not read twice.
+func adviceFindings(ids []Identity) ([]string, int) {
+	var out []string
+	read := 0
+	for _, id := range ids {
+		if id.AliasOf != "" {
+			continue
+		}
+		read++
+		if _, allowed := adviceAllowed[id.Handle()]; allowed {
+			continue
+		}
+		if marker, ok := adviceIn(id.Message); ok {
+			out = append(out, fmt.Sprintf("%s (%s) registers a sentence carrying advice (%q): %q\n\tstate the condition in the sentence and supply the remedy at the raise site through ComposeMessage",
+				id.Handle(), id.ShortCode, marker, id.Message))
+		}
+	}
+	return out, read
 }
 
 // TestRegisteredMessagesCarryNoAdvice fails on a registered condition whose
@@ -78,19 +112,9 @@ func TestRegisteredMessagesCarryNoAdvice(t *testing.T) {
 		t.Fatalf("scan module: %v", err)
 	}
 
-	read := 0
-	for _, id := range ids {
-		if id.AliasOf != "" {
-			continue
-		}
-		read++
-		if _, allowed := adviceAllowed[id.Handle()]; allowed {
-			continue
-		}
-		if marker, ok := adviceIn(id.Message); ok {
-			t.Errorf("%s (%s) registers a sentence carrying advice (%q): %q\n\tstate the condition in the sentence and supply the remedy at the raise site through ComposeMessage",
-				id.Handle(), id.ShortCode, marker, id.Message)
-		}
+	problems, read := adviceFindings(ids)
+	for _, p := range problems {
+		t.Error(p)
 	}
 	// Calibration: a walk over an empty set reads as "no advice anywhere".
 	if read == 0 {
@@ -141,5 +165,23 @@ func TestAdviceIn_RejectsAPlantedRemedyAndPassesStatements(t *testing.T) {
 		if marker, ok := adviceIn(s); ok {
 			t.Errorf("statement %q read as advice (%q)", s, marker)
 		}
+	}
+}
+
+// TestAdviceFindings_RejectsAPlantedRegistrationThroughTheScan registers a
+// remedy in a fixture module and reads it back through scan, the path the real
+// guard takes: the remedy is reported and the statement beside it is not.
+func TestAdviceFindings_RejectsAPlantedRegistrationThroughTheScan(t *testing.T) {
+	t.Parallel()
+	ids, err := scan("testdata/adviceplant", "example.test/adviceplant")
+	if err != nil {
+		t.Fatalf("scan fixture: %v", err)
+	}
+	problems, read := adviceFindings(ids)
+	if read != 2 {
+		t.Fatalf("read %d declarations from the fixture, want 2", read)
+	}
+	if len(problems) != 1 || !strings.Contains(problems[0], "thing/planted-remedy") && !strings.Contains(problems[0], "ErrPlantedRemedy") {
+		t.Fatalf("findings = %q, want exactly the planted remedy", problems)
 	}
 }
