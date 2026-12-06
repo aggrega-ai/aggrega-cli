@@ -55,10 +55,6 @@ type Result struct {
 	// Unchanged lists the doc pages that were already up to date,
 	// relative to the docs directory.
 	Unchanged []string
-	// SkippedCommands lists top-level command names that had no
-	// corresponding page and for which no page was created because the
-	// command is hidden.
-	SkippedCommands []string
 }
 
 // Generate renders the mechanical reference for root's command tree into the
