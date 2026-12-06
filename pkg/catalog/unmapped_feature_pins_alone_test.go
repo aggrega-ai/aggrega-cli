@@ -37,11 +37,15 @@ import (
 //     is made of the pins, with no capability named;
 //   - the attachment names no type, with and without a catalog directory: the
 //     halt says so, keeps the condition, and never prints the empty type or a
-//     search for it.
+//     search for it;
+//   - the attachment names no type and the Manifest maps its name to a
+//     FeatureRecipe the view holds: the halt is the same, because a mapping
+//     chooses a realization of a Feature and the attachment names none.
 //
-// 🔴 PLANTED DEFECT: drop the empty-type branch at the head of
-// unmappedFeatureFault (pkg/catalog/manifest_lookup.go): both untyped rows
-// redden, reading `(type "")` and "implements ;".
+// 🔴 PLANTED DEFECT: drop the empty-type refusal at the head of
+// resolveFeatureRecipeForVerify (pkg/catalog/manifest_lookup.go): the untyped
+// rows redden, reading `(type "")` and "implements ;", and the name-mapped one
+// resolves and does not halt at all.
 //
 // 🔴 PLANTED DEFECT: in LazyLookup.recipeCatalog (pkg/catalog/lazy_lookup.go),
 // leave recipeSetsFromPinsAlone false: every row with no catalog directory
@@ -71,14 +75,20 @@ func TestAnUnmappedFeatureNamesWhatItSearchedWithNoCatalogDirectory(t *testing.T
 		comp.Type.Set("core/datastore/mariadb", recipeURI)
 		return &types.Manifest{Spec: types.ManifestSpec{Mappings: types.ManifestMappings{Components: comp}}}
 	}
+	nameMapped := func() *types.Manifest {
+		m := hostMapped()
+		feat := &types.MappingTier{}
+		feat.Name.Set("backup", elsewhereURI)
+		m.Spec.Mappings.Features = feat
+		return m
+	}
 
 	const scope = "; with no catalog directory, the feature recipes searched are only those the lockfile pins, not a registry's"
 	// An attachment naming no type is refused for that, in either view, and never
 	// as a search for an empty type.
-	const untypedHalt = `feature "backup" is attached with no type, so no feature recipe can be chosen for it: an ` +
-		`attachment the Release writes names its Feature under type, unless the Aggregate declares an attachment of ` +
-		`the same name for it to configure; name the Feature under the attachment's type in the Release, or declare ` +
-		`the attachment in the Aggregate and configure it from the Release`
+	const untypedHalt = `feature "backup" is attached with no type, so no feature recipe can be chosen for it, ` +
+		`whatever the Manifest maps: name the Feature under the attachment's type; a Release entry for one component ` +
+		`may leave it out only to configure an attachment of the same name the Aggregate declares on that component`
 	cases := []struct {
 		name        string
 		catalogDirs []string
@@ -139,6 +149,21 @@ func TestAnUnmappedFeatureNamesWhatItSearchedWithNoCatalogDirectory(t *testing.T
 			featureType: "",
 			want:        untypedHalt,
 			notWant:     "implements ;",
+		},
+		{
+			name:        "no catalog directory, the attachment names no type and the Manifest maps its name",
+			manifest:    nameMapped(),
+			featureType: "",
+			want:        untypedHalt,
+			notWant:     `(type "")`,
+		},
+		{
+			name:        "control: an empty catalog directory, the attachment names no type and the Manifest maps its name",
+			catalogDirs: []string{t.TempDir()},
+			manifest:    nameMapped(),
+			featureType: "",
+			want:        untypedHalt,
+			notWant:     `(type "")`,
 		},
 		{
 			name:        "no catalog directory, the component's capability is not known",

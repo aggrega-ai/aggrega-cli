@@ -1527,7 +1527,19 @@ func mappedRecipePinFault(uri, instanceName, featureType string) error {
 // it at; unmappedFeatureFault words the refusal for the case the instance is in,
 // target being the capability the instance's component renders for, or "" where
 // that is not known here.
+//
+// An instance naming no type is refused before the Manifest is read, whatever it
+// maps: a mapping chooses a realization of the Feature an attachment names, and an
+// attachment naming none has no Feature to realize, so a mapping of its name
+// cannot stand in for one. Every attachment reaches this reading with the type
+// the graph records for it, whichever route wrote it: on a component, the type
+// once every entry for that attachment has merged, so a Release entry for one
+// component that writes no type arrives carrying the type of the Aggregate
+// attachment it configures; on a Release boundary, the type its own entry names.
 func (c *Catalog) resolveFeatureRecipeForVerify(manifest *types.Manifest, instanceName, featureType string, feature featureResolver, target string) error {
+	if featureType == "" {
+		return untypedAttachmentFault(instanceName)
+	}
 	uri, ok, err := FeatureRecipeURI(manifest, instanceName, featureType)
 	if err != nil {
 		return err
@@ -1557,6 +1569,23 @@ func (c *Catalog) resolveFeatureRecipeForVerify(manifest *types.Manifest, instan
 	return unmappedFeatureFault(instanceName, featureType, requested, implementers, target, c.recipeSetsFromPinsAlone)
 }
 
+// untypedAttachmentFault is the refusal for an attachment the graph records with
+// no type: every entry written for it leaves type out or empty. It is the
+// no-recipe-resolved condition, because without a Feature no FeatureRecipe can
+// be chosen, and it names no search, because there is no type to search for.
+//
+// The remedy names where a type is written. An Aggregate attachment, a subsystem
+// attachment, an attachment on a connection and a Release boundary's own
+// attachment each name their Feature themselves; a Release entry for one
+// component may leave it out to configure the attachment of the same name the
+// Aggregate declares on that component, whose type it then carries.
+func untypedAttachmentFault(instanceName string) error {
+	return fmt.Errorf("%w: feature %q is attached with no type, so no feature recipe can be chosen for it, "+
+		"whatever the Manifest maps: name the Feature under the attachment's type; a Release entry for one component "+
+		"may leave it out only to configure an attachment of the same name the Aggregate declares on that component",
+		ErrNoRecipeResolved(), instanceName)
+}
+
 // unmappedFeatureFault is the refusal for a feature instance the Manifest maps to
 // no FeatureRecipe, worded for the case it is in. requested is the type at the
 // version the catalog was searched for, implementers the FeatureRecipes
@@ -1572,10 +1601,6 @@ func (c *Catalog) resolveFeatureRecipeForVerify(manifest *types.Manifest, instan
 //     both remedies — pin one of those, which renders as its own output beside
 //     the component's rather than into it, or write one for target;
 //   - target is "": it names every implementer.
-//
-// An attachment naming no type — one the Release writes with no Aggregate
-// attachment of its name to configure — is none of those: there is no type to
-// search for, so the refusal says the attachment names none and where to write it.
 //
 // Every case is the one condition, no-recipe-resolved: what is missing in each is
 // a Manifest mapping naming a FeatureRecipe that implements the type. One binding
@@ -1597,18 +1622,6 @@ func (c *Catalog) resolveFeatureRecipeForVerify(manifest *types.Manifest, instan
 //   - implementers for other capabilities alone: case three, its claim made of
 //     the pins.
 func unmappedFeatureFault(instanceName, featureType, requested string, implementers []types.FeatureRecipe, target string, pinsAlone bool) error {
-	if featureType == "" {
-		// An attachment naming no type has no Feature to search a realization for,
-		// so naming the search would print an empty type twice. The Aggregate's
-		// schema requires a type on every attachment it declares, so what reaches
-		// here is an attachment the Release writes without one and with no
-		// Aggregate attachment of that name for it to configure.
-		return fmt.Errorf("%w: feature %q is attached with no type, so no feature recipe can be chosen for it: an "+
-			"attachment the Release writes names its Feature under type, unless the Aggregate declares an "+
-			"attachment of the same name for it to configure; name the Feature under the attachment's type in the "+
-			"Release, or declare the attachment in the Aggregate and configure it from the Release",
-			ErrNoRecipeResolved(), instanceName)
-	}
 	searched, scope := "in the catalog", ""
 	if pinsAlone {
 		searched = "the lockfile pins"
