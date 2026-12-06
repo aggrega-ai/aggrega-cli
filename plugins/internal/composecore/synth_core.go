@@ -728,8 +728,14 @@ func translateContainer(
 	// An init service never restarts, whatever restart policy the container
 	// carries: a service that comes back up never reaches the completed state the
 	// services waiting on it are gated on, so a restarting init service would
-	// hold the whole workload at the starting line.
+	// hold the whole workload at the starting line. A policy that would restart
+	// it is overridden, and the override is reported rather than silent.
 	if role == roleInit {
+		if c.RestartPolicy == "Always" || c.RestartPolicy == "OnFailure" {
+			diags = append(diags, rendercore.PartialSupportDiagnostic(composeTargetName,
+				containerPath+".restartPolicy",
+				"compose runs the init service once and ignores the policy"))
+		}
 		svc.Restart = "no"
 	}
 
