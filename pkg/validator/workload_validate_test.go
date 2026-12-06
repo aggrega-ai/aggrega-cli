@@ -308,13 +308,16 @@ func TestValidateWorkload_Reference_NoContainers_Passes(t *testing.T) {
 	}
 }
 
-func TestValidateWorkload_Reference_NoEndpoint_Fails(t *testing.T) {
+// TestValidateWorkload_Reference_NoEndpoint_DefersToForm pins that the schema
+// stage lets a reference workload without an endpoint through: the pairing is
+// judged by the rendering core's form check, which names what to set.
+func TestValidateWorkload_Reference_NoEndpoint_DefersToForm(t *testing.T) {
 	t.Parallel()
 	w := referenceWorkload()
 	w.Endpoint = ""
 	w.Port = 0
-	if err := validator.ValidateWorkload(w, "", "", ""); !errors.Is(err, validator.ErrWorkloadValidation()) {
-		t.Fatalf("reference without endpoint should fail schema, got %v", err)
+	if err := validator.ValidateWorkload(w, "", "", ""); err != nil {
+		t.Fatalf("reference without endpoint is judged by the form check, not the schema, got %v", err)
 	}
 }
 
