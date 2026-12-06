@@ -2457,6 +2457,15 @@ func emitMarshalField(b *strings.Builder, f codecField, indent string, defTypes 
 // written by hand; json.RawMessage is written verbatim; an opaque `any` value
 // falls back to json.Marshal (the one residual, reached only for a value the
 // guest authors, never for a typed field on the decode path).
+//
+// A named scalar type (a defined string type, say) that the generator does not
+// itself emit as a def type matches none of the scalar cases and takes the
+// reflective fallback too. On this fork that is benign: json.Marshal of such a
+// value writes the same quoted or bare scalar a hand-written case would, so the
+// bytes are already right. The CBOR fork closed the same gap because there it
+// produced wrong bytes. The asymmetry between the two forks is deliberate. Closing
+// it here would regenerate every committed codec and move bytes for no wire
+// benefit.
 func emitEncodeValue(b *strings.Builder, src, goType, indent string, defTypes map[string]bool) {
 	switch {
 	case goType == "string":

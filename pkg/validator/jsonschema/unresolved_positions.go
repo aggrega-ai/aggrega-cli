@@ -162,6 +162,11 @@ func instancePathFromPointer(pointer string) string {
 // isPointerUnder reports whether location is pointer itself or a step
 // beneath it. The separator is required so that a sibling sharing a textual
 // prefix does not match.
+//
+// Both arguments are RFC 6901 JSON pointers, and every one begins with "/". The
+// shared containment check in pkg/pathscope judges names against a filesystem
+// root and would refuse every one of them, so this function must not be converted
+// to it. It is a deliberate non-filesystem carve-out.
 func isPointerUnder(location, pointer string) bool {
 	return location == pointer || strings.HasPrefix(location, pointer+"/")
 }

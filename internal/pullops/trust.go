@@ -602,6 +602,11 @@ func reportVerdictPluginTrust(root, releasePath string, attachments []workspacec
 // verdictTrustAfterPull works out the record this pull leaves behind, and puts
 // nothing on disk. Every rule the doc comment on [recordVerdictPluginTrust]
 // states lives here; that function is this one plus the write.
+//
+// The record is read here, at the write, and not reused from the earlier reads
+// that decide which plugins a pull may reuse. That is deliberate: an earlier value
+// is correct only while nothing writes the record in between, a property nothing
+// enforces. A caller that reuses an earlier read must hold that property itself.
 func verdictTrustAfterPull(releasePath string, attachments []workspaceconfig.VerdictAttachment, resolutions []verdictPluginResolution, mode catalog.PinReuseMode) (verdictTrustOutcome, error) {
 	recordable := recordableVerdictResolutions(resolutions)
 	path := pluginstrust.PathFor(releasePath)
