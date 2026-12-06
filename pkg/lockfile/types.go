@@ -485,9 +485,10 @@ type MutatorAttachment struct {
 	// rejects an attachment that omits it.
 	Role string `yaml:"role"`
 	// Settings is the free-form settings object the attachment declared, pinned
-	// as authored and handed to the plugin verbatim. The transform reads its
-	// settings from here — never live config — so a post-pull settings change
-	// does not move build output. Absent when the attachment declares none.
+	// as authored and handed to the plugin as a decoded document, its keys sorted
+	// by json.Marshal. The transform reads its settings from here — never live
+	// config — so a post-pull settings change does not move build output. Absent
+	// when the attachment declares none.
 	Settings map[string]any `yaml:"settings,omitempty"`
 	// Sources are the content-addressed pins of the attachment's declared source
 	// files, in base-name order. Each pin carries the file's content so build
