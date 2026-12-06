@@ -17,3 +17,20 @@ package filelock
 func Acquire(lockPath string) func() {
 	return func() {}
 }
+
+// Lock is the no-op sibling of the locking variants' Lock.
+func Lock(lockPath string) func() {
+	return func() {}
+}
+
+// LockShared is the no-op sibling of the locking variants' LockShared.
+func LockShared(lockPath string) func() {
+	return func() {}
+}
+
+// TryLock reports true with a release that does nothing: the lock guards an
+// efficiency measure for its callers, so on a platform with no file locking the
+// guarded work proceeds rather than being skipped.
+func TryLock(lockPath string) (func(), bool) {
+	return func() {}, true
+}

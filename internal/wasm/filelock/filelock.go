@@ -13,10 +13,11 @@
 // to know all of them.
 //
 // On unix the lock is a POSIX advisory lock. On Windows it is a lock over the
-// lock file's whole byte range, and the package also offers Lock, which takes
-// the lock without creating the file's directory, TryLock, which never waits and
+// lock file's whole byte range. The package also offers Lock, which takes the
+// lock without creating the file's directory, TryLock, which never waits and
 // reports whether it got the lock, and LockShared, which a reader takes so that
-// it never holds a file open while a writer replaces it.
+// it never holds a file open while a writer replaces it. LockShared takes
+// nothing on unix, where a reader cannot disturb a writer's rename.
 //
 // Sharing a directory has a second difference between the platforms, and
 // HeldOpen is how a caller recognises it: Windows refuses to remove a file
