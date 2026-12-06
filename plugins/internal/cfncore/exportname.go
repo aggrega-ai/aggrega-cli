@@ -41,7 +41,9 @@ func isExportNameRune(r rune) bool {
 // provides key whose value the export publishes.
 //
 // The output path is the output directory beneath the build's output root, which
-// ends in the provider segment: `stack-a/cloudformation` is the path of one stack.
+// by default ends in the provider segment: `stack-a/cloudformation` is the path of
+// one stack. A boundary's `subDirectory` defaults to the capability, but the author
+// may set it otherwise, including to `.`, which leaves the directory alone as the path.
 // It names the stack a component assembles into, not the boundary that declared
 // it. Two boundaries routed to one output directory assemble into one template,
 // so they derive one stack name and one export name for the same component and
