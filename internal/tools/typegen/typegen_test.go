@@ -12,6 +12,7 @@ import (
 	"go/token"
 	"go/types"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"reflect"
@@ -1933,5 +1934,128 @@ func TestCodecImportsIgnoreDescriptionProse(t *testing.T) {
 				t.Errorf("generated source does not type-check: %v", err)
 			}
 		})
+	}
+}
+
+// TestGoReflectiveArmMatchesTheDispatchingBackendsOnAnInlineObject holds the
+// Go codec's handling of an object a property declares inline to the bytes the
+// TypeScript and Rust backends put on the wire.
+//
+// The Go backend declares such an object from its struct walk and does not
+// dispatch to a codec for it: the parent's MarshalJSON hands the field to
+// encoding/json, which writes struct fields in declaration order and honours the
+// omission tag. The other two backends dispatch to a nested encoder that writes
+// the schema's own order. The two agree only while the Go struct keeps schema
+// order and the tags keep the omission, so the test compiles the generated Go,
+// encodes a value whose members arrive in a different order than the schema
+// declares, and compares the bytes with the schema-ordered form. The same
+// schema's TypeScript and Rust declarations are checked to carry the members in
+// that order, so the expected bytes are the ones those backends write.
+func TestGoReflectiveArmMatchesTheDispatchingBackendsOnAnInlineObject(t *testing.T) {
+	// The members are deliberately not alphabetical, and "mid" is an optional
+	// member the value leaves out.
+	const schema = `{
+		"$defs": {
+			"Probe": {
+				"type": "object",
+				"properties": {
+					"window": {
+						"type": "object",
+						"properties": {
+							"zeta": {"type": "string"},
+							"mid": {"type": "boolean"},
+							"alpha": {"type": "string"}
+						}
+					}
+				}
+			}
+		}
+	}`
+	const input = `{"window":{"alpha":"a","zeta":"z"}}`
+	const want = `{"window":{"zeta":"z","alpha":"a"}}`
+
+	target := codecTarget{schema: schema, schemaFile: "probe.schema.json", pkg: "main", helpers: true}
+	goSrc, err := generateDefs(target)
+	if err != nil {
+		t.Fatalf("generateDefs go: %v", err)
+	}
+
+	// The two dispatching backends declare the members in schema order, which is
+	// the order their nested encoders write them in.
+	assertOrder := func(lang, text string) {
+		t.Helper()
+		z, m, a := strings.Index(text, "zeta"), strings.Index(text, "mid"), strings.Index(text, "alpha")
+		if z < 0 || m < 0 || a < 0 || !(z < m && m < a) {
+			t.Errorf("%s: the nested declaration does not carry zeta, mid, alpha in schema order:\n%s", lang, text)
+		}
+	}
+	tsTarget := target
+	tsTarget.lang = "ts"
+	tsSrc, err := generateDefs(tsTarget)
+	if err != nil {
+		t.Fatalf("generateDefs ts: %v", err)
+	}
+	rustTarget := target
+	rustTarget.lang = "rust"
+	rustSrc, err := generateDefs(rustTarget)
+	if err != nil {
+		t.Fatalf("generateDefs rust: %v", err)
+	}
+	section := func(src []byte, start, end string) string {
+		s := string(src)
+		i := strings.Index(s, start)
+		if i < 0 {
+			t.Fatalf("the emitted module does not contain %q", start)
+		}
+		rest := s[i:]
+		j := strings.Index(rest, end)
+		if j < 0 {
+			j = len(rest)
+		}
+		return rest[:j]
+	}
+	assertOrder("ts", section(tsSrc, "export interface ProbeWindow {", "\n}"))
+	assertOrder("rust", section(rustSrc, "pub struct ProbeWindow {", "\n}"))
+
+	dir := t.TempDir()
+	files := map[string]string{
+		"go.mod":   "module probe\n\ngo 1.21\n",
+		"probe.go": string(goSrc),
+		"main.go": `package main
+
+import (
+	"fmt"
+	"os"
+)
+
+func main() {
+	var p Probe
+	if err := p.UnmarshalJSON([]byte(os.Args[1])); err != nil {
+		fmt.Fprintln(os.Stderr, "decode:", err)
+		os.Exit(1)
+	}
+	out, err := p.MarshalJSON()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "encode:", err)
+		os.Exit(1)
+	}
+	fmt.Print(string(out))
+}
+`,
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command("go", "run", ".", input)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=", "GO111MODULE=on")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("compiling and running the generated Go codec: %v\n%s", err, out)
+	}
+	if got := string(out); got != want {
+		t.Errorf("the Go codec's bytes for an inline object differ from the schema-ordered form\n got: %s\nwant: %s", got, want)
 	}
 }

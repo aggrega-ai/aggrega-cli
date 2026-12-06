@@ -3466,6 +3466,14 @@ func generateDefsGo(t codecTarget) ([]byte, error) {
 	// A skipped def is left OUT: nothing this target emits may reference it, which
 	// checkSkippedDefsUnreferenced has already established, so listing it would only
 	// let a later change dispatch to a codec that is not there.
+	//
+	// An object a property declares inline is not in this set: its struct is
+	// declared by the walk above, and the parent's codec hands that field to
+	// encoding/json, which writes struct fields in declaration order and honours
+	// the omission tag. The TypeScript and Rust backends dispatch to a nested
+	// encoder instead, so the three put the same bytes on the wire only while the
+	// struct keeps schema order and its tags; a test compiles the generated Go
+	// and holds that.
 	defTypes := map[string]bool{}
 	for _, d := range root.defs {
 		if !t.emitsDef(d.name) {
