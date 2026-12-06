@@ -37,9 +37,16 @@ func isExportNameRune(r rune) bool {
 // ExportName builds the deterministic CloudFormation export name for one
 // cross-stack value, as the fixed prefix and four caller-supplied segments
 // assembled by [namesegment.Encoding.Name]. The four segments carry, in order,
-// the Release identity, the boundary path (a boundary is one
-// stack), the component identity, and the provides key whose value the export
-// publishes.
+// the Release identity, the output path, the component identity, and the
+// provides key whose value the export publishes.
+//
+// The output path is the output directory beneath the build's output root, which
+// ends in the provider segment: `stack-a/cloudformation` is the path of one stack.
+// It names the stack a component assembles into, not the boundary that declared
+// it. Two boundaries routed to one output directory assemble into one template,
+// so they derive one stack name and one export name for the same component and
+// key. That is correct, because the two boundaries are one stack, but it means
+// the segment is not a boundary identifier.
 //
 // The derivation is injective: two calls produce one name only where all four
 // segments match. Each segment is encoded rather than filtered, so segments
@@ -54,7 +61,7 @@ func isExportNameRune(r rune) bool {
 // # What the name is unique against, and where that stops
 //
 // Because the derivation is injective, one export name within a build belongs to
-// exactly one Release identity, boundary, component, and provides key. That
+// exactly one Release identity, output path, component, and provides key. That
 // is the whole of what a build can establish, and it is established here rather
 // than assumed.
 //
@@ -70,10 +77,11 @@ func ExportName(release, boundary, component, providesKey string) string {
 	return exportNameEncoding.Name(exportNamePrefix, release, boundary, component, providesKey)
 }
 
-// StackName builds the deterministic CloudFormation stack name for one boundary,
-// as the fixed prefix and two caller-supplied segments assembled by
-// [namesegment.Encoding.Name]. A boundary assembles into one stack, so the
-// boundary path scopes the name; the Release identity leads it.
+// StackName builds the deterministic CloudFormation stack name for one output
+// path, as the fixed prefix and two caller-supplied segments assembled by
+// [namesegment.Encoding.Name]. Every boundary routed to that output path assembles
+// into the same stack, so the output path scopes the name; the Release identity
+// leads it.
 //
 // It is built the same way an export name is, and is injective for the same
 // reason: two calls produce one stack name only where both segments match. The
