@@ -2476,6 +2476,10 @@ var AttachmentLocalsEntryReadsOnlyDeclaredSiblings = constraint.Check[
 // rather than the node set — one authored block asked about once, whatever the
 // boundary holds, including a boundary holding no component at all.
 //
+// It speaks only for an attachment whose FeatureRecipe declares the boundary
+// execution scope. An attachment whose FeatureRecipe states none generates per
+// component, and the node-rooted rules report its block once for each component.
+//
 // There is no base block to merge over this one, because there is no component
 // whose Recipe could contribute one. The readable set is the prefix of this block
 // and that is the whole of it.
@@ -2489,6 +2493,9 @@ var BoundaryAttachmentLocalsEntryReadsNoLaterSibling = constraint.Check[
 		v constraint.DescribedView,
 		s constraint.BoundaryAttachmentLocalsKeySubject,
 	) []constraint.Objection {
+		if v.BoundaryAttachmentExecutionScope(s.BoundaryPath(), s.AttachmentName()) != executionScopeBoundary {
+			return nil
+		}
 		declared := v.BoundaryAttachmentDeclaredLocalsKeys(s.BoundaryPath(), s.AttachmentName())
 		ref := localsReferenceFault(declared, s.LocalsKey(),
 			v.BoundaryAttachmentAuthoredLocals(s.BoundaryPath(), s.AttachmentName(), s.LocalsKey()))
@@ -2524,6 +2531,9 @@ var BoundaryAttachmentLocalsEntryReadsOnlyDeclaredSiblings = constraint.Check[
 		v constraint.DescribedView,
 		s constraint.BoundaryAttachmentLocalsKeySubject,
 	) []constraint.Objection {
+		if v.BoundaryAttachmentExecutionScope(s.BoundaryPath(), s.AttachmentName()) != executionScopeBoundary {
+			return nil
+		}
 		declared := v.BoundaryAttachmentDeclaredLocalsKeys(s.BoundaryPath(), s.AttachmentName())
 		ref := localsReferenceFault(declared, s.LocalsKey(),
 			v.BoundaryAttachmentAuthoredLocals(s.BoundaryPath(), s.AttachmentName(), s.LocalsKey()))
