@@ -107,3 +107,43 @@ func TestLoad_SchemaLibrary_SupportedFormatsLoad(t *testing.T) {
 		t.Fatalf("a library naming only supported formats must load; got %v", err)
 	}
 }
+
+// TestLoad_SocketContract_UnreachableUnevaluatedPropertiesRefusedAtLoad pins that
+// a Component whose usesSchema socket declares unevaluatedProperties beside allOf,
+// which no validator can honour, is refused when the catalog loads, under the
+// condition a declared contract no validator can be built from raises.
+func TestLoad_SocketContract_UnreachableUnevaluatedPropertiesRefusedAtLoad(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	src := `apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: Strict
+  version: 1.0.0
+  labels:
+    component.aggrega.ai/type: server
+spec:
+  usesSchema:
+    peer:
+      selector: "component.aggrega.ai/type=server"
+      valueSchema:
+        type: object
+        allOf:
+          - properties:
+              name: { type: string }
+        unevaluatedProperties: false
+`
+	if err := os.WriteFile(filepath.Join(dir, "component.yaml"), []byte(src), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	_, err := LoadAll("", dir)
+	if err == nil {
+		t.Fatal("expected the catalog load to refuse unevaluatedProperties beside allOf; got nil")
+	}
+	if !errors.Is(err, resolver.ErrSchemaContractCompileFailure()) {
+		t.Errorf("want errors.Is(err, ErrSchemaContractCompileFailure()); got %v", err)
+	}
+	if chain := cerrors.CauseChain(err); !strings.Contains(chain, "unevaluatedProperties") {
+		t.Errorf("the refusal should name unevaluatedProperties:\n  %s", chain)
+	}
+}

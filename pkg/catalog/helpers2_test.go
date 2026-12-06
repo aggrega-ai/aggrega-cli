@@ -4,12 +4,15 @@
 package catalog
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
+	"github.com/aggrega-ai/aggrega-cli/pkg/validator/envelope"
 )
 
 // TestIndexFile_FeatureUnmarshalError pins the Feature-kind unmarshal
@@ -68,31 +71,40 @@ spec: [not, a, mapping]
 	}
 }
 
-// TestIndexFile_SchemaLibraryUnmarshalError pins the SchemaLibrary
-// unmarshal error.
-func TestIndexFile_SchemaLibraryUnmarshalError(t *testing.T) {
+// TestIndexFile_SchemaLibraryEnvelopeRefusal pins that a SchemaLibrary document
+// whose spec is not a mapping is refused by the envelope gate that runs before
+// the library is unmarshalled, and that the refusal names the kind.
+func TestIndexFile_SchemaLibraryEnvelopeRefusal(t *testing.T) {
 	t.Parallel()
 	c := makeEmptyCatalog()
 	src := `apiVersion: aggrega.ai/v1beta1
 kind: SchemaLibrary
 spec: [not, a, mapping]
 `
-	if err := c.indexFile([]byte(src), "p"); err == nil {
-		t.Errorf("malformed SchemaLibrary should error")
+	err := c.indexFile([]byte(src), "p")
+	if !errors.Is(err, envelope.ErrEntityEnvelope()) {
+		t.Fatalf("want errors.Is(err, ErrEntityEnvelope()); got %v", err)
+	}
+	if !strings.Contains(err.Error(), "SchemaLibrary") {
+		t.Errorf("the refusal should name the kind SchemaLibrary; got %v", err)
 	}
 }
 
-// TestIndexFile_MappingLibraryUnmarshalError pins the MappingLibrary
-// unmarshal error.
-func TestIndexFile_MappingLibraryUnmarshalError(t *testing.T) {
+// TestIndexFile_MappingLibraryEnvelopeRefusal is the MappingLibrary counterpart
+// of TestIndexFile_SchemaLibraryEnvelopeRefusal.
+func TestIndexFile_MappingLibraryEnvelopeRefusal(t *testing.T) {
 	t.Parallel()
 	c := makeEmptyCatalog()
 	src := `apiVersion: aggrega.ai/v1beta1
 kind: MappingLibrary
 spec: [not, a, mapping]
 `
-	if err := c.indexFile([]byte(src), "p"); err == nil {
-		t.Errorf("malformed MappingLibrary should error")
+	err := c.indexFile([]byte(src), "p")
+	if !errors.Is(err, envelope.ErrEntityEnvelope()) {
+		t.Fatalf("want errors.Is(err, ErrEntityEnvelope()); got %v", err)
+	}
+	if !strings.Contains(err.Error(), "MappingLibrary") {
+		t.Errorf("the refusal should name the kind MappingLibrary; got %v", err)
 	}
 }
 
