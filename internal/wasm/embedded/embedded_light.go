@@ -59,10 +59,15 @@ func URIs() []string { return nil }
 // LookupDescriptor mirrors the default-host signature so it compiles for a light
 // build. A light binary embeds no descriptors, so it misses for every URI a test
 // has not seeded (SeedDescriptorForTest) — no embedded entry is ever enumerated
-// to look one up for.
+// to look one up for. A hit yields a defensive copy, as the default build's does.
 func LookupDescriptor(uri string) ([]byte, bool) {
 	b, ok := descriptorRegistry[uri]
-	return b, ok
+	if !ok {
+		return nil, false
+	}
+	out := make([]byte, len(b))
+	copy(out, b)
+	return out, true
 }
 
 // descriptorRegistry holds descriptors a test seeds; a light binary embeds none.
