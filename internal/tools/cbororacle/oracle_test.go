@@ -7,22 +7,41 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"math"
+	"reflect"
 	"testing"
 
 	abi "github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 	cbor "github.com/fxamacker/cbor/v2"
 )
 
+// guardedEncoder is the reference deterministic-CBOR encoder behind a guard that
+// refuses a host type.
+type guardedEncoder struct{ em cbor.EncMode }
+
+// Marshal encodes v with the reference encoder, after refusing a value whose
+// type is declared in this module: the reference encoder reads the cbor tags a
+// host type carries, which the generated host codec writes differently, so a
+// host value would yield a byte disagreement that points at the wrong cause.
+func (g guardedEncoder) Marshal(v any) ([]byte, error) {
+	if v != nil {
+		if where, ok := hostTypeIn(reflect.TypeOf(v)); ok {
+			return nil, fmt.Errorf("reference encoder refuses a host type: %s", where)
+		}
+	}
+	return g.em.Marshal(v)
+}
+
 // refEncoder is the reference deterministic-CBOR encoder: fxamacker's Core
-// Deterministic preset.
-func refEncoder(t *testing.T) cbor.EncMode {
+// Deterministic preset, behind the host-type guard.
+func refEncoder(t *testing.T) guardedEncoder {
 	t.Helper()
 	em, err := cbor.CoreDetEncOptions().EncMode()
 	if err != nil {
 		t.Fatalf("build reference encoder: %v", err)
 	}
-	return em
+	return guardedEncoder{em: em}
 }
 
 // cborEncoder is implemented by every generated guest type.
