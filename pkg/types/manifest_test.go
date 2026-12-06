@@ -130,10 +130,19 @@ spec:
       annotations:
         zulu.example/three:
           feature: core/three:1.0.0
+          maps:
+            values:
+              - field
         alpha.example/one:
           feature: core/one:1.0.0
+          maps:
+            values:
+              - field
         mike.example/two:
           feature: core/two:1.0.0
+          maps:
+            values:
+              - field
 `)
 
 	var m Manifest
@@ -237,6 +246,7 @@ spec:
 `)
 
 	var m Manifest
+	// negative fixture: an unknown mappings key
 	err := yaml.Unmarshal(src, &m)
 	if err == nil {
 		t.Fatalf("Unmarshal accepted an unknown mappings key; want a refusal")

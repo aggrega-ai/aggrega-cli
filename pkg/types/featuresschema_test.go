@@ -78,6 +78,7 @@ spec:
       required: true
 `)
 	var comp Component
+	// negative fixture: carries the retired secretNames key
 	if err := yaml.Unmarshal(src, &comp); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}

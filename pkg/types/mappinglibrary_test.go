@@ -231,6 +231,7 @@ spec:
       not: a string
 `
 	var lib MappingLibrary
+	// negative fixture: a mapping entry that is not a scalar
 	err := yaml.Unmarshal([]byte(in), &lib)
 	if err == nil {
 		t.Fatal("expected error on non-scalar mapping entry; got nil")

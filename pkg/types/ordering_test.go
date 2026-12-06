@@ -56,6 +56,8 @@ metadata:
   environment: dev
   version: "1.0.0"
 spec:
+  aggregate: my-app
+  manifest: my-manifest
   boundaries:
     zulu:
       description: z
@@ -163,6 +165,8 @@ metadata:
 spec:
   capability: helm
   implements: core/server:1.0.0
+  valuesMapping: |
+    replicas: 1
   locals:
     zhostname: z
     ahost: a

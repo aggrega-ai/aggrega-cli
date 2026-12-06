@@ -210,6 +210,7 @@ spec:
       not: a string
 `
 	var lib WorkloadLibrary
+	// negative fixture: a workload entry that is not a scalar
 	err := yaml.Unmarshal([]byte(in), &lib)
 	if err == nil {
 		t.Fatal("expected error on non-scalar workload entry; got nil")

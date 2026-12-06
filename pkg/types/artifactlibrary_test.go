@@ -91,6 +91,7 @@ spec:
     Bundle: "not a mapping"
 `
 	var lib types.ArtifactLibrary
+	// negative fixture: a bundle entry that is a scalar
 	err := yaml.Unmarshal([]byte(src), &lib)
 	if !errors.Is(err, types.ErrArtifactLibraryEntryShape()) {
 		t.Fatalf("expected ErrArtifactLibraryEntryShape, got %v", err)
