@@ -5,7 +5,9 @@ package wasm
 
 import (
 	"fmt"
+	"reflect"
 	"sort"
+	"strings"
 )
 
 // EntityContractClaim is the authored contract declaration carried by a
@@ -320,20 +322,8 @@ func descriptorHostFunctionUnion(desc PluginDescriptor) []string {
 // returning a Loud Guardrail error wrapping [ErrWasmContractMismatch] that
 // names the first field to disagree, or nil when every field agrees.
 func crossCheckProviderContract(entityIdentity string, want, got ProviderContract) error {
-	if want.InputKinds.Sourced != got.InputKinds.Sourced {
-		return fmt.Errorf(
-			"entity %q declares input_kinds.sourced %t but the plugin's describe() reports %t: %w",
-			entityIdentity, want.InputKinds.Sourced, got.InputKinds.Sourced, ErrWasmContractMismatch())
-	}
-	if want.InputKinds.Synthesized != got.InputKinds.Synthesized {
-		return fmt.Errorf(
-			"entity %q declares input_kinds.synthesized %t but the plugin's describe() reports %t: %w",
-			entityIdentity, want.InputKinds.Synthesized, got.InputKinds.Synthesized, ErrWasmContractMismatch())
-	}
-	if want.InputKinds.ArtifactsStandalone != got.InputKinds.ArtifactsStandalone {
-		return fmt.Errorf(
-			"entity %q declares input_kinds.artifacts_standalone %t but the plugin's describe() reports %t: %w",
-			entityIdentity, want.InputKinds.ArtifactsStandalone, got.InputKinds.ArtifactsStandalone, ErrWasmContractMismatch())
+	if err := crossCheckInputKinds(entityIdentity, want.InputKinds, got.InputKinds); err != nil {
+		return err
 	}
 	if want.BoundaryAssembly != got.BoundaryAssembly {
 		return fmt.Errorf(
@@ -372,6 +362,41 @@ func crossCheckProviderContract(entityIdentity string, want, got ProviderContrac
 			entityIdentity, want.NestSegment, got.NestSegment, ErrWasmContractMismatch())
 	}
 	return crossCheckSourceIgnore(entityIdentity, want.SourceIgnore, got.SourceIgnore)
+}
+
+// crossCheckInputKinds compares two input-kind structs field by field through
+// reflection, returning a Loud Guardrail error wrapping [ErrWasmContractMismatch]
+// that names the first bool field to differ as input_kinds.<json name>, or nil
+// when every field agrees. Reading the fields reflectively means a kind added to
+// [InputKinds] is compared without an edit here. want and got must be the same
+// struct type; a field that is not a bool is not an input kind and is skipped.
+//
+// Other readers key on a single kind on purpose, each for what that kind alone
+// decides: the plugin command's listing, the annotation-support check, the
+// advisory notices and the annotation matrix.
+func crossCheckInputKinds(entityIdentity string, want, got any) error {
+	w, g := reflect.ValueOf(want), reflect.ValueOf(got)
+	if w.Kind() != reflect.Struct || w.Type() != g.Type() {
+		return fmt.Errorf("entity %q: input kinds cannot be compared (%T against %T): %w",
+			entityIdentity, want, got, ErrWasmContractMismatch())
+	}
+	t := w.Type()
+	for i := 0; i < t.NumField(); i++ {
+		if t.Field(i).Type.Kind() != reflect.Bool {
+			continue
+		}
+		if w.Field(i).Bool() == g.Field(i).Bool() {
+			continue
+		}
+		name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
+		if name == "" {
+			name = t.Field(i).Name
+		}
+		return fmt.Errorf(
+			"entity %q declares input_kinds.%s %t but the plugin's describe() reports %t: %w",
+			entityIdentity, name, w.Field(i).Bool(), g.Field(i).Bool(), ErrWasmContractMismatch())
+	}
+	return nil
 }
 
 // crossCheckSourceIgnore compares an entity's recorded ignore rules with the ones

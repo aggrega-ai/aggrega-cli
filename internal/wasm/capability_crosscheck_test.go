@@ -463,3 +463,56 @@ func TestCrossCheckContract_EmptyClaim(t *testing.T) {
 		t.Fatalf("empty claim should not halt; got %v", err)
 	}
 }
+
+// TestInputKindsCrossCheckCoversEveryField holds the input-kind comparison to
+// every bool field of the struct it is given, so a kind added later is compared
+// without an edit to the cross-check.
+func TestInputKindsCrossCheckCoversEveryField(t *testing.T) {
+	type fourKinds struct {
+		A bool `json:"a"`
+		B bool `json:"b"`
+		C bool `json:"c"`
+		D bool `json:"fourth_kind"`
+	}
+	err := crossCheckInputKinds("catalog/p", fourKinds{A: true, D: false}, fourKinds{A: true, D: true})
+	if err == nil {
+		t.Fatal("a disagreement on the fourth field passed the cross-check")
+	}
+	if !errors.Is(err, ErrWasmContractMismatch()) {
+		t.Errorf("error does not wrap ErrWasmContractMismatch: %v", err)
+	}
+	if !strings.Contains(err.Error(), "input_kinds.fourth_kind") {
+		t.Errorf("error does not name the fourth field: %v", err)
+	}
+	if err := crossCheckInputKinds("catalog/p", fourKinds{A: true, D: true}, fourKinds{A: true, D: true}); err != nil {
+		t.Errorf("agreeing kinds were refused: %v", err)
+	}
+}
+
+// TestCrossCheckNamesTheDisagreeingInputKind keeps the load-time diagnostic for
+// each declared input kind in its json-name form.
+func TestCrossCheckNamesTheDisagreeingInputKind(t *testing.T) {
+	cases := []struct {
+		field string
+		want  InputKinds
+	}{
+		{"input_kinds.sourced", InputKinds{Sourced: true}},
+		{"input_kinds.synthesized", InputKinds{Synthesized: true}},
+		{"input_kinds.artifacts_standalone", InputKinds{ArtifactsStandalone: true}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.field, func(t *testing.T) {
+			err := crossCheckProviderContract("catalog/p", ProviderContract{InputKinds: tc.want}, ProviderContract{})
+			if err == nil {
+				t.Fatal("disagreement passed")
+			}
+			if !errors.Is(err, ErrWasmContractMismatch()) {
+				t.Errorf("error does not wrap ErrWasmContractMismatch: %v", err)
+			}
+			wantMsg := "entity \"catalog/p\" declares " + tc.field + " true but the plugin's describe() reports false"
+			if !strings.Contains(err.Error(), wantMsg) {
+				t.Errorf("message = %q, want it to contain %q", err.Error(), wantMsg)
+			}
+		})
+	}
+}
