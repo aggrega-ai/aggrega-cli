@@ -127,6 +127,29 @@ func renderRegion(ids []Identity) (string, error) {
 	return strings.TrimRight(b.String(), "\n"), nil
 }
 
+// refuseDuplicateShortCodes reports the first two conditions that carry one
+// short code, naming both and the code. Re-exports are skipped: one reports the
+// short code of the condition it forwards to.
+//
+// A duplicate would render two rows under one key and leave a reader unable to
+// tell which condition they are holding. Registration refuses one only among
+// packages a single binary links together, so this scan over the whole tree,
+// raised or not, is where uniqueness holds across trees that never link.
+func refuseDuplicateShortCodes(ids []Identity) error {
+	seen := make(map[string]string, len(ids))
+	for _, id := range ids {
+		if id.AliasOf != "" {
+			continue
+		}
+		if prev, dup := seen[id.ShortCode]; dup {
+			return fmt.Errorf("%s and %s both report the short code %s, so a lookup keyed on it "+
+				"cannot name one condition", prev, id.Handle(), id.ShortCode)
+		}
+		seen[id.ShortCode] = id.Handle()
+	}
+	return nil
+}
+
 // renderShortCodeRegion returns the body of the short-code region: one row per
 // declared condition, ordered by short code, carrying that code, the descriptive
 // code naming the same condition, and the message it renders.
@@ -212,19 +235,13 @@ func renderShortCodeRegion(ids []Identity, retired []Retirement) (string, error)
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].ShortCode < rows[j].ShortCode })
 
-	// A duplicate short code would render two rows under one key and leave a
-	// reader unable to tell which condition they are holding. Registration
-	// already refuses one at package initialisation, so reaching here means the
-	// extraction — not the declaration — has gone wrong, and reporting it is
-	// cheaper than publishing an ambiguous table.
+	if err := refuseDuplicateShortCodes(rows); err != nil {
+		return "", err
+	}
 	seen := make(map[string]string, len(rows))
 	var b strings.Builder
 	b.WriteString("| Code | Condition | Message |\n| --- | --- | --- |\n")
 	for _, id := range rows {
-		if prev, dup := seen[id.ShortCode]; dup {
-			return "", fmt.Errorf("%s and %s both report the short code %s, so a lookup keyed on it "+
-				"cannot name one condition", prev, id.Handle(), id.ShortCode)
-		}
 		seen[id.ShortCode] = id.Handle()
 		if err := rejectTableSeparator(id, []cell{
 			{"short code", id.ShortCode},

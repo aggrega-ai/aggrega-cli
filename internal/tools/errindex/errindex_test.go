@@ -2876,3 +2876,33 @@ func TestShortCodeDuplicateAcrossUnlinkedTrees(t *testing.T) {
 		}
 	}
 }
+
+// TestRefuseDuplicateShortCodes_CoversConditionsNothingRaises holds the check to
+// the whole declared set. Two trees that never link can each declare a
+// condition nothing raises and that names no work to come, so neither reaches
+// the published reference; one short-code space still holds them apart.
+func TestRefuseDuplicateShortCodes_CoversConditionsNothingRaises(t *testing.T) {
+	t.Parallel()
+	ids, err := scan("testdata/dupcode", "example.test/dupcode")
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	// Calibration: the fixture's pair must be absent from the published set, or
+	// this would not distinguish the whole set from the admitted one.
+	published, _ := admit(ids)
+	if len(published) != 0 {
+		t.Fatalf("the fixture pair is admitted (%d published); it must be unraised and carry no declared-ahead note", len(published))
+	}
+	if _, err := renderShortCodeRegion(published, nil); err != nil {
+		t.Fatalf("the admitted set carries no duplicate, so only the whole set can refuse: %v", err)
+	}
+	err = refuseDuplicateShortCodes(ids)
+	if err == nil {
+		t.Fatal("refuseDuplicateShortCodes accepted one short code declared by two unraised conditions")
+	}
+	for _, want := range []string{"pkg/alpha.ErrAlpha", "plugins/beta/betacore.ErrBeta", "E9201"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("refusal does not name %s: %v", want, err)
+		}
+	}
+}

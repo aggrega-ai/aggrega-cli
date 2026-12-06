@@ -211,6 +211,12 @@ func main() {
 		fail(fmt.Errorf("extracted zero identities from %s; the declaration form or the tree layout moved", *root))
 	}
 
+	// One short-code space covers every declared condition, raised or not: the
+	// admission rule below decides what a page carries, not what a code may be.
+	if err := refuseDuplicateShortCodes(ids); err != nil {
+		fail(err)
+	}
+
 	if *index {
 		fmt.Print(renderIndex(ids))
 		return
