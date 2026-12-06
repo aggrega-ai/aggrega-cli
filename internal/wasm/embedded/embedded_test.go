@@ -456,3 +456,31 @@ func TestEmbeddedDescriptorsAreConsistentWithTheirEntities(t *testing.T) {
 		t.Skip("no embedded descriptors in this build")
 	}
 }
+
+// TestLookupAndLookupDescriptorYieldACopy proves a caller that mutates a
+// returned guest or descriptor leaves the seeded bytes, and so every later
+// lookup of the same URI, unchanged.
+func TestLookupAndLookupDescriptorYieldACopy(t *testing.T) {
+	restoreBytes := SeedForTest("provider/copytest", []byte(`guest`))
+	defer restoreBytes()
+	restoreDesc := SeedDescriptorForTest("provider/copytest", []byte(`{"a":1}`))
+	defer restoreDesc()
+
+	gotBytes, ok := Lookup("provider/copytest")
+	if !ok {
+		t.Fatal("seeded guest not found")
+	}
+	gotBytes[0] = 'X'
+	if again, _ := Lookup("provider/copytest"); string(again) != "guest" {
+		t.Fatalf("a caller's write reached the stored guest: %q", again)
+	}
+
+	gotDesc, ok := LookupDescriptor("provider/copytest")
+	if !ok {
+		t.Fatal("seeded descriptor not found")
+	}
+	gotDesc[0] = 'X'
+	if again, _ := LookupDescriptor("provider/copytest"); string(again) != `{"a":1}` {
+		t.Fatalf("a caller's write reached the stored descriptor: %q", again)
+	}
+}
