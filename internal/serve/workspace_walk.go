@@ -327,10 +327,14 @@ func (w *gitignoreWalker) matcherFor(dir string) gitignore.Matcher {
 // was read from.
 //
 // The node is the same pointer the parse cache holds for a cached
-// document, so a visitor reads it and never mutates it.
+// document, so a visitor reads it and never mutates it. The content is the
+// raw bytes the node was parsed from — the cache entry's for a cached
+// document, the file's for a walked one — which a projection reading
+// positions converts them against.
 type workspaceDoc struct {
-	path string
-	node *yaml.Node
+	path    string
+	node    *yaml.Node
+	content []byte
 }
 
 // rangeWorkspaceDocs invokes visit once per workspace YAML document, for
@@ -402,8 +406,8 @@ func (s *Server) rangeWorkspaceDocs(ctx context.Context, visit func(doc workspac
 // surfaces disagreeing about which version of a file they were reading.
 func (s *Server) overlayDocs() []workspaceDoc {
 	var out []workspaceDoc
-	s.parseCache.Range(func(file string, node *yaml.Node, _ []byte) bool {
-		out = append(out, workspaceDoc{path: filepath.Clean(file), node: node})
+	s.parseCache.Range(func(file string, node *yaml.Node, content []byte) bool {
+		out = append(out, workspaceDoc{path: filepath.Clean(file), node: node, content: content})
 		return true
 	})
 	return out
@@ -463,7 +467,7 @@ func rangeWorkspaceDocsIn(ctx context.Context, root string, cfg workspaceconfig.
 		if uerr := yaml.Unmarshal(content, &doc); uerr != nil {
 			return nil
 		}
-		if !visit(workspaceDoc{path: clean, node: &doc}) {
+		if !visit(workspaceDoc{path: clean, node: &doc, content: content}) {
 			stopped = true
 			return filepath.SkipAll
 		}

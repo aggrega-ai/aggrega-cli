@@ -1032,6 +1032,14 @@ type session struct {
 	// nil hook is a no-op.
 	testLockfileHoldHook func()
 
+	// testWorkspaceDocHook, when non-nil, runs inside the definition and hover
+	// lookups for each workspace document their projection visits, with the
+	// document's path. The production setup never sets this field; it exists so
+	// a test can have the projection call back into the session's parse cache
+	// and assert it is not running under the cache's own lock. A nil hook is a
+	// no-op.
+	testWorkspaceDocHook func(path string)
+
 	// validationWaitBudget overrides how long a diagnostics request waits for a
 	// validation of its file that is already running. Zero — the production
 	// value, since nothing outside the in-memory test harness sets it — means

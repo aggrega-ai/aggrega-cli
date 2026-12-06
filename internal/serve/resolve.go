@@ -142,59 +142,26 @@ func (s *Server) findDefinitionByURI(reqCtx context.Context, reference string, t
 		location yamlpos.Location
 	}
 	var matches []match
-	seen := map[string]bool{}
-
-	// Parse-cache pass.
 	encoding := s.positionEncoding()
-	s.parseCache.Range(func(path string, node *yaml.Node, content []byte) bool {
-		entityName, nameNode := metadataNameOf(node)
-		if entityName != name || nameNode == nil || !terms.reach.Holds(path) {
+	s.rangeWorkspaceDocs(reqCtx, func(doc workspaceDoc) bool {
+		if s.testWorkspaceDocHook != nil {
+			s.testWorkspaceDocHook(doc.path)
+		}
+		if !terms.reach.Holds(doc.path) {
 			return true
 		}
-		entityVersion := scalarValueAtPath(node, []string{"metadata", "version"})
-		idx := yamlpos.BuildLineIndexWithEncoding(content, encoding)
+		entityName, nameNode := metadataNameOf(doc.node)
+		if entityName != name || nameNode == nil {
+			return true
+		}
+		idx := yamlpos.BuildLineIndexWithEncoding(doc.content, encoding)
 		matches = append(matches, match{
-			path:     path,
-			version:  entityVersion,
-			location: nodeToLocation(path, idx, nameNode),
+			path:     doc.path,
+			version:  scalarValueAtPath(doc.node, []string{"metadata", "version"}),
+			location: nodeToLocation(doc.path, idx, nameNode),
 		})
-		seen[path] = true
 		return true
 	})
-
-	// Workspace-walk pass. Skip paths already captured by the parse-cache
-	// pass (a parse-cached file would be re-read from disk and possibly
-	// produce a duplicate; dedup by absolute path).
-	err := s.walkWorkspaceYAML(reqCtx, func(path, read string) error {
-		if seen[path] || !terms.reach.Holds(path) {
-			return nil
-		}
-		content, readErr := os.ReadFile(read)
-		if readErr != nil {
-			return nil
-		}
-		var doc yaml.Node
-		if unErr := yaml.Unmarshal(content, &doc); unErr != nil {
-			fmt.Fprintf(s.stderr, "  workspace-walk parse: %s: %v\n", path, unErr)
-			return nil
-		}
-		entityName, nameNode := metadataNameOf(&doc)
-		if entityName != name || nameNode == nil {
-			return nil
-		}
-		entityVersion := scalarValueAtPath(&doc, []string{"metadata", "version"})
-		idx := yamlpos.BuildLineIndexWithEncoding(content, s.positionEncoding())
-		matches = append(matches, match{
-			path:     path,
-			version:  entityVersion,
-			location: nodeToLocation(path, idx, nameNode),
-		})
-		seen[path] = true
-		return nil
-	})
-	if err != nil {
-		fmt.Fprintf(s.stderr, "  workspace-walk: %v\n", err)
-	}
 
 	if len(matches) == 0 {
 		// A named Release's lookup was read above; a request withdrawn during the

@@ -5,12 +5,16 @@ package serve
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/yamlpos"
 )
@@ -1031,5 +1035,89 @@ func TestResolveReleasePathFallsBackToDocumentStartWhenMetadataNameAbsent(t *tes
 	}
 	if result.Location.Range.End != zero {
 		t.Errorf("Range.End = %+v; want %+v (document-start fallback)", result.Location.Range.End, zero)
+	}
+}
+
+// shadowedWorkspace builds a workspace with one on-disk Component that an open
+// buffer shadows with newer content, and a second on-disk Component. It
+// returns the root and the path of the shadowed file.
+func shadowedWorkspace(t *testing.T) (*Server, string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	disk := "apiVersion: aggrega.ai/v1beta1\nkind: Component\nmetadata:\n  name: core/shadowed\n  version: 1.0.0\nspec: {}\n"
+	other := "apiVersion: aggrega.ai/v1beta1\nkind: Component\nmetadata:\n  name: core/other\n  version: 2.0.0\nspec: {}\n"
+	shadowed := writeFile(t, dir, "shadowed.yaml", disk)
+	writeFile(t, dir, "other.yaml", other)
+	srv := newTestServer(t, dir, nil, nil)
+	srv.stderr = drainStderr()
+	// The open buffer carries two comment lines the disk copy does not, so the
+	// name sits two lines lower in it than on disk.
+	buffer := "# one\n# two\n" + disk
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(buffer), &doc); err != nil {
+		t.Fatalf("parse buffer: %v", err)
+	}
+	srv.parseCache.Put(shadowed, &doc, []byte(buffer))
+	return srv, dir, shadowed
+}
+
+func TestResolveAndHoverAnswerTheSameAcrossTheTraversalMove(t *testing.T) {
+	t.Parallel()
+	srv, dir, shadowed := shadowedWorkspace(t)
+	terms := srv.workspaceTerms()
+
+	// The buffer shadows the disk file: the name is on line 5 of the buffer
+	// (line 3 on disk), and the path appears once although cache and walk both
+	// hold it.
+	loc, envelope := srv.findDefinitionByURI(context.Background(), "core/shadowed", terms)
+	if envelope != nil || loc == nil {
+		t.Fatalf("definition of core/shadowed = %v, %v; want the buffer's location", loc, envelope)
+	}
+	if loc.URI != shadowed || loc.Range.Start.Line != 5 {
+		t.Errorf("definition = %s line %d; want %s line 5 (the buffer shadows the disk copy)", loc.URI, loc.Range.Start.Line, shadowed)
+	}
+	var stderr bytes.Buffer
+	srv.stderr = &stderr
+	if _, _ = srv.findDefinitionByURI(context.Background(), "core/shadowed", terms); strings.Contains(stderr.String(), "duplicate") {
+		t.Errorf("a path held by both the cache and the walk was reported as a duplicate: %q", stderr.String())
+	}
+
+	// A file only the disk holds is found through the walk, at its own line.
+	loc, envelope = srv.findDefinitionByURI(context.Background(), "core/other:2.0.0", terms)
+	if envelope != nil || loc == nil || loc.URI != filepath.Join(dir, "other.yaml") || loc.Range.Start.Line != 3 {
+		t.Errorf("definition of core/other = %+v, %v; want other.yaml line 3", loc, envelope)
+	}
+
+	// Hover answers with the buffer's document and bytes for the shadowed file,
+	// and the disk's for the other.
+	doc, content := srv.findEntityForHover(context.Background(), "core/shadowed", terms)
+	if doc == nil || !strings.HasPrefix(string(content), "# one\n# two\n") {
+		t.Errorf("hover for core/shadowed = %v, %q; want the buffer's bytes", doc, content)
+	}
+	doc, content = srv.findEntityForHover(context.Background(), "core/other", terms)
+	if doc == nil || !strings.HasPrefix(string(content), "apiVersion:") || !strings.Contains(string(content), "core/other") {
+		t.Errorf("hover for core/other = %v, %q; want the disk bytes", doc, content)
+	}
+}
+
+func TestResolveProjectionDoesNotRunUnderTheParseCacheLock(t *testing.T) {
+	t.Parallel()
+	srv, dir, _ := shadowedWorkspace(t)
+	other := filepath.Join(dir, "unrelated.yaml")
+	srv.testWorkspaceDocHook = func(string) {
+		// A cache call from the projection returns only if the cache lock is free.
+		srv.parseCache.Drop(other)
+	}
+	for name, run := range map[string]func(){
+		"definition": func() { srv.findDefinitionByURI(context.Background(), "core/shadowed", srv.workspaceTerms()) },
+		"hover":      func() { srv.findEntityForHover(context.Background(), "core/shadowed", srv.workspaceTerms()) },
+	} {
+		done := make(chan struct{})
+		go func() { run(); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s lookup did not return: its projection ran under the parse cache lock", name)
+		}
 	}
 }

@@ -132,45 +132,27 @@ func (s *Server) findEntityForHover(reqCtx context.Context, reference string, te
 		}
 	}
 	targetURI, _, _ := resolver.SplitVersionedURI(reference)
-	// Parse-cache pass first (cheap, no filesystem).
-	var hitNode *yaml.Node
-	var hitContent []byte
-	s.parseCache.Range(func(path string, node *yaml.Node, content []byte) bool {
-		name, _ := metadataNameOf(node)
-		if name == targetURI && terms.reach.Holds(path) {
-			hitNode, hitContent = node, content
+	// The workspace's documents in the order the shared traversal delivers them:
+	// the editor's open buffers first, then the files on disk, under the
+	// request's own context. The traversal reads every YAML file under the root,
+	// so it is the part of a hover worth being able to end: the dispatcher's
+	// entry check answers a request that had already been withdrawn when it
+	// arrived, and a withdrawal that lands while the walk is running reaches it
+	// here.
+	var foundDoc *yaml.Node
+	var foundContent []byte
+	s.rangeWorkspaceDocs(reqCtx, func(doc workspaceDoc) bool {
+		if s.testWorkspaceDocHook != nil {
+			s.testWorkspaceDocHook(doc.path)
+		}
+		if !terms.reach.Holds(doc.path) {
+			return true
+		}
+		if name, _ := metadataNameOf(doc.node); name == targetURI {
+			foundDoc, foundContent = doc.node, doc.content
 			return false
 		}
 		return true
-	})
-	if hitNode != nil {
-		return hitNode, hitContent
-	}
-	// Workspace-walk fallback, under the request's own context. The walk reads
-	// every YAML file under the root, so it is the part of a hover worth being
-	// able to end: the dispatcher's entry check answers a request that had
-	// already been withdrawn when it arrived, and a withdrawal that lands while
-	// the walk is running reaches it here.
-	var foundDoc *yaml.Node
-	var foundContent []byte
-	_ = s.walkWorkspaceYAML(reqCtx, func(path, read string) error {
-		if foundDoc != nil || !terms.reach.Holds(path) {
-			return nil
-		}
-		content, err := os.ReadFile(read)
-		if err != nil {
-			return nil
-		}
-		var doc yaml.Node
-		if uerr := yaml.Unmarshal(content, &doc); uerr != nil {
-			return nil
-		}
-		name, _ := metadataNameOf(&doc)
-		if name == targetURI {
-			foundDoc = &doc
-			foundContent = content
-		}
-		return nil
 	})
 	if foundDoc != nil {
 		return foundDoc, foundContent
