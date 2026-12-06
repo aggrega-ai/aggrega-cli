@@ -4,12 +4,15 @@
 package serve
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
+	"github.com/aggrega-ai/aggrega-cli/pkg/yamlpos"
 )
 
 // These tests cover a connection an attachment drew when the attachment's own
@@ -169,6 +172,52 @@ func TestTheConnectionHelpersReadAttachmentOriginFromBothMarks(t *testing.T) {
 	t.Run("the Aggregate's connection entries leave the attachment's out", func(t *testing.T) {
 		if entries := aggregateConnectionEntries(graphOf(attachmentDrawn), "aggregate.yaml"); len(entries) != 0 {
 			t.Fatalf("entries = %+v, want none: an attachment's connection has no entry in the Aggregate", entries)
+		}
+	})
+	// An edge carrying only the instance mark (a build stamps both, a hand-built
+	// graph need not) is the attachment's all the same, at each serve site.
+	instanceMarkOnly := types.IREdge{
+		Source: "gateway", Target: "model", Socket: "peer", Alias: "p1",
+		SocketDeclaration: types.SocketDeclarationDeclared, OriginFeatureInstance: "peering",
+	}
+	t.Run("the candidacy answers an instance-mark-only edge as Feature-drawn", func(t *testing.T) {
+		ws, release := inheritedAttachmentWorkspace(t)
+		srv := connectionSiteServer(t, ws)
+		terms, envelope := srv.termsFor(release)
+		if envelope != nil {
+			t.Fatalf("the Release's terms: %+v", envelope)
+		}
+		got, refusal := attachCandidatesForConnectionIn(context.Background(), srv.workspaceRoot, srv.wsConfig,
+			terms.lookup, terms.reach, nil, graphOf(instanceMarkOnly), "gateway",
+			ConnectionCoordinate{Socket: "peer", Alias: "p1"})
+		if refusal != ConnectionAnswered || got.NoSlotReason != NoSlotReasonFeatureCreatedConnection {
+			t.Fatalf("refusal = %s, noSlotReason = %q, want %q", refusal, got.NoSlotReason,
+				NoSlotReasonFeatureCreatedConnection)
+		}
+	})
+	t.Run("the position lookup answers an instance-mark-only edge as Feature-created", func(t *testing.T) {
+		// The Release's own entry for gateway/logs/p8, a connection an attachment drew.
+		ws, release := positionReasonsWorkspace(t)
+		content, err := os.ReadFile(filepath.Join(ws, release))
+		if err != nil {
+			t.Fatalf("read the Release: %v", err)
+		}
+		srv := connectionSiteServer(t, ws)
+		preview, envelope := srv.previewRelease(context.Background(), release,
+			pipeline.Options{IncludeTrace: false, SkipRender: true})
+		if envelope != nil {
+			t.Fatalf("the Release does not build: %+v", envelope)
+		}
+		logsEdge := instanceMarkOnly
+		logsEdge.Socket, logsEdge.Alias = "logs", "p8"
+		pos := positionOf(t, string(content), "p8: {}", "p8", 0)
+		got, err := connectionAtPositionIn(srv.workspaceRoot, graphOf(logsEdge), preview.resolved.Release,
+			preview.releasePath, release, pos, yamlpos.PositionEncodingUTF16, nil)
+		if err != nil {
+			t.Fatalf("refused: %v", err)
+		}
+		if got.NoConnectionReason != NoConnectionReasonFeatureCreated {
+			t.Fatalf("answer = %+v, want noConnectionReason %q", got, NoConnectionReasonFeatureCreated)
 		}
 	})
 	t.Run("control: the component's connection alone is answered", func(t *testing.T) {
