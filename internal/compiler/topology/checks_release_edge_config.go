@@ -31,10 +31,13 @@ import (
 // cannot stand in for one of them:
 //
 //   - An entry carrying neither `infra` nor attachments configures nothing, so
-//     there is nothing for a connection to receive and no fault to report. An
-//     entry that named a target and drew a connection is covered by the same
-//     reading rather than by a case of its own: the connection exists, so the
-//     entry reached one.
+//     there is nothing for a connection to receive and no fault to report. That
+//     holds whether or not the entry names a target: an entry on a declared socket
+//     with no target, no `infra` and no `features` is legal and inert. It draws no
+//     connection, configures none, and the build's output is the output without
+//     it. An entry that named a target and drew a connection is covered by the
+//     same reading rather than by a case of its own: the connection exists, so
+//     the entry reached one.
 //   - A socket the consuming component's type does not declare belongs to the
 //     socket-allowlist rule, which produces the better diagnostic because it can
 //     list the sockets that do exist. A component type the catalog holds no entry
@@ -46,18 +49,15 @@ import (
 //     inert because the operator switched the component off, not because the entry
 //     is wrong.
 //
-// 🔴 A consuming component the composition does not hold reaches this rule under
-// NO document, and that is recorded rather than defended against, because the
-// alternative reads as coverage it does not have. The guard inside the flattening
-// halts on exactly that shape — an entry carrying configuration, reaching no
-// connection, on a component the composition does not hold — and it halts before
-// the composition this rule reads exists. So the membership test below is not a
-// second report of that class and must not be written as one: it guards the value
-// the socket test reads, because a component the composition does not hold has no
-// type and asking the catalog what the empty type declares is concluding from an
-// answer about nothing. No fixture can drive it, which is why it is one clause
-// with the socket test rather than an arm of its own carrying an assertion nothing
-// could satisfy.
+// A consuming component the composition does not hold never reaches this rule:
+// the check over what a boundary names halts the build on it first, as
+// [ErrUnresolvedBoundaryComponent], and that check reports every such component.
+// So the membership test below is not a second report of that class. It guards
+// the value the socket test reads, because a component the composition does not
+// hold has no type and asking the catalog what the empty type declares is
+// concluding from an answer about nothing. No fixture can drive it, which is why
+// it is one clause with the socket test rather than an arm of its own carrying an
+// assertion nothing could satisfy.
 //
 // It reports EVERY offending entry rather than the first, which is the framework's
 // accumulation rather than a property of how this is written: the rule is invoked

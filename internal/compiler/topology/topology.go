@@ -759,25 +759,6 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 		}
 	}
 
-	// Release per-edge configuration naming a component the composition does not
-	// hold. The edge set is final for Release purposes once the pass above has
-	// run — every entry that named a target drew its edge, and every entry that
-	// omitted one had its chance to land on an existing edge. An entry still
-	// carrying `infra` at this point applies to nothing: the infrastructure the
-	// operator authored would be absent from the output while the build reported
-	// success.
-	//
-	// The same fault on a component the composition DOES hold is asked once the
-	// composition is built, as a rule declared over the Release's authored
-	// per-edge surface — it is invoked once per authored entry, so it reports
-	// every offending entry with the authored locator of each rather than the
-	// first one this walk reaches.
-	if cfg.ResolveResult != nil && cfg.ResolveResult.Release != nil {
-		if err := guardUnboundReleaseEdgeConfig(flat, edges, cfg.ResolveResult.Release); err != nil {
-			return nil, err
-		}
-	}
-
 	// Snapshot the declared alias table before the drop below removes entries
 	// from it, so what the Aggregate tree published stays legible afterwards.
 	declaredExports := types.OrderedMap[string]{}
@@ -1299,16 +1280,12 @@ func guardSubAggregateNodes(flat *flattenResult, edges []NormalizedEdge, cfg Bui
 	// also empty under an entry whose merge was withheld because the entry names
 	// a conflicting target, whose own sizing is what the operator wrote.
 	//
-	// An entry that reached no connection is not measured here. Where it
-	// configures something, the rule over the finished composition reports that
-	// the configuration lands nowhere, which is the larger fault: whether the
-	// sizing would conform does not matter while nothing carries it.
+	// An entry on an alias the module drew no connection for is measured the same
+	// way, as an entry on a root component's alias is: the rule over the root's
+	// entries does not ask whether a connection was drawn either.
 	for _, ref := range resolver.ReleaseEdgeEntries(release) {
 		src, ok := flat.Nodes.Get(ref.NodeID)
 		if !ok || src.SourceAggregate == "" {
-			continue
-		}
-		if _, drawn := drawnConnection(edges, ref.NodeID, ref.Socket, ref.Alias); !drawn {
 			continue
 		}
 		if compiled, ok := resolver.CompileSocketPillarSchema(catalog, src.ComponentType, ref.Socket, "infra"); ok {
@@ -1530,91 +1507,6 @@ func authoredAttachments(attachments []FeatureAttachment) types.OrderedMap[types
 		out.Set(a.InstanceName, a.Feature)
 	}
 	return out
-}
-
-// guardUnboundReleaseEdgeConfig halts when a Release per-edge `uses` entry
-// carries configuration — `infra`, attachments under `features`, or both — and
-// names a consuming component the composition does not hold. It runs inside the
-// flattening, after the Release edge pass, where the edge set becomes final: an
-// entry naming a target has drawn its edge by then, and an entry omitting one has
-// had its chance to land on an edge the Aggregate or a Feature declared.
-// Configuration still holding no edge at that point is authoring that does
-// nothing, and accepting it silently would put the operator's infrastructure, or
-// the attachment the operator meant the connection to carry, out of the output
-// while the build succeeds.
-//
-// Three conditions are deliberately NOT this guard's, and each is left to the
-// rule that owns it, so a halt added here cannot disable one of them:
-//
-//   - An entry on a socket the consuming component's usesSchema DOES declare,
-//     where nothing drew the edge, belongs to the declared rule over the
-//     Release's authored per-edge surface, which is invoked once per authored
-//     entry and therefore reports every offending entry with the authored locator
-//     of each. That rule is asked after the composition is built.
-//   - A socket the consuming component's usesSchema does not declare belongs to
-//     the undeclared-socket rule, which produces the better diagnostic — it can
-//     list the sockets that do exist.
-//   - A target naming no component belongs to the rule over the finalised graph
-//     that reports exactly that. An entry naming a target draws its edge wherever
-//     the Release edge pass reached it, so it carries configuration that did land
-//     somewhere and the fault is the target rather than the configuration.
-//   - A consuming component pruned by a false `active` toggle takes its whole
-//     edge set with it by design. The entry is inert because the operator turned
-//     the component off, not because the entry is wrong.
-//
-// A component absent from the composition is reported by more than one rule, and
-// this one reaches it first: the rule over what a boundary names reports every
-// entry addressing a component nothing answers to, and its subject set covers
-// this one. This guard is asked inside the flattening while that rule is asked
-// after it, so which of the two a document meets is settled by position rather
-// than by either rule's own reading. That is a property of where the two sit and
-// not a claim that nothing else reports the class.
-//
-// The entries come from the shared Release-boundary walk, so the first offender
-// is the same one on every run of the same input. That walk visits every
-// boundary, while the Release edge pass visits only the boundary chain the
-// consuming node belongs to — so an entry the pass never reached is caught here
-// too, on the same evidence as any other: no edge carries it.
-func guardUnboundReleaseEdgeConfig(
-	flat *flattenResult,
-	edges []NormalizedEdge,
-	release *types.Release,
-) error {
-	if release == nil {
-		return nil
-	}
-	for _, ref := range resolver.ReleaseEdgeEntries(release) {
-		configures := releaseEdgeEntryConfigures(ref.Entry)
-		if configures == "" {
-			continue
-		}
-		bound := false
-		for i := range edges {
-			if edges[i].Source == ref.NodeID && edges[i].Socket == ref.Socket && edges[i].Alias == ref.Alias {
-				bound = true
-				break
-			}
-		}
-		if bound {
-			continue
-		}
-		if _, pruned := flat.Pruned.Get(ref.NodeID); pruned {
-			continue
-		}
-		if _, isNode := flat.Nodes.Get(ref.NodeID); !isNode {
-			return fmt.Errorf(
-				"%w: release edge %s/%s/%s sets %s on %q, which is not a component in the topology",
-				ErrUnboundReleaseEdgeConfig(), ref.NodeID, ref.Socket, ref.Alias, configures, ref.NodeID)
-		}
-	}
-	return nil
-}
-
-// releaseEdgeEntryConfigures names what a Release per-edge entry configures on
-// the connection it addresses — its per-edge `infra`, the attachments it puts
-// under `features`, or both — and is empty for an entry carrying neither.
-func releaseEdgeEntryConfigures(entry types.ReleaseUsesEntry) string {
-	return configurationNamed(entry.Infra.Len() > 0, entry.Features.Len() > 0)
 }
 
 // configurationNamed spells which of a Release connection entry's two

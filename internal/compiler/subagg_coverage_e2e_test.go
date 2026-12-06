@@ -92,11 +92,11 @@ func TestSubaggCoverage_ReleaseUndeclaredSocketHalts(t *testing.T) {
 // edge, so the per-edge walk over resolved edges structurally cannot see it; the
 // entry itself has to be read.
 //
-// The fault reported is that the configuration lands nowhere, which is the
-// larger of the two things wrong with the entry: whether the value conforms to
-// the socket's contract does not matter while nothing carries it. Conformance on
-// a sub-aggregate edge that a Release entry DOES reach is pinned separately, by
-// TestUsesEdgeSubagg_NonConformingInfraHalts.
+// The entry's value conforms to the socket's contract, so the fault reported is
+// that the configuration lands nowhere. An entry on such an alias whose value does
+// not conform is measured against the contract first, as an entry on a root
+// component's alias is; conformance on a sub-aggregate edge that a Release entry
+// DOES reach is pinned by TestUsesEdgeSubagg_NonConformingInfraHalts.
 func TestSubaggCoverage_ReleaseDroppedEntryInfraHalts(t *testing.T) {
 	t.Parallel()
 	_, err := pipelinetest.BuildE(t, subaggCoverageInput("release-relinfra.yaml"))

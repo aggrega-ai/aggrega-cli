@@ -81,9 +81,9 @@ var errReleaseEdgeRetarget = cerrors.Register("release-edge-retarget", cerrors.M
 // which declaration is at fault — the socket IS declared by the consuming
 // component's usesSchema, or the socket-allowlist guard would have refused it
 // first; what is missing is a bound edge at that socket and alias. The wrapped
-// error names the consuming node, the socket and the alias, and says whether
-// the node exists in the topology at all, because a Release naming a node the
-// Aggregate does not declare reaches this same condition.
+// finding names the consuming node, the socket and the alias. A Release naming a
+// component the composition does not hold is not this condition: the check over
+// what a boundary names reports it, as [ErrUnresolvedBoundaryComponent].
 func ErrUnboundReleaseEdgeConfig() error { return errUnboundReleaseEdgeConfig }
 
 var errUnboundReleaseEdgeConfig = cerrors.Register("unbound-release-edge-config", cerrors.Meta{

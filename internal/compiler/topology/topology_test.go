@@ -869,6 +869,14 @@ spec: {}
 // name a target other than the one the connection was drawn to.
 func buildSubAggregateEdgeSizing(t *testing.T, entry string) error {
 	t.Helper()
+	return buildSubAggregateEdgeSizingAt(t, "main", entry)
+}
+
+// buildSubAggregateEdgeSizingAt is buildSubAggregateEdgeSizing with the alias the
+// Release's entry is written under: "main" is the connection the module drew, any
+// other alias is one the module drew nothing for.
+func buildSubAggregateEdgeSizingAt(t *testing.T, alias, entry string) error {
+	t.Helper()
 	const aggYAML = `apiVersion: aggrega.ai/v1beta1
 kind: Aggregate
 metadata:
@@ -897,7 +905,7 @@ spec:
 `
 	consumer := "        mod.consumer: {}\n"
 	if entry != "" {
-		consumer = "        mod.consumer:\n          uses:\n            databases:\n              main:\n" + entry
+		consumer = "        mod.consumer:\n          uses:\n            databases:\n              " + alias + ":\n" + entry
 	}
 	relYAML := `apiVersion: aggrega.ai/v1beta1
 kind: Release
@@ -945,6 +953,20 @@ func TestSubAggregateEdgeEmptyInfraBlockIsCheckedAgainstTheSocketSchema(t *testi
 
 	if err := buildSubAggregateEdgeSizing(t, ""); err != nil {
 		t.Errorf("a connection the Release wrote no entry for must not be measured; got %v", err)
+	}
+}
+
+// TestSubAggregateEdgeEntryOnAnUndrawnAliasIsMeasured proves an entry written
+// against a module-contributed component's alias that the module drew no
+// connection for is measured against the socket's contract as an entry on a root
+// component is: an entry writing neither a target nor infra on a socket whose
+// contract requires a key halts with the conformance condition.
+func TestSubAggregateEdgeEntryOnAnUndrawnAliasIsMeasured(t *testing.T) {
+	t.Parallel()
+
+	err := buildSubAggregateEdgeSizingAt(t, "other", "                {}\n")
+	if !errors.Is(err, resolver.ErrSchemaConformance()) {
+		t.Fatalf("an entry on an alias nothing drew must be measured against the socket contract; got %v", err)
 	}
 }
 

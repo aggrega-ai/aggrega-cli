@@ -93,11 +93,11 @@ func TestReleaseConnectionEntryCarryingAttachmentsMustReachAConnection(t *testin
 		name string
 		agg  string
 		rel  string
-		// want is the finding the declared rule raises; empty with wantGuard empty
+		// want is the finding the declared rule raises; empty with wantAbsent empty
 		// means the build is accepted.
 		want []releaseFinding
-		// wantGuard is the sentence the guard inside the flattening reports.
-		wantGuard string
+		// wantAbsent names the component the boundary-resolution check reports as absent.
+		wantAbsent string
 	}{
 		{
 			name: "attachments on a connection nothing drew halt at the entry",
@@ -124,18 +124,18 @@ func TestReleaseConnectionEntryCarryingAttachmentsMustReachAConnection(t *testin
 			rel:  releaseFor(false, "uses:\n  models:\n    ghost:\n      features: {}\n", ""),
 		},
 		{
-			name: "attachments on a component the composition does not hold halt in the flattening",
+			name: "attachments on a component the composition does not hold halt at the boundary check",
 			agg:  rootDocument(declaredNoNim),
 			rel: releaseFor(false, "", "ghost:\n  uses:\n    models:\n      gpt:\n        features:\n"+
 				"          credential:\n            infra:\n              rotation: hourly\n"),
-			wantGuard: `release edge ghost/models/gpt sets features on "ghost", which is not a component in the topology`,
+			wantAbsent: "ghost",
 		},
 		{
 			name: "infra and attachments on a component the composition does not hold name both",
 			agg:  rootDocument(declaredNoNim),
 			rel: releaseFor(false, "", "ghost:\n  uses:\n    models:\n      gpt:\n        infra:\n          timeout: 5\n"+
 				"        features:\n          credential:\n            infra:\n              rotation: hourly\n"),
-			wantGuard: `release edge ghost/models/gpt sets infra and features on "ghost", which is not a component in the topology`,
+			wantAbsent: "ghost",
 		},
 		{
 			name: "attachments on a component switched off pass",
@@ -157,13 +157,13 @@ func TestReleaseConnectionEntryCarryingAttachmentsMustReachAConnection(t *testin
 				_, err = buildResultWithCatalog(t, connectionCatalog(t), tc.agg, tc.rel, "")
 			}()
 			switch {
-			case tc.wantGuard != "":
-				if !errors.Is(err, ErrUnboundReleaseEdgeConfig()) {
-					t.Fatalf("the build must halt on the unbound-configuration condition; got %v", err)
+			case tc.wantAbsent != "":
+				if !errors.Is(err, ErrUnresolvedBoundaryComponent()) {
+					t.Fatalf("the build must halt on the boundary-resolution condition; got %v", err)
 				}
-				if !strings.Contains(err.Error(), tc.wantGuard) {
-					t.Fatalf("the guard's sentence must name what the entry sets.\n got: %v\nwant it to contain: %s",
-						err, tc.wantGuard)
+				found := releaseFindings(t, err, ErrUnresolvedBoundaryComponent())
+				if len(found) != 1 || !strings.HasSuffix(found[0].Field, ".components."+tc.wantAbsent) {
+					t.Fatalf("the finding must be positioned at the absent component %q; got %+v", tc.wantAbsent, found)
 				}
 			case len(tc.want) > 0:
 				var got []releaseFinding

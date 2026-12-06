@@ -241,27 +241,6 @@ spec:
 			wantHalt: true,
 		},
 		{
-			name: "names a component the Aggregate does not declare",
-			release: `apiVersion: aggrega.ai/v1beta1
-kind: Release
-metadata:
-  name: demo-prod
-spec:
-  boundaries:
-    prod:
-      components:
-        data.api:
-          uses:
-            databases:
-              main:
-                infra:
-                  storage_class: fast
-        api: {}
-        db: {}
-`,
-			wantHalt: true,
-		},
-		{
 			name: "wires the edge it configures, by naming a target",
 			release: `apiVersion: aggrega.ai/v1beta1
 kind: Release

@@ -340,3 +340,37 @@ func TestUsesEdgeConfig_Guardrails(t *testing.T) {
 		}
 	})
 }
+
+// TestUsesEdgeConfig_ReleaseNamingTwoAbsentComponentsReportsBoth builds, through
+// the real pipeline, a Release naming two components the Aggregate does not
+// declare, each carrying per-edge `infra`. The halt is the declared
+// boundary-resolution condition, not the unbound-configuration one, and it names
+// both components at their authored locators.
+func TestUsesEdgeConfig_ReleaseNamingTwoAbsentComponentsReportsBoth(t *testing.T) {
+	t.Parallel()
+	_, err := pipelinetest.BuildE(t, pipelinetest.Input{
+		ReleasePath:  "testdata/uses-edge-config/release-two-absent-components.yaml",
+		CatalogPaths: []string{"testdata/uses-edge-config/catalog/base"},
+	})
+	if !errors.Is(err, topology.ErrUnresolvedBoundaryComponent()) {
+		t.Fatalf("want ErrUnresolvedBoundaryComponent for components the Aggregate does not declare; got %v", err)
+	}
+	if errors.Is(err, topology.ErrUnboundReleaseEdgeConfig()) {
+		t.Fatalf("an absent component is not an unbound-configuration fault; got %v", err)
+	}
+	var multi *resolver.MultiResolverError
+	if !errors.As(err, &multi) {
+		t.Fatalf("want the halt to carry one finding per component; got %T", err)
+	}
+	var got []string
+	for _, v := range multi.Violations {
+		got = append(got, v.Field)
+	}
+	want := []string{
+		".spec.boundaries.cluster.components.ghost1",
+		".spec.boundaries.cluster.components.ghost2",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("findings at %v; want %v", got, want)
+	}
+}

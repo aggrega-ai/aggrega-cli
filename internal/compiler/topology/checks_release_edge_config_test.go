@@ -5,6 +5,7 @@ package topology
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -132,17 +133,12 @@ spec:
 	t.Logf("the build refused with: %v", err)
 }
 
-// TestReleaseEdgeConfigNamesTheAbsentComponentUnchanged pins the other arm of the
-// same condition: an entry whose consuming component the composition does not
-// hold is reported by the guard inside the flattening, with its own sentence.
-//
-// It is pinned rather than left to the rule above because the two arms are one
-// condition reported at two positions, and the arm reached inside the flattening
-// is the one no rule declared over the finished composition can reach: the build
-// halts before that composition exists. A change moving the second arm out of the
-// guard would leave this arm silently unreported, and a test asserting only the
-// condition's identity would pass on it.
-func TestReleaseEdgeConfigNamesTheAbsentComponentUnchanged(t *testing.T) {
+// TestReleaseNamingTwoAbsentComponentsReportsBoth proves a Release whose
+// boundaries name components the composition does not hold is reported by the
+// declared check over what a boundary names, once per offending component, with
+// the authored locator of each. The second ghost carries per-edge `infra`, the
+// shape a first-offender halt would have stopped on before reaching the other.
+func TestReleaseNamingTwoAbsentComponentsReportsBoth(t *testing.T) {
 	t.Parallel()
 
 	const release = `apiVersion: aggrega.ai/v1beta1
@@ -155,7 +151,13 @@ spec:
       components:
         api: {}
         db: {}
-        ghost:
+        ghost1:
+          uses:
+            databases:
+              spare:
+                infra:
+                  storage_class: fast
+        ghost2:
           uses:
             databases:
               spare:
@@ -163,14 +165,74 @@ spec:
                   storage_class: fast
 `
 	err := buildWith(t, flatAggregate, release, "")
-	if !errors.Is(err, ErrUnboundReleaseEdgeConfig()) {
-		t.Fatalf("configuration on a component the composition does not hold must halt; got %v", err)
+	if !errors.Is(err, ErrUnresolvedBoundaryComponent()) {
+		t.Fatalf("components the composition does not hold must halt with the boundary-resolution condition; got %v", err)
 	}
-	const want = `release edge ghost/databases/spare sets infra on "ghost", which is not a component in the topology`
-	if !strings.Contains(err.Error(), want) {
-		t.Fatalf("the sentence this arm reports must be unchanged.\n got: %v\nwant it to contain: %s", err, want)
+	if errors.Is(err, ErrUnboundReleaseEdgeConfig()) {
+		t.Fatalf("the absent-component class belongs to the boundary-resolution check alone; got %v", err)
 	}
-	t.Logf("the build refused with: %v", err)
+	var multi *resolver.MultiResolverError
+	if !errors.As(err, &multi) {
+		t.Fatalf("want the halt to carry its per-entry findings; got %T", err)
+	}
+	var got []string
+	for _, v := range multi.Violations {
+		got = append(got, v.Entity+" "+v.Field)
+	}
+	want := []string{
+		"Release demo-prod .spec.boundaries.prod.components.ghost1",
+		"Release demo-prod .spec.boundaries.prod.components.ghost2",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("findings = %v; want %v", got, want)
+	}
+}
+
+// TestReleaseEdgeEntryWithNeitherTargetNorInfraIsLegalAndInert pins an entry on a
+// declared socket that carries no target, no `infra` and no `features`: the build
+// reports nothing, draws no connection for it, and produces the result the same
+// Release without the entry produces. The infra-bearing unmatched entry beside it
+// in this file is the positive control that the same position halts once the
+// entry configures something.
+func TestReleaseEdgeEntryWithNeitherTargetNorInfraIsLegalAndInert(t *testing.T) {
+	t.Parallel()
+
+	const without = `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: demo-prod
+spec:
+  boundaries:
+    prod:
+      components:
+        api: {}
+        db: {}
+`
+	const with = `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: demo-prod
+spec:
+  boundaries:
+    prod:
+      components:
+        api:
+          uses:
+            databases:
+              spare: {}
+        db: {}
+`
+	base, err := buildResultWith(t, flatAggregate, without, "")
+	if err != nil {
+		t.Fatalf("the Release without the entry must build; got %v", err)
+	}
+	got, err := buildResultWith(t, flatAggregate, with, "")
+	if err != nil {
+		t.Fatalf("an entry with no target and no configuration must build with no diagnostic; got %v", err)
+	}
+	if !reflect.DeepEqual(got.Edges, base.Edges) {
+		t.Fatalf("the entry must draw no connection.\n got: %+v\nwant: %+v", got.Edges, base.Edges)
+	}
 }
 
 // TestReleaseEdgeConfigurationTraversalEnumeratesALegalRelease proves the axis

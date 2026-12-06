@@ -1,0 +1,28 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: uses-edge-config-release-two-absent
+  environment: local
+  version: "1.0.0"
+spec:
+  aggregate: uses-edge-config-app
+  manifest: uses-edge-config-manifest
+  boundaries:
+    cluster:
+      directory: ./dist/cluster
+      components:
+        api: {}
+        db: {}
+        redis: {}
+        ghost1:
+          uses:
+            databases:
+              main:
+                infra:
+                  pool_size: 50
+        ghost2:
+          uses:
+            databases:
+              main:
+                infra:
+                  pool_size: 50

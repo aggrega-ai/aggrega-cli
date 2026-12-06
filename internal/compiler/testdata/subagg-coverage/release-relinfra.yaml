@@ -16,5 +16,5 @@ spec:
             caches:
               spare:
                 infra:
-                  pool_size: 9999
+                  pool_size: 9
         data.store: {}
