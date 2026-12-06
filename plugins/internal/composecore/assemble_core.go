@@ -443,9 +443,12 @@ func AssembleBoundaryCore(
 // of, and a fragment contributed upstream carries whatever its own emitter
 // stamped.
 //
-// Nothing enforces this. Reading the label here would compile, would order
-// correctly on every document that happens to carry one, and would stop ordering
-// silently on the first one that does not.
+// Reading the label here would compile, would order correctly on every document
+// that happens to carry one, and would stop ordering silently on the first one
+// that does not. Two tests hold this: TestWaveOrderingNeedsNoProvenanceLabel
+// assembles services that carry no label and requires the ordering to stand, and
+// TestWaveOrderingNeverDecodesTheLabel fails on any reference to the label key or
+// to a service's Labels in this function's body.
 func applyWaveOrdering(merged *ComposeFile, waveByService map[string]int) []renderctx.Diagnostic {
 	// Units are the contributing services by name: same-wave services carry no
 	// author order, so the sorted name is what fixes each wave's list.
