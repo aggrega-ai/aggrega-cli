@@ -63,8 +63,10 @@ func newLintCmd() *cobra.Command {
 		Short: "Check catalog publishing conventions across the catalog, a Release, or one entity",
 		Long: `aggrega lint checks publishing CONVENTIONS — naming, category-directory
 alignment, annotation prefixes, and the rest of the publishing-linter
-discipline. It does not check correctness (schema, pillars, resolution,
-render): that is aggrega validate.
+discipline. It does not check correctness (pillars, resolution, render):
+that is aggrega validate. The one correctness check it carries is for one
+entity: a document that fails its kind's schema is reported as an advisory
+finding, since that needs no render.
 
 Three invocation shapes, mirroring validate:
 
