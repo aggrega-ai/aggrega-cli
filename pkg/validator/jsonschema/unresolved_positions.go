@@ -184,17 +184,32 @@ func isPointerUnder(location, pointer string) bool {
 // stood up was not descended into, so its whole subtree is the walk's blind
 // spot and none of it is checked twice.
 //
-// A schema library stops at the first failure it finds, so one check names
-// one position. The check is therefore repeated: each failure is attributed
-// to the first recorded position whose location the chain reaches, and the
-// next check runs on a copy of the document with that position's value
-// removed, until the document passes, a failure lies at no recorded position,
-// or every position has been named. The findings are appended in position
-// order, so which position the library happened to reach first does not
-// show in the report. A failure that removing a value brings about at the
-// value's parent, such as a required property now absent, lies at no
-// recorded position and ends the repetition, so a position violated only
-// behind such a failure is not named.
+// A schema library stops at the first failure it finds, and which failure
+// that is depends on the order it visits a node's properties in, which
+// changes between calls. So the check is repeated, each time on a copy of the
+// document with one more value removed. A failure the location chain places at
+// a recorded position is named for the first such position in position order,
+// and that position's value is removed. Any other failure is not reported
+// here: it is one the walk reports, or one the walk withdraws, as it withdraws
+// a when-gated constraint whose predicate is false, or one an earlier removal
+// brought about and so no fault of the document as given. The value it lies at
+// is removed, or the list holding it where it lies inside a list element. The
+// repetition ends when the document passes, when no position still unnamed
+// holds a value, or when a failure lies at the document root, which cannot be
+// removed, or beneath a name the document's top level does not hold. The
+// findings are appended in position order.
+//
+// Removing a value removes everything beneath it, and that bounds what is
+// named. A position inside a value that fails a check the library makes before
+// it reads that value's properties — its type, an enumeration, a combinator, a
+// conditional — is not named, because that value is removed whole; nor is a
+// position left unnamed when a failure at the document root ends the
+// repetition. And removing a value can make such a check fail at a value
+// enclosing it where it passed before, as a requirement written inside a
+// combinator or a conditional does once the value it requires is gone: the
+// enclosing value is then removed whole, and a violated position beneath it is
+// named only where the library happened to reach it first, so for such a
+// schema the findings can differ between calls.
 //
 // The failure is reported at the position the location chain reached, which
 // is as deep as the chain goes before the reference moved it — the position
@@ -211,12 +226,12 @@ func (a *googleAdapter) checkUnresolvedPositions(instance any, rpt *Report) {
 
 	found := make([]*Finding, len(a.unresolved))
 	remaining := instance
-repeat:
-	for range a.unresolved {
+	for a.holdsAnUnnamedPosition(remaining, found) {
 		err := document.Validate(remaining)
 		if err == nil {
 			break
 		}
+		removal := ""
 		locations := schemaLocations(err)
 		for i, position := range a.unresolved {
 			if found[i] != nil {
@@ -231,14 +246,17 @@ repeat:
 			finding := a.libraryFinding(err, document, remaining,
 				instancePathFromPointer(deepest), a.subDefinition[position.instancePath])
 			found[i] = &finding
-			without, removed := withoutValueAt(remaining, position.instancePath)
-			if !removed {
-				break repeat
-			}
-			remaining = without
-			continue repeat
+			removal = position.instancePath
+			break
 		}
-		break
+		if removal == "" {
+			removal = extractPath(err)
+		}
+		without, removed := withoutValueAt(remaining, removal)
+		if !removed {
+			break
+		}
+		remaining = without
 	}
 	for _, finding := range found {
 		if finding != nil {
@@ -247,13 +265,35 @@ repeat:
 	}
 }
 
+// holdsAnUnnamedPosition reports whether instance still holds a value at a
+// recorded position no finding has been named for. Once none does, nothing a
+// further whole-document check reports could be named, so the check is not
+// made.
+func (a *googleAdapter) holdsAnUnnamedPosition(instance any, found []*Finding) bool {
+	for i, position := range a.unresolved {
+		if found[i] != nil {
+			continue
+		}
+		if _, present := navigate(instance, strings.Split(position.instancePath, ".")); present {
+			return true
+		}
+	}
+	return false
+}
+
 // withoutValueAt returns a copy of instance with the value at the
 // dot-delimited path removed, sharing everything off that path with the
-// original, which is left unaltered. It reports false, returning instance
-// itself, where the path does not name a present value of an object.
+// original, which is left unaltered.
+//
+// Where the path runs on past a value that is not an object, or past a name
+// the object does not hold, the deepest value the path does reach is removed
+// instead. A failure inside a list element is placed at the list's own path
+// followed by the element's property names, and the list is then the nearest
+// value a name reaches. It reports false, returning instance itself, where the
+// path is empty or instance does not hold its first name.
 func withoutValueAt(instance any, path string) (any, bool) {
 	object, ok := instance.(map[string]any)
-	if !ok {
+	if !ok || path == "" {
 		return instance, false
 	}
 	head, rest, nested := strings.Cut(path, ".")
@@ -265,15 +305,13 @@ func withoutValueAt(instance any, path string) (any, bool) {
 	for key, v := range object {
 		copied[key] = v
 	}
-	if !nested {
-		delete(copied, head)
-		return copied, true
+	if nested {
+		if inner, removed := withoutValueAt(value, rest); removed {
+			copied[head] = inner
+			return copied, true
+		}
 	}
-	inner, removed := withoutValueAt(value, rest)
-	if !removed {
-		return instance, false
-	}
-	copied[head] = inner
+	delete(copied, head)
 	return copied, true
 }
 

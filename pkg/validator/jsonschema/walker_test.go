@@ -394,8 +394,8 @@ func TestUnresolvableBranchPositionIsReported(t *testing.T) {
 			if err != nil {
 				t.Fatalf("validate: %v", err)
 			}
-			if len(report.Findings) == 0 {
-				t.Fatal("a value the referenced shape refuses was accepted")
+			if len(report.Findings) != 1 {
+				t.Fatalf("expected exactly one finding, at spec; got %d: %v", len(report.Findings), report.Findings)
 			}
 			if got := report.Findings[0].FieldPath; got != "spec" {
 				t.Errorf("finding named %q, want %q", got, "spec")

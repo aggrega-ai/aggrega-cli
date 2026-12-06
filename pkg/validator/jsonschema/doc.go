@@ -204,19 +204,27 @@
 // subtree is the walk's alone to miss.
 //
 // Two costs, both stated because neither is visible from a passing document.
-// The library stops at the first failure it finds, so the check is repeated:
-// each failure is named for the first of these positions it reaches, and the
-// next check runs on a copy of the document without that position's value,
-// until the document passes. Every violated position is therefore reported, in
-// position order, and the same document reports the same findings on every
-// call. A failure that removing a value brings about at its parent, such as a
-// required property now absent, lies at none of these positions and ends the
-// repetition, so a position violated only behind such a failure is not named.
-// And the failure is named at the position the library's own location chain
-// reached before the reference moved it, so it lands on the position carrying
-// the reference rather than on the exact value beneath it. Prefer a reference
-// into a reusable definition, which resolves and is reported in full, at the
-// path of the value at fault. TestNoShippedSchemaCarriesAPositionThatCannotBeStoodUp
-// pins the count of such positions at zero for every schema shipped with the
-// compiler.
+// The library stops at the first failure it finds, and which failure that is
+// depends on the order it visits properties in, which changes between calls. So
+// the check is repeated, each time on a copy of the document with one more
+// value removed: a failure at one of these positions is named there and the
+// position's value removed, and any other failure — one the walk reports, one
+// it withdraws, as it withdraws a when-gated constraint whose predicate is
+// false, or one an earlier removal brought about — is not reported here, and
+// only its value is removed. Every violated position is named, in position
+// order, except where a removal takes the position with it. A position inside a
+// value that fails a check made before that value's properties are read (its
+// type, an enumeration, a combinator, a conditional) is not named, and neither
+// is one left when a failure at the document root ends the repetition. And
+// where removing a value makes such a check fail at a value enclosing it, as a
+// requirement written inside a combinator or a conditional does once the value
+// it requires is gone, a violated position beneath the enclosing value is named
+// only where the library happened to reach it first, so for such a schema the
+// findings can differ between calls. The second cost: the failure is named at
+// the position the library's own location chain reached before the reference
+// moved it, so it lands on the position carrying the reference rather than on
+// the exact value beneath it. Prefer a reference into a reusable definition,
+// which resolves and is reported in full, at the path of the value at fault.
+// TestNoShippedSchemaCarriesAPositionThatCannotBeStoodUp pins the count of such
+// positions at zero for every schema shipped with the compiler.
 package jsonschema

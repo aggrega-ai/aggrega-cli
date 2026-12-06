@@ -5,6 +5,7 @@ package jsonschema
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -460,6 +461,101 @@ func TestEveryViolatedUnresolvablePositionIsReported(t *testing.T) {
 	}
 	if len(report.Findings) != 1 || report.Findings[0].FieldPath != "second" {
 		t.Errorf("expected one finding at second, got %v", report.Findings)
+	}
+}
+
+// TestEveryViolatedUnresolvablePositionIsReportedPastAFailureOutsideThem pins
+// that a failure the whole-document check meets outside every position that
+// cannot be stood up does not hide those positions: a value the walk refuses
+// itself, at a property or inside a list element, and a constraint the walk
+// withdraws because its when-gate is false, are each passed over, and every
+// violated position is still named, with the same findings on every call.
+//
+// The library reports one failure per check and visits a node's declared
+// properties in an order that changes between calls, so a check that stopped
+// at the first failure outside the positions would name none, one or both of
+// them depending on which it happened to meet first.
+func TestEveryViolatedUnresolvablePositionIsReportedPastAFailureOutsideThem(t *testing.T) {
+	t.Parallel()
+
+	v := mustValidator(t, `{
+  "type": "object",
+  "properties": {
+    "on": { "type": "boolean" },
+    "shape": { "type": "string", "minLength": 3 },
+    "first": { "$ref": "#/properties/shape" },
+    "second": { "$ref": "#/properties/shape" },
+    "rows": {
+      "type": "array",
+      "items": { "type": "object", "properties": { "name": { "type": "string", "minLength": 3 } } }
+    },
+    "gated": {
+      "type": "object",
+      "x-aggrega-when": "{{ eq $.on true }}",
+      "if": true,
+      "then": { "required": ["cert"] }
+    }
+  }
+}`)
+	a, ok := v.(*googleAdapter)
+	if !ok {
+		t.Fatal("expected the package's own adapter")
+	}
+	if len(a.unresolved) != 2 {
+		t.Fatalf("the synthetic schema no longer yields two unresolvable positions: %v", a.unresolved)
+	}
+
+	cases := []struct {
+		name     string
+		document func() map[string]any
+		want     []string
+	}{
+		{
+			name:     "a value the walk refuses beside them",
+			document: func() map[string]any { return map[string]any{"first": "a", "second": "b", "shape": "x"} },
+			want:     []string{"first", "second", "shape"},
+		},
+		{
+			name: "a constraint the walk withdraws beside them",
+			document: func() map[string]any {
+				return map[string]any{"on": false, "gated": map[string]any{}, "first": "a", "second": "b", "shape": "fine"}
+			},
+			want: []string{"first", "second"},
+		},
+		{
+			name: "a value the walk refuses inside a list element beside them",
+			document: func() map[string]any {
+				return map[string]any{"rows": []any{map[string]any{"name": "x"}}, "first": "a", "second": "b"}
+			},
+			want: []string{"first", "rows[0].name", "second"},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var first string
+			for i := 0; i < 32; i++ {
+				report, err := v.Validate(c.document(), nil)
+				if err != nil {
+					t.Fatalf("validate: %v", err)
+				}
+				encoded, err := json.Marshal(report.Findings)
+				if err != nil {
+					t.Fatalf("encode findings: %v", err)
+				}
+				if i == 0 {
+					first = string(encoded)
+				} else if string(encoded) != first {
+					t.Fatalf("call %d reported differently\n first: %s\n  this: %s", i, first, encoded)
+				}
+				paths := make([]string, 0, len(report.Findings))
+				for _, f := range report.Findings {
+					paths = append(paths, f.FieldPath)
+				}
+				if strings.Join(paths, ",") != strings.Join(c.want, ",") {
+					t.Fatalf("call %d named %v, want %v: %v", i, paths, c.want, report.Findings)
+				}
+			}
+		})
 	}
 }
 

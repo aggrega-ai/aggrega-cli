@@ -272,36 +272,16 @@ func mustParseTemplate(t *testing.T, src string) *template.Template {
 // (empty matches all) would silently drop all findings on a root-level
 // falsy when-node.
 
-// TestLibraryErrorToFindingsNil verifies the nil-err early-return
-// branches in libraryErrorToFindings* helpers.
-func TestLibraryErrorToFindingsNil(t *testing.T) {
+// TestLibraryErrorToFindingsWithPathPrefixNil verifies that a nil error
+// appends no finding.
+func TestLibraryErrorToFindingsWithPathPrefixNil(t *testing.T) {
 	t.Parallel()
 
 	a := &googleAdapter{}
 	rpt := &Report{}
-	a.libraryErrorToFindings(rpt, nil, nil)
-	if len(rpt.Findings) != 0 {
-		t.Errorf("nil err should produce no findings; got %v", rpt.Findings)
-	}
 	a.libraryErrorToFindingsWithPathPrefix(rpt, nil, "foo", nil)
 	if len(rpt.Findings) != 0 {
-		t.Errorf("nil err prefix variant should produce no findings; got %v", rpt.Findings)
-	}
-}
-
-// TestLibraryErrorToFindingsWithErr verifies the active path of
-// libraryErrorToFindings (not just the nil-early-return).
-func TestLibraryErrorToFindingsWithErr(t *testing.T) {
-	t.Parallel()
-
-	a := &googleAdapter{}
-	rpt := &Report{}
-	a.libraryErrorToFindings(rpt, &stubErr{msg: "validating root: validating /properties/name: pattern fail"}, nil)
-	if len(rpt.Findings) != 1 {
-		t.Fatalf("expected 1 finding; got %d", len(rpt.Findings))
-	}
-	if rpt.Findings[0].FieldPath != "name" {
-		t.Errorf("FieldPath should be `name`; got %q", rpt.Findings[0].FieldPath)
+		t.Errorf("a nil error should produce no findings; got %v", rpt.Findings)
 	}
 }
 

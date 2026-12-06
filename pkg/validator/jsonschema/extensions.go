@@ -923,32 +923,14 @@ func isUnderPath(child, path string) bool {
 	return strings.HasPrefix(child, path+".") || strings.HasPrefix(child, path+"[")
 }
 
-// libraryErrorToFindings translates a library validation error into
-// structured Finding entries appended to the report. The library's
-// validation error includes the schema's keyword location in its
-// message text; extractPath parses the deepest `/properties/<name>`
-// chain and maps it to the dot-delimited instance path the adapter
-// uses for findings.
+// libraryErrorToFindingsWithPathPrefix appends the one finding a schema
+// library's failure against a sub-instance produces, placed in the root
+// instance's path space: the position the failure's location chain names
+// inside the sub-instance (see extractPath), beneath prefix, the sub-instance's
+// own path, or prefix itself where the chain names the sub-instance's root.
+// A nil error appends nothing.
 //
-// First-pass: one Finding per library error envelope. Splitting a
-// single library error into multiple per-keyword findings is a
-// follow-up enhancement.
-func (a *googleAdapter) libraryErrorToFindings(rpt *Report, err error, instance any) {
-	if err == nil {
-		return
-	}
-	rpt.append(Finding{
-		FieldPath: extractPath(err),
-		Keyword:   "validation",
-		Message:   findingMessage(err, instance, ""),
-	})
-}
-
-// libraryErrorToFindingsWithPathPrefix is libraryErrorToFindings with
-// the resulting Findings' FieldPath prefixed by the given path. Used
-// when an else: branch validation produces findings whose paths are
-// relative to the sub-instance; the prefix rebases them to the root
-// instance's path space.
+// A library reports one failure per call, so one call yields one finding.
 func (a *googleAdapter) libraryErrorToFindingsWithPathPrefix(rpt *Report, err error, prefix string, instance any) {
 	if err == nil {
 		return
