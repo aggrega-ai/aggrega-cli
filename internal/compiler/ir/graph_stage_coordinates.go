@@ -544,7 +544,7 @@ func originKindOf(edge types.IREdge) string {
 	switch {
 	case edge.OriginRelease:
 		return constraint.OriginRelease
-	case edge.OriginFeatureInstance != "" || edge.OriginFeature != "":
+	case types.EdgeDrawnByAttachment(edge.OriginFeature, edge.OriginFeatureInstance):
 		return constraint.OriginAttachment
 	default:
 		return constraint.OriginComponent

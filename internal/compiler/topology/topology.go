@@ -259,8 +259,10 @@ type TopologyNode struct {
 //     actual destination).
 //   - Inject: optional inject-block payload from the verbose-map form;
 //     nil for string-array entries that carry no inject directives.
-//   - OriginFeature: non-empty when the edge originated from a Feature's
-//     own `uses` block (vs the Component's own `uses` block). The IR
+//   - OriginFeature: the Feature type the attachment whose `uses` block
+//     drew the edge names (vs the Component's own `uses` block); together
+//     with OriginFeatureInstance it marks the edge as attachment-drawn,
+//     read through types.EdgeDrawnByAttachment. The IR
 //     builder copies this field directly into IREdge.OriginFeature so
 //     downstream policy and security tooling can distinguish
 //     Component-authored edges from Feature-authored edges; this
@@ -301,7 +303,12 @@ type NormalizedEdge struct {
 	Socket          string
 	Alias           string
 	Inject          *types.InjectBlock
-	OriginFeature   string // non-empty if edge came from a Feature's uses
+	// OriginFeature is the Feature type the attachment that drew this edge
+	// names; empty for a Component-own edge, and for an attachment entry naming
+	// no type. Whether an attachment drew the edge is answered by
+	// types.EdgeDrawnByAttachment, which reads this field together with
+	// OriginFeatureInstance.
+	OriginFeature string
 	// OriginFeatureInstance is the per-attachment instance name of the
 	// Feature whose uses block produced this edge (empty for Component-own
 	// edges). It disambiguates two attachments of the same Feature type on

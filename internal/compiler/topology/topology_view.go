@@ -177,7 +177,7 @@ func newTopologyView(
 	// so counting one would report a component's own socket as populated by
 	// something that cannot populate it.
 	for _, e := range edges {
-		if e.OriginFeature != "" {
+		if types.EdgeDrawnByAttachment(e.OriginFeature, e.OriginFeatureInstance) {
 			continue
 		}
 		counted := v.connections[e.Source]

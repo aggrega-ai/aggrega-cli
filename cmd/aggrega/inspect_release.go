@@ -203,7 +203,7 @@ func renderReleaseComponent(opts inspectOptions, nodeID, boundaryPath string, gr
 			// An edge an attachment drew is wired through a socket the attached
 			// Feature declares, and a connection attachment is written on one of
 			// the component's own connections, so only those edges carry one.
-			if e.OriginFeature != "" {
+			if types.EdgeDrawnByAttachment(e.OriginFeature, e.OriginFeatureInstance) {
 				continue
 			}
 			k := connectionKey{socket: e.Socket, alias: e.Alias}

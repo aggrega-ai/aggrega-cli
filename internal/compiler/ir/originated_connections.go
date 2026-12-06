@@ -364,7 +364,7 @@ func originOf(
 			Document:   constraint.AuthoringDocumentRelease,
 			SourceFile: releasePathOf(res),
 		}
-	case edge.OriginFeatureInstance != "" || edge.OriginFeature != "":
+	case types.EdgeDrawnByAttachment(edge.OriginFeature, edge.OriginFeatureInstance):
 		origin, recorded := origins[edge.OriginFeatureInstance]
 		if !recorded {
 			return constraint.ConnectionOrigin{

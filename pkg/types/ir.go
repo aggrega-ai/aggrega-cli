@@ -342,8 +342,11 @@ type IREdge struct {
 	// different construction site. They are deliberately separate fields and must
 	// not be collapsed into a shared enum.
 	SocketDeclaration string `json:"socket_declaration"`
-	// OriginFeature is the catalog Feature type URI when the edge originated
-	// from a Feature's own uses block (empty for Component-own edges).
+	// OriginFeature is the catalog Feature type URI the attachment whose uses
+	// block drew the edge names (empty for Component-own edges, and for an
+	// attachment entry naming no type). Whether an attachment drew the edge is
+	// answered by [EdgeDrawnByAttachment], which reads this field together with
+	// OriginFeatureInstance.
 	OriginFeature string `json:"origin_feature,omitempty"`
 	// OriginFeatureInstance is the per-attachment instance name of that
 	// Feature. It locates a boundary-scope FeatureRecipe's resolved provides
@@ -354,8 +357,8 @@ type IREdge struct {
 	// declared-but-unbound socket to an existing component. It marks edge
 	// AUTHORSHIP, not configuration: a developer- or Feature-declared edge that
 	// a Release merely supplied infra for keeps its origin (OriginRelease false)
-	// and carries the Release infra in Infra. OriginFeature set => Feature;
-	// OriginRelease true => Release; neither => Aggregate.
+	// and carries the Release infra in Infra. [EdgeDrawnByAttachment] true =>
+	// Feature; OriginRelease true => Release; neither => Aggregate.
 	OriginRelease bool `json:"origin_release,omitempty"`
 	// Values and Infra carry the resolved per-connection config for this edge,
 	// one per authoring surface: Values comes from the Aggregate's own uses
@@ -397,6 +400,23 @@ type IREdge struct {
 	// could read. Empty is not permission: a consumer treating it as licence to
 	// display or emit a value in the clear has read it backwards.
 	SensitivePayloadLeaves []string `json:"sensitive_payload_leaves,omitempty"`
+}
+
+// EdgeDrawnByAttachment reports whether an edge was drawn by a Feature
+// attachment's uses block, read from the two origin marks such an edge carries:
+// the attachment's instance name and the Feature type its entry names. Either
+// mark is enough. The instance name is stamped on every edge an attachment
+// draws; the type is the one the attachment's own entry writes, which is empty
+// for an entry that names none, such as a Release entry configuring an
+// attachment the Aggregate declares. Reading the type alone would count that
+// attachment's edge as one the component's own dependency block drew.
+//
+// It is the one reading of attachment origin, over the composition's edges and
+// over the graph's alike: the connection set a component authored leaves out
+// the edges it answers true for, and the origin reported for an edge is the
+// attachment exactly when it answers true.
+func EdgeDrawnByAttachment(originFeature, originFeatureInstance string) bool {
+	return originFeatureInstance != "" || originFeature != ""
 }
 
 // IRFeatureEntry is one attachment on a node in the feature_values_mapping.
