@@ -224,3 +224,27 @@ func TestAmbientGitHubActionsSourceOfflineRefuses(t *testing.T) {
 		t.Fatalf("nil client (offline) should refuse with ErrOfflineEgress, got %v", err)
 	}
 }
+
+// TestNoIdentityTokenRefusalIsARegisteredCondition holds that the refusal ending
+// the identity-token ladder is matchable as a registered condition for every shape
+// of supply, while its rendered text still begins with the lead sentence.
+func TestNoIdentityTokenRefusalIsARegisteredCondition(t *testing.T) {
+	t.Parallel()
+	for name, supply := range map[string]IdentityTokenSupply{
+		"shared inputs consulted, no remedy":     {},
+		"shared inputs consulted, with a remedy": {AbsentInput: "no --identity-token was passed", Remedy: "pass --identity-token"},
+		"shared inputs not consulted, no remedy": {SharedInputsNotConsulted: true},
+		"shared inputs not consulted, a remedy":  {AbsentInput: "no identityToken was sent", Remedy: "send identityToken", SharedInputsNotConsulted: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			err := noIdentityTokenRefusal(supply)
+			if !errors.Is(err, ErrNoIdentityToken()) {
+				t.Errorf("errors.Is(refusal, ErrNoIdentityToken()) = false for %q", err)
+			}
+			if !strings.HasPrefix(err.Error(), "keyless signing needs an identity token:") {
+				t.Errorf("refusal text no longer begins with its lead sentence: %q", err)
+			}
+		})
+	}
+}

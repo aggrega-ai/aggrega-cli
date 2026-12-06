@@ -184,3 +184,19 @@ var errMixedSigningCredentials = cerrors.Register("mixed-signing-credentials", c
 	RulePlace: cerrors.NotARule("References named together in one signing operation would be signed with different " +
 		"credentials. It reports an operation refused before it starts rather than a rule refusing content."),
 })
+
+// ErrNoIdentityToken is returned when keyless signing finds no identity token:
+// every rung of the identity-token ladder — an explicit token, the exported
+// environment variables, the ambient CI endpoint, and any interactive flow the
+// caller offers — declined. An unattended caller matches it to tell "supply a
+// token" apart from a failure to acquire one, and the rendered refusal names the
+// inputs that would have satisfied resolution.
+func ErrNoIdentityToken() error { return errNoIdentityToken }
+
+var errNoIdentityToken = cerrors.Register("no-identity-token", cerrors.Meta{
+	ShortCode: "E0386",
+	Message:   "signing: keyless signing needs an identity token",
+	RulePlace: cerrors.NotARule("Keyless signing was invoked and no identity token could be resolved from the inputs the caller " +
+		"supplies. It reports an input the signing operation needs rather than a rule over anything " +
+		"authored in a document."),
+})

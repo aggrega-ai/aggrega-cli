@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/egress"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 // IdentityTokenSource yields an OIDC identity token. It is called once per
@@ -269,6 +270,9 @@ func ResolveIdentityTokenNonInteractive(flagToken string, look func(string) stri
 // input and its remedy come from supply, and an unstated one is omitted rather
 // than guessed: an omitted clause leaves a shorter true sentence, while a guessed
 // one leaves a caller reaching for something it does not have.
+//
+// The refusal is an occurrence of [ErrNoIdentityToken], so a caller matches it
+// with errors.Is while the text above stays exactly what is rendered.
 func noIdentityTokenRefusal(supply IdentityTokenSupply) error {
 	absent := make([]string, 0, 4)
 	if supply.AbsentInput != "" {
@@ -293,9 +297,9 @@ func noIdentityTokenRefusal(supply IdentityTokenSupply) error {
 			stated = "nothing supplied one"
 		}
 		if supply.Remedy == "" {
-			return fmt.Errorf("keyless signing needs an identity token: %s", stated)
+			return cerrors.Occurrence(errNoIdentityToken, fmt.Sprintf("keyless signing needs an identity token: %s", stated))
 		}
-		return fmt.Errorf("keyless signing needs an identity token: %s; %s", stated, supply.Remedy)
+		return cerrors.Occurrence(errNoIdentityToken, fmt.Sprintf("keyless signing needs an identity token: %s; %s", stated, supply.Remedy))
 	}
 
 	remedy := "export one of those variables (for example a CI workflow OIDC token)"
@@ -303,8 +307,8 @@ func noIdentityTokenRefusal(supply IdentityTokenSupply) error {
 		remedy += " or " + supply.Remedy
 	}
 
-	return fmt.Errorf("keyless signing needs an identity token: %s; on GitHub Actions the workflow "+
-		"OIDC token is used automatically, otherwise %s", joinWithFinalAnd(absent), remedy)
+	return cerrors.Occurrence(errNoIdentityToken, fmt.Sprintf("keyless signing needs an identity token: %s; on GitHub Actions the workflow "+
+		"OIDC token is used automatically, otherwise %s", joinWithFinalAnd(absent), remedy))
 }
 
 // joinWithFinalAnd renders clauses as an English list — comma-separated, with
