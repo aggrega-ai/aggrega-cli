@@ -135,11 +135,11 @@ func TestSpliceRefusesRepeatedRegionID(t *testing.T) {
 	}
 }
 
-// TestSpliceAcceptsADistinctRegionIDBesideARepeatedOne is the control for the
-// refusal above: a page carrying one pair of id1 and one pair of id2 splices
-// id1 without complaint, so the refusal is keyed on the repeated id and not on
-// the presence of several regions.
-func TestSpliceAcceptsADistinctRegionIDBesideARepeatedOne(t *testing.T) {
+// TestSpliceLeavesASecondDistinctRegionIntact is the control for the refusal
+// above: a page carrying one pair of id1 and one pair of id2 splices id1
+// without complaint and keeps id2, so the refusal is keyed on a repeated id and
+// not on the presence of several regions.
+func TestSpliceLeavesASecondDistinctRegionIntact(t *testing.T) {
 	page := "<!-- BEGIN GENERATED: id1 -->\nold\n<!-- END GENERATED: id1 -->\n\n" +
 		"<!-- BEGIN GENERATED: id2 -->\nother\n<!-- END GENERATED: id2 -->\n"
 	got, err := Splice(page, "id1", "new")
@@ -168,6 +168,9 @@ func TestWriteRegionsLeavesAPageUntouchedWhenALaterRegionIsRefused(t *testing.T)
 	_, err := WriteRegions([]Edit{{path, "a", "new a"}, {path, "b", "new b"}})
 	if err == nil {
 		t.Fatal("WriteRegions accepted a page whose second region id is doubled")
+	}
+	if !strings.Contains(err.Error(), `"b"`) || !strings.Contains(err.Error(), "more than once") {
+		t.Fatalf("error %q does not name the id \"b\" and %q", err, "more than once")
 	}
 	got, rerr := os.ReadFile(path)
 	if rerr != nil {
