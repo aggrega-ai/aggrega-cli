@@ -521,10 +521,7 @@ func translateInitContainers(w *types.Workload, basis string, attachmentProvides
 	}
 	var out []Container
 	for i, c := range w.InitContainers {
-		name := c.Name
-		if name == "" {
-			name = fmt.Sprintf("init-%d", i)
-		}
+		name := rendercore.InitContainerName(c.Name, i)
 		k8sContainer, err := translateContainer(name, c, basis, attachmentProvides, imageRegistry)
 		if err != nil {
 			return nil, err

@@ -421,10 +421,8 @@ const (
 // containerServiceName, so the two share one namespace: an init container and a
 // container of the same name reach the same service name, and a name already
 // taken halts rather than overwriting the service that claimed it. An unnamed
-// entry falls back to `init-<index>` before the derivation runs, the name the
-// authoring contract documents for a positional entry — the same fallback the
-// Kubernetes-shaped targets emit, and it must stay the same on both so one
-// authored workload yields one set of container names everywhere.
+// entry takes the name rendercore.InitContainerName gives it before the
+// derivation runs.
 //
 // Pod-level configuration other than the pod's user identity is deliberately not
 // applied. An init service is a non-main service, and this synthesizer applies
@@ -449,10 +447,7 @@ func synthesizeInitServices(
 	var previous string
 
 	for i, c := range w.InitContainers {
-		containerName := c.Name
-		if containerName == "" {
-			containerName = fmt.Sprintf("init-%d", i)
-		}
+		containerName := rendercore.InitContainerName(c.Name, i)
 		serviceName := containerServiceName(mainServiceName, containerName)
 
 		if _, taken := frag.Services[serviceName]; taken {
