@@ -572,4 +572,20 @@ func (v *hydratedView) BoundaryAttachmentArtifactImportedPath(
 	return path
 }
 
+// selfReportRefusal reports the first plugin self-report the presentation this
+// one extends was asked for and could not obtain.
+//
+// Every plugin fact this presentation answers is answered by the presentation it
+// embeds, so a read through this one that the host could not answer is recorded
+// there. The embedded presentation is held as an interface, which promotes only
+// the methods that interface declares, and this one is declared by none — it is
+// not a fact. So it is forwarded here rather than inherited, through the one
+// reading of the record, and every later presentation forwards it the same way
+// to the one beneath it.
+func (v *hydratedView) selfReportRefusal() error { return selfReportRefusalOf(v.DescribedView) }
+
 var _ constraint.HydratedView = (*hydratedView)(nil)
+
+// The presentation passes on the record of the one it extends, so a refusal
+// recorded by a plugin fact read through it reaches the invocation asking.
+var _ selfReportRefusalReporter = (*hydratedView)(nil)

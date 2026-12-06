@@ -508,7 +508,15 @@ func (v *emittedView) BoundaryAttachmentEmittedFileOriginSet(
 	return origins
 }
 
+// selfReportRefusal reports the first plugin self-report the presentation this
+// one extends was asked for and could not obtain, forwarded for the reason
+// [hydratedView.selfReportRefusal] gives.
+func (v *emittedView) selfReportRefusal() error { return selfReportRefusalOf(v.HydratedView) }
+
 var _ constraint.EmittedView = (*emittedView)(nil)
+
+// The presentation passes on the record of the one it extends.
+var _ selfReportRefusalReporter = (*emittedView)(nil)
 
 // emittedStageCoordinates is the node and output-name enumeration one render's
 // own emissions carry.

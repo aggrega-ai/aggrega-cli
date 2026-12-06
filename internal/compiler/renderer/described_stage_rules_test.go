@@ -389,3 +389,179 @@ func TestAPluginTheHostCouldNotAskIsNotAPluginThatDeclaredNothing(t *testing.T) 
 	t.Logf("asked and not answered → %v", refused)
 	t.Logf("answered with nothing  → %v", declaredNothing)
 }
+
+// laterPresentation is one stage's presentation after the described one, built
+// through its production constructor over a chain rooted at a given described
+// presentation, together with one of the stage's own rule invocations.
+type laterPresentation struct {
+	name string
+
+	// over builds the stage's presentation, and every presentation beneath it,
+	// over the described one given. Every constructor is the production one, with
+	// retentions holding nothing: the plugin facts under observation are answered
+	// by the described presentation at the root, and nothing else is read.
+	over func(constraint.DescribedView) constraint.DescribedView
+
+	// invoke runs one of the stage's rule invocations over the presentation, with
+	// axes enumerating no subject. No rule is therefore asked anything, so what
+	// comes back is the invocation's own reading of the record and nothing a rule
+	// raised.
+	invoke func(constraint.DescribedView) error
+}
+
+// enumeratesNoLaterSubject is every subject axis the later stages' invocations
+// below take, each answering empty.
+type enumeratesNoLaterSubject struct{}
+
+func (enumeratesNoLaterSubject) NodeEmittedPaths(string) []string               { return nil }
+func (enumeratesNoLaterSubject) AssemblyPaths() []constraint.AuthoredCoordinate { return nil }
+func (enumeratesNoLaterSubject) AssemblyGroupProviders(string) []string         { return nil }
+func (enumeratesNoLaterSubject) Boundaries() []constraint.AuthoredCoordinate    { return nil }
+func (enumeratesNoLaterSubject) BoundaryAttachments(string) []string            { return nil }
+
+func hydratedOver(described constraint.DescribedView) constraint.HydratedView {
+	return newHydratedView(described, newHydratedProjections(nil))
+}
+
+func emittedOver(described constraint.DescribedView) constraint.EmittedView {
+	return newEmittedView(hydratedOver(described), newEmittedProjections())
+}
+
+func dispatchedOver(described constraint.DescribedView) constraint.DispatchedView {
+	return newDispatchedView(emittedOver(described), assemblyGroups{result: &RenderResult{}})
+}
+
+func renderedOver(described constraint.DescribedView) constraint.RenderedView {
+	return newRenderedView(
+		dispatchedOver(described), assembledOutput{result: &RenderResult{}}, newArtifactProjections(),
+	)
+}
+
+// laterPresentations is every production presentation that embeds the
+// described one, in stage order.
+func laterPresentations() []laterPresentation {
+	return []laterPresentation{
+		{
+			name: "hydrated",
+			over: func(d constraint.DescribedView) constraint.DescribedView { return hydratedOver(d) },
+			invoke: func(p constraint.DescribedView) error {
+				return runProvidesContractRule(nil, true, p.(constraint.HydratedView), declaredProvidesContract{})
+			},
+		},
+		{
+			name: "emitted",
+			over: func(d constraint.DescribedView) constraint.DescribedView { return emittedOver(d) },
+			invoke: func(p constraint.DescribedView) error {
+				return runNodeEmissionCollisionRule(nil, true, p.(constraint.EmittedView),
+					enumeratesNoLaterSubject{}, constraint.NodeInstance{ID: "svc"})
+			},
+		},
+		{
+			name: "dispatched",
+			over: func(d constraint.DescribedView) constraint.DescribedView { return dispatchedOver(d) },
+			invoke: func(p constraint.DescribedView) error {
+				return runDispatchedStageRules(context.Background(), p.(constraint.DispatchedView),
+					enumeratesNoLaterSubject{}, enumeratesNoLaterSubject{})
+			},
+		},
+		{
+			name: "rendered",
+			over: func(d constraint.DescribedView) constraint.DescribedView { return renderedOver(d) },
+			invoke: func(p constraint.DescribedView) error {
+				return runRenderedStageRules(context.Background(), true, p.(constraint.RenderedView),
+					enumeratesNoLaterSubject{})
+			},
+		},
+	}
+}
+
+// TestEveryPresentationEmbeddingDescribedViewReportsSelfReportRefusals holds
+// every later stage's presentation to the record of plugin self-reports the host
+// could not obtain.
+//
+// A later presentation answers a plugin fact by delegating to the presentation
+// it extends, so a read through it whose self-report fails is recorded on the
+// described presentation at the root of the chain. But each one embeds the
+// presentation it extends as an interface, and an embedded interface promotes
+// only the methods it declares — the record's reporter is declared by none of
+// them. A later presentation that does not pass the record on therefore lets a
+// refusal recorded through it be read by nobody, and a rule at that stage would
+// be judged from the zero value instead.
+//
+// So, for each later presentation: it reports the record, the one reading of the
+// record answers with the host's own failure rather than an incompatibility, and
+// one of that stage's invocations returns the failure. Two controls keep the
+// reading honest: a read that was answered leaves nothing to report, and so does
+// a presentation through which nothing was read.
+func TestEveryPresentationEmbeddingDescribedViewReportsSelfReportRefusals(t *testing.T) {
+	t.Parallel()
+
+	unreachable := errors.New("resolve pipeline-step/patch-server:1.0.0: module closed with context deadline exceeded")
+	refusedRead := func(reads *int) StepDescriber {
+		return func(context.Context, types.PipelineStep) (wasm.PluginDescriptor, error) {
+			*reads++
+			return wasm.PluginDescriptor{}, unreachable
+		}
+	}
+	answeredRead := func(context.Context, types.PipelineStep) (wasm.PluginDescriptor, error) {
+		return wasm.PluginDescriptor{Capabilities: []string{"helm"}}, nil
+	}
+
+	for _, stage := range laterPresentations() {
+		t.Run(stage.name, func(t *testing.T) {
+			t.Parallel()
+
+			// ASKED AND NOT ANSWERED, read through this stage's presentation.
+			reads := 0
+			p := stage.over(unaskedPluginView(refusedRead(&reads)))
+			if p == nil {
+				t.Fatalf("the %s presentation refused to build over a present chain", stage.name)
+			}
+			if _, keepsRecord := p.(selfReportRefusalReporter); !keepsRecord {
+				t.Fatalf("the %s presentation (%T) does not report the self-report record, so a "+
+					"refusal recorded through it is read by nobody", stage.name, p)
+			}
+			p.StepPluginCompatibleCapabilities("svc", "patch")
+			// ANTI-VACUITY: a read that never reached the plugin records nothing.
+			if reads == 0 {
+				t.Fatalf("reading a plugin fact through the %s presentation asked no plugin anything", stage.name)
+			}
+			for _, reading := range []struct {
+				name string
+				got  error
+			}{
+				{"the record's reading", selfReportRefusalOf(p)},
+				{"the stage's invocation", stage.invoke(p)},
+			} {
+				if !errors.Is(reading.got, unreachable) {
+					t.Errorf("%s over the %s presentation does not carry the failure the host met: %v",
+						reading.name, stage.name, reading.got)
+				}
+				if errors.Is(reading.got, ErrPluginProviderIncompatible()) {
+					t.Errorf("%s over the %s presentation reports a plugin the host could not ask as "+
+						"declaring no compatible provider: %v", reading.name, stage.name, reading.got)
+				}
+			}
+
+			// CONTROL: the read was answered, so nothing was refused.
+			answered := stage.over(unaskedPluginView(answeredRead))
+			answered.StepPluginCompatibleCapabilities("svc", "patch")
+			if got := selfReportRefusalOf(answered); got != nil {
+				t.Errorf("the %s presentation reports a refusal for a read that was answered: %v", stage.name, got)
+			}
+			if got := stage.invoke(answered); got != nil {
+				t.Errorf("the %s stage's invocation halted over a read that was answered: %v", stage.name, got)
+			}
+
+			// CONTROL: nothing was read, so nothing was refused, even though every
+			// read would have been.
+			unread := stage.over(unaskedPluginView(refusedRead(new(int))))
+			if got := selfReportRefusalOf(unread); got != nil {
+				t.Errorf("the %s presentation reports a refusal nothing was read for: %v", stage.name, got)
+			}
+			if got := stage.invoke(unread); got != nil {
+				t.Errorf("the %s stage's invocation halted with nothing read: %v", stage.name, got)
+			}
+		})
+	}
+}

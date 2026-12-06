@@ -217,4 +217,12 @@ func (v *renderedView) ArtifactProjectionContent(node string, artifact string) [
 	return p.ArtifactProjectionContent[artifact]
 }
 
+// selfReportRefusal reports the first plugin self-report the presentation this
+// one extends was asked for and could not obtain, forwarded for the reason
+// [hydratedView.selfReportRefusal] gives.
+func (v *renderedView) selfReportRefusal() error { return selfReportRefusalOf(v.DispatchedView) }
+
 var _ constraint.RenderedView = (*renderedView)(nil)
+
+// The presentation passes on the record of the one it extends.
+var _ selfReportRefusalReporter = (*renderedView)(nil)

@@ -73,8 +73,8 @@ import (
 // rule raised from the same read: the failure the host met is the finding, and a
 // verdict reached over a declaration nothing ever read is not. That record is
 // read through [describedView.selfReportRefusal], which is addressed to the
-// caller invoking the rules and to nothing else — it is not a fact, because no
-// author declared it.
+// callers invoking rules — over this presentation or over a later one extending
+// it — and to nothing else: it is not a fact, because no author declared it.
 //
 // # Values are handed over uncopied
 //
@@ -1274,10 +1274,12 @@ func (v *describedView) stepDescriptor(
 //
 // It is unexported and stands outside the fact contract because it is not a
 // fact: no author declared it, no rule reads it, and it says what the host could
-// not do rather than what a document says. Its one reader is the site that
-// invokes the rules over this presentation, which is the only place that can
-// halt on the failure rather than on a verdict reached without the declaration
-// the failure withheld.
+// not do rather than what a document says. It is read through
+// [selfReportRefusalOf] by every site that invokes rules, over this presentation
+// or over a later stage's presentation that answers plugin facts by delegating to
+// this one and forwards the record. Those sites are the only places that can halt
+// on the failure rather than on a verdict reached without the declaration the
+// failure withheld.
 func (v *describedView) selfReportRefusal() error { return v.refusals.refusal() }
 
 // selfReportRefusals records the plugin self-reports a presentation was asked

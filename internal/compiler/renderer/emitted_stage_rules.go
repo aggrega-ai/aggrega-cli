@@ -4,6 +4,7 @@
 package renderer
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
@@ -189,7 +190,8 @@ func runNodeEmissionCollisionRule(
 	if err != nil {
 		return err
 	}
-	return objectionsAsHalt(raised, "output names produced by more than one input-kind block")
+	halt := objectionsAsHalt(raised, "output names produced by more than one input-kind block")
+	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 
 // oneEmittingNodeAttachment is the node, attachment and emitted-name axes for the
@@ -365,7 +367,8 @@ func runAttachmentEmissionCollisionRule(
 		if err != nil {
 			return err
 		}
-		return attachmentEmissionCollisionHalt(raised, key.attachment)
+		halt := attachmentEmissionCollisionHalt(raised, key.attachment)
+		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
 	if key, rooted := owner.boundaryAttachmentOwnerKey(); rooted {
@@ -377,7 +380,8 @@ func runAttachmentEmissionCollisionRule(
 		if err != nil {
 			return err
 		}
-		return attachmentEmissionCollisionHalt(raised, key.attachment)
+		halt := attachmentEmissionCollisionHalt(raised, key.attachment)
+		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
 	return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},

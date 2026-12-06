@@ -4,6 +4,7 @@
 package renderer
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
@@ -217,8 +218,9 @@ func runWorkloadEnvironmentRule(cancelled constraint.Cancellation, state *PhaseB
 	if err != nil {
 		return err
 	}
-	return objectionsAsHalt(raised, "containers of the Workload this Recipe renders name one environment "+
+	halt := objectionsAsHalt(raised, "containers of the Workload this Recipe renders name one environment "+
 		"variable twice")
+	return cmp.Or(selfReportRefusalOf(state.hydratedFacts), halt)
 }
 
 // runAttachmentWorkloadEnvironmentRule asks the value declared over whichever owner
@@ -257,7 +259,8 @@ func runAttachmentWorkloadEnvironmentRule(cancelled constraint.Cancellation, sta
 		if err != nil {
 			return err
 		}
-		return attachmentWorkloadEnvironmentHalt(raised, key.attachment)
+		halt := attachmentWorkloadEnvironmentHalt(raised, key.attachment)
+		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
 	if key, rooted := owner.boundaryAttachmentOwnerKey(); rooted {
@@ -268,7 +271,8 @@ func runAttachmentWorkloadEnvironmentRule(cancelled constraint.Cancellation, sta
 		if err != nil {
 			return err
 		}
-		return attachmentWorkloadEnvironmentHalt(raised, key.attachment)
+		halt := attachmentWorkloadEnvironmentHalt(raised, key.attachment)
+		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
 	return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},

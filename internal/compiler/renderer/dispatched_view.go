@@ -261,4 +261,12 @@ func newDispatchedView(
 	return &dispatchedView{EmittedView: earlier, assemblyGroupFacts: groups}
 }
 
+// selfReportRefusal reports the first plugin self-report the presentation this
+// one extends was asked for and could not obtain, forwarded for the reason
+// [hydratedView.selfReportRefusal] gives.
+func (v *dispatchedView) selfReportRefusal() error { return selfReportRefusalOf(v.EmittedView) }
+
 var _ constraint.DispatchedView = (*dispatchedView)(nil)
+
+// The presentation passes on the record of the one it extends.
+var _ selfReportRefusalReporter = (*dispatchedView)(nil)

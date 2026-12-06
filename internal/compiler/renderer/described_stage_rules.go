@@ -4,6 +4,7 @@
 package renderer
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
@@ -15,12 +16,43 @@ import (
 // It is an interface the presentation satisfies rather than a value the caller is
 // handed, so the record cannot be mispaired: the presentation that swallowed the
 // read is the one asked about it, and no caller can supply a record belonging to
-// a different presentation or forget to supply one at all. The production
+// a different presentation or forget to supply one at all. Every production
 // presentation is held to it at compile time beside its own declaration, so an
-// accessor that stops recording fails to build rather than leaving this read
-// answering nothing.
+// accessor that stops recording, or a later presentation that stops passing the
+// record on, fails to build rather than leaving the read below answering nothing.
 type selfReportRefusalReporter interface {
 	selfReportRefusal() error
+}
+
+// selfReportRefusalOf returns the first plugin self-report a presentation was
+// asked for and could not obtain, nil when the presentation keeps no such record
+// or every read it received was answered.
+//
+// It is the one reading of the record. Every invocation of rules over a
+// presentation, at every stage, calls it where it reports what the rules raised,
+// as cmp.Or(selfReportRefusalOf(view), halt): a read the presentation could not
+// answer outranks whatever a rule raised from the zero value it was handed
+// instead. A failure of the traversal itself is returned before either, as it is
+// everywhere else.
+//
+// # One record, read from every stage
+//
+// The record is kept by the presentation of what every plugin reports about
+// itself, because that is the presentation that asks. Every later stage's
+// presentation answers a plugin fact by delegating to the one it extends, so a
+// fact read at any stage is recorded in that one place. Each later presentation
+// reports the record by forwarding to the presentation it extends through this
+// function, so the record reaches whichever stage's invocation is asking without
+// a second copy of it anywhere.
+//
+// A presentation keeping no record is answered with nil rather than refused: one
+// assembled for a proof of the walk itself keeps none and refuses nothing.
+func selfReportRefusalOf(view any) error {
+	reporter, keepsRecord := view.(selfReportRefusalReporter)
+	if !keepsRecord {
+		return nil
+	}
+	return reporter.selfReportRefusal()
 }
 
 // describedStageAxes is every axis the rules declared over what a build's plugins
@@ -191,17 +223,8 @@ func runDescribedStageRules(
 	raised = append(raised, objections...)
 
 	// A read the presentation could not answer outranks whatever a rule raised
-	// from the zero value it was handed instead. The reporter is optional because
-	// a presentation assembled for a proof of the walk itself keeps no such
-	// record and refuses nothing; the production one is held to it where it is
-	// declared.
-	if reporter, keepsRecord := view.(selfReportRefusalReporter); keepsRecord {
-		if refused := reporter.selfReportRefusal(); refused != nil {
-			return refused
-		}
-	}
-
-	return describedStageHalt(raised)
+	// from the zero value it was handed instead.
+	return cmp.Or(selfReportRefusalOf(view), describedStageHalt(raised))
 }
 
 // describedStageHalt renders what the described stage's rules raised as the

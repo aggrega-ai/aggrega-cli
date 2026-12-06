@@ -4,6 +4,7 @@
 package renderer
 
 import (
+	"cmp"
 	"fmt"
 	"sort"
 
@@ -171,8 +172,9 @@ func runArtifactPillarRule(
 	if err != nil {
 		return err
 	}
-	return objectionsAsHalt(raised, fmt.Sprintf(
+	halt := objectionsAsHalt(raised, fmt.Sprintf(
 		"artifact %q references pillars its Recipe does not declare", outputName))
+	return cmp.Or(selfReportRefusalOf(state.hydratedFacts), halt)
 }
 
 // oneRecordedAttachmentArtifact is the node, attachment and artifact axes for a
@@ -363,7 +365,8 @@ func runAttachmentArtifactPillarRule(
 		if err != nil {
 			return err
 		}
-		return attachmentArtifactPillarHalt(raised, key.attachment, outputName)
+		halt := attachmentArtifactPillarHalt(raised, key.attachment, outputName)
+		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
 	if key, rooted := owner.boundaryAttachmentOwnerKey(); rooted {
@@ -378,7 +381,8 @@ func runAttachmentArtifactPillarRule(
 		if err != nil {
 			return err
 		}
-		return attachmentArtifactPillarHalt(raised, key.attachment, outputName)
+		halt := attachmentArtifactPillarHalt(raised, key.attachment, outputName)
+		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
 	return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},
@@ -456,8 +460,9 @@ func runArtifactContentPinRule(
 	if err != nil {
 		return err
 	}
-	return objectionsAsHalt(raised, fmt.Sprintf(
+	halt := objectionsAsHalt(raised, fmt.Sprintf(
 		"artifact %q content does not match the digest recorded for it beside its Recipe", outputName))
+	return cmp.Or(selfReportRefusalOf(state.hydratedFacts), halt)
 }
 
 // runAttachmentArtifactContentPinRule asks the pin rule declared over whichever
@@ -497,7 +502,8 @@ func runAttachmentArtifactContentPinRule(
 		if err != nil {
 			return err
 		}
-		return attachmentArtifactContentPinHalt(raised, key.attachment, outputName)
+		halt := attachmentArtifactContentPinHalt(raised, key.attachment, outputName)
+		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
 	if key, rooted := owner.boundaryAttachmentOwnerKey(); rooted {
@@ -513,7 +519,8 @@ func runAttachmentArtifactContentPinRule(
 		if err != nil {
 			return err
 		}
-		return attachmentArtifactContentPinHalt(raised, key.attachment, outputName)
+		halt := attachmentArtifactContentPinHalt(raised, key.attachment, outputName)
+		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
 	return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},
@@ -690,15 +697,18 @@ func runNodeInjectDeliveryRule(
 	if err != nil {
 		return err
 	}
+	var halt error
 	switch {
 	case len(held) > 0 && len(unpublished) > 0:
-		return objectionsAsAuthoredHalt(append(held, unpublished...),
+		halt = objectionsAsAuthoredHalt(append(held, unpublished...),
 			"attachments delivering a key another inject source already delivered, or naming a key their FeatureRecipe does not publish")
 	case len(unpublished) > 0:
-		return objectionsAsAuthoredHalt(unpublished, "attachments naming a key their FeatureRecipe does not publish")
+		halt = objectionsAsAuthoredHalt(unpublished, "attachments naming a key their FeatureRecipe does not publish")
+	default:
+		halt = objectionsAsAuthoredHalt(
+			held, "attachments delivering a key another inject source already delivered")
 	}
-	return objectionsAsAuthoredHalt(
-		held, "attachments delivering a key another inject source already delivered")
+	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 
 // runInjectMappingMechanismRule asks the rule declared over one node's recorded
@@ -765,8 +775,9 @@ func runInjectMappingMechanismRule(
 	if err != nil {
 		return err
 	}
-	return objectionsAsHalt(
+	halt := objectionsAsHalt(
 		raised, "attachments whose injectMapping leaves a declared inject mechanism unmapped")
+	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 
 // runInjectMappingUndeliveredKeyRule asks the rule declared over the keys each
@@ -799,8 +810,9 @@ func runInjectMappingUndeliveredKeyRule(
 	if err != nil {
 		return err
 	}
-	return objectionsAsHalt(
+	halt := objectionsAsHalt(
 		raised, "attachments whose injectMapping writes a key no delivery mechanism reads")
+	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 
 // runNodeInjectMappingDeliveryRule asks the rule declared over one node's
@@ -844,8 +856,9 @@ func runNodeInjectMappingDeliveryRule(
 	if err != nil {
 		return err
 	}
-	return objectionsAsAuthoredHalt(
+	halt := objectionsAsAuthoredHalt(
 		raised, "attachments whose FeatureRecipe writes a delivery key another attachment already delivered")
+	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 
 // declaredProvidesContract is the node axis and the provides-key axis for the
@@ -1020,7 +1033,8 @@ func runProvidesContractRule(
 	if err != nil {
 		return err
 	}
-	return objectionsAsHalt(raised, "Recipes short of the output contract their Component declares")
+	halt := objectionsAsHalt(raised, "Recipes short of the output contract their Component declares")
+	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 
 // objectionsAsAuthoredHalt renders what a rule about what an authoring

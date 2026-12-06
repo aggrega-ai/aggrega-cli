@@ -4,6 +4,7 @@
 package renderer
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
@@ -59,7 +60,9 @@ type renderedStageAxes interface {
 // one of their two files out of the assembly, and a placeholder standing in the
 // file that was left out is a consequence of the collision rather than a finding
 // of its own — so asking the placeholder rule first would report the symptom and
-// leave the cause unmentioned.
+// leave the cause unmentioned. Both halts are reported through
+// [selfReportRefusalOf], so a plugin self-report the presentation could not obtain
+// is named in place of either.
 //
 // # The two halts carry different attributions
 //
@@ -133,7 +136,7 @@ func runRenderedStageRules(
 	if halt := objectionsAsHalt(
 		collided, "assembled output paths written by more than one contributor",
 	); halt != nil {
-		return halt
+		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
 	raised, err := constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
@@ -142,8 +145,9 @@ func runRenderedStageRules(
 	if err != nil {
 		return err
 	}
-	return objectionsAsTranslationHalt(
+	halt := objectionsAsTranslationHalt(
 		raised, "assembled output retaining unresolved cross-boundary link placeholders")
+	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 
 // objectionsAsTranslationHalt renders what a rule about produced output raised as

@@ -4,6 +4,7 @@
 package renderer
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
@@ -70,7 +71,9 @@ type dispatchedStageAttachmentAxes interface {
 // Each reading runs in the order declared below, and the first to raise anything
 // halts the build. That is the same shape a single reading has when it raises
 // objections about more than one group: the build stops at the first fault it can
-// name.
+// name. Each halt is reported through [selfReportRefusalOf], so a plugin
+// self-report the presentation could not obtain is named in place of a halt a
+// reading raised from the zero value it was answered with instead.
 //
 // The cancellation signal is the caller's own, so a walk over a large grouping
 // stops within one boundary of the caller asking it to.
@@ -93,7 +96,7 @@ func runDispatchedStageRules(
 	if halt := objectionsAsOpsHalt(
 		raised, "boundary output directories not beneath the output root",
 	); halt != nil {
-		return halt
+		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
 	raised, err = constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
@@ -105,7 +108,7 @@ func runDispatchedStageRules(
 	if halt := objectionsAsOpsHalt(
 		raised, "assembly paths reached by more than one provider",
 	); halt != nil {
-		return halt
+		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
 	raised, err = constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
@@ -117,7 +120,7 @@ func runDispatchedStageRules(
 	if halt := objectionsAsTranslationHalt(
 		raised, "dispatch groups whose provider offers no boundary assembler",
 	); halt != nil {
-		return halt
+		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
 	raised, err = constraint.RunOnBoundaryAttachments(
 		ctx.Err, attachments, attachments, view,
@@ -129,7 +132,7 @@ func runDispatchedStageRules(
 	if halt := objectionsAsOpsHalt(
 		raised, "boundary-level Features whose output is routed to a dispatch path nothing assembles",
 	); halt != nil {
-		return halt
+		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
 	raised, err = constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
@@ -141,7 +144,7 @@ func runDispatchedStageRules(
 	if halt := objectionsAsTranslationHalt(
 		raised, "merged dispatch groups whose boundaries disagree on the assembly name",
 	); halt != nil {
-		return halt
+		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
 	raised, err = constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
@@ -153,7 +156,7 @@ func runDispatchedStageRules(
 	if halt := objectionsAsTranslationHalt(
 		raised, "dispatch groups whose contributors derive one name more than once in one key space",
 	); halt != nil {
-		return halt
+		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
 	raised, err = constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
@@ -162,8 +165,9 @@ func runDispatchedStageRules(
 	if err != nil {
 		return err
 	}
-	return objectionsAsOpsHalt(
+	halt := objectionsAsOpsHalt(
 		raised, "boundary-level Feature instances whose name is not a directory name")
+	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 
 // objectionsAsOpsHalt renders what a rule about a build's grouping raised as the
