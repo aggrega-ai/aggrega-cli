@@ -205,3 +205,36 @@ func TestWriteRegionsWritesOnlyChangedPages(t *testing.T) {
 		t.Fatalf("a region was dropped:\n%s", got)
 	}
 }
+
+// TestWriteRegionsLeavesEarlierPagesUntouchedWhenALaterPageIsRefused pins the
+// run level of the refusal: the first page splices cleanly and the second
+// page's region id is doubled, so the first page must stay as it was found
+// rather than carry an update from a run that then refused.
+func TestWriteRegionsLeavesEarlierPagesUntouchedWhenALaterPageIsRefused(t *testing.T) {
+	pair := func(id, body string) string {
+		return "<!-- BEGIN GENERATED: " + id + " -->\n" + body + "\n<!-- END GENERATED: " + id + " -->\n"
+	}
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first.md")
+	second := filepath.Join(dir, "second.md")
+	firstInitial := pair("a", "old a")
+	secondInitial := pair("b", "old b") + "\n" + pair("b", "dup b")
+	if err := os.WriteFile(first, []byte(firstInitial), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(second, []byte(secondInitial), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := WriteRegions([]Edit{{first, "a", "new a"}, {second, "b", "new b"}}); err == nil {
+		t.Fatal("WriteRegions accepted a run whose second page doubles a region id")
+	}
+	for path, want := range map[string]string{first: firstInitial, second: secondInitial} {
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != want {
+			t.Errorf("%s changed by a refused run:\n%s", filepath.Base(path), got)
+		}
+	}
+}
