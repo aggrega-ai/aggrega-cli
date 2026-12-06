@@ -1438,6 +1438,13 @@ func TestCBORNamedScalarClassifiesByDeclaredKind(t *testing.T) {
 // worth asserting: both lists are emitted from one resolved field slice, so a
 // schema field added later moves both, and this gate fails if they ever stop
 // agreeing.
+//
+// Four: the required key list it checks against is the schema's own required
+// list for that def, and the text encoding's strict entry point, where the
+// target emits one, names exactly the same two lists. A required list that
+// drifted from the schema would leave a required key unenforced or refuse an
+// optional one, and two encodings naming different lists would refuse one
+// payload in one encoding and admit it in the other.
 func TestCBORStrictDecodeEntryPointIsEmittedAndDelegates(t *testing.T) {
 	goTargets := map[string]codecTarget{}
 	for outFile, tgt := range codecTargets {
@@ -1485,7 +1492,24 @@ func TestCBORStrictDecodeEntryPointIsEmittedAndDelegates(t *testing.T) {
 						"implementation for one type, which is what delegating exists to avoid", outFile, d.name)
 				}
 
-				declared := refusedKeys(strictBody)
+				declared, required, args, ok := strictKeyLists(strictBody, "checkCBORKeySet(data, ")
+				if !ok {
+					t.Errorf("%s's DecodeCBORStrict for %s does not call checkCBORKeySet with a declared and a "+
+						"required key list, so neither list can be checked against the shape it guards", outFile, d.name)
+					continue
+				}
+				if !sameKeySet(required, d.node.Required) {
+					t.Errorf("%s: %s's strict required list %v differs from the schema's required list %v; a "+
+						"required key missing from it is never enforced, and an optional key in it refuses a "+
+						"payload the shape admits", outFile, d.name, required, d.node.Required)
+				}
+				if jsonBody, found := funcBody(body, "func (t *"+d.name+") UnmarshalJSONStrict(data []byte) error {"); found {
+					_, _, jsonArgs, jsonOK := strictKeyLists(jsonBody, "checkJSONKeySet(data, ")
+					if !jsonOK || jsonArgs != args {
+						t.Errorf("%s: %s's text strict entry point checks %q where the binary one checks %q; the "+
+							"two encodings must refuse one payload on the same keys", outFile, d.name, jsonArgs, args)
+					}
+				}
 				decodeBody, ok := funcBody(body, "func (t *"+d.name+") decodeCBOR(dec *cborDec) error {")
 				if !ok {
 					t.Errorf("%s emits no decodeCBOR worker for %s, so the strict entry point's declared key "+
@@ -1502,8 +1526,8 @@ func TestCBORStrictDecodeEntryPointIsEmittedAndDelegates(t *testing.T) {
 			if emitted == 0 {
 				t.Fatalf("%s emits no def from schema %s, so this gate measured nothing", outFile, tgt.schemaFile)
 			}
-			if !strings.Contains(body, "func refuseUndeclaredCBORKeys(") && tgt.helpers {
-				t.Errorf("%s is its package's helpers-bearing file but emits no refuseUndeclaredCBORKeys, so "+
+			if !strings.Contains(body, "func checkCBORKeySet(") && tgt.helpers {
+				t.Errorf("%s is its package's helpers-bearing file but emits no checkCBORKeySet, so "+
 					"every DecodeCBORStrict in that package calls a function that is not there", outFile)
 			}
 			checked += emitted
@@ -1531,20 +1555,48 @@ func funcBody(src, header string) (string, bool) {
 	return rest[:end], true
 }
 
-// refusedKeys extracts the key literals a strict entry point's
-// refuseUndeclaredCBORKeys call names.
-func refusedKeys(strictBody string) []string {
-	const call = "refuseUndeclaredCBORKeys(data"
+// strictKeyLists extracts the two key lists a strict entry point's key-check
+// call names after its input bytes, call being the call up to and including the
+// separator after `data`: the declared keys, then the required ones, and the two
+// arguments' source text. ok is false when the call is absent or either argument
+// is neither nil nor a []string literal, so a reshaped call fails the gate rather
+// than reading as two empty lists.
+func strictKeyLists(strictBody, call string) (declared, required []string, args string, ok bool) {
 	i := strings.Index(strictBody, call)
 	if i < 0 {
-		return nil
+		return nil, nil, "", false
 	}
-	rest := strictBody[i+len(call):]
-	end := strings.Index(rest, ")")
+	start := strictBody[i+len(call):]
+	declared, rest, ok := keyListArg(start)
+	if !ok {
+		return nil, nil, "", false
+	}
+	rest, found := strings.CutPrefix(rest, ", ")
+	if !found {
+		return nil, nil, "", false
+	}
+	required, rest, ok = keyListArg(rest)
+	if !ok || !strings.HasPrefix(rest, ")") {
+		return nil, nil, "", false
+	}
+	return declared, required, start[:len(start)-len(rest)], true
+}
+
+// keyListArg reads one key-list argument from the front of s, either nil or a
+// []string literal, and returns its keys and what follows it.
+func keyListArg(s string) (keys []string, rest string, ok bool) {
+	if rest, found := strings.CutPrefix(s, "nil"); found {
+		return nil, rest, true
+	}
+	rest, found := strings.CutPrefix(s, "[]string{")
+	if !found {
+		return nil, s, false
+	}
+	end := strings.Index(rest, "}")
 	if end < 0 {
-		return nil
+		return nil, s, false
 	}
-	return quotedLiterals(rest[:end])
+	return quotedLiterals(rest[:end]), rest[end+1:], true
 }
 
 // switchedKeys extracts the key literals the decode worker's own field switch

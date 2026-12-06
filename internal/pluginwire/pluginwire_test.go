@@ -508,13 +508,15 @@ func TestEveryRegisteredOutputDecodes(t *testing.T) {
 	}
 }
 
-// TestDecodeForExportRefusesAParseAnswerWithoutATree drives the case a parser
+// TestDecodeForExportRefusesAParseAnswerWithoutATree drives the cases a parser
 // guest can actually produce: an answer whose tree, the one field a parse answer
-// requires, is missing or empty. The strict decode accepts both, because it reads
-// which keys are present and not whether a required one is filled — so the
-// refusal has to come from the printing, and it has to say what is wrong in the
-// author's terms: the export, the shape, the field, and that it is empty. The
-// control beside it is the same shape with a tree, which prints.
+// requires, is missing or empty. A missing tree key is not the parse answer's
+// shape, so the strict decode refuses it under the output-shape condition. An
+// empty tree passes the strict decode, because it reads which keys are present and
+// not whether a required one is filled — so that refusal has to come from the
+// printing, and it has to say what is wrong in the author's terms: the export, the
+// shape, the field, and that it is empty. The control beside it is the same shape
+// with a tree, which prints.
 func TestDecodeForExportRefusesAParseAnswerWithoutATree(t *testing.T) {
 	t.Parallel()
 
@@ -524,31 +526,37 @@ func TestDecodeForExportRefusesAParseAnswerWithoutATree(t *testing.T) {
 	}
 	export := parser.HostExports[0]
 
+	t.Run("tree key absent", func(t *testing.T) {
+		t.Parallel()
+		got, err := DecodeForExport(export, []byte{0xa0})
+		if err == nil {
+			t.Fatalf("a parse answer with no tree key printed as %q instead of being refused", got)
+		}
+		if !errors.Is(err, wasm.ErrWasmOutputShape()) {
+			t.Errorf("an answer leaving out the key its shape requires is not that shape, so the refusal must "+
+				"be the output-shape condition: %v", err)
+		}
+	})
+
 	emptyTree, err := abi.ParseOutput{}.EncodeCBOR()
 	if err != nil {
 		t.Fatalf("encode a parse answer with an empty tree: %v", err)
 	}
-	cases := map[string][]byte{
-		"tree key absent": {0xa0},
-		"tree empty":      emptyTree,
-	}
-	for name, answer := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			got, err := DecodeForExport(export, answer)
-			if err == nil {
-				t.Fatalf("a parse answer with no tree printed as %q instead of being refused", got)
+	t.Run("tree empty", func(t *testing.T) {
+		t.Parallel()
+		got, err := DecodeForExport(export, emptyTree)
+		if err == nil {
+			t.Fatalf("a parse answer with an empty tree printed as %q instead of being refused", got)
+		}
+		if errors.Is(err, wasm.ErrWasmOutputShape()) {
+			t.Errorf("the refusal reads as a wrong-shape answer, which this is not: %v", err)
+		}
+		for _, want := range []string{"the " + export + " export", "ParseOutput", `"tree"`, "is empty", "cannot be printed as JSON"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("the refusal does not name %s: %v", want, err)
 			}
-			if errors.Is(err, wasm.ErrWasmOutputShape()) {
-				t.Errorf("the refusal reads as a wrong-shape answer, which this is not: %v", err)
-			}
-			for _, want := range []string{"the " + export + " export", "ParseOutput", `"tree"`, "is empty", "cannot be printed as JSON"} {
-				if !strings.Contains(err.Error(), want) {
-					t.Errorf("the refusal does not name %s: %v", want, err)
-				}
-			}
-		})
-	}
+		}
+	})
 
 	withTree, err := abi.ParseOutput{Tree: json.RawMessage(`{"a":1}`)}.EncodeCBOR()
 	if err != nil {

@@ -2646,7 +2646,8 @@ func emitUnmarshal(b *strings.Builder, typeName string, fields []codecField, def
 
 // emitUnmarshalStrict writes T.UnmarshalJSONStrict: the same decode as
 // UnmarshalJSON, preceded by a pass that refuses a top-level key the type's
-// shape does not declare instead of skipping it. The declared key set is written
+// shape does not declare instead of skipping it, and a key the shape requires
+// that the object does not carry. The declared and required key sets are written
 // from the same resolved field slice that drives UnmarshalJSON's case arms, so
 // the two cannot disagree about what the shape declares — adding a schema field
 // moves both at once.
@@ -2661,18 +2662,47 @@ func emitUnmarshal(b *strings.Builder, typeName string, fields []codecField, def
 func emitUnmarshalStrict(b *strings.Builder, typeName string, fields []codecField) {
 	fmt.Fprintf(b, "// UnmarshalJSONStrict decodes %s exactly as UnmarshalJSON does, except\n", typeName)
 	fmt.Fprintf(b, "// that a top-level key this shape does not declare is refused rather than\n")
-	fmt.Fprintf(b, "// skipped, naming the offending key. It is the entry point for a payload\n")
-	fmt.Fprintf(b, "// whose identity is carried by the keys it holds, where skipping an unknown\n")
-	fmt.Fprintf(b, "// key would yield an empty value indistinguishable from a real one. The\n")
-	fmt.Fprintf(b, "// check reads the object's own keys and does not descend.\n")
+	fmt.Fprintf(b, "// skipped, and so is an object missing a key the shape requires, each naming\n")
+	fmt.Fprintf(b, "// the key. It is the entry point for a payload whose identity is carried by\n")
+	fmt.Fprintf(b, "// the keys it holds, where skipping an unknown key or defaulting an absent one\n")
+	fmt.Fprintf(b, "// would yield an empty value indistinguishable from a real one. The check\n")
+	fmt.Fprintf(b, "// reads the object's own keys and does not descend.\n")
 	fmt.Fprintf(b, "func (t *%s) UnmarshalJSONStrict(data []byte) error {\n", typeName)
-	b.WriteString("\tif err := refuseUndeclaredJSONKeys(data")
-	for _, f := range fields {
-		fmt.Fprintf(b, ", %q", f.key)
-	}
-	b.WriteString("); err != nil {\n\t\treturn err\n\t}\n")
+	fmt.Fprintf(b, "\tif err := checkJSONKeySet(data, %s); err != nil {\n\t\treturn err\n\t}\n", keySetArgs(fields))
 	b.WriteString("\treturn t.UnmarshalJSON(data)\n")
 	b.WriteString("}\n\n")
+}
+
+// keySetArgs renders the two key lists a strict decode entry point hands its key
+// check after the input bytes: every key the shape declares, then the keys it
+// requires, each in declared field order and each written as a []string literal,
+// or nil when the shape has none. Both encodings' strict entry points write their
+// call through it, so the binary and text checks cannot disagree about which keys
+// a shape declares or requires; the required list comes from the same resolved
+// field slice as the declared one, which is what the schema's required list
+// resolved to.
+func keySetArgs(fields []codecField) string {
+	var declared, required []string
+	for _, f := range fields {
+		declared = append(declared, f.key)
+		if f.required {
+			required = append(required, f.key)
+		}
+	}
+	return stringSliceLiteral(declared) + ", " + stringSliceLiteral(required)
+}
+
+// stringSliceLiteral renders keys as a Go []string composite literal, or nil when
+// there are none.
+func stringSliceLiteral(keys []string) string {
+	if len(keys) == 0 {
+		return "nil"
+	}
+	quoted := make([]string, len(keys))
+	for i, k := range keys {
+		quoted[i] = fmt.Sprintf("%q", k)
+	}
+	return "[]string{" + strings.Join(quoted, ", ") + "}"
 }
 
 // emitUnmarshalField writes the per-field decode for one key. Maps and slices
@@ -2834,13 +2864,16 @@ func emitCodecHelpers(b *strings.Builder) {
 	b.WriteString("\treturn out, nil\n")
 	b.WriteString("}\n\n")
 
-	b.WriteString("// refuseUndeclaredJSONKeys walks the top-level keys of a JSON object and\n")
-	b.WriteString("// reports the first one the declared key set does not contain. It reads only\n")
-	b.WriteString("// the object's own keys — it never descends into a value — so it is the shape\n")
-	b.WriteString("// check for a payload whose identity is carried by which keys it holds.\n")
-	b.WriteString("func refuseUndeclaredJSONKeys(data []byte, declared ...string) error {\n")
+	b.WriteString("// checkJSONKeySet walks the top-level keys of a JSON object and reports the\n")
+	b.WriteString("// first one the declared key set does not contain; once every key is declared,\n")
+	b.WriteString("// it reports the first required key, in declared order, the object does not\n")
+	b.WriteString("// carry. A required key counts as carried whatever its value. It reads only the\n")
+	b.WriteString("// object's own keys — it never descends into a value — so it is the shape check\n")
+	b.WriteString("// for a payload whose identity is carried by which keys it holds.\n")
+	b.WriteString("func checkJSONKeySet(data []byte, declared, required []string) error {\n")
 	b.WriteString("\tdec := json.NewDecoder(bytes.NewReader(data))\n")
 	b.WriteString("\tif err := expectDelim(dec, '{'); err != nil {\n\t\treturn err\n\t}\n")
+	b.WriteString("\tcarried := make([]bool, len(required))\n")
 	b.WriteString("\tfor dec.More() {\n")
 	b.WriteString("\t\tkey, err := readKey(dec)\n")
 	b.WriteString("\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n")
@@ -2851,9 +2884,18 @@ func emitCodecHelpers(b *strings.Builder) {
 	b.WriteString("\t\tif !found {\n")
 	b.WriteString("\t\t\treturn fmt.Errorf(\"abi: unexpected field %q\", key)\n")
 	b.WriteString("\t\t}\n")
+	b.WriteString("\t\tfor i, r := range required {\n")
+	b.WriteString("\t\t\tif key == r {\n\t\t\t\tcarried[i] = true\n\t\t\t}\n")
+	b.WriteString("\t\t}\n")
 	b.WriteString("\t\tif _, err := readRaw(dec, data); err != nil {\n\t\t\treturn err\n\t\t}\n")
 	b.WriteString("\t}\n")
-	b.WriteString("\treturn expectDelim(dec, '}')\n")
+	b.WriteString("\tif err := expectDelim(dec, '}'); err != nil {\n\t\treturn err\n\t}\n")
+	b.WriteString("\tfor i, r := range required {\n")
+	b.WriteString("\t\tif !carried[i] {\n")
+	b.WriteString("\t\t\treturn fmt.Errorf(\"abi: missing required field %q\", r)\n")
+	b.WriteString("\t\t}\n")
+	b.WriteString("\t}\n")
+	b.WriteString("\treturn nil\n")
 	b.WriteString("}\n\n")
 
 	b.WriteString("// readString decodes the next token as a JSON string.\n")

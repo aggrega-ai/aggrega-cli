@@ -15,8 +15,9 @@ import (
 // each def struct type: EncodeCBOR / DecodeCBOR plus the value-level
 // appendCBOR / decodeCBOR they drive, and DecodeCBORStrict, a second decode
 // entry point that refuses a top-level key the shape does not declare rather
-// than skipping it. It reuses the shared front-end (resolveCodecFields); only
-// the emission half is new.
+// than skipping it, and a required key the map does not carry rather than
+// defaulting it. It reuses the shared front-end (resolveCodecFields); only the
+// emission half is new.
 //
 // The canonical rules, one rule-set across Go/Rust/TS:
 //
@@ -574,10 +575,12 @@ func emitCBORDecode(b *strings.Builder, typeName string, fields []codecField, de
 
 // emitCBORDecodeStrict writes T.DecodeCBORStrict: the same decode as DecodeCBOR,
 // preceded by a pass that refuses a top-level key the type's shape does not
-// declare instead of skipping it. The declared key set is written from the same
-// resolved field slice that drives DecodeCBOR's case arms, so the two cannot
-// disagree about what the shape declares — adding a schema field moves both at
-// once.
+// declare instead of skipping it, and a key the shape requires that the map does
+// not carry. The declared and required key sets are written from the same
+// resolved field slice that drives DecodeCBOR's case arms, through the one
+// renderer the text encoding's strict entry point also writes its call with, so
+// neither can disagree about what the shape declares — adding a schema field
+// moves both at once.
 //
 // Two entry points rather than one strict decoder: DecodeCBOR is what every
 // round-trip, golden vector and cross-language parity fixture reads, and a
@@ -602,16 +605,13 @@ func emitCBORDecode(b *strings.Builder, typeName string, fields []codecField, de
 func emitCBORDecodeStrict(b *strings.Builder, typeName string, fields []codecField) {
 	fmt.Fprintf(b, "// DecodeCBORStrict decodes %s exactly as DecodeCBOR does, except\n", typeName)
 	fmt.Fprintf(b, "// that a top-level key this shape does not declare is refused rather than\n")
-	fmt.Fprintf(b, "// skipped, naming the offending key. It is the entry point for a payload\n")
-	fmt.Fprintf(b, "// whose identity is carried by the keys it holds, where skipping an unknown\n")
-	fmt.Fprintf(b, "// key would yield an empty value indistinguishable from a real one. The\n")
-	fmt.Fprintf(b, "// check reads the map's own keys and does not descend.\n")
+	fmt.Fprintf(b, "// skipped, and so is a map missing a key the shape requires, each naming the\n")
+	fmt.Fprintf(b, "// key. It is the entry point for a payload whose identity is carried by the\n")
+	fmt.Fprintf(b, "// keys it holds, where skipping an unknown key or defaulting an absent one\n")
+	fmt.Fprintf(b, "// would yield an empty value indistinguishable from a real one. The check\n")
+	fmt.Fprintf(b, "// reads the map's own keys and does not descend.\n")
 	fmt.Fprintf(b, "func (t *%s) DecodeCBORStrict(data []byte) error {\n", typeName)
-	b.WriteString("\tif err := refuseUndeclaredCBORKeys(data")
-	for _, f := range fields {
-		fmt.Fprintf(b, ", %q", f.key)
-	}
-	b.WriteString("); err != nil {\n\t\treturn err\n\t}\n")
+	fmt.Fprintf(b, "\tif err := checkCBORKeySet(data, %s); err != nil {\n\t\treturn err\n\t}\n", keySetArgs(fields))
 	b.WriteString("\treturn t.DecodeCBOR(data)\n")
 	b.WriteString("}\n\n")
 }
@@ -1190,16 +1190,19 @@ func (d *cborDec) skip() error {
 	}
 }
 
-// refuseUndeclaredCBORKeys walks the top-level keys of a CBOR map and reports the
-// first one the declared key set does not contain. It reads only the map's own
+// checkCBORKeySet walks the top-level keys of a CBOR map and reports the first
+// one the declared key set does not contain; once every key is declared, it
+// reports the first required key, in declared order, the map does not carry. A
+// required key counts as carried whatever its value. It reads only the map's own
 // keys — each value is skipped whole rather than descended into — so it is the
 // shape check for a payload whose identity is carried by which keys it holds.
-func refuseUndeclaredCBORKeys(data []byte, declared ...string) error {
+func checkCBORKeySet(data []byte, declared, required []string) error {
 	dec := &cborDec{data: data}
 	n, err := dec.readMapHeader()
 	if err != nil {
 		return err
 	}
+	carried := make([]bool, len(required))
 	for i := 0; i < n; i++ {
 		key, err := dec.readTextString()
 		if err != nil {
@@ -1215,8 +1218,18 @@ func refuseUndeclaredCBORKeys(data []byte, declared ...string) error {
 		if !found {
 			return fmt.Errorf("abi: unexpected field %q", key)
 		}
+		for j, r := range required {
+			if key == r {
+				carried[j] = true
+			}
+		}
 		if err := dec.skip(); err != nil {
 			return err
+		}
+	}
+	for j, r := range required {
+		if !carried[j] {
+			return fmt.Errorf("abi: missing required field %q", r)
 		}
 	}
 	return nil

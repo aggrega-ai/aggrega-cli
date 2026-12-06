@@ -165,7 +165,9 @@ var guestSelectableConditions = []error{
 // GuestOutputCBOR is a socket-output envelope the host decodes strictly from the
 // binary encoding a socket output carries. The single method is the
 // generated codec's strict decode entry point for that encoding: it refuses a
-// top-level field the envelope's shape does not declare instead of skipping it.
+// top-level field the envelope's shape does not declare instead of skipping it,
+// and a top-level field the shape requires that the output leaves out instead of
+// defaulting it.
 type GuestOutputCBOR interface {
 	DecodeCBORStrict(data []byte) error
 }
@@ -174,8 +176,9 @@ type GuestOutputCBOR interface {
 // not the shape the socket it was called at reads. The socket decodes against
 // the fields its own output shape declares and refuses everything else, so the
 // condition covers the whole class rather than one member of it: a top-level
-// field the shape does not declare, a field whose value is not the type the
-// shape declares, and bytes that are not a well-formed object at all.
+// field the shape does not declare, a top-level field the shape requires that is
+// missing, a field whose value is not the type the shape declares, and bytes
+// that are not a well-formed object at all.
 //
 // It halts rather than reading what it can, and the reason is that at this
 // boundary reading what it can is silent. A socket's entry function is
@@ -186,18 +189,19 @@ type GuestOutputCBOR interface {
 // approved it.
 //
 // The wrapping error names the export the output came back from and carries the
-// decode's own reason after it — the field that does not belong, or what about
-// the bytes could not be read — so an author sees which entry function was
-// called and what came back instead of this socket's shape.
+// decode's own reason after it — the field that does not belong, the required
+// field that is missing, or what about the bytes could not be read — so an
+// author sees which entry function was called and what came back instead of
+// this socket's shape.
 func ErrWasmOutputShape() error { return errWasmOutputShape }
 
 var errWasmOutputShape = cerrors.Register("wasm-output-shape", cerrors.Meta{
 	ShortCode: "E0248",
 	Message:   "wasm: guest plugin returned an output that is not the shape the socket reads",
 	RulePlace: cerrors.NotARule("A guest plugin returned an output that is not the shape the socket it was called at reads " +
-		"— an undeclared top-level field, a field of the wrong type, or bytes that are not a " +
-		"well-formed object at all. It reports a guest whose returned output does not conform to that " +
-		"socket's shape."),
+		"— an undeclared top-level field, a missing required top-level field, a field of the wrong type, " +
+		"or bytes that are not a well-formed object at all. It reports a guest whose returned output does " +
+		"not conform to that socket's shape."),
 })
 
 // DecodeGuestOutputCBOR decodes a guest's socket output into dst and returns an
@@ -219,8 +223,9 @@ var errWasmOutputShape = cerrors.Register("wasm-output-shape", cerrors.Meta{
 // plugin had approved it.
 //
 // export is the guest function the output came back from. The returned error
-// names it, and the codec names the field that does not belong; together the two
-// identify the entry function the attachment should have named instead. The
+// names it, and the codec names the field that does not belong or the required
+// one that is missing; together the two identify the entry function the
+// attachment should have named instead. The
 // condition's sentence is said once, by the sentinel: this wrap contributes the
 // export and the codec's own detail and repeats neither.
 func DecodeGuestOutputCBOR(export string, out []byte, dst GuestOutputCBOR) error {
