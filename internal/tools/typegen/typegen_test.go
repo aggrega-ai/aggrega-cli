@@ -6,8 +6,15 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"go/ast"
+	"go/importer"
+	"go/parser"
+	"go/token"
+	"go/types"
 	"os"
+	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -1744,4 +1751,76 @@ func sameKeySet(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// TestCodecImportsIgnoreDescriptionProse pins that the codec generator selects
+// imports from the Go the body references, never from the prose of a schema
+// description: a dotted token such as "values.yaml." in a description, or a
+// "json.Marshal(x)" sample in a fenced block, must not pull in a package the
+// code does not use.
+func TestCodecImportsIgnoreDescriptionProse(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		description string
+		absent      string
+	}{
+		{"dotted file name", "A unit. Read from the umbrella values.yaml.", "go.yaml.in/yaml/v3"},
+		{"fenced sample", "A unit.\n\n```go\nb, _ := yaml.Marshal(x)\n```\n", "go.yaml.in/yaml/v3"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			schema := fmt.Sprintf(`{"$defs": {"Unit": {"type": "object", "description": %q,
+				"properties": {"name": {"type": "string"}}}}}`, tc.description)
+			src, err := generateDefsGo(codecTarget{
+				schema: schema, schemaFile: "synthetic.schema.json", pkg: "synthetic", helpers: true,
+			})
+			if err != nil {
+				t.Fatalf("generate: %v", err)
+			}
+
+			fset := token.NewFileSet()
+			file, err := parser.ParseFile(fset, "synthetic_gen.go", src, parser.ParseComments)
+			if err != nil {
+				t.Fatalf("generated source does not parse: %v", err)
+			}
+			imported := map[string]string{} // package name -> import path
+			for _, spec := range file.Imports {
+				p := strings.Trim(spec.Path.Value, `"`)
+				imported[path.Base(p)] = p
+			}
+			if len(imported) == 0 {
+				t.Fatal("generated source imports nothing, so this test measured nothing")
+			}
+			if p, ok := imported[path.Base(tc.absent)]; ok && p == tc.absent {
+				t.Errorf("generated source imports %s, which only the description prose mentions", tc.absent)
+			}
+			referenced := map[string]bool{}
+			ast.Inspect(file, func(n ast.Node) bool {
+				if sel, ok := n.(*ast.SelectorExpr); ok {
+					if id, ok := sel.X.(*ast.Ident); ok {
+						if _, isImport := imported[id.Name]; isImport {
+							referenced[imported[id.Name]] = true
+						}
+					}
+				}
+				return true
+			})
+			var got, want []string
+			for _, p := range imported {
+				got = append(got, p)
+			}
+			for p := range referenced {
+				want = append(want, p)
+			}
+			sort.Strings(got)
+			sort.Strings(want)
+			if strings.Join(got, ",") != strings.Join(want, ",") {
+				t.Errorf("import set %v differs from the set the code references %v", got, want)
+			}
+
+			conf := types.Config{Importer: importer.ForCompiler(fset, "source", nil)}
+			if _, err := conf.Check("synthetic", fset, []*ast.File{file}, nil); err != nil {
+				t.Errorf("generated source does not type-check: %v", err)
+			}
+		})
+	}
 }

@@ -59,7 +59,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"go/ast"
 	"go/format"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"slices"
@@ -3519,39 +3522,52 @@ func generateDefsGo(t codecTarget) ([]byte, error) {
 	return formatSource(head, body.String())
 }
 
-// codecSpineImports returns the standard-library import paths the generated
-// codec body references, derived by scanning for each package's selector token.
-// Deriving from the body (rather than a fixed list) keeps a helpers-free codec
-// file free of unused imports while leaving a helpers-bearing file's import set
-// unchanged. The returned slice is in a stable order; genHeaderImports sorts it.
+// codecSpineImports returns the import paths the generated codec body
+// references, derived from the parsed Go: a selector expression whose operand
+// is an identifier naming a candidate package. Comments and string literals are
+// never read, so schema description prose (a dotted file name, a fenced sample)
+// cannot select an import. Deriving from the body (rather than a fixed list)
+// keeps a helpers-free codec file free of unused imports while leaving a
+// helpers-bearing file's import set unchanged. The result is sorted by import
+// path. A body that does not parse yields no imports; formatSource then reports
+// the syntax error.
 func codecSpineImports(body string) []string {
-	candidates := []struct {
-		token string
-		path  string
-	}{
-		{"bytes.", "bytes"},
-		{"base64.", "encoding/base64"},
-		{"json.", "encoding/json"},
-		{"fmt.", "fmt"},
-		{"math.", "math"},
-		{"sort.", "sort"},
-		{"strconv.", "strconv"},
-		{"utf8.", "unicode/utf8"},
-	}
-	var imports []string
-	for _, c := range candidates {
-		if strings.Contains(body, c.token) {
-			imports = append(imports, c.path)
-		}
+	candidates := map[string]string{
+		"bytes":   "bytes",
+		"base64":  "encoding/base64",
+		"json":    "encoding/json",
+		"fmt":     "fmt",
+		"math":    "math",
+		"sort":    "sort",
+		"strconv": "strconv",
+		"utf8":    "unicode/utf8",
 	}
 	// A codec field typed as a cross-package type (a host-vocabulary spelling like
-	// types.OrderedMap[...]) carries a package selector; emit its import via the
+	// types.OrderedMap[...]) carries a package selector; its import comes from the
 	// knownImports table, the same mechanism the single-type entity path uses.
-	for sel, path := range knownImports {
-		if strings.Contains(body, sel+".") {
-			imports = append(imports, path)
-		}
+	for sel, p := range knownImports {
+		candidates[sel] = p
 	}
+	file, err := parser.ParseFile(token.NewFileSet(), "", "package p\n"+body, 0)
+	if err != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	ast.Inspect(file, func(n ast.Node) bool {
+		if sel, ok := n.(*ast.SelectorExpr); ok {
+			if id, ok := sel.X.(*ast.Ident); ok {
+				if p, ok := candidates[id.Name]; ok {
+					seen[p] = true
+				}
+			}
+		}
+		return true
+	})
+	imports := make([]string, 0, len(seen))
+	for p := range seen {
+		imports = append(imports, p)
+	}
+	sort.Strings(imports)
 	return imports
 }
 
