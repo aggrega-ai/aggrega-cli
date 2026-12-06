@@ -12,9 +12,9 @@ import (
 )
 
 // TestSurfaceNodeDiagnostics_RoutesUnsupportedFieldClass proves the render-node
-// diagnostic router sends the unsupported-field class to the structured sink,
-// routes every uncoded advisory to the warning sink, and locates both at the node
-// and provider.
+// diagnostic router sends the unsupported-field class to the structured
+// unsupported-field sink, routes every other advisory to the warning sink, and
+// locates both at the node and provider.
 func TestSurfaceNodeDiagnostics_RoutesUnsupportedFieldClass(t *testing.T) {
 	t.Parallel()
 	var warnings []renderer.Diagnostic
@@ -28,7 +28,7 @@ func TestSurfaceNodeDiagnostics_RoutesUnsupportedFieldClass(t *testing.T) {
 	diags := []renderer.Diagnostic{
 		{Severity: abi.SeverityWarn, Code: renderer.UnsupportedFieldCode, SourceRef: "scheduling",
 			Message: `target "compose" does not support scheduling and omitted it`},
-		{Severity: abi.SeverityWarn, SourceRef: "replicas", Suggest: "raise it",
+		{Severity: abi.SeverityWarn, Code: "guest-said-so", SourceRef: "replicas", Suggest: "raise it",
 			Message: "some other advisory"},
 		{Severity: abi.SeverityInfo, Message: "an info note"},
 	}
@@ -63,7 +63,7 @@ func TestSurfaceNodeDiagnostics_RoutesUnsupportedFieldClass(t *testing.T) {
 	// the sink carrying a diagnostic rather than a rendered line: a consumer that
 	// reads no terminal has these as fields instead of as substrings.
 	other := warnings[0]
-	if other.Severity != abi.SeverityWarn ||
+	if other.Severity != abi.SeverityWarn || other.Code != "guest-said-so" ||
 		other.SourceRef != "replicas" || other.Suggest != "raise it" {
 		t.Errorf("the guest's own fields did not survive the routing: %+v", other)
 	}
@@ -119,49 +119,5 @@ func TestSurfaceNodeDiagnostics_HaltSeverityStops(t *testing.T) {
 	diags := []renderer.Diagnostic{{Severity: abi.SeverityHalt, Message: "boom"}}
 	if err := (&Engine{}).surfaceNodeDiagnostics(nodeCtx, diags); err == nil {
 		t.Fatal("expected an error for a halt-severity diagnostic, got nil")
-	}
-}
-
-// TestGuestAdvisoryWithOwnCodeReachesStructuredSink proves the router keys on an
-// advisory carrying a code, not on one particular code: a guest's own code reaches
-// the structured sink whole, an uncoded advisory stays on the warning stream, and
-// with no structured sink attached a coded advisory still reaches the warning sink
-// so it never goes silent.
-func TestGuestAdvisoryWithOwnCodeReachesStructuredSink(t *testing.T) {
-	t.Parallel()
-	const ownCode = "guest-own-code"
-	diags := []renderer.Diagnostic{
-		{Severity: abi.SeverityWarn, Code: ownCode, SourceRef: "replicas", Suggest: "raise it", Message: "coded advisory"},
-		{Severity: abi.SeverityWarn, Message: "uncoded advisory"},
-	}
-
-	var warnings, structured []renderer.Diagnostic
-	nodeCtx := renderer.NodeRenderContext{
-		NodeID:               "api",
-		ProviderName:         "compose",
-		WarningSink:          func(d renderer.Diagnostic) { warnings = append(warnings, d) },
-		UnsupportedFieldSink: func(d renderer.Diagnostic) { structured = append(structured, d) },
-	}
-	if err := (&Engine{}).surfaceNodeDiagnostics(nodeCtx, diags); err != nil {
-		t.Fatalf("surfaceNodeDiagnostics: %v", err)
-	}
-	if len(structured) != 1 || structured[0].Code != ownCode ||
-		structured[0].SourceRef != "replicas" || structured[0].Suggest != "raise it" {
-		t.Fatalf("structured sink = %+v, want the one advisory carrying %q whole", structured, ownCode)
-	}
-	if structured[0].Location == nil || structured[0].Location.Instance != "api" {
-		t.Errorf("structured advisory not located at the node: %+v", structured[0].Location)
-	}
-	if len(warnings) != 1 || warnings[0].Message != "uncoded advisory" {
-		t.Fatalf("warning sink = %+v, want only the uncoded advisory", warnings)
-	}
-
-	warnings = nil
-	nodeCtx.UnsupportedFieldSink = nil
-	if err := (&Engine{}).surfaceNodeDiagnostics(nodeCtx, diags[:1]); err != nil {
-		t.Fatalf("surfaceNodeDiagnostics without structured sink: %v", err)
-	}
-	if len(warnings) != 1 || warnings[0].Code != ownCode {
-		t.Fatalf("with no structured sink the coded advisory must reach the warning sink, got %+v", warnings)
 	}
 }

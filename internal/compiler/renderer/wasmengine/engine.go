@@ -698,14 +698,12 @@ func (e *Engine) surfaceNodeDiagnostics(nodeCtx renderer.NodeRenderContext, diag
 		if d.Location == nil {
 			d.Location = &renderer.DiagnosticLocation{Instance: nodeCtx.NodeID, Kind: nodeCtx.ProviderName}
 		}
-		// An advisory that carries a code routes to the structured sink when one is
-		// attached, which is what keeps a class separately suppressible by its
-		// stable code while every uncoded advisory reaches the unconditional
-		// stream. The gate keys on the presence of a code and never on its value,
-		// so a guest's own code travels the same route as the shared
-		// unsupported-field code. When no structured sink is attached a coded
-		// advisory falls through to the warning sink, so it never goes silent.
-		if d.Code != "" && nodeCtx.UnsupportedFieldSink != nil {
+		// Unsupported-field advisories route to the structured unsupported-field
+		// sink when one is attached, which is what keeps the class separately
+		// suppressible by its stable code while every other advisory reaches the
+		// unconditional stream. When no unsupported-field sink is attached the
+		// class falls through to the warning sink, so it never goes silent.
+		if d.Code == renderer.UnsupportedFieldCode && nodeCtx.UnsupportedFieldSink != nil {
 			nodeCtx.UnsupportedFieldSink(d)
 			continue
 		}
