@@ -554,7 +554,31 @@ func HeadingLevel(line string) int {
 // merely begins that way is not read as a code. A value of the right shape that
 // no condition is registered under simply resolves to nothing, which is the
 // caller's answer to give rather than this function's.
+//
+// When the text opens a bracketed head whose content carries a solidus, the
+// segment after the last solidus is read first. That is how
+// [cerrors.QualifiedShortCodeOf] composes a head: a plugin identity, then a
+// solidus, then the condition's own code, so the code is always the final
+// segment, and a plugin named like a code (my-E1234-plugin) is never mistaken for
+// it. A head with no solidus, or whose final segment is no code, falls back to
+// the scan of the whole text.
 func ShortCodeIn(text string) (string, bool) {
+	if open := strings.IndexByte(text, '['); open >= 0 {
+		if n := strings.IndexByte(text[open:], ']'); n > 0 {
+			head := text[open+1 : open+n]
+			if slash := strings.LastIndexByte(head, '/'); slash >= 0 {
+				if code, ok := scanShortCode(strings.TrimSpace(head[slash+1:])); ok {
+					return code, true
+				}
+			}
+		}
+	}
+	return scanShortCode(text)
+}
+
+// scanShortCode returns the first short-code-shaped run in text, bounded on both
+// sides by something that is not a letter or a digit.
+func scanShortCode(text string) (string, bool) {
 	for i := 0; i+shortCodeWidth <= len(text); i++ {
 		if text[i] != 'E' {
 			continue
