@@ -39,7 +39,9 @@ type PolicyInput struct {
 	// Settings carries the free-form settings object the attachment declared. The
 	// host hands it to the plugin as the decoded document: its values unchanged,
 	// its keys in the order the host's JSON encoding writes them (sorted by key,
-	// not the author's order). The host does not parse or act on it. The frozen
+	// not the author's order). The host decodes the settings and, where the plugin
+	// declares a settings schema, validates them against it and halts the build on
+	// a violation; otherwise it passes them through unchanged. The frozen
 	// cross-language vector carries the author's order, so the compiler cannot
 	// reproduce it byte for byte from its side. Nil when the attachment declares
 	// no settings.
