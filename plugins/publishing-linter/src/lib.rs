@@ -31,6 +31,9 @@ pub mod rubric;
 pub mod rules;
 pub mod sensitivity;
 
+#[cfg(test)]
+mod pointer_escape_vector;
+
 /// `descriptor` is the `describe()` self-report the host reads once at load:
 /// a linter plugin whose minimum export, `lint_rules`, is present.
 /// The host validates it against its contract (ABI version, plugin type,

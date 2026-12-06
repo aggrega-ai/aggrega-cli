@@ -147,6 +147,9 @@ where
 /// keywords and entry names usually contain neither character, but
 /// `patternProperties` regex-key sub-paths and authored `properties`
 /// keys could. Every rule in this crate that builds a pointer calls it.
+///
+/// This is a local copy of the escape, built into a Wasm guest that cannot call the host's; the shared vector
+/// in internal/pointerescapetest pins its result.
 pub fn escape_pointer_segment(s: &str) -> String {
     s.replace('~', "~0").replace('/', "~1")
 }
@@ -157,21 +160,7 @@ pub fn escape_pointer_segment(s: &str) -> String {
 #[cfg(test)]
 mod pointer_escape_vector {
     use super::escape_pointer_segment;
-
-    const VECTOR: &str = include_str!("../../../../internal/pointerescapetest/pointer_escape.json");
-
-    fn cases() -> Vec<(String, String, String)> {
-        let doc: serde_json::Value = serde_json::from_str(VECTOR).expect("the vector parses");
-        let cases = doc["cases"].as_array().expect("the vector holds cases");
-        assert!(!cases.is_empty(), "the vector holds no case");
-        cases
-            .iter()
-            .map(|c| {
-                let field = |k: &str| c[k].as_str().expect("a vector field is a string").to_string();
-                (field("name"), field("token"), field("escaped"))
-            })
-            .collect()
-    }
+    use crate::pointer_escape_vector::cases;
 
     #[test]
     fn escape_pointer_segment_matches_the_shared_vector() {

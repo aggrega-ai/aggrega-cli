@@ -836,21 +836,7 @@ fn child_properties(obj: &Map<String, Value>, shape: Shape) -> Vec<(&String, &Va
 #[cfg(test)]
 mod pointer_escape_vector {
     use super::pointer_segments;
-
-    const VECTOR: &str = include_str!("../../../internal/pointerescapetest/pointer_escape.json");
-
-    fn cases() -> Vec<(String, String, String)> {
-        let doc: serde_json::Value = serde_json::from_str(VECTOR).expect("the vector parses");
-        let cases = doc["cases"].as_array().expect("the vector holds cases");
-        assert!(!cases.is_empty(), "the vector holds no case");
-        cases
-            .iter()
-            .map(|c| {
-                let field = |k: &str| c[k].as_str().expect("a vector field is a string").to_string();
-                (field("name"), field("token"), field("escaped"))
-            })
-            .collect()
-    }
+    use crate::pointer_escape_vector::cases;
 
     #[test]
     fn pointer_segments_unescapes_every_vector_token() {
