@@ -1,4 +1,0 @@
-services:
-  web:
-    image: web:1.2.3
-    restart: unless-stopped
