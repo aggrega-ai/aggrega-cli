@@ -66,6 +66,12 @@ func (r *importerEntries) fromCIOverlay(path string, layer Config) {
 	r.appended = append(r.appended, entriesWritten(path, "plugins.importer_append", layer.Plugins.ImporterAppend)...)
 }
 
+// keepAt narrows the record to the entries at the given ascending positions of
+// the composed list, as composeRepeats narrows the list itself.
+func (r *importerEntries) keepAt(positions []int) {
+	r.base, r.appended = selectAt(r.composed(), positions), nil
+}
+
 // composed returns where each entry of the composed importer list was written,
 // in list order: the base list in force, then every appended entry.
 func (r *importerEntries) composed() []importerEntry {

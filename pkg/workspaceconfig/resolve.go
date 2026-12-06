@@ -498,6 +498,7 @@ func resolve(start, flagRoot string, lookup func(string) string, platform machin
 	}
 
 	applyAppends(&merged, appendLayers...)
+	composeRepeats(&merged, &importerFrom, &catalogDirsFrom)
 
 	// A capability may bind exactly one provider plugin. Duplicates can arise
 	// only after compose — within one layer's base list, or across the cascade

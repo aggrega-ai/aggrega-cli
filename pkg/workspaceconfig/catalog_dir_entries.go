@@ -129,6 +129,12 @@ func (r *catalogDirEntries) fromEnvironment(applied, dirs []string) {
 	}
 }
 
+// keepAt narrows the record to the entries at the given ascending positions of
+// the composed list, as composeRepeats narrows the list itself.
+func (r *catalogDirEntries) keepAt(positions []int) {
+	r.base, r.appended = selectAt(r.composed(), positions), nil
+}
+
 // composed returns where each entry of the composed list was written, in list
 // order: the base list in force, then every appended entry.
 func (r *catalogDirEntries) composed() []catalogDirEntry {

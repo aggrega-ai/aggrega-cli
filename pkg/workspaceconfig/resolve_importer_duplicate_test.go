@@ -106,7 +106,7 @@ func TestResolveRefusesTwoImporterEntriesNamingOneImporter(t *testing.T) {
 	}{
 		{
 			name:   "two entries of one file's list",
-			files:  map[string]string{"root": "plugins:\n  importer:\n    - uri: " + alpha + ":1.0.0\n    - uri: " + alpha + ":1.0.0\n"},
+			files:  map[string]string{"root": "plugins:\n  importer:\n    - uri: " + alpha + ":1.0.0\n    - uri: " + alpha + ":1.0.0\n      with:\n        settings:\n          k: v\n"},
 			first:  importerEntryWant{"plugins.importer", 0, "root", alpha + ":1.0.0"},
 			second: importerEntryWant{"plugins.importer", 1, "root", alpha + ":1.0.0"},
 		},
@@ -138,7 +138,7 @@ func TestResolveRefusesTwoImporterEntriesNamingOneImporter(t *testing.T) {
 			name: "the global file's list and the workspace file's append companion",
 			files: map[string]string{
 				"global": "plugins:\n  importer:\n    - uri: " + alpha + ":1.0.0\n",
-				"root":   "plugins:\n  importer_append:\n    - uri: importer/import-beta:1.0.0\n    - uri: " + alpha + ":1.0.0\n",
+				"root":   "plugins:\n  importer_append:\n    - uri: importer/import-beta:1.0.0\n    - uri: " + alpha + ":1.0.0\n      with:\n        settings:\n          k: v\n",
 			},
 			first:  importerEntryWant{"plugins.importer", 0, "global", alpha + ":1.0.0"},
 			second: importerEntryWant{"plugins.importer_append", 1, "root", alpha + ":1.0.0"},
@@ -176,7 +176,8 @@ func TestResolveRefusesTwoImporterEntriesNamingOneImporter(t *testing.T) {
 // importers load; a farther file's duplicate a nearer file's list replaces is no
 // longer in the composed list, so it loads; two entries naming one module file by
 // path name no importer and load; and the governance and linter lists keep
-// accepting one plugin attached more than once.
+// accepting one plugin attached more than once, each attachment with its own
+// content.
 func TestResolveAcceptsImporterEntriesNamingDistinctImporters(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -201,20 +202,20 @@ func TestResolveAcceptsImporterEntriesNamingDistinctImporters(t *testing.T) {
 		},
 		{
 			name:      "one module file attached twice by path",
-			files:     map[string]string{"root": "plugins:\n  importer:\n    - uri: ./import.wasm\n    - uri: ./import.wasm\n"},
+			files:     map[string]string{"root": "plugins:\n  importer:\n    - uri: ./import.wasm\n    - uri: ./import.wasm\n      with:\n        settings:\n          k: v\n"},
 			importers: 2,
 		},
 		{
 			name: "one plugin attached twice on the governance list",
 			files: map[string]string{"root": "plugins:\n  governance:\n    - uri: oci://h/policy:1\n      role: ir-verdict\n" +
-				"    - uri: oci://h/policy:1\n      role: ir-verdict\n  governance_append:\n    - uri: oci://h/policy:2\n      role: render-verdict\n"},
+				"    - uri: oci://h/policy:1\n      role: ir-verdict\n      with:\n        settings:\n          k: v\n  governance_append:\n    - uri: oci://h/policy:2\n      role: render-verdict\n"},
 			governance: 3,
 		},
 		{
 			name: "one plugin attached twice on the linter list",
 			files: map[string]string{
 				"root":   "plugins:\n  linter:\n    - uri: oci://h/lint:1\n",
-				"nearer": "plugins:\n  linter_append:\n    - uri: oci://h/lint:1\n",
+				"nearer": "plugins:\n  linter_append:\n    - uri: oci://h/lint:1\n      with:\n        settings:\n          k: v\n",
 			},
 			linter: 2,
 		},
