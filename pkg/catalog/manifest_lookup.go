@@ -177,26 +177,12 @@ var errProviderBindingCapabilityUnserved = cerrors.Register("provider-binding-ca
 		"stage's facts, so no declared stage of a compilation holds it."),
 })
 
-// ErrNoRecipeResolved fires when a component/feature instance has no explicit
-// Manifest mapping for its type. Resolution is mapping-only — the catalog never
-// chooses a recipe by spec.implements, so an unmapped instance halts regardless
-// of how many recipes implement its type. The diagnostic names the implementing
-// recipes as pin candidates: implements informs the choice, the author makes it,
-// and the Manifest mapping records it. Also fires when a mapping value at an
-// accepted reference shape names a recipe absent from the catalog (a dangling
-// mapping) — including a recipe present under a different version than the one
-// the value pins, and one whose bare name two capabilities both offer, since
-// neither resolves to a recipe the author can be said to have chosen. A mapping
-// value whose shape a reference cannot express is
-// [resolver.ErrMalformedRecipeReference] instead, so the absent-from-the-catalog
-// claim is only made about a reference that could have resolved.
-func ErrNoRecipeResolved() error { return errNoRecipeResolved }
-
-var errNoRecipeResolved = cerrors.Register("no-recipe-resolved", cerrors.Meta{
-	ShortCode: "E0099",
-	Message:   "no recipe resolved for component/feature instance: add an explicit Manifest mapping for its type",
-	RulePlace: cerrors.RuleOverAuthoredInput(),
-})
+// ErrNoRecipeResolved is [resolver.ErrNoRecipeResolved], the condition a
+// component/feature instance raises when no explicit Manifest mapping resolves a
+// recipe for it. The sentinel is registered in the resolver package because the
+// rule over a Release boundary's untyped attachment is declared there, and this
+// package imports that one.
+func ErrNoRecipeResolved() error { return resolver.ErrNoRecipeResolved() }
 
 // ErrNameMappingMatchedNothing fires when a key in a Manifest's
 // mappings.components.name or mappings.features.name tier names no component
@@ -1580,10 +1566,9 @@ func (c *Catalog) resolveFeatureRecipeForVerify(manifest *types.Manifest, instan
 // component may leave it out to configure the attachment of the same name the
 // Aggregate declares on that component, whose type it then carries.
 func untypedAttachmentFault(instanceName string) error {
-	return fmt.Errorf("%w: feature %q is attached with no type, so no feature recipe can be chosen for it, "+
-		"whatever the Manifest maps: name the Feature under the attachment's type; a Release entry for one component "+
+	return fmt.Errorf("%w: feature %q %s: name the Feature under the attachment's type; a Release entry for one component "+
 		"may leave it out only to configure an attachment of the same name the Aggregate declares on that component",
-		ErrNoRecipeResolved(), instanceName)
+		ErrNoRecipeResolved(), instanceName, resolver.UntypedAttachmentCause)
 }
 
 // unmappedFeatureFault is the refusal for a feature instance the Manifest maps to

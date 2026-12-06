@@ -662,6 +662,10 @@ func runDeclaredRules(
 		return nil, err
 	}
 	if err := operatorRule(constraint.RunOnBoundaryAttachments(
+		cancelled, coordinates, coordinates, facts, boundaryAttachmentNamesItsType)); err != nil {
+		return nil, err
+	}
+	if err := operatorRule(constraint.RunOnBoundaryAttachments(
 		cancelled, coordinates, coordinates, facts, boundaryAttachmentSocketDeclared)); err != nil {
 		return nil, err
 	}

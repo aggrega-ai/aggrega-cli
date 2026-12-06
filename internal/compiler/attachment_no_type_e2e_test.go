@@ -13,6 +13,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline/pipelinetest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
 	aerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 )
 
 // An attachment's type is what the Feature it attaches is read from, so an
@@ -329,8 +330,12 @@ func TestAnAttachmentWithNoTypeHaltsWhateverTheManifestMaps(t *testing.T) {
 				t.Fatalf("want the no-recipe-resolved condition; got: %s", aerrors.CauseChain(err))
 			}
 			want := `feature "` + route.attachment + `" is attached with no type`
-			if chain := aerrors.CauseChain(err); !strings.Contains(chain, want) {
-				t.Fatalf("the halt must name the attachment that has no type (%q); got: %s", want, chain)
+			text := aerrors.CauseChain(err)
+			for _, ve := range collectResolverErrors(err) {
+				text += "\n" + ve.Message + " " + ve.Advice
+			}
+			if !strings.Contains(text, want) {
+				t.Fatalf("the halt must name the attachment that has no type (%q); got: %s", want, text)
 			}
 		})
 		t.Run(route.name+"/typed", func(t *testing.T) {
@@ -364,6 +369,77 @@ func TestAReleaseEntryConfiguringAnAttachmentInheritsItsType(t *testing.T) {
 			pipelinetest.Build(t, writeNoTypeWorkspace(t, noTypeWorkspace{
 				noTypeAggregate(declared), release, noTypeTypeMappedManifest, noTypeCatalog,
 			}))
+		})
+	}
+}
+
+// TestAReleaseBoundaryAttachmentWithNoTypeNamesItsFileAndKey proves that the
+// finding for an attachment a Release boundary writes with no type, or with an
+// empty one, names the Release document and the attachment's own key, so the
+// author is sent to the block to edit and not left to search for the instance
+// name. The key is the attachment's, with the enclosing boundary repeated for
+// each level of a nested one, because the absent type has no key of its own to
+// name.
+func TestAReleaseBoundaryAttachmentWithNoTypeNamesItsFileAndKey(t *testing.T) {
+	t.Parallel()
+
+	const wantKey = ".spec.boundaries.cluster.boundaries.tier.features.shared_backend"
+	for _, tc := range []struct {
+		name string
+		fix  func(string) string
+	}{
+		{"type empty", func(w string) string { return w }},
+		{"type omitted", func(w string) string { return strings.Replace(w, "              type: \"\"\n", "", 1) }},
+	} {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ws := releaseBoundaryRoute("")
+			ws.release = tc.fix(ws.release)
+			if tc.name == "type omitted" && strings.Contains(ws.release, "type: \"\"") {
+				t.Fatal("the fixture still writes a type; the row would not test an omitted one")
+			}
+			_, err := pipelinetest.BuildE(t, writeNoTypeWorkspace(t, ws))
+			if err == nil {
+				t.Fatal("an attachment with no type built; it must halt naming its file and key")
+			}
+			var found []*resolver.ResolverError
+			for _, ve := range collectResolverErrors(err) {
+				if errors.Is(ve, catalog.ErrNoRecipeResolved()) {
+					found = append(found, ve)
+				}
+			}
+			if len(found) != 1 {
+				t.Fatalf("want exactly one no-recipe-resolved finding as a per-violation error; got %d in: %s",
+					len(found), aerrors.CauseChain(err))
+			}
+			if got := filepath.Base(found[0].File); got != "release.yaml" {
+				t.Errorf("the finding names file %q, want release.yaml", found[0].File)
+			}
+			if found[0].Field != wantKey {
+				t.Errorf("the finding names key %q, want %q", found[0].Field, wantKey)
+			}
+			if text := found[0].Message + " " + found[0].Advice; !strings.Contains(text, `"shared_backend"`) {
+				t.Errorf("the finding must still name the attachment; got: %s", text)
+			}
+
+			// The validation entry point reads the same finding, once.
+			res, verr := pipelinetest.Tier4E(t, writeNoTypeWorkspace(t, ws))
+			if verr == nil {
+				t.Fatal("validation accepted an attachment with no type")
+			}
+			count := 0
+			if res != nil {
+				for _, ve := range res.ResolveDiagnostics {
+					if errors.Is(ve, catalog.ErrNoRecipeResolved()) {
+						count++
+					}
+				}
+			}
+			if count != 1 {
+				t.Errorf("validation carries %d no-recipe-resolved findings, want exactly one; error: %s",
+					count, aerrors.CauseChain(verr))
+			}
 		})
 	}
 }

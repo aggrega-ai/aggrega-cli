@@ -200,9 +200,15 @@ func (c *coordinateSet) Subsystems() []constraint.AuthoredCoordinate {
 // author order with an enclosing scope before the scopes nested inside it.
 //
 // It is the sibling of [coordinateSet.Subsystems] on the other authoring
-// document, and carries no source file for the same reason.
+// document. Every scope is the Release's, so each carries the file the Release
+// was read from, which is what places a finding about one in that file; a set
+// built without the Release's source leaves it empty.
 func (c *coordinateSet) Boundaries() []constraint.AuthoredCoordinate {
-	return authoredCoordinates(c.view.boundaryPaths)
+	out := authoredCoordinates(c.view.boundaryPaths)
+	for i := range out {
+		out[i].SourceFile = c.releaseSource
+	}
+	return out
 }
 
 // AuthoredAnnotations returns every annotation entry either authoring document

@@ -122,6 +122,30 @@ var errMalformedRecipeReference = cerrors.Register("malformed-recipe-reference",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
+// ErrNoRecipeResolved fires when a component/feature instance has no explicit
+// Manifest mapping for its type. Resolution is mapping-only — the catalog never
+// chooses a recipe by spec.implements, so an unmapped instance halts regardless
+// of how many recipes implement its type. The diagnostic names the implementing
+// recipes as pin candidates: implements informs the choice, the author makes it,
+// and the Manifest mapping records it. Also fires when a mapping value at an
+// accepted reference shape names a recipe absent from the catalog (a dangling
+// mapping) — including a recipe present under a different version than the one
+// the value pins, and one whose bare name two capabilities both offer, since
+// neither resolves to a recipe the author can be said to have chosen. A mapping
+// value whose shape a reference cannot express is [ErrMalformedRecipeReference]
+// instead, so the absent-from-the-catalog claim is only made about a reference
+// that could have resolved.
+//
+// An attachment that names no type fires it too: without a Feature no feature
+// recipe can be chosen, whatever the Manifest maps.
+func ErrNoRecipeResolved() error { return errNoRecipeResolved }
+
+var errNoRecipeResolved = cerrors.Register("no-recipe-resolved", cerrors.Meta{
+	ShortCode: "E0099",
+	Message:   "no recipe resolved for component/feature instance: add an explicit Manifest mapping for its type",
+	RulePlace: cerrors.RuleOverAuthoredInput(),
+})
+
 // ErrAnnotationBindingTargetUnresolved wraps a Manifest annotation binding
 // whose declared route cannot be resolved against the Feature it targets: the
 // Feature is absent from the loaded catalog, its spec.schema does not compile,
