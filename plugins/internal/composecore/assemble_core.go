@@ -343,6 +343,9 @@ func AssembleBoundaryCore(
 	if err := checkServiceCollisions(contribsByService); err != nil {
 		return nil, nil, err
 	}
+	if err := checkPublishedPortCollisions(merged.Services); err != nil {
+		return nil, nil, err
+	}
 	if err := checkBodyCollisions("volume", contribsByVolume); err != nil {
 		return nil, nil, err
 	}
