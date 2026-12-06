@@ -17,45 +17,103 @@ import (
 // hostTypePrefix is the import path under which the host's own types are declared.
 const hostTypePrefix = "github.com/aggrega-ai/aggrega-cli/"
 
-// hostTypeIn reports whether t is, or holds at any depth through struct fields,
-// slices, arrays, maps and pointers, a type declared under the host module. The
-// description names the host type and the field that reaches it.
-func hostTypeIn(t reflect.Type) (string, bool) {
-	return hostTypeWalk(t, t.String(), map[reflect.Type]bool{})
+// hostTypeIn reports whether v is, or holds at any depth, a value of a type
+// declared under the host module. It walks the value itself, not only its type:
+// a host value behind an interface (an entry of the reference view's
+// two-element arrays is one) is found through its dynamic type, and unexported
+// fields are walked too, so the entries of an order-keeping container are
+// reached. The description names the host type and the path that reaches it.
+func hostTypeIn(v reflect.Value) (string, bool) {
+	return hostValueWalk(v, v.Type().String(), map[visit]bool{})
 }
 
-func hostTypeWalk(t reflect.Type, path string, seen map[reflect.Type]bool) (string, bool) {
-	if seen[t] {
-		return "", false
-	}
-	seen[t] = true
-	switch t.Kind() {
-	case reflect.Pointer, reflect.Slice, reflect.Array:
-		return hostTypeWalk(t.Elem(), path, seen)
-	case reflect.Map:
-		if w, ok := hostTypeWalk(t.Key(), path, seen); ok {
-			return w, true
+// visit identifies a reference already walked, so a cycle through a pointer,
+// map or slice ends.
+type visit struct {
+	ptr uintptr
+	typ reflect.Type
+	n   int
+}
+
+func hostValueWalk(v reflect.Value, path string, seen map[visit]bool) (string, bool) {
+	switch v.Kind() {
+	case reflect.Interface:
+		if v.IsNil() {
+			return "", false
 		}
-		return hostTypeWalk(t.Elem(), path, seen)
-	case reflect.Struct:
-		if strings.HasPrefix(t.PkgPath(), hostTypePrefix) {
-			field := "(no fields)"
-			if t.NumField() > 0 {
-				field = t.Field(0).Name
+		return hostValueWalk(v.Elem(), path+".(dynamic)", seen)
+	case reflect.Pointer:
+		if v.IsNil() {
+			return "", false
+		}
+		k := visit{v.Pointer(), v.Type(), 0}
+		if seen[k] {
+			return "", false
+		}
+		seen[k] = true
+		return hostValueWalk(v.Elem(), path, seen)
+	case reflect.Slice, reflect.Array:
+		if v.Kind() == reflect.Slice {
+			if v.IsNil() {
+				return "", false
 			}
-			return fmt.Sprintf("type %s (declared in %s), reached through %s, first field %s", t, t.PkgPath(), path, field), true
+			k := visit{v.Pointer(), v.Type(), v.Len()}
+			if seen[k] {
+				return "", false
+			}
+			seen[k] = true
+		}
+		for i := 0; i < v.Len(); i++ {
+			if w, ok := hostValueWalk(v.Index(i), path, seen); ok {
+				return w, true
+			}
+		}
+	case reflect.Map:
+		if v.IsNil() {
+			return "", false
+		}
+		k := visit{v.Pointer(), v.Type(), v.Len()}
+		if seen[k] {
+			return "", false
+		}
+		seen[k] = true
+		iter := v.MapRange()
+		for iter.Next() {
+			if w, ok := hostValueWalk(iter.Key(), path, seen); ok {
+				return w, true
+			}
+			if w, ok := hostValueWalk(iter.Value(), path, seen); ok {
+				return w, true
+			}
+		}
+	case reflect.Struct:
+		t := v.Type()
+		if strings.HasPrefix(t.PkgPath(), hostTypePrefix) {
+			return fmt.Sprintf("type %s (declared in %s), reached through %s, %s", t, t.PkgPath(), path, firstOmitEmptyField(t)), true
 		}
 		for i := 0; i < t.NumField(); i++ {
-			f := t.Field(i)
-			if !f.IsExported() {
-				continue
-			}
-			if w, ok := hostTypeWalk(f.Type, path+"."+f.Name, seen); ok {
+			if w, ok := hostValueWalk(v.Field(i), path+"."+t.Field(i).Name, seen); ok {
 				return w, true
 			}
 		}
 	}
 	return "", false
+}
+
+// firstOmitEmptyField names the first field of struct type t whose cbor tag
+// carries omitempty, the property that makes a host type's bytes differ from
+// the generated codec's, or says that none does.
+func firstOmitEmptyField(t reflect.Type) string {
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		_, opts, _ := strings.Cut(f.Tag.Get("cbor"), ",")
+		for _, o := range strings.Split(opts, ",") {
+			if o == "omitempty" {
+				return "first omitempty field " + f.Name
+			}
+		}
+	}
+	return "no omitempty field"
 }
 
 // TestReferenceEncoderRefusesAHostType proves the reference encoder is never
@@ -67,18 +125,47 @@ func TestReferenceEncoderRefusesAHostType(t *testing.T) {
 	if err == nil {
 		t.Fatal("reference encoder marshalled a host type")
 	}
-	for _, want := range []string{"refuses a host type", "rendercore.IRNodeProjection", "first field"} {
+	// The clause that names a field names the first one whose cbor tag carries
+	// omitempty, which IRNodeProjection's first field does not.
+	for _, want := range []string{"refuses a host type", "rendercore.IRNodeProjection", "first omitempty field Values"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("refusal %q does not name %q", err, want)
 		}
 	}
 
-	// A host type nested under a guest-shaped container is found too.
+	// A host type nested under a guest-shaped container is found too, and the
+	// path names the field that reaches it, not only the root type.
 	nested := struct {
 		Inner []map[string]*rendercore.IRNodeProjection
-	}{}
-	if _, err := enc.Marshal(nested); err == nil || !strings.Contains(err.Error(), "Inner") {
-		t.Errorf("nested host type: want a refusal naming field Inner, got %v", err)
+	}{Inner: []map[string]*rendercore.IRNodeProjection{{"k": {}}}}
+	if _, err := enc.Marshal(nested); err == nil || !strings.Contains(err.Error(), ".Inner") {
+		t.Errorf("nested host type: want a refusal whose path names .Inner, got %v", err)
+	}
+
+	// A host type behind an interface is found through its dynamic type: the
+	// shape of the reference view's two-element entries.
+	for name, v := range map[string]any{
+		"field of type any": struct{ V any }{V: rendercore.IRNodeProjection{}},
+		"entry pair":        [2]any{"k", rendercore.IRNodeProjection{}},
+		"list of any":       []any{1, &rendercore.IRNodeProjection{}},
+	} {
+		if _, err := enc.Marshal(v); err == nil || !strings.Contains(err.Error(), "refuses a host type") {
+			t.Errorf("%s: want a host type refusal, got %v", name, err)
+		}
+	}
+
+	// A host type that is an element of an order-keeping container, handed as it
+	// is and handed through the reference view that turns it into entries.
+	var om abi.OrderedMap[rendercore.IRNodeProjection]
+	om.Set("k", rendercore.IRNodeProjection{})
+	holder := struct {
+		M abi.OrderedMap[rendercore.IRNodeProjection]
+	}{M: om}
+	if _, err := enc.Marshal(holder); err == nil || !strings.Contains(err.Error(), "refuses a host type") {
+		t.Errorf("order-keeping element, raw: want a host type refusal, got %v", err)
+	}
+	if _, err := enc.Marshal(referenceView(holder)); err == nil || !strings.Contains(err.Error(), "refuses a host type") {
+		t.Errorf("order-keeping element, through the view: want a host type refusal, got %v", err)
 	}
 
 	if _, err := enc.Marshal(abi.CandidateSignals{}); err != nil {

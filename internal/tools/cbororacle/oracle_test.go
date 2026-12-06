@@ -26,7 +26,7 @@ type guardedEncoder struct{ em cbor.EncMode }
 // host value would yield a byte disagreement that points at the wrong cause.
 func (g guardedEncoder) Marshal(v any) ([]byte, error) {
 	if v != nil {
-		if where, ok := hostTypeIn(reflect.TypeOf(v)); ok {
+		if where, ok := hostTypeIn(reflect.ValueOf(v)); ok {
 			return nil, fmt.Errorf("reference encoder refuses a host type: %s", where)
 		}
 	}
