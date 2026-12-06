@@ -18,8 +18,8 @@ import (
 // fall back to the plaintext configuration file when no helper is available;
 // only the sign-in command says true, so every other caller reads and removes
 // entries without ever being able to create a plaintext one. The error is the
-// store's own, which can quote what the configuration file holds: a caller wraps
-// it with credentialfailure.Unreadable and never prints it.
+// store's own, which can quote what the configuration file holds: a caller
+// reports the failure in its own fixed words and never prints the error's text.
 func OpenCredentialStore(allowPlaintextPut bool) (*credentials.DynamicStore, error) {
 	return credentials.NewStoreFromDocker(credentials.StoreOptions{AllowPlaintextPut: allowPlaintextPut})
 }
