@@ -158,7 +158,7 @@ func connectionAtPositionIn(root string, graph *types.IRGraph, release *types.Re
 	switch {
 	case refusal != ConnectionAnswered:
 		return ConnectionAtPositionResult{NoConnectionReason: NoConnectionReasonUnknownConnection}, nil
-	case edge.OriginFeature != "":
+	case types.EdgeDrawnByAttachment(edge.OriginFeature, edge.OriginFeatureInstance):
 		return ConnectionAtPositionResult{NoConnectionReason: NoConnectionReasonFeatureCreated}, nil
 	}
 	return ConnectionAtPositionResult{
@@ -181,7 +181,7 @@ func aggregateConnectionEntries(graph *types.IRGraph, file string) []connectionE
 	}
 	var out []connectionEntry
 	for _, edge := range graph.Spec.Edges {
-		if edge.OriginFeature != "" || edge.OriginRelease {
+		if types.EdgeDrawnByAttachment(edge.OriginFeature, edge.OriginFeatureInstance) || edge.OriginRelease {
 			continue
 		}
 		irNode, ok := graph.Spec.Nodes.Get(edge.Source)

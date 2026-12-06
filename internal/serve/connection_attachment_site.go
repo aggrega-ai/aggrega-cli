@@ -248,7 +248,7 @@ func graphConnection(graph *types.IRGraph, node string, connection ConnectionCoo
 		if edge.Source != node || edge.Socket != connection.Socket || edge.Alias != connection.Alias {
 			continue
 		}
-		if edge.OriginFeature == "" {
+		if !types.EdgeDrawnByAttachment(edge.OriginFeature, edge.OriginFeatureInstance) {
 			return irNode, edge, ConnectionAnswered
 		}
 		if featureDrawn == nil {
@@ -315,7 +315,7 @@ func attachCandidatesForConnectionIn(ctx context.Context, root string, cfg works
 	result.Slots = []SlotCandidacy{}
 
 	switch {
-	case edge.OriginFeature != "":
+	case types.EdgeDrawnByAttachment(edge.OriginFeature, edge.OriginFeatureInstance):
 		result.NoSlotReason = NoSlotReasonFeatureCreatedConnection
 		return result, ConnectionAnswered
 	case edge.SocketDeclaration == types.SocketDeclarationAdHoc:
@@ -465,7 +465,7 @@ func ConnectionAttachmentContainer(root string, graph *types.IRGraph, release *t
 	if refusal != ConnectionAnswered {
 		return AttachmentContainerResult{}, refusal
 	}
-	if edge.OriginFeature != "" {
+	if types.EdgeDrawnByAttachment(edge.OriginFeature, edge.OriginFeatureInstance) {
 		return AttachmentContainerResult{}, ConnectionRefusedFeatureCreated
 	}
 
