@@ -300,6 +300,23 @@ func TestARetiredNumberIsAnsweredWithWhatItNamed(t *testing.T) {
 	}
 }
 
+// pluginRaisedCondition is a failure a plugin's guest raised: a condition's short
+// code and the plugin that raised it.
+type pluginRaisedCondition struct{ short, plugin string }
+
+func (p pluginRaisedCondition) Error() string              { return "two things" }
+func (p pluginRaisedCondition) ErrorCode() string          { return "probe-condition" }
+func (p pluginRaisedCondition) ErrorShortCode() string     { return p.short }
+func (p pluginRaisedCondition) ErrorRaisingPlugin() string { return p.plugin }
+
+// headedByPlugin returns the head the writer composes for a condition a plugin
+// raised, so a row reads what the writer prints and a change of its separator
+// moves the row with it.
+func headedByPlugin(plugin, short string) string {
+	head := cerrors.QualifiedShortCodeOf(pluginRaisedCondition{short: short, plugin: plugin})
+	return "[" + head + "]"
+}
+
 // TestShortCodeInReadsACodeOutOfADiagnostic pins the read a surface handed a
 // whole diagnostic performs, together with the near-misses that must not be read
 // as codes.
@@ -314,7 +331,7 @@ func TestShortCodeInReadsACodeOutOfADiagnostic(t *testing.T) {
 		{"a diagnostic's bracketed head", "[CATALOG_ERROR E0209] parameter contract violated", "E0209"},
 		{"a code quoted mid-sentence", "the build reported E0101, then stopped", "E0101"},
 		{"a code at the very end", "reported as E0101", "E0101"},
-		{"a plugin named like a code", "rendering [CatalogError my-E1234-plugin/E0290]: two things...", "E0290"},
+		{"a plugin named like a code", headedByPlugin("my-E1234-plugin", "E0290") + " rendering: two things...", "E0290"},
 		{"a bracket with no solidus", "rendering [CatalogError E0290]: two things", "E0290"},
 		{"no bracket keeps the whole-text scan", "rendering CatalogError E0290: two things", "E0290"},
 		{"too few digits", "E020 is not a code", ""},
