@@ -4,6 +4,7 @@
 package renderer
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -423,8 +424,9 @@ func countingCheck[S constraint.Subject](
 	}
 }
 
-// setDifference names what each side holds and the other does not, because two
-// sides short by one still agree on a count.
+// setDifference names what each side holds and the other does not, counting
+// multiplicity: one expected copy of a record raised twice leaves the second copy
+// unexpected, and two expected copies raised once leave the second missing.
 func setDifference(want, got []string) (missing, unexpected []string) {
 	index := func(ss []string) map[string]int {
 		out := map[string]int{}
@@ -435,16 +437,31 @@ func setDifference(want, got []string) (missing, unexpected []string) {
 	}
 	wantIndex, gotIndex := index(want), index(got)
 	for _, s := range want {
-		if gotIndex[s] == 0 {
+		if gotIndex[s] > 0 {
+			gotIndex[s]--
+		} else {
 			missing = append(missing, s)
 		}
 	}
 	for _, s := range got {
-		if wantIndex[s] == 0 {
+		if wantIndex[s] > 0 {
+			wantIndex[s]--
+		} else {
 			unexpected = append(unexpected, s)
 		}
 	}
 	return missing, unexpected
+}
+
+// TestSetDifferenceSeesMultiplicity proves the helper reports an extra copy of an
+// expected record and a missing copy of a repeated one, not only absent members.
+func TestSetDifferenceSeesMultiplicity(t *testing.T) {
+	if _, unexpected := setDifference([]string{"a"}, []string{"a", "a"}); !slices.Equal(unexpected, []string{"a"}) {
+		t.Errorf("one expected copy against two raised: unexpected = %v; want [a]", unexpected)
+	}
+	if missing, _ := setDifference([]string{"a", "a"}, []string{"a"}); !slices.Equal(missing, []string{"a"}) {
+		t.Errorf("two expected copies against one raised: missing = %v; want [a]", missing)
+	}
 }
 
 // objectionRecords flattens raised objections in the order they were raised.
