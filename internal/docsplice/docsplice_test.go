@@ -228,8 +228,12 @@ func TestWriteRegionsLeavesEarlierPagesUntouchedWhenALaterPageIsRefused(t *testi
 	if err := os.WriteFile(second, []byte(secondInitial), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := WriteRegions([]Edit{{first, "a", "new a"}, {second, "b", "new b"}}); err == nil {
+	_, err := WriteRegions([]Edit{{first, "a", "new a"}, {second, "b", "new b"}})
+	if err == nil {
 		t.Fatal("WriteRegions accepted a run whose second page doubles a region id")
+	}
+	if !strings.Contains(err.Error(), `"b"`) || !strings.Contains(err.Error(), "more than once") {
+		t.Fatalf("error %q does not name the id \"b\" and %q", err, "more than once")
 	}
 	for path, want := range map[string]string{first: firstInitial, second: secondInitial} {
 		got, err := os.ReadFile(path)
