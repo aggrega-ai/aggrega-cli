@@ -436,7 +436,8 @@ func TestBuildWithoutBridgeFailsUnresolvedRef(t *testing.T) {
 	if err := os.Remove(filepath.Join(catalogDir, "schemalibraries", "dbsizing.yaml")); err != nil {
 		t.Fatalf("remove local library: %v", err)
 	}
-	if err := lockfile.WriteLockfile(filepath.Join(root, "release.lock"), &lockfile.Lockfile{Version: 1}); err != nil {
+	empty := &lockfile.Lockfile{Version: 1, Release: filepath.Base(releasePath), GeneratedAt: "2026-01-01T00:00:00Z"}
+	if err := lockfile.WriteLockfile(filepath.Join(root, "release.lock"), empty); err != nil {
 		t.Fatalf("write empty lockfile: %v", err)
 	}
 

@@ -33,7 +33,7 @@ func sampleLockfile(stamp, entityDigest string) *lockfile.Lockfile {
 func TestWriteLockfilePreservingTimestamp(t *testing.T) {
 	const stampA = "2026-06-17T08:00:00Z"
 	const stampB = "2026-06-17T09:30:00Z"
-	const digest = "sha256:aaaa"
+	var digest = fixtureDigest("aaaa")
 
 	t.Run("unchanged content reuses the prior stamp (byte-identical)", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "release.lock")
@@ -67,7 +67,7 @@ func TestWriteLockfilePreservingTimestamp(t *testing.T) {
 			t.Fatalf("seed write: %v", err)
 		}
 		// A real pin change: different digest carried with the fresh stamp.
-		if err := lockfile.WriteLockfilePreservingTimestamp(path, sampleLockfile(stampB, "sha256:bbbb")); err != nil {
+		if err := lockfile.WriteLockfilePreservingTimestamp(path, sampleLockfile(stampB, fixtureDigest("bbbb"))); err != nil {
 			t.Fatalf("preserving write: %v", err)
 		}
 		got, err := os.ReadFile(path)
@@ -77,7 +77,7 @@ func TestWriteLockfilePreservingTimestamp(t *testing.T) {
 		if !strings.Contains(string(got), "generated_at: \""+stampB+"\"") {
 			t.Errorf("a real change must re-stamp to %q; got:\n%s", stampB, got)
 		}
-		if !strings.Contains(string(got), "sha256:bbbb") {
+		if !strings.Contains(string(got), fixtureDigest("bbbb")) {
 			t.Errorf("the changed pin was not written; got:\n%s", got)
 		}
 	})

@@ -256,14 +256,14 @@ func TestWriteCanonicalIsDeterministic(t *testing.T) {
 		Release:     "./release-prod.yaml",
 		GeneratedAt: "2026-05-22T10:23:14Z",
 		Entities: []lockfile.Entity{
-			{Kind: "component", URI: "hub.aggrega.ai/component/core/z-late", ResolvedVersion: "1.0.0", Digest: "sha256:z"},
-			{Kind: "component", URI: "hub.aggrega.ai/component/core/a-early", ResolvedVersion: "1.0.0", Digest: "sha256:a"},
+			{Kind: "component", URI: "hub.aggrega.ai/component/core/z-late", ResolvedVersion: "1.0.0", Digest: fixtureDigest("z")},
+			{Kind: "component", URI: "hub.aggrega.ai/component/core/a-early", ResolvedVersion: "1.0.0", Digest: fixtureDigest("a")},
 		},
 		SchemaLibraries: []lockfile.SchemaLibrary{
 			{
 				URI:             "hub.aggrega.ai/schema-library/core/base-types",
 				ResolvedVersion: "1.0.0",
-				Digest:          "sha256:v2w3x4",
+				Digest:          fixtureDigest("v2w3x4"),
 				Consumers: []lockfile.LibraryConsumer{
 					{ConsumerURI: "hub.aggrega.ai/component/core/z-late", Fragments: []string{"#/schemas/Z", "#/schemas/A"}},
 					{ConsumerURI: "hub.aggrega.ai/component/core/a-early", Fragments: []string{"#/schemas/B"}},
@@ -616,10 +616,10 @@ func TestWriteSourceArtifactsCanonicalOrdering(t *testing.T) {
 		Release:     "./r.yaml",
 		GeneratedAt: "2026-05-22T10:23:14Z",
 		SourceArtifacts: []lockfile.SourceArtifact{
-			{Kind: "git-repository", URL: "https://example.com/mod.git", PinnedVersion: "abc123", Digest: "sha256:1", Mediatype: "application/gzip", ReferencedBy: []lockfile.SourceArtifactReference{{Entity: "recipe", URI: "u1", Field: "spec.source"}}},
-			{Kind: "helm-oci-chart", URL: "oci://r/c", PinnedVersion: "26.0.0", Digest: "sha256:2", Mediatype: "application/vnd.cncf.helm.chart.content.v1.tar+gzip", ReferencedBy: []lockfile.SourceArtifactReference{{Entity: "recipe", URI: "u2", Field: "spec.source"}}},
-			{Kind: "helm-oci-chart", URL: "oci://r/c", PinnedVersion: "25.0.0", Digest: "sha256:3", Mediatype: "application/vnd.cncf.helm.chart.content.v1.tar+gzip", ReferencedBy: []lockfile.SourceArtifactReference{{Entity: "recipe", URI: "u3", Field: "spec.source"}}},
-			{Kind: "compose-https-fragment", URL: "https://example.com/a.yaml", PinnedVersion: "1.0.0", Digest: "sha256:4", Mediatype: "application/x-yaml", ReferencedBy: []lockfile.SourceArtifactReference{{Entity: "recipe", URI: "u4", Field: "spec.source"}}},
+			{Kind: "git-repository", URL: "https://example.com/mod.git", PinnedVersion: "abc123", Digest: fixtureDigest("1"), Mediatype: "application/gzip", ReferencedBy: []lockfile.SourceArtifactReference{{Entity: "recipe", URI: "u1", Field: "spec.source"}}},
+			{Kind: "helm-oci-chart", URL: "oci://r/c", PinnedVersion: "26.0.0", Digest: fixtureDigest("2"), Mediatype: "application/vnd.cncf.helm.chart.content.v1.tar+gzip", ReferencedBy: []lockfile.SourceArtifactReference{{Entity: "recipe", URI: "u2", Field: "spec.source"}}},
+			{Kind: "helm-oci-chart", URL: "oci://r/c", PinnedVersion: "25.0.0", Digest: fixtureDigest("3"), Mediatype: "application/vnd.cncf.helm.chart.content.v1.tar+gzip", ReferencedBy: []lockfile.SourceArtifactReference{{Entity: "recipe", URI: "u3", Field: "spec.source"}}},
+			{Kind: "compose-https-fragment", URL: "https://example.com/a.yaml", PinnedVersion: "1.0.0", Digest: fixtureDigest("4"), Mediatype: "application/x-yaml", ReferencedBy: []lockfile.SourceArtifactReference{{Entity: "recipe", URI: "u4", Field: "spec.source"}}},
 		},
 	}
 	path := filepath.Join(t.TempDir(), "out.lock")
@@ -734,7 +734,7 @@ func TestWriteSourceArtifactsReferencedByDeterministic(t *testing.T) {
 		SourceArtifacts: []lockfile.SourceArtifact{
 			{
 				Kind: "helm-oci-chart", URL: "oci://r/c", PinnedVersion: "1.0.0",
-				Digest: "sha256:x", Mediatype: "application/vnd.cncf.helm.chart.content.v1.tar+gzip",
+				Digest: fixtureDigest("x"), Mediatype: "application/vnd.cncf.helm.chart.content.v1.tar+gzip",
 				ReferencedBy: []lockfile.SourceArtifactReference{
 					{Entity: "recipe", URI: "z-uri", Field: "spec.source"},
 					{Entity: "recipe", URI: "a-uri", Field: "spec.source"},

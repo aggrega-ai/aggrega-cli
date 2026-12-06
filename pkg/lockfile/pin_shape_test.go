@@ -5,9 +5,12 @@ package lockfile_test
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
 )
@@ -80,6 +83,21 @@ func writePulledLockfile(t *testing.T, lf *lockfile.Lockfile) string {
 	path := filepath.Join(t.TempDir(), "release.lock")
 	if err := lockfile.WriteLockfile(path, lf); err != nil {
 		t.Fatalf("WriteLockfile: %v", err)
+	}
+	return path
+}
+
+// writeRawLockfile writes lf as bytes, bypassing the writer, so a row that is invalid by
+// design reaches the loader. The writer refuses such a lockfile before it is written.
+func writeRawLockfile(t *testing.T, lf *lockfile.Lockfile) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "release.lock")
+	data, err := yaml.Marshal(lf)
+	if err != nil {
+		t.Fatalf("marshal lockfile: %v", err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatalf("write lockfile: %v", err)
 	}
 	return path
 }
@@ -197,7 +215,7 @@ func TestLoadLockfileRefusesAVersionOrDigestThatIsNotOne(t *testing.T) {
 			t.Parallel()
 			lf := pulledLockfile()
 			tc.mutate(lf)
-			path := writePulledLockfile(t, lf)
+			path := writeRawLockfile(t, lf)
 			_, _, err := lockfile.LoadLockfile(path)
 			if err == nil {
 				t.Fatalf("the loader admitted a lockfile with %s", tc.name)

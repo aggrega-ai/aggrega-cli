@@ -89,13 +89,13 @@ func TestVerdictInputs_ChangedDigestIsADiff(t *testing.T) {
 	pA := filepath.Join(dir, "a.lock")
 	pB := filepath.Join(dir, "b.lock")
 	pA2 := filepath.Join(dir, "a2.lock")
-	if err := lockfile.WriteLockfile(pA, verdictSampleLockfile(mk("sha256:before"))); err != nil {
+	if err := lockfile.WriteLockfile(pA, verdictSampleLockfile(mk(fixtureDigest("before")))); err != nil {
 		t.Fatalf("write A: %v", err)
 	}
-	if err := lockfile.WriteLockfile(pA2, verdictSampleLockfile(mk("sha256:before"))); err != nil {
+	if err := lockfile.WriteLockfile(pA2, verdictSampleLockfile(mk(fixtureDigest("before")))); err != nil {
 		t.Fatalf("write A2: %v", err)
 	}
-	if err := lockfile.WriteLockfile(pB, verdictSampleLockfile(mk("sha256:after"))); err != nil {
+	if err := lockfile.WriteLockfile(pB, verdictSampleLockfile(mk(fixtureDigest("after")))); err != nil {
 		t.Fatalf("write B: %v", err)
 	}
 	a, _ := os.ReadFile(pA)

@@ -82,6 +82,10 @@ func CheckEntityKinds(lf *Lockfile) error {
 //
 // WriteLockfile deep-copies lf before sorting so the caller's value
 // is not mutated.
+//
+// The bytes are validated against the lockfile schema before the file is
+// written. A lockfile the schema refuses returns an error wrapping
+// ErrLockfileInvalid that names the field path, and path is left as it was.
 func WriteLockfile(path string, lf *Lockfile) error {
 	if lf == nil {
 		return fmt.Errorf("lockfile: WriteLockfile called with nil *Lockfile")
@@ -90,6 +94,14 @@ func WriteLockfile(path string, lf *Lockfile) error {
 	out, err := marshalCanonical(lf)
 	if err != nil {
 		return fmt.Errorf("lockfile: marshal %s: %w", path, err)
+	}
+	// The writer halts on a lockfile the schema refuses, and leaves the file at
+	// path as it was. Reporting and writing anyway would leave a file no command
+	// can read back, so the defect would surface later in an unrelated command.
+	// One check covers every field: the same bytes the file would hold are the
+	// bytes validated.
+	if _, err := validateLockfileBytes(path, out); err != nil {
+		return fmt.Errorf("%w; the file was not written", err)
 	}
 	if err := os.WriteFile(path, out, 0o644); err != nil {
 		return fmt.Errorf("lockfile: write %s: %w", path, err)
@@ -124,7 +136,9 @@ func WriteLockfilePreservingTimestamp(path string, lf *Lockfile) error {
 }
 
 // CanonicalBytesPreservingTimestamp returns the exact bytes
-// WriteLockfilePreservingTimestamp would write to path, and writes nothing.
+// WriteLockfilePreservingTimestamp would write to path, and writes nothing. It
+// validates nothing against the lockfile schema: a preview reports bytes, and a
+// schema-violating lockfile is refused only by the write itself.
 //
 // It is the reporting half of that write, for a caller showing what a resolution
 // would put on disk. Both halves take the stamp from generatedAtFor and the

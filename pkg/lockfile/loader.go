@@ -93,22 +93,9 @@ func LoadLockfile(path string) (*Lockfile, []Diagnostic, error) {
 		return nil, nil, fmt.Errorf("lockfile: read %s: %w", path, err)
 	}
 
-	instance, err := envelope.ValidateBytes(envelope.KindLockfile, data, path)
-	var envErr *envelope.Error
-	if errors.As(err, &envErr) {
-		f := envErr.Findings[0]
-		if f.Message == "document is empty" {
-			return nil, nil, fmt.Errorf("lockfile: %s: document is empty", path)
-		}
-		fieldPath := f.FieldPath
-		if fieldPath == "" {
-			fieldPath = "(root)"
-		}
-		return nil, nil, fmt.Errorf("lockfile: %s: %s: %s: %w",
-			path, fieldPath, f.Message, ErrLockfileInvalid())
-	}
+	instance, err := validateLockfileBytes(path, data)
 	if err != nil {
-		return nil, nil, fmt.Errorf("lockfile: parse %s: %w", path, err)
+		return nil, nil, err
 	}
 
 	diagnostics := walkDiagnostics(instance)
@@ -118,6 +105,34 @@ func LoadLockfile(path string) (*Lockfile, []Diagnostic, error) {
 		return nil, diagnostics, fmt.Errorf("lockfile: typed unmarshal %s: %w", path, err)
 	}
 	return lf, diagnostics, nil
+}
+
+// validateLockfileBytes checks data, the bytes of the lockfile at path, against
+// the lockfile schema. It is the single home of that check: the loader runs it on
+// a file it reads, and the writer runs it on the bytes it is about to write, so a
+// schema-violating lockfile is refused in both directions by the same rule.
+//
+// A structural failure returns an error wrapping ErrLockfileInvalid that names
+// the offending field path; a document that does not parse returns a parse error.
+func validateLockfileBytes(path string, data []byte) (any, error) {
+	instance, err := envelope.ValidateBytes(envelope.KindLockfile, data, path)
+	var envErr *envelope.Error
+	if errors.As(err, &envErr) {
+		f := envErr.Findings[0]
+		if f.Message == "document is empty" {
+			return nil, fmt.Errorf("lockfile: %s: document is empty", path)
+		}
+		fieldPath := f.FieldPath
+		if fieldPath == "" {
+			fieldPath = "(root)"
+		}
+		return nil, fmt.Errorf("lockfile: %s: %s: %s: %w",
+			path, fieldPath, f.Message, ErrLockfileInvalid())
+	}
+	if err != nil {
+		return nil, fmt.Errorf("lockfile: parse %s: %w", path, err)
+	}
+	return instance, nil
 }
 
 // WithRewriteRemedy returns err with what clears it appended, where err reports a
