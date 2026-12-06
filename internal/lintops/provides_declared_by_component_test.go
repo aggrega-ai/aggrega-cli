@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -175,14 +176,14 @@ func TestBuildRuleInputs_PerRuleFieldsReachOnlyTheirOwnRule(t *testing.T) {
 			t.Errorf("rule %q lost the shared proposed/policies payload", in.RuleID)
 		}
 	}
-	for field, wantRule := range map[string]string{
-		"implemented_component": "provides-declared-by-component",
-		"previous":              "schema-evolution",
-		"source_path":           "category-matches-directory",
+	for field, wantRules := range map[string][]string{
+		"implemented_component": {"provides-declared-by-component"},
+		"previous":              {"schema-evolution"},
+		"source_path":           {"category-matches-directory", "name-matches-directory"},
 	} {
 		got := carriers[field]
-		if len(got) != 1 || got[0] != wantRule {
-			t.Errorf("%s reached %v; exactly one rule reads it and that rule is %q", field, got, wantRule)
+		if !reflect.DeepEqual(got, wantRules) {
+			t.Errorf("%s reached %v; the rules that read it are exactly %v", field, got, wantRules)
 		}
 	}
 }
