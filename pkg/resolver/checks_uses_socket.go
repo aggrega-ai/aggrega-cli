@@ -144,6 +144,13 @@ var componentAttachmentSocketDeclared = constraint.Check[
 // conditions. Adding an attachment a component's own document never declared is
 // supported there, so the rule has to be asked of the Release's own
 // declaration rather than inferred from the Aggregate's.
+//
+// An entry naming no type ends the rule here, because the Feature it wires is
+// not yet known: the entry carries the type of the attachment of the same name
+// another block declares, which the attachment cascade settles once the
+// documents are flattened. The sockets such an entry wires are measured there,
+// against the merged attachment, and the finding names the same socket in the
+// same entry.
 var releaseComponentAttachmentSocketDeclared = constraint.Check[
 	constraint.NormalizedView,
 	constraint.NodeAttachmentSocketSubject,

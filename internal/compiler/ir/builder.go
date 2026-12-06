@@ -313,12 +313,17 @@ func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, Fea
 	var attachmentErrs []*resolver.ResolverError
 	var attachmentParams map[string]any
 	attachmentEntity := "Aggregate"
+	var release *types.Release
 	if res != nil {
 		attachmentParams = res.Parameters
 		if res.Aggregate != nil {
 			attachmentEntity = fmt.Sprintf("Aggregate %s", res.Aggregate.Metadata.Name)
 		}
+		release = res.Release
 	}
+	// A dependency block a Release entry writes is the Release's, so a finding
+	// about it names the Release.
+	releaseEntity := topology.ReleaseEntity(release)
 
 	// 1. Build IR nodes in author order (topo.Nodes is OrderedMap-backed).
 	for nodeID, topoNode := range topo.Nodes.All() {
@@ -459,6 +464,13 @@ func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, Fea
 		attachmentErrs = append(attachmentErrs,
 			validateContributedFillSlots(nodeID, attachmentEntity, featResult,
 				topoNode, cfg.CatalogLookup)...)
+
+		// Ask the attachment socket rule of every dependency block a Release entry
+		// writes on an attachment whose type it leaves out. The Feature that block
+		// wires is the merged attachment's, known from here on and not before.
+		attachmentErrs = append(attachmentErrs,
+			validateInheritedAttachmentSockets(nodeID, releaseEntity, featResult,
+				cfg.CatalogLookup)...)
 	}
 
 	if len(attachmentErrs) > 0 {

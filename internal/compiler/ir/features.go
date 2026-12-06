@@ -50,6 +50,17 @@ type featureResult struct {
 	// the order an author reads their own document.
 	contributedFills []contributedFill
 
+	// inheritedUses records each dependency block a Release entry for this node
+	// writes on an attachment whose type the entry leaves out, with the block it
+	// was written in. Merge-time bookkeeping like contributedFills: none of it is
+	// emitted.
+	//
+	// It exists because the Feature such a block wires is known only once the
+	// cascade has folded: the entry carries the type of the attachment of the
+	// same name another block declares, and which block that is, and what type
+	// it names, is settled by the merge and recorded nowhere before it.
+	inheritedUses []inheritedUses
+
 	// places records, per attachment instance, every place the cascade took a
 	// contribution to it from, in cascade order and without repeats — each with
 	// the block it was written in. It is merge-time bookkeeping of the same kind as
@@ -63,6 +74,15 @@ type featureResult struct {
 	// diagnostic about the attachment is positioned at, so the two cannot come to
 	// describe one attachment's authorship differently.
 	places map[string][]attachmentPlace
+}
+
+// inheritedUses is one dependency block written on an attachment entry naming
+// no type: the attachment it is written on, the block, and the attachment block
+// it sits in.
+type inheritedUses struct {
+	attachment string
+	uses       types.OrderedMap[types.FeatureUsesSocketValue]
+	site       constraint.AttachmentSite
 }
 
 // attachmentPlace is one place the cascade took a contribution to an attachment
@@ -750,10 +770,13 @@ func collectNodeFeatures(
 				scope: scopeComponent,
 				site:  constraint.AuthoredSite{ScopePath: cf.scopePath, Component: nodeID},
 			}
+			site := releaseComponentSite(resolveResult, nodeID, owner.site, cf.name, cf.connection)
 			result.recordContribution(cf.name, placeFrom(
-				constraint.ContributionReleaseComponent, prov, owner.site, cf.connection,
-				releaseComponentSite(resolveResult, nodeID, owner.site, cf.name, cf.connection),
-				cf.feat.Type))
+				constraint.ContributionReleaseComponent, prov, owner.site, cf.connection, site, cf.feat.Type))
+			if cf.feat.Type == "" && cf.feat.Uses.Len() > 0 {
+				result.inheritedUses = append(result.inheritedUses,
+					inheritedUses{attachment: cf.name, uses: cf.feat.Uses, site: site})
+			}
 			if err := mergeContribution(result, cf.name, cf.feat.Type, types.OrderedMap[any]{}, cf.feat.Infra, nil, catalogLookup, nodeID, prov, owner); err != nil {
 				return nil, err
 			}
@@ -1011,6 +1034,47 @@ func attachmentSiteRuleFor(
 		}
 		return entity, place.site, true
 	}
+}
+
+// validateInheritedAttachmentSockets asks the attachment socket rule of every
+// dependency block a Release entry for this node writes on an attachment whose
+// type the entry leaves out, against the type the attachment carries once the
+// cascade has folded.
+//
+// It is that rule's post-cascade half. An entry naming its type is measured by
+// the rule over the Release's component entries before the documents are
+// flattened, against the type it names, which the merge holds every other block
+// to. An entry naming none carries the type of the attachment of the same name
+// another block declares — the Aggregate's entry for the component, or a scope
+// above it — and the cascade is the one place that settles it, so the sockets
+// the entry wires are measured here against the merged attachment, through the
+// resolver's own validator, and each finding is positioned at the socket in the
+// entry that wired it.
+//
+// An attachment still carrying no type is passed over: nothing names its
+// Feature, and it is refused by name when recipes resolve.
+func validateInheritedAttachmentSockets(
+	nodeID, entity string,
+	result *featureResult,
+	catalogLookup resolver.CatalogLookup,
+) []*resolver.ResolverError {
+	if len(result.inheritedUses) == 0 || catalogLookup.Feature == nil {
+		return nil
+	}
+	var errs []*resolver.ResolverError
+	for _, block := range result.inheritedUses {
+		merged, held := result.Features.Get(block.attachment)
+		if !held || merged.Type == "" {
+			continue
+		}
+		errs = append(errs, resolver.ValidateFeatureUsesAgainstSchema(entity, resolver.FeatureUsesSite{
+			File:       block.site.SourceFile,
+			Locate:     block.site.SocketLocator,
+			Component:  nodeID,
+			Attachment: block.attachment,
+		}, block.uses, merged.Type, catalogLookup)...)
+	}
+	return errs
 }
 
 // validateContributedFillSlots asks the slot-shape rule of every fill this node
