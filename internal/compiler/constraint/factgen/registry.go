@@ -4950,9 +4950,11 @@ var facts = []factDecl{
 			"delivers to itself against what it delivers across a dependency " +
 			"edge is asked once per key the component delivers, and has to name " +
 			"the socket the second delivery came through. Keyed by the edge " +
-			"instead, that rule would enumerate mechanisms and keys inside its " +
-			"own predicate and intersect them there, which is the traversal the " +
-			"framework owns.\n\nThe keys are the ones an edge DELIVERS and not " +
+			"instead, that rule would walk the mechanisms and keys of the whole " +
+			"graph from one edge's coordinate and intersect them there, an axis " +
+			"the edge subject does not name, so that axis needs its own subject " +
+			"kind. A predicate may still loop over the members of its own " +
+			"instance.\n\nThe keys are the ones an edge DELIVERS and not " +
 			"the ones its author wrote, and the two differ. A delivery whose " +
 			"payload cannot be carried as one string per key contributes no key: " +
 			"it is absent here and it reaches no consumer, because the same " +

@@ -8,9 +8,14 @@ import "github.com/aggrega-ai/aggrega-cli/pkg/entitykind"
 // The enumerator surface: what the framework needs enumerated, declared here and
 // supplied by the caller.
 //
-// The framework owns traversal — a check is invoked once per instance of its
-// declared subject, and a check never writes that loop. But the framework does
-// not reach into the compilation to obtain an instance set. Each traversable
+// The framework owns the traversal of each declared subject kind's coordinate: a
+// check is invoked once per instance of its subject, and a check never writes
+// that loop over the coordinate. Iteration nested inside one instance, over a
+// second axis the kind does not name, belongs to the predicate. An axis that
+// needs its own traversal is a second subject kind, carrying a declared fact that
+// a check reads.
+//
+// The framework does not reach into the compilation to obtain an instance set. Each traversable
 // coordinate is an interface declared here and implemented by the caller that
 // holds the compilation product, so this package depends on nothing but the
 // shared type layer and the caller supplies the how. That is the same shape the
