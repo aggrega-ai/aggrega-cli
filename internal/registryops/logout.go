@@ -10,6 +10,7 @@ import (
 	"oras.land/oras-go/v2/registry/remote/credentials"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/credentialfailure"
+	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
 )
 
 // LogoutOptions is what a credential removal decides.
@@ -69,7 +70,7 @@ func Logout(ctx context.Context, opts LogoutOptions) (LogoutResult, error) {
 	}
 	store := opts.Store
 	if store == nil {
-		s, err := credentials.NewStoreFromDocker(credentials.StoreOptions{})
+		s, err := oci.OpenCredentialStore(false)
 		if err != nil {
 			// The store's own text can quote what the credential file holds, so the
 			// failure is said in the fixed sentence instead.

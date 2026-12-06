@@ -12,6 +12,18 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/credentialfailure"
 )
 
+// OpenCredentialStore opens the credential store every caller shares: the
+// Docker-compatible configuration the registry tools read, with a credential
+// helper when one is configured. allowPlaintextPut states whether a write may
+// fall back to the plaintext configuration file when no helper is available;
+// only the sign-in command says true, so every other caller reads and removes
+// entries without ever being able to create a plaintext one. The error is the
+// store's own, which can quote what the configuration file holds: a caller wraps
+// it with credentialfailure.Unreadable and never prints it.
+func OpenCredentialStore(allowPlaintextPut bool) (*credentials.DynamicStore, error) {
+	return credentials.NewStoreFromDocker(credentials.StoreOptions{AllowPlaintextPut: allowPlaintextPut})
+}
+
 // storeCredential is the credential function the registry client authenticates
 // with. It reads the entry for the host the registry asked about, exactly as the
 // store's own credential function does, and reports a failure to read it in the

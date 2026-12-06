@@ -73,7 +73,7 @@ type loginConfig struct {
 	// directly with SkipVerify set.
 	ws *workspaceconfig.ResolvedWorkspace
 
-	Store credentials.Store // nil → NewStoreFromDocker (AllowPlaintextPut)
+	Store credentials.Store // nil → oci.OpenCredentialStore(true)
 	In    io.Reader         // nil → os.Stdin (username prompt / --password-stdin)
 	Out   io.Writer         // nil → os.Stdout (prompts and messages)
 
@@ -190,7 +190,7 @@ func loginRun(ctx context.Context, cfg loginConfig) error {
 
 	store := cfg.Store
 	if store == nil {
-		s, err := credentials.NewStoreFromDocker(credentials.StoreOptions{AllowPlaintextPut: true})
+		s, err := oci.OpenCredentialStore(true)
 		if err != nil {
 			// The store's own text can quote what the credential file holds, so the
 			// failure is said in the fixed sentence instead.

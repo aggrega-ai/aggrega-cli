@@ -166,7 +166,7 @@ func TrustOf(r workspaceconfig.RegistryConfig) Trust {
 // whatever the caller asked for.
 func AuthResolver(ctx context.Context, store credentials.Store) func(host string) string {
 	if store == nil {
-		s, err := credentials.NewStoreFromDocker(credentials.StoreOptions{})
+		s, err := oci.OpenCredentialStore(false)
 		if err != nil {
 			return func(string) string { return AuthUnknown }
 		}

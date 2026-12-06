@@ -23,7 +23,6 @@ import (
 	"oras.land/oras-go/v2/registry"
 	"oras.land/oras-go/v2/registry/remote"
 	"oras.land/oras-go/v2/registry/remote/auth"
-	"oras.land/oras-go/v2/registry/remote/credentials"
 	"oras.land/oras-go/v2/registry/remote/errcode"
 )
 
@@ -499,7 +498,7 @@ func remoteClient(registryHost string, httpClient *http.Client) (plainHTTP bool,
 	if httpClient == nil {
 		return false, nil, fmt.Errorf("oci: nil egress client; obtain the HTTP client from pkg/egress before constructing a remote target")
 	}
-	store, err := credentials.NewStoreFromDocker(credentials.StoreOptions{})
+	store, err := OpenCredentialStore(false)
 	if err != nil {
 		return false, nil, credentialfailure.Unreadable(registryHost, "", err)
 	}
