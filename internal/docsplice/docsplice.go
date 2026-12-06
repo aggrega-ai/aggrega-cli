@@ -127,3 +127,55 @@ func WriteFile(path, content, id, inner string) (bool, error) {
 	}
 	return true, nil
 }
+
+// Edit names one region of one page and the body to splice into it.
+type Edit struct {
+	// Path is the page the region lives in.
+	Path string
+	// ID is the region id its markers carry.
+	ID string
+	// Body is the generated content for the region.
+	Body string
+}
+
+// WriteRegions applies every edit and returns the pages it wrote, in the order
+// they first appear in edits. Each page is read once, all of its regions are
+// spliced in memory in edit order, and nothing is written until every splice of
+// every page has succeeded, so a refusal in a later region (or a later page)
+// leaves every page exactly as it was found rather than half updated.
+//
+// A page whose spliced result equals the bytes read is not written, which keeps
+// an unchanged page's modification time stable for the same reason [WriteFile]
+// does.
+func WriteRegions(edits []Edit) ([]string, error) {
+	var order []string
+	original := map[string]string{}
+	next := map[string]string{}
+	for _, e := range edits {
+		if _, seen := original[e.Path]; !seen {
+			data, err := os.ReadFile(e.Path)
+			if err != nil {
+				return nil, fmt.Errorf("read %s: %w", e.Path, err)
+			}
+			original[e.Path] = string(data)
+			next[e.Path] = string(data)
+			order = append(order, e.Path)
+		}
+		spliced, err := Splice(next[e.Path], e.ID, e.Body)
+		if err != nil {
+			return nil, fmt.Errorf("splice %s (%s): %w", e.Path, e.ID, err)
+		}
+		next[e.Path] = spliced
+	}
+	var written []string
+	for _, path := range order {
+		if next[path] == original[path] {
+			continue
+		}
+		if err := os.WriteFile(path, []byte(next[path]), 0o644); err != nil {
+			return written, fmt.Errorf("write %s: %w", path, err)
+		}
+		written = append(written, path)
+	}
+	return written, nil
+}

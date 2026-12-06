@@ -117,6 +117,7 @@ func TestSpliceRefusesRepeatedRegionID(t *testing.T) {
 	cases := map[string]string{
 		"two complete pairs": pair("first") + "\ncurated\n\n" + pair("second"),
 		"begin marker twice": pair("first") + "\n<!-- BEGIN GENERATED: id1 -->\n",
+		"end marker twice":   pair("first") + "\n<!-- END GENERATED: id1 -->\n",
 	}
 	for name, content := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -131,5 +132,76 @@ func TestSpliceRefusesRepeatedRegionID(t *testing.T) {
 				t.Fatalf("refused splice returned content %q, want empty", got)
 			}
 		})
+	}
+}
+
+// TestSpliceAcceptsADistinctRegionIDBesideARepeatedOne is the control for the
+// refusal above: a page carrying one pair of id1 and one pair of id2 splices
+// id1 without complaint, so the refusal is keyed on the repeated id and not on
+// the presence of several regions.
+func TestSpliceAcceptsADistinctRegionIDBesideARepeatedOne(t *testing.T) {
+	page := "<!-- BEGIN GENERATED: id1 -->\nold\n<!-- END GENERATED: id1 -->\n\n" +
+		"<!-- BEGIN GENERATED: id2 -->\nother\n<!-- END GENERATED: id2 -->\n"
+	got, err := Splice(page, "id1", "new")
+	if err != nil {
+		t.Fatalf("splice of a page with a distinct second region: %v", err)
+	}
+	if !strings.Contains(got, "\nnew\n") || !strings.Contains(got, "\nother\n") {
+		t.Fatalf("splice lost content:\n%s", got)
+	}
+}
+
+// TestWriteRegionsLeavesAPageUntouchedWhenALaterRegionIsRefused pins the page
+// level of the refusal: the first region of the page is spliceable and the
+// second id is doubled, and the page must stay byte-identical rather than carry
+// the first region's update.
+func TestWriteRegionsLeavesAPageUntouchedWhenALaterRegionIsRefused(t *testing.T) {
+	pair := func(id, body string) string {
+		return "<!-- BEGIN GENERATED: " + id + " -->\n" + body + "\n<!-- END GENERATED: " + id + " -->\n"
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "page.md")
+	initial := pair("a", "old a") + "\n" + pair("b", "old b") + "\n" + pair("b", "dup b")
+	if err := os.WriteFile(path, []byte(initial), 0o644); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	_, err := WriteRegions([]Edit{{path, "a", "new a"}, {path, "b", "new b"}})
+	if err == nil {
+		t.Fatal("WriteRegions accepted a page whose second region id is doubled")
+	}
+	got, rerr := os.ReadFile(path)
+	if rerr != nil {
+		t.Fatalf("read back: %v", rerr)
+	}
+	if string(got) != initial {
+		t.Fatalf("refused run changed the page:\n%s", got)
+	}
+}
+
+// TestWriteRegionsWritesOnlyChangedPages checks the success path: every region
+// of a page lands in one write, and an unchanged page is not reported.
+func TestWriteRegionsWritesOnlyChangedPages(t *testing.T) {
+	pair := func(id, body string) string {
+		return "<!-- BEGIN GENERATED: " + id + " -->\n" + body + "\n<!-- END GENERATED: " + id + " -->\n"
+	}
+	dir := t.TempDir()
+	one := filepath.Join(dir, "one.md")
+	two := filepath.Join(dir, "two.md")
+	if err := os.WriteFile(one, []byte(pair("a", "old a")+pair("b", "old b")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(two, []byte(pair("c", "same")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	written, err := WriteRegions([]Edit{{one, "a", "new a"}, {two, "c", "same"}, {one, "b", "new b"}})
+	if err != nil {
+		t.Fatalf("WriteRegions: %v", err)
+	}
+	if len(written) != 1 || written[0] != one {
+		t.Fatalf("written = %v, want only %s", written, one)
+	}
+	got, _ := os.ReadFile(one)
+	if !strings.Contains(string(got), "\nnew a\n") || !strings.Contains(string(got), "\nnew b\n") {
+		t.Fatalf("a region was dropped:\n%s", got)
 	}
 }

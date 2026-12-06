@@ -2906,3 +2906,20 @@ func TestRefuseDuplicateShortCodes_CoversConditionsNothingRaises(t *testing.T) {
 		}
 	}
 }
+
+// TestScanDeclared_RefusesADuplicateShortCodeBeforeAnyAdmission exercises the
+// function the generator's main calls, so the whole-set duplicate refusal is
+// pinned to the read itself: a duplicate between two conditions nothing raises
+// is refused here, ahead of the admission rule that would hide both.
+func TestScanDeclared_RefusesADuplicateShortCodeBeforeAnyAdmission(t *testing.T) {
+	t.Parallel()
+	ids, err := scanDeclared("testdata/dupcode", "example.test/dupcode")
+	if err == nil {
+		t.Fatalf("scanDeclared accepted one short code declared twice (%d identities)", len(ids))
+	}
+	for _, want := range []string{"pkg/alpha.ErrAlpha", "plugins/beta/betacore.ErrBeta", "E9201"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("refusal does not name %s: %v", want, err)
+		}
+	}
+}

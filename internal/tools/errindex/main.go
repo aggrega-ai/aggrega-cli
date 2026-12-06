@@ -199,21 +199,8 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	ids, err := scan(*root, modulePath)
+	ids, err := scanDeclared(*root, modulePath)
 	if err != nil {
-		fail(err)
-	}
-	if len(ids) == 0 {
-		// Both outputs read as "nothing is wrong" over an empty set: the page
-		// would render as an empty catalogue and the index as a clean slate. An
-		// empty extraction means the declaration form moved, so it is reported as
-		// the instrument failure it is rather than served as a result.
-		fail(fmt.Errorf("extracted zero identities from %s; the declaration form or the tree layout moved", *root))
-	}
-
-	// One short-code space covers every declared condition, raised or not: the
-	// admission rule below decides what a page carries, not what a code may be.
-	if err := refuseDuplicateShortCodes(ids); err != nil {
 		fail(err)
 	}
 
@@ -316,29 +303,19 @@ func main() {
 	haltPage := filepath.Join(*out, haltsRelPath)
 	advisoryPage := filepath.Join(*out, warningsRelPath)
 
-	// The regions are spliced one at a time, each by its own id into the page
-	// that carries it, and a page is re-read before each splice so a later
-	// splice sees the bytes an earlier one wrote. Splicing is idempotent, so a
+	// Every region of every page is spliced in memory, in this order, and
+	// nothing is written until all of them have succeeded, so a refusal in any
+	// region leaves every page as it was found. Splicing is idempotent, so a
 	// run over an already-current page writes nothing and leaves the file's
 	// modification time where it found it.
-	var updated []string
-	for _, r := range []struct{ path, id, body string }{
-		{page, regionID, region},
-		{page, shortCodeRegionID, shortCodeRegion},
-		{haltPage, haltRegionID, haltRegion},
-		{advisoryPage, advisoryRegionID, advisoryRegion},
-	} {
-		content, err := os.ReadFile(r.path)
-		if err != nil {
-			fail(err)
-		}
-		wrote, err := docsplice.WriteFile(r.path, string(content), r.id, r.body)
-		if err != nil {
-			fail(err)
-		}
-		if wrote && !slices.Contains(updated, r.path) {
-			updated = append(updated, r.path)
-		}
+	updated, err := docsplice.WriteRegions([]docsplice.Edit{
+		{Path: page, ID: regionID, Body: region},
+		{Path: page, ID: shortCodeRegionID, Body: shortCodeRegion},
+		{Path: haltPage, ID: haltRegionID, Body: haltRegion},
+		{Path: advisoryPage, ID: advisoryRegionID, Body: advisoryRegion},
+	})
+	if err != nil {
+		fail(err)
 	}
 
 	// The size of the set this run read is reported beside what it did with it.
@@ -556,6 +533,29 @@ func rejectCoverageDisagreement(covered map[string]bool, documented []Identity) 
 	b.WriteString("\n  the region is the lookup from a code to the entry that teaches the authoring fix, so a " +
 		"condition on one side and not the other resolves to nothing while reading as a resolved correspondence")
 	return fmt.Errorf("%s", b.String())
+}
+
+// scanDeclared reads every declared condition under root and refuses a tree
+// that yields none or that reports one short code for two conditions. The
+// duplicate refusal runs over the whole declared set, raised or not, before any
+// admission rule narrows it, so two trees that never link cannot share a code
+// merely because neither condition is published.
+func scanDeclared(root, modulePath string) ([]Identity, error) {
+	ids, err := scan(root, modulePath)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		// Both outputs read as "nothing is wrong" over an empty set: the page
+		// would render as an empty catalogue and the index as a clean slate. An
+		// empty extraction means the declaration form moved, so it is reported as
+		// the instrument failure it is rather than served as a result.
+		return nil, fmt.Errorf("extracted zero identities from %s; the declaration form or the tree layout moved", root)
+	}
+	if err := refuseDuplicateShortCodes(ids); err != nil {
+		return nil, err
+	}
+	return ids, nil
 }
 
 func fail(err error) {

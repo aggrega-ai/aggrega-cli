@@ -103,36 +103,21 @@ func main() {
 	}
 
 	page := filepath.Join(*out, filepath.FromSlash(pageRelPath))
-	content, err := os.ReadFile(page)
+
+	// Both regions are spliced in memory and the page is written once, only if
+	// the result differs from the file as read, so a refusal in the second
+	// region leaves the page as it was and an unchanged page keeps its
+	// modification time.
+	written, err := docsplice.WriteRegions([]docsplice.Edit{
+		{Path: page, ID: nodeScopedRegionID, Body: nodeScoped},
+		{Path: page, ID: boundaryRegionID, Body: boundaryScoped},
+	})
 	if err != nil {
 		fail(err)
 	}
-
-	// Both regions are spliced before anything is written, and the write is
-	// compared against the file as read rather than against the intermediate.
-	// Splicing the second region through a write helper that compares against
-	// what it was handed would report "unchanged" whenever only the first region
-	// moved, and silently drop that first splice on the floor.
-	next := string(content)
-	for _, region := range []struct{ id, inner string }{
-		{nodeScopedRegionID, nodeScoped},
-		{boundaryRegionID, boundaryScoped},
-	} {
-		next, err = docsplice.Splice(next, region.id, region.inner)
-		if err != nil {
-			fail(err)
-		}
-	}
-
-	// Skipping an identical write keeps an unchanged page's modification time
-	// stable, so a generator run over unchanged declarations leaves the tree
-	// exactly as it found it.
-	if next == string(content) {
+	if len(written) == 0 {
 		fmt.Println("unchanged", page)
 		return
-	}
-	if err := os.WriteFile(page, []byte(next), 0o644); err != nil {
-		fail(err)
 	}
 	fmt.Println("updated", page)
 }

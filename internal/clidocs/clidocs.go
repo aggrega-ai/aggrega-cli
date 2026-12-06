@@ -106,22 +106,18 @@ func Generate(root *cobra.Command, docsDir string) (Result, error) {
 
 	// Command summary in the overview chapter.
 	overview := filepath.Join(docsDir, "language-reference", "07-cli.md")
-	if body, err := os.ReadFile(overview); err == nil {
-		changed, werr := docsplice.WriteFile(overview, string(body), "command-list", renderCommandList(cmds))
+	if _, err := os.Stat(overview); err == nil {
+		// The overview also lists the commands that show the steps they wait on,
+		// read from the same rows the command line applies that surface from.
+		// Both regions are spliced before the page is written once.
+		written, werr := docsplice.WriteRegions([]docsplice.Edit{
+			{Path: overview, ID: "command-list", Body: renderCommandList(cmds)},
+			{Path: overview, ID: "waiting-commands", Body: renderWaitingCommands(cat)},
+		})
 		if werr != nil {
 			return res, werr
 		}
-		// The overview also lists the commands that show the steps they wait on,
-		// read from the same rows the command line applies that surface from.
-		if spliced, rerr := os.ReadFile(overview); rerr == nil {
-			more, werr := docsplice.WriteFile(overview, string(spliced), "waiting-commands", renderWaitingCommands(cat))
-			if werr != nil {
-				return res, werr
-			}
-			changed = changed || more
-		} else {
-			return res, fmt.Errorf("read %s: %w", overview, rerr)
-		}
+		changed := len(written) > 0
 		rel := filepath.Join("language-reference", "07-cli.md")
 		if changed {
 			res.Written = append(res.Written, rel)
@@ -129,7 +125,7 @@ func Generate(root *cobra.Command, docsDir string) (Result, error) {
 			res.Unchanged = append(res.Unchanged, rel)
 		}
 	} else if !os.IsNotExist(err) {
-		return res, fmt.Errorf("read %s: %w", overview, err)
+		return res, fmt.Errorf("stat %s: %w", overview, err)
 	}
 
 	// Global (root persistent) flags table.
