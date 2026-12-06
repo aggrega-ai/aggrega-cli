@@ -75,12 +75,14 @@ func TestVerdictLookupFallsThroughWhenTheCascadeHoldsNoArtifact(t *testing.T) {
 }
 
 // TestDualAttachedPluginIsGovernedByTheLockfilePinAtTheVerdictSocket pins the
-// shape of a plugin attached at a verdict role and a transform role: the
-// transform attachment's lockfile row makes the entity-fronted cascade answer the
-// verdict socket, so the lockfile's digest governs the bytes and the cache read
-// that compares the trust record's digest is not consulted. A change that made
-// the verdict socket consult the record here would fail this test, and is a
-// decision to take deliberately.
+// base-first order of VerdictLookup for a plugin attached at a verdict role and
+// a transform role. The test hands a pluginpath resolver with a lockfile pin
+// straight to VerdictLookup, which asks the base resolver first; with the pin
+// present the base answers, so the trust-record cache read is not consulted.
+// The dual-attached plugin reaches this base-first path because its lockfile
+// row answers in the cascade; the test does not run that cascade itself. A
+// change that made the verdict socket consult the record here would fail this
+// test, and is a decision to take deliberately.
 func TestDualAttachedPluginIsGovernedByTheLockfilePinAtTheVerdictSocket(t *testing.T) {
 	const artifactRef = "governance/dual-attached"
 	lockfilePinned := []byte("the-lockfile-pinned-bytes")
