@@ -379,12 +379,20 @@ var errSchemaConformance = cerrors.Register("schema-conformance", cerrors.Meta{
 // nothing to measure against — which is why this halts rather than passing the
 // payload through unchecked.
 //
-// Two faults reach it, and they are one condition because the remedy is the same
-// and the consequence of passing either over is identical. A contract may fail
-// to compile at all, and a contract may compile and then build no validator — a
-// body readable as compact form that is not a schema anything can validate
-// against. Splitting them would give one authoring mistake two identities to
-// match on while telling the author the same thing.
+// Three faults reach it, and they are one condition because the remedy is the
+// same and the consequence of passing any of them over is identical. A socket's
+// valueSchema or infraSchema may fail to compile at all; a contract may compile
+// and then build no validator — a body readable as compact form that is not a
+// schema anything can validate against; and a contract may name a format outside
+// the supported set. Splitting them would give one authoring mistake two
+// identities to match on while telling the author the same thing.
+//
+// As the catalog loads, an entity's own spec.schema that fails to compile does
+// not carry this condition: it carries the one its compile met — a compact-form
+// refusal or, for an unresolvable cross-document $ref,
+// [compactform.ErrUnresolvedSchemaLibraryRef] or
+// [compactform.ErrReferenceUnresolvable]. Only a spec.schema that compiled yet
+// builds no validator, or names an unsupported format, is this condition there.
 //
 // It is the counterpart of [ErrSchemaConformance] one step earlier: that
 // condition reports a payload failing a contract, this one reports that there is
@@ -395,8 +403,12 @@ var errSchemaConformance = cerrors.Register("schema-conformance", cerrors.Meta{
 // had gone.
 //
 // It is raised as the catalog loads, where the entity that declared the contract,
-// the pillar, the authored field and the source line are all known, and at
-// resolution for a contract that reached it without that reading.
+// the pillar, the authored field and the source line are all known: for a socket's
+// valueSchema or infraSchema in any of the three faults, for an entity's own
+// spec.schema in the last two, and for a SchemaLibrary entry naming an unsupported
+// format. It is raised again at resolution for a contract that reached it without
+// that reading: an unresolvable $ref in an entity's own spec.schema, which the
+// load reports under the reference conditions above, is this condition there.
 func ErrSchemaContractCompileFailure() error { return errSchemaContractCompileFailure }
 
 var errSchemaContractCompileFailure = cerrors.Register(
