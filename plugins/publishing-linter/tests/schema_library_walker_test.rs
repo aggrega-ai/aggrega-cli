@@ -157,10 +157,11 @@ fn walker_json_pointer_format_matches_rfc_6901() {
 
 #[test]
 fn escape_pointer_segment_encodes_tilde_before_slash() {
+    // This row pins the order: escaping `/` first would give `a~1b~c`, and
+    // escaping `~` second would then corrupt the `~1` just produced into
+    // `a~01b~0c`. Only the `~`-first order yields `a~1b~0c`.
     assert_eq!(escape_pointer_segment("a/b~c"), "a~1b~0c");
-    // A literal `~1` in the input must become `~01`: escaping `/` first
-    // would turn it into `~01` only by accident of order, and escaping
-    // `~` second would corrupt the `~1` just produced.
+    // A literal `~1` holds no `/`, so it becomes `~01` under either order.
     assert_eq!(escape_pointer_segment("~1"), "~01");
     assert_eq!(escape_pointer_segment("plain"), "plain");
 }
