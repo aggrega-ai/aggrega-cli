@@ -29,7 +29,7 @@ func terraformRouteCatalog() resolver.CatalogLookup {
 			return types.Plugin{
 				APIVersion: "aggrega.ai/v1beta1",
 				Kind:       "Plugin",
-				Metadata:   types.PluginMetadata{Name: "terraform", Version: "1.0.0", PluginType: "provider"},
+				Metadata:   types.PluginMetadata{Name: "terraform-routetest", Version: "1.0.0", PluginType: "provider"},
 				Spec: types.PluginSpec{
 					AbiVersion: "v1beta1",
 					Provider:   types.PluginProvider{Capabilities: []string{"terraform"}},

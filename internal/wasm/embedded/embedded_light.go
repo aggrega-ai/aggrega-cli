@@ -57,9 +57,30 @@ func SeedForTest(uri string, b []byte) (restore func()) {
 func URIs() []string { return nil }
 
 // LookupDescriptor mirrors the default-host signature so it compiles for a light
-// build. A light binary embeds no descriptors, so it always misses — no embedded
-// entry is ever enumerated to look one up for.
-func LookupDescriptor(uri string) ([]byte, bool) { return nil, false }
+// build. A light binary embeds no descriptors, so it misses for every URI a test
+// has not seeded (SeedDescriptorForTest) — no embedded entry is ever enumerated
+// to look one up for.
+func LookupDescriptor(uri string) ([]byte, bool) {
+	b, ok := descriptorRegistry[uri]
+	return b, ok
+}
+
+// descriptorRegistry holds descriptors a test seeds; a light binary embeds none.
+var descriptorRegistry = map[string][]byte{}
+
+// SeedDescriptorForTest mirrors the default-host seam so a test compiles and runs
+// under a light build. It is test-only.
+func SeedDescriptorForTest(uri string, b []byte) (restore func()) {
+	prev, had := descriptorRegistry[uri]
+	descriptorRegistry[uri] = b
+	return func() {
+		if had {
+			descriptorRegistry[uri] = prev
+			return
+		}
+		delete(descriptorRegistry, uri)
+	}
+}
 
 // LookupEntity mirrors the default-host signature so provider resolution
 // compiles for a light build. A light binary embeds no entities, so it always

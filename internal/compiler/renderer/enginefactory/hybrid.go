@@ -5,12 +5,14 @@ package enginefactory
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer/wasmengine"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
+	"github.com/aggrega-ai/aggrega-cli/internal/wasm/embedded"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -98,13 +100,15 @@ func NewHybrid(
 	// The version resolver shares resolvePluginIdentity with routeEngine, so a
 	// binding's reported provider-version is the one behind the engine the factory
 	// returns for it. A binding that resolves to no serving render_node plugin (no
-	// catalog, or an unsatisfiable pin) is version-less.
+	// catalog, or an unsatisfiable pin) is version-less. The version is the one the
+	// guest reports for itself (guestVersion), so the stamp never names a version
+	// the producing guest does not carry.
 	versionResolver := func(providerRef string) string {
 		plugin, routed, err := resolvePluginIdentity(providerRef, catalogLookup)
 		if err != nil || !routed {
 			return ""
 		}
-		return plugin.Metadata.Version
+		return guestVersion(plugin)
 	}
 	// The build-end closer releases each memoized engine's reused instance. It
 	// reads the same memo the factory populates; the render loop is a single
@@ -195,6 +199,27 @@ func resolvePluginIdentity(providerRef string, catalogLookup resolver.CatalogLoo
 		return types.Plugin{}, false, nil
 	}
 	return p, true, nil
+}
+
+// guestVersion is the version stamped on the artifacts a routed plugin renders.
+// Where the plugin is embedded in the binary, the guest that renders is the
+// embedded one, so the version is the one its own describe() report carries
+// (the build-extracted descriptor), not the entity's metadata.version: the two
+// are refreshed by different build steps and the stamp attributes rendered bytes
+// to the guest that produced them. For a plugin the binary does not embed there
+// is no descriptor to read without loading the guest, and the entity's version
+// stands; a registry plugin whose entity version differs from its guest's report
+// is already refused when it is pinned.
+func guestVersion(plugin types.Plugin) string {
+	raw, ok := embedded.LookupDescriptor(plugin.Coordinate())
+	if !ok {
+		return plugin.Metadata.Version
+	}
+	var desc wasm.PluginDescriptor
+	if err := json.Unmarshal(raw, &desc); err != nil || desc.Metadata == nil || desc.Metadata.Version == "" {
+		return plugin.Metadata.Version
+	}
+	return desc.Metadata.Version
 }
 
 // advertisesRenderNode reports whether the Plugin entity declares the export the

@@ -412,6 +412,22 @@ func SeedForTest(uri string, b []byte) (restore func()) {
 	}
 }
 
+// SeedDescriptorForTest registers uri→describe() descriptor JSON and returns a
+// function that removes it, restoring the prior state. It exists so a test in
+// another package can give a URI a descriptor whose version differs from the
+// entity that fronts it. It is test-only.
+func SeedDescriptorForTest(uri string, b []byte) (restore func()) {
+	prev, had := descriptorRegistry[uri]
+	descriptorRegistry[uri] = b
+	return func() {
+		if had {
+			descriptorRegistry[uri] = prev
+			return
+		}
+		delete(descriptorRegistry, uri)
+	}
+}
+
 // URIs returns the registered embedded plugin URIs in sorted order. Sorted so
 // any diagnostic that enumerates the embedded set is deterministic
 // (Deterministic Output invariant).
