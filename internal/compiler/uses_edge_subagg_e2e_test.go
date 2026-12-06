@@ -11,6 +11,8 @@ package compiler_test
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -317,5 +319,155 @@ func TestUsesEdgeSubagg_Deterministic(t *testing.T) {
 				t.Errorf("run %d: edge order drift at %d: %q vs %q", i, j, edges[j], firstEdges[j])
 			}
 		}
+	}
+}
+
+// edgeSizingModule is a catalog module whose `web` connects through the `peer`
+// socket to its own `store`, both of the minimal workspace's server type.
+const edgeSizingModule = `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: corpus-module
+  version: "1.0.0"
+spec:
+  components:
+    web:
+      type: core/server
+      values:
+        port: 8082
+      uses:
+        peer:
+          main:
+            target: store
+    store:
+      type: core/server
+      values:
+        port: 8083
+`
+
+// edgeSizingAggregate imports edgeSizingModule as `mod` and declares a root
+// connection of the same shape, `api` through `peer` to `api2`, so one Release
+// can size a root connection and a module connection side by side.
+const edgeSizingAggregate = `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: corpus-app
+  version: "1.0.0"
+spec:
+  aggregates:
+    mod:
+      type: corpus-module
+  components:
+    api:
+      type: core/server
+      values:
+        port: 8080
+      uses:
+        peer:
+          main:
+            target: api2
+    api2:
+      type: core/server
+      values:
+        port: 8081
+`
+
+// edgeSizingRelease places every component of edgeSizingAggregate and writes a
+// per-edge entry for the root connection and for the module connection when the
+// corresponding sizing is non-empty, with that sizing as the entry's `infra:`.
+func edgeSizingRelease(rootSizing, moduleSizing string) string {
+	entry := func(sizing string) string {
+		if sizing == "" {
+			return ""
+		}
+		return "          uses:\n            peer:\n              main:\n                infra: " + sizing + "\n"
+	}
+	placed := func(name, sizing string) string {
+		return "        " + name + ":\n          infra:\n            replicas: 1\n" + entry(sizing)
+	}
+	return `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: corpus-rel
+  environment: dev
+  version: "1.0.0"
+spec:
+  aggregate: corpus-app
+  manifest: corpus-manifest
+  boundaries:
+    main:
+      directory: ./dist/main
+      components:
+` + placed("api", rootSizing) + placed("api2", "") + placed("mod.web", moduleSizing) + placed("mod.store", "")
+}
+
+// TestUsesEdgeSubagg_EmptyInfraEntryIsMeasuredAsAtTheRoot proves that a Release
+// entry writing an empty `infra:` block on a module component's connection is
+// measured against a socket contract that requires a key, with the condition the
+// same entry on a root component's connection halts with, and that the
+// controls around it hold: an entry writing the key builds, and a connection
+// the Release wrote no entry for is not measured at either depth.
+//
+// Every row runs through the build and through the validation entry, the one a
+// Release validation, the editor daemon and the assistant tools reach, so the
+// verdict cannot differ between a surface that renders and one that does not.
+func TestUsesEdgeSubagg_EmptyInfraEntryIsMeasuredAsAtTheRoot(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name                     string
+		rootSizing, moduleSizing string
+		want                     error
+	}{
+		{
+			name:         "an empty block on a module connection halts",
+			moduleSizing: "{}",
+			want:         resolver.ErrSchemaConformance(),
+		},
+		{
+			name:       "an empty block on a root connection halts",
+			rootSizing: "{}",
+			want:       resolver.ErrSchemaConformance(),
+		},
+		{
+			name:         "a module entry writing the required key builds",
+			moduleSizing: "{ tier: gold }",
+		},
+		{
+			name: "connections the Release wrote no entry for build",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			wf := baseWorkspaceFiles()
+			wf.component = socketedCorpusComponent("      infraSchema:\n        tier: { type: string, required: true }\n")
+			wf.recipe = providingCorpusRecipe
+			wf.aggregate = edgeSizingAggregate
+			wf.release = edgeSizingRelease(tc.rootSizing, tc.moduleSizing)
+			in := writeMinimalWorkspace(t, wf)
+			module := filepath.Join(in.CatalogPaths[0], "aggregates", "corpus-module.yaml")
+			if err := os.MkdirAll(filepath.Dir(module), 0o755); err != nil {
+				t.Fatalf("create the module directory: %v", err)
+			}
+			if err := os.WriteFile(module, []byte(edgeSizingModule), 0o644); err != nil {
+				t.Fatalf("write the module: %v", err)
+			}
+
+			_, buildErr := pipelinetest.BuildE(t, in)
+			_, validateErr := pipelinetest.Tier4E(t, in)
+			for _, run := range []struct {
+				entry string
+				err   error
+			}{{"build", buildErr}, {"validation", validateErr}} {
+				if tc.want == nil {
+					if run.err != nil {
+						t.Errorf("the %s entry must accept the Release; got %v", run.entry, run.err)
+					}
+					continue
+				}
+				if !errors.Is(run.err, tc.want) {
+					t.Errorf("the %s entry answered %v; want %v", run.entry, run.err, tc.want)
+				}
+			}
+		})
 	}
 }

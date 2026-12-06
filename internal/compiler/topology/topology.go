@@ -1042,8 +1042,9 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 // (ResolvedParameters), so conformance is fully parameter-aware: conditional
 // x-aggrega-when / x-aggrega-validate predicates evaluate against the
 // sub-aggregate's parameter context, the same as root components evaluate
-// against theirs. Returns violations in flat.Nodes author order then edge
-// order — deterministic.
+// against theirs. Returns violations in flat.Nodes author order, then the
+// Release's per-edge entries in the order the document declares them —
+// deterministic.
 //
 // The rules asked here are the SAME rules the resolve asks, reached through the
 // resolver's exported validators rather than restated, because the only thing
@@ -1255,21 +1256,38 @@ func guardSubAggregateNodes(flat *flattenResult, edges []NormalizedEdge, cfg Bui
 		}
 	}
 
-	// Per-edge operator infra: the Release-merged infra lives on the resolved
-	// edge. Validate edges whose source is a sub-aggregate node, against the
-	// source node's resolved parameter context.
-	for _, e := range edges {
-		if e.Infra.Len() == 0 {
-			continue
-		}
-		src, ok := flat.Nodes.Get(e.Source)
+	// Per-edge operator infra, asked of every entry the Release's per-edge
+	// surface writes against a module-contributed component that reached a
+	// connection, against the consuming node's resolved parameter context. The
+	// entries, and the sizing each carries, are read through the one fold of that
+	// surface, which is the axis the rule over a root component's entries is
+	// invoked along and the sizing it measures.
+	//
+	// The entries are read as authorship rather than as content. An entry whose
+	// `infra:` block is empty is still an entry the operator wrote, and it is the
+	// maximal violation of a key the socket's contract declares required; a
+	// connection the Release wrote no entry for is not this document's to answer
+	// for, and no entry for it is enumerated. The sizing a drawn connection
+	// carries cannot stand in for either reading: it is empty for both, and it is
+	// also empty under an entry whose merge was withheld because the entry names
+	// a conflicting target, whose own sizing is what the operator wrote.
+	//
+	// An entry that reached no connection is not measured here. Where it
+	// configures something, the rule over the finished composition reports that
+	// the configuration lands nowhere, which is the larger fault: whether the
+	// sizing would conform does not matter while nothing carries it.
+	for _, ref := range resolver.ReleaseEdgeEntries(release) {
+		src, ok := flat.Nodes.Get(ref.NodeID)
 		if !ok || src.SourceAggregate == "" {
 			continue
 		}
-		if compiled, ok := resolver.CompileSocketPillarSchema(catalog, src.ComponentType, e.Socket, "infra"); ok {
+		if _, drawn := drawnConnection(edges, ref.NodeID, ref.Socket, ref.Alias); !drawn {
+			continue
+		}
+		if compiled, ok := resolver.CompileSocketPillarSchema(catalog, src.ComponentType, ref.Socket, "infra"); ok {
 			errs = append(errs, resolver.ValidatePillarConformance(
-				compiled, "infra", e.Infra, src.ResolvedParameters, entity,
-				fmt.Sprintf(".%s.uses[%q][%q]", e.Source, e.Socket, e.Alias), "the socket infraSchema")...)
+				compiled, "infra", ref.Entry.Infra, src.ResolvedParameters, entity,
+				fmt.Sprintf(".%s.uses[%q][%q]", ref.NodeID, ref.Socket, ref.Alias), "the socket infraSchema")...)
 		}
 	}
 
@@ -1604,13 +1622,9 @@ func configurationNamed(infra, attachments bool) string {
 // out-of-range per-edge infra, on a sub-aggregate node and be accepted in silence.
 //
 // The rule is the socket-allowlist one: the socket must exist in the consuming
-// component's usesSchema. Per-edge `infra` conformance is not asked here,
-// because by the time this runs an entry's infra has necessarily reached an
-// edge — the entry either named a target, which drew one, or landed on one the
-// module declared — and the merged result is validated by the per-edge walk
-// above. An entry whose infra reached no edge has already halted at the
-// unbound-configuration sweep; validating a value that goes nowhere would
-// report the lesser of the two faults.
+// component's usesSchema. Per-edge `infra` conformance over the same entries is
+// asked beside the module's other per-edge rules, in [guardSubAggregateNodes],
+// for each entry that reached a connection.
 //
 // Walk order is the shared Release-boundary walk's, so violations are
 // deterministic across runs.

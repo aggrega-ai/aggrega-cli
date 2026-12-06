@@ -396,14 +396,22 @@ func (v *topologyView) PerEdgeConnectionDrawn(node string, socket string, alias 
 }
 
 // connectionAt returns the connection the composition drew at one coordinate, and
-// whether it drew one at all.
-//
-// It is the one lookup both connection-keyed facts read, so membership and the
-// value a member carries are two readings of one search rather than two searches
-// free to disagree about which connection they found.
+// whether it drew one at all, through [drawnConnection] over the connections
+// this presentation holds.
 func (v *topologyView) connectionAt(node, socket, alias string) (NormalizedEdge, bool) {
-	for i := range v.edges {
-		e := v.edges[i]
+	return drawnConnection(v.edges, node, socket, alias)
+}
+
+// drawnConnection returns the connection a composition drew at one coordinate,
+// and whether it drew one there at all.
+//
+// It is the one search the connection-keyed facts read, and the one the
+// sub-aggregate pass reads to ask whether a Release entry reached a connection,
+// so membership and the value a member carries are two readings of one search
+// rather than searches free to disagree about which connection they found.
+func drawnConnection(edges []NormalizedEdge, node, socket, alias string) (NormalizedEdge, bool) {
+	for i := range edges {
+		e := edges[i]
 		if e.Source == node && e.Socket == socket && e.Alias == alias {
 			return e, true
 		}

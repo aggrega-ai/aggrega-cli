@@ -814,3 +814,189 @@ func TestResolveExportTarget_CycleHalts(t *testing.T) {
 		t.Fatal("resolveExportTarget did not terminate on a cyclic alias table")
 	}
 }
+
+// sizedEdgeCatalog declares a consumer whose `databases` socket requires one
+// per-edge sizing key and gives it no default, so an entry that writes no sizing
+// is observable: without the required key an empty block conforms and every
+// row reading it would pass for the wrong reason.
+func sizedEdgeCatalog(t *testing.T) resolver.CatalogLookup {
+	t.Helper()
+	const svcYAML = `apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: app/svc
+  version: "1.0.0"
+spec:
+  usesSchema:
+    databases:
+      selector: "component.aggrega.ai/type=db"
+      infraSchema:
+        storage_class: { type: string, required: true }
+`
+	const dbYAML = `apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: app/db
+  version: "1.0.0"
+spec: {}
+`
+	var svc, db types.Component
+	if err := yaml.Unmarshal([]byte(svcYAML), &svc); err != nil {
+		t.Fatalf("svc fixture parse: %v", err)
+	}
+	if err := yaml.Unmarshal([]byte(dbYAML), &db); err != nil {
+		t.Fatalf("db fixture parse: %v", err)
+	}
+	return resolver.CatalogLookup{
+		Component: func(u string) (types.Component, bool) {
+			switch u {
+			case "app/svc:1.0.0":
+				return svc, true
+			case "app/db:1.0.0":
+				return db, true
+			}
+			return types.Component{}, false
+		},
+	}
+}
+
+// buildSubAggregateEdgeSizing builds a root that imports one module, whose
+// consumer draws `databases.main` to the module's store, under a Release placing
+// every module component. entry is the body of the Release's per-edge entry for
+// that connection, indented under the alias; empty writes no entry at all.
+//
+// The module also declares a second store that nothing connects to, so a row can
+// name a target other than the one the connection was drawn to.
+func buildSubAggregateEdgeSizing(t *testing.T, entry string) error {
+	t.Helper()
+	const aggYAML = `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: demo
+spec:
+  aggregates:
+    mod:
+      type: ./mod.yaml
+`
+	const modYAML = `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: mod
+spec:
+  components:
+    consumer:
+      type: app/svc:1.0.0
+      uses:
+        databases:
+          main:
+            target: store
+    store:
+      type: app/db:1.0.0
+    spare:
+      type: app/db:1.0.0
+`
+	consumer := "        mod.consumer: {}\n"
+	if entry != "" {
+		consumer = "        mod.consumer:\n          uses:\n            databases:\n              main:\n" + entry
+	}
+	relYAML := `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: demo-prod
+spec:
+  boundaries:
+    prod:
+      components:
+        mod.store: {}
+        mod.spare: {}
+` + consumer
+	_, err := buildResultWithCatalog(t, sizedEdgeCatalog(t), aggYAML, relYAML, modYAML)
+	return err
+}
+
+// TestSubAggregateEdgeEmptyInfraBlockIsCheckedAgainstTheSocketSchema proves that
+// a Release entry writing an empty `infra:` block on a connection of a
+// module-contributed component is measured against the socket's contract, and
+// that the finding is positioned at that connection.
+//
+// The control is a connection the Release wrote no entry for. Both leave the
+// connection carrying no sizing, and they need opposite treatment: an empty
+// entry is the maximal violation of a key the contract declares required, while
+// a connection with no entry is not the Release's to answer for. A check bounded
+// on what the connection carries cannot tell the two apart.
+func TestSubAggregateEdgeEmptyInfraBlockIsCheckedAgainstTheSocketSchema(t *testing.T) {
+	t.Parallel()
+
+	err := buildSubAggregateEdgeSizing(t, "                infra: {}\n")
+	if !errors.Is(err, resolver.ErrSchemaConformance()) {
+		t.Fatalf("an empty infra block against a socket requiring a key must halt with the "+
+			"conformance condition; got %v", err)
+	}
+	var multi *resolver.MultiResolverError
+	if !errors.As(err, &multi) {
+		t.Fatalf("want the halt to carry its findings; got %T", err)
+	}
+	if len(multi.Violations) != 1 {
+		t.Fatalf("want one finding for the one empty entry; got %d: %v", len(multi.Violations), multi.Violations)
+	}
+	if got, want := multi.Violations[0].Field, `.mod.consumer.uses["databases"]["main"].infra.storage_class`; got != want {
+		t.Errorf("the finding is positioned at %q; want %q, the connection the entry configures", got, want)
+	}
+
+	if err := buildSubAggregateEdgeSizing(t, ""); err != nil {
+		t.Errorf("a connection the Release wrote no entry for must not be measured; got %v", err)
+	}
+}
+
+// TestSubAggregateEdgeInfraBoundsOnAuthorship proves which Release entries
+// against a module-contributed component the socket's sizing contract is
+// measured for: every entry the Release wrote, read as authorship rather than
+// as content, and each one by the sizing it wrote.
+//
+// The last row is what reading each entry's own sizing buys. An entry naming a
+// target other than the one the connection was drawn to leaves the connection
+// as declared and merges none of its sizing into it, so the connection carries
+// nothing; measuring the connection's sizing would report the required key
+// missing from an entry that wrote it. That entry's fault is the retarget, which
+// a rule of its own reports.
+func TestSubAggregateEdgeInfraBoundsOnAuthorship(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		entry string
+		// halts is whether the build must carry the conformance condition; a row
+		// that must not carry it asserts that, whatever else the build reports.
+		halts bool
+	}{
+		{
+			name:  "an entry writing an empty infra block is measured",
+			entry: "                infra: {}\n",
+			halts: true,
+		},
+		{
+			name:  "an entry writing neither a target nor infra is measured",
+			entry: "                {}\n",
+			halts: true,
+		},
+		{
+			name:  "an entry writing the required key conforms",
+			entry: "                infra:\n                  storage_class: fast\n",
+		},
+		{
+			name:  "a connection the Release wrote no entry for is not measured",
+			entry: "",
+		},
+		{
+			name:  "an entry naming another target is measured by the sizing it wrote",
+			entry: "                target: mod.spare\n                infra:\n                  storage_class: fast\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := buildSubAggregateEdgeSizing(t, tc.entry)
+			if got := errors.Is(err, resolver.ErrSchemaConformance()); got != tc.halts {
+				t.Fatalf("carries the conformance condition = %v; want %v (build returned %v)", got, tc.halts, err)
+			}
+		})
+	}
+}
