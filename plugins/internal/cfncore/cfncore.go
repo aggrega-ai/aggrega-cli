@@ -767,7 +767,9 @@ func newAssembledSpace(name string) *assembledSpace {
 // spaces.
 func (s *assembledSpace) insert(nodeID string, e stackEntry) error {
 	if existing, taken := s.entries[e.key]; taken && !sameBody(existing, e.value) {
-		return fmt.Errorf("cloudformation-provider: in key space %q node %q contributes the name %q, which node %q already contributed with different content; change what one of them is named so each name addresses one thing", s.name, nodeID, e.key, s.byNode[e.key])
+		return cerrors.Wrap(plugincondition.ErrPluginOutputNameCollision(),
+			cerrors.TranslationError, cerrors.SourceLocation{},
+			fmt.Sprintf("cloudformation-provider: in key space %q node %q contributes the name %q, which node %q already contributed with different content; change what one of them is named so each name addresses one thing", s.name, nodeID, e.key, s.byNode[e.key]))
 	}
 	s.entries[e.key] = e.value
 	s.byNode[e.key] = nodeID
@@ -1256,8 +1258,10 @@ func resourceLogicalIDRefusal(nodeID string, ids []string) error {
 	if len(clauses) == 0 {
 		return nil
 	}
-	return fmt.Errorf("cloudformation-provider: component %q names a resource the assembled stack cannot address: %s; a resource logical id admits only letters and digits, and this provider emits the id a Recipe authored rather than rewriting it — so name the resource in letters and digits alone, either by having the Recipe author a logical id of its own rather than passing a name straight through, or by naming whatever it does pass through in letters and digits alone",
-		nodeID, strings.Join(clauses, "; "))
+	return cerrors.Wrap(plugincondition.ErrPluginValueNotRepresentable(),
+		cerrors.TranslationError, cerrors.SourceLocation{},
+		fmt.Sprintf("cloudformation-provider: component %q names a resource the assembled stack cannot address: %s; a resource logical id admits only letters and digits, and this provider emits the id a Recipe authored rather than rewriting it — so name the resource in letters and digits alone, either by having the Recipe author a logical id of its own rather than passing a name straight through, or by naming whatever it does pass through in letters and digits alone",
+			nodeID, strings.Join(clauses, "; ")))
 }
 
 // carriedSectionNameRefusal reports why a CloudFormation template cannot address
@@ -1289,8 +1293,10 @@ func carriedSectionNameRefusal(nodeID, section string, names []string) error {
 	if len(clauses) == 0 {
 		return nil
 	}
-	return fmt.Errorf("cloudformation-provider: component %q names a %s entry the assembled stack cannot address: %s; a name in the %s section admits only letters and digits, and this provider carries the section under exactly the names its author wrote — so name the entry in letters and digits alone",
-		nodeID, section, strings.Join(clauses, "; "), section)
+	return cerrors.Wrap(plugincondition.ErrPluginValueNotRepresentable(),
+		cerrors.TranslationError, cerrors.SourceLocation{},
+		fmt.Sprintf("cloudformation-provider: component %q names a %s entry the assembled stack cannot address: %s; a name in the %s section admits only letters and digits, and this provider carries the section under exactly the names its author wrote — so name the entry in letters and digits alone",
+			nodeID, section, strings.Join(clauses, "; "), section))
 }
 
 // alphabetClauses reports one clause per name a CloudFormation template cannot

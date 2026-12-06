@@ -946,3 +946,50 @@ func TestLinkHaltsOnAReadKeyTheEdgeDoesNotCarry(t *testing.T) {
 		check(t, err)
 	})
 }
+
+// TestAssembleRefusalsCarryAPluginCondition holds the assembler's merge and
+// addressing refusals to the plugin conditions their siblings carry, so a build
+// that halts on one prints a short code and a caller matches it through the
+// accessor rather than the sentence.
+//
+// One fault per row: two contributors give one carried-section name different
+// content (a slot holding two things), a resource logical id and a carried
+// section entry name each carry a character the target has no form for.
+func TestAssembleRefusalsCarryAPluginCondition(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		nodes []NodeFragment
+		want  error
+	}{
+		{
+			name: "same name with different content in a carried section",
+			nodes: []NodeFragment{
+				{NodeID: "first", Files: [][]byte{[]byte("Resources:\n  StoreQueue:\n    Type: AWS::SQS::Queue\nMetadata:\n  Notes:\n    Detail: one\n")}},
+				{NodeID: "second", Files: [][]byte{[]byte("Resources:\n  OtherQueue:\n    Type: AWS::SQS::Queue\nMetadata:\n  Notes:\n    Detail: two\n")}},
+			},
+			want: plugincondition.ErrPluginOutputNameCollision(),
+		},
+		{
+			name:  "resource logical id outside the alphabet",
+			nodes: []NodeFragment{{NodeID: "payments", Files: [][]byte{resourceFragment("payments-db")}}},
+			want:  plugincondition.ErrPluginValueNotRepresentable(),
+		},
+		{
+			name:  "carried section entry name outside the alphabet",
+			nodes: []NodeFragment{{NodeID: "payments", Files: [][]byte{carriedSectionFragment(sectionParameters, "payments-db")}}},
+			want:  plugincondition.ErrPluginValueNotRepresentable(),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := AssembleStack(tc.nodes)
+			if err == nil {
+				t.Fatal("expected a halt; got nil error")
+			}
+			if !errors.Is(err, tc.want) {
+				t.Errorf("the refusal does not carry its registered condition: %v", err)
+			}
+		})
+	}
+}
