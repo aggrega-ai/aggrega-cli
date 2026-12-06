@@ -109,3 +109,27 @@ func TestWriteFileSkipsAnIdenticalWrite(t *testing.T) {
 		t.Errorf("new content not written:\n%s", got)
 	}
 }
+
+func TestSpliceRefusesRepeatedRegionID(t *testing.T) {
+	pair := func(body string) string {
+		return "<!-- BEGIN GENERATED: id1 -->\n" + body + "\n<!-- END GENERATED: id1 -->\n"
+	}
+	cases := map[string]string{
+		"two complete pairs": pair("first") + "\ncurated\n\n" + pair("second"),
+		"begin marker twice": pair("first") + "\n<!-- BEGIN GENERATED: id1 -->\n",
+	}
+	for name, content := range cases {
+		t.Run(name, func(t *testing.T) {
+			got, err := Splice(content, "id1", "new")
+			if err == nil {
+				t.Fatalf("splice of a repeated id returned nil error; output %q", got)
+			}
+			if !strings.Contains(err.Error(), "id1") || !strings.Contains(err.Error(), "more than once") {
+				t.Fatalf("error %q does not name the id and %q", err, "more than once")
+			}
+			if got != "" {
+				t.Fatalf("refused splice returned content %q, want empty", got)
+			}
+		})
+	}
+}

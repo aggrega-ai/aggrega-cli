@@ -40,14 +40,19 @@ const (
 // are absent the block is appended after the existing content, so a page can be
 // grown a region without hand-placing one.
 //
-// Unbalanced markers, or an end marker preceding its begin marker, are errors
-// rather than a best-effort splice: a half-marked page is an authoring mistake,
-// and writing generated content into an unknown position would be worse than
-// refusing.
+// Unbalanced markers, an end marker preceding its begin marker, and a marker
+// of the id occurring more than once are errors rather than a best-effort
+// splice: a half-marked or doubly-marked page is an authoring mistake, and
+// writing generated content into an unknown position, or into only the first
+// of several regions, would be worse than refusing.
 func Splice(content, id, inner string) (string, error) {
 	begin := fmt.Sprintf(beginMarker, id)
 	end := fmt.Sprintf(endMarker, id)
 	block := begin + "\n" + inner + "\n" + end
+
+	if strings.Count(content, begin) > 1 || strings.Count(content, end) > 1 {
+		return "", fmt.Errorf("region id %q marker appears more than once", id)
+	}
 
 	bi := strings.Index(content, begin)
 	ei := strings.Index(content, end)
@@ -83,7 +88,8 @@ func Splice(content, id, inner string) (string, error) {
 // A page carrying only one of the two markers reports false rather than
 // returning whatever follows the one it found: a half-marked page is an
 // authoring mistake, and reading an unbounded tail as generated content would be
-// worse than reporting nothing.
+// worse than reporting nothing. A page carrying the id twice reads as its first
+// pair; Splice refuses such a page, so a writer never produces one.
 func Region(content, id string) (string, bool) {
 	begin := fmt.Sprintf(beginMarker, id)
 	end := fmt.Sprintf(endMarker, id)
