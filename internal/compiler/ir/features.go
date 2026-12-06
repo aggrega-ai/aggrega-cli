@@ -1041,10 +1041,10 @@ func attachmentSiteRuleFor(
 // type the entry leaves out, against the type the attachment carries once the
 // cascade has folded.
 //
-// It is that rule's post-cascade half. An entry naming its type is measured by
-// the rule over the Release's component entries before the documents are
-// flattened, against the type it names, which the merge holds every other block
-// to. An entry naming none carries the type of the attachment of the same name
+// It is that rule's post-cascade half. An entry naming its type is measured
+// against the type it names, which the merge holds every other block to: by the
+// rule over the Release's component entries, or, for a component a module
+// contributes, as the composition is flattened. An entry naming none carries the type of the attachment of the same name
 // another block declares — the Aggregate's entry for the component, or a scope
 // above it — and the cascade is the one place that settles it, so the sockets
 // the entry wires are measured here against the merged attachment, through the
