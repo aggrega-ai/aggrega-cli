@@ -82,6 +82,11 @@ pub use governancecore::annotations::DECISION_KEY;
 /// second spelling of them to keep in step. A decision missing one of them is
 /// refused rather than defaulted, because an annotation with an empty key or an
 /// empty coordinate is not something a policy meant to ask for.
+///
+/// Two decisions naming one component and one annotation key are both passed on,
+/// and the build refuses the pair rather than keep either, naming the component,
+/// the key and the position of each; a policy reaches one decision for each
+/// annotation on a component.
 pub fn injections(decisions: &[CollectedDecision]) -> anyhow::Result<Vec<AnnotationInjection>> {
     let mut injections = Vec::with_capacity(decisions.len());
     for collected in decisions {

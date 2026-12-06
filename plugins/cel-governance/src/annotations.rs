@@ -64,12 +64,11 @@
 //! feature and so reaches the rendered output, which is why an arbitrary order
 //! would mean the same input rendering differently from one build to the next.
 //!
-//! Two decisions naming one component and one annotation key with different values
-//! are both reported, in ascending order of value, compared as the JSON each is
-//! carried as. The build applies them in the order they are reported, so the last
-//! of them is the value the annotation ends up with — and because the order is the
-//! values' own, which value that is does not depend on how the policy was written
-//! out.
+//! Two decisions naming one component and one annotation key are both reported,
+//! whatever their values, side by side in the order above. The build refuses the
+//! pair rather than keep either, naming the component, the key and the position of
+//! each: which of two decisions would survive is not something a policy's author
+//! can choose, so a policy reaches one decision for each annotation on a component.
 
 use aggrega_abi::AnnotationInjection;
 use governancecore::annotations::{check, DECISION_KEY};

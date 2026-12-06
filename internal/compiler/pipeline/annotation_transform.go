@@ -307,6 +307,15 @@ func injectedAnnotationValue(inj AnnotationInjection) (*types.AnnotationValue, e
 // impossible; the coordinate and value checks are the confinement the host
 // enforces at apply.
 //
+// It also rejects — with [ErrAnnotationInjectionDuplicateTarget] — two
+// injections that set one annotation key on one component, keyed as the
+// provenance side-table keys an injection, whatever their values: applied in
+// order the later would win, and the order is the plugin's, not the author's.
+// Two different attached plugins that set one annotation apply in the declared
+// attachment order, so there the author chooses the survivor. The label-transform
+// role keeps its stated contract instead: the later of two patches naming one
+// label wins, which is how a label plugin's rule order picks the value.
+//
 // Every injection is checked before any is applied, so a refused output leaves
 // the Release exactly as the plugin found it.
 //
@@ -321,6 +330,7 @@ func applyAnnotationInjections(rr *resolver.ResolveResult, out AnnotationTransfo
 		return nil
 	}
 	values := make([]*types.AnnotationValue, len(out.Injections))
+	firstAt := make(map[string]int, len(out.Injections))
 	for i, inj := range out.Injections {
 		if !targetSet[annotationTargetKey(inj.BoundaryPath, inj.ComponentName)] {
 			return fmt.Errorf("%w: injection targets boundary %q component %q (annotation %q)",
@@ -330,6 +340,12 @@ func applyAnnotationInjections(rr *resolver.ResolveResult, out AnnotationTransfo
 		if err != nil {
 			return err
 		}
+		target := resolver.AnnotationProvenanceKey(inj.BoundaryPath, inj.ComponentName, inj.AnnotationKey)
+		if first, seen := firstAt[target]; seen {
+			return fmt.Errorf("%w: injections %d and %d both set annotation %q on boundary %q component %q; remove one, since the role takes one decision for each annotation on a component",
+				ErrAnnotationInjectionDuplicateTarget(), first, i, inj.AnnotationKey, inj.BoundaryPath, inj.ComponentName)
+		}
+		firstAt[target] = i
 		values[i] = value
 	}
 	if rr.AnnotationProvenance == nil {

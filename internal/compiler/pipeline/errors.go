@@ -45,3 +45,23 @@ var errAnnotationInjectionRejected = cerrors.Register("annotation-injection-reje
 		"target, or carrying a value no annotation takes. It reports a guest whose returned output does not conform to the " +
 		"shape the annotation-transform role admits; nothing an author wrote decides it."),
 })
+
+// ErrAnnotationInjectionDuplicateTarget is the ABI-stable sentinel for an
+// annotation-transform plugin whose output carries two injections that set one
+// annotation key on one component: the same boundary path, component name and
+// annotation key, whatever the two values are. Applying both would leave the
+// later one standing, and the order the plugin reports its injections in is its
+// own — an engine sorts what its policy decided, so an author cannot choose which
+// of two decisions survives by how the policy is written. The build halts rather
+// than pick one, and the wrapping error names the component, the annotation key
+// and the position of both injections, so whoever maintains the plugin or its
+// policy can remove one.
+func ErrAnnotationInjectionDuplicateTarget() error { return errAnnotationInjectionDuplicateTarget }
+
+var errAnnotationInjectionDuplicateTarget = cerrors.Register("annotation-injection-duplicate-target", cerrors.Meta{
+	ShortCode: "E0385",
+	Message:   "annotation-transform plugin output was rejected: two injections set one annotation on one component",
+	RulePlace: cerrors.NotARule("A plugin returned two injections naming one boundary path, component and annotation key. " +
+		"It reports a guest whose returned output does not conform to the shape the annotation-transform role admits, " +
+		"one injection for each annotation on a component; the check reads only that output."),
+})
