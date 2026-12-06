@@ -46,7 +46,7 @@ const (
 //
 // The export and stack names carry the consumed endpoint's Release as their
 // leading scope segment, so two distinct Releases sharing an account and region —
-// each with the same boundary path and component — produce distinct export and
+// each with the same output path and component — produce distinct export and
 // stack names. Every name is a deterministic pointer string the compiler pipes
 // and never resolves against AWS state.
 //

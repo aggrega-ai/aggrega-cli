@@ -544,6 +544,18 @@ type fragmentClaim struct {
 // stack rides through as its long-form intrinsic. A fragment carrying none of
 // these sections claims nothing, which is a valid answer rather than an error.
 //
+// The walk has two callers. The assembly path reads each fragment to build the
+// stack's entries. The declaration path ([DeclaredNames] and
+// [DeclaredNamesSourced]) reads the same walk and keeps the names alone: the
+// authored entry bodies are already in the claim it receives, and it returns
+// names only. So the bodies an Outputs block authors are available to the
+// declaration path, not only to assembly.
+//
+// Every derived export name already crosses the ABI boundary. The publish handle
+// carries each one under a provider-specific key prefix ([handleExportNamePrefix],
+// in link.go). The host must not read a name from there: that would make the host
+// know one provider's prefix convention, which belongs to that provider.
+//
 // This is the single derivation of which names a fragment claims. The merge
 // inserts these entries and [DeclaredNames] gathers them across a node's
 // fragments and reports their keys, so the set a node declares to the host is by
