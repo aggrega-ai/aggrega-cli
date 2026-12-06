@@ -70,10 +70,12 @@ type verdictPluginRead struct {
 // pull acquired it from a registry, and the cache tier is that acquisition.
 //
 // A plugin reaches the record only through these two tiers. The copy the binary
-// embeds is not consulted here, so a verdict plugin whose artifact was not acquired
-// from a registry — a catalog entity whose .wasm sits in the cache without a pull
-// having filled it — resolves to nothing and is not recorded. The record holds what
-// was acquired, and this reading follows from that.
+// embeds is not consulted here. A local-catalog hit is read but carries no manifest
+// and is not cache-served, so it is not held to a signature the cache read would
+// have carried. Only a plugin absent from both tiers resolves to nothing. Whether an
+// identity is recorded is decided by the pull, which records one only for a plugin
+// it read from the content cache (cacheVerdictSocketPlugins); this reading reports
+// the tier that served the entity.
 func readVerdictPlugin(view *catalog.LazyLookup, uri string) (verdictPluginRead, bool) {
 	if view == nil || uri == "" {
 		return verdictPluginRead{}, false
