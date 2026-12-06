@@ -407,3 +407,70 @@ func aWorkspaceThatStoppedResolving(t *testing.T) string {
 	}
 	return root
 }
+
+// TestResolveToolWorkspaceFailureIsAnExplainedError sends a call whose workspace
+// root names no folder. The refusal reaches the caller as an explained error: the
+// action that did not happen, the resolver's own reason, and the pointer to the
+// page teaching which workspace a call is answered in.
+//
+// 🔴 PLANTED DEFECT: answer the failure with the bare resolver error instead of
+// explainToolError and the action line and the pointer both go missing.
+func TestResolveToolWorkspaceFailureIsAnExplainedError(t *testing.T) {
+	s := newTestServer(t)
+	missing := filepath.Join(t.TempDir(), "no-such-workspace")
+
+	res := callTool(t, s, "validate", map[string]any{"release": "release.yaml", "workspace_root": missing})
+	if !res.IsError {
+		t.Fatalf("a root naming no folder was not refused: %s", res.Content[0].Text)
+	}
+	text := res.Content[0].Text
+	if !strings.HasPrefix(text, "Could not resolve the workspace for validation.") {
+		t.Errorf("the refusal does not open with the action that did not happen:\n%s", text)
+	}
+	if !strings.Contains(text, missing) {
+		t.Errorf("the refusal does not carry the resolver's reason naming the root %q:\n%s", missing, text)
+	}
+	if pointer := docPointerLine(docServerReference); !strings.HasSuffix(text, pointer) {
+		t.Errorf("the refusal does not close with the pointer %q:\n%s", pointer, text)
+	}
+	// Both refusals are prose-only failure results (the fidelity ledger records
+	// them): no operation ran, so the text block is the whole of the answer.
+	if len(res.Content) != 1 {
+		t.Errorf("the refusal carries %d content block(s), want the one text block", len(res.Content))
+	}
+}
+
+// TestCatalogLoadFailureIsAnExplainedError validates a catalog whose directory
+// holds a document that cannot be loaded. The refusal reaches the caller as an
+// explained error: the action line, the loader's own account naming the file, and
+// the pointer to the Component page.
+//
+// 🔴 PLANTED DEFECT: answer the load failure with the bare error and the action
+// line and the pointer both go missing.
+func TestCatalogLoadFailureIsAnExplainedError(t *testing.T) {
+	s := newTestServer(t)
+	root := t.TempDir()
+	catalogDir := filepath.Join(root, "catalog")
+	if err := os.MkdirAll(catalogDir, 0o755); err != nil {
+		t.Fatalf("make %s: %v", catalogDir, err)
+	}
+	broken := filepath.Join(catalogDir, "broken.yaml")
+	if err := os.WriteFile(broken, []byte("apiVersion: aggrega.ai/v1alpha1\nkind: [unterminated\n"), 0o644); err != nil {
+		t.Fatalf("write %s: %v", broken, err)
+	}
+
+	res := callTool(t, s, "validate", validateArgs{Catalog: true, WorkspaceRoot: root, CatalogDirs: []string{catalogDir}})
+	if !res.IsError {
+		t.Fatalf("a catalog holding an unloadable document was not refused: %s", res.Content[0].Text)
+	}
+	text := res.Content[0].Text
+	if !strings.HasPrefix(text, "Catalog validation could not load the catalog.") {
+		t.Errorf("the refusal does not open with the action that did not happen:\n%s", text)
+	}
+	if !strings.Contains(text, "broken.yaml") {
+		t.Errorf("the refusal does not carry the loader's account naming the document:\n%s", text)
+	}
+	if pointer := docPointerLine(docPointerFor("component")); !strings.HasSuffix(text, pointer) {
+		t.Errorf("the refusal does not close with the pointer %q:\n%s", pointer, text)
+	}
+}

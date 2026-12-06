@@ -47,9 +47,11 @@ import (
 //
 // CRITERION, stated here because a count without one cannot be re-derived: a
 // call, in a non-test file of this package, to errorResult with any arguments, or
-// to structuredErrorResult with a literal nil payload — excluding the bodies of
-// those two functions themselves, since the delegation between them is the one
-// construction site rather than a tool's failure return.
+// to structuredErrorResult with a literal nil payload, inside a function
+// declaration or inside any function literal of a package-level declaration (a
+// tool's invoke function is one) — excluding the bodies of those two functions
+// themselves, since the delegation between them is the one construction site
+// rather than a tool's failure return.
 //
 // One class recurs across the entries below, and it is a refusal rather than a
 // loss: a path argument naming a location outside the workspace a listener
@@ -457,6 +459,19 @@ var proseOnlyFailureReturns = map[string]int{
 	"tool_workspace.go":       11,
 	"progressive.go":          3,
 	"tools.go":                3,
+	// The explain-error tool's one refusal is of a call carrying no message to
+	// explain. It is decided from the arguments alone, before any explanation is
+	// composed, so there is nothing in hand to carry.
+	"tool_explainerror.go": 1,
+	// The get-schema and draft tools, whose handlers are function literals in
+	// package-level declarations. Every one is decided before any result exists:
+	// a request naming neither a kind nor the list form, a kind outside the
+	// vocabulary, an argument combination the shared request layer refuses, a draft
+	// naming no kind, and, for a known kind, a skeleton that could not be derived
+	// from its schema. The skeleton computation hands back the empty string on
+	// every failing return, so at that last return no partial skeleton is in hand
+	// either.
+	"tool_getschema.go": 6,
 }
 
 // TestFailureReturnsWithoutStructuredContentMatchTheLedger is the guard.
@@ -532,25 +547,81 @@ func censusProseOnlyFailureReturns(t *testing.T) (map[string]int, int) {
 			t.Fatalf("parse %s: %v", name, err)
 		}
 		parsed++
-		for _, decl := range file.Decls {
-			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Body == nil {
+		if n := censusFile(file); n > 0 {
+			counts[name] = n
+		}
+	}
+	return counts, parsed
+}
+
+// censusFile counts the prose-only failure returns of one parsed file: those in
+// function declarations and those in any function literal beneath a declaration,
+// which includes the invoke functions of package-level tool descriptors.
+func censusFile(file *ast.File) int {
+	count := 0
+	visit := func(root ast.Node) {
+		ast.Inspect(root, func(n ast.Node) bool {
+			if call, ok := n.(*ast.CallExpr); ok && isProseOnlyFailureReturn(call) {
+				count++
+			}
+			return true
+		})
+	}
+	for _, decl := range file.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			if d.Body == nil {
 				continue
 			}
 			// The two constructors delegate to each other, and that delegation is
 			// the single construction site rather than any tool's failure return.
-			if fn.Name.Name == "errorResult" || fn.Name.Name == "structuredErrorResult" {
+			if d.Name.Name == "errorResult" || d.Name.Name == "structuredErrorResult" {
 				continue
 			}
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if call, ok := n.(*ast.CallExpr); ok && isProseOnlyFailureReturn(call) {
-					counts[name]++
-				}
-				return true
-			})
+			visit(d.Body)
+		case *ast.GenDecl:
+			visit(d)
 		}
 	}
-	return counts, parsed
+	return count
+}
+
+// TestFailureFidelityCensusVisitsPackageLevelLiterals runs the census over a
+// planted source holding a prose-only failure return inside a function literal of
+// a package-level declaration and one in a function declaration, and requires both
+// counted with the constructors' own bodies left out. Its control is a real
+// return the walk must reach: the explain-error tool's refusal of an empty
+// message, in a package-level descriptor.
+func TestFailureFidelityCensusVisitsPackageLevelLiterals(t *testing.T) {
+	const src = `package mcp
+
+var planted = toolSpec{
+	invoke: func(s *server) (*callToolResult, *rpcError) {
+		return errorResult("planted requires an argument")
+	},
+}
+
+func declared() (*callToolResult, *rpcError) {
+	return structuredErrorResult("declared", nil)
+}
+
+func errorResult(guidance string) (*callToolResult, *rpcError) {
+	return structuredErrorResult(guidance, nil)
+}
+`
+	file, err := parser.ParseFile(token.NewFileSet(), "planted.go", src, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatalf("parse planted source: %v", err)
+	}
+	if got := censusFile(file); got != 2 {
+		t.Errorf("the census counted %d prose-only failure return(s) in the planted source, want 2 (the "+
+			"package-level literal and the declared function)", got)
+	}
+	measured, _ := censusProseOnlyFailureReturns(t)
+	if measured["tool_explainerror.go"] == 0 {
+		t.Errorf("the census counted nothing in tool_explainerror.go, whose refusal of an empty message " +
+			"sits in a package-level function literal")
+	}
 }
 
 // isProseOnlyFailureReturn reports whether a call constructs a failure result
