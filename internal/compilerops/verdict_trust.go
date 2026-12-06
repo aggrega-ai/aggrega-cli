@@ -68,6 +68,12 @@ type verdictPluginRead struct {
 // from, which the record beside the lockfile deliberately does not say: the check
 // of recorded signatures holds a plugin to the signature requirement only where a
 // pull acquired it from a registry, and the cache tier is that acquisition.
+//
+// A plugin reaches the record only through these two tiers. The copy the binary
+// embeds is not consulted here, so a verdict plugin whose artifact was not acquired
+// from a registry — a catalog entity whose .wasm sits in the cache without a pull
+// having filled it — resolves to nothing and is not recorded. The record holds what
+// was acquired, and this reading follows from that.
 func readVerdictPlugin(view *catalog.LazyLookup, uri string) (verdictPluginRead, bool) {
 	if view == nil || uri == "" {
 		return verdictPluginRead{}, false
