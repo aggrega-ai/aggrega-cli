@@ -26,10 +26,11 @@ import (
 // authored YAML) without re-reading a file that, for a catalog-resolved
 // Aggregate, has no release-relative path.
 //
-// Shared by the CLI's pull/build paths and the daemon's closure resolution so
-// both ends seed the external tier identically. Which entities those are, and the
-// identity each is keyed by, is closure.ReleaseExternals; an entity whose bytes
-// are empty is not registered.
+// This seeds both entities unconditionally. A production caller goes through
+// AggregateSeed, the one gate that withholds the Aggregate when the registry
+// resolved it; calling this directly bypasses that gate. Which entities are
+// seeded, and the identity each is keyed by, is closure.ReleaseExternals; an
+// entity whose bytes are empty is not registered.
 func ExternalEntitiesFromBytes(rel *types.Release, aggBytes, manBytes []byte) map[closure.EntityKey][]byte {
 	documents := map[string][]byte{closure.KindAggregate: aggBytes, closure.KindManifest: manBytes}
 	out := map[closure.EntityKey][]byte{}
