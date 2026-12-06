@@ -26,6 +26,15 @@
 # therefore stamps a "-dirty" version directory. To stamp a clean version,
 # rebuild the guests from a clean tree and then regenerate; the release CI does
 # exactly that at the tagged commit.
+#
+# A version directory that already exists is final. Generation runs into a
+# scratch directory first, and each <socket>/<name>/<version> directory it
+# produced is compared with the one already under the output directory; when an
+# existing one would change, the script names it, exits non-zero and leaves the
+# output directory untouched. An unchanged one is rewritten with the same bytes,
+# and a version with no directory yet is written. There is no override: a
+# changed entity is a new version, so regenerate from guests built at that
+# version, or remove the stale directory deliberately first.
 set -euo pipefail
 cd "$(dirname "$0")/.."          # aggrega-cli
 CLI_ROOT="$(pwd)"
@@ -57,22 +66,45 @@ BIN="$(mktemp -d)/aggrega"
 GOWORK=off go build -ldflags "-X main.version=$_ver -X main.commit=$_sha" -o "$BIN" ./cmd/aggrega
 echo "built $BIN (version $_ver)"
 
-# Remove only the generated socket directories so stale version-dirs do not
-# accumulate. plugin-overlays/ (the authored input) is never touched. Both names
-# are expanded with :? so an empty one aborts rather than widening the removal to
-# the catalog root — the derivation above already excludes blank fields, and this
-# makes that structural instead of merely true today.
-echo "=== clear generated socket dirs ==="
-for _socket in "${SOCKETS[@]}"; do
-  rm -rf "${OUTPUT_DIR:?}/${_socket:?}"
-done
+# Generate into a scratch directory first, so the existing output is compared
+# with what this run would write before anything of it is removed.
+SCRATCH_OUT="$(mktemp -d)"
+trap 'rm -rf "$SCRATCH_OUT"' EXIT
 
 echo "=== generate core plugin catalog entities ==="
 "$BIN" plugin gen-catalog --from-embedded \
   --overlay "$OVERLAY_DIR" \
-  --output-dir "$OUTPUT_DIR"
+  --output-dir "$SCRATCH_OUT"
 echo "=== generate the entities of the core plugins the binary does not embed ==="
-core_plugin_generate_unembedded "$BIN" "$OVERLAY_DIR" "$OUTPUT_DIR"
+core_plugin_generate_unembedded "$BIN" "$OVERLAY_DIR" "$SCRATCH_OUT"
+
+# A version directory already under the output directory is final: one whose
+# content this run would change is refused, every such directory named.
+echo "=== compare with the existing version directories ==="
+_refused=0
+while IFS= read -r _dir; do
+  [ -n "$_dir" ] || continue
+  if [ -e "$OUTPUT_DIR/$_dir" ] && ! diff -r -q "$OUTPUT_DIR/$_dir" "$SCRATCH_OUT/$_dir" >/dev/null 2>&1; then
+    echo "gen-core-plugin-catalog: refusing to rewrite $OUTPUT_DIR/$_dir: its content would change, and a version directory that exists is final; regenerate from guests built at a new version" >&2
+    _refused=1
+  fi
+done < <(cd "$SCRATCH_OUT" && find . -mindepth 3 -maxdepth 3 -type d | sed 's|^\./||' | LC_ALL=C sort)
+[ "$_refused" -eq 0 ] || exit 1
+
+# Remove only the generated socket directories so stale version-dirs do not
+# accumulate, then install what was generated. plugin-overlays/ (the authored
+# input) is never touched. Both names are expanded with :? so an empty one aborts
+# rather than widening the removal to the catalog root — the derivation above
+# already excludes blank fields, and this makes that structural instead of merely
+# true today.
+echo "=== install generated socket dirs ==="
+mkdir -p "$OUTPUT_DIR"
+for _socket in "${SOCKETS[@]}"; do
+  rm -rf "${OUTPUT_DIR:?}/${_socket:?}"
+  if [ -d "$SCRATCH_OUT/$_socket" ]; then
+    cp -a "$SCRATCH_OUT/$_socket" "$OUTPUT_DIR/$_socket"
+  fi
+done
 
 _socket_list="$(IFS=,; echo "${SOCKETS[*]}")"
 echo "=== done: entities under $OUTPUT_DIR/{$_socket_list} ==="
