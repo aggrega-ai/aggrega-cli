@@ -319,6 +319,12 @@ func documentSelectorRefusals(path string, data []byte) []error {
 // workload rendered, so another, honourable input kind alongside it does not
 // excuse the one the provider cannot honour.
 //
+// It checks the workload input kind alone. The render-time gate consults every
+// input kind a node declares, so a Recipe declaring a source its provider cannot
+// render passes this detector and is refused by the build. That narrowness is
+// deliberate: the gate is the one place the fault is enforced, and a wider early
+// detector would only announce earlier a refusal the build raises anyway.
+//
 // It is an early, non-authoritative detector, and non-authoritative carries two
 // consequences that decide what a clean result from it is worth.
 //
