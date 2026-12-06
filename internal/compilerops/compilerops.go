@@ -456,11 +456,7 @@ func ResolveClosure(ctx context.Context, in ClosureInputs) (*ResolvedClosure, *C
 	// tier; seeding it external — externals are consulted first — would shadow it
 	// with a version-less pin and drift against the pin set. Gate the external seed
 	// on the pin. The Manifest is always external (it has no registry tier).
-	aggExternal := aggRes.Bytes
-	if in.Lockfile != nil && lockfileHasRegistryPin(in.Lockfile, rel.Spec.Aggregate) {
-		aggExternal = nil
-	}
-	externals := lockfile.ExternalEntitiesFromBytes(rel, aggExternal, manRes.Bytes)
+	externals := lockfile.AggregateSeed(rel, aggRes.Bytes, manRes.Bytes, lockfileHasRegistryPin(in.Lockfile, rel.Spec.Aggregate))
 	cacheDir := in.WorkspaceConfig.ResolvedArtifactCacheDir()
 	lookup := in.View.ClosureLookup(nil, in.WorkspaceRoot, cacheDir, externals, nil, nil)
 	// The two failures below carry the resolution's own text and no head of their

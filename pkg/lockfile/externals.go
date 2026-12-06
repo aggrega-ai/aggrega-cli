@@ -40,3 +40,18 @@ func ExternalEntitiesFromBytes(rel *types.Release, aggBytes, manBytes []byte) ma
 	}
 	return out
 }
+
+// AggregateSeed returns the external-tier seed for a Release: the Manifest
+// always, and the Aggregate unless registryResolved. An Aggregate resolved
+// through the registry is seeded through the registry tier with its resolved
+// version and digest; seeding it here as well would shadow that entry with a
+// version-less external, because externals are consulted first. The caller
+// supplies whichever signal it holds: a registry pin in the lockfile, or the
+// live registry resolution. The Manifest has no registry tier, so it is never
+// excluded.
+func AggregateSeed(rel *types.Release, aggBytes, manifestBytes []byte, registryResolved bool) map[closure.EntityKey][]byte {
+	if registryResolved {
+		aggBytes = nil
+	}
+	return ExternalEntitiesFromBytes(rel, aggBytes, manifestBytes)
+}

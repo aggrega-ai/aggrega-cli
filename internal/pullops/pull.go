@@ -760,15 +760,12 @@ func Run(ctx context.Context, cfg Config) (Result, error) {
 	// metadata.version + digest), seeded through the registry tier rather than the
 	// version-less external tier; a local top-level (same-dir / ./file / catalog)
 	// stays external exactly as before.
-	var externals map[closure.EntityKey][]byte
+	externals := lockfile.AggregateSeed(rel, aggRes.Bytes, manRes.Bytes, aggRes.FromRegistry)
 	var registrySeeds map[closure.EntityKey]closure.Resolution
 	if aggRes.FromRegistry {
-		externals = lockfile.ExternalEntitiesFromBytes(rel, nil, manRes.Bytes)
 		registrySeeds = map[closure.EntityKey]closure.Resolution{
 			{Kind: closure.KindAggregate, URI: rel.Spec.Aggregate}: {ResolvedVersion: aggRes.ResolvedVersion, Digest: aggRes.Digest, ManifestDigest: aggRes.ManifestDigest, ResolutionPath: closure.ResolutionPathRegistry},
 		}
-	} else {
-		externals = lockfile.ExternalEntitiesFromBytes(rel, aggRes.Bytes, manRes.Bytes)
 	}
 	// The prior lockfile is read exactly once AS THE PRIOR PIN SOURCE — by this one
 	// decision, which performs that read and hands the value back — and every later
