@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -618,38 +619,86 @@ func TestAggregateAnnotationSourcePath_SynthesizedScopeIsElided(t *testing.T) {
 	}
 }
 
-// TestAnnotationSourcePath_ComponentVsBoundaryShape pins the
-// boundary-vs-component branch of the Release-side annotation source
-// formatter: empty componentName produces a boundary-scoped path;
-// non-empty componentName produces a component-scoped path.
-func TestAnnotationSourcePath_ComponentVsBoundaryShape(t *testing.T) {
+// TestReleaseAnnotationOrigin_ComponentVsBoundaryShape pins the shapes of the
+// Release-side annotation origin: empty componentName produces a boundary-scoped
+// entry; non-empty componentName produces a component-scoped one, named under the
+// keys the boundary spells the component with. The source a provenance record
+// carries and the site an attachment the annotation produces is positioned at are
+// held to name the same entry.
+func TestReleaseAnnotationOrigin_ComponentVsBoundaryShape(t *testing.T) {
 	t.Parallel()
-	if got := annotationSourcePath("release.yaml", "prod", "", "feature.myco/x", false); got != "release.yaml:boundaries.prod.annotations.feature.myco/x" {
+	source := func(file, boundaryPath, component string, synthesized bool) string {
+		return releaseAnnotationOrigin(file, types.Boundary{}, boundaryPath, component, "feature.myco/x", synthesized).source
+	}
+	if got := source("release.yaml", "prod", "", false); got != "release.yaml:boundaries.prod.annotations.feature.myco/x" {
 		t.Errorf("boundary-scoped: got %q", got)
 	}
-	if got := annotationSourcePath("release.yaml", "prod", "api", "feature.myco/x", false); got != "release.yaml:boundaries.prod.components.api.annotations.feature.myco/x" {
+	if got := source("release.yaml", "prod", "api", false); got != "release.yaml:boundaries.prod.components.api.annotations.feature.myco/x" {
 		t.Errorf("component-scoped: got %q", got)
 	}
 	// No file named for the Release: the key path alone, no file name invented.
-	if got := annotationSourcePath("", "prod", "api", "feature.myco/x", false); got != "boundaries.prod.components.api.annotations.feature.myco/x" {
+	if got := source("", "prod", "api", false); got != "boundaries.prod.components.api.annotations.feature.myco/x" {
 		t.Errorf("no file: got %q", got)
 	}
 	// A file the run names is the prefix, whatever it is called.
-	if got := annotationSourcePath("releases/prod.yaml", "prod", "api", "feature.myco/x", false); got != "releases/prod.yaml:boundaries.prod.components.api.annotations.feature.myco/x" {
+	if got := source("releases/prod.yaml", "prod", "api", false); got != "releases/prod.yaml:boundaries.prod.components.api.annotations.feature.myco/x" {
 		t.Errorf("named file: got %q", got)
 	}
 	// Nested boundary uses slash-to-dot translation.
-	if got := annotationSourcePath("release.yaml", "outer/inner", "", "feature.myco/x", false); got != "release.yaml:boundaries.outer.boundaries.inner.annotations.feature.myco/x" {
+	if got := source("release.yaml", "outer/inner", "", false); got != "release.yaml:boundaries.outer.boundaries.inner.annotations.feature.myco/x" {
 		t.Errorf("nested boundary: got %q", got)
 	}
 	// A synthesized-default boundary attributes annotations to the root shape
-	// the author typed — the generated `default` scope never appears. (R3 has no
-	// shipped consumer yet; this proves the formatter directly.)
-	if got := annotationSourcePath("release.yaml", "default", "api", "feature.myco/x", true); got != "release.yaml:components.api.annotations.feature.myco/x" {
+	// the author typed — the generated `default` scope never appears.
+	if got := source("release.yaml", "default", "api", true); got != "release.yaml:components.api.annotations.feature.myco/x" {
 		t.Errorf("synthesized component-scoped: got %q", got)
 	}
-	if got := annotationSourcePath("release.yaml", "default", "", "feature.myco/x", true); got != "release.yaml:annotations.feature.myco/x" {
+	if got := source("release.yaml", "default", "", true); got != "release.yaml:annotations.feature.myco/x" {
 		t.Errorf("synthesized boundary-scoped: got %q", got)
+	}
+
+	// The source and the site name one entry, for a component the boundary names
+	// directly and for one a routing entry declares under its local name.
+	boundary := types.Boundary{}
+	boundary.Components.Set("api", types.BoundaryComponent{})
+	route := types.AggregateRouting{}
+	route.Components.Set("db", types.BoundaryComponent{})
+	boundary.Aggregates.Set("data", route)
+	for _, tc := range []struct {
+		name, component, key, wantSource, wantLocator string
+	}{
+		{
+			name: "on the boundary", key: "metrics-on",
+			wantSource:  "release.yaml:boundaries.prod.annotations.metrics-on",
+			wantLocator: ".spec.boundaries.prod.annotations.metrics-on",
+		},
+		{
+			name: "on a component the boundary names", component: "api", key: "metrics-on",
+			wantSource:  "release.yaml:boundaries.prod.components.api.annotations.metrics-on",
+			wantLocator: ".spec.boundaries.prod.components.api.annotations.metrics-on",
+		},
+		{
+			name: "on a component a routing entry declares", component: "data.db", key: "metrics-on",
+			wantSource:  "release.yaml:boundaries.prod.aggregates.data.components.db.annotations.metrics-on",
+			wantLocator: ".spec.boundaries.prod.aggregates.data.components.db.annotations.metrics-on",
+		},
+		{
+			name: "under a key carrying the locator's separator", component: "data.db", key: "feature.myco/x",
+			wantSource:  "release.yaml:boundaries.prod.aggregates.data.components.db.annotations.feature.myco/x",
+			wantLocator: ".spec.boundaries.prod.aggregates.data.components.db.annotations",
+		},
+	} {
+		origin := releaseAnnotationOrigin("release.yaml", boundary, "prod", tc.component, tc.key, false)
+		if origin.source != tc.wantSource {
+			t.Errorf("%s: the source is %q; want %q", tc.name, origin.source, tc.wantSource)
+		}
+		if got := origin.site.Locator(); got != tc.wantLocator {
+			t.Errorf("%s: the site names %q; want %q", tc.name, got, tc.wantLocator)
+		}
+		if origin.site.SourceFile != "release.yaml" || origin.site.Document != constraint.AuthoringDocumentRelease {
+			t.Errorf("%s: the site is in %q, document %q; want release.yaml, the Release",
+				tc.name, origin.site.SourceFile, origin.site.Document)
+		}
 	}
 }
 

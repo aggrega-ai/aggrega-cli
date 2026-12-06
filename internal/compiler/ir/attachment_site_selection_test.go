@@ -28,14 +28,20 @@ func writtenPlace(surface, scope string, namesType bool) attachmentPlace {
 }
 
 // annotationPlace is a place annotation-driven expansion produced, which names
-// no block.
-func annotationPlace() attachmentPlace {
-	return attachmentPlace{
+// no block. Where recorded is set it names the annotation entry the expansion
+// recorded, on a Release boundary; otherwise it names no site at all.
+func annotationPlace(recorded bool) attachmentPlace {
+	place := attachmentPlace{
 		contribution: constraint.AttachmentContribution{
 			Surface: constraint.ContributionAnnotation, AnnotationKey: "example.com/metrics",
 		},
 		namesType: true,
 	}
+	if recorded {
+		place.site = constraint.AnnotationAttachmentSite(constraint.AuthoringDocumentRelease,
+			constraint.AuthoredSite{ScopePath: "prod"}, "example.com/metrics", "release.yaml")
+	}
+	return place
 }
 
 // TestAnAttachmentWrittenInSeveralBlocksIsPositionedByOneRule proves which of the
@@ -45,8 +51,8 @@ func annotationPlace() attachmentPlace {
 // the operator's and on each side the component's own block before a scope's,
 // the innermost of one scope chain. Per pillar: the pillar author's narrowest
 // block, and where that author wrote none, the attachment's own position. A place
-// annotation-driven expansion produced is never chosen, so an attachment only an
-// annotation produced records no block at all.
+// annotation-driven expansion produced positions the attachment as a whole only
+// where no block did and its annotation entry was recorded, and never a pillar.
 func TestAnAttachmentWrittenInSeveralBlocksIsPositionedByOneRule(t *testing.T) {
 	t.Parallel()
 
@@ -129,7 +135,7 @@ func TestAnAttachmentWrittenInSeveralBlocksIsPositionedByOneRule(t *testing.T) {
 		{
 			name: "an annotation produced it and the Release wrote it explicitly",
 			places: []attachmentPlace{
-				annotationPlace(),
+				annotationPlace(true),
 				writtenPlace(releaseComponent, "prod", true),
 			},
 			whole:  chosen{releaseComponent, "prod", true},
@@ -137,8 +143,23 @@ func TestAnAttachmentWrittenInSeveralBlocksIsPositionedByOneRule(t *testing.T) {
 			infra:  chosen{releaseComponent, "prod", true},
 		},
 		{
-			name:   "only an annotation produced it",
-			places: []attachmentPlace{annotationPlace()},
+			name:   "only an annotation produced it, and no entry was recorded for it",
+			places: []attachmentPlace{annotationPlace(false)},
+		},
+		{
+			name:   "only an annotation produced it, at the entry recorded for it",
+			places: []attachmentPlace{annotationPlace(true)},
+			whole:  chosen{constraint.ContributionAnnotation, "", true},
+		},
+		{
+			name: "an annotation named its type and the Release's entry only sized it",
+			places: []attachmentPlace{
+				annotationPlace(true),
+				writtenPlace(releaseComponent, "prod", false),
+			},
+			whole:  chosen{constraint.ContributionAnnotation, "", true},
+			values: chosen{releaseComponent, "prod", true},
+			infra:  chosen{releaseComponent, "prod", true},
 		},
 	} {
 		t.Run(row.name, func(t *testing.T) {

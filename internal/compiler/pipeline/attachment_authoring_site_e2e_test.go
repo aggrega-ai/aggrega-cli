@@ -512,3 +512,147 @@ func TestAnAttachmentsMissingValueIsPositionedWhereItsAuthorWroteIt(t *testing.T
 		})
 	}
 }
+
+// annotationSiteEntities are what the annotation rows add to a row's workspace: a
+// module whose one component has the type the authoring-site rows place, and the
+// FeatureRecipe the Manifest's annotation binding needs its Feature mapped to.
+var annotationSiteEntities = map[string]string{
+	"aggregates/site-module.yaml": `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: site-module
+  version: "1.0.0"
+spec:
+  components:
+    query:
+      type: site/app
+`,
+	"feature-recipes/site-workers-only-compose.yaml": `apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: site-workers-only-compose
+  version: "1.0.0"
+spec:
+  capability: compose
+  implements: feature.site/workers-only
+`,
+}
+
+// annotationSiteManifest is the authoring-site Manifest with an annotation
+// binding beside it: the annotation feature.site/workers-only expands into the
+// Feature of that name, whose applicability no component the rows place meets.
+const annotationSiteManifest = authoringSiteManifest + `    features:
+      type:
+        feature.site/workers-only: site-workers-only-compose:1.0.0
+      annotations:
+        feature.site/workers-only:
+          feature: feature.site/workers-only
+          maps:
+            infra:
+              - interval
+`
+
+// annotationSiteWorkspace is the authoring-site workspace with the module and the
+// annotation binding above: the Aggregate imports the module as "mod" beside its
+// own component "app", and the Release's boundary "cluster" carries the given
+// keys, already indented under the boundary — its annotations and its routing
+// entry for the module.
+func annotationSiteWorkspace(t *testing.T, boundary string) pipelinetest.Input {
+	t.Helper()
+	in := authoringSiteWorkspace(t,
+		"  aggregates:\n    mod:\n      type: site-module\n"+appAlone("site/app"), boundary, "")
+	dir := filepath.Dir(in.ReleasePath)
+	files := map[string]string{filepath.Join(dir, "manifest.yaml"): annotationSiteManifest}
+	for name, body := range annotationSiteEntities {
+		files[filepath.Join(in.CatalogPaths[0], name)] = body
+	}
+	for path, body := range files {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatalf("create the directory of %s: %v", path, err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatalf("write %s: %v", path, err)
+		}
+	}
+	return in
+}
+
+// TestAnnotationAddedFeatureOnRoutedModuleIsPositionedAtTheAnnotation proves the
+// finding about a Feature a Release annotation adds, refused by the applicability
+// the Feature declares, is positioned at the annotation the operator wrote — in
+// the Release, filed under the operator — and not at an attachment block of the
+// document declaring the component, which holds no such block.
+//
+// An annotation on the boundary reaches the routed module's component under both
+// spellings of the routing entry, and the boundary's own component beside it,
+// and every one of their findings names the boundary's annotations. An annotation
+// written on the routed component's own entry names that entry's annotations,
+// through the routing keys the Release spells it with, and reaches nothing else.
+func TestAnnotationAddedFeatureOnRoutedModuleIsPositionedAtTheAnnotation(t *testing.T) {
+	t.Parallel()
+
+	const (
+		onBoundary      = "      annotations:\n        feature.site/workers-only:\n          interval: 5s\n"
+		boundaryEntry   = ".spec.boundaries.cluster.annotations"
+		routedEntry     = ".spec.boundaries.cluster.aggregates.mod.components.query.annotations"
+		routedNamingAll = "      aggregates:\n        mod:\n          components:\n            query: {}\n"
+	)
+	for _, row := range []struct {
+		name     string
+		boundary string
+		want     map[string]string
+	}{
+		{
+			name:     "on the boundary, with a routing entry naming no component",
+			boundary: onBoundary + "      aggregates:\n        mod: {}\n",
+			want:     map[string]string{"mod.query": boundaryEntry, "app": boundaryEntry},
+		},
+		{
+			name:     "on the boundary, with a routing entry naming the component",
+			boundary: onBoundary + routedNamingAll,
+			want:     map[string]string{"mod.query": boundaryEntry, "app": boundaryEntry},
+		},
+		{
+			name: "on the routed component's own entry",
+			boundary: "      aggregates:\n        mod:\n          components:\n            query:\n" +
+				"              annotations:\n                feature.site/workers-only:\n" +
+				"                  interval: 5s\n",
+			want: map[string]string{"mod.query": routedEntry},
+		},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+			got := socketSlotFindings(t, annotationSiteWorkspace(t, row.boundary), analyzer.ErrSelectorViolation())
+			for _, node := range []string{"mod.query", "app"} {
+				var mine []socketSlotFinding
+				for _, finding := range got {
+					if strings.Contains(finding.message, `"`+node+`"`) {
+						mine = append(mine, finding)
+					}
+				}
+				want, reached := row.want[node]
+				if !reached {
+					if len(mine) != 0 {
+						t.Errorf("the annotation reaches %q only through another entry, yet the run carries %d "+
+							"applicability finding(s) naming it: %+v", node, len(mine), mine)
+					}
+					continue
+				}
+				if len(mine) != 1 {
+					t.Errorf("the run carries %d applicability finding(s) naming %q; want exactly one: %+v",
+						len(mine), node, got)
+					continue
+				}
+				t.Logf("the finding for %q: %s %s: %s", node, mine[0].file, mine[0].field, mine[0].message)
+				if mine[0].file != "release.yaml" || mine[0].field != want {
+					t.Errorf("the finding for %q is positioned at %s %s; want release.yaml %s",
+						node, mine[0].file, mine[0].field, want)
+				}
+				if mine[0].category != cerrors.OpsError {
+					t.Errorf("the finding for %q is filed under %q; want %q",
+						node, mine[0].category, cerrors.OpsError)
+				}
+			}
+		})
+	}
+}

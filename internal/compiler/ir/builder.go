@@ -150,8 +150,9 @@ func newAttachmentSites() AttachmentSites {
 // recordAttachmentSites writes, for each attachment one node carries, the block
 // the attachment as a whole is positioned at — through the same site rule the
 // conformance of its configuration is positioned by, asked for the attachment
-// rather than for one pillar. An attachment the rule records no block for — one
-// annotation-driven expansion produced — gets no entry.
+// rather than for one pillar. An attachment annotation-driven expansion
+// produced gets the annotation entry the expansion recorded for it, and one the
+// rule positions nowhere gets no entry.
 //
 // The walk ranges an ordered map and writes into a map addressed by key, so the
 // order it takes reaches nothing emitted.

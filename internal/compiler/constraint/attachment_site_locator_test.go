@@ -47,12 +47,15 @@ func positionsOf(objections []Objection) []positionedSubject {
 }
 
 // recordedSitesFixture is one node carrying one attachment written in each block
-// that can write one, and one attachment no block was recorded for.
+// that can write one, two an annotation produced — one declared on a Release
+// boundary, one on a component a routing entry declares, under a key carrying the
+// locator's separator as annotation keys ordinarily do — and one attachment no
+// block was recorded for.
 func recordedSitesFixture() recordedSites {
 	app := NodeInstance{ID: "app", SourceFile: "aggregate.yaml", AuthoredName: "app"}
 	return recordedSites{
 		node:  app,
-		names: []string{"own", "shared", "sized", "wide", "routed", "top", "plain"},
+		names: []string{"own", "shared", "sized", "wide", "routed", "top", "noted", "noted-routed", "plain"},
 		sites: map[string]AttachmentSite{
 			"own": AttachmentSiteInBlock(AuthoringDocumentAggregate,
 				ComponentSite(app.AuthoredName, app.SubsystemPath, app.SynthesizedSubsystem), "own", "aggregate.yaml"),
@@ -71,8 +74,17 @@ func recordedSitesFixture() recordedSites {
 			},
 			"top": AttachmentSiteInBlock(AuthoringDocumentRelease,
 				AuthoredSite{Component: "app"}, "top", "release.yaml"),
+			"noted": AnnotationAttachmentSite(AuthoringDocumentRelease,
+				AuthoredSite{ScopePath: "prod"}, "metrics-on", "release.yaml"),
+			"noted-routed": {
+				Document:      AuthoringDocumentRelease,
+				Site:          AuthoredSite{ScopePath: "prod"},
+				ComponentKeys: []string{"aggregates", "data", "components", "db"},
+				Annotation:    "example.com/metrics",
+				SourceFile:    "release.yaml",
+			},
 		},
-		sockets: map[string][]string{"sized": {"db"}, "plain": {"cache"}},
+		sockets: map[string][]string{"sized": {"db"}, "noted": {"queue"}, "plain": {"cache"}},
 	}
 }
 
@@ -87,6 +99,8 @@ var recordedSitesWant = []positionedSubject{
 	{file: "release.yaml", locator: ".spec.boundaries.prod.features.wide", document: AuthoringDocumentRelease},
 	{file: "release.yaml", locator: ".spec.boundaries.prod.aggregates.data.components.db.features.routed", document: AuthoringDocumentRelease},
 	{file: "release.yaml", locator: ".spec.components.app.features.top", document: AuthoringDocumentRelease},
+	{file: "release.yaml", locator: ".spec.boundaries.prod.annotations.metrics-on", document: AuthoringDocumentRelease},
+	{file: "release.yaml", locator: ".spec.boundaries.prod.aggregates.data.components.db.annotations", document: AuthoringDocumentRelease},
 	{file: "aggregate.yaml", locator: ".spec.components.app.features.plain"},
 }
 
@@ -96,8 +110,9 @@ var recordedSitesWant = []positionedSubject{
 // attachment was written in — a component's own block, a subsystem at any depth,
 // a Release boundary at any depth, the Release's entry for the component directly,
 // through routing keys or in the boundary normalization synthesizes — carrying
-// that block's document, and fall back to the node's own block with no document
-// for an attachment the enumeration records nothing for.
+// that block's document; position an attachment an annotation produced at the
+// annotation entry recorded for it; and fall back to the node's own block with no
+// document for an attachment the enumeration records nothing for.
 //
 // The two axes are asked one question about one attachment, so they must give
 // one answer: a finding about a slot and a finding about the attachment filling
@@ -136,8 +151,9 @@ func TestTheAttachmentTraversalsPositionAnAttachmentAtItsRecordedBlock(t *testin
 // TestTheAttachmentSocketTraversalExtendsTheAttachmentsRecordedBlock proves a
 // socket an attachment wires is positioned inside the attachment's own entry at
 // the block the enumeration records, in that document, so the socket and the
-// attachment wiring it name one block — and inside the node's own block where
-// nothing is recorded.
+// attachment wiring it name one block — at the annotation entry itself for an
+// attachment an annotation produced, which holds no dependency block — and inside
+// the node's own block where nothing is recorded.
 func TestTheAttachmentSocketTraversalExtendsTheAttachmentsRecordedBlock(t *testing.T) {
 	t.Parallel()
 	fixture := recordedSitesFixture()
@@ -152,6 +168,7 @@ func TestTheAttachmentSocketTraversalExtendsTheAttachmentsRecordedBlock(t *testi
 			locator:  ".spec.boundaries.prod.boundaries.eu.components.app.features.sized.uses.db",
 			document: AuthoringDocumentRelease,
 		},
+		{file: "release.yaml", locator: ".spec.boundaries.prod.annotations.metrics-on", document: AuthoringDocumentRelease},
 		{file: "aggregate.yaml", locator: ".spec.components.app.features.plain.uses.cache"},
 	}
 	got := positionsOf(objections)

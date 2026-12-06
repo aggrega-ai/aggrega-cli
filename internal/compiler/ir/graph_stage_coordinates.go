@@ -272,8 +272,9 @@ func (c *GraphStageCoordinates) Attachments(node string) []string {
 // for the reason the per-leaf sites are: the same rule positions the conformance
 // of the attachment's configuration, and a second derivation beside it would be
 // free to name a different block. An attachment no block wrote — one
-// annotation-driven expansion produced — reports none, which leaves it at the
-// node's own attachment block.
+// annotation-driven expansion produced — reports the annotation entry that
+// declared it, and none where the expansion recorded no entry, which leaves it at
+// the node's own attachment block.
 func (c *GraphStageCoordinates) AttachmentSite(node, attachment string) (constraint.AttachmentSite, bool) {
 	return c.sites.attachmentSiteOf(node, attachment)
 }

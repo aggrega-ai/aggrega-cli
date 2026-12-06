@@ -830,6 +830,13 @@ type InjectDeliveryEnumerator interface {
 // document spells, and the composed name's dot would cut a locator short
 // besides.
 //
+// An attachment annotation-driven expansion produced was written in no block at
+// all, and its site names the annotation entry that produced it instead, told
+// apart by Annotation: the scope the entry was written on, the component key
+// where it was written on a component, then the annotation block and the
+// annotation's key. That entry is the one edit that changes or removes the
+// attachment, so it is the place a finding about the attachment names.
+//
 // The document is carried rather than derived because either may hold the
 // block, and a finding names the block whose author wrote what the finding is
 // about — which is also what the finding is filed under.
@@ -861,6 +868,11 @@ type AttachmentSite struct {
 	// and the slot of the socket it fills on a connection entry.
 	Name string
 
+	// Annotation is the key of the annotation entry the site names, for an
+	// attachment annotation-driven expansion produced, and empty for an
+	// attachment a block wrote.
+	Annotation string
+
 	// SourceFile is the workspace-relative file the block was written in, empty
 	// when it has no single-file origin.
 	SourceFile string
@@ -869,6 +881,11 @@ type AttachmentSite struct {
 // OnConnection reports whether the site names a connection entry rather than an
 // attachment block.
 func (s AttachmentSite) OnConnection() bool { return s.Socket != "" }
+
+// OnAnnotation reports whether the site names the annotation entry an
+// attachment annotation-driven expansion produced was declared by, rather than a
+// block an author wrote the attachment in.
+func (s AttachmentSite) OnAnnotation() bool { return s.Annotation != "" }
 
 // AttachmentSiteInBlock is the site of an attachment written in a component's
 // or a scope's own attachment block, in the given document.
@@ -882,6 +899,23 @@ func AttachmentSiteInBlock(document string, site AuthoredSite, name, sourceFile 
 		Document:   document,
 		Site:       site,
 		Name:       name,
+		SourceFile: sourceFile,
+	}
+}
+
+// AnnotationAttachmentSite is the site of an attachment annotation-driven
+// expansion produced: the annotation entry declaring it, in the given document,
+// under the given key.
+//
+// site is the entry's own place: the scope the annotation was written on, and
+// the component key where it was written on a component rather than scope-wide.
+// An annotation inherited from a scope is named at that scope, where it was
+// written, and not at the component it took effect on.
+func AnnotationAttachmentSite(document string, site AuthoredSite, key, sourceFile string) AttachmentSite {
+	return AttachmentSite{
+		Document:   document,
+		Site:       site,
+		Annotation: key,
 		SourceFile: sourceFile,
 	}
 }
@@ -929,8 +963,8 @@ func ConnectionAttachmentSiteInRelease(entry ReleaseEdgeConfigurationInstance, s
 // that does not implement it — or that reports no site for an attachment —
 // leaves that attachment positioned at the node's own attachment block. That is
 // the answer an enumeration over a stage that knows only one document's
-// attachments can give, and the one an attachment no author wrote explicitly
-// keeps.
+// attachments can give, and the one an attachment keeps where no site was
+// recorded for the annotation that produced it.
 //
 // An enumerator that does report a site reports the one place the attachment as
 // a whole is positioned, even where several blocks contributed to it; which of

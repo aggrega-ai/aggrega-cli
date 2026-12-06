@@ -6,6 +6,7 @@ package resolver
 import (
 	"fmt"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/pkg/plugintype"
 )
 
@@ -30,6 +31,15 @@ type AnnotationProvenance struct {
 	// annotation, not where it took effect). The location carries no
 	// line number.
 	AnnotationSource string
+
+	// Site is the annotation entry AnnotationSource locates, as the site a
+	// finding about the synthetic attachment is positioned at: the annotation
+	// is the one edit that changes or removes the attachment, so a finding
+	// names it rather than any attachment block. It is recorded for an
+	// annotation written in the Release, composed from the same reading of the
+	// entry AnnotationSource is, and is the zero site for one written in the
+	// Aggregate, whose attachment keeps the component's own attachment block.
+	Site constraint.AttachmentSite
 
 	// InjectedByPlugin, when non-empty, is the URI of the
 	// annotation-transform governance plugin that injected the

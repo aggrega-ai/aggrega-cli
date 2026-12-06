@@ -729,11 +729,22 @@ func recordedAttachmentSite(sites AttachmentSiteEnumerator, node, attachment str
 // Aggregate or the Release's own per-edge entry. Which of several contributing
 // blocks positions an attachment as a whole is the producer's to state.
 //
+// An attachment annotation-driven expansion produced, where the enumerator
+// reports the site of the annotation entry that declared it, is positioned at
+// that entry rather than at any attachment block, because the annotation is the
+// one edit that changes or removes the attachment: an annotation a Release
+// boundary declares is .spec.boundaries.<boundary>.annotations.<key>, and one a
+// Release entry declares for the component is
+// .spec.boundaries.<boundary>.components.<name>.annotations.<key>, or the
+// routing keys reaching the local name where a routing entry declares the
+// component. An annotation key ordinarily carries the locator's separator, and
+// the locator then names the annotation block and stops.
+//
 // An attachment the enumerator reports no site for is positioned at the node's
 // own attachment block, .spec.components.<name>.features.<attachment>, in the
 // node's file and with no document — the shape for an enumeration that knows
-// only the component's own block, and the one an attachment annotation-driven
-// expansion produced keeps.
+// only the component's own block, and the one an attachment keeps where no site
+// was recorded for the annotation that produced it.
 func RunOnNodeAttachments[V View](
 	cancelled Cancellation,
 	nodes NodeEnumerator,
@@ -775,6 +786,9 @@ func RunOnNodeAttachments[V View](
 // enumerator also supplying [AttachmentSiteEnumerator], so a finding about a
 // socket and a finding about the attachment wiring it name one block; with no
 // site reported it is .spec.components.<name>.features.<attachment>.uses.<socket>.
+// An attachment annotation-driven expansion produced has no dependency block of
+// its own, and a socket it wires is positioned at the annotation entry the
+// attachment is.
 // The socket names come from the attached Feature, which is a separate authoring
 // surface from the component's own dependency block — that is what makes the axis
 // keyed per attachment as well as per node, since the same socket name means
@@ -819,7 +833,8 @@ func RunOnNodeAttachmentSockets[V View](
 // slot's name, at the block the enumerator reports it was written in, read the
 // same way [RunOnNodeAttachments] reads it — so a finding about the slot and a
 // finding about the attachment filling it name one block, in the document whose
-// author wrote it.
+// author wrote it, or the annotation entry for a fill annotation-driven
+// expansion produced.
 //
 // A slot nothing fills has no attachment and so no author, and its locator is
 // .spec.components.<name>.features.<slot> in the node's own file: the entry in
@@ -2187,18 +2202,11 @@ func RunOnAuthoredAnnotations[V View](
 		if err := cancelled.err(); err != nil {
 			return nil, err
 		}
-		var segments []string
-		if nesting, named := originNesting(entry.Document); named {
-			tail := make([]string, 0, len(entry.RoutedKeys)+2)
-			tail = append(tail, entry.RoutedKeys...)
-			tail = append(tail, authoredKeyAnnotations, entry.Key)
-			segments = authoredSiteSegments(nesting, entry.Site, tail...)
-		}
 		subject := newAuthoredAnnotationSubject(
 			entry.SourceFile, entry.Document,
 			entry.Site.ScopePath, entry.Component,
 			entry.Key, entry.Subkey,
-			segments...,
+			annotationEntrySegments(entry.Document, entry.Site, entry.RoutedKeys, entry.Key)...,
 		)
 		out = append(out, check.Run(view, subject)...)
 	}
@@ -2471,10 +2479,17 @@ func ConnectionEntrySegments(site AttachmentSite) []string {
 // the container key. So a finding about the attachment, one about a socket it
 // wires, and one about the slot it fills cannot come to name three blocks.
 //
+// An annotation site is the third shape and holds no block: it names the
+// annotation entry and nothing beneath it, by [annotationEntrySegments], so tail
+// is not appended to it.
+//
 // A site whose document this rule cannot name yields no segments, which is the
 // mechanical form of not inventing a locator: the nesting is selected by the
 // document, and a document outside the closed pair selects none.
 func attachmentSiteSegments(site AttachmentSite, tail ...string) []string {
+	if site.OnAnnotation() {
+		return annotationEntrySegments(site.Document, site.Site, site.ComponentKeys, site.Annotation)
+	}
 	var container []string
 	if site.OnConnection() {
 		container = ConnectionAttachmentContainerSegments(site)
@@ -2491,6 +2506,31 @@ func attachmentSiteSegments(site AttachmentSite, tail ...string) []string {
 	out = append(out, container...)
 	out = append(out, site.Name)
 	return append(out, tail...)
+}
+
+// annotationEntrySegments returns the segments naming one annotation entry: the
+// site on its document's nesting axis, the routing keys reaching the component
+// where a routing entry declared it, the annotation block, and the key.
+//
+// It is the one spelling of an annotation entry's position, shared by a rule over
+// the entry itself and by every rule over the attachment the entry produced, so
+// the two cannot come to name the entry differently. Nothing is named beneath the
+// entry for the attachment: an annotation is a value the expansion read, not a
+// block holding the attachment, so a socket the attachment wires and a slot it
+// fills are positioned at the entry too — the one edit that changes either.
+//
+// A document this rule cannot name yields no segments, which is the mechanical
+// form of not inventing a locator: the scope nesting is selected by the document,
+// and a document outside the closed pair selects none.
+func annotationEntrySegments(document string, site AuthoredSite, routedKeys []string, key string) []string {
+	nesting, named := originNesting(document)
+	if !named {
+		return nil
+	}
+	tail := make([]string, 0, len(routedKeys)+2)
+	tail = append(tail, routedKeys...)
+	tail = append(tail, authoredKeyAnnotations, key)
+	return authoredSiteSegments(nesting, site, tail...)
 }
 
 // Locator returns the locator naming the attachment the site describes, through

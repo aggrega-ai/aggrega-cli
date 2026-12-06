@@ -110,10 +110,11 @@ func (r *featureResult) recordInheritedUses(
 type attachmentPlace struct {
 	contribution constraint.AttachmentContribution
 
-	// site is the block the contribution was written in. It is the zero site —
-	// no document — for a contribution annotation-driven expansion produced,
-	// which is named by its annotation rather than by a block, and for a block
-	// the cascade could not locate.
+	// site is the block the contribution was written in, or for a contribution
+	// annotation-driven expansion produced, which is named by its annotation
+	// rather than by a block, the annotation entry the expansion recorded. It is
+	// the zero site — no document — where the expansion recorded no entry, and
+	// for a block the cascade could not locate.
 	site constraint.AttachmentSite
 
 	// namesType reports whether the contribution named the attachment's Feature
@@ -209,9 +210,11 @@ func contributionsOf(places []attachmentPlace) []constraint.AttachmentContributi
 // whether it named the attachment's Feature type.
 //
 // A contribution annotation-driven expansion produced is named by its
-// annotation and records no block, whatever block the expansion wrote it onto:
-// the author changes the annotation, not that block, to remove what it produced,
-// so pointing a diagnostic at the block would send them to the wrong edit.
+// annotation and records the annotation entry rather than any block, whatever
+// block the expansion wrote it onto: the author changes the annotation, not that
+// block, to remove what it produced, so pointing a diagnostic at the block would
+// send them to the wrong edit. Where the expansion recorded no entry, the place
+// records no site at all.
 func placeFrom(
 	surface string,
 	prov featureProvenance,
@@ -224,8 +227,9 @@ func placeFrom(
 		contribution: contributionFrom(surface, prov, site, connection),
 		namesType:    featureType != "",
 	}
-	if prov.Origin != types.OriginAnnotation {
-		place.site = written
+	place.site = written
+	if prov.Origin == types.OriginAnnotation {
+		place.site = prov.Site
 	}
 	return place
 }
@@ -510,11 +514,18 @@ func componentAttachmentScope(topoNode *topology.TopologyNode) attachmentScope {
 // when Origin is "explicit". AnnotationKey + AnnotationSource populate
 // only on the annotation path; all three of those fields are empty for
 // "explicit".
+//
+// Site is the annotation entry an annotation-origin contribution was declared
+// by, as the expansion recorded it, and is what the contribution's place records
+// in place of a block. It is the zero site for every other contribution, and for
+// an annotation the expansion recorded no entry for. Unlike the other fields it
+// is not stamped onto leaves: it positions the attachment, not a leaf of it.
 type featureProvenance struct {
 	Origin           types.AttachmentOrigin
 	Side             string
 	AnnotationKey    string
 	AnnotationSource string
+	Site             constraint.AttachmentSite
 }
 
 // toFieldProvenance converts the per-contribution provenance into the
@@ -694,6 +705,7 @@ func collectNodeFeatures(
 						Side:             "aggregate",
 						AnnotationKey:    record.AnnotationKey,
 						AnnotationSource: record.AnnotationSource,
+						Site:             record.Site,
 					}
 				}
 			}
@@ -782,6 +794,7 @@ func collectNodeFeatures(
 					Side:             "release",
 					AnnotationKey:    record.AnnotationKey,
 					AnnotationSource: record.AnnotationSource,
+					Site:             record.Site,
 				}
 			}
 			// The component segment is the node's own identifier and not the name
@@ -932,12 +945,15 @@ type attachmentSiteRule func(attachment, pillar string) (entity string, site con
 // every attachment it writes — and the operator's only for an attachment the
 // Release alone makes. The narrower block comes first on each side because it is
 // the one written for this component; a scope's block is written once for every
-// component the scope holds.
+// component the scope holds. The annotation entry an expansion produced the
+// attachment from comes last: it positions the attachment only where no block an
+// author wrote does.
 var positioningOrder = []string{
 	constraint.ContributionAggregateComponent,
 	constraint.ContributionSubsystem,
 	constraint.ContributionReleaseComponent,
 	constraint.ContributionReleaseBoundary,
+	constraint.ContributionAnnotation,
 }
 
 // pillarDocument is the document whose author writes one pillar of an
@@ -973,14 +989,18 @@ func pillarDocument(pillar string) string {
 // attachment's missing values are reported at the Release's block rather than at
 // an Aggregate path that does not exist.
 //
-// A place annotation-driven expansion produced names no block and is never
-// chosen; an attachment no block wrote reports none.
+// A place annotation-driven expansion produced names the annotation entry rather
+// than a block. It can position the attachment as a whole, last in
+// [positioningOrder], and never a pillar: a pillar's position is the block its
+// leaves are written under, and an annotation holds no such block. An
+// attachment nothing positions reports none.
 func positionedPlace(places []attachmentPlace, pillar string) (attachmentPlace, bool) {
 	var written []attachmentPlace
 	for _, p := range places {
-		if p.site.Document != "" {
-			written = append(written, p)
+		if p.site.Document == "" || (pillar != "" && p.site.OnAnnotation()) {
+			continue
 		}
+		written = append(written, p)
 	}
 	if document := pillarDocument(pillar); document != "" {
 		var own []attachmentPlace

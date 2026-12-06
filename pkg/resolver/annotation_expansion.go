@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
 	"github.com/aggrega-ai/aggrega-cli/pkg/entitykind"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
@@ -237,28 +238,43 @@ func ExpandAnnotations(rr *ResolveResult, catalogLookup CatalogLookup) error {
 
 // annotationCascade is the per-scope state an annotation expansion carries down a
 // container tree: the effective annotation values at that scope, and per key the
-// authoring location the value was written at. The source is the authoring scope,
+// authoring location the value was written at. The origin is the authoring scope,
 // NOT the scope where the value currently applies — an inherited annotation
 // reports the scope it was written at, which is what makes provenance point at the
 // text the author can edit.
+//
+// boundary is the Release boundary the cascade has reached, which names the keys a
+// component's own annotations are written under there; it is the zero boundary on
+// the Aggregate side, which reads none.
 type annotationCascade struct {
-	values  types.OrderedMap[*types.AnnotationValue]
-	sources map[string]string
+	values   types.OrderedMap[*types.AnnotationValue]
+	origins  map[string]annotationOrigin
+	boundary types.Boundary
+}
+
+// annotationOrigin is where one annotation was written, in the two spellings its
+// provenance is read in: source, the location a provenance record carries, and
+// site, the annotation entry an attachment it produces is positioned at. The site
+// is the zero site where the expansion records none.
+type annotationOrigin struct {
+	source string
+	site   constraint.AttachmentSite
 }
 
 // withScopeAnnotations layers one scope's own annotations onto the inherited
-// cascade, recording that scope as the source of every key it declares. sourceOf
-// formats the authoring location for a key at this scope.
-func (c annotationCascade) withScopeAnnotations(own types.OrderedMap[*types.AnnotationValue], sourceOf func(key string) string) annotationCascade {
+// cascade, recording that scope as the origin of every key it declares. originOf
+// names the authoring location for a key at this scope.
+func (c annotationCascade) withScopeAnnotations(own types.OrderedMap[*types.AnnotationValue], originOf func(key string) annotationOrigin) annotationCascade {
 	next := annotationCascade{
-		values:  mergeAnnotationValueMaps(c.values, own),
-		sources: make(map[string]string, len(c.sources)+own.Len()),
+		values:   mergeAnnotationValueMaps(c.values, own),
+		origins:  make(map[string]annotationOrigin, len(c.origins)+own.Len()),
+		boundary: c.boundary,
 	}
-	for k, v := range c.sources {
-		next.sources[k] = v
+	for k, v := range c.origins {
+		next.origins[k] = v
 	}
 	for k := range own.All() {
-		next.sources[k] = sourceOf(k)
+		next.origins[k] = originOf(k)
 	}
 	return next
 }
@@ -278,17 +294,19 @@ func expandBoundaries(
 	rr *ResolveResult,
 ) error {
 	return types.WalkInstanceTree(rr.Release.Spec.Boundaries, types.BoundaryTree(), "",
-		annotationCascade{sources: map[string]string{}},
+		annotationCascade{origins: map[string]annotationOrigin{}},
 		types.InstanceTreeVisitor[types.Boundary, types.BoundaryComponent, annotationCascade]{
 			Path: joinBoundaryPath,
 			Enter: func(b types.Boundary, _, path string, inherited annotationCascade) annotationCascade {
-				return inherited.withScopeAnnotations(b.Annotations, func(key string) string {
-					return annotationSourcePath(rr.ReleasePath, path, "", key, b.Synthesized)
+				next := inherited.withScopeAnnotations(b.Annotations, func(key string) annotationOrigin {
+					return releaseAnnotationOrigin(rr.ReleasePath, b, path, "", key, b.Synthesized)
 				})
+				next.boundary = b
+				return next
 			},
 			Visit: func(comp types.BoundaryComponent, name, path string, synthesized bool, cascade annotationCascade) error {
-				effective := cascade.withScopeAnnotations(comp.Annotations, func(key string) string {
-					return annotationSourcePath(rr.ReleasePath, path, name, key, synthesized)
+				effective := cascade.withScopeAnnotations(comp.Annotations, func(key string) annotationOrigin {
+					return releaseAnnotationOrigin(rr.ReleasePath, cascade.boundary, path, name, key, synthesized)
 				})
 
 				for key, value := range effective.values.All() {
@@ -301,7 +319,7 @@ func expandBoundaries(
 					if !ok {
 						continue
 					}
-					feature, errs := expandBinding(key, value, binding, sideRelease, lookupFeature(catalogLookup, binding.Feature), cache, path, name, effective.sources[key])
+					feature, errs := expandBinding(key, value, binding, sideRelease, lookupFeature(catalogLookup, binding.Feature), cache, path, name, effective.origins[key].source)
 					if len(errs) > 0 {
 						return wrapAnnotationOpsError(path, name, key, "expansion",
 							rr.AnnotationProvenance[AnnotationProvenanceKey(path, name, key)].InjectedByPlugin,
@@ -311,7 +329,7 @@ func expandBoundaries(
 						continue
 					}
 					comp.Features.Set(key, feature)
-					recordAnnotationProvenance(rr, AnnotationProvenanceKey(path, name, key), key, effective.sources[key])
+					recordAnnotationProvenance(rr, AnnotationProvenanceKey(path, name, key), key, effective.origins[key])
 				}
 
 				writeComponent(rr.Release, path, name, comp)
@@ -320,26 +338,54 @@ func expandBoundaries(
 		})
 }
 
-// annotationSourcePath formats the source location for an annotation
-// declaration written in the Release, in the shape [annotationSource] composes,
-// with no line number. componentName empty signals a boundary-level annotation;
-// non-empty signals a component-level annotation under that boundary.
-func annotationSourcePath(releasePath, boundaryPath, componentName, key string, synthesized bool) string {
-	// A synthesized-default boundary holds components authored at the top-level
-	// `.spec.components` surface; attribute their annotations to that root shape
-	// rather than the generated `boundaries.default` scope. Keys on the
-	// provenance flag, not the path string.
-	if synthesized {
-		if componentName != "" {
-			return annotationSource(releasePath, "components."+componentName+".annotations."+key)
-		}
-		return annotationSource(releasePath, "annotations."+key)
+// releaseAnnotationOrigin is where an annotation declaration written in the
+// Release sits, as the source a provenance record carries — in the shape
+// [annotationSource] composes, with no line number — and as the site an
+// attachment the annotation produces is positioned at. Both are composed here
+// from one reading of the entry, so the two cannot come to name different places.
+//
+// componentName empty signals a boundary-level annotation; non-empty signals a
+// component-level annotation under that boundary, named through the keys the
+// boundary spells the component with: its own name under `components` for a
+// component the boundary names directly, and the routing keys reaching the local
+// name for one a routing entry declares — which is how the
+// document spells it, where the qualified id is a key the file does not contain.
+// Whether the component is on the boundary's own axis is read from membership
+// there, as the rules over an authored annotation read it, and not from the
+// shape of the keys.
+//
+// A synthesized-default boundary holds components authored at the top-level
+// `.spec.components` surface; their annotations are attributed to that root
+// shape rather than the generated `boundaries.default` scope. Keys on the
+// provenance flag, not the path string.
+func releaseAnnotationOrigin(
+	releasePath string,
+	boundary types.Boundary,
+	boundaryPath, componentName, key string,
+	synthesized bool,
+) annotationOrigin {
+	var site constraint.AuthoredSite
+	var keyPath, routed []string
+	if !synthesized {
+		site.ScopePath = boundaryPath
+		keyPath = []string{"boundaries", strings.ReplaceAll(boundaryPath, "/", ".boundaries.")}
 	}
-	dotted := "boundaries." + strings.ReplaceAll(boundaryPath, "/", ".boundaries.")
 	if componentName != "" {
-		return annotationSource(releasePath, dotted+".components."+componentName+".annotations."+key)
+		if _, direct := boundary.Components.Get(componentName); direct || synthesized {
+			site.Component = componentName
+			keyPath = append(keyPath, "components", componentName)
+		} else {
+			routed = types.BoundaryComponentLocator(boundary, componentName)
+			keyPath = append(keyPath, routed...)
+		}
 	}
-	return annotationSource(releasePath, dotted+".annotations."+key)
+	keyPath = append(keyPath, "annotations", key)
+	written := constraint.AnnotationAttachmentSite(constraint.AuthoringDocumentRelease, site, key, releasePath)
+	written.ComponentKeys = routed
+	return annotationOrigin{
+		source: annotationSource(releasePath, strings.Join(keyPath, ".")),
+		site:   written,
+	}
 }
 
 // annotationSource composes the source an annotation is traced to: the file the
@@ -864,11 +910,11 @@ func wrapAggregateAnnotationError(componentPath, key, stage string, inner error)
 // attachment, preserving a host pre-seeded InjectedByPlugin. The
 // annotation-transform role runs before expansion and pre-seeds the side-table
 // at the injection coordinate with the injecting plugin's URI; expansion then
-// records the annotation key and source at that same coordinate without
+// records the annotation key and its origin at that same coordinate without
 // clobbering the provenance the host already stamped, so a host-injected
 // annotation's synthetic attachment carries both its trigger and its author.
-func recordAnnotationProvenance(rr *ResolveResult, provKey, annotationKey, source string) {
-	prov := AnnotationProvenance{AnnotationKey: annotationKey, AnnotationSource: source}
+func recordAnnotationProvenance(rr *ResolveResult, provKey, annotationKey string, origin annotationOrigin) {
+	prov := AnnotationProvenance{AnnotationKey: annotationKey, AnnotationSource: origin.source, Site: origin.site}
 	if existing, ok := rr.AnnotationProvenance[provKey]; ok {
 		prov.InjectedByPlugin = existing.InjectedByPlugin
 	}
@@ -902,12 +948,14 @@ func expandAggregateSubsystems(
 	rr *ResolveResult,
 ) error {
 	return types.WalkInstanceTree(na.Aggregate().Spec.Subsystems, types.SubsystemTree(), "",
-		annotationCascade{sources: map[string]string{}},
+		annotationCascade{origins: map[string]annotationOrigin{}},
 		types.InstanceTreeVisitor[types.Subsystem, types.ComponentInstance, annotationCascade]{
 			Path: aggregateAnnotationScopePath,
 			Enter: func(sub types.Subsystem, _, path string, inherited annotationCascade) annotationCascade {
-				return inherited.withScopeAnnotations(sub.Annotations, func(key string) string {
-					return aggregateAnnotationSourcePath(rr.AggregatePath, path, "", key, sub.Synthesized)
+				return inherited.withScopeAnnotations(sub.Annotations, func(key string) annotationOrigin {
+					return annotationOrigin{
+						source: aggregateAnnotationSourcePath(rr.AggregatePath, path, "", key, sub.Synthesized),
+					}
 				})
 			},
 			Visit: func(comp types.ComponentInstance, name, path string, synthesized bool, cascade annotationCascade) error {
@@ -915,8 +963,10 @@ func expandAggregateSubsystems(
 				// authored path is what a reader is shown.
 				componentPath := aggregateAnnotationComponentPath(path, name)
 				authoredPath := aggregateAuthoredComponentPath(path, name, synthesized)
-				effective := cascade.withScopeAnnotations(comp.Annotations, func(key string) string {
-					return aggregateAnnotationSourcePath(rr.AggregatePath, path, name, key, synthesized)
+				effective := cascade.withScopeAnnotations(comp.Annotations, func(key string) annotationOrigin {
+					return annotationOrigin{
+						source: aggregateAnnotationSourcePath(rr.AggregatePath, path, name, key, synthesized),
+					}
 				})
 
 				for key, value := range effective.values.All() {
@@ -930,12 +980,12 @@ func expandAggregateSubsystems(
 					if _, already := comp.Features.Get(key); already {
 						continue
 					}
-					feature, errs := synthesizeAggregateFeatureFromAnnotation(key, *value, binding, lookupFeature(catalogLookup, binding.Feature), cache, effective.sources[key])
+					feature, errs := synthesizeAggregateFeatureFromAnnotation(key, *value, binding, lookupFeature(catalogLookup, binding.Feature), cache, effective.origins[key].source)
 					if len(errs) > 0 {
 						return wrapAggregateAnnotationError(authoredPath, key, "expansion", errors.Join(errs...))
 					}
 					comp.Features.Set(key, feature)
-					recordAnnotationProvenance(rr, AnnotationProvenanceKey(componentPath, "", key), key, effective.sources[key])
+					recordAnnotationProvenance(rr, AnnotationProvenanceKey(componentPath, "", key), key, effective.origins[key])
 				}
 				writeAggregateComponent(rr.Aggregate, componentPath, comp)
 				return nil
