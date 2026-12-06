@@ -6,7 +6,6 @@ package terraformcore_test
 import (
 	"path"
 	"regexp"
-	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/terraformcore"
@@ -39,11 +38,13 @@ func holdsTopLevelFile(source string, placed []string) bool {
 	return false
 }
 
-// TestModuleSourceNamesTheDirectoryHoldingTheAttachmentsFiles holds the module
-// position contract: an attachment's configuration sits directly in the
-// directory its `module` block names. Files are placed the way the host places
-// them, under the directory it reports, and the block's source must name that
-// directory, with a configuration file directly in it rather than only below it.
+// TestModuleSourceNamesTheDirectoryHoldingTheAttachmentsFiles holds the guest's
+// half of the module position contract: the `module` block names exactly the
+// directory the host reported for the contributor, whatever identity the
+// contributor carries, with a configuration file directly in it rather than only
+// below it. Where the host places an attachment's files relative to the directory
+// it reports is proved on the host's side, through the render, and not modelled
+// here.
 func TestModuleSourceNamesTheDirectoryHoldingTheAttachmentsFiles(t *testing.T) {
 	t.Parallel()
 	configurationFiles := []string{"main.tf", "variables.tf"}
@@ -54,7 +55,7 @@ func TestModuleSourceNamesTheDirectoryHoldingTheAttachmentsFiles(t *testing.T) {
 		id        string
 	}{
 		{name: "component scope", directory: terraformcore.ModulesDirName + "/db", id: "db"},
-		{name: "boundary scope", directory: terraformcore.ModulesDirName + "/api--guardrail", id: "feature#api/guardrail"},
+		{name: "attachment identity", directory: terraformcore.ModulesDirName + "/api--guardrail", id: "feature#api/guardrail"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -82,23 +83,6 @@ func TestModuleSourceNamesTheDirectoryHoldingTheAttachmentsFiles(t *testing.T) {
 			}
 			if !holdsTopLevelFile(sources[0], placed) {
 				t.Errorf("source %q holds none of the placed files %q directly", sources[0], placed)
-			}
-
-			// A position composed one segment deeper than the files' own, as one
-			// derived from the contributor's identity would be for an attachment
-			// placed inside its host, names a directory with files only below it.
-			deeper, err := terraformcore.AssembleRoot([]terraformcore.RootComponent{
-				{ID: tc.id, OutputDirectory: tc.directory + "/" + path.Base(tc.directory)},
-			})
-			if err != nil {
-				t.Fatalf("assembly refused: %v", err)
-			}
-			deeperSources := moduleSources(t, deeper[0].Content)
-			if len(deeperSources) != 1 || !strings.HasPrefix(deeperSources[0], sources[0]+"/") {
-				t.Fatalf("the deeper position did not reach the source: %q", deeperSources)
-			}
-			if holdsTopLevelFile(deeperSources[0], placed) {
-				t.Errorf("source %q one directory too deep still reads as holding a file directly", deeperSources[0])
 			}
 		})
 	}

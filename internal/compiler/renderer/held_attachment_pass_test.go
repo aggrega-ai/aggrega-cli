@@ -194,6 +194,17 @@ func renderHeldPass(
 	t *testing.T, assembly string, nodes []heldPassNode, edges [][2]string, frTemplate string,
 ) (*RenderResult, *heldPassProvider) {
 	t.Helper()
+	prov := &heldPassProvider{assembly: assembly}
+	return renderHeldPassWith(t, prov, nodes, edges, frTemplate), prov
+}
+
+// renderHeldPassWith is renderHeldPass over a provider the caller supplies: prov
+// is what the render elects for every node and attachment, so a caller can
+// observe the render through a wrapper of its own.
+func renderHeldPassWith(
+	t *testing.T, prov Provider, nodes []heldPassNode, edges [][2]string, frTemplate string,
+) *RenderResult {
+	t.Helper()
 
 	graphNodes := types.OrderedMap[types.IRNode]{}
 	featureValues := types.OrderedMap[types.OrderedMap[types.IRFeatureEntry]]{}
@@ -275,13 +286,12 @@ func renderHeldPass(
 		},
 	}
 
-	prov := &heldPassProvider{assembly: assembly}
 	factory := func(string) (Provider, error) { return prov, nil }
 	result, err := RenderAll(context.Background(), input, lookup, factory)
 	if err != nil {
 		t.Fatalf("render: %v", err)
 	}
-	return result, prov
+	return result
 }
 
 // heldPassFileKeys returns a render's output paths, sorted, so two renders' paths
