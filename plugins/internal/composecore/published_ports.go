@@ -11,6 +11,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/composeports"
 )
 
 // hostBinding is the host side of one published port: the address it is bound
@@ -39,37 +40,8 @@ const maxExpandedHostRange = 65535
 // host port publishes no fixed host side and yields nothing. A numeric host
 // range yields one binding per port; any other host text is compared as written.
 func publishedHostBindings(entry string) []hostBinding {
-	spec, proto, hasProto := strings.Cut(strings.TrimSpace(entry), "/")
-	if !hasProto || proto == "" {
-		proto = "tcp"
-	}
-	// Split on ':' outside a bracketed IPv6 address.
-	var parts []string
-	depth, start := 0, 0
-	for i, r := range spec {
-		switch r {
-		case '[':
-			depth++
-		case ']':
-			depth--
-		case ':':
-			if depth == 0 {
-				parts = append(parts, spec[start:i])
-				start = i + 1
-			}
-		}
-	}
-	parts = append(parts, spec[start:])
-
-	var ip, host string
-	switch len(parts) {
-	case 2:
-		host = parts[0]
-	case 3:
-		ip, host = parts[0], parts[1]
-	default:
-		return nil
-	}
+	short := composeports.ParseShort(entry)
+	ip, host, proto := short.IP, short.Published, short.Protocol
 	if host == "" {
 		return nil
 	}

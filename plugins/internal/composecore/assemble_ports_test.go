@@ -51,6 +51,8 @@ func TestAssembleRefusesTwoServicesPublishingOneHostPort(t *testing.T) {
 		{name: "different host addresses", alpha: []string{"127.0.0.1:8080:80"}, zeta: []string{"127.0.0.2:8080:80"}},
 		{name: "tcp against udp", alpha: []string{"8080:80/tcp"}, zeta: []string{"8080:80/udp"}},
 		{name: "different host ports", alpha: []string{"8080:80"}, zeta: []string{"8081:80"}},
+		{name: "interpolated host port written the same", alpha: []string{"${P:-8080}:80"}, zeta: []string{"${P:-8080}:81"}, collide: true,
+			want: []string{`"alpha"`, `"zeta"`, "host port ${P:-8080}/tcp on all addresses"}},
 		{name: "container port only publishes no fixed host port", alpha: []string{"80"}, zeta: []string{"80"}},
 	}
 	for _, tc := range cases {

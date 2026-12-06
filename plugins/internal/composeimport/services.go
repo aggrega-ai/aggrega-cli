@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/composeports"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/draftyaml"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/yamlorder"
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/aggrega"
@@ -402,23 +403,8 @@ func portOf(raw json.RawMessage) port {
 	var ip, published, target, protocol string
 	text, ok := scalarText(raw)
 	if ok {
-		rest := text
-		if i := strings.LastIndexByte(rest, '/'); i >= 0 {
-			rest, protocol = rest[:i], rest[i+1:]
-		}
-		if strings.HasPrefix(rest, "[") {
-			if end := strings.Index(rest, "]:"); end >= 0 {
-				ip, rest = rest[:end+1], rest[end+2:]
-			}
-		}
-		parts := strings.Split(rest, ":")
-		target = parts[len(parts)-1]
-		if len(parts) >= 2 {
-			published = parts[len(parts)-2]
-		}
-		if len(parts) >= 3 {
-			ip = strings.Join(parts[:len(parts)-2], ":")
-		}
+		short := composeports.ParseShort(text)
+		ip, published, target, protocol = short.IP, short.Published, short.Target, short.Protocol
 	} else {
 		text = strings.TrimSpace(string(raw))
 		for _, f := range importer.ObjectEntries(raw) {
@@ -436,7 +422,7 @@ func portOf(raw json.RawMessage) port {
 		}
 	}
 	if protocol == "" {
-		protocol = "tcp"
+		protocol = composeports.DefaultProtocol
 	}
 	return port{text: text, key: ip + "|" + published + "|" + target + "|" + protocol, published: published,
 		target: target}
