@@ -24,7 +24,7 @@ func TestDiscoverArtifactLibrariesTransitive(t *testing.T) {
 			"LibB": resolvedLib("1.0.0", "sha256:bbb"),
 		},
 	}
-	consumers := []closure.ArtifactsConsumer{
+	consumers := []closure.TemplateConsumer{
 		{URI: "consumer", Template: "$import: LibA#/artifacts/Bundle"},
 	}
 	body := func(lib closure.ResolvedLibrary) ([]string, bool, error) {
@@ -35,8 +35,8 @@ func TestDiscoverArtifactLibrariesTransitive(t *testing.T) {
 	}
 
 	var c closure.Closure
-	if err := c.DiscoverArtifactLibraries(context.Background(), lookup, consumers, body); err != nil {
-		t.Fatalf("DiscoverArtifactLibraries: %v", err)
+	if err := c.DiscoverTemplateLibraries(context.Background(), closure.LibraryAxisNamed("ArtifactLibraries"), lookup, consumers, body); err != nil {
+		t.Fatalf("DiscoverTemplateLibraries: %v", err)
 	}
 
 	got := map[string]bool{}
@@ -61,7 +61,7 @@ func TestDiscoverArtifactLibrariesCycleTerminates(t *testing.T) {
 			"LibB": resolvedLib("1.0.0", "sha256:bbb"),
 		},
 	}
-	consumers := []closure.ArtifactsConsumer{
+	consumers := []closure.TemplateConsumer{
 		{URI: "consumer", Template: "$import: LibA#/artifacts/Bundle"},
 	}
 	body := func(lib closure.ResolvedLibrary) ([]string, bool, error) {
@@ -75,7 +75,7 @@ func TestDiscoverArtifactLibrariesCycleTerminates(t *testing.T) {
 	}
 
 	var c closure.Closure
-	if err := c.DiscoverArtifactLibraries(context.Background(), lookup, consumers, body); err != nil {
+	if err := c.DiscoverTemplateLibraries(context.Background(), closure.LibraryAxisNamed("ArtifactLibraries"), lookup, consumers, body); err != nil {
 		t.Fatalf("cycle should terminate cleanly at discovery; got %v", err)
 	}
 
@@ -112,9 +112,9 @@ func TestDiscoverArtifactLibrariesIdentityGate(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			var c closure.Closure
-			if err := c.DiscoverArtifactLibraries(context.Background(), lookup,
-				[]closure.ArtifactsConsumer{{URI: "consumer", Template: tmpl}}, noBody); err != nil {
-				t.Fatalf("DiscoverArtifactLibraries: %v", err)
+			if err := c.DiscoverTemplateLibraries(context.Background(), closure.LibraryAxisNamed("ArtifactLibraries"), lookup,
+				[]closure.TemplateConsumer{{URI: "consumer", Template: tmpl}}, noBody); err != nil {
+				t.Fatalf("DiscoverTemplateLibraries: %v", err)
 			}
 			if len(c.ArtifactLibraries) != 0 {
 				t.Errorf("expected no artifact-library edge for %q; got %+v", tmpl, c.ArtifactLibraries)

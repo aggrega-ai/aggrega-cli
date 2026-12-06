@@ -460,51 +460,6 @@ func (s *walkState) walkWorkspacePlugins(cfg workspaceconfig.Config) {
 	}
 }
 
-// WalkSchemaRefs scans a yaml.Node tree for $ref: keys whose
-// values match the canonical library-reference shape and records
-// each consumer→fragment edge under the supplied consumer URI.
-// Public so that integration code can invoke it per resolved
-// Component / Feature schema body without re-entering the
-// package's private state machinery.
-//
-// Schemas that contain no $ref: keys are silent no-ops.
-// In-document anchors ("#/$defs/X"), host-bearing "oci://…"
-// references (rejected at the cross-document expander), and other
-// non-library shapes are silently ignored as out-of-scope: the
-// walker tracks only host-less cross-library references in the
-// identity form `<Library>[@<version>]#/schemas/<Entry>` (no host).
-// A $ref: matching that identity shape but otherwise malformed
-// returns a wrapped ErrInvalidLibraryRef naming the offending string.
-//
-// Usage discipline: WalkSchemaRefs is designed for incremental
-// population during a single closure walk — typically called
-// after ComputeClosure's first pass has resolved Component /
-// Feature entities and integration code descends into each
-// resolved entity's schema body. Calling repeatedly AFTER a
-// library's selected version has already been recorded (via
-// a prior ComputeClosure + Lookup pass) re-blends the per-consumer
-// version constraints in a non-obvious way: each existing
-// consumer's stored version becomes the previously-resolved
-// version rather than its original pin, so the selection cannot detect a
-// fresh major-version disagreement against a new consumer's
-// different pin. A use case that requires post-resolution
-// re-walking should re-run ComputeClosure (or a dedicated
-// re-resolve helper) rather than chain WalkSchemaRefs calls
-// against an already-resolved closure.
-func (c *Closure) WalkSchemaRefs(node *yaml.Node, consumerURI string) error {
-	axis := LibraryAxisNamed("SchemaLibraries")
-	state := newWalkState()
-	// Seed the state with any libraries already present in the
-	// closure so the post-call materialise step preserves them.
-	state.seedLibs(axis, axis.Libraries(c))
-	if err := state.walkSchemaRefsInto(node, consumerIdentity{URI: consumerURI}); err != nil {
-		return err
-	}
-	axis.SetLibraries(c, state.materialiseLibs(axis))
-	canonicaliseClosure(c)
-	return nil
-}
-
 // walkSchemaRefsInto is the internal yaml.Node walker invoked
 // during the closure build. It descends the tree, harvests every
 // $ref: child whose value matches the library-reference shape,
@@ -559,34 +514,6 @@ func (s *walkState) recordSchemaRef(refValue string, consumer consumerIdentity) 
 		return err
 	}
 	s.addLibrary(axis, libName, version, consumer, formatFragmentRef(fragment))
-	return nil
-}
-
-// WalkMappingImport inspects a valuesMapping template body for an
-// $import: declaration at the field-root position (per the
-// file-import vocabulary spec: $import: is whole-content
-// replacement at the field root only; never embedded). If the
-// first non-whitespace token of the body is a host-less identity
-// MappingLibrary reference `$import: <Library>[@<version>]#/mappings/<Entry>`,
-// the reference is parsed and recorded as a mapping-library edge
-// under the consumer URI.
-//
-// A local-file import (mode 2, no `#/mappings/` fragment) and the
-// host-bearing `oci://…` form are not cross-library references and are
-// silently ignored here — the file import is inlined at its consumption
-// site and the host form is rejected there. Commented-out or
-// deeper-embedded $import: patterns are likewise ignored — the
-// schema-validation layer rejects them at parse time; the walker can
-// safely scan only the first token.
-func (c *Closure) WalkMappingImport(template, consumerURI string) error {
-	axis := LibraryAxisNamed("MappingLibraries")
-	state := newWalkState()
-	state.seedLibs(axis, axis.Libraries(c))
-	if err := state.walkImportInto(axis, template, consumerIdentity{URI: consumerURI}); err != nil {
-		return err
-	}
-	axis.SetLibraries(c, state.materialiseLibs(axis))
-	canonicaliseClosure(c)
 	return nil
 }
 
@@ -1350,8 +1277,8 @@ func (p *pendingLibrary) toResolvedLibrary(uri string) ResolvedLibrary {
 }
 
 // libraryFromResolved seeds pendingLibrary state from a ResolvedLibrary
-// (used by WalkSchemaRefs / WalkMappingImport to merge new
-// $ref:/$import: discoveries into an existing closure).
+// (used by the discovery fixpoint to merge new $ref:/$import: discoveries into an
+// existing closure).
 func libraryFromResolved(lib ResolvedLibrary) *pendingLibrary {
 	p := &pendingLibrary{
 		versionByConsumer: map[consumerIdentity]string{},

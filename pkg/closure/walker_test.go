@@ -282,11 +282,11 @@ func TestMVSResolvesLibraryVersionConflictsToMaxVersion(t *testing.T) {
 	c := closure.Closure{}
 
 	schemaA := mustParse(t, `$ref: "BaseTypes:1.0.0#/schemas/PortSpec"`)
-	if err := c.WalkSchemaRefs(schemaA, "hub.aggrega.ai/component/core/api-server"); err != nil {
+	if err := discoverSchemaRefs(&c, schemaA, "hub.aggrega.ai/component/core/api-server"); err != nil {
 		t.Fatalf("walk consumer A: %v", err)
 	}
 	schemaB := mustParse(t, `$ref: "BaseTypes:1.5.0#/schemas/PortSpec"`)
-	if err := c.WalkSchemaRefs(schemaB, "hub.aggrega.ai/component/core/worker"); err != nil {
+	if err := discoverSchemaRefs(&c, schemaB, "hub.aggrega.ai/component/core/worker"); err != nil {
 		t.Fatalf("walk consumer B: %v", err)
 	}
 
@@ -533,7 +533,7 @@ properties:
   hosted:
     $ref: "oci://hub.aggrega.ai/schema-library/core/base-types@1.0.0#/schemas/PortSpec"
 `)
-	if err := c.WalkSchemaRefs(schema, "hub.aggrega.ai/component/core/api-server"); err != nil {
+	if err := discoverSchemaRefs(&c, schema, "hub.aggrega.ai/component/core/api-server"); err != nil {
 		t.Fatalf("walk: %v", err)
 	}
 	if len(c.SchemaLibraries) != 1 {
@@ -557,7 +557,7 @@ func TestLibraryConsumersTrackedPerEntityWithFragments(t *testing.T) {
 	c := closure.Closure{}
 
 	schemaA := mustParse(t, `$ref: "BaseTypes:1.0.0#/schemas/PortSpec"`)
-	if err := c.WalkSchemaRefs(schemaA, "hub.aggrega.ai/component/core/api-server"); err != nil {
+	if err := discoverSchemaRefs(&c, schemaA, "hub.aggrega.ai/component/core/api-server"); err != nil {
 		t.Fatalf("walk A: %v", err)
 	}
 	schemaB := mustParse(t, `
@@ -567,7 +567,7 @@ properties:
   endpoint:
     $ref: "BaseTypes:1.0.0#/schemas/EndpointSpec"
 `)
-	if err := c.WalkSchemaRefs(schemaB, "hub.aggrega.ai/component/core/gateway"); err != nil {
+	if err := discoverSchemaRefs(&c, schemaB, "hub.aggrega.ai/component/core/gateway"); err != nil {
 		t.Fatalf("walk B: %v", err)
 	}
 
@@ -599,13 +599,13 @@ func TestVersionBumpAffectsLibraryDigestChain(t *testing.T) {
 	// Snapshot 1: consumer A pins lib@1.0.0; lookup digest "old".
 	c1 := closure.Closure{}
 	refOld := mustParse(t, `$ref: "BaseTypes:1.0.0#/schemas/PortSpec"`)
-	if err := c1.WalkSchemaRefs(refOld, "hub.aggrega.ai/component/core/api-server"); err != nil {
+	if err := discoverSchemaRefs(&c1, refOld, "hub.aggrega.ai/component/core/api-server"); err != nil {
 		t.Fatalf("walk old: %v", err)
 	}
 	// Snapshot 2: consumer A bumps to lib@2.0.0; lookup digest "new".
 	c2 := closure.Closure{}
 	refNew := mustParse(t, `$ref: "BaseTypes:2.0.0#/schemas/PortSpec"`)
-	if err := c2.WalkSchemaRefs(refNew, "hub.aggrega.ai/component/core/api-server"); err != nil {
+	if err := discoverSchemaRefs(&c2, refNew, "hub.aggrega.ai/component/core/api-server"); err != nil {
 		t.Fatalf("walk new: %v", err)
 	}
 
@@ -822,8 +822,8 @@ func TestMappingImportRecordsConsumer(t *testing.T) {
 	t.Parallel()
 	c := closure.Closure{}
 	tmpl := `$import: BaseMappings#/mappings/SimpleValues`
-	if err := c.WalkMappingImport(tmpl, "hub.aggrega.ai/recipe/core/helm/postgres"); err != nil {
-		t.Fatalf("WalkMappingImport: %v", err)
+	if err := discoverMappingImport(&c, tmpl, "hub.aggrega.ai/recipe/core/helm/postgres"); err != nil {
+		t.Fatalf("discoverMappingImport: %v", err)
 	}
 	if len(c.MappingLibraries) != 1 {
 		t.Fatalf("mapping libraries: %d; want 1", len(c.MappingLibraries))
@@ -847,8 +847,8 @@ func TestMappingImportSkipsHostBearingForm(t *testing.T) {
 	t.Parallel()
 	c := closure.Closure{}
 	tmpl := `$import: oci://hub.aggrega.ai/mapping-library/core/base-mappings@1.0.0#/mappings/SimpleValues`
-	if err := c.WalkMappingImport(tmpl, "hub.aggrega.ai/recipe/core/helm/postgres"); err != nil {
-		t.Fatalf("WalkMappingImport: %v", err)
+	if err := discoverMappingImport(&c, tmpl, "hub.aggrega.ai/recipe/core/helm/postgres"); err != nil {
+		t.Fatalf("discoverMappingImport: %v", err)
 	}
 	if len(c.MappingLibraries) != 0 {
 		t.Errorf("mapping libraries: %d; want 0 (host-bearing form is not a library edge)", len(c.MappingLibraries))
@@ -856,6 +856,27 @@ func TestMappingImportSkipsHostBearingForm(t *testing.T) {
 }
 
 // ----- Helpers -----
+
+// discoverSchemaRefs runs the schema-axis discovery for one consumer's schema
+// body against a lookup that resolves BaseTypes, merging into c.
+func discoverSchemaRefs(c *closure.Closure, schema *yaml.Node, consumerURI string) error {
+	lookup := &fakeLookup{schemaLibs: map[string]closure.LibraryResolution{
+		"BaseTypes": resolvedLib("1.0.0", "sha256:base"),
+	}}
+	return c.DiscoverSchemaLibraries(context.Background(), lookup,
+		[]closure.SchemaConsumer{{URI: consumerURI, Schema: schema}}, noLibraryBody)
+}
+
+// discoverMappingImport runs the mapping-axis discovery for one consumer's
+// valuesMapping body against a lookup that resolves BaseMappings, merging into c.
+func discoverMappingImport(c *closure.Closure, template, consumerURI string) error {
+	lookup := &fakeLookup{mappingLibs: map[string]closure.LibraryResolution{
+		"BaseMappings": resolvedLib("1.0.0", "sha256:maps"),
+	}}
+	noBody := func(closure.ResolvedLibrary) ([]string, bool, error) { return nil, false, nil }
+	return c.DiscoverTemplateLibraries(context.Background(), closure.LibraryAxisNamed("MappingLibraries"), lookup,
+		[]closure.TemplateConsumer{{URI: consumerURI, Template: template}}, noBody)
+}
 
 // mustParse decodes a YAML source into a *yaml.Node tree (the shape
 // Component / Feature Spec.Schema carries). Used to construct

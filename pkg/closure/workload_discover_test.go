@@ -23,7 +23,7 @@ func TestDiscoverWorkloadLibrariesTransitive(t *testing.T) {
 			"LibB": resolvedLib("1.0.0", "sha256:bbb"),
 		},
 	}
-	consumers := []closure.WorkloadConsumer{
+	consumers := []closure.TemplateConsumer{
 		{URI: "consumer", Template: "$import: LibA#/workloads/Foo"},
 	}
 	body := func(lib closure.ResolvedLibrary) ([]string, bool, error) {
@@ -34,8 +34,8 @@ func TestDiscoverWorkloadLibrariesTransitive(t *testing.T) {
 	}
 
 	var c closure.Closure
-	if err := c.DiscoverWorkloadLibraries(context.Background(), lookup, consumers, body); err != nil {
-		t.Fatalf("DiscoverWorkloadLibraries: %v", err)
+	if err := c.DiscoverTemplateLibraries(context.Background(), closure.LibraryAxisNamed("WorkloadLibraries"), lookup, consumers, body); err != nil {
+		t.Fatalf("DiscoverTemplateLibraries: %v", err)
 	}
 
 	got := map[string]bool{}
@@ -60,7 +60,7 @@ func TestDiscoverWorkloadLibrariesCycleTerminates(t *testing.T) {
 			"LibB": resolvedLib("1.0.0", "sha256:bbb"),
 		},
 	}
-	consumers := []closure.WorkloadConsumer{
+	consumers := []closure.TemplateConsumer{
 		{URI: "consumer", Template: "$import: LibA#/workloads/Foo"},
 	}
 	body := func(lib closure.ResolvedLibrary) ([]string, bool, error) {
@@ -74,7 +74,7 @@ func TestDiscoverWorkloadLibrariesCycleTerminates(t *testing.T) {
 	}
 
 	var c closure.Closure
-	if err := c.DiscoverWorkloadLibraries(context.Background(), lookup, consumers, body); err != nil {
+	if err := c.DiscoverTemplateLibraries(context.Background(), closure.LibraryAxisNamed("WorkloadLibraries"), lookup, consumers, body); err != nil {
 		t.Fatalf("cycle should terminate cleanly at discovery; got %v", err)
 	}
 
@@ -111,9 +111,9 @@ func TestDiscoverWorkloadLibrariesIdentityGate(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			var c closure.Closure
-			if err := c.DiscoverWorkloadLibraries(context.Background(), lookup,
-				[]closure.WorkloadConsumer{{URI: "consumer", Template: tmpl}}, noBody); err != nil {
-				t.Fatalf("DiscoverWorkloadLibraries: %v", err)
+			if err := c.DiscoverTemplateLibraries(context.Background(), closure.LibraryAxisNamed("WorkloadLibraries"), lookup,
+				[]closure.TemplateConsumer{{URI: "consumer", Template: tmpl}}, noBody); err != nil {
+				t.Fatalf("DiscoverTemplateLibraries: %v", err)
 			}
 			if len(c.WorkloadLibraries) != 0 {
 				t.Errorf("expected no workload-library edge for %q; got %+v", tmpl, c.WorkloadLibraries)

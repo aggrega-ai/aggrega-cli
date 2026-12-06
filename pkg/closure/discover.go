@@ -80,19 +80,6 @@ type templateBody struct {
 // err is for a hard read/parse failure.
 type TemplateBodyFunc func(lib ResolvedLibrary) (entryBodies []string, found bool, err error)
 
-// The per-axis consumer and body-function names are aliases of the shared template
-// shapes. They read at a call site as the axis being walked while remaining one
-// type, so a body accessor written for one axis cannot drift in shape from another.
-type (
-	MappingConsumer   = TemplateConsumer
-	WorkloadConsumer  = TemplateConsumer
-	ArtifactsConsumer = TemplateConsumer
-
-	MappingBodyFunc   = TemplateBodyFunc
-	WorkloadBodyFunc  = TemplateBodyFunc
-	ArtifactsBodyFunc = TemplateBodyFunc
-)
-
 // discoverConsumer is the driver's uniform view of a consumer: the URI that
 // references a library and the content to read those references out of. The
 // content type varies by axis — a parsed node on the schema axis, a template body
@@ -301,25 +288,6 @@ func (c *Closure) DiscoverTemplateLibraries(ctx context.Context, axis LibraryAxi
 			}
 			return s.walkImportInto(a, tb.body, consumer)
 		}, bodies)
-}
-
-// DiscoverMappingLibraries discovers the MappingLibrary closure reachable from a
-// set of Recipe / FeatureRecipe valuesMapping bodies. See DiscoverTemplateLibraries.
-func (c *Closure) DiscoverMappingLibraries(ctx context.Context, lookup Lookup, consumers []MappingConsumer, body MappingBodyFunc) error {
-	return c.DiscoverTemplateLibraries(ctx, LibraryAxisNamed("MappingLibraries"), lookup, consumers, body)
-}
-
-// DiscoverWorkloadLibraries discovers the WorkloadLibrary closure reachable from a
-// set of Recipe / FeatureRecipe workload bodies. See DiscoverTemplateLibraries.
-func (c *Closure) DiscoverWorkloadLibraries(ctx context.Context, lookup Lookup, consumers []WorkloadConsumer, body WorkloadBodyFunc) error {
-	return c.DiscoverTemplateLibraries(ctx, LibraryAxisNamed("WorkloadLibraries"), lookup, consumers, body)
-}
-
-// DiscoverArtifactLibraries discovers the ArtifactLibrary closure reachable from
-// a set of Recipe / FeatureRecipe artifacts-map bodies. An artifacts map may
-// contribute several consumers from one entity. See DiscoverTemplateLibraries.
-func (c *Closure) DiscoverArtifactLibraries(ctx context.Context, lookup Lookup, consumers []ArtifactsConsumer, body ArtifactsBodyFunc) error {
-	return c.DiscoverTemplateLibraries(ctx, LibraryAxisNamed("ArtifactLibraries"), lookup, consumers, body)
 }
 
 // DiscoverSchemaLibraries discovers the SchemaLibrary closure reachable from a set
