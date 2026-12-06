@@ -231,9 +231,11 @@ func (s AttachmentSites) contributionsOf(node, attachment string) []constraint.A
 //     annotation buckets, catalog metadata, ResolvedVersion, SyncWave
 //     (per-boundary from the resolver), and the SelfInject pipe.
 //  2. Convert topology edges to IR edges — preserving Source / Target /
-//     Socket / Alias / OriginFeature (the per-edge origin marker that
+//     Socket / Alias, recording as OriginFeature the type the drawing
+//     attachment carries once merged (the per-edge origin marker that
 //     keeps Feature-authored edges separable from Component-authored
-//     edges) and converting the typed inject block via convertInjectBlock.
+//     edges; see edgeOriginFeature) and converting the typed inject block
+//     via convertInjectBlock.
 //  3. Collect and normalize features through the per-node feature
 //     cascade via collectNodeFeatures.
 //  4. Populate values / infra / feature mappings on the IRSpec.
@@ -535,13 +537,14 @@ func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, Fea
 			// the consuming component's is the only declaration there is.
 			edgeSensitive = derivePayloadSensitiveLeaves(edgeValues, edgeInfra, sensitiveFor(sourceComponentType, e.Socket))
 		}
+		originFeature := edgeOriginFeature(featureValuesMapping, e)
 		irEdge := types.IREdge{
 			Source:                 e.Source,
 			Target:                 e.Target,
 			Socket:                 e.Socket,
 			Alias:                  e.Alias,
-			SocketDeclaration:      declarationFor(sourceComponentType, e.OriginFeature, e.Socket),
-			OriginFeature:          e.OriginFeature,
+			SocketDeclaration:      declarationFor(sourceComponentType, originFeature, e.Socket),
+			OriginFeature:          originFeature,
 			OriginFeatureInstance:  e.OriginFeatureInstance,
 			OriginRelease:          e.OriginRelease,
 			Values:                 edgeValues,

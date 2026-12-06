@@ -262,9 +262,10 @@ type TopologyNode struct {
 //   - OriginFeature: the Feature type the attachment whose `uses` block
 //     drew the edge names (vs the Component's own `uses` block); together
 //     with OriginFeatureInstance it marks the edge as attachment-drawn,
-//     read through types.EdgeDrawnByAttachment. The IR
-//     builder copies this field directly into IREdge.OriginFeature so
-//     downstream policy and security tooling can distinguish
+//     read through types.EdgeDrawnByAttachment. The IR builder records in
+//     IREdge.OriginFeature the type the attachment OriginFeatureInstance
+//     names carries once merged, which an entry inheriting its type leaves
+//     empty here, so downstream policy and security tooling can distinguish
 //     Component-authored edges from Feature-authored edges; this
 //     atomicity is what lets attaching a Feature add edges to the graph
 //     without polluting the parent Component's apparent edge set.

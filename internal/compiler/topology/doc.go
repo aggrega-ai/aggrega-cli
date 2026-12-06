@@ -29,9 +29,11 @@
 //     rendering. The runtime `uses` graph supports cycles (multi-agent
 //     loops are a legitimate authoring shape); only the orthogonal
 //     sub-aggregate inclusion graph rejects them.
-//   - Per-edge origin marker. NormalizedEdge.OriginFeature keeps
-//     Feature-authored edges separable from Component-authored edges.
-//     The IR builder reads this field directly into IREdge.
+//   - Per-edge origin marker. NormalizedEdge.OriginFeature and
+//     OriginFeatureInstance keep Feature-authored edges separable from
+//     Component-authored edges. The type is the one the drawing entry
+//     writes; the IR builder records on IREdge the type the attachment
+//     carries once merged.
 //   - Sub-aggregate depth bound. flattenAggregate enforces a maximum
 //     inclusion depth of 10 (MaxModuleDepth), halting with
 //     ErrMaxDepth on overflow. The bound caps pathological depth and

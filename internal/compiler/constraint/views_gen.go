@@ -4616,9 +4616,17 @@ type GraphView interface {
 	// PerEdgeOriginFeatureType is the Feature type an edge originated from,
 	// empty when the edge was drawn from a component's own dependency block.
 	//
+	// The type is the one the attachment that drew the edge carries once every
+	// entry written for it has merged, not the one the drawing entry writes: a
+	// Release entry for one component may leave the type out to configure the
+	// attachment of the same name the Aggregate declares, and the edge its
+	// dependency block draws carries the Aggregate's type all the same.
+	//
 	// The emptiness is the answer and not a missing value: it is what tells a
 	// rule which declaration surface carries the edge's socket, and therefore
-	// which socket constraint applies.
+	// which socket constraint applies. The one attachment-drawn edge it is
+	// empty for is one whose attachment no entry gives a type, which the build
+	// refuses by name when recipes resolve, so no completed build holds it.
 	//
 	// This names the Feature TYPE and never the per-attachment instance. The
 	// instance is a separate coordinate on a separate source field, and a rule

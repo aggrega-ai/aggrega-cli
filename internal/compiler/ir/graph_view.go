@@ -270,7 +270,10 @@ func (v *graphView) PerLeafAttachmentAuthoredComponent(
 }
 
 // PerEdgeOriginFeatureType returns the Feature type an edge originated from,
-// empty when the edge was drawn from a component's own dependency block.
+// empty when the edge was drawn from a component's own dependency block. It is
+// the type the edge records, which the IR builder takes from the merged
+// attachment (see edgeOriginFeature), so an edge drawn by a Release entry that
+// inherits its attachment's type answers with that type.
 func (v *graphView) PerEdgeOriginFeatureType(node string, socket string, alias string) string {
 	edge, ok := v.edge(node, socket, alias)
 	if !ok {

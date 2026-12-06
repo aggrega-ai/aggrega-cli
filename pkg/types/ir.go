@@ -342,11 +342,14 @@ type IREdge struct {
 	// different construction site. They are deliberately separate fields and must
 	// not be collapsed into a shared enum.
 	SocketDeclaration string `json:"socket_declaration"`
-	// OriginFeature is the catalog Feature type URI the attachment whose uses
-	// block drew the edge names (empty for Component-own edges, and for an
-	// attachment entry naming no type). Whether an attachment drew the edge is
-	// answered by [EdgeDrawnByAttachment], which reads this field together with
-	// OriginFeatureInstance.
+	// OriginFeature is the catalog Feature type URI of the attachment whose uses
+	// block drew the edge, as that attachment carries it on the edge's source
+	// once every entry written for it has merged (empty for Component-own
+	// edges). A Release entry for one component that configures an attachment
+	// the Aggregate declares may leave the type out, and the edge its uses block
+	// draws carries the Aggregate's type all the same. Whether an attachment drew
+	// the edge is answered by [EdgeDrawnByAttachment], which reads this field
+	// together with OriginFeatureInstance.
 	OriginFeature string `json:"origin_feature,omitempty"`
 	// OriginFeatureInstance is the per-attachment instance name of that
 	// Feature. It locates a boundary-scope FeatureRecipe's resolved provides
@@ -404,12 +407,14 @@ type IREdge struct {
 
 // EdgeDrawnByAttachment reports whether an edge was drawn by a Feature
 // attachment's uses block, read from the two origin marks such an edge carries:
-// the attachment's instance name and the Feature type its entry names. Either
-// mark is enough. The instance name is stamped on every edge an attachment
-// draws; the type is the one the attachment's own entry writes, which is empty
-// for an entry that names none, such as a Release entry configuring an
-// attachment the Aggregate declares. Reading the type alone would count that
-// attachment's edge as one the component's own dependency block drew.
+// the attachment's instance name and its Feature type. Either mark is enough.
+// The instance name is stamped on every edge an attachment draws. The type may
+// be empty on such an edge: on an edge of the composition it is the one the
+// drawing entry writes, which is empty for an entry that names none, such as a
+// Release entry configuring an attachment the Aggregate declares; on an edge of
+// the graph it is the type the merged attachment carries, which is empty only
+// for an attachment no entry gives a type. Reading the type alone would count
+// such an edge as one the component's own dependency block drew.
 //
 // It is the one reading of attachment origin, over the composition's edges and
 // over the graph's alike: the connection set a component authored leaves out

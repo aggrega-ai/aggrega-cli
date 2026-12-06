@@ -21,9 +21,13 @@
 //     sub-aggregate component, root-aggregate component, root-aggregate
 //     subsystem, release boundary, release component-specific. The cascade
 //     is the canonical merge order this package implements.
-//   - Per-edge origin marker. NormalizedEdge.OriginFeature populated by
-//     topology is copied into IREdge.OriginFeature so Feature-authored
-//     edges remain separable from Component-authored edges in the IR.
+//   - Per-edge origin marker. An edge topology marks as drawn by an
+//     attachment records in IREdge.OriginFeature the type that attachment
+//     carries on the edge's source once the cascade has merged it, which a
+//     Release entry configuring an attachment the Aggregate declares may
+//     leave unwritten, so Feature-authored edges remain separable from
+//     Component-authored edges in the IR and name the Feature their socket
+//     is declared on.
 //   - One attachment bucket. Every attachment a node holds lands in
 //     IRSpec.FeatureValuesMapping whatever it produces, so a credential
 //     Feature is merged by the same rules and projected through the same
