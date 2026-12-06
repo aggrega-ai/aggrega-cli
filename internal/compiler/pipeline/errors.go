@@ -51,8 +51,9 @@ var errAnnotationInjectionRejected = cerrors.Register("annotation-injection-reje
 // annotation key on one component: the same boundary path, component name and
 // annotation key, whatever the two values are. Applying both would leave the
 // later one standing, and the order the plugin reports its injections in is its
-// own — an engine sorts what its policy decided, so an author cannot choose which
-// of two decisions survives by how the policy is written. The build halts rather
+// own: the CEL engine and a Rego set order their decisions by value, a Rego array
+// keeps author order, and the role takes one decision per annotation, so no
+// ordering an author writes picks the survivor. The build halts rather
 // than pick one, and the wrapping error names the component, the annotation key
 // and the position of both injections, so whoever maintains the plugin or its
 // policy can remove one.

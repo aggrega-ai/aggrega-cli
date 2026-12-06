@@ -426,6 +426,7 @@ jobs:
       - name: Refuse to build with something listening on the closed proxy port
         # Deliberately mirrors the --isolated check in aggrega-docs/scripts/check-import-examples.sh,
         # which cannot be called here: it would run every import example, the import-examples job's work.
+        # aggrega-corpus's scripts/frozen-corpus.sh keeps a third copy of the same check.
         # The proxies below point at 127.0.0.1:9, so a listener there would lead the build somewhere.
         run: |
           if (exec 3<>"/dev/tcp/127.0.0.1/9") 2>/dev/null; then
