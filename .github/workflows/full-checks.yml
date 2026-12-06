@@ -41,6 +41,11 @@ name: Full checks
 #                    the header of check-import-example.sh says what each check
 #                    does), with the binary and the core importers built here
 #                    and aggrega-hub's catalog, off the network.
+#   offline-examples the worked examples whose build reaches nothing outside
+#                    their own directory and the catalog: each is built with the
+#                    binary built here, offline and with HTTP proxies at a
+#                    closed loopback port, and the emitted file is read for the
+#                    value the example exists to show.
 on:
   schedule:
     - cron: '17 2 * * *'
@@ -381,3 +386,60 @@ jobs:
             AGGREGA_CATALOG_DIRS="$PWD/aggrega-hub/aggrega-catalog" \
             aggrega-docs/scripts/check-import-examples.sh --isolated \
             --examples "$PWD/aggrega-docs/language-reference/examples"
+
+  offline-examples:
+    name: Build the offline worked examples off the network
+    needs: guests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the CLI
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          path: aggrega-cli
+          persist-credentials: false
+
+      - name: Check out aggrega-docs beside it
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: aggrega-ai/aggrega-docs
+          ref: main
+          path: aggrega-docs
+          persist-credentials: false
+
+      - name: Check out aggrega-hub beside it
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: aggrega-ai/aggrega-hub
+          ref: main
+          path: aggrega-hub
+          persist-credentials: false
+
+      - name: Take the guests and the binary the guests job built
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: embedded-guests
+          path: aggrega-cli
+
+      - name: Build the structured-source example, off the network
+        # The Recipe's source: names a file beside it, so nothing is fetched.
+        # The build runs offline, with HTTP proxies at a closed loopback port, in
+        # a copy of the example, and the emitted Compose file must carry the
+        # label the source block's templated field produces from the Release's
+        # image.
+        run: |
+          set -euo pipefail
+          chmod +x aggrega-cli/aggrega
+          bin="$PWD/aggrega-cli/aggrega"
+          hub="$PWD/aggrega-hub/aggrega-catalog"
+          work="$(mktemp -d "$RUNNER_TEMP/offline-example.XXXXXX")"
+          cp -R aggrega-docs/language-reference/examples/offline-structured-source/. "$work/"
+          cd "$work"
+          export HOME="$work/home" XDG_CONFIG_HOME="$work/home/.config" XDG_CACHE_HOME="$work/home/.cache"
+          export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 NO_PROXY=
+          export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" no_proxy=
+          mkdir -p "$HOME"
+          "$bin" build --release release.yaml --auto-pull --offline --catalog catalog --catalog "$hub"
+          grep -Fx '      example.source-image-tag: 1.27.3' dist/compose/docker-compose.yaml
