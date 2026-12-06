@@ -152,7 +152,9 @@ spec:
 // pins that a SchemaLibrary entry carrying allOf beside unevaluatedProperties:
 // false is refused at load when a Component's values pillar, or a usesSchema
 // socket body, references it, under the condition a declared contract no
-// validator can be built from raises.
+// validator can be built from raises, and names unevaluatedProperties in the
+// cause chain. The control rows load the same entry without the keyword, so the
+// refusal is shown to come from the keyword and not from the reference.
 func TestLoad_LibraryEntry_UnreachableUnevaluatedPropertiesRefusedWhereReferenced(t *testing.T) {
 	t.Parallel()
 	const head = `apiVersion: aggrega.ai/v1beta1
@@ -164,6 +166,11 @@ metadata:
     component.aggrega.ai/type: server
 spec:
 `
+	const closedEntry = "    Closed:\n" +
+		"      type: object\n" +
+		"      allOf:\n" +
+		"        - properties:\n" +
+		"            name: { type: string }\n"
 	cases := []struct{ name, spec string }{
 		{"entity pillar", "  schema:\n    values:\n      closed:\n        $ref: \"Closed#/schemas/Closed\"\n"},
 		{"socket body", "  usesSchema:\n    peer:\n      selector: \"component.aggrega.ai/type=server\"\n      valueSchema:\n        closed:\n          $ref: \"Closed#/schemas/Closed\"\n"},
@@ -171,13 +178,7 @@ spec:
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			dir := writeSchemaLibrary(t, "Closed", ""+
-				"    Closed:\n"+
-				"      type: object\n"+
-				"      allOf:\n"+
-				"        - properties:\n"+
-				"            name: { type: string }\n"+
-				"      unevaluatedProperties: false\n")
+			dir := writeSchemaLibrary(t, "Closed", closedEntry+"      unevaluatedProperties: false\n")
 			if err := os.WriteFile(filepath.Join(dir, "component.yaml"), []byte(head+tc.spec), 0o644); err != nil {
 				t.Fatalf("write: %v", err)
 			}
@@ -187,6 +188,23 @@ spec:
 			}
 			if !errors.Is(err, resolver.ErrSchemaContractCompileFailure()) {
 				t.Errorf("want errors.Is(err, ErrSchemaContractCompileFailure()); got %v", err)
+			}
+			if chain := cerrors.CauseChain(err); !strings.Contains(chain, "unevaluatedProperties") {
+				t.Errorf("the refusal should name unevaluatedProperties:\n  %s", chain)
+			}
+		})
+	}
+	// Control: the same entry without unevaluatedProperties loads clean, under
+	// both references.
+	for _, tc := range cases {
+		t.Run(tc.name+" control without the keyword loads clean", func(t *testing.T) {
+			t.Parallel()
+			dir := writeSchemaLibrary(t, "Closed", closedEntry)
+			if err := os.WriteFile(filepath.Join(dir, "component.yaml"), []byte(head+tc.spec), 0o644); err != nil {
+				t.Fatalf("write: %v", err)
+			}
+			if _, err := LoadAll("", dir); err != nil {
+				t.Fatalf("the entry without unevaluatedProperties must load; got %v", err)
 			}
 		})
 	}
