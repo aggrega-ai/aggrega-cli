@@ -50,15 +50,18 @@ type featureResult struct {
 	// the order an author reads their own document.
 	contributedFills []contributedFill
 
-	// inheritedUses records each dependency block a Release entry for this node
-	// writes on an attachment whose type the entry leaves out, with the block it
-	// was written in. Merge-time bookkeeping like contributedFills: none of it is
-	// emitted.
+	// inheritedUses records each dependency block written for this node on an
+	// attachment entry whose type is empty — a Release entry for the node, or a
+	// subsystem attachment reaching it — with the block it was written in.
+	// Merge-time bookkeeping like contributedFills: none of it is emitted.
 	//
 	// It exists because the Feature such a block wires is known only once the
 	// cascade has folded: the entry carries the type of the attachment of the
 	// same name another block declares, and which block that is, and what type
-	// it names, is settled by the merge and recorded nowhere before it.
+	// it names, is settled by the merge and recorded nowhere before it. For a
+	// subsystem attachment the answer is per node: one block reaches every
+	// component the subsystem holds, and each may declare the attachment with a
+	// different type, or not at all.
 	inheritedUses []inheritedUses
 
 	// places records, per attachment instance, every place the cascade took a
@@ -83,6 +86,22 @@ type inheritedUses struct {
 	attachment string
 	uses       types.OrderedMap[types.FeatureUsesSocketValue]
 	site       constraint.AttachmentSite
+}
+
+// recordInheritedUses notes the dependency block an attachment entry carries
+// when the entry's type is empty, so the post-cascade socket rule can measure it
+// against the type the attachment carries once merged. An entry naming its type
+// is measured against that type before the documents are flattened, and an entry
+// with no dependency block wires nothing, so neither is recorded.
+func (r *featureResult) recordInheritedUses(
+	attachment, featureType string,
+	uses types.OrderedMap[types.FeatureUsesSocketValue],
+	site constraint.AttachmentSite,
+) {
+	if featureType != "" || uses.Len() == 0 {
+		return
+	}
+	r.inheritedUses = append(r.inheritedUses, inheritedUses{attachment: attachment, uses: uses, site: site})
 }
 
 // attachmentPlace is one place the cascade took a contribution to an attachment
@@ -706,10 +725,10 @@ func collectNodeFeatures(
 		// contributed an out-of-shape one is a separate edit to make.
 		result.recordContributedFill(sf.name, resolver.ScopeAttachmentFieldPath(sf.scopePath, sf.name), sf.feat)
 		owner := leafOwner{scope: scopeRank, site: constraint.AuthoredSite{ScopePath: sf.scopePath}}
+		site := constraint.AttachmentSiteInBlock(constraint.AuthoringDocumentAggregate, owner.site, sf.name, node.SourceFile)
 		result.recordContribution(sf.name, placeFrom(
-			constraint.ContributionSubsystem, explicitProvenance, owner.site, nil,
-			constraint.AttachmentSiteInBlock(constraint.AuthoringDocumentAggregate, owner.site, sf.name, node.SourceFile),
-			sf.feat.Type))
+			constraint.ContributionSubsystem, explicitProvenance, owner.site, nil, site, sf.feat.Type))
+		result.recordInheritedUses(sf.name, sf.feat.Type, sf.feat.Uses, site)
 		if err := mergeContribution(result, sf.name, sf.feat.Type, sf.feat.Values, types.OrderedMap[any]{}, sf.feat.Inject, catalogLookup, nodeID, explicitProvenance, owner); err != nil {
 			return nil, err
 		}
@@ -728,6 +747,12 @@ func collectNodeFeatures(
 			// component the boundary holds, so there is no component entry to
 			// point at and the boundary's own block is the one place it can be
 			// changed.
+			//
+			// Its dependency block is not recorded for the post-cascade socket
+			// rule, whatever type it writes. A boundary's own attachment names its
+			// Feature itself, and one whose type is empty is refused by name when
+			// recipes resolve, so the type a component it reaches carries is never
+			// the Feature that block wires.
 			owner := leafOwner{scope: scopeShared, site: constraint.AuthoredSite{ScopePath: bf.scopePath}}
 			result.recordContribution(bf.name, placeFrom(
 				constraint.ContributionReleaseBoundary, explicitProvenance, owner.site, nil,
@@ -773,10 +798,7 @@ func collectNodeFeatures(
 			site := releaseComponentSite(resolveResult, nodeID, owner.site, cf.name, cf.connection)
 			result.recordContribution(cf.name, placeFrom(
 				constraint.ContributionReleaseComponent, prov, owner.site, cf.connection, site, cf.feat.Type))
-			if cf.feat.Type == "" && cf.feat.Uses.Len() > 0 {
-				result.inheritedUses = append(result.inheritedUses,
-					inheritedUses{attachment: cf.name, uses: cf.feat.Uses, site: site})
-			}
+			result.recordInheritedUses(cf.name, cf.feat.Type, cf.feat.Uses, site)
 			if err := mergeContribution(result, cf.name, cf.feat.Type, types.OrderedMap[any]{}, cf.feat.Infra, nil, catalogLookup, nodeID, prov, owner); err != nil {
 				return nil, err
 			}
@@ -1007,9 +1029,8 @@ func firstInPositioningOrder(places []attachmentPlace) (attachmentPlace, bool) {
 //
 // Nothing is derived here: the block each contribution was written in was
 // recorded where the cascade took the contribution, and this rule only chooses
-// among those blocks. The entity a finding names is the chosen block's document:
-// the Release under its own name; and the Aggregate the component was written in,
-// which for a component a sub-module contributed is that module's document.
+// among those blocks. The entity a finding names is the chosen block's, by
+// blockEntity.
 func attachmentSiteRuleFor(
 	topoNode *topology.TopologyNode,
 	places map[string][]attachmentPlace,
@@ -1021,40 +1042,62 @@ func attachmentSiteRuleFor(
 		if !found {
 			return "", constraint.AttachmentSite{}, false
 		}
-		if place.site.Document == constraint.AuthoringDocumentRelease {
-			var release *types.Release
-			if res != nil {
-				release = res.Release
-			}
-			return topology.ReleaseEntity(release), place.site, true
-		}
-		entity := aggregateEntity
-		if moduleContributed(topoNode) {
-			entity = resolver.DocumentEntity("Aggregate", topoNode.SourceFile, aggregateEntity)
-		}
-		return entity, place.site, true
+		return blockEntity(place.site, topoNode, res, aggregateEntity), place.site, true
 	}
 }
 
+// blockEntity is the entity a finding about a block one node's cascade recorded
+// names: the block's document. That is the Release under its own name, and the
+// Aggregate the component was written in, which for a component a sub-module
+// contributed is that module's document — so a block a module's subsystem wrote
+// names the module too.
+func blockEntity(
+	site constraint.AttachmentSite,
+	topoNode *topology.TopologyNode,
+	res *resolver.ResolveResult,
+	aggregateEntity string,
+) string {
+	if site.Document == constraint.AuthoringDocumentRelease {
+		var release *types.Release
+		if res != nil {
+			release = res.Release
+		}
+		return topology.ReleaseEntity(release)
+	}
+	if moduleContributed(topoNode) {
+		return resolver.DocumentEntity("Aggregate", topoNode.SourceFile, aggregateEntity)
+	}
+	return aggregateEntity
+}
+
 // validateInheritedAttachmentSockets asks the attachment socket rule of every
-// dependency block a Release entry for this node writes on an attachment whose
-// type the entry leaves out, against the type the attachment carries once the
-// cascade has folded.
+// dependency block written for this node on an attachment entry whose type is
+// empty — a Release entry for the node, or a subsystem attachment reaching it —
+// against the type the attachment carries once the cascade has folded.
 //
 // It is that rule's post-cascade half. An entry naming its type is measured
 // against the type it names, which the merge holds every other block to: by the
-// rule over the Release's component entries, or, for a component a module
-// contributes, as the composition is flattened. An entry naming none carries the type of the attachment of the same name
-// another block declares — the Aggregate's entry for the component, or a scope
-// above it — and the cascade is the one place that settles it, so the sockets
-// the entry wires are measured here against the merged attachment, through the
-// resolver's own validator, and each finding is positioned at the socket in the
-// entry that wired it.
+// rules over the Release's component entries and over the Aggregate's
+// subsystems, or, for a component a module contributes, as the composition is
+// flattened. An entry naming none carries the type another block declares for
+// the attachment of the same name, and the cascade is the one place that
+// settles it, so the sockets the entry wires are measured here against the
+// merged attachment, through the resolver's own validator.
+//
+// A subsystem attachment reaches every component the subsystem holds, and each
+// may give it a different type, so it is measured on each node it reaches
+// against that node's type, and a finding names the component whose Feature
+// was read. Every finding is positioned at the socket in the block that wired
+// it, in that block's document: for a subsystem attachment, the subsystem's
+// block, never the block of a component it reached.
 //
 // An attachment still carrying no type is passed over: nothing names its
 // Feature, and it is refused by name when recipes resolve.
 func validateInheritedAttachmentSockets(
-	nodeID, entity string,
+	nodeID string,
+	topoNode *topology.TopologyNode,
+	res *resolver.ResolveResult,
+	aggregateEntity string,
 	result *featureResult,
 	catalogLookup resolver.CatalogLookup,
 ) []*resolver.ResolverError {
@@ -1067,6 +1110,7 @@ func validateInheritedAttachmentSockets(
 		if !held || merged.Type == "" {
 			continue
 		}
+		entity := blockEntity(block.site, topoNode, res, aggregateEntity)
 		errs = append(errs, resolver.ValidateFeatureUsesAgainstSchema(entity, resolver.FeatureUsesSite{
 			File:       block.site.SourceFile,
 			Locate:     block.site.SocketLocator,

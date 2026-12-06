@@ -163,9 +163,10 @@ func ReleaseEntryCreatesEdge(entry types.ReleaseUsesEntry) bool {
 //
 // It is exported because it serves the stages the pre-flatten rules cannot
 // reach: an attachment authored inside a sub-aggregate module, whose document is
-// loaded only as the graph is flattened, and a dependency block a Release entry
-// writes on an attachment whose type it leaves out, whose Feature is the one the
-// attachment carries once the attachment cascade has folded. Every attachment
+// loaded only as the graph is flattened, and a dependency block written on an
+// attachment entry whose type is empty — a Release entry for one component, or a
+// subsystem attachment — whose Feature is the one the attachment carries on each
+// component once the attachment cascade has folded. Every attachment
 // surface an Aggregate or a Release declares while those documents are still in
 // view, with the Feature it attaches named on it, is measured by the rules
 // declared for those surfaces instead, so the coverage boundary between them is

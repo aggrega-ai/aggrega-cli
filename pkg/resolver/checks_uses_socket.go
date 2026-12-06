@@ -182,6 +182,13 @@ var releaseComponentAttachmentSocketDeclared = constraint.Check[
 // so a rule keyed per component would ask the same question once per component
 // and never at all for a scope holding none — silence a reader cannot tell from
 // approval.
+//
+// An attachment whose type is empty ends the rule here, because the Feature it
+// wires is not yet known: on each component the scope holds it carries the type
+// of the attachment of the same name another block declares for that component,
+// which the attachment cascade settles once the documents are flattened. The
+// sockets such an attachment wires are measured there, on each component against
+// its own type, and the finding names the same socket in the same scope block.
 var subsystemAttachmentSocketDeclared = constraint.Check[
 	constraint.NormalizedView,
 	constraint.SubsystemAttachmentSubject,
@@ -212,6 +219,10 @@ var subsystemAttachmentSocketDeclared = constraint.Check[
 // It is the Release-side twin of the Aggregate-scope surface, keyed by that
 // scope for the same reason: the attachment is authored once and contributes
 // many times, and a scope holding no component would otherwise never be asked.
+//
+// An attachment whose type is empty ends the rule: a boundary's own attachment
+// names its Feature itself, and one naming none is refused by name when recipes
+// resolve, so there is no Feature its sockets could be measured against.
 var boundaryAttachmentSocketDeclared = constraint.Check[
 	constraint.NormalizedView,
 	constraint.BoundaryAttachmentSubject,
