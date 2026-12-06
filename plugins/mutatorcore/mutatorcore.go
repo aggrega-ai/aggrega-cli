@@ -230,8 +230,10 @@ func labelPatch(nodeID, key, value string) (json.RawMessage, error) {
 
 // escapePointerToken escapes a JSON Pointer reference token per RFC 6901: "~"
 // becomes "~0" and "/" becomes "~1". The order matters — "~" is escaped first so
-// a "/" rewritten to "~1" is not re-escaped. A deliberate copy of the escape:
-// the shared vector in internal/pointerescapetest pins its result.
+// a "/" rewritten to "~1" is not re-escaped.
+//
+// This code is built into a Wasm guest, which cannot call the host's escape, so it carries its own copy; the
+// shared vector in internal/pointerescapetest pins its result.
 func escapePointerToken(tok string) string {
 	tok = strings.ReplaceAll(tok, "~", "~0")
 	tok = strings.ReplaceAll(tok, "/", "~1")

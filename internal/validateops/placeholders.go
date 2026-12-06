@@ -617,8 +617,10 @@ func (r *placeholderReader) resolve(schema map[string]any, depth int) map[string
 
 // follow takes one step along a schema's local `$ref`: the schema it names and
 // true, nil and true where it names nothing in the document, or the schema
-// itself and false where it carries no local reference. Each reference token is
-// unescaped by a deliberate copy of the escape: the shared vector in internal/pointerescapetest pins its result.
+// itself and false where it carries no local reference.
+//
+// This package keeps its own copy of the escape rather than importing one: the module has no shared pointer
+// helper, and the shared vector in internal/pointerescapetest, not a common function, keeps every copy equal.
 func (r *placeholderReader) follow(schema map[string]any) (map[string]any, bool) {
 	ref, ok := schema["$ref"].(string)
 	if !ok || !strings.HasPrefix(ref, "#/") {

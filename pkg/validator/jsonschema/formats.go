@@ -179,8 +179,10 @@ func schemaKeyword(field reflect.StructField) string {
 }
 
 // escapePointerSegment escapes the two characters that mean something inside a
-// pointer segment, escape character first. A deliberate copy of the escape:
-// the shared vector in internal/pointerescapetest pins its result.
+// pointer segment, escape character first.
+//
+// This package keeps its own copy of the escape rather than importing one: the module has no shared pointer
+// helper, and the shared vector in internal/pointerescapetest, not a common function, keeps every copy equal.
 func escapePointerSegment(name string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(name, "~", "~0"), "/", "~1")
 }

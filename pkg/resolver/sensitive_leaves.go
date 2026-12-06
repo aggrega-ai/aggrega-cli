@@ -401,8 +401,9 @@ func resolvePointer(ref string, scopes []map[string]any) (map[string]any, bool) 
 		}
 		for _, segment := range strings.Split(strings.TrimPrefix(pointer, "/"), "/") {
 			// Unescape in the order the JSON Pointer grammar requires: "~1"
-			// first, so an escaped tilde cannot be re-read as a separator. A deliberate
-			// copy of the escape: the shared vector in internal/pointerescapetest pins its result.
+			// first, so an escaped tilde cannot be re-read as a separator. This package
+			// keeps its own copy of the escape; the shared vector in
+			// internal/pointerescapetest, not a common function, keeps every copy equal.
 			segment = strings.ReplaceAll(segment, "~1", "/")
 			segments = append(segments, strings.ReplaceAll(segment, "~0", "~"))
 		}

@@ -95,8 +95,10 @@ func walkForXAggregaExtensions(n *yaml.Node, pointer, entityName string, finding
 
 // escapePointerSegment applies RFC 6901 token escaping: `~` -> `~0`,
 // `/` -> `~1`. JSON Schema keyword names don't carry either
-// character, but authored property keys could. A deliberate copy of the escape:
-// the shared vector in internal/pointerescapetest pins its result.
+// character, but authored property keys could.
+//
+// This package keeps its own copy of the escape rather than importing one: the module has no shared pointer
+// helper, and the shared vector in internal/pointerescapetest, not a common function, keeps every copy equal.
 func escapePointerSegment(s string) string {
 	s = strings.ReplaceAll(s, "~", "~0")
 	s = strings.ReplaceAll(s, "/", "~1")

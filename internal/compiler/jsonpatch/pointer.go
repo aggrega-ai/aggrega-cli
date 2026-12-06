@@ -14,8 +14,10 @@ import (
 // zero tokens. A non-empty pointer MUST begin with '/'. Each token is
 // unescaped: "~1" becomes "/" and "~0" becomes "~", applied in that
 // order (per RFC 6901 §4, "~1" first so a literal "~01" round-trips to
-// "~1" rather than being mangled into "/"). A deliberate copy of the escape:
-// the shared vector in internal/pointerescapetest pins its result.
+// "~1" rather than being mangled into "/").
+//
+// This package keeps its own copy of the escape rather than importing one: the module has no shared pointer
+// helper, and the shared vector in internal/pointerescapetest, not a common function, keeps every copy equal.
 func parsePointer(pointer string) ([]string, error) {
 	if pointer == "" {
 		return nil, nil

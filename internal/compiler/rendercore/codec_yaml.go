@@ -746,8 +746,10 @@ func isScalarValue(value any) bool {
 // parseJSONPointer decodes an RFC-6901 JSON Pointer into its reference
 // tokens, unescaping ~1 to "/" and ~0 to "~". An empty pointer yields no
 // tokens (the whole document). A pointer that does not start with "/" (and is
-// non-empty) is malformed. A deliberate copy of the escape: the shared vector in
-// internal/pointerescapetest pins its result.
+// non-empty) is malformed.
+//
+// This package keeps its own copy of the escape rather than importing one: the module has no shared pointer
+// helper, and the shared vector in internal/pointerescapetest, not a common function, keeps every copy equal.
 func parseJSONPointer(p string) ([]string, error) {
 	if p == "" {
 		return nil, nil
