@@ -559,6 +559,183 @@ func TestEveryViolatedUnresolvablePositionIsReportedPastAFailureOutsideThem(t *t
 	}
 }
 
+// TestEveryCallNamesTheSameUnresolvablePositionsWhateverEnclosesThem pins that
+// which positions that cannot be stood up are named is decided by the
+// document alone, whatever encloses them: a requirement written inside a
+// combinator or a conditional at the value enclosing them, a check that value
+// fails before its properties are read, and a failure at the document root
+// each leave every violated position named, with the same report on every
+// call.
+//
+// The library reports one failure per check and visits a node's declared
+// properties in an order that changes between calls. A check whose input
+// depends on what an earlier check happened to report therefore names
+// different positions on different calls, and a check whose input is the
+// whole document can stop at a failure outside every position before it
+// reaches one.
+func TestEveryCallNamesTheSameUnresolvablePositionsWhateverEnclosesThem(t *testing.T) {
+	t.Parallel()
+
+	const positions = `
+    "shape": { "type": "string", "minLength": 3 },
+    "first": { "$ref": "#/properties/shape" },
+    "second": { "$ref": "#/properties/shape" }`
+	twoViolated := func() map[string]any {
+		return map[string]any{"first": "a", "second": "b", "shape": "fine"}
+	}
+
+	cases := []struct {
+		name     string
+		schema   string
+		document func() map[string]any
+		recorded []string
+		want     []string
+	}{
+		{
+			name:     "a requirement inside a combinator at the root",
+			schema:   `{"type":"object","allOf":[{"required":["first"]}],"properties":{` + positions + `}}`,
+			document: twoViolated,
+			recorded: []string{"first", "second"},
+			want:     []string{"first", "second"},
+		},
+		{
+			name:     "a requirement inside a conditional at the root",
+			schema:   `{"type":"object","if":{"required":["second"]},"then":{"required":["first"]},"properties":{` + positions + `}}`,
+			document: twoViolated,
+			recorded: []string{"first", "second"},
+			want:     []string{"first", "second"},
+		},
+		{
+			name: "a position inside a value failing a check made before its properties are read",
+			schema: `{"type":"object","properties":{"holder":{
+				"type":"object",
+				"not":{"required":["forbidden"]},
+				"properties":{
+					"shape":{"$anchor":"holderShape","type":"string","minLength":3},
+					"first":{"$ref":"#holderShape"}}}}}`,
+			document: func() map[string]any {
+				return map[string]any{"holder": map[string]any{"forbidden": true, "first": "a"}}
+			},
+			recorded: []string{"holder.first"},
+			want:     []string{"holder.first"},
+		},
+		{
+			name:   "positions beside a failure at the document root",
+			schema: `{"type":"object","not":{"required":["forbidden"]},"properties":{` + positions + `}}`,
+			document: func() map[string]any {
+				return map[string]any{"forbidden": true, "first": "a", "second": "b"}
+			},
+			recorded: []string{"first", "second"},
+			want:     []string{"first", "second"},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			v := mustValidator(t, c.schema)
+			a, ok := v.(*googleAdapter)
+			if !ok {
+				t.Fatal("expected the package's own adapter")
+			}
+			recorded := make([]string, 0, len(a.unresolved))
+			for _, position := range a.unresolved {
+				recorded = append(recorded, position.instancePath)
+			}
+			if strings.Join(recorded, ",") != strings.Join(c.recorded, ",") {
+				t.Fatalf("the schema records %v as positions that cannot be stood up, want %v; the case proves nothing in that state",
+					recorded, c.recorded)
+			}
+
+			var first string
+			for i := 0; i < 64; i++ {
+				report, err := v.Validate(c.document(), nil)
+				if err != nil {
+					t.Fatalf("validate: %v", err)
+				}
+				var named []string
+				for _, f := range report.Findings {
+					for _, position := range recorded {
+						if isUnderPath(f.FieldPath, position) {
+							named = append(named, f.FieldPath)
+							break
+						}
+					}
+				}
+				if strings.Join(named, ",") != strings.Join(c.want, ",") {
+					t.Fatalf("call %d named %v among the positions that cannot be stood up, want %v: %v",
+						i, named, c.want, report.Findings)
+				}
+				encoded, err := json.Marshal(report.Findings)
+				if err != nil {
+					t.Fatalf("encode findings: %v", err)
+				}
+				if i == 0 {
+					first = string(encoded)
+				} else if string(encoded) != first {
+					t.Fatalf("call %d reported differently\n first: %s\n  this: %s", i, first, encoded)
+				}
+			}
+		})
+	}
+}
+
+// TestAPositionInsideADefinitionReachedThroughAReferenceIsNamed pins that a
+// position that cannot be stood up, declared inside a reusable definition the
+// walk descends into in place of the reference naming it, is checked and named
+// at its own path. The walk names such a position by the property names it
+// descended by, which run through the location holding the reference rather
+// than through the definition, so the position has to be found where the
+// definition declares it; checked anywhere else, its value is judged by
+// nothing, or a failure inside it is credited to whichever recorded position
+// shares the location the reference names.
+func TestAPositionInsideADefinitionReachedThroughAReferenceIsNamed(t *testing.T) {
+	t.Parallel()
+
+	v := mustValidator(t, `{
+  "type": "object",
+  "properties": {
+    "shape": { "type": "string", "minLength": 3 },
+    "holder": { "$ref": "#/$defs/Holder" }
+  },
+  "$defs": {
+    "Holder": {
+      "type": "object",
+      "properties": {
+        "shape": { "type": "string" },
+        "first": { "$ref": "#/properties/shape" }
+      }
+    }
+  }
+}`)
+	a, ok := v.(*googleAdapter)
+	if !ok {
+		t.Fatal("expected the package's own adapter")
+	}
+	if !a.isUnresolvedPosition("holder.first") {
+		t.Fatalf("the schema no longer records holder.first as a position that cannot be stood up: %v", a.unresolved)
+	}
+
+	var first string
+	for i := 0; i < 64; i++ {
+		report, err := v.Validate(map[string]any{"holder": map[string]any{"first": "x"}}, nil)
+		if err != nil {
+			t.Fatalf("validate: %v", err)
+		}
+		if len(report.Findings) != 1 || report.Findings[0].FieldPath != "holder.first" {
+			t.Fatalf("call %d: expected one finding, at holder.first; got %v", i, report.Findings)
+		}
+		if !strings.Contains(report.Findings[0].Message, `"x"`) {
+			t.Fatalf("call %d: the finding does not report the failing value: %q", i, report.Findings[0].Message)
+		}
+		if i == 0 {
+			first = report.Findings[0].Message
+		} else if report.Findings[0].Message != first {
+			t.Fatalf("call %d reported differently\n first: %s\n  this: %s", i, first, report.Findings[0].Message)
+		}
+	}
+}
+
 // TestLeftoverItemsBesideAnItemsSchemaThatCannotBeStoodUpIsEnforced pins that
 // unevaluatedItems written beside an element schema the adapter cannot stand
 // up on its own is neither dropped nor applied with the element set computed

@@ -4,8 +4,12 @@
 package jsonschema
 
 import (
+	"fmt"
+	"net/url"
 	"sort"
 	"strings"
+
+	"github.com/google/jsonschema-go/jsonschema"
 )
 
 // propertiesSegment is the pointer step from a schema node to one of its
@@ -28,22 +32,36 @@ const propertiesSegment = "properties"
 // definitions, names something the standalone position does not have.
 //
 // Such a position cannot be stood up, so it is recorded here and checked
-// against the whole document instead, where the reference does resolve. The
-// pointer is what makes that check attributable: a failure reported against
-// the whole document says where in the schema it happened, and a location
-// at or beneath this pointer is a failure at this position.
+// through the whole document instead, where the reference does resolve. The
+// pointer is what reaches it there, and what makes the check attributable: a
+// failure the check reports says where in the schema it happened, and a
+// location at or beneath this pointer is a failure at this position.
 type unresolvedPosition struct {
 	// instancePath is the dot-delimited position in the instance, the same
 	// path space every finding uses.
 	instancePath string
 
-	// pointer is the position's own location in the schema document,
-	// recorded as authored rather than as substituted: a reference is
-	// followed during the check, so the location chain passes through the
-	// position before it reaches whatever the reference named, and only the
-	// authored location is common to both.
+	// pointer is the position's own location in the schema document, as
+	// authored: inside a reusable definition where the walk descended into
+	// the definition in place of a reference naming it (see
+	// addressInDocument). The check reaches the position by this location, so
+	// a failure's location chain passes through it before any reference
+	// inside the position moves the chain to whatever the reference named.
 	pointer string
+
+	// checked is the position's own schema reached through the whole
+	// document, so every reference inside it resolves where it was written.
+	// Nil where no schema in the document could be found for the position.
+	checked *jsonschema.Resolved
 }
+
+// wholeDocumentURI is the address a position's check loads the whole document
+// from. The document is served from memory by the loader the check is resolved
+// with, so the address names nothing outside this package: it exists because a
+// reference has to be written against some address. It never reaches a
+// finding, because the library names a schema by its own identifier or by its
+// location in the document, never by the address the document was loaded from.
+const wholeDocumentURI = "urn:validator:whole-document"
 
 // childPointer appends one declared-property step to a schema-document
 // pointer.
@@ -68,20 +86,100 @@ func memberPointer(pointer, keyword, member string) string {
 }
 
 // recordUnresolvedPosition notes a position the construction sweep could
-// not stand up on its own, so the per-call check knows to reach it through
-// the whole document.
+// not stand up on its own, together with its schema reached through the
+// whole document, so the per-call check can decide it from its own value.
 //
 // The instance root is never recorded: its own resolution failure is
 // propagated to the caller as a malformed schema rather than tolerated, so
-// a root entry could only ever be unreachable.
+// a root entry could only ever be unreachable. The root is resolved before
+// any position beneath it is visited, so the whole document is always there
+// to reach a recorded position through.
 func (a *googleAdapter) recordUnresolvedPosition(instancePath, pointer string) {
 	if instancePath == "" {
 		return
 	}
-	a.unresolved = append(a.unresolved, unresolvedPosition{
-		instancePath: instancePath,
-		pointer:      pointer,
+	position := unresolvedPosition{instancePath: instancePath, pointer: pointer}
+	if whole, ok := a.subResolved[""]; ok {
+		if address, found := addressInDocument(whole.Schema(), pointer); found {
+			position.pointer = address
+			position.checked = positionThroughDocument(whole.Schema(), address)
+		}
+	}
+	a.unresolved = append(a.unresolved, position)
+}
+
+// addressInDocument returns where in document the schema lies at the position
+// the walk composed pointer for, and false where no schema lies there.
+//
+// The walk composes a position's pointer from the property names it descends
+// by. Where a position carries nothing but a reference naming a whole reusable
+// definition, the walk descends into the definition in the reference's place
+// (see substituteRefOnly), so the properties it goes on to name are declared in
+// the definition, not at the location holding the reference. The steps are
+// therefore read off the document one at a time, and a step the location does
+// not declare, at a location holding such a reference, is taken from the
+// definition the reference names instead: the location the library reaches
+// when it follows the reference, and the one a failure inside the definition
+// is reported at.
+func addressInDocument(document *jsonschema.Schema, pointer string) (string, bool) {
+	if !strings.HasPrefix(pointer, "/") {
+		return "", false
+	}
+	segments := strings.Split(pointer[1:], "/")
+	if len(segments)%2 != 0 {
+		return "", false
+	}
+	address := ""
+	for i := 0; i < len(segments); i += 2 {
+		step := "/" + segments[i] + "/" + segments[i+1]
+		if schemaAtPointer(document, address+step) == nil {
+			holder := schemaAtPointer(document, address)
+			if holder == nil || !refOnly(holder) {
+				return "", false
+			}
+			if _, _, ok := localDefsTarget(holder.Ref, document.Defs); !ok {
+				return "", false
+			}
+			address = strings.TrimPrefix(holder.Ref, "#")
+			if schemaAtPointer(document, address+step) == nil {
+				return "", false
+			}
+		}
+		address += step
+	}
+	return address, true
+}
+
+// positionThroughDocument stands up the schema at pointer by reaching it in
+// the whole document rather than by copying it out. The check it returns is a
+// schema whose one keyword is a reference to pointer in the document, resolved
+// with a loader that serves the document from memory, so every reference
+// inside the position resolves exactly where it does in the document, while a
+// value given to the check is judged by the position's schema and by nothing
+// outside it.
+//
+// The document is the schema the instance root was resolved from, copied, so
+// that resolving it again leaves the one the walk reads untouched. The check
+// carries the document's dialect, so the position is judged under the same
+// draft. It returns nil where pointer addresses no schema in the document.
+func positionThroughDocument(whole *jsonschema.Schema, pointer string) *jsonschema.Resolved {
+	document := whole.CloneSchemas()
+	position := &jsonschema.Schema{
+		Schema: document.Schema,
+		Ref:    wholeDocumentURI + "#" + (&url.URL{Fragment: pointer}).EscapedFragment(),
+	}
+	resolved, err := position.Resolve(&jsonschema.ResolveOptions{
+		Loader: func(uri *url.URL) (*jsonschema.Schema, error) {
+			if uri.String() != wholeDocumentURI {
+				return nil, fmt.Errorf("no schema is served at %s", uri)
+			}
+			return document, nil
+		},
 	})
+	if err != nil {
+		return nil
+	}
+	return resolved
 }
 
 // isUnresolvedPosition reports whether the instance path names a position
@@ -172,147 +270,73 @@ func isPointerUnder(location, pointer string) bool {
 }
 
 // checkUnresolvedPositions checks the positions that could not be stood up
-// on their own, by checking the whole document and keeping only what the
-// check says happened at one of them.
+// on their own, each by its own value against its own schema reached through
+// the whole document.
 //
-// Checking the whole document is the only way to reach these positions at
-// all: their references resolve against the document and against nothing
-// smaller. Keeping only the failures beneath a recorded position is what
-// stops that check from reporting a second time on everything the walk
-// already covered, and it cannot report a first time on anything the walk
-// covered under a recorded position either — a position that could not be
-// stood up was not descended into, so its whole subtree is the walk's blind
-// spot and none of it is checked twice.
+// The whole document is the only scope their references resolve in. A check
+// of the whole document, though, stops at the first failure the library finds,
+// and which failure that is depends on the order it visits a node's properties
+// in, which changes between calls: such a check can stop at a failure outside
+// every recorded position, or at one of them before it reaches the next, so
+// what it names would differ from call to call. Each position is instead
+// decided from its own value, as the caller's instance holds it, against its
+// own schema: a function of the instance and that position alone, so which
+// positions are named is the same on every call. Nothing at an enclosing value
+// takes part — a combinator, a conditional, a requirement, an enumeration, a
+// type — because the schema of a declared property applies to the property's
+// value whenever the value is present, whatever its siblings hold; its verdict
+// is therefore the one the whole document reaches wherever it reaches the
+// position, and the constraint at the enclosing value is the walk's to report
+// there.
 //
-// A schema library stops at the first failure it finds, and which failure
-// that is depends on the order it visits a node's properties in, which
-// changes between calls. So the check is repeated, each time on a copy of the
-// document with one more value removed. A failure the location chain places at
-// a recorded position is named for the first such position in position order,
-// and that position's value is removed. Any other failure is not reported
-// here: it is one the walk reports, or one the walk withdraws, as it withdraws
-// a when-gated constraint whose predicate is false, or one an earlier removal
-// brought about and so no fault of the document as given. The value it lies at
-// is removed, or the list holding it where it lies inside a list element. The
-// repetition ends when the document passes, when no position still unnamed
-// holds a value, or when a failure lies at the document root, which cannot be
-// removed, or beneath a name the document's top level does not hold. The
-// findings are appended in position order.
+// Judging only the position's own value is what stops the check from
+// reporting a second time on anything the walk covers, and it leaves nothing
+// the walk does not cover unchecked: a position that could not be stood up was
+// not descended into, so its whole subtree is a gap in the walk's coverage,
+// and that subtree is exactly what its own schema judges. A position whose
+// value is absent has nothing to check. A position beneath a when-gated value
+// is checked like any other, and its finding is withdrawn with the walk's when
+// the predicate is false. The findings are appended in position order, and the
+// caller's instance is read, never altered.
 //
-// Removing a value removes everything beneath it, and that bounds what is
-// named. A position inside a value that fails a check the library makes before
-// it reads that value's properties — its type, an enumeration, a combinator, a
-// conditional — is not named, because that value is removed whole; nor is a
-// position left unnamed when a failure at the document root ends the
-// repetition. And removing a value can make such a check fail at a value
-// enclosing it where it passed before, as a requirement written inside a
-// combinator or a conditional does once the value it requires is gone: the
-// enclosing value is then removed whole, and a violated position beneath it is
-// named only where the library happened to reach it first, so for such a
-// schema the findings can differ between calls.
+// A position is found in the instance by its dot-delimited path, so one whose
+// path runs through a property name containing a dot is not found there and
+// not checked, on any call.
 //
-// The failure is reported at the position the location chain reached, which
-// is as deep as the chain goes before the reference moved it — the position
-// itself where the reference sits at the position, deeper where it sits
-// below one.
+// Each check is one library call over one value, with that call's two bounds.
+// It reports the first failure the library meets inside the position, so where
+// the value fails in more than one place inside it, one is named, and which one
+// can differ between calls where those places are reached through a map — two
+// declared properties, two keys matched by a pattern or left to additional
+// properties, two dependent schemas. And the failure is reported at the
+// position the location chain reached, which is as deep as the chain goes
+// before the reference moved it — the position itself where the reference sits
+// at the position, deeper where it sits below one.
 func (a *googleAdapter) checkUnresolvedPositions(instance any, rpt *Report) {
-	if len(a.unresolved) == 0 {
-		return
-	}
-	document, ok := a.subResolved[""]
-	if !ok {
-		return
-	}
-
-	found := make([]*Finding, len(a.unresolved))
-	remaining := instance
-	for a.holdsAnUnnamedPosition(remaining, found) {
-		err := document.Validate(remaining)
-		if err == nil {
-			break
-		}
-		removal := ""
-		locations := schemaLocations(err)
-		for i, position := range a.unresolved {
-			if found[i] != nil {
-				continue
-			}
-			deepest := locationBeforeMove(locations, position.pointer)
-			if deepest == "" {
-				continue
-			}
-			// Nothing inside such a position was built, so a declaration of
-			// sensitivity there is read off the failure's own location chain.
-			finding := a.libraryFinding(err, document, remaining,
-				instancePathFromPointer(deepest), a.subDefinition[position.instancePath])
-			found[i] = &finding
-			removal = position.instancePath
-			break
-		}
-		if removal == "" {
-			removal = extractPath(err)
-		}
-		without, removed := withoutValueAt(remaining, removal)
-		if !removed {
-			break
-		}
-		remaining = without
-	}
-	for _, finding := range found {
-		if finding != nil {
-			rpt.append(*finding)
-		}
-	}
-}
-
-// holdsAnUnnamedPosition reports whether instance still holds a value at a
-// recorded position no finding has been named for. Once none does, nothing a
-// further whole-document check reports could be named, so the check is not
-// made.
-func (a *googleAdapter) holdsAnUnnamedPosition(instance any, found []*Finding) bool {
-	for i, position := range a.unresolved {
-		if found[i] != nil {
+	document := a.subResolved[""]
+	for _, position := range a.unresolved {
+		if position.checked == nil {
 			continue
 		}
-		if _, present := navigate(instance, strings.Split(position.instancePath, ".")); present {
-			return true
+		value, present := navigate(instance, strings.Split(position.instancePath, "."))
+		if !present {
+			continue
 		}
-	}
-	return false
-}
-
-// withoutValueAt returns a copy of instance with the value at the
-// dot-delimited path removed, sharing everything off that path with the
-// original, which is left unaltered.
-//
-// Where the path runs on past a value that is not an object, or past a name
-// the object does not hold, the deepest value the path does reach is removed
-// instead. A failure inside a list element is placed at the list's own path
-// followed by the element's property names, and the list is then the nearest
-// value a name reaches. It reports false, returning instance itself, where the
-// path is empty or instance does not hold its first name.
-func withoutValueAt(instance any, path string) (any, bool) {
-	object, ok := instance.(map[string]any)
-	if !ok || path == "" {
-		return instance, false
-	}
-	head, rest, nested := strings.Cut(path, ".")
-	value, present := object[head]
-	if !present {
-		return instance, false
-	}
-	copied := make(map[string]any, len(object))
-	for key, v := range object {
-		copied[key] = v
-	}
-	if nested {
-		if inner, removed := withoutValueAt(value, rest); removed {
-			copied[head] = inner
-			return copied, true
+		err := position.checked.Validate(value)
+		if err == nil {
+			continue
 		}
+		path := position.instancePath
+		if deepest := locationBeforeMove(schemaLocations(err), position.pointer); deepest != "" {
+			if below := instancePathFromPointer(strings.TrimPrefix(deepest, position.pointer)); below != "" {
+				path = childPath(path, below)
+			}
+		}
+		// Nothing inside such a position was built, so a declaration of
+		// sensitivity there is read off the failure's own location chain,
+		// whose locations are pointers into the whole document.
+		rpt.append(a.libraryFinding(err, document, value, path, a.subDefinition[position.instancePath]))
 	}
-	delete(copied, head)
-	return copied, true
 }
 
 // locationBeforeMove returns the deepest location the chain reaches at or
@@ -346,9 +370,8 @@ func locationBeforeMove(locations []string, pointer string) string {
 }
 
 // sortUnresolvedPositions orders the recorded positions by their location
-// in the schema document, so that whichever of them a failure is attributed
-// to does not depend on the order the construction sweep happened to visit
-// them in.
+// in the schema document, so the order their findings are appended in does
+// not depend on the order the construction sweep happened to visit them in.
 func (a *googleAdapter) sortUnresolvedPositions() {
 	sort.Slice(a.unresolved, func(i, j int) bool {
 		return a.unresolved[i].pointer < a.unresolved[j].pointer

@@ -53,8 +53,9 @@
 // # Reproducible reports
 //
 // Two runs of the same Validate call over the same instance produce
-// byte-identical Reports. Both halves of that are load-bearing and they are
-// separate properties: the same findings, in the same order.
+// byte-identical Reports, within one bound stated below. Both halves of that
+// are load-bearing and they are separate properties: the same findings, in the
+// same order.
 //
 // The set is the harder half. A JSON Schema library evaluates an object's
 // declared properties, its key set and its combinator branches by iterating
@@ -64,7 +65,16 @@
 // happens to contain and leaves the contents varying. The adapter therefore
 // reaches every position itself, in an order fixed by the instance rather
 // than by a map, and asks the library only about positions where there is
-// nothing left to choose between.
+// nothing left to choose between, outside the bound that follows.
+//
+// The bound is the subtrees the adapter hands the library whole, listed where
+// format is described below: among them a position that cannot be stood up on
+// its own, and the else: branch of a node carrying x-aggrega-when:. Each is
+// checked with one library call, which reports the first failure it meets, so
+// a value failing in more than one place inside such a subtree yields one
+// finding; where those places are reached through a map, which of them the
+// finding describes, and so its message and possibly its path, can differ
+// between runs.
 //
 // The order is the rendered FieldPath, then Keyword, then Message, each
 // compared as text. Two consequences follow from "as text" and are stated
@@ -194,37 +204,42 @@
 // position up carries the definitions in scope onto it and nothing else, so
 // only a name among those definitions still resolves there.
 //
-// The constraints at such a position are checked against the whole document
-// instead, which is the one scope the reference does resolve in, and the
-// failures the library reports there are kept when the position they name is
-// at or below one of these positions and dropped otherwise. Dropping the rest
-// is what keeps the check from reporting a second time on everything the walk
-// already covered; it cannot suppress a first report either, because a
-// position that cannot be resolved is not descended into, so its whole
-// subtree is the walk's alone to miss.
+// The constraints at such a position are checked through the whole document
+// instead, which is the one scope the reference does resolve in: the
+// position's own schema is reached there by its location in the document, and
+// the position's value, as the document being validated holds it, is judged
+// against that schema alone. Judging the value alone is what keeps the check
+// from reporting a second time on anything the walk already covered; it cannot
+// leave anything uncovered either, because a position that cannot be resolved
+// is not descended into, so its whole subtree is the walk's alone to miss, and
+// that subtree is what the position's schema judges.
 //
-// Two costs, both stated because neither is visible from a passing document.
-// The library stops at the first failure it finds, and which failure that is
-// depends on the order it visits properties in, which changes between calls. So
-// the check is repeated, each time on a copy of the document with one more
-// value removed: a failure at one of these positions is named there and the
-// position's value removed, and any other failure — one the walk reports, one
-// it withdraws, as it withdraws a when-gated constraint whose predicate is
-// false, or one an earlier removal brought about — is not reported here, and
-// only its value is removed. Every violated position is named, in position
-// order, except where a removal takes the position with it. A position inside a
-// value that fails a check made before that value's properties are read (its
-// type, an enumeration, a combinator, a conditional) is not named, and neither
-// is one left when a failure at the document root ends the repetition. And
-// where removing a value makes such a check fail at a value enclosing it, as a
-// requirement written inside a combinator or a conditional does once the value
-// it requires is gone, a violated position beneath the enclosing value is named
-// only where the library happened to reach it first, so for such a schema the
-// findings can differ between calls. The second cost: the failure is named at
-// the position the library's own location chain reached before the reference
-// moved it, so it lands on the position carrying the reference rather than on
-// the exact value beneath it. Prefer a reference into a reusable definition,
-// which resolves and is reported in full, at the path of the value at fault.
+// Each such position is decided by its own value and nothing else, so which of
+// them are named is the same on every call, whatever encloses them. A
+// combinator, a conditional, a requirement or an enumeration at an enclosing
+// value constrains that value rather than the position, and the walk reports
+// it there: the schema of a declared property applies to the property's value
+// whenever the value is present, whatever its siblings hold, so nothing around
+// the position changes what it decides or keeps it from being decided. Every
+// violated position is named, in position order — one declared inside a
+// reusable definition the walk reached through a reference among them — except
+// a position whose path runs through a property name containing a dot: a
+// position is looked up in the document being validated by its dot-delimited
+// path, where such a name reads as two, so that position is not checked here,
+// on any call.
+//
+// Two costs, both stated because neither is visible from a passing document,
+// and both those of the single library call each position is checked with.
+// The library stops at the first failure it finds, so one finding is reported
+// per position: where the value fails in more than one place inside the
+// position, one of them is named, and where those places are reached through a
+// map — two declared properties, two keys matched by a pattern or left to
+// additional properties, two dependent schemas — which one can differ between
+// calls. And the failure is named at the position the library's own location
+// chain reached before the reference moved it, so it lands on the position
+// carrying the reference rather than on the exact value beneath it. Prefer a
+// reference into a reusable definition, which resolves and is reported in full,
+// at the path of the value at fault.
 // TestNoShippedSchemaCarriesAPositionThatCannotBeStoodUp pins the count of such
 // positions at zero for every schema shipped with the compiler.
 package jsonschema
