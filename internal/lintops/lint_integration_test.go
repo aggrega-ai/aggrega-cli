@@ -163,6 +163,7 @@ func participationCases() []participationCase {
 		{ruleID: "dynamic-refs", fixtureFile: "dynamic_refs.yaml"},
 		{ruleID: "id-overrides", fixtureFile: "id_overrides.yaml"},
 		{ruleID: "category-matches-directory", fixtureFile: "category_mismatch.yaml"},
+		{ruleID: "name-matches-directory", fixtureFile: "name_directory_mismatch.yaml"},
 		{ruleID: "x-aggrega-discouragement", fixtureFile: "x_aggrega_in_schema.yaml"},
 		{ruleID: "plugin-default-limits", fixtureFile: "plugin_default_limits.yaml"},
 		{ruleID: "secret-slot-declares-sensitive", fixtureFile: "secret_slot_unmarked.yaml"},
@@ -237,6 +238,8 @@ func dispatchAndCheckRule(t *testing.T, pluginPath string, c participationCase) 
 	switch c.ruleID {
 	case "category-matches-directory":
 		input.SourcePath = "aggrega-hub/aggrega-catalog/component/" + header.Metadata.Name + ".yaml"
+	case "name-matches-directory":
+		input.SourcePath = "aggrega-hub/aggrega-catalog/recipe/compose/another-name/1.0.0/recipe.yaml"
 	case "provides-declared-by-component":
 		input.ImplementedComponent = implementedComponentFixture(t)
 	}

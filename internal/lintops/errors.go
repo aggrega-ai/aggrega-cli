@@ -107,6 +107,16 @@ var (
 			"rule dispatch neither invokes nor holds a view of."),
 	})
 
+	errNameMatchesDirectory = cerrors.Register("name-matches-directory", cerrors.Meta{
+		ShortCode: "E0384",
+		Message: "the entity's name or version does not match the name or version directory the " +
+			"entity is filed under",
+		RulePlace: cerrors.RuleEvaluatedElsewhere("The publishing-linter guest evaluates the entity's name and version against the name and " +
+			"version directories it is filed under, and this package raises the condition on the finding " +
+			"it returns. The rule runs inside the guest over content presented at publication, which the " +
+			"rule dispatch neither invokes nor holds a view of."),
+	})
+
 	errXAggregaDiscouragement = cerrors.Register("x-aggrega-discouragement", cerrors.Meta{
 		ShortCode: "E0282",
 		Message: "the entity writes an Aggrega schema extension directly into schema content " +
@@ -206,6 +216,11 @@ func ErrIDOverrides() error { return errIDOverrides }
 // and the category directory it is filed under name different categories.
 func ErrCategoryMatchesDirectory() error { return errCategoryMatchesDirectory }
 
+// ErrNameMatchesDirectory fires when a published Recipe, FeatureRecipe or Plugin
+// declares a name or a version that differs from the name or version directory
+// the entity is filed under.
+func ErrNameMatchesDirectory() error { return errNameMatchesDirectory }
+
 // ErrXAggregaDiscouragement fires when a published entity writes an Aggrega
 // schema extension directly into schema content rather than declaring it under
 // the entity's own socket or attachment table.
@@ -281,6 +296,7 @@ var publishingRules = []publishingRule{
 	{condition: errDynamicRefs},
 	{condition: errIDOverrides},
 	{condition: errCategoryMatchesDirectory},
+	{condition: errNameMatchesDirectory},
 	{condition: errXAggregaDiscouragement},
 	{condition: errPluginDefaultLimits},
 	{condition: errSecretSlotDeclaresSensitive},

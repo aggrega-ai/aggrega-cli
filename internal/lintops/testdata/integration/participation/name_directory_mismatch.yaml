@@ -1,0 +1,16 @@
+# A Recipe whose metadata.name differs from the name directory it is filed
+# under (the test supplies the path), so name-matches-directory has something to
+# report.
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: name-directory-mismatch
+  version: 1.0.0
+spec:
+  capability: helm
+  implements: core/ai-model/broker:1.0.0
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    form: reference
+    endpoint: "{{ .infra.endpoint }}"

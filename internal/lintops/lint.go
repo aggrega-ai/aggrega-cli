@@ -1020,7 +1020,7 @@ type ruleInputSources struct {
 
 // buildRuleInputs builds one LinterInput per rule the host dispatches to. The
 // schema-evolution rule (only in --pre-publish) gets the previous bytes;
-// category-matches-directory gets source_path; provides-declared-by-component
+// category-matches-directory and name-matches-directory get source_path; provides-declared-by-component
 // gets the implemented Component. Other rules get the same shared proposed bytes
 // + policies.
 //
@@ -1039,7 +1039,7 @@ func buildRuleInputs(src ruleInputSources) []validator.LinterInput {
 		switch r {
 		case ruleID(errSchemaEvolution):
 			input.Previous = src.Previous
-		case ruleID(errCategoryMatchesDirectory):
+		case ruleID(errCategoryMatchesDirectory), ruleID(errNameMatchesDirectory):
 			input.SourcePath = src.EntityPath
 		case ruleID(errProvidesDeclaredByComponent):
 			input.ImplementedComponent = src.ImplementedComponent

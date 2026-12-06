@@ -81,6 +81,7 @@ pub fn lint_rules(input: Vec<u8>) -> FnResult<Vec<u8>> {
         "dynamic-refs" => rules::dynamic_refs::classify(&input),
         "id-overrides" => rules::id_overrides::classify(&input),
         "category-matches-directory" => rules::category_vs_directory::classify(&input),
+        "name-matches-directory" => rules::name_matches_directory::classify(&input),
         "x-aggrega-discouragement" => rules::x_aggrega_discouragement::classify(&input),
         "plugin-default-limits" => rules::plugin_default_limits::classify(&input),
         "secret-slot-declares-sensitive" => {
