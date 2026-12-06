@@ -232,7 +232,13 @@ func maximalSchemaLibrary() types.SchemaLibrary {
 	return types.SchemaLibrary{
 		APIVersion: "aggrega.ai/v1beta1",
 		Kind:       "SchemaLibrary",
-		Metadata:   types.SchemaLibraryMetadata{Name: "BaseComponents", Version: "1.0.0"},
+		Metadata: types.SchemaLibraryMetadata{
+			Name:        "BaseComponents",
+			Version:     "1.0.0",
+			Description: "maximal SchemaLibrary",
+			Labels:      om[string]("l", "v"),
+			Annotations: om[string]("a", "b"),
+		},
 		Spec: types.SchemaLibrarySpec{
 			Schemas:   om[types.SchemaEntry]("Base", types.SchemaEntry{Content: mustNode("type: object\nproperties:\n  x: { type: string }")}),
 			Templates: om[types.TemplateEntry]("Tmpl", types.TemplateEntry{Params: om[types.ParamDecl]("p", types.ParamDecl{}), Body: mustNode("type: object")}),
@@ -244,7 +250,13 @@ func maximalMappingLibrary() types.MappingLibrary {
 	return types.MappingLibrary{
 		APIVersion: "aggrega.ai/v1beta1",
 		Kind:       "MappingLibrary",
-		Metadata:   types.MappingLibraryMetadata{Name: "BaseMappings", Version: "1.0.0"},
+		Metadata: types.MappingLibraryMetadata{
+			Name:        "BaseMappings",
+			Version:     "1.0.0",
+			Description: "maximal MappingLibrary",
+			Labels:      om[string]("l", "v"),
+			Annotations: om[string]("a", "b"),
+		},
 		Spec: types.MappingLibrarySpec{
 			Mappings: om[types.MappingEntry]("Frag", types.MappingEntry{Body: "key: value"}),
 		},
@@ -255,7 +267,13 @@ func maximalWorkloadLibrary() types.WorkloadLibrary {
 	return types.WorkloadLibrary{
 		APIVersion: "aggrega.ai/v1beta1",
 		Kind:       "WorkloadLibrary",
-		Metadata:   types.WorkloadLibraryMetadata{Name: "BaseWorkloads", Version: "1.0.0"},
+		Metadata: types.WorkloadLibraryMetadata{
+			Name:        "BaseWorkloads",
+			Version:     "1.0.0",
+			Description: "maximal WorkloadLibrary",
+			Labels:      om[string]("l", "v"),
+			Annotations: om[string]("a", "b"),
+		},
 		Spec: types.WorkloadLibrarySpec{
 			Workloads: om[types.WorkloadEntry]("Frag", types.WorkloadEntry{Body: "apiVersion: aggrega.ai/v1beta1\nkind: Workload"}),
 		},
