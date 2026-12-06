@@ -393,8 +393,8 @@ func pinAdvertisedTrust(ctx context.Context, reg *workspaceconfig.RegistryConfig
 		}
 		neverAsked := errors.Is(ferr, egress.ErrOfflineEgress())
 		if neverAsked && !baseline {
-			return TrustFetchOutcome{}, fmt.Errorf("aggrega registry add: %s: %w",
-				host, registrytrust.ErrOfflineRegistrationWithoutTrustPolicy())
+			return TrustFetchOutcome{}, fmt.Errorf("aggrega registry add: %s: %w; %s",
+				host, registrytrust.ErrOfflineRegistrationWithoutTrustPolicy(), registrytrust.OfflineRegistrationRemedy)
 		}
 		return TrustFetchOutcome{
 			NotAdvertised: !neverAsked,

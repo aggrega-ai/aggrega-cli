@@ -169,6 +169,13 @@ func TestTheRegistrationTakesItsTrustClientFromTheEgressGate(t *testing.T) {
 				if !strings.Contains(err.Error(), host) {
 					t.Errorf("the refusal %q does not name the registry it refused", err)
 				}
+				const remedy = "register it once while online, or pin its trust by hand"
+				if sentence := registrytrust.ErrOfflineRegistrationWithoutTrustPolicy().Error(); strings.Contains(sentence, remedy) {
+					t.Errorf("the registered sentence %q still carries the remedy", sentence)
+				}
+				if !strings.Contains(err.Error(), remedy) {
+					t.Errorf("the refusal %q does not carry the remedy %q", err, remedy)
+				}
 				if res.Trust != (TrustFetchOutcome{}) {
 					t.Errorf("a refused registration reported a trust outcome: %+v", res.Trust)
 				}

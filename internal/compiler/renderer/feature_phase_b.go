@@ -85,7 +85,7 @@ func resolveValuesMappingText(vm types.ValuesMapping, entityName, entityKind str
 			cerrors.ComposeMessage(ErrHostInLibraryImport(), []string{
 				fmt.Sprintf("%s %q", entityKind, entityName),
 				fmt.Sprintf("valuesMapping $import %q", vm.Import),
-			}, ""))
+			}, libraryimport.HostInLibraryImportRemedy))
 	}
 	if vm.IsLibraryImport() {
 		text, err := libraryimport.Mapping(vm.Import, mappingLibs, nil)
@@ -125,7 +125,7 @@ func resolveWorkloadText(w types.WorkloadTemplate, entityName string, workloadLi
 			cerrors.ComposeMessage(ErrHostInLibraryImport(), []string{
 				fmt.Sprintf("Recipe %q", entityName),
 				fmt.Sprintf("workload $import %q", w.Import),
-			}, ""))
+			}, libraryimport.HostInLibraryImportRemedy))
 	}
 	if w.IsLibraryImport() {
 		text, err := resolveWorkloadLibraryImport(w.Import, workloadLibs, nil)

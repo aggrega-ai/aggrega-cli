@@ -127,12 +127,12 @@ func ErrCircularRef() error { return refcycle.ErrCycle() }
 // the library name resolves against the loaded closure and the version
 // is supplied by the lockfile. A host in a reference is rejected at
 // compile so physical location cannot leak into authored source; the
-// error message steers the author to the identity form.
+// raise site steers the author to the identity form.
 func ErrHostInLibraryRef() error { return errHostInLibraryRef }
 
 var errHostInLibraryRef = cerrors.Register("host-in-library-ref", cerrors.Meta{
 	ShortCode: "E0118",
-	Message:   "compactform: cross-document $ref carries a registry host; reference the library by identity",
+	Message:   "compactform: cross-document $ref carries a registry host",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 

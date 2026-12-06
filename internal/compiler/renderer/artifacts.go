@@ -344,7 +344,7 @@ func walkArtifactBlock(
 					fmt.Sprintf("Recipe %q", state.RecipeName),
 					fmt.Sprintf("%s %q", block.noun, key),
 					fmt.Sprintf("$import %q", entry.Import),
-				}, ""))
+				}, libraryimport.HostInLibraryImportRemedy))
 		case entry.IsLibraryImport():
 			// Mode 3: a bundle expands into one output per file, each nested under
 			// the key the bundle was consumed at. One key names many files, so the

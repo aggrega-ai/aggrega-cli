@@ -182,14 +182,14 @@ func expandSchemaLibraryRef(
 	// identity — rejected. Suggest the identity-form equivalent when the
 	// host-bearing URI parses into a library + entry.
 	if isOCIRef(refURI) {
-		msg := "cross-document $ref carries a registry host; reference the library by identity"
+		msg := "cross-document $ref carries a registry host: " + refURI + "; reference the library by identity"
 		if p, ok := parseOCIRefURI(refURI); ok {
 			msg += " (use `" + p.library + "#/schemas/" + p.entry + "`)"
 		}
 		return nil, "", "", &CompileError{
 			Path:    consumerFile,
 			Keyword: "$ref",
-			Message: msg + ": " + refURI,
+			Message: msg,
 			Err:     ErrHostInLibraryRef(),
 		}
 	}

@@ -55,7 +55,7 @@ func resolveWorkloadLibraryImport(ref string, libs map[string]types.WorkloadLibr
 	found := lookUpWorkloadLibraryEntry(ref, libs)
 	if !found.WellFormed {
 		if strings.HasPrefix(ref, "oci://") {
-			return "", fmt.Errorf("%w: %q", ErrHostInLibraryImport(), ref)
+			return "", fmt.Errorf("%w: %q; %s", ErrHostInLibraryImport(), ref, libraryimport.HostInLibraryImportRemedy)
 		}
 		return "", fmt.Errorf("%w: %q", ErrWorkloadImportShape(), ref)
 	}

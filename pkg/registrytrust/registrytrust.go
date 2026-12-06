@@ -180,19 +180,23 @@ var errMalformedTrust = cerrors.Register("malformed-trust-policy", cerrors.Meta{
 // the built-in baseline whether or not the fetch runs; and a registration that
 // supplies identities or a key pins exactly those and does not fetch at all.
 //
-// The remedies are in the sentence rather than supplied per raise site, because
-// every path that reaches this condition offers the same two: register once while
-// online, so the advertised policy is fetched and pinned, or supply the policy by
-// hand.
+// The sentence states the condition only. The raise site supplies the remedy,
+// OfflineRegistrationRemedy: register once while online, so the advertised policy
+// is fetched and pinned, or supply the policy by hand.
 func ErrOfflineRegistrationWithoutTrustPolicy() error {
 	return errOfflineRegistrationWithoutTrustPolicy
 }
 
+// OfflineRegistrationRemedy is the remedy a registration refused by
+// ErrOfflineRegistrationWithoutTrustPolicy offers: the two ways to give the
+// registry a pinned trust policy.
+const OfflineRegistrationRemedy = "register it once while online, or pin its trust by hand " +
+	"with `aggrega registry add <host> --identity <identity>=<issuer>` or `--key <public-key-file>`"
+
 var errOfflineRegistrationWithoutTrustPolicy = cerrors.Register("offline-registration-without-trust-policy", cerrors.Meta{
 	ShortCode: "E0310",
 	Message: "a registry other than the official hub is not registered offline without a trust policy supplied by " +
-		"hand, because the policy it advertises cannot be fetched; register it once while online, or pin its trust " +
-		"by hand with `aggrega registry add <host> --identity <identity>=<issuer>` or `--key <public-key-file>`",
+		"hand, because the policy it advertises cannot be fetched",
 	RulePlace: cerrors.RuleNoStageReaches("A configuration write evaluates the rule, as a registration composes a registry " +
 		"entry while the workspace is offline, with no identity or key supplied and the advertised policy refused " +
 		"by the offline posture before any dial. The write edits a file rather than compiling anything, so no " +

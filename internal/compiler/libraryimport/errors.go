@@ -122,8 +122,13 @@ var errArtifactLibraryEntryNotFound = cerrors.Register("artifact-library-entry-n
 // assembling a render's input without loading it through the catalog first.
 func ErrHostInLibraryImport() error { return errHostInLibraryImport }
 
+// HostInLibraryImportRemedy is the remedy every raise site of
+// ErrHostInLibraryImport offers an author: the reference names the library, and
+// the version comes from the lockfile.
+const HostInLibraryImportRemedy = "reference the library by bare-name identity"
+
 var errHostInLibraryImport = cerrors.Register("host-in-library-import", cerrors.Meta{
 	ShortCode: "E0040",
-	Message:   "library $import: carries a registry host; reference the library by bare-name identity",
+	Message:   "library $import: carries a registry host",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })

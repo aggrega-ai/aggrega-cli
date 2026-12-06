@@ -151,7 +151,7 @@ func Artifact(ref string, libs map[string]types.ArtifactLibrary) (types.Artifact
 		// conformance is proved against its specification by a direct test rather
 		// than by a caller.
 		if strings.HasPrefix(ref, "oci://") {
-			return types.ArtifactLibraryEntry{}, fmt.Errorf("%w: %q", ErrHostInLibraryImport(), ref)
+			return types.ArtifactLibraryEntry{}, fmt.Errorf("%w: %q; %s", ErrHostInLibraryImport(), ref, HostInLibraryImportRemedy)
 		}
 		return types.ArtifactLibraryEntry{}, fmt.Errorf("%w: %q", ErrArtifactImportShape(), ref)
 	}

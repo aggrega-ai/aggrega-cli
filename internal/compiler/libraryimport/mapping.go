@@ -55,7 +55,7 @@ func Mapping(ref string, libs map[string]types.MappingLibrary, stack []string) (
 	found := LookUpMappingEntry(ref, libs)
 	if !found.WellFormed {
 		if strings.HasPrefix(ref, "oci://") {
-			return "", fmt.Errorf("%w: %q", ErrHostInLibraryImport(), ref)
+			return "", fmt.Errorf("%w: %q; %s", ErrHostInLibraryImport(), ref, HostInLibraryImportRemedy)
 		}
 		return "", fmt.Errorf("%w: %q", ErrMappingImportShape(), ref)
 	}
