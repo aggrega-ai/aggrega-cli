@@ -381,3 +381,132 @@ func TestNoShippedSchemaCarriesAPositionThatCannotBeStoodUp(t *testing.T) {
 		}
 	}
 }
+
+// twoPositionsBehindCrossPropertyReferences carries two properties whose
+// references point into a declared property, so neither can be stood up on
+// its own.
+func twoPositionsBehindCrossPropertyReferences(t *testing.T) *jsonschema.Schema {
+	t.Helper()
+	var s jsonschema.Schema
+	if err := json.Unmarshal([]byte(`{
+  "type": "object",
+  "properties": {
+    "shape": { "type": "string", "minLength": 3 },
+    "first": { "$ref": "#/properties/shape" },
+    "second": { "$ref": "#/properties/shape" }
+  }
+}`), &s); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	return &s
+}
+
+// TestEveryViolatedUnresolvablePositionIsReported pins that a document
+// violating several positions that cannot be stood up is reported at each of
+// them, in position order, and identically on every call.
+func TestEveryViolatedUnresolvablePositionIsReported(t *testing.T) {
+	t.Parallel()
+
+	v, err := New(twoPositionsBehindCrossPropertyReferences(t))
+	if err != nil {
+		t.Fatalf("build a validator: %v", err)
+	}
+	a, ok := v.(*googleAdapter)
+	if !ok {
+		t.Fatal("expected the package's own adapter")
+	}
+	if len(a.unresolved) != 2 {
+		t.Fatalf("the synthetic schema no longer yields two unresolvable positions: %v", a.unresolved)
+	}
+
+	var first string
+	for i := 0; i < 32; i++ {
+		document := map[string]any{"first": "a", "second": "b", "shape": "fine"}
+		report, err := v.Validate(document, nil)
+		if err != nil {
+			t.Fatalf("validate: %v", err)
+		}
+		if len(report.Findings) != 2 {
+			t.Fatalf("expected two findings, got %d: %v", len(report.Findings), report.Findings)
+		}
+		if report.Findings[0].FieldPath != "first" || report.Findings[1].FieldPath != "second" {
+			t.Fatalf("findings named %q and %q, want first and second",
+				report.Findings[0].FieldPath, report.Findings[1].FieldPath)
+		}
+		encoded, err := json.Marshal(report.Findings)
+		if err != nil {
+			t.Fatalf("encode findings: %v", err)
+		}
+		if i == 0 {
+			first = string(encoded)
+		} else if string(encoded) != first {
+			t.Fatalf("call %d reported differently\n first: %s\n  this: %s", i, first, encoded)
+		}
+	}
+
+	// The caller's document is not altered by the attribution.
+	document := map[string]any{"first": "a", "second": "b"}
+	if _, err := v.Validate(document, nil); err != nil {
+		t.Fatalf("validate: %v", err)
+	}
+	if len(document) != 2 {
+		t.Errorf("the caller's document was altered: %v", document)
+	}
+
+	// One violated position among several is still named alone.
+	report, err := v.Validate(map[string]any{"first": "abc", "second": "b"}, nil)
+	if err != nil {
+		t.Fatalf("validate: %v", err)
+	}
+	if len(report.Findings) != 1 || report.Findings[0].FieldPath != "second" {
+		t.Errorf("expected one finding at second, got %v", report.Findings)
+	}
+}
+
+// TestLeftoverItemsBesideAnItemsSchemaThatCannotBeStoodUpIsEnforced pins that
+// unevaluatedItems written beside an element schema the adapter cannot stand
+// up on its own is neither dropped nor applied with the element set computed
+// too small: the position is recorded and the whole-document check applies
+// the library's own reading, so an element the element schema accepts is not
+// reported as left over and one it refuses is named at the position.
+func TestLeftoverItemsBesideAnItemsSchemaThatCannotBeStoodUpIsEnforced(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name  string
+		items string
+	}{
+		{"items", `"items":{"$ref":"#/properties/shape"}`},
+		{"prefixItems", `"prefixItems":[{"$ref":"#/properties/shape"}]`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			v := mustValidator(t, `{"type":"object","properties":{
+				"shape":{"type":"string","minLength":3},
+				"rows":{"type":"array",`+c.items+`,"unevaluatedItems":false}}}`)
+			a, ok := v.(*googleAdapter)
+			if !ok {
+				t.Fatal("expected the package's own adapter")
+			}
+			if len(a.unresolved) != 1 {
+				t.Fatalf("the position is no longer recorded as unresolvable: %v", a.unresolved)
+			}
+
+			report, err := v.Validate(map[string]any{"rows": []any{"abc"}}, nil)
+			if err != nil {
+				t.Fatalf("validate: %v", err)
+			}
+			if len(report.Findings) != 0 {
+				t.Errorf("an element the element schema accepts was refused: %v", report.Findings)
+			}
+
+			report, err = v.Validate(map[string]any{"rows": []any{"x"}}, nil)
+			if err != nil {
+				t.Fatalf("validate: %v", err)
+			}
+			if len(report.Findings) != 1 || report.Findings[0].FieldPath != "rows" {
+				t.Errorf("expected one finding at rows, got %v", report.Findings)
+			}
+		})
+	}
+}

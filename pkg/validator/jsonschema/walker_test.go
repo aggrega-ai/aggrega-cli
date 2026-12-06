@@ -361,3 +361,45 @@ func TestWalkSchemaSerialisable(t *testing.T) {
 		t.Errorf("Validate on synthesized schema: %v", err)
 	}
 }
+
+// TestUnresolvableBranchPositionIsReported pins that a branch whose reference
+// cannot be stood up on its own is still checked: its enclosing position
+// carries the same reference, fails to resolve with it, and is recorded, so
+// the whole-document check reaches the branch and a value it refuses is named.
+func TestUnresolvableBranchPositionIsReported(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		property string
+		document string
+	}{
+		{"an anyOf branch", `{"anyOf":[{"$ref":"#/properties/shape"},{"type":"integer"}]}`, `{"spec":"a"}`},
+		{"a oneOf branch", `{"oneOf":[{"$ref":"#/properties/shape"},{"type":"integer"}]}`, `{"spec":"a"}`},
+		{"an allOf branch", `{"allOf":[{"$ref":"#/properties/shape"}]}`, `{"spec":"a"}`},
+		{"an additionalProperties schema", `{"type":"object","additionalProperties":{"$ref":"#/properties/shape"}}`, `{"spec":{"k":"a"}}`},
+		{"a patternProperties schema", `{"type":"object","patternProperties":{"^k":{"$ref":"#/properties/shape"}}}`, `{"spec":{"k":"a"}}`},
+		{"an items schema", `{"type":"array","items":{"$ref":"#/properties/shape"}}`, `{"spec":["a"]}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			v := mustValidator(t, `{"type":"object","properties":{
+				"shape":{"type":"string","minLength":3},
+				"spec":`+c.property+`}}`)
+			var document map[string]any
+			if err := json.Unmarshal([]byte(c.document), &document); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			report, err := v.Validate(document, nil)
+			if err != nil {
+				t.Fatalf("validate: %v", err)
+			}
+			if len(report.Findings) == 0 {
+				t.Fatal("a value the referenced shape refuses was accepted")
+			}
+			if got := report.Findings[0].FieldPath; got != "spec" {
+				t.Errorf("finding named %q, want %q", got, "spec")
+			}
+		})
+	}
+}

@@ -172,8 +172,8 @@ func isPointerUnder(location, pointer string) bool {
 }
 
 // checkUnresolvedPositions checks the positions that could not be stood up
-// on their own, by checking the whole document once and keeping only what
-// the check says happened at one of them.
+// on their own, by checking the whole document and keeping only what the
+// check says happened at one of them.
 //
 // Checking the whole document is the only way to reach these positions at
 // all: their references resolve against the document and against nothing
@@ -184,13 +184,20 @@ func isPointerUnder(location, pointer string) bool {
 // stood up was not descended into, so its whole subtree is the walk's blind
 // spot and none of it is checked twice.
 //
-// Two limits, both stated rather than hidden. A schema library stops at the
-// first failure it finds, so a document failing at several of these
-// positions is named for one of them, and which one is the library's
-// choice; a document whose only failure is at one of them is always named
-// for it, which is the property that stops such a document passing. And the
-// failure is reported at the position the location chain reached, which is
-// as deep as the chain goes before the reference moved it — the position
+// A schema library stops at the first failure it finds, so one check names
+// one position. The check is therefore repeated: each failure is attributed
+// to the first recorded position whose location the chain reaches, and the
+// next check runs on a copy of the document with that position's value
+// removed, until the document passes, a failure lies at no recorded position,
+// or every position has been named. The findings are appended in position
+// order, so which position the library happened to reach first does not
+// show in the report. A failure that removing a value brings about at the
+// value's parent, such as a required property now absent, lies at no
+// recorded position and ends the repetition, so a position violated only
+// behind such a failure is not named.
+//
+// The failure is reported at the position the location chain reached, which
+// is as deep as the chain goes before the reference moved it — the position
 // itself where the reference sits at the position, deeper where it sits
 // below one.
 func (a *googleAdapter) checkUnresolvedPositions(instance any, rpt *Report) {
@@ -201,23 +208,73 @@ func (a *googleAdapter) checkUnresolvedPositions(instance any, rpt *Report) {
 	if !ok {
 		return
 	}
-	err := document.Validate(instance)
-	if err == nil {
-		return
-	}
 
-	locations := schemaLocations(err)
-	for _, position := range a.unresolved {
-		deepest := locationBeforeMove(locations, position.pointer)
-		if deepest == "" {
-			continue
+	found := make([]*Finding, len(a.unresolved))
+	remaining := instance
+repeat:
+	for range a.unresolved {
+		err := document.Validate(remaining)
+		if err == nil {
+			break
 		}
-		// Nothing inside such a position was built, so a declaration of
-		// sensitivity there is read off the failure's own location chain.
-		rpt.append(a.libraryFinding(err, document, instance,
-			instancePathFromPointer(deepest), a.subDefinition[position.instancePath]))
-		return
+		locations := schemaLocations(err)
+		for i, position := range a.unresolved {
+			if found[i] != nil {
+				continue
+			}
+			deepest := locationBeforeMove(locations, position.pointer)
+			if deepest == "" {
+				continue
+			}
+			// Nothing inside such a position was built, so a declaration of
+			// sensitivity there is read off the failure's own location chain.
+			finding := a.libraryFinding(err, document, remaining,
+				instancePathFromPointer(deepest), a.subDefinition[position.instancePath])
+			found[i] = &finding
+			without, removed := withoutValueAt(remaining, position.instancePath)
+			if !removed {
+				break repeat
+			}
+			remaining = without
+			continue repeat
+		}
+		break
 	}
+	for _, finding := range found {
+		if finding != nil {
+			rpt.append(*finding)
+		}
+	}
+}
+
+// withoutValueAt returns a copy of instance with the value at the
+// dot-delimited path removed, sharing everything off that path with the
+// original, which is left unaltered. It reports false, returning instance
+// itself, where the path does not name a present value of an object.
+func withoutValueAt(instance any, path string) (any, bool) {
+	object, ok := instance.(map[string]any)
+	if !ok {
+		return instance, false
+	}
+	head, rest, nested := strings.Cut(path, ".")
+	value, present := object[head]
+	if !present {
+		return instance, false
+	}
+	copied := make(map[string]any, len(object))
+	for key, v := range object {
+		copied[key] = v
+	}
+	if !nested {
+		delete(copied, head)
+		return copied, true
+	}
+	inner, removed := withoutValueAt(value, rest)
+	if !removed {
+		return instance, false
+	}
+	copied[head] = inner
+	return copied, true
 }
 
 // locationBeforeMove returns the deepest location the chain reaches at or

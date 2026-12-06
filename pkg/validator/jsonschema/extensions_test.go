@@ -411,3 +411,16 @@ func TestFilterOutPathKeepsSiblings(t *testing.T) {
 		}
 	}
 }
+
+// TestExtractPathThroughAReferenceNamesTheInstancePosition pins that a
+// failure reached through a reference is attributed to the position that
+// carries the reference: the last location of the chain names where the
+// constraint is declared, not where the value sits.
+func TestExtractPathThroughAReferenceNamesTheInstancePosition(t *testing.T) {
+	t.Parallel()
+
+	err := &stubErr{msg: "validating root: validating /properties/probe: validating /$defs/Probe: minLength: length 1 is less than minimum 3"}
+	if got := extractPath(err); got != "probe" {
+		t.Errorf("extractPath named %q, want %q", got, "probe")
+	}
+}

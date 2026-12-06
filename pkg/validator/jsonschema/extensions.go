@@ -965,43 +965,16 @@ func (a *googleAdapter) libraryErrorToFindingsWithPathPrefix(rpt *Report, err er
 	})
 }
 
-// extractPath parses the library error's message text to find the
-// schema's keyword-location chain (e.g. "/properties/tlsConfig/then"),
-// extracts each `properties/<name>` segment, and returns a dot-delimited
-// instance path ("tlsConfig"). Keywords that do not advance instance
-// position (`then`, `else`, `if`, `allOf`, `anyOf`, `oneOf`,
-// `not`, numeric indices) are skipped.
+// extractPath reads the library error's location chain and returns the
+// dot-delimited instance position the failure belongs to ("tlsConfig").
+// Keywords that do not advance instance position (`then`, `else`, `if`,
+// `allOf`, `anyOf`, `oneOf`, `not`, numeric indices) are skipped.
 //
-// The library's error format may shift across versions; this extractor
-// targets the format observed at v0.4.3. If the format changes, the
-// extractor needs an update.
+// The whole chain is read, not its last location: a reference moves the
+// chain to the referenced declaration, so the last location names where the
+// constraint is declared while the position reached before the move names
+// the value that failed. The chain is read by schemaLocations, the one
+// reader of it, and the position by instancePathFromPointer.
 func extractPath(err error) string {
-	if err == nil {
-		return ""
-	}
-	msg := err.Error()
-	// Find the LAST `validating ` occurrence in the message — that
-	// segment's path is the deepest keyword location.
-	idx := strings.LastIndex(msg, "validating ")
-	if idx < 0 {
-		return ""
-	}
-	tail := msg[idx+len("validating "):]
-	// Trim to the first `:` or whitespace separator.
-	end := len(tail)
-	for i, c := range tail {
-		if c == ':' || c == '\n' || c == ' ' {
-			end = i
-			break
-		}
-	}
-	pathPart := tail[:end]
-	if pathPart == "root" {
-		return ""
-	}
-	// Which segments move the instance position, and which merely narrow
-	// the schema, is one question with one answer; it is read here from the
-	// same reader the whole-document check reads it from, so the two cannot
-	// come to disagree about a keyword.
-	return instancePathFromPointer(pathPart)
+	return instancePathFromPointer(locationBeforeMove(schemaLocations(err), ""))
 }
