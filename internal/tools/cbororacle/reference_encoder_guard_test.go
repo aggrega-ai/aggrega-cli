@@ -100,20 +100,25 @@ func hostValueWalk(v reflect.Value, path string, seen map[visit]bool) (string, b
 	return "", false
 }
 
-// firstOmitEmptyField names the first field of struct type t whose cbor tag
-// carries omitempty, the property that makes a host type's bytes differ from
-// the generated codec's, or says that none does.
+// firstOmitEmptyField names the first field of struct type t that is itself a
+// struct and whose cbor tag carries omitempty, or says that none is. An
+// order-keeping container is such a field: the two encoders omit an empty
+// scalar alike, and the container is where a host type's bytes can differ from
+// the generated codec's.
 func firstOmitEmptyField(t reflect.Type) string {
 	for i := 0; i < t.NumField(); i++ {
 		f := t.Field(i)
+		if f.Type.Kind() != reflect.Struct {
+			continue
+		}
 		_, opts, _ := strings.Cut(f.Tag.Get("cbor"), ",")
 		for _, o := range strings.Split(opts, ",") {
 			if o == "omitempty" {
-				return "first omitempty field " + f.Name
+				return "first omitempty struct field " + f.Name
 			}
 		}
 	}
-	return "no omitempty field"
+	return "no omitempty struct field"
 }
 
 // TestReferenceEncoderRefusesAHostType proves the reference encoder is never
@@ -127,10 +132,17 @@ func TestReferenceEncoderRefusesAHostType(t *testing.T) {
 	}
 	// The clause that names a field names the first one whose cbor tag carries
 	// omitempty, which IRNodeProjection's first field does not.
-	for _, want := range []string{"refuses a host type", "rendercore.IRNodeProjection", "first omitempty field Values"} {
+	for _, want := range []string{"refuses a host type", "rendercore.IRNodeProjection", "first omitempty struct field Values"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("refusal %q does not name %q", err, want)
 		}
+	}
+
+	// RenderedNode's first omitempty scalar is DerivedNameBasis; the clause names
+	// the order-keeping field Annotations instead.
+	_, err = enc.Marshal(rendercore.RenderedNode{})
+	if err == nil || !strings.Contains(err.Error(), "rendercore.RenderedNode") || !strings.Contains(err.Error(), "first omitempty struct field Annotations") {
+		t.Errorf("RenderedNode: want a refusal naming Annotations, got %v", err)
 	}
 
 	// A host type nested under a guest-shaped container is found too, and the
