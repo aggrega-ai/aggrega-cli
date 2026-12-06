@@ -5,6 +5,7 @@ package resolver
 
 import (
 	"errors"
+	"sort"
 	"strings"
 	"testing"
 
@@ -3418,5 +3419,93 @@ func TestTheConformanceRulesReportOneDocumentAtAKnownMultiplicity(t *testing.T) 
 	if raised != want {
 		t.Errorf("one document faulting on all four surfaces yields %d objections; want %d — "+
 			"one per surface", raised, want)
+	}
+}
+
+// The view's boundary content and the wired boundary context are two readings of
+// one tree. This pins the scopes and components the view records to what the
+// shared instance-tree walker visits, over a synthesized default scope and over
+// nested scopes with a routed entry, so a change to either descent shows here.
+func TestBoundaryContentWalkVisitsWhatTheSharedWalkerVisits(t *testing.T) {
+	t.Parallel()
+
+	const header = `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: prod
+  environment: production
+  version: "1.0.0"
+spec:
+  aggregate: test-app
+  manifest: test-manifest
+`
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{"a synthesized default scope", header + `  components:
+    api: {}
+    web: {}
+`},
+		{"nested scopes with a routed entry", header + `  boundaries:
+    outer:
+      directory: ./outer
+      components:
+        api: {}
+      aggregates:
+        data:
+          components:
+            store: {}
+      boundaries:
+        inner:
+          directory: ./inner
+          components:
+            worker: {}
+        other:
+          components:
+            web: {}
+`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			release := loadRelease(t, tc.body)
+			nr := types.NormalizeRelease(release)
+
+			var wantPaths, wantComponents []string
+			_ = types.WalkInstanceTree(nr.Release().Spec.Boundaries, types.BoundaryTree(), "", struct{}{},
+				types.InstanceTreeVisitor[types.Boundary, types.BoundaryComponent, struct{}]{
+					Path: joinBoundaryPath,
+					Enter: func(b types.Boundary, _, path string, acc struct{}) struct{} {
+						if !b.Synthesized {
+							wantPaths = append(wantPaths, path)
+						}
+						return acc
+					},
+					Visit: func(_ types.BoundaryComponent, name, _ string, _ bool, _ struct{}) error {
+						wantComponents = append(wantComponents, name)
+						return nil
+					},
+				})
+			if len(wantComponents) < 2 {
+				t.Fatalf("the shared walker reached %d components; the document is meant to hold more, "+
+					"so every comparison below would be vacuous", len(wantComponents))
+			}
+
+			view := newNormalizedView(normalized(t, conformanceAggregate()), release, conformanceRuleCatalog(t), nil)
+
+			if !equalStrings(view.boundaryPaths, wantPaths) {
+				t.Errorf("the view records scope paths %v; the shared walker visits %v (order included)",
+					view.boundaryPaths, wantPaths)
+			}
+			var gotComponents []string
+			for name := range view.releaseComponents {
+				gotComponents = append(gotComponents, name)
+			}
+			sort.Strings(gotComponents)
+			sort.Strings(wantComponents)
+			if !equalStrings(gotComponents, wantComponents) {
+				t.Errorf("the view records components %v; the shared walker visits %v", gotComponents, wantComponents)
+			}
+		})
 	}
 }

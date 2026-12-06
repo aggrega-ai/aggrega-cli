@@ -429,76 +429,92 @@ func (v *normalizedView) collectSubsystemContent(
 // declaration carries both — the id every keyed fact takes, and the authoring
 // keys reaching it — so an entry is recorded under one and positioned by the
 // other.
+//
+// The descent is [types.WalkInstanceTree] over [types.BoundaryTree], the walk
+// [WireBoundaryContexts] makes, so the two cannot visit different scopes. Three
+// folds of the same components coexist and differ in granularity: the
+// declaration axis (one entry per authored placement, keyed by id in
+// releaseEntrySites), the scope's folded component axis ([types.BoundaryComponents],
+// last write wins within a scope), and releaseComponents here (the whole
+// component, last write wins across scopes). The one document shape that would
+// separate them, a component placed twice, is refused when the Release loads by
+// rejectDuplicateBoundaryComponents (ErrDuplicateBoundaryComponent), so no site's
+// granularity is a free choice.
 func (v *normalizedView) collectBoundaryContent(nr types.NormalizedRelease) {
 	rel := nr.Release()
 	if rel == nil {
 		return
 	}
-	var walk func(path string, b types.Boundary)
-	walk = func(path string, b types.Boundary) {
-		if !b.Synthesized {
-			v.boundaryFeatures[path] = b.Features
-			v.boundaryPaths = append(v.boundaryPaths, path)
-			// A synthesized scope declares no annotations of its own, on the reading
-			// its counterpart on the other authoring document states: it is a
-			// container the compiler generated, so its own block is a key no file
-			// spells.
-			v.recordAnnotations(
-				constraint.AuthoringDocumentRelease, "",
-				constraint.AuthoredSite{ScopePath: path}, nil, b.Annotations)
-		}
-		declared := types.BoundaryComponents(b)
-		for name, bc := range declared.All() {
-			v.releaseComponents[name] = bc
-		}
-		for _, decl := range types.BoundaryComponentDeclarations(b) {
-			site := constraint.AuthoredSite{ScopePath: path}
-			var routed []string
-			// The scope's own component axis is what the boundary spells under
-			// `components`, so membership there is the exact discriminator — not the
-			// declaration's key path, which would be read for its shape. An id on
-			// both axes is a document placing one node twice, which the Release
-			// refuses when it loads, so it does not reach here.
-			if _, direct := b.Components.Get(decl.ID); direct {
-				site.Component = decl.ID
-			} else {
-				routed = decl.Locator
-			}
-			v.releaseEntrySites[decl.ID] = releaseEntrySite{site: site, routedKeys: routed}
-			v.recordAnnotations(
-				constraint.AuthoringDocumentRelease, decl.ID,
-				site, routed, decl.Component.Annotations)
-			// A Release attachment carries no block of its own, only the ones on
-			// the connections it draws.
-			for name, feat := range decl.Component.Features.All() {
-				v.recordAttachmentDeliveries(constraint.AuthoringDocumentRelease, site, routed, name,
-					nil, types.FeatureUsesConnections(feat.Uses))
-			}
-		}
-		// The scope-wide attachments after the scope's components, as on the
-		// other authoring document. A synthesized scope declares none.
-		if !b.Synthesized {
-			for name, feat := range b.Features.All() {
-				v.recordAttachmentDeliveries(constraint.AuthoringDocumentRelease,
-					constraint.AuthoredSite{ScopePath: path}, nil, name,
-					nil, types.FeatureUsesConnections(feat.Uses))
-			}
-		}
-		for name, child := range b.Boundaries.All() {
-			next := name
-			if path != "" {
-				next = path + "/" + name
-			}
-			walk(next, child)
-		}
-	}
-	for name, b := range rel.Spec.Boundaries.All() {
-		start := name
-		if b.Synthesized {
-			start = ""
-		}
-		walk(start, b)
-	}
+	// The descent is the one the wired boundary context uses
+	// ([WireBoundaryContexts]): the same instance-tree walker over the same
+	// boundary tree. Only the spelling of a synthesized scope's path differs,
+	// because the operator declared no such scope and it has no key to name.
+	_ = types.WalkInstanceTree(rel.Spec.Boundaries, types.BoundaryTree(), "", struct{}{},
+		types.InstanceTreeVisitor[types.Boundary, types.BoundaryComponent, struct{}]{
+			Path: func(parent, name string, synthesized bool) string {
+				if synthesized {
+					return ""
+				}
+				return joinBoundaryPath(parent, name, synthesized)
+			},
+			Enter: func(b types.Boundary, _, path string, acc struct{}) struct{} {
+				if !b.Synthesized {
+					v.boundaryFeatures[path] = b.Features
+					v.boundaryPaths = append(v.boundaryPaths, path)
+					// A synthesized scope declares no annotations of its own, on the
+					// reading its counterpart on the other authoring document states:
+					// it is a container the compiler generated, so its own block is a
+					// key no file spells.
+					v.recordAnnotations(
+						constraint.AuthoringDocumentRelease, "",
+						constraint.AuthoredSite{ScopePath: path}, nil, b.Annotations)
+				}
+				return acc
+			},
+			Visit: func(bc types.BoundaryComponent, name, _ string, _ bool, _ struct{}) error {
+				v.releaseComponents[name] = bc
+				return nil
+			},
+			// Leave runs after the scope's components and before its nested
+			// scopes, which is where the declarations and the scope-wide
+			// attachments were recorded.
+			Leave: func(b types.Boundary, _, path string, _ struct{}) {
+				for _, decl := range types.BoundaryComponentDeclarations(b) {
+					site := constraint.AuthoredSite{ScopePath: path}
+					var routed []string
+					// The scope's own component axis is what the boundary spells under
+					// `components`, so membership there is the exact discriminator —
+					// not the declaration's key path, which would be read for its
+					// shape. An id on both axes is a document placing one node twice,
+					// which the Release refuses when it loads, so it does not reach
+					// here.
+					if _, direct := b.Components.Get(decl.ID); direct {
+						site.Component = decl.ID
+					} else {
+						routed = decl.Locator
+					}
+					v.releaseEntrySites[decl.ID] = releaseEntrySite{site: site, routedKeys: routed}
+					v.recordAnnotations(
+						constraint.AuthoringDocumentRelease, decl.ID,
+						site, routed, decl.Component.Annotations)
+					// A Release attachment carries no block of its own, only the ones
+					// on the connections it draws.
+					for name, feat := range decl.Component.Features.All() {
+						v.recordAttachmentDeliveries(constraint.AuthoringDocumentRelease, site, routed, name,
+							nil, types.FeatureUsesConnections(feat.Uses))
+					}
+				}
+				// The scope-wide attachments after the scope's components, as on the
+				// other authoring document. A synthesized scope declares none.
+				if !b.Synthesized {
+					for name, feat := range b.Features.All() {
+						v.recordAttachmentDeliveries(constraint.AuthoringDocumentRelease,
+							constraint.AuthoredSite{ScopePath: path}, nil, name,
+							nil, types.FeatureUsesConnections(feat.Uses))
+					}
+				}
+			},
+		})
 }
 
 // recordAnnotations appends one instance per routed value an annotation block
