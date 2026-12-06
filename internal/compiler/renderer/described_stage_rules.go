@@ -313,7 +313,7 @@ func runBoundaryScopeAttachmentRule(
 	if err != nil {
 		return err
 	}
-	return objectionsAsHalt(raised, "attachments that generate once for a boundary with no boundary declaring them")
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "attachments that generate once for a boundary with no boundary declaring them"))
 }
 
 // authoredProvidesAxes is the axis pair the rule over an authored provides
@@ -380,7 +380,7 @@ func runAuthoredProvidesRule(
 	if err != nil {
 		return err
 	}
-	return objectionsAsHalt(raised, "provides entries that reach outside the data they are evaluated against")
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "provides entries that reach outside the data they are evaluated against"))
 }
 
 // renderedNameAxes is the axis set the rules over a reference to the name a
@@ -477,7 +477,7 @@ func runRenderedNameRule(
 	if halt := objectionsAsHalt(
 		raised, "provides entries reading a name the node's provider does not report",
 	); halt != nil {
-		return halt
+		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
 	raised, err = constraint.RunOnNodeTemplateFields(
 		ctx.Err, coordinates, coordinates, view, TemplateFieldRenderedNameAvailable,
@@ -488,7 +488,7 @@ func runRenderedNameRule(
 	if halt := objectionsAsHalt(
 		raised, "templates reading a name the node's provider does not report",
 	); halt != nil {
-		return halt
+		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
 	raised, err = constraint.RunOnNodeAttachmentTemplateFields(
 		ctx.Err, coordinates, coordinates, coordinates, view,
@@ -497,9 +497,9 @@ func runRenderedNameRule(
 	if err != nil {
 		return err
 	}
-	return objectionsAsHalt(
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(
 		raised, "attachment templates reading a name the host's provider does not report",
-	)
+	))
 }
 
 // connectionRenderFactsAxes is the axis set the rules over an attachment template
@@ -566,7 +566,7 @@ func runCallerRenderFactsRule(
 	if halt := objectionsAsHalt(
 		raised, "attachment templates reading their callers' render facts without declaring it",
 	); halt != nil {
-		return halt
+		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
 	raised, err = constraint.RunOnNodeAttachmentTemplateFields(
 		ctx.Err, coordinates, coordinates, coordinates, view,
@@ -575,9 +575,9 @@ func runCallerRenderFactsRule(
 	if err != nil {
 		return err
 	}
-	return objectionsAsHalt(
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(
 		raised, "pipeline steps reading their callers' render facts",
-	)
+	))
 }
 
 // runTargetRenderFactsRule invokes the two rules declared over an attachment
@@ -614,7 +614,7 @@ func runTargetRenderFactsRule(
 	if halt := objectionsAsHalt(
 		raised, "attachment templates reading the render facts of the components their host is wired to, without declaring it",
 	); halt != nil {
-		return halt
+		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
 	raised, err = constraint.RunOnNodeAttachmentTemplateFields(
 		ctx.Err, coordinates, coordinates, coordinates, view,
@@ -623,9 +623,9 @@ func runTargetRenderFactsRule(
 	if err != nil {
 		return err
 	}
-	return objectionsAsHalt(
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(
 		raised, "pipeline steps reading the render facts of the components their host is wired to",
-	)
+	))
 }
 
 // authoredLocalsAxes is the axis pair the rules over an authored locals entry are
@@ -746,7 +746,7 @@ func runArtifactsEntryImportRule(
 	}
 	raised = append(raised, objections...)
 
-	return objectionsAsHalt(raised, "artifacts entries whose library import the compiler cannot resolve")
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "artifacts entries whose library import the compiler cannot resolve"))
 }
 
 // recipeImportFieldAxes is the axis pair every rule over a node's own authored
@@ -850,7 +850,7 @@ func runValuesMappingImportRule(
 	}
 	raised = append(raised, objections...)
 
-	return objectionsAsHalt(raised, "values-mapping imports the compiler cannot resolve")
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "values-mapping imports the compiler cannot resolve"))
 }
 
 // runWorkloadImportRule invokes the rules declared over the workload library import
@@ -934,7 +934,7 @@ func runWorkloadImportRule(
 	}
 	raised = append(raised, objections...)
 
-	return objectionsAsHalt(raised, "workload imports the compiler cannot resolve")
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "workload imports the compiler cannot resolve"))
 }
 
 type authoredLocalsAxes interface {
@@ -1079,7 +1079,7 @@ func runAuthoredLocalsRule(
 	}
 	raised = append(raised, objections...)
 
-	return objectionsAsHalt(raised, "locals entries that read a sibling they cannot")
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "locals entries that read a sibling they cannot"))
 }
 
 // authoredTemplateFieldAxes is the axis set the rules over an authored template
@@ -1172,7 +1172,7 @@ func runAuthoredTemplateFieldRule(
 	}
 	raised = append(raised, objections...)
 
-	return objectionsAsHalt(raised, "template fields that reach outside the context they are evaluated against")
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "template fields that reach outside the context they are evaluated against"))
 }
 
 // authoredPathTemplateAxes is the axis pair the rules over an authored path
@@ -1266,7 +1266,7 @@ func runAuthoredPathTemplateRule(
 	}
 	raised = append(raised, objections...)
 
-	return objectionsAsHalt(raised, "path templates that reach outside the context they are evaluated against")
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "path templates that reach outside the context they are evaluated against"))
 }
 
 // omitsProviderAxes is the axis set the rules over a document declaring omit
@@ -1346,7 +1346,7 @@ func runOmitsProviderRule(
 	}
 	raised = append(raised, objections...)
 
-	return objectionsAsHalt(raised, "documents declaring omits whose provider does not honour them")
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "documents declaring omits whose provider does not honour them"))
 }
 
 // boundaryArtifactsProviderAxes is the axis pair the rule over a Recipe declaring
@@ -1389,7 +1389,7 @@ func runBoundaryArtifactsProviderRule(
 	if err != nil {
 		return err
 	}
-	return objectionsAsHalt(raised, "Recipes declaring boundary artifacts whose provider does not accept them")
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "Recipes declaring boundary artifacts whose provider does not accept them"))
 }
 
 // crossBoundaryLinkAxis is the axis the rule over a connection's two rendering
@@ -1451,5 +1451,5 @@ func runCrossBoundaryLinkProviderRule(
 	if err != nil {
 		return nil, err
 	}
-	return objectionsAsAdvisories(raised), nil
+	return objectionsAsAdvisories(raised), selfReportRefusalOf(view)
 }
