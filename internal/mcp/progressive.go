@@ -202,13 +202,13 @@ var describeCapabilitiesToolSpec = toolSpec{
 		"included, and nothing else. It answers about this server's own tools and no others. Every tool the " +
 		"index names is one this server has; this tool reads definitions, it does not run them.",
 	commandSurfaceNote: kindScopeCommandToolNote,
-	inputSchema: `{
+	inputSchema: withKindEnum(`{
   "type": "object",
   "properties": {
     "kind": {
       "type": "string",
       "description": "Entity kind to narrow the index to, so it lists only the tools serving that kind. Cannot be combined with tools.",
-      "enum": ["aggregate", "component", "feature", "featurerecipe", "manifest", "mappinglibrary", "plugin", "recipe", "release", "schemalibrary", "workload"]
+      "enum": %s
     },
     "tools": {
       "type": "array",
@@ -217,7 +217,7 @@ var describeCapabilitiesToolSpec = toolSpec{
       "minItems": 1
     }
   }
-}`,
+}`),
 	invoke: describeCapabilitiesInvoke,
 }
 
@@ -477,6 +477,18 @@ func knownEntityKinds() []string {
 	kinds := entitykind.Segments()
 	sort.Strings(kinds)
 	return kinds
+}
+
+// withKindEnum returns schema with its one %s verb replaced by the JSON array of
+// every entity kind, in lexical order. The `kind` argument of a tool is the
+// vocabulary the server answers for, derived here from the one list that holds
+// it, so a schema-constrained caller is never refused a kind the server accepts.
+func withKindEnum(schema string) string {
+	enum, err := json.Marshal(knownEntityKinds())
+	if err != nil {
+		panic(err)
+	}
+	return fmt.Sprintf(schema, enum)
 }
 
 // isKnownEntityKind reports whether kind is a recognized entity kind, named by its

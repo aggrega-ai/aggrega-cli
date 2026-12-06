@@ -6,8 +6,11 @@ package mcp
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
+	"sort"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/pkg/entitykind"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -502,5 +505,53 @@ func TestDeclaredSchemasCoverEveryToolWithACombinationRule(t *testing.T) {
 	}
 	if len(withCombinationRules) == 0 {
 		t.Fatal("no tools named; the assertion measured nothing")
+	}
+}
+
+// TestKindEnumsMatchTheServerSideVocabulary holds the `kind` argument of the two
+// tools that take an entity kind to the vocabulary the server answers for. A
+// schema-constrained caller composes only enum members, so an enum narrower than
+// the vocabulary refuses, before the call, a kind the server would answer.
+func TestKindEnumsMatchTheServerSideVocabulary(t *testing.T) {
+	want := append([]string(nil), entitykind.Segments()...)
+	sort.Strings(want)
+	if len(want) == 0 {
+		t.Fatal("entitykind.Segments() returned no kinds; the assertion measured nothing")
+	}
+	for _, spec := range []toolSpec{describeCapabilitiesToolSpec, explainErrorToolSpec} {
+		var schema struct {
+			Properties map[string]struct {
+				Enum []string `json:"enum"`
+			} `json:"properties"`
+		}
+		if err := json.Unmarshal([]byte(spec.inputSchema), &schema); err != nil {
+			t.Fatalf("%s: input schema does not parse: %v", spec.name, err)
+		}
+		got := append([]string(nil), schema.Properties["kind"].Enum...)
+		sort.Strings(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: the `kind` enum is %v, want every kind the server answers for: %v", spec.name, got, want)
+		}
+	}
+}
+
+// TestExplainErrorPointsAtTheIndexForAKindWithoutAPage asserts that widening the
+// `kind` enum to the kinds with no language-reference page keeps a kind with no
+// page distinguishable from a kind that does not exist: the pointer is the
+// reference index, not a page that is not there.
+func TestExplainErrorPointsAtTheIndexForAKindWithoutAPage(t *testing.T) {
+	seen := 0
+	for _, k := range entitykind.Segments() {
+		kind, _ := entitykind.BySegment(k)
+		if e, _ := entitykind.Lookup(kind); e.ReferencePage {
+			continue
+		}
+		seen++
+		if got := docPointerFor(k); got != docIndex {
+			t.Errorf("docPointerFor(%q) = %q, want the index %q for a kind with no page", k, got, docIndex)
+		}
+	}
+	if seen == 0 {
+		t.Fatal("no kind without a page found; the assertion measured nothing")
 	}
 }

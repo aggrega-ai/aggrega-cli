@@ -432,7 +432,7 @@ var explainErrorToolSpec = toolSpec{
 		"code, it also carries that condition and the published walk-through of the authoring fix. It does " +
 		"not guess at causes beyond what the diagnostic already states; the compiler's own message carries " +
 		"the remediation.",
-	inputSchema: `{
+	inputSchema: withKindEnum(`{
   "type": "object",
   "properties": {
     "message": {
@@ -442,12 +442,12 @@ var explainErrorToolSpec = toolSpec{
     },
     "kind": {
       "type": "string",
-      "description": "Optional entity kind the diagnostic concerns (release, aggregate, component, feature, recipe, featurerecipe, manifest, plugin). Selects the language-reference page the guidance points at.",
-      "enum": ["aggregate", "component", "feature", "featurerecipe", "manifest", "mappinglibrary", "plugin", "recipe", "release", "schemalibrary", "workload"]
+      "description": "Optional entity kind the diagnostic concerns (see the enum). Selects the language-reference page the guidance points at.",
+      "enum": %s
     }
   },
   "required": ["message"]
-}`,
+}`),
 	invoke: func(s *server, ctx context.Context, args json.RawMessage) (*callToolResult, *rpcError) {
 		var a explainErrorArgs
 		if len(args) > 0 {
