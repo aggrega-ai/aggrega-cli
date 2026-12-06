@@ -147,3 +147,47 @@ spec:
 		t.Errorf("the refusal should name unevaluatedProperties:\n  %s", chain)
 	}
 }
+
+// TestLoad_LibraryEntry_UnreachableUnevaluatedPropertiesRefusedWhereReferenced
+// pins that a SchemaLibrary entry carrying allOf beside unevaluatedProperties:
+// false is refused at load when a Component's values pillar, or a usesSchema
+// socket body, references it, under the condition a declared contract no
+// validator can be built from raises.
+func TestLoad_LibraryEntry_UnreachableUnevaluatedPropertiesRefusedWhereReferenced(t *testing.T) {
+	t.Parallel()
+	const head = `apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: Strict
+  version: 1.0.0
+  labels:
+    component.aggrega.ai/type: server
+spec:
+`
+	cases := []struct{ name, spec string }{
+		{"entity pillar", "  schema:\n    values:\n      closed:\n        $ref: \"Closed#/schemas/Closed\"\n"},
+		{"socket body", "  usesSchema:\n    peer:\n      selector: \"component.aggrega.ai/type=server\"\n      valueSchema:\n        closed:\n          $ref: \"Closed#/schemas/Closed\"\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			dir := writeSchemaLibrary(t, "Closed", ""+
+				"    Closed:\n"+
+				"      type: object\n"+
+				"      allOf:\n"+
+				"        - properties:\n"+
+				"            name: { type: string }\n"+
+				"      unevaluatedProperties: false\n")
+			if err := os.WriteFile(filepath.Join(dir, "component.yaml"), []byte(head+tc.spec), 0o644); err != nil {
+				t.Fatalf("write: %v", err)
+			}
+			_, err := LoadAll("", dir)
+			if err == nil {
+				t.Fatal("expected the catalog load to refuse the referenced entry; got nil")
+			}
+			if !errors.Is(err, resolver.ErrSchemaContractCompileFailure()) {
+				t.Errorf("want errors.Is(err, ErrSchemaContractCompileFailure()); got %v", err)
+			}
+		})
+	}
+}
