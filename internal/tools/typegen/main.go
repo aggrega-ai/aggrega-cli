@@ -824,13 +824,13 @@ var irGuestVocabulary = map[string]string{
 var irHostVocabulary = map[string]string{}
 
 // irOpaqueHostTypes gives the host declaration's own Go type for each IR field
-// the schema annotates with the opaque wire spelling. Ten fields, all of one
+// the schema annotates with the opaque wire spelling. The fields are all of one
 // shape: an order-preserving container, or the typed inject block, whose contents
 // the wire never looks inside.
 //
 // This is where the deliberate asymmetry is written down. Every other annotation
 // in the IR schema states the host spelling, which the guest realizes as its own
-// package's types; these ten state the OPAQUE spelling, and that direction was
+// package's types; these state the OPAQUE spelling, and that direction was
 // ruled rather than overlooked — annotating them with their host spelling was
 // measured to work and refused. So the schema states what the wire carries and
 // this table states what the compiler holds, which are two different facts.

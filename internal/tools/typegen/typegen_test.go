@@ -14,11 +14,15 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/analyzer"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
+	coretypes "github.com/aggrega-ai/aggrega-cli/pkg/types"
 	schemas "github.com/aggrega-ai/aggrega-schemas"
 )
 
@@ -1139,6 +1143,113 @@ func TestOpaqueHostTypesNameRealFields(t *testing.T) {
 			}
 		})
 	}
+}
+
+// opaqueDestinationDefs maps each codec-only target's output file to the structs
+// its destination package declares, keyed by schema definition name. The test
+// below resolves a table entry against these, so the declaration the entry
+// names is read, not assumed.
+var opaqueDestinationDefs = map[string]map[string]reflect.Type{
+	"ir_host_gen.go": {
+		"IRNode":            reflect.TypeOf(coretypes.IRNode{}),
+		"IREdge":            reflect.TypeOf(coretypes.IREdge{}),
+		"IRFeatureEntry":    reflect.TypeOf(coretypes.IRFeatureEntry{}),
+		"IRBoundaryFeature": reflect.TypeOf(coretypes.IRBoundaryFeature{}),
+	},
+	"policy_host_gen.go": {
+		"PolicyInput":       reflect.TypeOf(analyzer.PolicyInput{}),
+		"RenderPolicyInput": reflect.TypeOf(analyzer.RenderPolicyInput{}),
+		"RenderedArtifact":  reflect.TypeOf(analyzer.RenderedArtifact{}),
+	},
+}
+
+var (
+	reflectImportPath = regexp.MustCompile(`[\w.\-]+/`)
+	reflectOwnPackage = regexp.MustCompile(`\b(types|analyzer)\.`)
+)
+
+// spellReflectType renders a reflected type the way the opaque host-type tables
+// spell it: no import path, no destination-package qualifier, and any for the
+// empty interface.
+func spellReflectType(rt reflect.Type) string {
+	s := reflectImportPath.ReplaceAllString(rt.String(), "")
+	s = reflectOwnPackage.ReplaceAllString(s, "")
+	return strings.ReplaceAll(s, "interface {}", "any")
+}
+
+// opaqueHostTypeMismatches resolves each "Def.field" entry of table to the struct
+// field the destination declares (matched by json tag) and reports every entry
+// whose spelling differs from the declared type, and every entry that names no field.
+func opaqueHostTypeMismatches(outFile string, table map[string]string) []string {
+	var problems []string
+	keys := make([]string, 0, len(table))
+	for k := range table {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		def, field, _ := strings.Cut(key, ".")
+		st, ok := opaqueDestinationDefs[outFile][def]
+		if !ok {
+			problems = append(problems, fmt.Sprintf("%s: no field: the destination of %s declares no struct %q", key, outFile, def))
+			continue
+		}
+		found := false
+		for i := 0; i < st.NumField(); i++ {
+			name, _, _ := strings.Cut(st.Field(i).Tag.Get("json"), ",")
+			if name != field {
+				continue
+			}
+			found = true
+			if got := spellReflectType(st.Field(i).Type); got != table[key] {
+				problems = append(problems, fmt.Sprintf("%s: the table spells %q but the destination declares %q", key, table[key], got))
+			}
+		}
+		if !found {
+			problems = append(problems, fmt.Sprintf("%s: no field: struct %s has no field with json tag %q", key, def, field))
+		}
+	}
+	return problems
+}
+
+// TestOpaqueHostTypesMatchDeclaredFields reads each codec-only target's opaque
+// host-type table against the declaration it names. The compile-time and
+// stale-entry checks cannot see an entry naming a different type that carries the
+// same emptiness method; this one compares the spelling itself.
+func TestOpaqueHostTypesMatchDeclaredFields(t *testing.T) {
+	checked := 0
+	for outFile, tgt := range codecTargets {
+		if !tgt.codecOnly || len(tgt.opaqueHostTypes) == 0 {
+			continue
+		}
+		checked++
+		t.Run(outFile, func(t *testing.T) {
+			for _, p := range opaqueHostTypeMismatches(outFile, tgt.opaqueHostTypes) {
+				t.Error(p)
+			}
+		})
+	}
+	if checked == 0 {
+		t.Fatal("no codec-only target carries an opaque host-type table: the check examined nothing")
+	}
+
+	t.Run("a substitute type with the same emptiness method is refused", func(t *testing.T) {
+		planted := map[string]string{}
+		for k, v := range codecTargets["ir_host_gen.go"].opaqueHostTypes {
+			planted[k] = v
+		}
+		planted["IREdge.values"] = "OrderedMap[string]"
+		got := opaqueHostTypeMismatches("ir_host_gen.go", planted)
+		if len(got) != 1 || !strings.HasPrefix(got[0], "IREdge.values:") {
+			t.Fatalf("planted IREdge.values fault: got %v, want exactly one problem naming IREdge.values", got)
+		}
+	})
+	t.Run("an entry naming no field fails loudly", func(t *testing.T) {
+		got := opaqueHostTypeMismatches("ir_host_gen.go", map[string]string{"IREdge.nonexistent": "OrderedMap[any]"})
+		if len(got) != 1 || !strings.Contains(got[0], "no field") {
+			t.Fatalf("got %v, want one \"no field\" problem", got)
+		}
+	})
 }
 
 // TestCodecOnlyRefusesAnUnnamedOpaqueField demonstrates the refusal can fail. A
