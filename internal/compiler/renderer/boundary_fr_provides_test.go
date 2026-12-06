@@ -5,6 +5,7 @@ package renderer
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
@@ -206,4 +207,58 @@ func TestBoundaryScopeFRProvides_GracefulNotFound(t *testing.T) {
 	if _, ok := inject.Env.Get("DB_DSN"); ok {
 		t.Error("a not-found boundary-scope instance must resolve nothing, not panic or mis-resolve")
 	}
+}
+
+// boundaryProvidesFor runs the boundary-scope provides pre-pass for a
+// FeatureRecipe whose single provides key carries tmpl, over one attachment with
+// infra host "db.internal".
+func boundaryProvidesFor(t *testing.T, tmpl string) (string, error) {
+	t.Helper()
+	fr := boundaryScopeProvidesFR()
+	fr.Spec.Provides = types.OrderedMap[string]{}
+	fr.Spec.Provides.Set("dsn", tmpl)
+	graph := &types.IRGraph{}
+	graph.Spec.Nodes.Set("api", types.IRNode{Component: "core/api", BoundaryPath: "cluster"})
+	infra := types.OrderedMap[any]{}
+	infra.Set("host", "db.internal")
+	inner := types.OrderedMap[types.IRBoundaryFeature]{}
+	inner.Set("db", types.IRBoundaryFeature{Type: "core/db:1.0", Infra: infra})
+	graph.Spec.BoundaryFeatures.Set("cluster", inner)
+	release := &types.Release{}
+	release.Spec.Boundaries.Set("cluster", types.Boundary{Description: "cluster"})
+	state := NewBoundaryFRState()
+	if err := PrepopulateBoundaryScopeProvides(graph, release, nil, dbProvidesLookup(fr), resolver.CatalogLookup{}, nil, state, nil, nil); err != nil {
+		return "", err
+	}
+	made := state.Evaluations[boundaryFRKey{BoundaryPath: "cluster", FRInstance: "db"}]
+	v, _ := made.Provides.Get("dsn")
+	return v, nil
+}
+
+// TestBoundaryScopeProvidesMatchComponentPathOverTheSameTemplate pins that a
+// boundary-scope provides is read on the terms a component-path provides is: the
+// piped string is trimmed, and a template that fails halts with the provides
+// evaluation condition.
+func TestBoundaryScopeProvidesMatchComponentPathOverTheSameTemplate(t *testing.T) {
+	t.Parallel()
+	t.Run("value is trimmed", func(t *testing.T) {
+		t.Parallel()
+		got, err := boundaryProvidesFor(t, "{{ .infra.host }}:5432\n")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got != "db.internal:5432" {
+			t.Errorf("provides = %q; want %q", got, "db.internal:5432")
+		}
+	})
+	t.Run("failure carries the provides evaluation condition", func(t *testing.T) {
+		t.Parallel()
+		_, err := boundaryProvidesFor(t, `{{ fail "boom" }}`)
+		if err == nil {
+			t.Fatal("want a halt, got none")
+		}
+		if !errors.Is(err, ErrProvidesEvaluation()) {
+			t.Errorf("error does not carry ErrProvidesEvaluation: %v", err)
+		}
+	})
 }

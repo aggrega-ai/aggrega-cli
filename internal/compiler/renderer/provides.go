@@ -50,6 +50,27 @@ var providesScope = templateScope{
 	exclude: []string{"attachment_name"},
 }
 
+// evalProvidesValue evaluates one provides template against scope and returns the
+// string it pipes: the rendered text with surrounding whitespace trimmed. It is
+// the one evaluation of a provides value, read by the component path and by the
+// boundary-scope FeatureRecipe path alike; a failure is returned as the
+// evaluation reported it, for providesEvaluationFailure to carry under the
+// provides condition.
+func evalProvidesValue(name, tmplText string, scope templateScope) (string, error) {
+	val, err := evalValueTemplate(name, tmplText, scope, "{{", "}}")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(val), nil
+}
+
+// providesEvaluationFailure joins a provides evaluation's error beneath
+// ErrProvidesEvaluation, so the condition and the cause it names both stay
+// matchable with errors.Is.
+func providesEvaluationFailure(err error) error {
+	return fmt.Errorf("%w: %w", ErrProvidesEvaluation(), err)
+}
+
 // EvaluateAllProvides executes Pass 1: per node, resolve that node's locals and
 // then its provides. Both are node-local computations — neither reads another
 // node's data — so the walk is order-independent across nodes. Within a node the
@@ -145,8 +166,7 @@ func EvaluateAllProvides(
 		// that agree while one of them happens to run first.
 		resolved := types.OrderedMap[string]{}
 		for key, tmplText := range recipe.Spec.Provides.All() {
-			val, err := evalValueTemplate(
-				fmt.Sprintf("provides[%q]", key), tmplText, providesScope.with(pCtx, withheld), "{{", "}}")
+			val, err := evalProvidesValue(fmt.Sprintf("provides[%q]", key), tmplText, providesScope.with(pCtx, withheld))
 			if err != nil {
 				// The evaluation's report is carried as its whole cause chain. The
 				// error is a diagnostic envelope whose own text is a single frame —
@@ -162,14 +182,14 @@ func EvaluateAllProvides(
 				// names, and this halt heads with its own. The text above stays in
 				// the message because a one-line rendering of the chain stops at a
 				// join and would otherwise print the frame without the reason.
-				return nil, nil, cerrors.Wrap(fmt.Errorf("%w: %w", ErrProvidesEvaluation(), err), cerrors.CatalogError, cerrors.SourceLocation{Instance: nodeID},
+				return nil, nil, cerrors.Wrap(providesEvaluationFailure(err), cerrors.CatalogError, cerrors.SourceLocation{Instance: nodeID},
 					cerrors.ComposeMessage(ErrProvidesEvaluation(), []string{
 						fmt.Sprintf("node %q", nodeID),
 						fmt.Sprintf("provides[%q]", key),
 						cerrors.CauseChain(err),
 					}, ""))
 			}
-			resolved.Set(key, strings.TrimSpace(val))
+			resolved.Set(key, val)
 		}
 
 		allProvides[nodeID] = resolved

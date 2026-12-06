@@ -1061,13 +1061,13 @@ func evaluateBoundaryFRTemplates(
 	}
 
 	// Evaluate provides in the order the FeatureRecipe declares them, which is the
-	// order every consumer reads them in. Uses the same EvalTemplate (Sprig-enabled,
-	// missingkey=zero) as per-component FR provides.
+	// order every consumer reads them in. Each value is evaluated by
+	// evalProvidesValue, the evaluation per-component provides use.
 	provided := types.OrderedMap[string]{}
 	for k, tmplText := range fr.Spec.Provides.All() {
-		out, err := EvalTemplate("fr-provides["+frInstance+"."+k+"]", tmplText, frCtx, withheld)
+		out, err := evalProvidesValue("fr-provides["+frInstance+"."+k+"]", tmplText, templateScope{}.with(frCtx, withheld))
 		if err != nil {
-			return cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{File: fr.Metadata.Name}, fmt.Sprintf("boundary-scope FR %q provides[%q]", frInstance, k))
+			return cerrors.Wrap(providesEvaluationFailure(err), cerrors.CatalogError, cerrors.SourceLocation{File: fr.Metadata.Name}, fmt.Sprintf("boundary-scope FR %q provides[%q]", frInstance, k))
 		}
 		provided.Set(k, out)
 	}
