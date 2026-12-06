@@ -28,6 +28,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
+	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 )
 
 func serveFullstackCatalogDir(t *testing.T) string {
@@ -218,6 +219,32 @@ spec:
         image: x:latest
 `
 
+// serveLibraryImportOverlayRecipe shadows the shared catalog's api-server Recipe
+// with one whose artifacts import an entry of an ArtifactLibrary no catalog
+// holds — a library a build of the Release halts on, and the library gate reports.
+const serveLibraryImportOverlayRecipe = `apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: helm-api-server-synthesized-with-artifacts
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: core/compute/api-server
+  provides:
+    host: "{{ .context.instance_id }}.svc.cluster.local"
+    service_port: "8080"
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    replicas: 1
+    containers:
+      main:
+        image: api-server:latest
+  artifacts:
+    support:
+      $import: "AbsentArtifacts#/artifacts/Support"
+`
+
 const serveInputKindPlugin = `apiVersion: aggrega.ai/v1beta1
 kind: Plugin
 metadata:
@@ -247,6 +274,8 @@ func serveReleaseParityCases() []serveReleaseParityCase {
 			overlay: map[string]string{"components/api-server.yaml": servePillarOverlayComponent}},
 		{name: "pillar-unusable", aggregate: serveBackendAggregate, manifest: serveCleanManifest,
 			overlay: map[string]string{"components/api-server.yaml": serveUnusablePillarOverlayComponent}},
+		{name: "library-unresolved", aggregate: serveBackendAggregate, manifest: serveCleanManifest,
+			overlay: map[string]string{"recipes/api-server.yaml": serveLibraryImportOverlayRecipe}},
 		{name: "resolve-failing", aggregate: serveResolveFailingAggregate, manifest: serveEmptyManifest,
 			release: serveEmptyBoundaryRelease},
 		{name: "resolution-incomplete", aggregate: serveBackendAggregate, manifest: serveEmptyManifest},
@@ -294,7 +323,7 @@ func writeServeReleaseParityWorkspace(t *testing.T, c serveReleaseParityCase) (r
 // diagnostic. Cancellation is not a finding.
 func serveCoreHasErrors(vr *compilerops.ValidateResult) bool {
 	if len(vr.ClosureExtendsErrors) > 0 || vr.PillarError != nil ||
-		vr.VerdictTrustError != nil ||
+		vr.LibraryError != nil || vr.VerdictTrustError != nil ||
 		len(vr.ResolutionFindings) > 0 || len(vr.InputKindErrors) > 0 {
 		return true
 	}
@@ -331,6 +360,11 @@ func serveExpectedFinding(t *testing.T, name string, vr *compilerops.ValidateRes
 		return vr.ClosureExtendsErrors[0].Error()
 	case "pillar-invalid", "pillar-unusable":
 		return vr.PillarError.Error()
+	case "library-unresolved":
+		if vr.LibraryError == nil {
+			t.Fatalf("the absent-library fixture produced no library finding; ValidateResult=%+v", vr)
+		}
+		return vr.LibraryError.Error()
 	case "resolve-failing":
 		return vr.Tier4.ResolveDiagnostics[0].Message
 	case "resolution-incomplete":
@@ -352,7 +386,7 @@ func serveExpectedFinding(t *testing.T, name string, vr *compilerops.ValidateRes
 
 // TestRunTier4ValidationReleaseCoreParity proves the daemon's Tier-4 validation
 // reproduces the shared core's verdict and surfaces each core finding's text
-// across the six fixture cases. The input-kind case pins the daemon's superset
+// across every fixture case. The input-kind case pins the daemon's superset
 // inclusion of the input-kind capability class.
 func TestRunTier4ValidationReleaseCoreParity(t *testing.T) {
 	for _, c := range serveReleaseParityCases() {
@@ -385,6 +419,7 @@ func TestRunTier4ValidationReleaseCoreParity(t *testing.T) {
 			vr := compilerops.Validate(context.Background(), compilerops.ValidateInputs{
 				View:            view,
 				Closure:         resolved.Closure,
+				Lookup:          resolved.Lookup,
 				Release:         resolved.Release,
 				ReleasePath:     releasePath,
 				Manifest:        resolved.Manifest,
@@ -458,6 +493,18 @@ func TestRunTier4ValidationReleaseCoreParity(t *testing.T) {
 				}
 				if !named {
 					t.Fatalf("no diagnostic names the unmapped instance\n diags: %v", diagMessages(diags))
+				}
+			}
+
+			// The library case additionally pins the condition the diagnostic carries:
+			// the one a build of the Release halts with, read off its code.
+			if c.name == "library-unresolved" {
+				code := conditionCodesOf(closure.ErrUnresolvableURI()).Code
+				if code == "" {
+					t.Fatalf("the unresolvable-reference condition carries no code, so the assertion would be vacuous")
+				}
+				if got := diagnosticsWithCode(diags, code); len(got) != 1 {
+					t.Fatalf("want one diagnostic carrying the unresolvable-reference condition; got %d among %v", len(got), diagMessages(diags))
 				}
 			}
 

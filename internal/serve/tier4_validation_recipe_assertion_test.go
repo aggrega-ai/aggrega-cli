@@ -152,6 +152,7 @@ func TestRunTier4ValidationReportsAFailingRecipeAssertion(t *testing.T) {
 			vr := compilerops.Validate(context.Background(), compilerops.ValidateInputs{
 				View:            view,
 				Closure:         resolved.Closure,
+				Lookup:          resolved.Lookup,
 				Release:         resolved.Release,
 				ReleasePath:     releasePath,
 				Manifest:        resolved.Manifest,

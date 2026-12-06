@@ -53,6 +53,7 @@ func TestValidateReleaseEvaluatesRecipeAssertions(t *testing.T) {
 		vr := compilerops.Validate(ctx, compilerops.ValidateInputs{
 			View:            deps.view,
 			Closure:         deps.resolved.Closure,
+			Lookup:          deps.resolved.Lookup,
 			Release:         deps.resolved.Release,
 			ReleasePath:     releasePath,
 			Manifest:        deps.resolved.Manifest,

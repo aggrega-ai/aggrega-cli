@@ -97,6 +97,7 @@ func (f cacheAnchorFixture) inputs(workspaceRoot string) ValidateInputs {
 	return ValidateInputs{
 		View:            f.view,
 		Closure:         f.resolved.Closure,
+		Lookup:          f.resolved.Lookup,
 		Release:         f.resolved.Release,
 		ReleasePath:     f.releasePath,
 		Manifest:        f.resolved.Manifest,

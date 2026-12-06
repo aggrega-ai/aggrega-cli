@@ -481,26 +481,12 @@ func ResolveClosure(ctx context.Context, in ClosureInputs) (*ResolvedClosure, *C
 	// their instances are written in are named here, where they were loaded.
 	cl.NameInstanceFiles(catalog.RelativeToWorkspace(in.WorkspaceRoot, in.ReleasePath),
 		catalog.RelativeToWorkspace(in.WorkspaceRoot, aggRes.Path))
-	// Fold in what the entity walk does not descend — the bases the closure's
-	// Components and Features extend, then the cross-document library axes (see
-	// closure.AugmentClosure) — so the resolved closure matches the one a build or
-	// lint verifies against. Opt-in: a caller that folds these separately leaves it
-	// off so the fold does not run twice.
-	//
-	// A reference a module writes too is settled over every instance writing it
-	// first (closure.SettleSharedInstanceTypes), so the fold reads the version its
-	// row ends at, as a pull folding the same Release reads it.
+	// Fold in what the entity walk does not descend (foldClosureAxes), so the
+	// resolved closure matches the one a build or lint verifies against. Opt-in: a
+	// caller that folds these separately leaves it off so the fold does not run
+	// twice.
 	if in.Augment {
-		loader, lerr := closure.RequireAggregateLoader(lookup)
-		if lerr != nil {
-			return nil, &ClosureError{
-				Stage: ClosureStageComputeClosure,
-				msg:   lerr.Error(),
-				err:   lerr,
-			}
-		}
-		closure.SettleSharedInstanceTypes(ctx, &cl, loader, lookup)
-		if aerr := closure.AugmentClosure(ctx, &cl, in.View, lookup); aerr != nil {
+		if aerr := foldClosureAxes(ctx, &cl, in.View, lookup); aerr != nil {
 			return nil, &ClosureError{
 				Stage: ClosureStageComputeClosure,
 				msg:   aerr.Error(),
@@ -521,6 +507,27 @@ func ResolveClosure(ctx context.Context, in ClosureInputs) (*ResolvedClosure, *C
 		ManifestConsistencyFindings:  consistencyFindings,
 		ReleaseCompositionAdvisories: releaseAdvisories,
 	}, nil
+}
+
+// foldClosureAxes folds into cl what the entity walk does not descend — the bases
+// the closure's Components and Features extend, then the cross-document library
+// axes (closure.AugmentClosure) — reading each through view and resolving each
+// through lookup, the lookup the walk computed cl through. A reference a module
+// writes too is settled over every instance writing it first
+// (closure.SettleSharedInstanceTypes), so the fold reads the version its row ends
+// at, as a pull folding the same Release reads it.
+//
+// It is the one fold a resolution runs: ResolveClosure runs it into the closure it
+// returns where its caller asks for the library axes, and a release-scope
+// validation runs it over a copy of a closure resolved without them, to refuse a
+// library that does not resolve as a build refuses it (Validate).
+func foldClosureAxes(ctx context.Context, cl *closure.Closure, view *catalog.LazyLookup, lookup closure.Lookup) error {
+	loader, err := closure.RequireAggregateLoader(lookup)
+	if err != nil {
+		return err
+	}
+	closure.SettleSharedInstanceTypes(ctx, cl, loader, lookup)
+	return closure.AugmentClosure(ctx, cl, view, lookup)
 }
 
 // lockfileHasRegistryPin reports whether the lockfile pins the Aggregate uri as a

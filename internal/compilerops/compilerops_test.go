@@ -66,6 +66,7 @@ func TestSharedOperationsAgainstFixture(t *testing.T) {
 	vr := Validate(ctx, ValidateInputs{
 		View:            view,
 		Closure:         resolved.Closure,
+		Lookup:          resolved.Lookup,
 		Release:         resolved.Release,
 		ReleasePath:     releasePath,
 		Manifest:        resolved.Manifest,
@@ -79,6 +80,9 @@ func TestSharedOperationsAgainstFixture(t *testing.T) {
 	}
 	if vr.PillarError != nil {
 		t.Fatalf("Validate pillar gate: %v", vr.PillarError)
+	}
+	if vr.LibraryError != nil {
+		t.Fatalf("Validate library gate: %v", vr.LibraryError)
 	}
 	if vr.RunErr != nil {
 		t.Fatalf("Validate pipeline error: %v", vr.RunErr)

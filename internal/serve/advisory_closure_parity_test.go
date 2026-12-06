@@ -174,6 +174,7 @@ func sharedClosureAdvisories(t *testing.T, srv *Server, releasePath string) (lin
 	vr := compilerops.Validate(t.Context(), compilerops.ValidateInputs{
 		View:            view,
 		Closure:         resolved.Closure,
+		Lookup:          resolved.Lookup,
 		Release:         resolved.Release,
 		ReleasePath:     releasePath,
 		Manifest:        resolved.Manifest,

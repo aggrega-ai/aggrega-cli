@@ -103,6 +103,7 @@ func instanceVersionsCoreValidate(t *testing.T, root string) (*compilerops.Resol
 	return resolved, compilerops.Validate(context.Background(), compilerops.ValidateInputs{
 		View:                     deps.view,
 		Closure:                  resolved.Closure,
+		Lookup:                   resolved.Lookup,
 		Release:                  resolved.Release,
 		ReleasePath:              releasePath,
 		Manifest:                 resolved.Manifest,
@@ -137,7 +138,7 @@ func validateReleaseAt(t *testing.T, root string) (error, string) {
 func coreFindings(resolved *compilerops.ResolvedClosure, vr *compilerops.ValidateResult) []error {
 	findings := append([]error(nil), resolved.ManifestConsistencyFindings...)
 	findings = append(findings, vr.ClosureExtendsErrors...)
-	for _, e := range []error{vr.PillarError, vr.VerdictTrustError, vr.RunErr} {
+	for _, e := range []error{vr.PillarError, vr.LibraryError, vr.VerdictTrustError, vr.RunErr} {
 		if e != nil {
 			findings = append(findings, e)
 		}

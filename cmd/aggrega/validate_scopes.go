@@ -192,7 +192,8 @@ func renderCatalogWide(res validateops.CatalogResult, loadErr error, diagOut, ou
 // (the shared closure resolver over the lazy lookup — never a local fork, which would re-open
 // the build/validate view divergence) and validates over exactly the entities
 // that Release reaches: closure-scoped extends resolution, closure-scoped
-// schema-pillar validation, pre-render authored-value conformance via the
+// schema-pillar validation, resolution of the libraries those entities import as
+// a build resolves them, pre-render authored-value conformance via the
 // build's shared Step-1 guard suite, and the Recipe and FeatureRecipe assertions
 // evaluated against the Release's resolved values through the stages a build runs
 // ahead of its render.
@@ -268,6 +269,7 @@ func validateRelease(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace,
 		AggBytes:                 resolved.AggBytes,
 		Lockfile:                 lf,
 		ClosureLibrariesResolved: resolved.LibrariesResolved,
+		Lookup:                   resolved.Lookup,
 		LibraryRecord:            lf,
 		AggregatePath:            catalog.RelativeToWorkspace(wsRoot, resolved.AggregatePath),
 		WorkspaceRoot:            wsRoot,
@@ -403,9 +405,9 @@ func resolveReleaseDependencies(ctx context.Context, rw *workspaceconfig.Resolve
 
 // renderReleaseValidation writes a release-scoped validation result's diagnostics
 // and advisories in gate order and returns the verdict error (nil on a clean
-// pass). The extends, schema-pillar and verdict-plugin-trust gates halt at the
-// first failure, each returning its own text as the verdict error and writing
-// nothing to diagOut; when all three pass, the pipeline diagnostics (Step-1 resolve and value conformance, Step-4
+// pass). The extends, schema-pillar, library and verdict-plugin-trust gates halt
+// at the first failure, each returning its own text as the verdict error and
+// writing nothing to diagOut; when all of them pass, the pipeline diagnostics (Step-1 resolve and value conformance, Step-4
 // analyze, a non-resolver phase error, and resolution-completeness findings), the
 // advisory `notice:` lines, and the input-kind `input-kind:` lines are considered
 // together, and any pipeline diagnostic or input-kind error yields a non-zero
@@ -458,7 +460,7 @@ func renderReleaseValidation(vr *compilerops.ValidateResult, consistencyFindings
 	// The mapping-table findings were decided ahead of every gate below — the
 	// closure resolution judged the composed Manifest before any of these gates
 	// read anything — so they are reported first, and deliberately outside the
-	// reach of the three early returns that follow: a Manifest fault is never
+	// reach of the early returns that follow: a Manifest fault is never
 	// hidden by a later gate refusing first. In the concise form they fold into the
 	// summary count with the other verdict-affecting classes.
 	if detailed {
@@ -480,6 +482,12 @@ func renderReleaseValidation(vr *compilerops.ValidateResult, consistencyFindings
 	}
 	if vr.PillarError != nil {
 		return fmt.Errorf("release dependency validation failed: %w", vr.PillarError)
+	}
+	// The library gate, which a build's own resolution would halt on. Its text
+	// rides the verdict error as the pillar gate's does: it names the library and
+	// the axis it was imported on, and nothing further was validated after it.
+	if vr.LibraryError != nil {
+		return fmt.Errorf("release dependency validation failed: %w", vr.LibraryError)
 	}
 
 	// The verdict-plugin trust gate. Like the pillar gate, its text rides the

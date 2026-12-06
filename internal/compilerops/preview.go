@@ -376,8 +376,10 @@ func lockfileDriftHalt(findings error, release string) error {
 // not drift. A Release with no lockfile has nothing to hold it to. A resolution
 // this check cannot complete is not a finding about the lockfile: the surface's
 // own resolution reports a failure to resolve in that surface's words, and a
-// failure only the build's fuller resolution meets is the build's to report.
-// A lockfile that matches is the third.
+// failure only the build's fuller resolution meets is not this check's to report
+// either: a build reports it at its own resolution, and a validation reports the
+// one it can meet, a library the closure imports that does not resolve, at its
+// library gate (Validate). A lockfile that matches is the third.
 func HoldReleaseToLockfile(ctx context.Context, view *catalog.LazyLookup, releasePath, workspaceRoot string, workspaceConfig workspaceconfig.Config, lf *lockfile.Lockfile) error {
 	return HoldNamedReleaseToLockfile(ctx, view, releasePath, releasePath, workspaceRoot, workspaceConfig, lf)
 }

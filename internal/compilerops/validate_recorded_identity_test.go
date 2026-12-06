@@ -61,6 +61,7 @@ func TestValidateDispatchesTransformAttachmentsFromTheRecord(t *testing.T) {
 		return ValidateInputs{
 			View:            view,
 			Closure:         resolved.Closure,
+			Lookup:          resolved.Lookup,
 			Release:         resolved.Release,
 			ReleasePath:     releasePath,
 			Manifest:        resolved.Manifest,

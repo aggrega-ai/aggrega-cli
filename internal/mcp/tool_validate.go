@@ -381,6 +381,7 @@ func validateReleaseScope(
 		AggBytes:                 resolved.AggBytes,
 		Lockfile:                 lf,
 		ClosureLibrariesResolved: resolved.LibrariesResolved,
+		Lookup:                   resolved.Lookup,
 		LibraryRecord:            lf,
 		AggregatePath:            resolved.AggregatePath,
 		WorkspaceRoot:            tw.root,
@@ -691,7 +692,8 @@ func catalogDiagnostics(res validateops.CatalogResult) []string {
 // validateDiagnostics flattens a ValidateResult into the ordered list of
 // diagnostic strings, in the order the semantic-validation gates run: the
 // Manifest mapping-table findings, then closure-scoped extends, then the
-// schema-pillar gate, then the resolve/analyze pipeline, then the
+// schema-pillar gate, then the library gate, then the verdict-plugin trust gate,
+// then the resolve/analyze pipeline, then the
 // resolution-completeness findings, then the input-kind capability check computed
 // after the pipeline. It surfaces each error verbatim — the same text the CLI
 // validation produces — so a consumer reads the compiler's own message. The gate
@@ -712,6 +714,11 @@ func validateDiagnostics(vr *compilerops.ValidateResult, consistencyFindings []e
 	}
 	if vr.PillarError != nil {
 		out = append(out, vr.PillarError.Error())
+	}
+	// The library gate: a library the closure imports does not resolve, which a
+	// build of the Release halts on, so nothing past this point was validated.
+	if vr.LibraryError != nil {
+		out = append(out, vr.LibraryError.Error())
 	}
 	// The verdict-plugin trust gate: the workspace configuration disagreed with the
 	// record of the plugin identities trusted for its verdict attachments, so no

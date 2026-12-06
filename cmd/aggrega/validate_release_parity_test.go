@@ -62,6 +62,7 @@ const (
 	cliClassNone      cliFindingClass = ""
 	cliClassExtends   cliFindingClass = "extends"
 	cliClassPillar    cliFindingClass = "pillar"
+	cliClassLibrary   cliFindingClass = "library"
 	cliClassResolver  cliFindingClass = "resolver"
 	cliClassInputKind cliFindingClass = "input-kind"
 )
@@ -78,6 +79,8 @@ func cliCoreCarriesClass(vr *compilerops.ValidateResult, class cliFindingClass) 
 		return len(vr.ClosureExtendsErrors) > 0
 	case cliClassPillar:
 		return vr.PillarError != nil
+	case cliClassLibrary:
+		return vr.LibraryError != nil
 	case cliClassResolver:
 		return len(tier4ResolveDiagnostics(vr)) > 0
 	case cliClassInputKind:
@@ -229,6 +232,32 @@ spec:
         image: x:latest
 `
 
+// cliLibraryImportOverlayRecipe shadows the shared catalog's api-server Recipe
+// with one whose artifacts import an entry of an ArtifactLibrary no catalog
+// holds — a library a build of the Release halts on, and the library gate reports.
+const cliLibraryImportOverlayRecipe = `apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: helm-api-server-synthesized-with-artifacts
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: core/compute/api-server
+  provides:
+    host: "{{ .context.instance_id }}.svc.cluster.local"
+    service_port: "8080"
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    replicas: 1
+    containers:
+      main:
+        image: api-server:latest
+  artifacts:
+    support:
+      $import: "AbsentArtifacts#/artifacts/Support"
+`
+
 const cliInputKindPlugin = `apiVersion: aggrega.ai/v1beta1
 kind: Plugin
 metadata:
@@ -258,6 +287,9 @@ func cliReleaseParityCases() []cliReleaseParityCase {
 		{name: "pillar-invalid", aggregate: cliBackendAggregate, manifest: cliCleanManifest,
 			overlay: map[string]string{"components/api-server.yaml": cliPillarOverlayComponent},
 			subject: cliClassPillar},
+		{name: "library-unresolved", aggregate: cliBackendAggregate, manifest: cliCleanManifest,
+			overlay: map[string]string{"recipes/api-server.yaml": cliLibraryImportOverlayRecipe},
+			subject: cliClassLibrary},
 		{name: "resolve-failing", aggregate: cliResolveFailingAggregate, manifest: cliEmptyManifest,
 			release: cliEmptyBoundaryRelease, subject: cliClassResolver},
 		{name: "resolution-incomplete", aggregate: cliBackendAggregate, manifest: cliEmptyManifest,
@@ -417,8 +449,8 @@ func cliFindingTexts(findings []cliFinding) []string {
 // invariant these tests guard is that each finding's own text reaches the
 // operator whole, whichever stream the CLI routes it to.
 //
-// The pillar and verdict-plugin trust gates ride the verdict error, whose text
-// carries theirs verbatim, so each of those is read verbatim. Every other finding
+// The pillar, library and verdict-plugin trust gates ride the verdict error, whose
+// text carries theirs verbatim, so each of those is read verbatim. Every other finding
 // is written to diagOut and is read by cliFindingFacts.
 func cliCoreUnderlyingFindings(vr *compilerops.ValidateResult) []cliFinding {
 	var out []cliFinding
@@ -427,6 +459,10 @@ func cliCoreUnderlyingFindings(vr *compilerops.ValidateResult) []cliFinding {
 	}
 	if vr.PillarError != nil {
 		out = append(out, verbatimFinding(vr.PillarError))
+	}
+	// The library gate rides the verdict error as the pillar gate does.
+	if vr.LibraryError != nil {
+		out = append(out, verbatimFinding(vr.LibraryError))
 	}
 	// The verdict-plugin trust gate rides the verdict error rather than diagOut,
 	// exactly as the pillar gate does, so it belongs in the underlying set and not
@@ -476,8 +512,8 @@ func tier4ResolveDiagnostics(vr *compilerops.ValidateResult) []*resolver.Resolve
 
 // cliDiagOutRoutedFindings is the subset of underlying findings the detailed
 // renderer writes to diagOut (extends, pipeline diagnostics, input-kind). The
-// pillar error is deliberately excluded — the renderer returns it as the verdict
-// error and writes nothing to diagOut for it.
+// pillar and library errors are deliberately excluded — the renderer returns each
+// as the verdict error and writes nothing to diagOut for it.
 func cliDiagOutRoutedFindings(vr *compilerops.ValidateResult) []cliFinding {
 	var out []cliFinding
 	for _, e := range vr.ClosureExtendsErrors {
@@ -528,6 +564,7 @@ func cliOracleValidate(t *testing.T, rw *workspaceconfig.ResolvedWorkspace, rele
 	return compilerops.Validate(context.Background(), compilerops.ValidateInputs{
 		View:            lazyView,
 		Closure:         resolved.Closure,
+		Lookup:          resolved.Lookup,
 		Release:         resolved.Release,
 		ReleasePath:     releasePath,
 		Manifest:        resolved.Manifest,
@@ -557,7 +594,7 @@ func errText(err error) string {
 }
 
 // TestValidateReleaseCoreParity proves the CLI release verb surfaces the shared
-// core faithfully across all six fixture cases, and that verbosity governs volume
+// core faithfully across every fixture case, and that verbosity governs volume
 // only: the verdict error is byte-identical between detailed and concise, every
 // core finding's own text reaches the operator, and the concise form reduces
 // diagOut volume without emitting advisory lines.

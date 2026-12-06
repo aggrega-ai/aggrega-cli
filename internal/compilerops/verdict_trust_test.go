@@ -237,6 +237,7 @@ func TestValidateRefusesWithNoReleasePath(t *testing.T) {
 	vr := Validate(ctx, ValidateInputs{
 		View:            view,
 		Closure:         resolved.Closure,
+		Lookup:          resolved.Lookup,
 		Release:         resolved.Release,
 		Manifest:        resolved.Manifest,
 		AggBytes:        resolved.AggBytes,
@@ -278,6 +279,7 @@ func TestValidateWithAnAbsentRecordRunsTheWholePipeline(t *testing.T) {
 	vr := Validate(ctx, ValidateInputs{
 		View:            view,
 		Closure:         resolved.Closure,
+		Lookup:          resolved.Lookup,
 		Release:         resolved.Release,
 		ReleasePath:     releasePath,
 		Manifest:        resolved.Manifest,

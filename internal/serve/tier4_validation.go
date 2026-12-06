@@ -318,8 +318,8 @@ func (s *Server) runTier4Validation(ctx context.Context, releasePath, file strin
 	leadingDiags := deprecationDiags
 
 	// Run the semantic-validation core through the shared compiler-operations
-	// layer (closure-scoped extends gate, closure-scoped schema-pillar gate,
-	// Steps 1-4 pipeline and the Recipe and FeatureRecipe assertion stages,
+	// layer (closure-scoped extends gate, closure-scoped schema-pillar gate, library
+	// gate, Steps 1-4 pipeline and the Recipe and FeatureRecipe assertion stages,
 	// resolution-completeness findings). The gates read
 	// through the pinned request view so every resolution verifies-on-read
 	// against this Release's pins. The daemon owns the diagnostic MAPPING below;
@@ -345,6 +345,7 @@ func (s *Server) runTier4Validation(ctx context.Context, releasePath, file strin
 		ManifestPath:             resolved.ManifestPath,
 		AggBytes:                 resolved.AggBytes,
 		ClosureLibrariesResolved: resolved.LibrariesResolved,
+		Lookup:                   resolved.Lookup,
 		LibraryRecord:            lf,
 		AggregatePath:            relAggPath,
 		WorkspaceRoot:            s.workspaceRoot,
@@ -409,6 +410,20 @@ func (s *Server) runTier4Validation(ctx context.Context, releasePath, file strin
 			Severity:       editorSeverityError,
 			Message:        "Dependencies: " + s.skipContextFor(view, vr.PillarError),
 			ConditionCodes: conditionCodesOf(vr.PillarError),
+		})
+	}
+
+	// The library gate — a library a Recipe, FeatureRecipe, Component or Feature in
+	// the closure imports does not resolve, which a build of the Release halts on.
+	// It surfaces at the same closure-level footing as the gates above, with the
+	// skip context explaining a library file the catalog read refused.
+	if vr.LibraryError != nil {
+		return append(leadingDiags, Diagnostic{
+			Line:           1,
+			Column:         1,
+			Severity:       editorSeverityError,
+			Message:        "Dependencies: " + s.skipContextFor(view, vr.LibraryError),
+			ConditionCodes: conditionCodesOf(vr.LibraryError),
 		})
 	}
 

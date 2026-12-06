@@ -211,6 +211,7 @@ spec:
 	vr := Validate(context.Background(), ValidateInputs{
 		View:            view,
 		Closure:         resolved.Closure,
+		Lookup:          resolved.Lookup,
 		Release:         resolved.Release,
 		ReleasePath:     releasePath,
 		Manifest:        resolved.Manifest,
@@ -295,6 +296,7 @@ spec:
 			vr := Validate(context.Background(), ValidateInputs{
 				View:                     view,
 				Closure:                  resolved.Closure,
+				Lookup:                   resolved.Lookup,
 				ClosureLibrariesResolved: resolved.LibrariesResolved,
 				LibraryRecord:            tc.record,
 				Release:                  resolved.Release,
@@ -395,6 +397,7 @@ spec:
 			vr := Validate(context.Background(), ValidateInputs{
 				View:                     view,
 				Closure:                  resolved.Closure,
+				Lookup:                   resolved.Lookup,
 				ClosureLibrariesResolved: resolved.LibrariesResolved,
 				LibraryRecord:            tc.record,
 				Release:                  resolved.Release,

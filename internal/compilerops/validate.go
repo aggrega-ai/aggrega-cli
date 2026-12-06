@@ -43,7 +43,10 @@ type ValidationClosureInputs struct {
 // un-augmented closure (the same footing serve's Tier-4 validation uses).
 // Folding the library axes here would turn a schema-pillar validation
 // diagnostic — the case a $ref to an absent library exercises — into an earlier
-// closure-resolution error, changing the verb's diagnostic surface.
+// closure-resolution error, changing the verb's diagnostic surface. The library
+// axes are still held to what a build requires of them: Validate folds them over
+// a copy of this closure once the schema-pillar gate has passed, and refuses a
+// library that does not resolve (ValidateResult.LibraryError).
 //
 // The references the modules make are resolved here too, through
 // ResolveModuleReferences, so a type a module names and no catalog holds is
@@ -145,26 +148,53 @@ func resolveModuleReferences(ctx context.Context, resolved *ResolvedClosure) err
 		return err
 	}
 	// The copy keeps what the walk recorded of the modules the Aggregate includes,
-	// which the descent names the modules' instances by. It holds no plugin and no
-	// library axis, because the descent re-sorts those in place and they would be
-	// the resolution's own.
-	probe := resolved.Closure
-	probe.Entities = make([]closure.ResolvedRef, len(resolved.Closure.Entities))
-	for i, e := range resolved.Closure.Entities {
-		e.ReferencedFrom = slices.Clone(e.ReferencedFrom)
-		probe.Entities[i] = e
-	}
-	probe.Instances = slices.Clone(resolved.Closure.Instances)
-	probe.Plugins = nil
-	for _, axis := range closure.LibraryAxes() {
-		axis.SetLibraries(&probe, nil)
-	}
+	// which the descent names the modules' instances by.
+	probe := detachedCopy(resolved.Closure)
 	if err := closure.DescendPinnedAxes(ctx, &probe, loader, nil, resolved.Lookup, nil, nil, nil, nil, nil); err != nil {
 		return err
 	}
 	resolved.Closure.Instances = probe.Instances
 	resolved.Closure.AdoptSettledVersions(probe)
 	return nil
+}
+
+// detachedCopy is a copy of cl a pass may descend or fold into and then discard
+// without writing through to cl: it carries cl's entities, each with its own copy
+// of the sites referencing it, cl's instances and what the walk recorded of the
+// modules, and no plugin and no library axis. The descents merge into and sort
+// the entity list and each entity's sites in place, and re-sort the plugin and
+// library axes they compute, so each of those is the copy's own; the axes start
+// empty because they would be the pass's own, as they are on a closure fresh from
+// the walk.
+func detachedCopy(cl closure.Closure) closure.Closure {
+	probe := cl
+	probe.Entities = make([]closure.ResolvedRef, len(cl.Entities))
+	for i, e := range cl.Entities {
+		e.ReferencedFrom = slices.Clone(e.ReferencedFrom)
+		probe.Entities[i] = e
+	}
+	probe.Instances = slices.Clone(cl.Instances)
+	probe.Plugins = nil
+	for _, axis := range closure.LibraryAxes() {
+		axis.SetLibraries(&probe, nil)
+	}
+	return probe
+}
+
+// libraryAxesRefusal folds the library axes over a detached copy of cl, through
+// the fold a resolution that asks for them runs (foldClosureAxes), and returns
+// the refusal the fold met: a library the closure's Recipes, FeatureRecipes,
+// Components or Features reference that does not resolve, refused with the
+// condition a build or a lint of the same Release refuses it with. The copy is
+// discarded, so the closure the rest of a validation reports on is the one the
+// walk computed. The view is not: the fold has it hold each library at the
+// version the fold resolved, as a build's fold has its view hold it, which
+// changes nothing for a library a catalog directory holds. lookup is the one cl
+// was computed through (ResolvedClosure.Lookup); a nil lookup is refused, never
+// read as nothing to fold.
+func libraryAxesRefusal(ctx context.Context, view *catalog.LazyLookup, cl closure.Closure, lookup closure.Lookup) error {
+	probe := detachedCopy(cl)
+	return foldClosureAxes(ctx, &probe, view, lookup)
 }
 
 // ValidateInputs carries the explicit state Validate needs. View is the
@@ -184,6 +214,13 @@ type ValidateInputs struct {
 	// handed in: true where it was resolved with its library axes folded in, so each
 	// library is read at the version Closure names.
 	ClosureLibrariesResolved bool
+	// Lookup is ResolvedClosure.Lookup of the closure handed in: the lookup Closure
+	// was computed through. Where ClosureLibrariesResolved is false, the library
+	// axes Closure leaves out are folded through it, over a copy, to refuse a
+	// library that does not resolve as a build refuses it; a nil Lookup is then
+	// refused rather than read as nothing to fold. Where ClosureLibrariesResolved
+	// is true, the resolution has folded them already and Lookup is not read.
+	Lookup closure.Lookup
 	// LibraryRecord is the lockfile whose library rows fix the version each library
 	// is read at where Closure carries none (ClosureLibrariesResolved false). Nil
 	// reads each library at the version a bare reference selects. It is separate
@@ -270,7 +307,9 @@ type ValidateInputs struct {
 // run. A caller inspects the fields in sequence: a non-empty ClosureExtendsErrors
 // means the closure-scoped extends gate stopped validation there; otherwise a
 // non-nil PillarError means the closure-scoped schema-pillar gate stopped it;
-// otherwise a non-nil VerdictTrustError means the workspace configuration
+// otherwise a non-nil LibraryError means a library the closure references did not
+// resolve as a build resolves it, and validation stopped there; otherwise a
+// non-nil VerdictTrustError means the workspace configuration
 // disagreed with the record of the plugin identities trusted for its verdict
 // attachments and validation stopped before the pipeline ran; otherwise Tier4 and
 // RunErr carry the pipeline outcome — the Steps 1-4 phases, then the Recipe and
@@ -308,32 +347,56 @@ type ValidateInputs struct {
 type ValidateResult struct {
 	ClosureExtendsErrors []error
 	PillarError          error
-	VerdictTrustError    error
-	Tier4                *pipeline.Tier4Result
-	RunErr               error
-	ResolutionFindings   []error
-	InputKindErrors      []error
-	LintWarnings         []string
-	NarrowingWarnings    []string
+	// LibraryError is the refusal the fold of the closure's library axes met: a
+	// SchemaLibrary, MappingLibrary, WorkloadLibrary or ArtifactLibrary a Recipe,
+	// FeatureRecipe, Component or Feature in the closure references that does not
+	// resolve, carrying the condition a build or a lint of the same Release halts
+	// with. A reference the schema-pillar gate reads is judged by that gate first,
+	// in its own positioned terms, so this is where an imported template library
+	// the gates do not read is refused.
+	LibraryError       error
+	VerdictTrustError  error
+	Tier4              *pipeline.Tier4Result
+	RunErr             error
+	ResolutionFindings []error
+	InputKindErrors    []error
+	LintWarnings       []string
+	NarrowingWarnings  []string
 }
 
 // Validate runs the semantic-validation core against explicit inputs: the
-// closure-scoped extends gate, the closure-scoped schema-pillar gate, the
-// verdict-plugin trust gate, the Steps 1-4 pipeline (resolve, topology, IR,
-// analyse, Component and Feature assertions) followed by the stages a build runs
-// ahead of its render to evaluate the Recipe and FeatureRecipe assertions against
-// the Release's resolved values, the resolution-completeness findings over the
-// built IR graph, the closure-scoped input-kind capability check, and the
-// exit-code-neutral advisory lines. Nothing is rendered and nothing is written. It stops at the first of those three gates that fails and returns a
-// discriminated result the caller maps into positioned diagnostics; it produces
-// no diagnostics itself.
+// closure-scoped extends gate, the closure-scoped schema-pillar gate, the library
+// gate, the verdict-plugin trust gate, the Steps 1-4 pipeline (resolve, topology,
+// IR, analyse, Component and Feature assertions) followed by the stages a build
+// runs ahead of its render to evaluate the Recipe and FeatureRecipe assertions
+// against the Release's resolved values, the resolution-completeness findings over
+// the built IR graph, the closure-scoped input-kind capability check, and the
+// exit-code-neutral advisory lines. Nothing is rendered and nothing is written. It
+// stops at the first of those four gates that fails and returns a discriminated
+// result the caller maps into positioned diagnostics; it produces no diagnostics
+// itself.
 //
 // The extends and pillar gates read through the request-scoped view, so an
 // in-closure entity that a drifted cache slot skipped is reported rather than
 // self-healed via a registry re-fetch. Only the entities the Release reaches
 // are validated; a broken out-of-closure entity is never validated here.
 //
-// When the extends and pillar gates both pass, the pipeline runs and its
+// # The library gate
+//
+// A build folds the library axes into the closure it renders from and halts on a
+// library that does not resolve, whichever axis it is on. The pillar gate reads
+// the SchemaLibraries a schema refers to, but nothing before the render reads the
+// MappingLibraries, WorkloadLibraries and ArtifactLibraries a Recipe or
+// FeatureRecipe imports, so a validation that stopped at the gates and the
+// pipeline would pass a Release whose build halts. Where the closure handed in was
+// resolved without its library axes, this gate folds them over a copy of it,
+// through the fold the resolution of a build runs, and a library that does not
+// resolve is LibraryError, carrying the condition the build halts with. It runs
+// after the pillar gate, so a schema reference to an absent library is reported
+// there first, positioned at the schema that makes it; and the copy is discarded,
+// so every check after it reads the closure the walk computed.
+//
+// When the extends, pillar and library gates pass, the pipeline runs and its
 // diagnostics, the resolution-completeness findings, the input-kind capability
 // errors, and the advisory lines are all populated on the result — the pipeline
 // diagnostics and the input-kind errors do not short-circuit one another, so a
@@ -355,10 +418,10 @@ type ValidateResult struct {
 // composition serves both, so the two cannot come to disagree about which
 // attachments are verdict attachments or about which digests are trusted.
 //
-// The gate runs after the extends and pillar gates and immediately before the
-// pipeline. Those two gates dispatch no guest, so this placement refuses before
-// any guest could run while leaving every diagnostic they produce, and the order
-// they produce it in, exactly as it was. An absent record is a first-run state and
+// The gate runs after the extends, pillar and library gates and immediately
+// before the pipeline. Those three gates dispatch no guest, so this placement
+// refuses before any guest could run while leaving every diagnostic they produce,
+// and the order they produce it in, exactly as it was. An absent record is a first-run state and
 // stays silent — see pluginstrust.LoadOrStart, which owns that distinction — so a
 // workspace that has never resolved a verdict attachment validates as it always
 // did.
@@ -394,6 +457,20 @@ func Validate(ctx context.Context, in ValidateInputs) *ValidateResult {
 		r.ClosureExtendsErrors = extErrs
 		r.PillarError = pillarErr
 		return r
+	}
+
+	// The libraries the closure's entities import resolve as a build resolves
+	// them, or validation stops here. A closure resolved with its library axes
+	// proved that already; one resolved without them has them folded over a copy.
+	if !in.ClosureLibrariesResolved {
+		if err := libraryAxesRefusal(ctx, in.View, in.Closure, in.Lookup); err != nil {
+			if isCancellation(err) {
+				r.RunErr = err
+			} else {
+				r.LibraryError = err
+			}
+			return r
+		}
 	}
 
 	inputs := pipeline.Inputs{

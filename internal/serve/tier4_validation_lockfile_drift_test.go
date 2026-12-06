@@ -191,6 +191,7 @@ func (w libraryReferenceWorkspace) lockedValidation(t *testing.T) *compilerops.V
 	return compilerops.Validate(context.Background(), compilerops.ValidateInputs{
 		View:                     view,
 		Closure:                  resolved.Closure,
+		Lookup:                   resolved.Lookup,
 		ClosureLibrariesResolved: resolved.LibrariesResolved,
 		LibraryRecord:            lf,
 		Release:                  resolved.Release,

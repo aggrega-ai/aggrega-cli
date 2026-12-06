@@ -16,8 +16,8 @@ package mcp
 // tool's own resolveToolWorkspace, lockfile load, and view construction), and
 // asserts the payload's verdict, diagnostics, and notices equal the core's. The
 // fixture cases each isolate one diagnostic class: a clean closure, the
-// closure-scoped extends gate, the closure-scoped schema-pillar gate, the
-// resolve/analyze pipeline, the resolution-completeness findings, the input-kind
+// closure-scoped extends gate, the closure-scoped schema-pillar gate, the library
+// gate, the resolve/analyze pipeline, the resolution-completeness findings, the input-kind
 // capability class (the load-bearing proof that the shared result is a superset
 // every front end renders), and the Manifest mapping table — which is the one class
 // decided by the closure resolution rather than by a ValidateResult field, so it is
@@ -32,6 +32,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"reflect"
@@ -39,6 +40,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
+	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 )
 
 // fullstackCatalogDir returns the shared clean catalog the release-parity fixtures
@@ -183,6 +185,32 @@ spec:
       service_port: { type: string, required: true }
 `
 
+// releaseParityLibraryImportOverlayRecipe shadows the shared catalog's api-server
+// Recipe with one whose artifacts import an entry of an ArtifactLibrary no catalog
+// holds — a library a build of the Release halts on, and the library gate reports.
+const releaseParityLibraryImportOverlayRecipe = `apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: helm-api-server-synthesized-with-artifacts
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: core/compute/api-server
+  provides:
+    host: "{{ .context.instance_id }}.svc.cluster.local"
+    service_port: "8080"
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    replicas: 1
+    containers:
+      main:
+        image: api-server:latest
+  artifacts:
+    support:
+      $import: "AbsentArtifacts#/artifacts/Support"
+`
+
 const releaseParityResolveFailingAggregate = `apiVersion: aggrega.ai/v1beta1
 kind: Aggregate
 metadata:
@@ -307,6 +335,12 @@ func releaseParityCases() []releaseParityCase {
 			overlay:   map[string]string{"components/api-server.yaml": releaseParityPillarOverlayComponent},
 		},
 		{
+			name:      "library-unresolved",
+			aggregate: releaseParityBackendAggregate,
+			manifest:  releaseParityCleanManifest,
+			overlay:   map[string]string{"recipes/api-server.yaml": releaseParityLibraryImportOverlayRecipe},
+		},
+		{
 			name:      "resolve-failing",
 			aggregate: releaseParityResolveFailingAggregate,
 			manifest:  releaseParityEmptyManifest,
@@ -420,6 +454,7 @@ func TestValidateToolReleaseScopeCoreParity(t *testing.T) {
 			vr := compilerops.Validate(context.Background(), compilerops.ValidateInputs{
 				View:            view,
 				Closure:         resolved.Closure,
+				Lookup:          resolved.Lookup,
 				Release:         resolved.Release,
 				ReleasePath:     releasePath,
 				Manifest:        resolved.Manifest,
@@ -460,6 +495,12 @@ func TestValidateToolReleaseScopeCoreParity(t *testing.T) {
 				if want := "input-kind: " + vr.InputKindErrors[0].Error(); wantDiags[0] != want {
 					t.Fatalf("diagnostic = %q, want the input-kind finding %q", wantDiags[0], want)
 				}
+			}
+
+			// The library case is read off the typed result too: the gate's finding
+			// carries the condition a build of the Release halts with.
+			if c.name == "library-unresolved" && !errors.Is(vr.LibraryError, closure.ErrUnresolvableURI()) {
+				t.Fatalf("library finding = %v, want the unresolvable-reference condition", vr.LibraryError)
 			}
 
 			if payload.Valid != (len(wantDiags) == 0) {
