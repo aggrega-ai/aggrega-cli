@@ -47,8 +47,9 @@ const chartMetadataFileName = ChartMetadataFileName
 // This encoding must spell an identity the same way the node-identity encoding
 // in pkg/labels does: an author predicting a chart-nesting name from the
 // instance identifier relies on that agreement. The two alphabets are stated
-// separately because they answer different targets' contracts, so the
-// agreement is held by a test rather than by sharing one definition;
+// separately because one is Helm's alias contract and the other the authoring
+// surface's own set, so the agreement is held by a test rather than by sharing
+// one definition;
 // TestHelmNameEncodingAgreesWithNodeIdentityEncoding is that test.
 var helmNameEncoding = namesegment.NewEncoding('-', isHelmNameRune)
 
