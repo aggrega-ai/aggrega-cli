@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -464,6 +465,7 @@ func flattenSubsystems(result *flattenResult, prefix, rootPath, sourceFile strin
 						instanceName: fname,
 						featureType:  feat.Type,
 						uses:         feat.Uses,
+						surface:      constraint.ContributionSubsystem,
 					})
 				}
 				return scopeFeatures

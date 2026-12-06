@@ -316,6 +316,20 @@ type NormalizedEdge struct {
 	// one boundary, letting a boundary-scope FeatureRecipe's resolved
 	// provides be located by instance rather than by the ambiguous type.
 	OriginFeatureInstance string
+	// OriginSurface is the block whose dependency block drew this edge, for an
+	// edge an attachment drew: the component's own attachment block, a
+	// subsystem's, a Release boundary's or the Release's entry for the
+	// component, named by the attachment contribution surface
+	// (constraint.ContributionAggregateComponent and its siblings). It is empty
+	// for an edge no attachment drew.
+	//
+	// It is carried because the attachment's name does not say it. One name may
+	// be written in more than one of those blocks — a Release entry for one
+	// component may configure the attachment the Aggregate declares on it and
+	// add a dependency block the Aggregate's entry does not carry — and only
+	// the block holding the dependency block drew the edge, so a finding about
+	// the edge names that block and no other.
+	OriginSurface string
 	// OriginRelease is true when this edge was created by a Release wiring a
 	// declared-but-unbound socket to an existing component. It marks AUTHORSHIP,
 	// not configuration: an edge a Release merely supplied infra for keeps its
@@ -608,6 +622,7 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 					}
 					for i := range featEdges {
 						featEdges[i].Target = qualifiedID(node.SourceAggregate, featEdges[i].Target)
+						featEdges[i].OriginSurface = constraint.ContributionAggregateComponent
 					}
 					edges = append(edges, featEdges...)
 				}
@@ -638,6 +653,7 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 			}
 			for i := range subEdges {
 				subEdges[i].Target = qualifiedID(node.SourceAggregate, subEdges[i].Target)
+				subEdges[i].OriginSurface = sf.surface
 			}
 			edges = append(edges, subEdges...)
 		}
@@ -655,6 +671,9 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 				bndEdges, err := normalizeUses(types.FeatureUsesConnections(bf.uses), nodeID, bf.featureType, bf.instanceName)
 				if err != nil {
 					return nil, err
+				}
+				for i := range bndEdges {
+					bndEdges[i].OriginSurface = bf.surface
 				}
 				edges = append(edges, bndEdges...)
 			}
@@ -1676,16 +1695,19 @@ func guardSubAggregateReleaseEdges(
 	return errs
 }
 
-// scopeFeatureUses carries the three fields the edge projection needs
-// from a scope-wide (subsystem or boundary) feature attachment: the
-// attachment's instance name (the origin-feature instance the IR
-// consume-side resolves against), its feature type (the origin feature),
-// and its uses block. It unifies the subsystem-side [types.FeatureInstance]
-// and boundary-side [types.BoundaryFeature] shapes for the projection loop.
+// scopeFeatureUses carries the fields the edge projection needs from a
+// scope-wide (subsystem or boundary) feature attachment, or from the Release's
+// entry for one component: the attachment's instance name (the origin-feature
+// instance the IR consume-side resolves against), its feature type (the origin
+// feature), its uses block, and the block it was written in, named by the
+// attachment contribution surface and stamped on every edge the uses block
+// draws. It unifies the subsystem-side [types.FeatureInstance] and
+// boundary-side [types.BoundaryFeature] shapes for the projection loop.
 type scopeFeatureUses struct {
 	instanceName string
 	featureType  string
 	uses         types.OrderedMap[types.FeatureUsesSocketValue]
+	surface      string
 }
 
 // boundaryFeatureUses walks the Release boundary chain named by
@@ -1727,12 +1749,18 @@ func boundaryFeatureUses(boundaries types.OrderedMap[types.Boundary], boundaryPa
 			break
 		}
 		for fname, feat := range boundary.Features.All() {
-			result = append(result, scopeFeatureUses{instanceName: fname, featureType: feat.Type, uses: feat.Uses})
+			result = append(result, scopeFeatureUses{
+				instanceName: fname, featureType: feat.Type, uses: feat.Uses,
+				surface: constraint.ContributionReleaseBoundary,
+			})
 		}
 		components := types.BoundaryComponents(boundary)
 		if bc, ok := components.Get(nodeID); ok {
 			for fname, feat := range bc.Features.All() {
-				result = append(result, scopeFeatureUses{instanceName: fname, featureType: feat.Type, uses: feat.Uses})
+				result = append(result, scopeFeatureUses{
+					instanceName: fname, featureType: feat.Type, uses: feat.Uses,
+					surface: constraint.ContributionReleaseComponent,
+				})
 			}
 		}
 		current = boundary.Boundaries

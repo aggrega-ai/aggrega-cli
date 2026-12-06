@@ -197,7 +197,7 @@ func NewGraphStageCoordinates(
 			// written, addressed by the coordinate the edge carries — so an
 			// edge an attachment drew names that attachment's block rather than
 			// a dependency block the consuming component does not have.
-			Origin: connections.originOfEdge(edge.Source, kind, edge.OriginFeatureInstance),
+			Origin: connections.originOfEdge(edge.Source, kind, edge.OriginFeatureInstance, edge.Socket, edge.Alias),
 		})
 	}
 	for _, entry := range connections.Entries() {
@@ -247,8 +247,8 @@ func (c *GraphStageCoordinates) Edges() []constraint.EdgeInstance { return c.edg
 //
 // A connection is enumerated once per origin key. Where one origin key names
 // more than one connection — one attachment instance name declared at two scopes
-// draws one from each block, and the composition records the two identically —
-// the key appears once and the fact keyed by it answers for every payload under
+// draws one from each block, and the key names two that wire one socket and one
+// alias to one target alike — the key appears once and the fact keyed by it answers for every payload under
 // it, so no authored block goes unexamined.
 func (c *GraphStageCoordinates) OriginatedConnections() []constraint.OriginatedConnectionInstance {
 	return c.connections

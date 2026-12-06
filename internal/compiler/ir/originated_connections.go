@@ -68,9 +68,9 @@ type ConnectionOriginKey struct {
 //
 // A key naming more than one connection is possible and is answered completely
 // rather than partially. One attachment instance name declared at two scopes
-// draws one connection from each, and the composition records the two
-// identically, so the key cannot separate them — but every payload under it is
-// retained, so a rule over the fact examines both.
+// draws one connection from each, and where the two wire one socket and one
+// alias to one target the key names them alike and cannot separate them — but
+// every payload under it is retained, so a rule over the fact examines both.
 type OriginatedConnections struct {
 	// entries is the enumeration, one per distinct origin key, in the order
 	// the composition drew the connections. It is the order the connections
@@ -82,11 +82,15 @@ type OriginatedConnections struct {
 	// holds reaches the output.
 	delivery map[ConnectionOriginKey][]types.OrderedMap[any]
 
-	// byOrigin is each origin's own record, keyed by the node and the origin
-	// identity alone. It serves the edge axis, which is keyed by node, socket
-	// and alias and so cannot address the key above. Addressed by key only and
-	// never iterated.
-	byOrigin map[originIdentity]constraint.ConnectionOrigin
+	// byEdge is the origin recorded for each connection, keyed by the node,
+	// the origin's kind and attachment, and the socket and alias the
+	// connection wires. It serves the edge axis, which holds no target and so
+	// cannot address the key above. The socket and alias are in the key
+	// because one attachment name may be written in two blocks that each draw
+	// connections — the Aggregate's entry and the Release's entry for the
+	// same component — and each connection is positioned at its own block.
+	// Addressed by key only and never iterated.
+	byEdge map[edgeOrigin]constraint.ConnectionOrigin
 
 	// drawn is every connection drawn on each node, one record per connection
 	// rather than one per origin key, in the order the composition drew them.
@@ -107,13 +111,14 @@ type blockSocket struct {
 	socket     string
 }
 
-// originIdentity is one origin on one node, without the connection it drew.
-// Every connection one origin drew on one node was written in that origin's
-// single block, whatever socket it wires, so this addresses the site outright.
-type originIdentity struct {
+// edgeOrigin is one connection on one node as the edge axis can address it:
+// the origin's kind and attachment, and the socket and alias it wires.
+type edgeOrigin struct {
 	Node       string
 	Kind       string
 	Attachment string
+	Socket     string
+	Alias      string
 }
 
 // OriginatedConnectionEntry is one origin's connection as this product records
@@ -183,19 +188,17 @@ func (c *OriginatedConnections) drawnOn(node string) []constraint.NodeConnection
 //
 // It exists so the edge axis and the originated-connection axis position their
 // findings from ONE record of where each origin's block was written. The edge
-// axis is keyed by node, socket and alias and cannot address this product's own
-// key, so it asks by the origin alone — which is enough, because every
-// connection one origin drew on one node was written in that origin's single
-// block whatever socket it wires.
+// axis carries no target and cannot address this product's own key, so it asks
+// by the origin together with the socket and alias it wires.
 //
 // An origin the product holds no entry for yields the zero origin, which names
-// no site and leaves the locator where it was before origins were tracked: at
-// the consuming component's own dependency block.
-func (c *OriginatedConnections) originOfEdge(node, kind, attachment string) constraint.ConnectionOrigin {
+// no site and leaves the locator at the consuming component's own dependency
+// block.
+func (c *OriginatedConnections) originOfEdge(node, kind, attachment, socket, alias string) constraint.ConnectionOrigin {
 	if c == nil {
 		return constraint.ConnectionOrigin{}
 	}
-	return c.byOrigin[originIdentity{Node: node, Kind: kind, Attachment: attachment}]
+	return c.byEdge[edgeOrigin{Node: node, Kind: kind, Attachment: attachment, Socket: socket, Alias: alias}]
 }
 
 // NewOriginatedConnections pairs every connection the composition drew with the
@@ -225,14 +228,13 @@ func NewOriginatedConnections(
 	}
 	out := &OriginatedConnections{
 		delivery: map[ConnectionOriginKey][]types.OrderedMap[any]{},
-		byOrigin: map[originIdentity]constraint.ConnectionOrigin{},
+		byEdge:   map[edgeOrigin]constraint.ConnectionOrigin{},
 		drawn:    map[string][]constraint.NodeConnection{},
 	}
 	// One site table per node, folded on first sight, because the edge walk
 	// below reaches a node's connections in composition order and several of
 	// them routinely share an origin.
-	origins := map[string]map[string]constraint.ConnectionOrigin{}
-	shared := map[string]map[string]bool{}
+	tiers := map[string]attachmentTierSites{}
 	seen := map[ConnectionOriginKey]bool{}
 	positions := map[blockSocket]int{}
 
@@ -245,10 +247,10 @@ func NewOriginatedConnections(
 			// coordinate whose provenance would have to be invented.
 			continue
 		}
-		if _, folded := origins[edge.Source]; !folded {
-			origins[edge.Source], shared[edge.Source] = attachmentTiers(edge.Source, topoNode, topo, res)
+		if _, folded := tiers[edge.Source]; !folded {
+			tiers[edge.Source] = attachmentTiers(edge.Source, topoNode, topo, res)
 		}
-		origin := originOf(edge, edge.Source, topoNode, origins[edge.Source], res)
+		origin := originOf(edge, edge.Source, topoNode, tiers[edge.Source], res)
 		key := ConnectionOriginKey{
 			Node:       edge.Source,
 			Kind:       origin.Kind,
@@ -257,10 +259,12 @@ func NewOriginatedConnections(
 			Alias:      edge.Alias,
 			Target:     edge.Target,
 		}
-		out.byOrigin[originIdentity{
+		out.byEdge[edgeOrigin{
 			Node:       edge.Source,
 			Kind:       origin.Kind,
 			Attachment: origin.Attachment,
+			Socket:     edge.Socket,
+			Alias:      edge.Alias,
 		}] = origin
 		synthesized := aliasIsDerived(graph, edge.Source, edge.Socket, origin.Kind)
 		if !seen[key] {
@@ -298,7 +302,7 @@ func NewOriginatedConnections(
 			Attachment: origin.Attachment,
 			SourceFile: file,
 			Locator:    locator,
-			Position:   blockPosition(origin, shared[edge.Source], positions[block]),
+			Position:   blockPosition(origin, tiers[edge.Source].shared, positions[block]),
 		})
 	}
 	return out
@@ -312,9 +316,8 @@ func NewOriginatedConnections(
 // edge surface draws a connection only for an entry naming a target at a
 // coordinate nothing else drew, so its count skips the entries that configure
 // rather than draw and is no entry's place. And an attachment instance name
-// declared at more than one tier draws from every declaring block while the
-// composition stamps each connection with the name alone, so the count runs on
-// across blocks it cannot tell apart.
+// declared at more than one tier is counted under the name across every block
+// declaring it, so the count runs on across blocks and is no one block's place.
 func blockPosition(origin constraint.ConnectionOrigin, shared map[string]bool, count int) int {
 	switch {
 	case origin.Kind == constraint.OriginRelease:
@@ -337,15 +340,19 @@ func blockPosition(origin constraint.ConnectionOrigin, shared map[string]bool, c
 // composition recorded rather than an elimination over the surfaces that could
 // have drawn it.
 //
-// A connection an attachment drew whose attachment the site table holds no entry
-// for keeps the origin's identity and carries no site. That is the mechanical
-// form of not inventing a locator: the coordinate still reaches the rule, and the
-// finding lands at file level rather than at a path the file does not contain.
+// A connection an attachment drew is positioned at the block the composition
+// stamped as the one that drew it, read from the site table under that block's
+// surface: one attachment name may be written in several blocks, and only the one
+// holding the dependency block drew the connection. A connection whose block the
+// table holds no entry for keeps the origin's identity and carries no site. That
+// is the mechanical form of not inventing a locator: the coordinate still reaches
+// the rule, and the finding lands at file level rather than at a path the file
+// does not contain.
 func originOf(
 	edge topology.NormalizedEdge,
 	nodeID string,
 	topoNode *topology.TopologyNode,
-	origins map[string]constraint.ConnectionOrigin,
+	tiers attachmentTierSites,
 	res *resolver.ResolveResult,
 ) constraint.ConnectionOrigin {
 	switch {
@@ -365,7 +372,7 @@ func originOf(
 			SourceFile: releasePathOf(res),
 		}
 	case types.EdgeDrawnByAttachment(edge.OriginFeature, edge.OriginFeatureInstance):
-		origin, recorded := origins[edge.OriginFeatureInstance]
+		origin, recorded := tiers.drawnBy(edge.OriginSurface, edge.OriginFeatureInstance)
 		if !recorded {
 			return constraint.ConnectionOrigin{
 				Kind:       constraint.OriginAttachment,
@@ -396,50 +403,90 @@ func originOf(
 //
 // The FIRST tier to declare an instance name wins the entry, which mirrors the
 // order the cascade appends an attachment's name in. Where two tiers declare one
-// name the cascade folds them into a single attachment while the composition
-// still draws a connection from each block, and the two connections are
-// identical in everything the composition records — so no site can be chosen per
-// connection, and either tier's site is a real place that attachment is
-// declared. Recording the first is the choice; naming neither would lose a
-// locator that is correct for every case but that one.
+// name the cascade folds them into a single attachment, and either tier's site
+// is a real place that attachment is declared. A connection is not positioned by
+// this answer: the composition stamps each connection with the surface of the
+// block that drew it, and [attachmentTierSites.drawnBy] reads the site recorded
+// for that surface.
 func attachmentOrigins(
 	nodeID string,
 	topoNode *topology.TopologyNode,
 	topo *topology.TopologyResult,
 	res *resolver.ResolveResult,
 ) map[string]constraint.ConnectionOrigin {
-	origins, _ := attachmentTiers(nodeID, topoNode, topo, res)
-	return origins
+	return attachmentTiers(nodeID, topoNode, topo, res).first
 }
 
-// attachmentTiers is [attachmentOrigins] together with the instance names more
-// than one tier declares — the names whose recorded site is one of several real
-// declaring blocks rather than the only one.
-//
-// It is the one walk of the tiers; [attachmentOrigins] delegates to it, so the
-// site recorded for a name and the report that the name was declared more than
-// once come from one reading and cannot disagree about which tiers were read.
+// attachmentTierSites is one node's reading of the tiers that declare
+// attachments: per instance name, the site of the first tier declaring it and of
+// the first block of each surface declaring it, and the names more than one tier
+// declares.
+type attachmentTierSites struct {
+	// first is [attachmentOrigins]: the site of the first tier declaring each
+	// name.
+	first map[string]constraint.ConnectionOrigin
+
+	// bySurface is the site of the first block of one surface declaring each
+	// name, which is the block a connection stamped with that surface was drawn
+	// by wherever the surface holds one block for the name.
+	bySurface map[surfaceAttachment]constraint.ConnectionOrigin
+
+	// shared names the instance names more than one tier declares — the names
+	// whose first site is one of several real declaring blocks rather than the
+	// only one.
+	shared map[string]bool
+}
+
+// surfaceAttachment is one attachment name as one surface declares it.
+type surfaceAttachment struct {
+	surface    string
+	attachment string
+}
+
+// drawnBy is the site of the block that drew a connection stamped with the
+// given surface and attachment name: that surface's block for the name where
+// the table holds one, and otherwise the first tier declaring the name.
+func (t attachmentTierSites) drawnBy(surface, attachment string) (constraint.ConnectionOrigin, bool) {
+	if origin, held := t.bySurface[surfaceAttachment{surface: surface, attachment: attachment}]; held {
+		return origin, true
+	}
+	origin, held := t.first[attachment]
+	return origin, held
+}
+
+// attachmentTiers is the one walk of the tiers: [attachmentOrigins] and the
+// per-surface sites a connection is positioned by both read it, so the site
+// recorded for a name, the site recorded for each block writing it and the
+// report that the name was declared more than once come from one reading and
+// cannot disagree about which tiers were read.
 func attachmentTiers(
 	nodeID string,
 	topoNode *topology.TopologyNode,
 	topo *topology.TopologyResult,
 	res *resolver.ResolveResult,
-) (map[string]constraint.ConnectionOrigin, map[string]bool) {
-	out := map[string]constraint.ConnectionOrigin{}
-	shared := map[string]bool{}
-	record := func(instance string, origin constraint.ConnectionOrigin) {
+) attachmentTierSites {
+	out := attachmentTierSites{
+		first:     map[string]constraint.ConnectionOrigin{},
+		bySurface: map[surfaceAttachment]constraint.ConnectionOrigin{},
+		shared:    map[string]bool{},
+	}
+	record := func(surface, instance string, origin constraint.ConnectionOrigin) {
 		if instance == "" {
 			return
 		}
-		if _, held := out[instance]; held {
-			shared[instance] = true
+		key := surfaceAttachment{surface: surface, attachment: instance}
+		if _, held := out.bySurface[key]; !held {
+			out.bySurface[key] = origin
+		}
+		if _, held := out.first[instance]; held {
+			out.shared[instance] = true
 			return
 		}
-		out[instance] = origin
+		out.first[instance] = origin
 	}
 
 	for _, fa := range topo.FeatureAttachments[nodeID] {
-		record(fa.InstanceName, constraint.ConnectionOrigin{
+		record(constraint.ContributionAggregateComponent, fa.InstanceName, constraint.ConnectionOrigin{
 			Kind:       constraint.OriginAttachment,
 			Attachment: fa.InstanceName,
 			Site:       componentOwnSite(topoNode, nodeID),
@@ -448,7 +495,7 @@ func attachmentTiers(
 		})
 	}
 	if res == nil {
-		return out, shared
+		return out
 	}
 	// A scope attachment was written in the document declaring the node: the
 	// Aggregate's own file for a component it declares, and the module's file for
@@ -459,7 +506,7 @@ func attachmentTiers(
 	}
 	scoped, _ := scopeAttachments(topoNode, topo, res.Aggregate)
 	for _, sf := range scoped {
-		record(sf.name, constraint.ConnectionOrigin{
+		record(constraint.ContributionSubsystem, sf.name, constraint.ConnectionOrigin{
 			Kind:       constraint.OriginAttachment,
 			Attachment: sf.name,
 			Site:       constraint.AuthoredSite{ScopePath: sf.scopePath},
@@ -468,11 +515,11 @@ func attachmentTiers(
 		})
 	}
 	if res.Release == nil {
-		return out, shared
+		return out
 	}
 	if topoNode.BoundaryPath != "" {
 		for _, bf := range collectBoundaryWideFeatures(res.Release.Spec.Boundaries, topoNode.BoundaryPath) {
-			record(bf.name, constraint.ConnectionOrigin{
+			record(constraint.ContributionReleaseBoundary, bf.name, constraint.ConnectionOrigin{
 				Kind:       constraint.OriginAttachment,
 				Attachment: bf.name,
 				Site:       constraint.AuthoredSite{ScopePath: bf.scopePath},
@@ -482,7 +529,7 @@ func attachmentTiers(
 		}
 	}
 	for _, cf := range collectReleaseComponentFeatures(res.Release.Spec.Boundaries, nodeID) {
-		record(cf.name, constraint.ConnectionOrigin{
+		record(constraint.ContributionReleaseComponent, cf.name, constraint.ConnectionOrigin{
 			Kind:       constraint.OriginAttachment,
 			Attachment: cf.name,
 			Site:       constraint.AuthoredSite{ScopePath: cf.scopePath, Component: nodeID},
@@ -490,7 +537,7 @@ func attachmentTiers(
 			SourceFile: res.ReleasePath,
 		})
 	}
-	return out, shared
+	return out
 }
 
 // releasePathOf is the Release's file, empty when no resolve result is in
