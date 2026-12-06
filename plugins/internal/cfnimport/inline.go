@@ -108,8 +108,10 @@ func (r *reader) mainContainer(g *cloudimport.Graph, n *cloudimport.Node) {
 		name, _ := textAt(c.Props, "Name")
 		essential := propAt(c.Props, []string{"Essential"})
 		lit, isLit := essential.valueOf().(cloudimport.Literal)
+		// Amazon ECS treats an omitted Essential as true; a reference cannot
+		// be known at import time, so it is not taken as essential.
 		containers[i] = cloudimport.Container{Balanced: balanced && name == wanted,
-			Essential: isLit && strings.TrimSpace(string(lit.JSON)) == "true"}
+			Essential: essential == nil || isLit && strings.TrimSpace(string(lit.JSON)) == "true"}
 	}
 	main := cloudimport.MainContainer(containers)
 	mainName := containerName(defs.Items[main], main)

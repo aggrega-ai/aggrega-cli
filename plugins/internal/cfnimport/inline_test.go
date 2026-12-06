@@ -274,6 +274,7 @@ Resources:
           Essential: ` + c.essential + `
         - Name: agent
           Image: registry.example/agent:1
+          Essential: false
 `
 			if c.balancer != "" {
 				text = strings.Replace(text, "        - Name: sidecar\n          Image: registry.example/sidecar:1\n"+
@@ -310,6 +311,49 @@ Resources:
 				"its main container is "+c.main+", which the instance runs, and "+c.others[0]+" and "+c.others[1]+
 					" are not carried")
 			lacks(t, "the Release", fileText(t, out, "release.yaml"), "ContainerDefinitions.1")
+		})
+	}
+}
+
+// TestMainContainerOmittedEssentialIsEssential reads a container whose
+// Essential is omitted as essential, as Amazon ECS does, and a container whose
+// Essential is false or a reference as not.
+func TestMainContainerOmittedEssentialIsEssential(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ case_, first, main string }{
+		{"omitted", "", "first"},
+		{"false", "          Essential: false\n", "second"},
+		{"a reference", "          Essential: !Ref Flag\n", "second"},
+	} {
+		t.Run(c.case_, func(t *testing.T) {
+			text := `AWSTemplateFormatVersion: "2010-09-09"
+Parameters:
+  Flag:
+    Type: String
+Resources:
+  Api:
+    Type: AWS::ECS::Service
+    Properties:
+      TaskDefinition: !Ref Task
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ContainerDefinitions:
+        - Name: first
+          Image: registry.example/first:1
+` + c.first + `        - Name: second
+          Image: registry.example/second:1
+          Essential: true
+`
+			g, _ := readOK(t, text)
+			var got []string
+			for _, d := range propAt(node(t, g, "Api").Body, []string{"Properties", "TaskDefinition", "ContainerDefinitions"}).Items {
+				name, _ := textAt(d.Props, "Name")
+				got = append(got, name)
+			}
+			if !slices.Equal(got, []string{c.main}) {
+				t.Errorf("the service reads the containers %q, want %s alone", got, c.main)
+			}
 		})
 	}
 }

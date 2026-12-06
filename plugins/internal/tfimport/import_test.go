@@ -1114,6 +1114,46 @@ resource "azurerm_container_app_custom_domain" "api" {
 	holds(t, "the Manifest", fileText(t, out, "manifest.yaml"), "terraform/server-container-apps")
 }
 
+// TestMainContainerOmittedEssentialIsEssential reads a container whose
+// essential is omitted as essential, as Amazon ECS does, and a container whose
+// essential is false or a reference as not.
+func TestMainContainerOmittedEssentialIsEssential(t *testing.T) {
+	for _, c := range []struct{ case_, first, main string }{
+		{"omitted", "", "first"},
+		{"false", ", essential = false", "second"},
+		{"a reference", ", essential = var.flag", "second"},
+	} {
+		t.Run(c.case_, func(t *testing.T) {
+			text := `variable "flag" {
+  type = bool
+}
+
+resource "aws_ecs_task_definition" "app" {
+  family = "app"
+  container_definitions = jsonencode([
+    { name = "first", image = "registry.example/first:1"` + c.first + ` },
+    { name = "second", image = "registry.example/second:1", essential = true },
+  ])
+}
+
+resource "aws_ecs_service" "app" {
+  name            = "app"
+  task_definition = aws_ecs_task_definition.app.arn
+}
+`
+			g := related(t, filesOf("main.tf", text))
+			var got []string
+			for _, d := range propAt(nodeOf(t, g, "aws_ecs_service.app").Body, []string{"task_definition", "container_definitions"}).Items {
+				name, _ := literalText(propAt(d.Props, propPath("name")).valueOf())
+				got = append(got, name)
+			}
+			if !slices.Equal(got, []string{c.main}) {
+				t.Errorf("the service reads the containers %q, want %s alone", got, c.main)
+			}
+		})
+	}
+}
+
 // TestMainContainerIsReadAlone imports an Amazon ECS service running a task
 // definition of several containers: the service reads the one its load
 // balancer names, else the first essential one, else the first, alone, its
@@ -1135,7 +1175,7 @@ func TestMainContainerIsReadAlone(t *testing.T) {
   container_definitions = jsonencode([
     { name = "log_router", image = "registry.example/fluent-bit:3", essential = false },
     { name = "app", image = "registry.example/app:1.4", essential = ` + c.essential + ` },
-    { name = "agent", image = "registry.example/agent:2" },
+    { name = "agent", image = "registry.example/agent:2", essential = false },
   ])
 }
 

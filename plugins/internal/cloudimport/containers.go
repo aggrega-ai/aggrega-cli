@@ -11,8 +11,10 @@ type Container struct {
 	// Balanced is set where the load balancer of a service running the task
 	// definition names the container.
 	Balanced bool
-	// Essential is set where the task definition marks the container
-	// essential.
+	// Essential is set where the container counts as essential: the task
+	// definition marks it so or, as Amazon ECS reads it, leaves the field
+	// out. A literal false, or a reference import cannot resolve, leaves it
+	// unset.
 	Essential bool
 }
 

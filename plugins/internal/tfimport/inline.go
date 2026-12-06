@@ -193,9 +193,12 @@ func mainContainer(g *cloudimport.Graph, n *cloudimport.Node) {
 	containers := make([]cloudimport.Container, len(defs.Items))
 	for i, c := range defs.Items {
 		name, _ := literalText(propAt(c.Props, propPath("name")).valueOf())
-		essential, _ := propAt(c.Props, propPath("essential")).valueOf().(cloudimport.Literal)
+		ref := propAt(c.Props, propPath("essential"))
+		essential, _ := ref.valueOf().(cloudimport.Literal)
+		// Amazon ECS treats an omitted essential as true; a reference cannot
+		// be known at import time, so it is not taken as essential.
 		containers[i] = cloudimport.Container{Balanced: balanced && name == wanted,
-			Essential: strings.TrimSpace(string(essential.JSON)) == "true"}
+			Essential: ref == nil || strings.TrimSpace(string(essential.JSON)) == "true"}
 	}
 	main := cloudimport.MainContainer(containers)
 	mainName := containerName(defs.Items[main], main)
