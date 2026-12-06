@@ -749,6 +749,11 @@ func writeComponent(release *types.Release, boundaryPath, compName string, comp 
 // [types.InstanceTreeVisitor.Path]; the path does not vary with it, because a
 // component routed into the synthesized default keys under that boundary's name
 // like any other and consumers that render it differently key on the flag.
+//
+// It differs from [constraint.JoinBoundaryScope], which names the synthesized
+// boundary by the empty path, on purpose: every reader of the keys composed here
+// looks a boundary up by walking the Release's boundary names down from the top,
+// and the synthesized boundary is held under its name there.
 func joinBoundaryPath(parentPath, name string, _ bool) string {
 	if parentPath == "" {
 		return name

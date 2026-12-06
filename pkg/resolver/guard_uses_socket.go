@@ -91,24 +91,24 @@ func ReleaseComponentEntries(release *types.Release) []ReleaseComponentEntry {
 		return nil
 	}
 	var out []ReleaseComponentEntry
-	var walk func(scopePath string, b types.Boundary)
-	walk = func(scopePath string, b types.Boundary) {
-		components := types.BoundaryComponents(b)
-		for nodeID, bc := range components.All() {
-			out = append(out, ReleaseComponentEntry{
-				NodeID:            nodeID,
-				BoundaryScopePath: scopePath,
-				ComponentKeys:     types.BoundaryComponentLocator(b, nodeID),
-				Component:         bc,
-			})
-		}
-		for name, nested := range b.Boundaries.All() {
-			walk(constraint.JoinBoundaryScope(scopePath, name, nested.Synthesized), nested)
-		}
-	}
-	for name, b := range release.Spec.Boundaries.All() {
-		walk(constraint.JoinBoundaryScope("", name, b.Synthesized), b)
-	}
+	// The accumulator is the boundary a component sits in, which its locator is
+	// read from. The visitor has no callback that fails, so the walk cannot.
+	_ = types.WalkInstanceTree(release.Spec.Boundaries, types.BoundaryTree(), "", types.Boundary{},
+		types.InstanceTreeVisitor[types.Boundary, types.BoundaryComponent, types.Boundary]{
+			Path: constraint.JoinBoundaryScope,
+			Enter: func(b types.Boundary, _, _ string, _ types.Boundary) types.Boundary {
+				return b
+			},
+			Visit: func(bc types.BoundaryComponent, nodeID, scopePath string, _ bool, b types.Boundary) error {
+				out = append(out, ReleaseComponentEntry{
+					NodeID:            nodeID,
+					BoundaryScopePath: scopePath,
+					ComponentKeys:     types.BoundaryComponentLocator(b, nodeID),
+					Component:         bc,
+				})
+				return nil
+			},
+		})
 	return out
 }
 

@@ -4,6 +4,7 @@
 package resolver
 
 import (
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -325,11 +326,13 @@ func flattenAnnotationValueMap(m types.OrderedMap[*types.AnnotationValue]) types
 // contain. Its children are still descended into, from the empty path, so a
 // component placed beneath it is reached by the path the document would spell.
 //
-// It is the one walk the stages after resolution enumerate a Release's
-// boundaries by, and the presentations answering a fact keyed by a boundary read
-// through it too. Two walks would be free to differ on which scopes they visit or
-// on the path they name one by, and a rule would then be invoked at a coordinate
-// the presentation could not answer.
+// It descends through [types.WalkInstanceTree] over [types.BoundaryTree], composing
+// each path through [constraint.JoinBoundaryScope], so it visits the scopes the
+// instance-tree walk visits, in its order, under the path the other readers of
+// the boundary tree compose. The stages after resolution enumerate a Release's
+// boundaries by it, and the presentations answering a fact keyed by a boundary
+// read through it too, so a rule is never invoked at a coordinate the
+// presentation could not answer.
 func WalkReleaseBoundaries(release *types.Release, visit func(path string, b types.Boundary)) {
 	if release == nil {
 		return
@@ -338,24 +341,15 @@ func WalkReleaseBoundaries(release *types.Release, visit func(path string, b typ
 	if rel == nil {
 		return
 	}
-	var walk func(path string, b types.Boundary)
-	walk = func(path string, b types.Boundary) {
-		if !b.Synthesized {
-			visit(path, b)
-		}
-		for name, child := range b.Boundaries.All() {
-			next := name
-			if path != "" {
-				next = path + "/" + name
-			}
-			walk(next, child)
-		}
-	}
-	for name, b := range rel.Spec.Boundaries.All() {
-		start := name
-		if b.Synthesized {
-			start = ""
-		}
-		walk(start, b)
-	}
+	// The visitor has no callback that fails, so the walk cannot.
+	_ = types.WalkInstanceTree(rel.Spec.Boundaries, types.BoundaryTree(), "", struct{}{},
+		types.InstanceTreeVisitor[types.Boundary, types.BoundaryComponent, struct{}]{
+			Path: constraint.JoinBoundaryScope,
+			Enter: func(b types.Boundary, _, path string, acc struct{}) struct{} {
+				if !b.Synthesized {
+					visit(path, b)
+				}
+				return acc
+			},
+		})
 }

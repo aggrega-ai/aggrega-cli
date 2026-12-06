@@ -211,21 +211,20 @@ func boundaryPlacements(path string, rel *types.Release) []constraint.BoundaryPl
 		return nil
 	}
 	var out []constraint.BoundaryPlacementInstance
-	var walk func(scopePath string, b types.Boundary)
-	walk = func(scopePath string, b types.Boundary) {
-		for _, decl := range types.BoundaryComponentDeclarations(b) {
-			out = append(out, componentPlacement(path, scopePath, decl))
-		}
-		for _, module := range types.BoundaryRoutedModules(b) {
-			out = append(out, modulePlacement(path, scopePath, module))
-		}
-		for name, child := range b.Boundaries.All() {
-			walk(constraint.JoinBoundaryScope(scopePath, name, child.Synthesized), child)
-		}
-	}
-	for name, b := range normalized.Spec.Boundaries.All() {
-		walk(constraint.JoinBoundaryScope("", name, b.Synthesized), b)
-	}
+	// The visitor has no callback that fails, so the walk cannot.
+	_ = types.WalkInstanceTree(normalized.Spec.Boundaries, types.BoundaryTree(), "", struct{}{},
+		types.InstanceTreeVisitor[types.Boundary, types.BoundaryComponent, struct{}]{
+			Path: constraint.JoinBoundaryScope,
+			Enter: func(b types.Boundary, _, scopePath string, acc struct{}) struct{} {
+				for _, decl := range types.BoundaryComponentDeclarations(b) {
+					out = append(out, componentPlacement(path, scopePath, decl))
+				}
+				for _, module := range types.BoundaryRoutedModules(b) {
+					out = append(out, modulePlacement(path, scopePath, module))
+				}
+				return acc
+			},
+		})
 	return out
 }
 
