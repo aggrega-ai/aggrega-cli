@@ -193,12 +193,13 @@ type NodeRenderContext struct {
 	// unconditionally, and that one is the stream a display may suppress by its
 	// class code.
 	WarningSink func(renderctx.Diagnostic)
-	// UnsupportedFieldSink, when non-nil, receives the unsupported-field advisories a
-	// provider engine raises while rendering this node — the structured
-	// warn-severity diagnostics reporting an authored field the target could
-	// not honor. It is routed separately from WarningSink so a display surface can
-	// suppress the unsupported-field class alone by its stable code while other render
-	// warnings still surface. Like WarningSink it never affects emitted
+	// UnsupportedFieldSink, when non-nil, receives the advisories a provider
+	// engine raises while rendering this node that carry a code — the structured
+	// diagnostics, among them the warn-severity ones reporting an authored field
+	// the target could not honor. It is routed separately from WarningSink so a
+	// display surface can suppress the unsupported-field class alone by its stable
+	// code while every other advisory still surfaces; an advisory with no code goes
+	// to WarningSink. Like WarningSink it never affects emitted
 	// bytes and is host-only: not part of any wire projection sent to a guest.
 	UnsupportedFieldSink func(renderctx.Diagnostic)
 	// DerivedKeySink, when non-nil, receives the names a provider engine's guest
