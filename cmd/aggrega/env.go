@@ -35,7 +35,15 @@ const workspaceRootFlagName = workspaceconfig.WorkspaceRootFlagName
 // against the variable that carried it, and the setting a desktop user changes
 // to correct it, rather than against a flag nobody passed.
 func workspaceRootFromFlagOrEnv(cmd *cobra.Command, flagValue string, look func(string) string) (root, source string) {
-	if cmd.Flags().Changed(workspaceRootFlagName) {
+	return workspaceRootPrecedence(cmd.Flags().Changed(workspaceRootFlagName), flagValue, look)
+}
+
+// workspaceRootPrecedence is the one statement of the override's precedence:
+// the flag wins when changed (even to empty), otherwise AGGREGA_WORKSPACE_ROOT
+// fills in, otherwise the result is empty. Every reader of the override, a
+// parsed command or a raw argument vector, applies it through here.
+func workspaceRootPrecedence(changed bool, flagValue string, look func(string) string) (root, source string) {
+	if changed {
 		return flagValue, "--" + workspaceRootFlagName
 	}
 	if v := envLookupOrGetenv(look)(envWorkspaceRoot); v != "" {
@@ -46,27 +54,24 @@ func workspaceRootFromFlagOrEnv(cmd *cobra.Command, flagValue string, look func(
 
 // workspaceRootFromArgs resolves the workspace-root override from a raw
 // argument vector, for the code that runs while the command tree is still being
-// built and so has no parsed command to ask. It pre-scans args for the global
-// workspace-root flag, tolerating every flag it does not know, and applies the
-// rule workspaceRootFromFlagOrEnv states: the flag wins when present (even
-// empty), otherwise the environment variable fills in. ok reports whether either
-// supplied a value, and root is that value, empty for an explicit empty flag.
+// built and so has no parsed command to ask. It pre-scans args against the
+// root command's own global flag definitions (declareRootPersistentFlags),
+// tolerating every flag it does not know, and applies workspaceRootPrecedence.
+// ok reports whether either the flag or the environment supplied a value, and
+// root is that value, empty for an explicit empty flag.
 func workspaceRootFromArgs(args []string, look func(string) string) (root string, ok bool) {
 	fs := pflag.NewFlagSet("workspace-root", pflag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.ParseErrorsWhitelist.UnknownFlags = true
 	fs.BoolP("help", "h", false, "")
-	flagValue := fs.String(workspaceRootFlagName, "", "")
+	var flagValue, configPath string
+	var noColor, plain, offline bool
+	declareRootPersistentFlags(fs, &flagValue, &configPath, &noColor, &plain, &offline)
 	// A malformed vector stops the scan; whatever was read before it still stands,
 	// and the command's own parse reports the fault.
 	_ = fs.Parse(args)
-	if fs.Changed(workspaceRootFlagName) {
-		return *flagValue, true
-	}
-	if v := envLookupOrGetenv(look)(envWorkspaceRoot); v != "" {
-		return v, true
-	}
-	return "", false
+	root, source := workspaceRootPrecedence(fs.Changed(workspaceRootFlagName), flagValue, look)
+	return root, source != ""
 }
 
 // helpCatalogDir is the --catalog flag's help text, held once because four

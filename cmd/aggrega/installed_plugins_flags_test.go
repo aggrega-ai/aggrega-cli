@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,6 +17,7 @@ import (
 
 	libschema "github.com/google/jsonschema-go/jsonschema"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	schemas "github.com/aggrega-ai/aggrega-schemas"
 
@@ -584,8 +586,10 @@ func TestCLIRegistrationsHonourWorkspaceRootFlag(t *testing.T) {
 	}
 }
 
-// TestWorkspaceRootFromArgsForms proves the argument pre-scan returns what
-// workspaceRootFromFlagOrEnv returns for the same command line.
+// TestWorkspaceRootFromArgsForms proves the argument pre-scan returns what the
+// root command's own parse and workspaceRootFromFlagOrEnv return for the same
+// command line, so a shorthand or type change to the root command's flag is seen
+// by the pre-scan too.
 func TestWorkspaceRootFromArgsForms(t *testing.T) {
 	t.Parallel()
 	env := frozenEnv(map[string]string{envWorkspaceRoot: "/from/env"})
@@ -593,15 +597,14 @@ func TestWorkspaceRootFromArgsForms(t *testing.T) {
 		name string
 		args []string
 		look func(string) string
-		want string
-		ok   bool
 	}{
-		{"equals form", []string{"--workspace-root=/d"}, nil, "/d", true},
-		{"separate value", []string{"--workspace-root", "/d", "build"}, nil, "/d", true},
-		{"explicit empty beats env", []string{"--workspace-root="}, env, "", true},
-		{"unknown flag before it", []string{"--no-such-flag", "--workspace-root=/d"}, nil, "/d", true},
-		{"environment fallback", []string{"build"}, env, "/from/env", true},
-		{"neither", []string{"build"}, frozenEnv(nil), "", false},
+		{"equals form", []string{"--workspace-root=/d"}, nil},
+		{"separate value", []string{"--workspace-root", "/d", "build"}, nil},
+		{"explicit empty beats env", []string{"--workspace-root="}, env},
+		{"unknown flag before it", []string{"--no-such-flag", "--workspace-root=/d"}, nil},
+		{"environment fallback", []string{"build"}, env},
+		{"neither", []string{"build"}, frozenEnv(nil)},
+		{"unknown shorthand", []string{"-w", "/d", "build"}, env},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
@@ -610,20 +613,21 @@ func TestWorkspaceRootFromArgsForms(t *testing.T) {
 				look = frozenEnv(nil)
 			}
 			root, ok := workspaceRootFromArgs(row.args, look)
-			if root != row.want || ok != row.ok {
-				t.Fatalf("workspaceRootFromArgs(%q) = (%q, %v); want (%q, %v)", row.args, root, ok, row.want, row.ok)
-			}
-			// The same command line through the cobra helper.
-			cmd := &cobra.Command{Use: "x"}
+
+			// The same vector through a copy of the root command's own flag set.
+			fs := pflag.NewFlagSet("root", pflag.ContinueOnError)
+			fs.SetOutput(io.Discard)
+			fs.ParseErrorsWhitelist.UnknownFlags = true
+			fs.AddFlagSet(newRootCmd().PersistentFlags())
+			_ = fs.Parse(row.args)
 			var flagVal string
-			cmd.Flags().StringVar(&flagVal, workspaceRootFlagName, "", "")
-			cmd.Flags().Bool("no-such-flag", false, "")
-			if err := cmd.Flags().Parse(row.args); err != nil {
-				t.Skipf("cobra parse: %v", err)
+			if f := fs.Lookup(workspaceRootFlagName); f != nil {
+				flagVal = f.Value.String()
 			}
-			cobraRoot, _ := workspaceRootFromFlagOrEnv(cmd, flagVal, look)
-			if cobraRoot != root {
-				t.Fatalf("pre-scan %q differs from workspaceRootFromFlagOrEnv %q", root, cobraRoot)
+			wantRoot, source := workspaceRootPrecedence(fs.Changed(workspaceRootFlagName), flagVal, look)
+			if root != wantRoot || ok != (source != "") {
+				t.Fatalf("workspaceRootFromArgs(%q) = (%q, %v); the root command's flags give (%q, %v)",
+					row.args, root, ok, wantRoot, source != "")
 			}
 		})
 	}

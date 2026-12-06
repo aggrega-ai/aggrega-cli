@@ -12,6 +12,7 @@ import (
 
 	"github.com/pkg/browser"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
@@ -106,15 +107,7 @@ func newRootCmd() *cobra.Command {
 			return nil
 		},
 	}
-	root.PersistentFlags().StringVar(&workspaceRootFlag, workspaceRootFlagName, "",
-		"absolute path to use as the workspace root (skips discovery)")
-	root.PersistentFlags().StringVar(&configPathFlag, workspaceconfig.ConfigFlagName, "",
-		"path to the global config file, overriding the AGGREGA_CONFIG environment variable and the default location. Workspace-tree config files still layer on top")
-	root.PersistentFlags().BoolVar(&noColorFlag, "no-color", false,
-		"Disable ANSI color in all output. Also honored via the NO_COLOR environment variable")
-	root.PersistentFlags().BoolVar(&plainFlag, "plain", false,
-		"Accessible mode: disable color and draw plain, static progress lines with no spinner animation or cursor repaint, even on a terminal. Intended for screen readers")
-	root.PersistentFlags().BoolVar(&offlineFlag, workspaceconfig.OfflineSettingKey, false, helpOffline)
+	declareRootPersistentFlags(root.PersistentFlags(), &workspaceRootFlag, &configPathFlag, &noColorFlag, &plainFlag, &offlineFlag)
 	// Every capability is attached by naming the operation it carries, so the
 	// command line registers nothing the operation table does not account for and
 	// nothing under a path the table does not give. The grouping commands run
@@ -281,4 +274,21 @@ func strayPositionalOnParentCommand(cmd *cobra.Command) bool {
 		return false
 	}
 	return len(cmd.Flags().Args()) > 0
+}
+
+// declareRootPersistentFlags declares the global flags every command accepts, on
+// fs. The root command and the pre-scan of a raw argument vector
+// (workspaceRootFromArgs) both take their definitions from here, so a name,
+// shorthand or type is stated once and the pre-scan reads exactly the flags the
+// command line parses.
+func declareRootPersistentFlags(fs *pflag.FlagSet, workspaceRoot, configPath *string, noColor, plain, offline *bool) {
+	fs.StringVar(workspaceRoot, workspaceRootFlagName, "",
+		"absolute path to use as the workspace root (skips discovery)")
+	fs.StringVar(configPath, workspaceconfig.ConfigFlagName, "",
+		"path to the global config file, overriding the AGGREGA_CONFIG environment variable and the default location. Workspace-tree config files still layer on top")
+	fs.BoolVar(noColor, "no-color", false,
+		"Disable ANSI color in all output. Also honored via the NO_COLOR environment variable")
+	fs.BoolVar(plain, "plain", false,
+		"Accessible mode: disable color and draw plain, static progress lines with no spinner animation or cursor repaint, even on a terminal. Intended for screen readers")
+	fs.BoolVar(offline, workspaceconfig.OfflineSettingKey, false, helpOffline)
 }
