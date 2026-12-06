@@ -1743,6 +1743,11 @@ func (s *Server) canonicalFile(file string) string {
 type semanticEntry struct {
 	diags   []Diagnostic
 	checked checkedText
+	// cascade marks a finding the Release cascade set about a document it loaded
+	// from disk. It identifies the entries a later cascade call may withdraw when
+	// the document no longer fails; an entry a validation wrote is never marked,
+	// so the cascade never withdraws it.
+	cascade bool
 }
 
 // checkedText names the text a semantic entry's findings describe, by its content
@@ -1779,10 +1784,46 @@ func textChecked(content []byte) checkedText {
 // rather than a default for the same reason: each write site states what its
 // findings describe.
 func (s *Server) setDiagnostics(file string, checked checkedText, diags []Diagnostic) {
-	stampSource(diags, DiagnosticSourceSemantic)
+	s.storeDiagnostics(file, semanticEntry{diags: diags, checked: checked})
+}
+
+// setCascadeDiagnostics records findings the Release cascade made about file as
+// it loaded it from disk. They are bound to no buffer, like any entry stored
+// with the zero checkedText, and are marked so dropStaleCascadeDiagnostics can
+// withdraw them once the cascade no longer finds the document failed.
+func (s *Server) setCascadeDiagnostics(file string, diags []Diagnostic) {
+	s.storeDiagnostics(file, semanticEntry{diags: diags, cascade: true})
+}
+
+// storeDiagnostics is the one write into the semantic map, so the source stamp,
+// the lock and the key's coordinate system have one home.
+func (s *Server) storeDiagnostics(file string, entry semanticEntry) {
+	stampSource(entry.diags, DiagnosticSourceSemantic)
 	s.diagMu.Lock()
 	defer s.diagMu.Unlock()
-	s.diagnostics[s.canonicalFile(file)] = semanticEntry{diags: diags, checked: checked}
+	s.diagnostics[s.canonicalFile(file)] = entry
+}
+
+// dropStaleCascadeDiagnostics removes every entry the cascade set whose file is
+// not among keep, and returns the files it removed in path order so the caller
+// can republish each as empty. An entry a validation wrote is left alone.
+func (s *Server) dropStaleCascadeDiagnostics(keep []string) []string {
+	kept := make(map[string]bool, len(keep))
+	for _, f := range keep {
+		kept[s.canonicalFile(f)] = true
+	}
+	s.diagMu.Lock()
+	var dropped []string
+	for file, entry := range s.diagnostics {
+		if entry.cascade && !kept[file] {
+			delete(s.diagnostics, file)
+			dropped = append(dropped, file)
+		}
+	}
+	s.diagMu.Unlock()
+	// Notification order only; nothing rendered depends on it.
+	sort.Strings(dropped)
+	return dropped
 }
 
 // dropDiagnostics removes file's diagnostics entry under diagMu. No-op

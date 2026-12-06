@@ -442,6 +442,66 @@ func TestDiagnosticCodeOnCascadeFailure(t *testing.T) {
 	}
 }
 
+// TestCascadeFailureDiagnosticClearsWhenTheReleaseLoads pins that a squiggle the
+// cascade put on a Release is taken off once a later cascade call finds that
+// Release no longer failed, even though the repair happened outside the editor
+// and no validation ever ran over it. An entry a validation placed for an open
+// buffer is not the cascade's to take away.
+func TestCascadeFailureDiagnosticClearsWhenTheReleaseLoads(t *testing.T) {
+	t.Parallel()
+	tmp := t.TempDir()
+	broken := "apiVersion: aggrega.ai/v1beta1\nkind: Release\nmetadata:\n  name: r\nspec:\n  bogus_key: 1\n"
+	releaseA := filepath.Join(tmp, "release.yaml")
+	if err := os.WriteFile(releaseA, []byte(broken), 0o644); err != nil {
+		t.Fatalf("write release: %v", err)
+	}
+	_, loadErr := resolver.LoadRelease(releaseA)
+	if loadErr == nil {
+		t.Fatal("the fixture Release loaded; the cascade-failure branch needs a load error")
+	}
+	buffer := filepath.Join(tmp, "open-buffer.yaml")
+
+	var out bytes.Buffer
+	srv := newTestServer(t, tmp, nil, &out)
+	// A validation's entry for an open buffer, which no cascade call may withdraw.
+	srv.setDiagnostics(buffer, textChecked([]byte("kind: Release\n")), []Diagnostic{
+		{Line: 1, Column: 1, Severity: editorSeverityError, Message: "validation finding"},
+	})
+
+	failing := cascadeAttempt{
+		AuthoringReleaseConfigured: true,
+		AuthoringReleasePath:       releaseA,
+		AuthoringReleaseLoadError:  loadErr,
+	}
+	ctx, flush := serializerContext(t, &out)
+	if published := srv.publishCascadeFailureDiagnostics(ctx, failing); published != 1 {
+		t.Fatalf("published %d candidates; want 1", published)
+	}
+	flush()
+	if got := srv.snapshotDiagnostics(releaseA); len(got) != 1 {
+		t.Fatalf("the cascade left %d entries on the failing Release; want 1", len(got))
+	}
+	out.Reset()
+
+	// Repaired on disk, not through the editor: the next call finds nothing failed.
+	ctx, flush = serializerContext(t, &out)
+	if published := srv.publishCascadeFailureDiagnostics(ctx, cascadeAttempt{}); published != 0 {
+		t.Fatalf("published %d candidates after the repair; want 0", published)
+	}
+	flush()
+
+	if got := srv.snapshotDiagnostics(releaseA); len(got) != 0 {
+		t.Errorf("the store still holds %d entries for the repaired Release: %+v", len(got), got)
+	}
+	view, told := clientView(srv, publishedFrames(t, &out), releaseA)
+	if !told || len(view) != 0 {
+		t.Errorf("the client was not told the repaired Release is clean: told=%v view=%+v", told, view)
+	}
+	if got := srv.snapshotDiagnostics(buffer); len(got) != 1 {
+		t.Errorf("a cascade call changed a validation's entry: %d entries left, want 1", len(got))
+	}
+}
+
 // TestDiagnosticCodeOnClosureLevelFailure covers the closure-level class: a
 // failure of the whole workspace resolution — a sibling document that cannot be
 // loaded, a reference no catalog resolves — reported at the head of the edited

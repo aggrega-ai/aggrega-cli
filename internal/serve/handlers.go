@@ -807,7 +807,9 @@ func (s *Server) handleValidate(ctx context.Context, params validateParams) (val
 // anchoring Release the supplied cascade attempt encountered as an editor
 // diagnostic on its own file, then pushes it via the same
 // aggrega/publishDiagnostics channel lockfile-drift uses. Returns the
-// number of failed candidates published. The load error already carries
+// number of failed candidates published; an entry an earlier call set for a
+// Release this call no longer finds failed is withdrawn and published empty.
+// The load error already carries
 // the rendered, path-pointed envelope detail (the same text the CLI
 // shows); the diagnostic anchors at 1:1 because a document-envelope
 // finding is schema-pointed, not line-mapped (matching the Tier-D /
@@ -824,11 +826,19 @@ func (s *Server) handleValidate(ctx context.Context, params validateParams) (val
 // validated until a validation answers for the buffer the client holds.
 func (s *Server) publishCascadeFailureDiagnostics(ctx context.Context, attempt cascadeAttempt) int {
 	failed := attempt.failedReleaseCandidates()
+	paths := make([]string, 0, len(failed))
 	for _, fc := range failed {
-		s.setDiagnostics(fc.Path, checkedText{}, []Diagnostic{
+		paths = append(paths, fc.Path)
+		s.setCascadeDiagnostics(fc.Path, []Diagnostic{
 			{Line: 1, Column: 1, Severity: editorSeverityError, Message: fc.Err.Error(), ConditionCodes: conditionCodesOf(fc.Err)},
 		})
 		_ = s.publishDiagnostics(ctx, fc.Path)
+	}
+	// A Release an earlier call squiggled that this call no longer finds failed
+	// (repaired outside the editor) loses that entry. The store's mark is the
+	// record of what the cascade set, so no session list of paths is kept.
+	for _, file := range s.dropStaleCascadeDiagnostics(paths) {
+		_ = s.publishDiagnostics(ctx, file)
 	}
 	return len(failed)
 }
