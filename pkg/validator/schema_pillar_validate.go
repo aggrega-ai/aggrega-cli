@@ -5,6 +5,7 @@ package validator
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/internal/nodeorigin"
@@ -17,14 +18,27 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// allowedSchemaPillars enumerates the canonical free-form pillar keys for
-// a Component or Feature spec.schema body. The corresponding contract is
-// stated on feature-v1beta1.schema.json and component-v1beta1.schema.json
-// (the spec.schema description), and on vocabulary/data-pillars.md.
-var allowedSchemaPillars = map[string]bool{
-	"values":   true,
-	"infra":    true,
-	"provides": true,
+// schemaPillars declares the free-form pillar keys a Component or Feature
+// spec.schema body admits, in the order the diagnostics and the published pages
+// state them. It is the one declaration of the set: the membership test, both
+// diagnostics and the pages' wording are rendered from or compared against it.
+var schemaPillars = []string{"values", "infra", "provides"}
+
+// isSchemaPillar reports whether key names one of the declared pillars.
+func isSchemaPillar(key string) bool {
+	for _, p := range schemaPillars {
+		if p == key {
+			return true
+		}
+	}
+	return false
+}
+
+// renderSchemaPillars joins pillars, in order, with sep. The diagnostics render
+// the declared set through it, and the comparison against the published pages
+// renders the same set the same way.
+func renderSchemaPillars(pillars []string, sep string) string {
+	return strings.Join(pillars, sep)
 }
 
 // InheritedSchemaMarker is the value spec.schema carries on an entity that
@@ -38,7 +52,7 @@ const InheritedSchemaMarker = "inherited"
 
 // ValidateSchemaPillars enforces the structural contract on a Component or
 // Feature's spec.schema field at catalog load time. The node must be a YAML
-// mapping whose top-level keys are a subset of {values, infra, provides};
+// mapping whose top-level keys are a subset of the declared schemaPillars;
 // each pillar body must compile cleanly under pkg/compactform with the
 // caller-supplied SchemaLibraries map available for cross-document $ref
 // expansion. A schema-less entity (the field absent on disk, surfaced as
@@ -96,9 +110,9 @@ func ValidateSchemaPillars(
 			cerrors.CatalogError,
 			cerrors.SourceLocation{File: nodeorigin.DocumentOr(node, filePath), Line: node.Line},
 			fmt.Sprintf(
-				"%s %q: spec.schema must be a YAML map of pillars (values / infra / provides), not a %s. "+
+				"%s %q: spec.schema must be a YAML map of pillars (%s), not a %s. "+
 					"Compact-form authoring uses inline YAML mapping, as vocabulary/compact-form-authoring.md describes.",
-				entityKind, entityName, yamlNodeKindName(node.Kind),
+				entityKind, entityName, renderSchemaPillars(schemaPillars, " / "), yamlNodeKindName(node.Kind),
 			),
 			nil, nil,
 		)
@@ -125,7 +139,7 @@ func ValidateSchemaPillars(
 		}
 		if _, err := compactform.Compile(valueNode, opts...); err != nil {
 			return cerrors.Wrap(
-				err,
+				fmt.Errorf("%w: %w", ErrSchemaPillarBodyCompile(), err),
 				cerrors.CatalogError,
 				cerrors.SourceLocation{File: nodeorigin.DocumentOr(valueNode, filePath), Line: valueNode.Line},
 				fmt.Sprintf(
@@ -330,7 +344,7 @@ func unusableEntityPillars(
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		keyNode := node.Content[i]
 		valueNode := node.Content[i+1]
-		if !allowedSchemaPillars[keyNode.Value] {
+		if !isSchemaPillar(keyNode.Value) {
 			continue
 		}
 		if u, bad := unusableContractAt(

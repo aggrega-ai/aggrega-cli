@@ -80,6 +80,24 @@ var errUnknownSchemaPillar = cerrors.Register("unknown-schema-pillar", cerrors.M
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
+// ErrSchemaPillarBodyCompile fires when a Component or Feature writes a pillar
+// body under spec.schema that does not compile to JSON Schema 2020-12, so the
+// contract the author meant to declare cannot be built.
+//
+// It judges whether the body compiles at all. Which compile rule the body broke
+// stays beneath it, in the cause chain, under the compact-form condition that
+// rule raised; the two are separate questions, and matching this condition
+// answers only the first.
+//
+// Category: CATALOG_ERROR. Match with errors.Is(err, ErrSchemaPillarBodyCompile()).
+func ErrSchemaPillarBodyCompile() error { return errSchemaPillarBodyCompile }
+
+var errSchemaPillarBodyCompile = cerrors.Register("schema-pillar-body-compile", cerrors.Meta{
+	ShortCode: "E0387",
+	Message:   "a schema pillar body does not compile to JSON Schema",
+	RulePlace: cerrors.RuleOverAuthoredInput(),
+})
+
 // ValidationDetail describes a validation failure: which condition it
 // violates, where it was found, what was required there, what was found
 // instead, and what to do about it.

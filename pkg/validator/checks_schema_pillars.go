@@ -25,8 +25,9 @@ import (
 func schemaPillarKeyAdvice(key string) string {
 	return fmt.Sprintf(
 		"rename %q to one of the pillar keys, or remove it and the contract beneath it; "+
-			"allowed: values, infra, provides. "+
-			"See vocabulary/data-pillars.md for the canonical pillar set.", key)
+			"allowed: %s. "+
+			"See vocabulary/data-pillars.md for the canonical pillar set.",
+		key, renderSchemaPillars(schemaPillars, ", "))
 }
 
 // schemaPillarKeyObjections is the rule itself: a top-level key of an entity's
@@ -47,7 +48,7 @@ func schemaPillarKeyObjections(
 	s constraint.DocumentSchemaPillarSubject,
 	key string,
 ) []constraint.Objection {
-	if allowedSchemaPillars[key] {
+	if isSchemaPillar(key) {
 		return nil
 	}
 	return []constraint.Objection{

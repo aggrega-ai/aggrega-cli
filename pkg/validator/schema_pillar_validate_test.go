@@ -4,9 +4,14 @@
 package validator
 
 import (
+	"encoding/json"
+	"errors"
+	"os"
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
+	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -227,5 +232,129 @@ func TestValidateSchemaPillars_RejectsSequenceAtRoot(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "sequence") {
 		t.Errorf("error should name the actual node kind 'sequence'; got: %v", err)
+	}
+}
+
+// pillarsPhraseIn reports whether text carries the slash-separated rendering of
+// pillars, in order.
+func pillarsPhraseIn(text string, pillars []string) bool {
+	return strings.Contains(text, renderSchemaPillars(pillars, " / "))
+}
+
+// pillarsListIn reports whether text carries the comma-separated rendering of
+// pillars, in order.
+func pillarsListIn(text string, pillars []string) bool {
+	return strings.Contains(text, renderSchemaPillars(pillars, ", "))
+}
+
+// markdownSection returns the body of the heading-level-three section of page
+// whose heading is heading, up to the next heading of that level.
+func markdownSection(t *testing.T, page, heading string) string {
+	t.Helper()
+	_, rest, ok := strings.Cut(page, "\n### "+heading+"\n")
+	if !ok {
+		t.Fatalf("the page has no section %q", heading)
+	}
+	body, _, _ := strings.Cut(rest, "\n### ")
+	return body
+}
+
+// schemaFieldDescription reads the description of spec.schema in the published
+// entity schema file.
+func schemaFieldDescription(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	var doc struct {
+		Properties struct {
+			Spec struct {
+				Properties struct {
+					Schema struct {
+						Description string `json:"description"`
+					} `json:"schema"`
+				} `json:"properties"`
+			} `json:"spec"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("parse %s: %v", path, err)
+	}
+	if doc.Properties.Spec.Properties.Schema.Description == "" {
+		t.Fatalf("%s carries no spec.schema description at properties.spec.properties.schema", path)
+	}
+	return doc.Properties.Spec.Properties.Schema.Description
+}
+
+// TestSchemaPillarSetIsStatedOnceAndCompared holds the pillar set to its one
+// declaration: both diagnostics are rendered from it, and the published pages
+// and the two entity schemas' descriptions carry its rendering.
+func TestSchemaPillarSetIsStatedOnceAndCompared(t *testing.T) {
+	declared := schemaPillars
+
+	scalar := &yaml.Node{Kind: yaml.ScalarNode, Value: "x", Line: 3}
+	shape := ValidateSchemaPillars("Component", "core/x", "fixtures/x.yaml", "", scalar, nil)
+	if shape == nil || !pillarsPhraseIn(shape.Error(), declared) {
+		t.Errorf("the mapping-shape diagnostic must carry %q; got: %v", renderSchemaPillars(declared, " / "), shape)
+	}
+	unknown := ValidateSchemaPillars("Feature", "core/x", "fixtures/x.yaml", "", parseSchemaBody(t, "parameter: {}\n"), nil)
+	if unknown == nil || !pillarsListIn(unknown.Error(), declared) {
+		t.Errorf("the unknown-pillar diagnostic must carry %q; got: %v", renderSchemaPillars(declared, ", "), unknown)
+	}
+
+	pillarsPage, err := os.ReadFile(wasmtest.SiblingPath(t, "aggrega-docs", "language-reference", "vocabulary", "data-pillars.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	haltsPage, err := os.ReadFile(wasmtest.SiblingPath(t, "aggrega-docs", "language-reference", "errors", "fatal-halts.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := markdownSection(t, string(haltsPage), "A schema block names a key that is not a data pillar")
+	surfaces := map[string]string{
+		"data-pillars.md":               string(pillarsPage),
+		"fatal-halts.md unknown-pillar": entry,
+		"component schema spec.schema":  schemaFieldDescription(t, wasmtest.SiblingPath(t, "aggrega-schemas", "json", "component-v1beta1.schema.json")),
+		"feature schema spec.schema":    schemaFieldDescription(t, wasmtest.SiblingPath(t, "aggrega-schemas", "json", "feature-v1beta1.schema.json")),
+	}
+	for name, text := range surfaces {
+		if !pillarsPhraseIn(text, declared) {
+			t.Errorf("%s must carry %q", name, renderSchemaPillars(declared, " / "))
+		}
+	}
+	if !pillarsListIn(entry, declared) {
+		t.Errorf("the fatal-halts.md unknown-pillar entry must carry the diagnostic's %q", renderSchemaPillars(declared, ", "))
+	}
+
+	// A planted fourth pillar in a copy of the declaration: every comparison
+	// above must fail against it, or the comparison cannot fail at all.
+	planted := append(append([]string{}, declared...), "extras")
+	if pillarsPhraseIn(shape.Error(), planted) || pillarsListIn(unknown.Error(), planted) {
+		t.Error("a diagnostic carries a fourth pillar the declaration does not")
+	}
+	for name, text := range surfaces {
+		if pillarsPhraseIn(text, planted) {
+			t.Errorf("%s matched a planted fourth pillar; the comparison cannot fail", name)
+		}
+	}
+}
+
+// TestPillarBodyCompileFailureRaisesItsOwnCondition holds a pillar body that
+// does not compile to its own registered condition, with the compiler's own
+// identity still beneath it.
+func TestPillarBodyCompileFailureRaisesItsOwnCondition(t *testing.T) {
+	node := parseSchemaBody(t, `values:
+  port: { type: object, min: 5 }
+`)
+	err := ValidateSchemaPillars("Component", "core/bad-body", "fixtures/bad-body.yaml", "", node, nil)
+	if err == nil {
+		t.Fatal("expected a refusal for a pillar body that does not compile; got nil")
+	}
+	if !errors.Is(err, ErrSchemaPillarBodyCompile()) {
+		t.Errorf("a pillar body that fails to compile must raise ErrSchemaPillarBodyCompile; got: %v", err)
+	}
+	if !errors.Is(err, compactform.ErrConstraintTypeMismatch()) {
+		t.Errorf("compactform's own identity must stay beneath the condition; got: %v", err)
 	}
 }
