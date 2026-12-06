@@ -166,6 +166,12 @@ func isComponentIdentityRune(r rune) bool {
 // target whose own alphabet is poorer narrows it again on its own side, and a
 // target whose derivation folds rather than escapes is protected for the reason
 // stated above: this encoding hands it no dot to fold.
+//
+// The Helm chart-name encoding (plugins/internal/helmchartcore, helmNameEncoding)
+// must spell every identity exactly as this one does. It states its alphabet
+// separately because it answers Helm's dependency-alias contract, not this
+// one; the agreement is held by TestHelmNameEncodingAgreesWithNodeIdentityEncoding
+// in that package, so change both sides together.
 var nodeIdentityEncoding = namesegment.NewEncoding('-', isAuthoredNameRune)
 
 // isAuthoredNameRune reports whether a character is carried through

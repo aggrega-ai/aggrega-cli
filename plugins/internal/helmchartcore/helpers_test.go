@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
+	"github.com/aggrega-ai/aggrega-cli/pkg/labels"
 	"github.com/aggrega-ai/aggrega-cli/pkg/namesegmenttest"
 )
 
@@ -491,5 +492,36 @@ func TestBuildUmbrella_EmptyBoundaryErrors(t *testing.T) {
 	_, err := buildUmbrella("", "", nil, "", 2)
 	if err == nil {
 		t.Errorf("empty boundary should error")
+	}
+}
+
+// TestHelmNameEncodingAgreesWithNodeIdentityEncoding holds the chart-name
+// encoding to the node-identity encoding over one corpus. The two alphabets are
+// stated separately on purpose, and nothing else ties them together: an author
+// predicting a chart-nesting name from the instance identifier relies on the two
+// spelling it the same way, so this test is what notices when they stop. The
+// corpus covers a hyphen before an admitted and before an unadmitted character,
+// a dot, an underscore, a non-ASCII letter, a trailing hyphen, and a qualified
+// identity carrying the join character. The empty identity is left out: each
+// encoding gives it its own absent form by design.
+func TestHelmNameEncodingAgreesWithNodeIdentityEncoding(t *testing.T) {
+	t.Parallel()
+	corpus := []string{
+		"simple",
+		"web-api",
+		"web-.api",
+		"data.main-db",
+		"my_under_score",
+		"café",
+		"a-",
+		"fullstack-app/backend",
+	}
+	for _, id := range corpus {
+		chart := helmNameEncoding.Segment(id)
+		node := labels.EncodeNodeIdentity(id)
+		if chart != node {
+			t.Errorf("identity %q: chart-name encoding gives %q, node-identity encoding gives %q; the two must agree",
+				id, chart, node)
+		}
 	}
 }

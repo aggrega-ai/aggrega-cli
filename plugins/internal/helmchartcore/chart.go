@@ -43,6 +43,13 @@ const chartMetadataFileName = ChartMetadataFileName
 // a property of what Helm accepts in these positions and not of the encoding.
 // The alias is the stricter of the two positions, so one alphabet keeps a
 // derived name valid in either.
+//
+// This encoding must spell an identity the same way the node-identity encoding
+// in pkg/labels does: an author predicting a chart-nesting name from the
+// instance identifier relies on that agreement. The two alphabets are stated
+// separately because they answer different targets' contracts, so the
+// agreement is held by a test rather than by sharing one definition;
+// TestHelmNameEncodingAgreesWithNodeIdentityEncoding is that test.
 var helmNameEncoding = namesegment.NewEncoding('-', isHelmNameRune)
 
 // isHelmNameRune reports whether a character is carried through the encoding as
