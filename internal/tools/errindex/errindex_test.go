@@ -2843,3 +2843,36 @@ func TestAdvisoriesIn_LiveModuleAdvisoriesAreAllRaised(t *testing.T) {
 		t.Errorf("%d advisories over %d declared handles; the reader is not discriminating", len(advisories), len(ids))
 	}
 }
+
+// TestShortCodeDuplicateAcrossUnlinkedTrees holds the one place cross-tree
+// uniqueness is enforced statically. Registration refuses a duplicate only
+// among packages one binary links together; the scan reads every directory of
+// the tree, so a package under pkg/ and a core under a plugin tree that never
+// link together are still compared.
+func TestShortCodeDuplicateAcrossUnlinkedTrees(t *testing.T) {
+	t.Parallel()
+	ids, err := scan("testdata/dupcode", "example.test/dupcode")
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	// Calibration: both declarations must be extracted, or the refusal below
+	// would be vacuous.
+	got := map[string]bool{}
+	for _, id := range ids {
+		got[id.Handle()] = true
+	}
+	for _, h := range []string{"pkg/alpha.ErrAlpha", "plugins/beta/betacore.ErrBeta"} {
+		if !got[h] {
+			t.Fatalf("%s was not extracted: %v", h, got)
+		}
+	}
+	_, err = renderShortCodeRegion(ids, nil)
+	if err == nil {
+		t.Fatal("renderShortCodeRegion accepted one short code declared under pkg and under a plugin tree")
+	}
+	for _, want := range []string{"pkg/alpha.ErrAlpha", "plugins/beta/betacore.ErrBeta", "E9201"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("refusal does not name %s: %v", want, err)
+		}
+	}
+}
