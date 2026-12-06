@@ -175,3 +175,21 @@ func TestACodeAnEarlierVersionsReferenceDoesNotCarryIsUndetermined(t *testing.T)
 		})
 	}
 }
+
+// TestADevelopmentBuildSaysItCarriesNoReleaseVersion pins the refusal a build
+// stamped with no release number meets: the explanation states that no published
+// bundle matches the build, rather than leaving the registry's rejection of the
+// stamp as the whole reason.
+func TestADevelopmentBuildSaysItCarriesNoReleaseVersion(t *testing.T) {
+	t.Parallel()
+	f := newEarlierFixture(t)
+
+	_, err := LoadPages(f.ctx, f.cfg, "(devel)", nil)
+	if err == nil {
+		t.Fatal("a development build was served a bundle")
+	}
+	const want = `the build carries no release version ("(devel)"), so no published documentation bundle matches it`
+	if !strings.Contains(err.Error(), want) {
+		t.Errorf("the reason reads\n%s\nwant it to state: %s", err, want)
+	}
+}

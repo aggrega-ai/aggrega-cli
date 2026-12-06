@@ -222,6 +222,13 @@ func TestScaffoldExampleVersionADevelopmentBuildHasNoFallback(t *testing.T) {
 	if *reaches != 1 {
 		t.Errorf("the registry was reached %d times, want only the exact read's", *reaches)
 	}
+	const want = `the build carries no release version ("(devel)"), so no published documentation bundle matches it`
+	if !strings.Contains(err.Error(), want) {
+		t.Errorf("the refusal reads\n%v\nwant it to state: %s", err, want)
+	}
+	if strings.HasPrefix(err.Error(), "invalid tag") {
+		t.Errorf("the refusal opens with the bare resolve error: %v", err)
+	}
 }
 
 // TestScaffoldExampleVersionOfflineReadsTheNewestCachedAtOrBelow pins the offline

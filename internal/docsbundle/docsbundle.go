@@ -537,8 +537,9 @@ func targetOf(ctx context.Context, target TargetFor) TargetFor {
 // below it in SemVer order, pre-release or release. Any other pre-release
 // version bounds the choice strictly, and under every bound but that one a
 // pre-release is never chosen. A version that is not a release number at all —
-// a development build stamped with none — has nothing to be at or below, and the
-// failure to acquire the exact version is returned as it is.
+// a development build stamped with none — has nothing to be at or below, so no
+// published bundle matches it, and the failure to acquire the exact version is
+// returned wrapped with a sentence saying so.
 //
 // The bound is the same one attempt's ([AcquireTimeout]) for each acquisition,
 // and a failure leaves the cache exactly as it was.
@@ -554,7 +555,7 @@ func EnsureCachedAtOrBelow(ctx context.Context, cfg workspaceconfig.Config, cach
 	}
 	bound, preReleases, ok := versionBound(version)
 	if !ok {
-		return "", false, err
+		return "", false, fmt.Errorf("the build carries no release version (%q), so no published documentation bundle matches it: %w", version, err)
 	}
 	switch {
 	case errors.Is(err, egress.ErrOfflineEgress()):
