@@ -72,8 +72,8 @@ func selectAt[T any](list []T, positions []int) []T {
 
 // composeRepeats counts each entry of the five composed lists — catalog
 // directories, governance, linter, importer and provider attachments — once, at
-// its first position, when the cascade wrote it again with exactly the same
-// content: a file captured from the effective configuration beside the global
+// its first position, when the cascade wrote it again with the same
+// content, as repeatKey compares it: a file captured from the effective configuration beside the global
 // file it was captured over, or two layers that each add the same attachment. Author
 // order is otherwise unchanged. The provenance each importer and catalog
 // directory entry carries follows the list, so a refusal still names the file an
