@@ -704,6 +704,12 @@ func (r Resolver) ResolveCatalogArtifact(entityURI, artifactRef string) (closure
 // resolved sees every case, because every guest the compiler runs gets its bytes
 // from here.
 func (r Resolver) verified(uri string, b []byte, tier Tier) (ResolvedPlugin, error) {
+	if uri == "" {
+		// The artifact-direct escape hatch names a path, not a plugin identity,
+		// so no pin and no recorded bundle digest governs it, whatever a map
+		// holds under the empty reference.
+		return ResolvedPlugin{Bytes: b, Tier: tier, URI: uri, Version: ""}, nil
+	}
 	if pin, ok := r.pins[uri]; ok && pin != "" {
 		heldTo := r.pinsHeldTo
 		if heldTo == "" {

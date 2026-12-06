@@ -73,3 +73,40 @@ func TestVerdictLookupFallsThroughWhenTheCascadeHoldsNoArtifact(t *testing.T) {
 		})
 	}
 }
+
+// TestDualAttachedPluginIsGovernedByTheLockfilePinAtTheVerdictSocket pins the
+// shape of a plugin attached at a verdict role and a transform role: the
+// transform attachment's lockfile row makes the entity-fronted cascade answer the
+// verdict socket, so the lockfile's digest governs the bytes and the cache read
+// that compares the trust record's digest is not consulted. A change that made
+// the verdict socket consult the record here would fail this test, and is a
+// decision to take deliberately.
+func TestDualAttachedPluginIsGovernedByTheLockfilePinAtTheVerdictSocket(t *testing.T) {
+	const artifactRef = "governance/dual-attached"
+	lockfilePinned := []byte("the-lockfile-pinned-bytes")
+
+	ws := t.TempDir()
+	if err := oci.WriteCached(ws, ".aggrega/cache", oci.PluginArtifactKind(), artifactRef, "", lockfilePinned); err != nil {
+		t.Fatalf("seed cache: %v", err)
+	}
+	base := pluginpath.NewResolver(pluginpath.ResolutionContext{WorkspaceRoot: ws, CacheDir: ".aggrega/cache"},
+		pluginpath.PinPostureLockfile, pluginpath.PinMaps{Pins: map[string]string{
+			artifactRef: digest.ContentDigest(lockfilePinned),
+		}})
+
+	consulted := false
+	lookup := VerdictLookup(base.Resolve, func(string) (pluginpath.ResolvedPlugin, error) {
+		consulted = true
+		return pluginpath.ResolvedPlugin{}, ErrVerdictPluginTrustMismatch()
+	})
+	got, err := lookup(artifactRef)
+	if err != nil {
+		t.Fatalf("the lockfile-pinned plugin did not resolve at the verdict socket: %v", err)
+	}
+	if consulted {
+		t.Error("the record-comparing cache read ran for a plugin the lockfile pins")
+	}
+	if string(got.Bytes) != string(lockfilePinned) {
+		t.Errorf("bytes = %q; want the lockfile-pinned bytes", got.Bytes)
+	}
+}

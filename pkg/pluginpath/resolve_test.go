@@ -383,3 +383,33 @@ func TestResolveCatalogArtifactAsksTheCascade(t *testing.T) {
 		})
 	}
 }
+
+// TestOverrideResolutionConsultsNoPinForTheEmptyReference: the artifact-direct
+// escape hatch names a path, not a plugin, so a pin or bundle digest held under
+// the empty reference governs nothing there. A non-empty reference with a
+// mismatching pin still halts, so the guard is not the pin check disappearing.
+func TestOverrideResolutionConsultsNoPinForTheEmptyReference(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ovr.wasm")
+	content := []byte("override-bytes")
+	if err := os.WriteFile(path, content, 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	other := digest.ContentDigest([]byte("some-other-bytes"))
+	r := Resolver{
+		override:      path,
+		pins:          map[string]string{"": other, "core/pinned:1.0.0": other},
+		bundleDigests: map[string]string{"": other},
+	}
+
+	got, err := r.Resolve("")
+	if err != nil {
+		t.Fatalf("Resolve(\"\") held the escape hatch to a pin: %v", err)
+	}
+	if string(got.Bytes) != string(content) || got.Tier != TierLocal {
+		t.Errorf("got tier=%s bytes=%q; want local + override bytes", got.Tier, got.Bytes)
+	}
+
+	if _, err := r.Resolve("core/pinned:1.0.0"); !errors.Is(err, oci.ErrFetchIntegrity()) {
+		t.Errorf("a non-empty reference with a mismatching pin: want ErrFetchIntegrity; got %v", err)
+	}
+}

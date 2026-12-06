@@ -584,3 +584,27 @@ func TestUnaccountedIsTheOneAnswerBothConsumersRead(t *testing.T) {
 		t.Errorf("a nil Trust accounts for nothing and names nothing; got %v", got)
 	}
 }
+
+// TestLoadRefusesATrustRecordWithAnEmptyPlugin: a record addressing no plugin is
+// refused when read, naming its position, under the envelope condition.
+func TestLoadRefusesATrustRecordWithAnEmptyPlugin(t *testing.T) {
+	t.Parallel()
+
+	doc := "version: 1\nplugins:\n" +
+		"  - plugin: governance/baseline\n    resolved_version: 1.0.0\n    digest: " + testDigest + "\n" +
+		"  - plugin: \"\"\n    resolved_version: 1.0.0\n    digest: " + testDigest + "\n"
+	path := filepath.Join(t.TempDir(), FileName)
+	if err := os.WriteFile(path, []byte(doc), 0o644); err != nil {
+		t.Fatalf("arrange: %v", err)
+	}
+	got, err := Load(path)
+	if err == nil {
+		t.Fatalf("Load accepted a record with an empty plugin: %+v", got)
+	}
+	if !errors.Is(err, envelope.ErrEntityEnvelope()) {
+		t.Errorf("want the envelope condition; got %v", err)
+	}
+	if !strings.Contains(err.Error(), "plugins[1].plugin") {
+		t.Errorf("the refusal does not name the record's position: %v", err)
+	}
+}

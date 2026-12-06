@@ -517,10 +517,14 @@ func ResolveClosure(ctx context.Context, in ClosureInputs) (*ResolvedClosure, *C
 // (closure.SettleSharedInstanceTypes), so the fold reads the version its row ends
 // at, as a pull folding the same Release reads it.
 //
-// It is the one fold a resolution runs: ResolveClosure runs it into the closure it
-// returns where its caller asks for the library axes, and a release-scope
-// validation runs it over a copy of a closure resolved without them, to refuse a
-// library that does not resolve as a build refuses it (Validate).
+// It is the one fold the build-side resolutions run: ResolveClosure runs it into
+// the closure it returns where its caller asks for the library axes, and a
+// release-scope validation runs it over a copy of a closure resolved without them,
+// to refuse a library that does not resolve as a build refuses it (Validate). A
+// pull runs the same two steps itself, in the same order, because it resolves the
+// workspace's provider-socket bindings and pins the view from the settled closure
+// between them; the library step must read those pins, so the two steps cannot
+// be one call there.
 func foldClosureAxes(ctx context.Context, cl *closure.Closure, view *catalog.LazyLookup, lookup closure.Lookup) error {
 	loader, err := closure.RequireAggregateLoader(lookup)
 	if err != nil {

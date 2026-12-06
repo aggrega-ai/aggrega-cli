@@ -19,6 +19,12 @@ import (
 //     returns (nil, err).
 //   - On success it returns (*Trust, nil).
 //
+// A record whose plugin coordinate is empty is refused as well, naming its
+// position: the schema's description of the key states the coordinate's form but
+// does not bound its length, so the refusal is this loader's. It is returned
+// under the same envelope condition, because the document does not satisfy what
+// its kind requires of a record.
+//
 // A schema violation is returned as the structured envelope violation the
 // validating layer produced, unchanged — an *envelope.Error carrying every
 // finding with its position in the file. No condition of this package's own is
@@ -44,6 +50,12 @@ func Load(path string) (*Trust, error) {
 	t := &Trust{}
 	if err := yaml.Unmarshal(data, t); err != nil {
 		return nil, fmt.Errorf("pluginstrust: typed unmarshal %s: %w", path, err)
+	}
+	for i, p := range t.Plugins {
+		if p.Plugin == "" {
+			return nil, fmt.Errorf("%w: %s: plugins[%d].plugin is empty; a record must name the plugin's identity coordinate, as in `governance/<name>`",
+				envelope.ErrEntityEnvelope(), path, i)
+		}
 	}
 	return t, nil
 }
