@@ -3466,6 +3466,16 @@ spec:
                       env:
                         - in: DB_URL
                           from: value
+      features:
+        audit:
+          uses:
+            db:
+              main:
+                target: store
+                inject:
+                  env:
+                    - in: AUDIT_URL
+                      from: value
       aggregates:
         data:
           components:
@@ -3474,7 +3484,19 @@ spec:
         inner:
           directory: ./inner
           components:
-            worker: {}
+            worker:
+              annotations:
+                feature.myco/own: "worker-value"
+              features:
+                queue:
+                  uses:
+                    db:
+                      main:
+                        target: store
+                        inject:
+                          env:
+                            - in: QUEUE_URL
+                              from: value
         other:
           components:
             web: {}
@@ -3536,7 +3558,8 @@ spec:
 				gotAnnotations = append(gotAnnotations,
 					a.Component+"@"+a.Site.ScopePath+"/"+a.Site.Component+":"+a.Key)
 			}
-			wantAnnotations := []string{"@outer/:feature.myco/scope", "api@outer/api:feature.myco/own"}
+			wantAnnotations := []string{
+				"@outer/:feature.myco/scope", "api@outer/api:feature.myco/own", "worker@outer/inner/worker:feature.myco/own"}
 			if !equalStrings(gotAnnotations, wantAnnotations) {
 				t.Errorf("the view records annotations %v; want %v (order included)", gotAnnotations, wantAnnotations)
 			}
@@ -3545,7 +3568,8 @@ spec:
 				gotDeliveries = append(gotDeliveries,
 					d.Site.ScopePath+"/"+d.Site.Component+":"+d.Attachment+"."+d.Socket+"."+d.Alias+":"+d.Mechanism)
 			}
-			wantDeliveries := []string{"outer/api:tls.db.main:env"}
+			wantDeliveries := []string{
+				"outer/api:tls.db.main:env", "outer/:audit.db.main:env", "outer/inner/worker:queue.db.main:env"}
 			if !equalStrings(gotDeliveries, wantDeliveries) {
 				t.Errorf("the view records deliveries %v; want %v", gotDeliveries, wantDeliveries)
 			}
