@@ -141,10 +141,12 @@ where
     }
 }
 
-// RFC 6901 token escaping: `~` -> `~0`, `/` -> `~1`. JSON Schema
-// keywords and entry names usually don't contain either character,
-// but `patternProperties` regex-key sub-paths and authored
-// `properties` keys could.
-fn escape_pointer_segment(s: &str) -> String {
+/// `escape_pointer_segment` escapes one RFC 6901 reference token: `~`
+/// becomes `~0` and `/` becomes `~1`, in that order, so a literal `~1`
+/// in the input stays distinguishable from an escaped `/`. JSON Schema
+/// keywords and entry names usually contain neither character, but
+/// `patternProperties` regex-key sub-paths and authored `properties`
+/// keys could. Every rule in this crate that builds a pointer calls it.
+pub fn escape_pointer_segment(s: &str) -> String {
     s.replace('~', "~0").replace('/', "~1")
 }

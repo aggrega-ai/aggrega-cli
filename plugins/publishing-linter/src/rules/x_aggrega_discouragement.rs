@@ -31,6 +31,7 @@ use aggrega_pdk_rust::{Diagnostic, LinterInput};
 use serde_json::Value;
 
 use crate::raw;
+use crate::rules::schema_library_walker::escape_pointer_segment;
 
 pub fn classify(input: &LinterInput) -> Vec<Diagnostic> {
     let policies = &input.policies;
@@ -100,9 +101,4 @@ fn recommended_authoring_path(key: &str) -> &'static str {
         "x-aggrega-inject" => "the usesSchema or featuresSchema declarative tables",
         _ => "the appropriate declarative table on spec",
     }
-}
-
-// RFC 6901 token escaping: `~` -> `~0`, `/` -> `~1`.
-fn escape_pointer_segment(s: &str) -> String {
-    s.replace('~', "~0").replace('/', "~1")
 }

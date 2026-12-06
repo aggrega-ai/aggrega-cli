@@ -133,3 +133,22 @@ fn discouragement_policy_flag_suppresses() {
     let findings = x_aggrega_discouragement::classify(&input);
     assert_eq!(findings.len(), 0, "policy flag must suppress all findings; got {:?}", findings);
 }
+
+#[test]
+fn discouragement_pointer_escapes_slash_in_key() {
+    let input = fixture(
+        json!({
+            "properties": {
+                "x-aggrega-a/b": {"type": "string"}
+            }
+        }),
+        None,
+    );
+    let findings = x_aggrega_discouragement::classify(&input);
+    assert_eq!(findings.len(), 1, "got {:?}", findings);
+    assert!(
+        findings[0].message.contains("/properties/x-aggrega-a~1b"),
+        "pointer must carry the escaped key; got {:?}",
+        findings[0].message
+    );
+}

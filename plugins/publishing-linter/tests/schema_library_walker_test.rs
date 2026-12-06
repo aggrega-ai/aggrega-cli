@@ -9,7 +9,7 @@
 
 mod common;
 
-use publishing_linter::rules::schema_library_walker::visit_schemas_recursive;
+use publishing_linter::rules::schema_library_walker::{escape_pointer_segment, visit_schemas_recursive};
 use serde_json::{json, Value};
 
 fn schemalibrary_input(schemas: Value) -> aggrega_pdk_rust::LinterInput {
@@ -153,4 +153,14 @@ fn walker_json_pointer_format_matches_rfc_6901() {
     // Array-of-subschemas descent (anyOf): /properties/host/anyOf/0
     assert!(pointers.contains(&"/properties/host/anyOf/0"));
     assert!(pointers.contains(&"/properties/host/anyOf/1"));
+}
+
+#[test]
+fn escape_pointer_segment_encodes_tilde_before_slash() {
+    assert_eq!(escape_pointer_segment("a/b~c"), "a~1b~0c");
+    // A literal `~1` in the input must become `~01`: escaping `/` first
+    // would turn it into `~01` only by accident of order, and escaping
+    // `~` second would corrupt the `~1` just produced.
+    assert_eq!(escape_pointer_segment("~1"), "~01");
+    assert_eq!(escape_pointer_segment("plain"), "plain");
 }
