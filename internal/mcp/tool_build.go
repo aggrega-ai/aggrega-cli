@@ -726,7 +726,7 @@ func buildInvoke(s *server, ctx context.Context, args json.RawMessage) (*callToo
 	// what to change, and reporting them as prose there while reporting them
 	// structurally on success would be one capability answering at two fidelities
 	// depending on its verdict.
-	payload := buildResultPayload{}
+	payload := buildResultPayload{Files: []buildFile{}}
 	payload.Release, payload.ReleaseWithheld = tw.reportedLocationField(releasePath)
 	if len(deprecationNotices) > 0 {
 		payload.Deprecations = tw.reportedTexts(deprecationNotices)

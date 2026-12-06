@@ -292,3 +292,36 @@ func TestBuildToolReportsNoAdvisoriesForACleanRelease(t *testing.T) {
 		t.Errorf("the text form reports advisories for a clean build:\n%s", text)
 	}
 }
+
+// TestBuildRefusalFilesKeyOnTheWire pins what a refused build sends for the
+// files key as bytes, not as a decoded length. Decoding into the payload struct
+// turns an absent key and an empty list into the same zero-length slice, so a
+// length assertion cannot tell the two wire forms apart. The key is always
+// present and an empty list on a refusal; a caller discriminates a refusal by
+// the envelope's failure flag, never by the key.
+func TestBuildRefusalFilesKeyOnTheWire(t *testing.T) {
+	root, catalog, release := advisoryBuildWorkspace(t)
+	unrenderableMappedRecipe(t, root)
+
+	refused := callTool(t, newTestServer(t), "build", buildArgs{
+		Release:       release,
+		WorkspaceRoot: root,
+		CatalogDirs:   []string{catalog},
+	})
+	if !refused.IsError {
+		t.Fatalf("the unresolvable mapping must refuse the build: %s", refused.Content[0].Text)
+	}
+
+	var wire map[string]json.RawMessage
+	if err := json.Unmarshal(refused.StructuredContent, &wire); err != nil {
+		t.Fatalf("the refusal's structured payload is not a JSON object: %v\n%s", err, refused.StructuredContent)
+	}
+	raw, present := wire["files"]
+	if !present {
+		t.Fatalf("the refusal's payload has no files key; a refusal always sends it, as an empty list.\n%s",
+			refused.StructuredContent)
+	}
+	if got := string(bytes.TrimSpace(raw)); got != "[]" {
+		t.Errorf("the refusal's files key = %s; want [] (an empty list, never null)", got)
+	}
+}
