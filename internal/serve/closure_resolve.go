@@ -161,7 +161,7 @@ func (s *Server) previewFailureEnvelope(view *catalog.LazyLookup, releasePath st
 	default:
 		return &jsonRPCError{
 			Code:    jsonRPCInternalError,
-			Message: fmt.Sprintf("pipeline: %v", err),
+			Message: "pipeline: " + cerrors.CauseChain(err),
 			cause:   err,
 		}
 	}

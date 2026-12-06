@@ -12,7 +12,26 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/pullops"
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 )
+
+// pullFailureMessage is the text a failed dependency resolution answers with. A
+// failure that is a group of findings states its header and count, and each
+// finding carries its own condition sentence and what to change; the group's
+// Error is the header alone, so the answer lists every finding beneath it, each
+// composed by the finding's own Error, which is the composition the command line
+// prints. Any other failure answers with its own text.
+func pullFailureMessage(err error) string {
+	var group *resolver.MultiResolverError
+	if !errors.As(err, &group) || len(group.Violations) == 0 {
+		return err.Error()
+	}
+	lines := []string{err.Error()}
+	for _, violation := range group.Violations {
+		lines = append(lines, violation.Error())
+	}
+	return strings.Join(lines, "\n")
+}
 
 // resolveDependenciesParams is the request shape for
 // `aggrega/resolveDependencies`. The release field is a workspace-relative path
@@ -262,7 +281,7 @@ func (s *Server) handleResolveDependencies(ctx context.Context, params resolveDe
 	if err != nil {
 		return resolveDependenciesResult{}, &jsonRPCError{
 			Code:    errEntityNotResolvable,
-			Message: err.Error(),
+			Message: pullFailureMessage(err),
 			cause:   err,
 		}
 	}

@@ -153,7 +153,7 @@ func (c *cache) Drop(file string) {
 // while the lock is held, so it must stay cheap and must not call any
 // other cache method (re-entrant locking would deadlock). Range is the
 // concurrency-safe replacement for ranging the entries map directly:
-// the workspace-wide reference/hover/completion scans use it so their
+// the workspace-wide scan over the open buffers (overlayDocs) uses it so its
 // reads never race a concurrent Get/Put/Drop mutation of the map.
 func (c *cache) Range(fn func(file string, node *yaml.Node, content []byte) bool) {
 	c.mu.Lock()

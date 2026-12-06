@@ -15,6 +15,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/internal/pullops"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 	"github.com/aggrega-ai/aggrega-cli/pkg/writescope"
 )
@@ -407,7 +408,7 @@ func (s *Server) buildAndWrite(ctx context.Context, params buildParams, outRoot 
 		// claim more than happened.
 		return buildResult{}, &jsonRPCError{
 			Code:    errEntityNotResolvable,
-			Message: fmt.Sprintf("write build output to %s: %v", outRoot, err),
+			Message: fmt.Sprintf("write build output to %s: %s", outRoot, cerrors.CauseChain(err)),
 			cause:   err,
 		}
 	}
@@ -502,7 +503,7 @@ func (s *Server) fillDependencies(ctx context.Context, release string, opts pipe
 	if err != nil {
 		return nil, nil, nil, &jsonRPCError{
 			Code:    errEntityNotResolvable,
-			Message: err.Error(),
+			Message: pullFailureMessage(err),
 			cause:   err,
 		}
 	}
