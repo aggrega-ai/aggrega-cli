@@ -210,14 +210,24 @@ func resolvePluginIdentity(providerRef string, catalogLookup resolver.CatalogLoo
 // is no descriptor to read without loading the guest, and the entity's version
 // stands; a registry plugin whose entity version differs from its guest's report
 // is already refused when it is pinned.
+//
+// The entity's version stands only when no descriptor exists. A descriptor that
+// does not parse, or that carries no version, is not input a user can supply: it
+// means the binary's embedded plugin set is inconsistent, an internal invariant
+// the embedded-set test holds, so it panics naming the coordinate rather than
+// stamping a version the guest does not report.
 func guestVersion(plugin types.Plugin) string {
-	raw, ok := embedded.LookupDescriptor(plugin.Coordinate())
+	coord := plugin.Coordinate()
+	raw, ok := embedded.LookupDescriptor(coord)
 	if !ok {
 		return plugin.Metadata.Version
 	}
 	var desc wasm.PluginDescriptor
-	if err := json.Unmarshal(raw, &desc); err != nil || desc.Metadata == nil || desc.Metadata.Version == "" {
-		return plugin.Metadata.Version
+	if err := json.Unmarshal(raw, &desc); err != nil {
+		panic(fmt.Sprintf("embedded descriptor for %s does not parse (%v): the binary's embedded plugin set is inconsistent", coord, err))
+	}
+	if desc.Metadata == nil || desc.Metadata.Version == "" {
+		panic(fmt.Sprintf("embedded descriptor for %s has no version: the binary's embedded plugin set is inconsistent", coord))
 	}
 	return desc.Metadata.Version
 }

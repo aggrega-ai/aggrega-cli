@@ -8,6 +8,7 @@ package embedded
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -409,4 +410,49 @@ func TestPublishingLinterURIMatchesManifest(t *testing.T) {
 		}
 	}
 	t.Fatalf("PublishingLinterURI %q not among manifest-derived embedded URIs", PublishingLinterURI)
+}
+
+// TestEmbeddedDescriptorsAreConsistentWithTheirEntities holds the invariant the
+// provider-version stamp relies on: every embedded descriptor parses, carries a
+// non-empty version, and that version equals the version of the Plugin entity
+// that fronts the same guest. A descriptor that fails this would make the stamp
+// attribute rendered bytes to a version the guest does not report.
+func TestEmbeddedDescriptorsAreConsistentWithTheirEntities(t *testing.T) {
+	uris := URIs()
+	seen := 0
+	for _, uri := range uris {
+		raw, ok := LookupDescriptor(uri)
+		if !ok {
+			continue
+		}
+		seen++
+		var desc struct {
+			Metadata *struct {
+				Version string `json:"version"`
+			} `json:"metadata"`
+		}
+		if err := json.Unmarshal(raw, &desc); err != nil {
+			t.Errorf("%s: embedded descriptor does not parse: %v", uri, err)
+			continue
+		}
+		if desc.Metadata == nil || desc.Metadata.Version == "" {
+			t.Errorf("%s: embedded descriptor carries no version", uri)
+			continue
+		}
+		entityRaw, ok := LookupEntity(uri)
+		if !ok {
+			continue
+		}
+		var entity types.Plugin
+		if err := yaml.Unmarshal(entityRaw, &entity); err != nil {
+			t.Errorf("%s: embedded entity does not parse: %v", uri, err)
+			continue
+		}
+		if entity.Metadata.Version != desc.Metadata.Version {
+			t.Errorf("%s: descriptor version %q differs from entity version %q", uri, desc.Metadata.Version, entity.Metadata.Version)
+		}
+	}
+	if seen == 0 {
+		t.Skip("no embedded descriptors in this build")
+	}
 }
