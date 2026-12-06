@@ -4,7 +4,9 @@
 package constraint
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
@@ -239,6 +241,29 @@ func RenderDetail(values ...DetailValue) []string {
 		out = append(out, d.render())
 	}
 	return out
+}
+
+// sameFinding reports whether o and other are one finding to the author reading
+// them: raised under the same rule, carrying the same values and the same advice
+// — everything [ObjectionMessage] renders from, so they read as the same message —
+// and positioned at the same file and authored key, filed under the same
+// authoring document.
+//
+// It compares what the message is rendered from rather than rendering it, so
+// deciding costs no rendering and two findings whose values differ in any way stay
+// two, even where a caption and a value could happen to spell the same text.
+//
+// The rule is compared through [errors.Is] in both directions rather than with
+// ==: an error value whose type is not comparable panics under ==, the type of a
+// rule's sentinel is the rule author's choice, and a sentinel that only wraps
+// another is a different rule.
+func (o Objection) sameFinding(other Objection) bool {
+	return o.file == other.file &&
+		o.locator == other.locator &&
+		o.document == other.document &&
+		o.advice == other.advice &&
+		slices.Equal(o.detail, other.detail) &&
+		errors.Is(o.sentinel, other.sentinel) && errors.Is(other.sentinel, o.sentinel)
 }
 
 // ArtifactEntryLocator returns the locator a document's artifacts entry is

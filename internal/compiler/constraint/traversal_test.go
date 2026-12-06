@@ -4,6 +4,7 @@
 package constraint
 
 import (
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -3295,4 +3296,161 @@ func TestNoTraversalNamesAMap(t *testing.T) {
 	// The size is reported and no verdict is repeated here: a clean result and a
 	// result over nothing are different facts, and only the count separates them.
 	t.Logf("determinism floor: %d bytes of %s inspected", len(source), traversalFile)
+}
+
+// TestRunOverNodesAccumulatesAFindingSeveralNodesRaiseIdenticallyOnce pins the
+// accumulation the node walk owns, on the two Recipe-rooted kinds whose subjects
+// several nodes reach through one Recipe: the import fields and the artifacts
+// entries.
+//
+// Every row walks the same nodes. The first and the last bind one Recipe, so each
+// is handed subjects at the same file and locator; the one between binds another,
+// so a row also shows the first finding stays where it was raised and the walk
+// imposes no order of its own. Each row's transcript is the file, the locator and
+// the rendered message of every finding, in the order accumulated.
+//
+// What is held is the comparison, both halves of it: a finding the same as one an
+// earlier node raised is accumulated once, and a finding differing in its rule or
+// its values is kept, as are two findings over two subjects of one node however
+// alike they read.
+func TestRunOverNodesAccumulatesAFindingSeveralNodesRaiseIdenticallyOnce(t *testing.T) {
+	t.Parallel()
+
+	errOtherRule := errors.New("other rule broken")
+	node := func(id string) NodeInstance {
+		return NodeInstance{
+			ID: id, SourceFile: "aggregate.yaml", AuthoredName: id,
+			SubsystemPath: "default", SynthesizedSubsystem: true,
+		}
+	}
+	const sharedRecipe, otherRecipe = "recipes/app.yaml", "recipes/other.yaml"
+	// Two artifacts keys carrying the locator's separator, so both entries of one
+	// node stop at the artifacts block: two subjects of one node at one position.
+	entriesIn := func(file string) []AuthoredCoordinate {
+		return []AuthoredCoordinate{{Value: "conf/a.yaml", SourceFile: file}, {Value: "conf/b.yaml", SourceFile: file}}
+	}
+	fixture := traversalFixture{
+		nodes: []NodeInstance{node("first"), node("between"), node("last")},
+		recipeImportFields: map[string][]AuthoredCoordinate{
+			fixtureKey("first"):   {{Value: "workload", SourceFile: sharedRecipe}},
+			fixtureKey("between"): {{Value: "workload", SourceFile: otherRecipe}},
+			fixtureKey("last"):    {{Value: "workload", SourceFile: sharedRecipe}},
+		},
+		artifactsEntries: map[string][]AuthoredCoordinate{
+			fixtureKey("first"):   entriesIn(sharedRecipe),
+			fixtureKey("between"): entriesIn(otherRecipe),
+			fixtureKey("last"):    entriesIn(sharedRecipe),
+		},
+	}
+
+	importFields := func(raise func(NodeRecipeImportFieldSubject) Objection) ([]Objection, error) {
+		return RunOnNodeRecipeImportFields(nil, fixture, fixture, traversalView{},
+			Check[traversalView, NodeRecipeImportFieldSubject]{
+				Sentinel: errRuleBroken, Severity: SeverityFatal,
+				Run: func(_ traversalView, s NodeRecipeImportFieldSubject) []Objection {
+					return []Objection{raise(s)}
+				},
+			})
+	}
+	artifactsEntries := func(raise func(NodeArtifactsEntrySubject) Objection) ([]Objection, error) {
+		return RunOnNodeArtifactsEntries(nil, fixture, fixture, traversalView{},
+			Check[traversalView, NodeArtifactsEntrySubject]{
+				Sentinel: errRuleBroken, Severity: SeverityFatal,
+				Run: func(_ traversalView, s NodeArtifactsEntrySubject) []Objection {
+					return []Objection{raise(s)}
+				},
+			})
+	}
+
+	for _, row := range []struct {
+		name string
+		run  func() ([]Objection, error)
+		want []string
+	}{
+		{
+			name: "an import field's fault every binding node raises identically",
+			run: func() ([]Objection, error) {
+				return importFields(func(s NodeRecipeImportFieldSubject) Objection {
+					return s.RaiseWith(errRuleBroken, Uncaptioned("Lib#/workloads/Missing"))
+				})
+			},
+			want: []string{
+				`recipes/app.yaml|.spec.workload|rule broken ("Lib#/workloads/Missing")`,
+				`recipes/other.yaml|.spec.workload|rule broken ("Lib#/workloads/Missing")`,
+			},
+		},
+		{
+			name: "an import field's fault naming the node it was reached through",
+			run: func() ([]Objection, error) {
+				return importFields(func(s NodeRecipeImportFieldSubject) Objection {
+					return s.RaiseWith(errRuleBroken, Captioned("reached through", s.NodeID()))
+				})
+			},
+			want: []string{
+				`recipes/app.yaml|.spec.workload|rule broken (reached through "first")`,
+				`recipes/other.yaml|.spec.workload|rule broken (reached through "between")`,
+				`recipes/app.yaml|.spec.workload|rule broken (reached through "last")`,
+			},
+		},
+		{
+			name: "one position raised under a different rule by a later node",
+			run: func() ([]Objection, error) {
+				return importFields(func(s NodeRecipeImportFieldSubject) Objection {
+					if s.NodeID() == "last" {
+						return s.Raise(errOtherRule)
+					}
+					return s.Raise(errRuleBroken)
+				})
+			},
+			want: []string{
+				`recipes/app.yaml|.spec.workload|rule broken`,
+				`recipes/other.yaml|.spec.workload|rule broken`,
+				`recipes/app.yaml|.spec.workload|other rule broken`,
+			},
+		},
+		{
+			name: "artifacts entries named in the finding, as the kind obliges",
+			run: func() ([]Objection, error) {
+				return artifactsEntries(func(s NodeArtifactsEntrySubject) Objection {
+					return s.RaiseWith(errRuleBroken, Captioned("artifacts entry", s.ArtifactsEntryKey()))
+				})
+			},
+			want: []string{
+				`recipes/app.yaml|.spec.artifacts|rule broken (artifacts entry "conf/a.yaml")`,
+				`recipes/app.yaml|.spec.artifacts|rule broken (artifacts entry "conf/b.yaml")`,
+				`recipes/other.yaml|.spec.artifacts|rule broken (artifacts entry "conf/a.yaml")`,
+				`recipes/other.yaml|.spec.artifacts|rule broken (artifacts entry "conf/b.yaml")`,
+			},
+		},
+		{
+			name: "two entries of one node that read alike are two findings",
+			run: func() ([]Objection, error) {
+				return artifactsEntries(func(s NodeArtifactsEntrySubject) Objection {
+					return s.Raise(errRuleBroken)
+				})
+			},
+			want: []string{
+				`recipes/app.yaml|.spec.artifacts|rule broken`,
+				`recipes/app.yaml|.spec.artifacts|rule broken`,
+				`recipes/other.yaml|.spec.artifacts|rule broken`,
+				`recipes/other.yaml|.spec.artifacts|rule broken`,
+			},
+		},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+			objections, err := row.run()
+			if err != nil {
+				t.Fatalf("the walk returned %v over a walk nothing cancelled", err)
+			}
+			got := make([]string, 0, len(objections))
+			for _, o := range objections {
+				got = append(got, o.SourceFile()+"|"+o.Locator()+"|"+ObjectionMessage(o))
+			}
+			if strings.Join(got, "\n") != strings.Join(row.want, "\n") {
+				t.Errorf("the walk accumulated %d finding(s):\n  %s\nwant %d:\n  %s",
+					len(got), strings.Join(got, "\n  "), len(row.want), strings.Join(row.want, "\n  "))
+			}
+		})
+	}
 }

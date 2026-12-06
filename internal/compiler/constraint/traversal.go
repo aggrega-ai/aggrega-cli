@@ -365,6 +365,29 @@ func pillarLeafSegments(leafPath string) []string {
 // one rule are chances for one of them to drift. Neither the share of kinds nor
 // the number of copies avoided is counted here, because both move whenever a
 // kind is declared and a stale count reads as a fact about the tree.
+//
+// # A finding several nodes raise identically is accumulated once
+//
+// A kind whose site is in a document several nodes share — the Recipe every
+// component of one type binds, the FeatureRecipe several components attach, a
+// block written once on a scope that reaches every component in it — is still
+// invoked once per node, because the node is the context a rule judges the site
+// in. Where the judgement does not depend on the node, every node raises the same
+// finding: the same rule, the same message, the same position, filed under the
+// same document. The repeats tell the author nothing the first did not, so a
+// finding the same as one an earlier node raised is not accumulated again
+// ([Objection.sameFinding] says what "the same" means). The first stays where it
+// was raised, so the order a reader meets the findings in is unchanged, and the
+// earlier findings are compared one by one rather than looked up in a map, so
+// identical input still accumulates in one order. A rule whose finding does
+// depend on the node says so in the finding — it names the component, captioned
+// — and those findings differ and are all kept.
+//
+// The comparison is across nodes and never within one. Two subjects of one node
+// are two authored things even where they share a position — two artifacts
+// entries whose keys the locator cannot address both stop at the artifacts block
+// — so what is raised over them is kept however alike it reads. The check is
+// invoked exactly as often either way: only what is accumulated changes.
 func runOverNodes[V any, S Subject](
 	cancelled Cancellation,
 	nodes NodeEnumerator,
@@ -377,11 +400,28 @@ func runOverNodes[V any, S Subject](
 		if err := cancelled.err(); err != nil {
 			return nil, err
 		}
+		earlier := len(out)
 		for _, subject := range subjects(node) {
-			out = append(out, run(view, subject)...)
+			for _, raised := range run(view, subject) {
+				if raisedByAnEarlierNode(out[:earlier], raised) {
+					continue
+				}
+				out = append(out, raised)
+			}
 		}
 	}
 	return out, nil
+}
+
+// raisedByAnEarlierNode reports whether raised is the same finding as one of
+// the findings earlier nodes accumulated.
+func raisedByAnEarlierNode(earlier []Objection, raised Objection) bool {
+	for _, finding := range earlier {
+		if finding.sameFinding(raised) {
+			return true
+		}
+	}
+	return false
 }
 
 // runOverAuthoredScopes is the one place the authored-scope nesting lives, and it
