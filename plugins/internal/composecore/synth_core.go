@@ -729,7 +729,7 @@ func translateContainer(
 	// carries: a service that comes back up never reaches the completed state the
 	// services waiting on it are gated on, so a restarting init service would
 	// hold the whole workload at the starting line. A policy that would restart
-	// it is overridden, and the override is reported rather than silent.
+	// it is reported as overridden.
 	if role == roleInit {
 		if c.RestartPolicy == "Always" || c.RestartPolicy == "OnFailure" {
 			diags = append(diags, rendercore.PartialSupportDiagnostic(composeTargetName,
