@@ -71,6 +71,27 @@ func providesEvaluationFailure(err error) error {
 	return fmt.Errorf("%w: %w", ErrProvidesEvaluation(), err)
 }
 
+// providesEvaluationHalt builds the halt a failing provides evaluation raises,
+// for the component path and the boundary-scope FeatureRecipe path alike; where
+// names the failing surface and key.
+//
+// The evaluation's report is carried as its whole cause chain. The error is a
+// diagnostic envelope whose own text is a single frame, the surface and the
+// stage, while what the evaluation said, the failing expression and the key a
+// read did not find, sits in the frames beneath it; formatting the envelope
+// alone would print the frame and drop the reason.
+//
+// The evaluation error is also joined beneath the condition, so the condition it
+// names, an absent map key or an unknown root, stays matchable with errors.Is.
+// The provides condition is joined first: the code a diagnostic heads with is the
+// first condition the chain names, and this halt heads with its own. The cause
+// chain stays in the message because a one-line rendering of the chain stops at
+// a join and would otherwise print the frame without the reason.
+func providesEvaluationHalt(err error, loc cerrors.SourceLocation, where ...string) error {
+	return cerrors.Wrap(providesEvaluationFailure(err), cerrors.CatalogError, loc,
+		cerrors.ComposeMessage(ErrProvidesEvaluation(), append(where, cerrors.CauseChain(err)), ""))
+}
+
 // EvaluateAllProvides executes Pass 1: per node, resolve that node's locals and
 // then its provides. Both are node-local computations — neither reads another
 // node's data — so the walk is order-independent across nodes. Within a node the
@@ -168,26 +189,9 @@ func EvaluateAllProvides(
 		for key, tmplText := range recipe.Spec.Provides.All() {
 			val, err := evalProvidesValue(fmt.Sprintf("provides[%q]", key), tmplText, providesScope.with(pCtx, withheld))
 			if err != nil {
-				// The evaluation's report is carried as its whole cause chain. The
-				// error is a diagnostic envelope whose own text is a single frame —
-				// the surface and the stage — while what the evaluation said, the
-				// failing expression and the key a read did not find, sits in the
-				// frames beneath it; formatting the envelope alone would print the
-				// frame and drop the reason.
-				//
-				// The evaluation error is also joined beneath the condition, so the
-				// condition it names — an absent map key, an unknown root — stays
-				// matchable with errors.Is. The provides condition is joined FIRST:
-				// the code a diagnostic heads with is the first condition the chain
-				// names, and this halt heads with its own. The text above stays in
-				// the message because a one-line rendering of the chain stops at a
-				// join and would otherwise print the frame without the reason.
-				return nil, nil, cerrors.Wrap(providesEvaluationFailure(err), cerrors.CatalogError, cerrors.SourceLocation{Instance: nodeID},
-					cerrors.ComposeMessage(ErrProvidesEvaluation(), []string{
-						fmt.Sprintf("node %q", nodeID),
-						fmt.Sprintf("provides[%q]", key),
-						cerrors.CauseChain(err),
-					}, ""))
+				return nil, nil, providesEvaluationHalt(err, cerrors.SourceLocation{Instance: nodeID},
+					fmt.Sprintf("node %q", nodeID),
+					fmt.Sprintf("provides[%q]", key))
 			}
 			resolved.Set(key, val)
 		}

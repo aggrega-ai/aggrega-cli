@@ -5,10 +5,14 @@ package renderer
 
 import (
 	"context"
+	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/gotmpl"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -380,5 +384,39 @@ func TestBoundaryScopeFRTemplateClassificationBranches(t *testing.T) {
 		if got := classifyBoundaryScopeFRTemplate(tc.field, tc.text).Fault; got != tc.want {
 			t.Errorf("%s classified as fault %d; want %d", tc.name, got, tc.want)
 		}
+	}
+}
+
+// TestEvaluateBoundaryFRTemplates_FailingProvidesHaltChainsItsReason pins that a
+// boundary-scope provides that fails to evaluate halts on the same envelope the
+// component path builds: the halt heads with its own code, the condition the
+// evaluation named stays matchable beneath it, and the one-line chain keeps the
+// evaluation's reason, which a rendering that stops at a join would drop.
+func TestEvaluateBoundaryFRTemplates_FailingProvidesHaltChainsItsReason(t *testing.T) {
+	t.Parallel()
+	head, _ := cerrors.ShortCodeOf(ErrProvidesEvaluation())
+	fr := &types.FeatureRecipe{}
+	fr.Metadata.Name = "test-fr"
+	fr.Spec.Provides.Set("P1", `{{ index .values "noport" }}`)
+	frCtx := &types.TemplateContext{}
+	state := NewBoundaryFRState()
+	key := boundaryFRKey{BoundaryPath: "infra", FRInstance: "fr-i"}
+	err := evaluateBoundaryFRTemplates(fr, "fr-i", frCtx, state, key, redact.Keys{}, featureProvidesContract{})
+	if err == nil {
+		t.Fatal("the failing provides rendered; want the provides-evaluation halt")
+	}
+	if !errors.Is(err, ErrProvidesEvaluation()) {
+		t.Fatalf("the halt is not the provides-evaluation condition: %v", err)
+	}
+	if !errors.Is(err, gotmpl.ErrIndexOfAbsentMapKey()) {
+		t.Errorf("the condition the evaluation named is not matchable beneath the halt: %s", cerrors.CauseChain(err))
+	}
+	wantHead := "[" + string(cerrors.CatalogError) + " " + head + "]"
+	got := cerrors.HeadedCauseChain(err)
+	if !strings.HasPrefix(got, wantHead) {
+		t.Errorf("the one-line form does not open with %q: %s", wantHead, got)
+	}
+	if !strings.Contains(got, "noport") {
+		t.Errorf("the one-line form lost the evaluation's reason: %s", got)
 	}
 }

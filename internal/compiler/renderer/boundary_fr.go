@@ -1065,9 +1065,10 @@ func evaluateBoundaryFRTemplates(
 	// evalProvidesValue, the evaluation per-component provides use.
 	provided := types.OrderedMap[string]{}
 	for k, tmplText := range fr.Spec.Provides.All() {
-		out, err := evalProvidesValue("fr-provides["+frInstance+"."+k+"]", tmplText, templateScope{}.with(frCtx, withheld))
+		out, err := evalProvidesValue("fr-provides["+frInstance+"."+k+"]", tmplText, boundaryScopeFRScope.with(frCtx, withheld))
 		if err != nil {
-			return cerrors.Wrap(providesEvaluationFailure(err), cerrors.CatalogError, cerrors.SourceLocation{File: fr.Metadata.Name}, fmt.Sprintf("boundary-scope FR %q provides[%q]", frInstance, k))
+			return providesEvaluationHalt(err, cerrors.SourceLocation{File: fr.Metadata.Name},
+				fmt.Sprintf("boundary-scope FR %q provides[%q]", frInstance, k))
 		}
 		provided.Set(k, out)
 	}
