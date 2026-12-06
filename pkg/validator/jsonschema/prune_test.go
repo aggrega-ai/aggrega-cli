@@ -23,13 +23,12 @@ import (
 // differently from the schema the author wrote.
 var annotationDependentKeywords = []string{"unevaluatedProperties", "unevaluatedItems"}
 
-// TestShippedSchemasCarryNoAnnotationDependentKeywords is the guard that
-// makes the reduced-copy transform honest. The transform is sound only
-// while no shipped schema declares a keyword whose meaning depends on
-// child annotations, so relying on that absence without checking it would
-// be relying on something nobody measures. Introducing either keyword
-// into any shipped schema fails here, at the point of introduction,
-// instead of silently changing what a reduced copy means.
+// TestShippedSchemasCarryNoAnnotationDependentKeywords keeps every shipped
+// schema off both keywords. Where the walk cannot model one, building a
+// validator from the schema is refused (see refuseUnreachableTails), and a
+// shipped schema is built on every run, so such a keyword would stop every
+// build far from the change that introduced it. Introducing either keyword
+// into any shipped schema fails here instead, at the point of introduction.
 //
 // The scan reads the parsed document rather than its text, so a keyword
 // named inside a description does not trip it and one nested at any depth
@@ -80,11 +79,10 @@ func TestShippedSchemasCarryNoAnnotationDependentKeywords(t *testing.T) {
 		for _, where := range findAnnotationDependentKeywords(doc, "") {
 			t.Errorf("%s: %s\n"+
 				"A keyword whose meaning comes from child annotations has been introduced. "+
-				"The validator reduces each schema position to its own constraints before "+
-				"checking it, which removes the child positions such a keyword reads, so it "+
-				"would be evaluated against a shape the author did not write. Either express "+
-				"the constraint with a keyword that stands on its own node, or teach the "+
-				"reduction to model this one.", kind, where)
+				"The validator walks it only where everything it counts as evaluated is "+
+				"declared beside it, and refuses to build from a schema that declares it "+
+				"anywhere else. Either express the constraint with a keyword that stands on "+
+				"its own node, or teach the walk to model this one.", kind, where)
 		}
 	}
 	if scanned != len(kinds) {
@@ -314,7 +312,7 @@ func TestPruneRemovesExactlyWhatTheKeywordIndexClaims(t *testing.T) {
 			}
 
 			indexer := &googleAdapter{expanding: map[string]bool{}}
-			indexed := indexer.buildPositionKeywords(schema, nil, "")
+			indexed := indexer.buildPositionKeywords(schema, nil, "", "")
 			if indexed == nil {
 				t.Fatalf("the keyword index picked nothing up, so the walk would not evaluate this family and the reduction must not remove it")
 			}

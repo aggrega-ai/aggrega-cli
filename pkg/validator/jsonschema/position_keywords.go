@@ -4,6 +4,7 @@
 package jsonschema
 
 import (
+	"reflect"
 	"strconv"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -59,8 +60,10 @@ type positionKeywords struct {
 
 	// unevaluatedProperties and unevaluatedItems constrain what no other
 	// keyword at this position reached. Each is populated only where that
-	// set is computable from this position alone; see
-	// evaluatedSetIsLocalToPosition for when it is not, and what is lost.
+	// set is computable from this position alone; see evaluatedSetOutOfReach
+	// for when it is not, and refuseUnreachableTails and refuseUnmodelledTail
+	// for what construction does with a position declaring one that is not
+	// populated.
 	unevaluatedProperties *tailConstraint
 	unevaluatedItems      *tailConstraint
 
@@ -99,7 +102,11 @@ type tailConstraint struct {
 // nothing extra to do at stays classified as a leaf and is checked in one
 // call, which is both cheaper and — having no map behind it — already
 // stable.
-func (a *googleAdapter) buildPositionKeywords(s *jsonschema.Schema, ambientDefs map[string]*jsonschema.Schema, enclosing string) *positionKeywords {
+//
+// pointer is the node's own location in the schema document, from which each
+// sub-schema built here takes its own; it is read only to name a position
+// construction refuses.
+func (a *googleAdapter) buildPositionKeywords(s *jsonschema.Schema, ambientDefs map[string]*jsonschema.Schema, enclosing, pointer string) *positionKeywords {
 	if s == nil {
 		return nil
 	}
@@ -111,8 +118,8 @@ func (a *googleAdapter) buildPositionKeywords(s *jsonschema.Schema, ambientDefs 
 		maxContains:   s.MaxContains,
 		closed:        isClosedForm(s.AdditionalProperties),
 		definition:    enclosing,
-		propertyNames: a.buildBranchIndex(s.PropertyNames, ambientDefs, enclosing),
-		contains:      a.buildBranchIndex(s.Contains, ambientDefs, enclosing),
+		propertyNames: a.buildBranchIndex(s.PropertyNames, ambientDefs, enclosing, keywordPointer(pointer, "propertyNames")),
+		contains:      a.buildBranchIndex(s.Contains, ambientDefs, enclosing, keywordPointer(pointer, "contains")),
 	}
 
 	// The element keywords are modelled together or not at all, and the reason
@@ -132,8 +139,8 @@ func (a *googleAdapter) buildPositionKeywords(s *jsonschema.Schema, ambientDefs 
 	// going to have anyway.
 	elementBranches := make([]*branchIndex, 0, len(s.PrefixItems))
 	elementsComplete := true
-	for _, prefix := range s.PrefixItems {
-		branch := a.buildBranchIndex(prefix, ambientDefs, enclosing)
+	for index, prefix := range s.PrefixItems {
+		branch := a.buildBranchIndex(prefix, ambientDefs, enclosing, memberPointer(pointer, "prefixItems", strconv.Itoa(index)))
 		if branch == nil {
 			elementsComplete = false
 			break
@@ -142,7 +149,7 @@ func (a *googleAdapter) buildPositionKeywords(s *jsonschema.Schema, ambientDefs 
 	}
 	var uniformElements *branchIndex
 	if s.Items != nil {
-		if uniformElements = a.buildBranchIndex(s.Items, ambientDefs, enclosing); uniformElements == nil {
+		if uniformElements = a.buildBranchIndex(s.Items, ambientDefs, enclosing, keywordPointer(pointer, "items")); uniformElements == nil {
 			elementsComplete = false
 		}
 	}
@@ -162,9 +169,9 @@ func (a *googleAdapter) buildPositionKeywords(s *jsonschema.Schema, ambientDefs 
 	// branch that failed to build would be pruned from the reduced copy and
 	// then checked by nothing.
 	if s.If != nil && !carriesWhenPredicate(s) {
-		selector := a.buildBranchIndex(s.If, ambientDefs, enclosing)
-		whenMatched := a.buildBranchIndex(s.Then, ambientDefs, enclosing)
-		otherwise := a.buildBranchIndex(s.Else, ambientDefs, enclosing)
+		selector := a.buildBranchIndex(s.If, ambientDefs, enclosing, keywordPointer(pointer, "if"))
+		whenMatched := a.buildBranchIndex(s.Then, ambientDefs, enclosing, keywordPointer(pointer, "then"))
+		otherwise := a.buildBranchIndex(s.Else, ambientDefs, enclosing, keywordPointer(pointer, "else"))
 		if selector != nil &&
 			(s.Then == nil) == (whenMatched == nil) &&
 			(s.Else == nil) == (otherwise == nil) {
@@ -176,15 +183,13 @@ func (a *googleAdapter) buildPositionKeywords(s *jsonschema.Schema, ambientDefs 
 		}
 	}
 
-	if evaluatedSetIsLocalToPosition(s) {
-		pk.unevaluatedProperties = a.buildTailConstraint(s.UnevaluatedProperties, ambientDefs, enclosing)
-		// An element matching contains counts as reached, so a position
-		// carrying both would need the match set to decide the leftover set.
-		// Skipping the keyword there under-reports; computing it without the
-		// match set would refuse elements contains had accepted.
-		if s.Contains == nil {
-			pk.unevaluatedItems = a.buildTailConstraint(s.UnevaluatedItems, ambientDefs, enclosing)
-		}
+	if evaluatedSetOutOfReach(s, unevaluatedPropertiesKeyword) == "" {
+		pk.unevaluatedProperties = a.buildTailConstraint(s.UnevaluatedProperties, ambientDefs, enclosing,
+			keywordPointer(pointer, unevaluatedPropertiesKeyword))
+	}
+	if evaluatedSetOutOfReach(s, unevaluatedItemsKeyword) == "" {
+		pk.unevaluatedItems = a.buildTailConstraint(s.UnevaluatedItems, ambientDefs, enclosing,
+			keywordPointer(pointer, unevaluatedItemsKeyword))
 	}
 
 	if pk.isEmpty() {
@@ -194,15 +199,16 @@ func (a *googleAdapter) buildPositionKeywords(s *jsonschema.Schema, ambientDefs 
 }
 
 // buildTailConstraint indexes a constraint written either as a refusal or
-// as a schema, or reports nil when the author wrote neither.
-func (a *googleAdapter) buildTailConstraint(s *jsonschema.Schema, ambientDefs map[string]*jsonschema.Schema, enclosing string) *tailConstraint {
+// as a schema, or reports nil when the author wrote neither or the schema
+// does not build. pointer is the constraint's own location.
+func (a *googleAdapter) buildTailConstraint(s *jsonschema.Schema, ambientDefs map[string]*jsonschema.Schema, enclosing, pointer string) *tailConstraint {
 	if s == nil {
 		return nil
 	}
 	if isClosedForm(s) {
 		return &tailConstraint{closed: true}
 	}
-	branch := a.buildBranchIndex(s, ambientDefs, enclosing)
+	branch := a.buildBranchIndex(s, ambientDefs, enclosing, pointer)
 	if branch == nil {
 		return nil
 	}
@@ -236,8 +242,16 @@ func carriesWhenPredicate(s *jsonschema.Schema) bool {
 	return ok
 }
 
-// evaluatedSetIsLocalToPosition reports whether what counts as reached at
-// this position is computable from the position's own keywords.
+// The two leftover-value keywords, as a schema document spells them.
+const (
+	unevaluatedPropertiesKeyword = "unevaluatedProperties"
+	unevaluatedItemsKeyword      = "unevaluatedItems"
+)
+
+// evaluatedSetOutOfReach names the keyword at s that puts part of what the
+// leftover-value keyword counts as already reached beyond this position's
+// view, or reports "" when the whole set is computable from the position's
+// own keywords. keyword is the leftover-value keyword asked about.
 //
 // The two leftover-value keywords are the only ones whose meaning is
 // assembled from what the sibling keywords matched, so they are the only
@@ -246,22 +260,157 @@ func carriesWhenPredicate(s *jsonschema.Schema) bool {
 // conditional, a dependent schema — widens the reached set beyond anything
 // this position can see, and a set computed without it would be too small.
 // Too small is the direction that invents a failure: values another
-// applicator did in fact match would be refused. So where one is present
-// the keyword is left unevaluated, which under-reports instead, and the
-// coverage contract in this package's documentation states that.
-func evaluatedSetIsLocalToPosition(s *jsonschema.Schema) bool {
-	if s.UnevaluatedProperties == nil && s.UnevaluatedItems == nil {
-		return false
+// applicator did in fact match would be refused. An element matching
+// contains counts as reached too, so for unevaluatedItems contains is one
+// more such keyword.
+//
+// Where one is present the walk does not model the leftover keyword, and
+// the schema is refused when the validator is built (see
+// refuseUnreachableTails) rather than checked against a set computed too
+// small, or not checked at all.
+func evaluatedSetOutOfReach(s *jsonschema.Schema, keyword string) string {
+	switch {
+	case s.Ref != "":
+		return "$ref"
+	case s.DynamicRef != "":
+		return "$dynamicRef"
+	case len(s.AllOf) > 0:
+		return "allOf"
+	case len(s.AnyOf) > 0:
+		return "anyOf"
+	case len(s.OneOf) > 0:
+		return "oneOf"
+	case s.Not != nil:
+		return "not"
+	case s.If != nil:
+		return "if"
+	case len(s.DependentSchemas) > 0:
+		return "dependentSchemas"
+	case len(s.DependencySchemas) > 0:
+		return "dependencies"
+	case keyword == unevaluatedItemsKeyword && s.Contains != nil:
+		return "contains"
 	}
-	return s.Ref == "" &&
-		s.DynamicRef == "" &&
-		len(s.AllOf) == 0 &&
-		len(s.AnyOf) == 0 &&
-		len(s.OneOf) == 0 &&
-		s.Not == nil &&
-		s.If == nil &&
-		len(s.DependentSchemas) == 0 &&
-		len(s.DependencySchemas) == 0
+	return ""
+}
+
+// refuseUnreachableTails reports the first leftover-value keyword, in a fixed
+// order, written where part of what it counts as already evaluated is out of
+// its node's reach (see evaluatedSetOutOfReach), anywhere in schema. Every
+// sub-schema position is visited, whether or not any instance position reaches
+// it, for the reason format names are judged that way: a keyword refused only
+// when a value arrives loads and reads as a constraint until then.
+//
+// Where the walk reduces such a node to its own keywords, the reduced copy
+// cannot stand in for the walk. It lacks the combinator branches and the
+// conditional the walk evaluates itself, so the keyword read there would count
+// too little as reached and refuse values those applicators accepted; removed
+// from the copy instead, the keyword is checked by nothing and every value
+// passes it. Some such nodes are checked by the library whole instead, with
+// every applicator in view, and they are refused too: the library visits the
+// leftover keys in an order that changes between runs, so a report naming one
+// of several would change with it, and an author can read the rule off the
+// node itself rather than off how the validator happens to reach it.
+//
+// A leftover keyword written as true constrains nothing and is not refused.
+func refuseUnreachableTails(schema *jsonschema.Schema) error {
+	if refusal := firstUnreachableTail(schema, "", ""); refusal != nil {
+		return refusal
+	}
+	return nil
+}
+
+// firstUnreachableTail walks s depth-first in the fixed order subSchemas lists
+// positions in, and returns the refusal of the first node whose leftover-value
+// keyword is out of its reach, naming the reusable definition it sits inside.
+func firstUnreachableTail(s *jsonschema.Schema, pointer, definition string) *AdapterError {
+	if s == nil {
+		return nil
+	}
+	for _, keyword := range []string{unevaluatedPropertiesKeyword, unevaluatedItemsKeyword} {
+		if constrains(leftoverKeyword(s, keyword)) && evaluatedSetOutOfReach(s, keyword) != "" {
+			return unmodelledTailError(s, keyword, pointer, definition)
+		}
+	}
+	for _, child := range subSchemas(s) {
+		inside := definition
+		if child.definition != "" {
+			inside = child.definition
+		}
+		if refusal := firstUnreachableTail(child.schema, pointer+"/"+child.segment, inside); refusal != nil {
+			return refusal
+		}
+	}
+	return nil
+}
+
+// leftoverKeyword returns the value of the named leftover-value keyword at s.
+func leftoverKeyword(s *jsonschema.Schema, keyword string) *jsonschema.Schema {
+	if keyword == unevaluatedItemsKeyword {
+		return s.UnevaluatedItems
+	}
+	return s.UnevaluatedProperties
+}
+
+// refuseUnmodelledTail records, as the reason construction fails, the first
+// position the walk reduces to its own keywords whose leftover-value keyword
+// the index did not model.
+//
+// [refuseUnreachableTails] has refused every node where that keyword is out of
+// reach before construction starts, so what reaches here is a keyword within
+// reach whose own schema did not build at the position, such as one holding
+// a reference to something other than the definitions in scope. The reduced
+// copy would keep it and read it against placeholder property schemas, and
+// the walk would not check it at all, so the schema is refused rather than
+// accepted with the keyword checked by nothing.
+//
+// The first recorded refusal stands: the construction sweep visits positions
+// in a fixed order, so the same schema is refused for the same position on
+// every run.
+func (a *googleAdapter) refuseUnmodelledTail(s *jsonschema.Schema, modelled *positionKeywords, pointer, definition string) {
+	if a.refusal != nil {
+		return
+	}
+	var modelledProperties, modelledItems bool
+	if modelled != nil {
+		modelledProperties = modelled.unevaluatedProperties != nil
+		modelledItems = modelled.unevaluatedItems != nil
+	}
+	switch {
+	case constrains(s.UnevaluatedProperties) && !modelledProperties:
+		a.refusal = unmodelledTailError(s, unevaluatedPropertiesKeyword, pointer, definition)
+	case constrains(s.UnevaluatedItems) && !modelledItems:
+		a.refusal = unmodelledTailError(s, unevaluatedItemsKeyword, pointer, definition)
+	}
+}
+
+// unmodelledTailError is the refusal of a leftover-value keyword the walk
+// does not model at the position pointer locates. It names the keyword, the
+// position, and what keeps the keyword from being enforced there: the
+// applicator beside it, or — where nothing is beside it — its own schema,
+// which did not build at the position.
+func unmodelledTailError(s *jsonschema.Schema, keyword, pointer, definition string) *AdapterError {
+	at := "#" + pointer
+	reason := "cannot be enforced at " + at + ", because its own schema does not resolve there, where a reference " +
+		"reaches only the definitions in scope"
+	if beside := evaluatedSetOutOfReach(s, keyword); beside != "" {
+		reason = "cannot be enforced at " + at + " beside " + strconv.Quote(beside) + ", because what it counts as " +
+			"already evaluated there depends on " + strconv.Quote(beside) + ", which is checked on its own; write it " +
+			"where everything it should accept is declared beside it"
+	}
+	return &AdapterError{
+		Path:    instancePathFromPointer(pointer),
+		Keyword: keyword,
+		Message: nameViolatedDefinition(reason, definition),
+		Err:     ErrSchemaResolve(),
+	}
+}
+
+// constrains reports whether a schema position constrains anything. A
+// position the author wrote as true decodes to the schema with no keyword
+// set, which accepts every value.
+func constrains(s *jsonschema.Schema) bool {
+	return s != nil && !reflect.ValueOf(*s).IsZero()
 }
 
 // walkPositionKeywords evaluates the indexed keywords against the value at

@@ -78,7 +78,6 @@ func TestPillarConformance_EscapeHatchTakesJSONSchema(t *testing.T) {
   some_complex_field:
     $jsonschema: |
       type: object
-      unevaluatedProperties: false
       allOf:
         - $ref: "#/$defs/Foo"
         - not:

@@ -96,16 +96,13 @@ type evaluatedByWalk struct {
 // of what the walk covers would agree on the day it was written and drift
 // after, and drift in the removing direction drops a constraint silently.
 //
-// unevaluatedProperties and unevaluatedItems are removed unconditionally,
-// and the two cases differ in what happens next. Where the index modelled
-// them, the walk enforces them. Where it could not — the evaluated set
-// spans an applicator this position cannot see — they are enforced by
-// nothing, because their meaning is assembled from what the sibling and
-// child positions matched and this copy no longer has those positions to
-// read. That exclusion is stated in the package documentation's coverage
-// contract rather than left for a reader to discover, and
-// TestShippedSchemasCarryNoAnnotationDependentKeywords fails the build if a
-// shipped schema starts relying on either.
+// unevaluatedProperties and unevaluatedItems follow the same rule, and they
+// are the one family a copy that keeps them does not check faithfully: their
+// meaning is assembled from what the sibling and child positions matched, and
+// this copy no longer has all of those positions to read. So a position whose index did not model one never gets
+// as far as using this copy: construction refuses it, naming the keyword and
+// the position (see refuseUnreachableTails and refuseUnmodelledTail), instead
+// of building a copy that would misread the keyword or drop it.
 func pruneOwnKeywords(s *jsonschema.Schema, walked evaluatedByWalk, modelled *positionKeywords) *jsonschema.Schema {
 	if s == nil {
 		return nil
@@ -155,9 +152,6 @@ func pruneOwnKeywords(s *jsonschema.Schema, walked evaluatedByWalk, modelled *po
 
 	pruneWalkedKeywords(out, modelled)
 
-	out.UnevaluatedProperties = nil
-	out.UnevaluatedItems = nil
-
 	return out
 }
 
@@ -202,6 +196,14 @@ func pruneWalkedKeywords(out *jsonschema.Schema, modelled *positionKeywords) {
 	// position of the report nor its order survives.
 	if modelled.closed {
 		out.AdditionalProperties = nil
+	}
+	// The leftover-value keywords likewise become the walk's, which reports
+	// each leftover key or element at its own path, in order.
+	if modelled.unevaluatedProperties != nil {
+		out.UnevaluatedProperties = nil
+	}
+	if modelled.unevaluatedItems != nil {
+		out.UnevaluatedItems = nil
 	}
 }
 

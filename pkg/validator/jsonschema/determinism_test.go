@@ -515,36 +515,6 @@ func TestTheDeclaredOrderingIsTheOrderingProduced(t *testing.T) {
 	})
 }
 
-// TestTheLeftoverKeywordIsNotEnforcedWhereItsSetIsNotLocal pins the stated
-// exclusion, in the direction that matters.
-//
-// The exclusion exists because the reached set spans an applicator the
-// position cannot see, and computing it anyway would refuse a value that
-// applicator accepted. So the property under test is not "a finding is
-// produced" but its opposite: a document the schema in fact permits must not
-// be rejected. An enforcement that invents a failure is worse than one that
-// misses a real one, and only this direction distinguishes them.
-func TestTheLeftoverKeywordIsNotEnforcedWhereItsSetIsNotLocal(t *testing.T) {
-	// The combinator branch declares "extra", so "extra" IS reached and the
-	// document satisfies the schema as written. A position-local reading of
-	// the reached set would not see the branch and would refuse it.
-	validator := mustValidator(t, `{
-		"type": "object",
-		"properties": {"declared": {"type": "string"}},
-		"allOf": [{"properties": {"extra": {"type": "string"}}}],
-		"unevaluatedProperties": false
-	}`)
-
-	report, err := validator.Validate(map[string]any{"declared": "ok", "extra": "ok"}, nil)
-	if err != nil {
-		t.Fatalf("Validate: %v", err)
-	}
-	if len(report.Findings) != 0 {
-		t.Errorf("a document the schema permits was rejected; the leftover keyword was read against a set "+
-			"that omits what the combinator branch reached: %s", renderFindings(report))
-	}
-}
-
 // TestAKeywordFamilyIsModelledWholeOrNotAtAll pins the guard that keeps a
 // half-built family from being pruned away.
 //
@@ -588,7 +558,7 @@ func TestAKeywordFamilyIsModelledWholeOrNotAtAll(t *testing.T) {
 				t.Fatalf("unmarshal: %v", err)
 			}
 			indexer := &googleAdapter{expanding: map[string]bool{}}
-			indexed := indexer.buildPositionKeywords(schema, nil, "")
+			indexed := indexer.buildPositionKeywords(schema, nil, "", "")
 			if indexed == nil {
 				// Nothing claimed, so the reduced copy keeps every keyword and
 				// the library goes on checking them. This is the outcome.

@@ -47,15 +47,24 @@ type unresolvedPosition struct {
 
 // childPointer appends one declared-property step to a schema-document
 // pointer.
-//
-// The two characters that mean something inside a pointer segment are
-// escaped, in the order the pointer syntax requires: the escape character
-// first, so that escaping the separator afterwards cannot be re-read as an
-// escaped escape.
 func childPointer(pointer, property string) string {
-	escaped := strings.ReplaceAll(property, "~", "~0")
-	escaped = strings.ReplaceAll(escaped, "/", "~1")
-	return pointer + "/" + propertiesSegment + "/" + escaped
+	return memberPointer(pointer, propertiesSegment, property)
+}
+
+// keywordPointer appends one keyword step to a schema-document pointer, for a
+// keyword whose value is a single sub-schema.
+func keywordPointer(pointer, keyword string) string {
+	return pointer + "/" + keyword
+}
+
+// memberPointer appends a keyword step and one member of the keyword's value
+// beneath it — an entry's index in a list, or its name in a map — to a
+// schema-document pointer.
+//
+// The member is escaped, because a name may carry either of the two characters
+// that mean something inside a pointer segment; see escapePointerSegment.
+func memberPointer(pointer, keyword, member string) string {
+	return keywordPointer(pointer, keyword) + "/" + escapePointerSegment(member)
 }
 
 // recordUnresolvedPosition notes a position the construction sweep could

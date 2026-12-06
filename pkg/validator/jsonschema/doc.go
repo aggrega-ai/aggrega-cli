@@ -162,21 +162,27 @@
 //
 // # What it is not the authority for
 //
-// Two exclusions, both deliberate, and neither of them silent in the sense
-// that matters — each is stated here rather than left to be discovered from
-// behaviour.
+// Two bounds, both deliberate, and neither of them silent: the first refuses
+// the schema when the validator is built, and the second is enforced by a
+// coarser route whose costs are stated with it.
 //
-// unevaluatedProperties and unevaluatedItems are enforced only where what
+// unevaluatedProperties and unevaluatedItems are walked only where what
 // counts as already-reached is computable from the position that declares
 // them. Their meaning is assembled from what the neighbouring keywords
 // matched, so a position that also carries a reference, a combinator, a
 // conditional or a dependent schema puts part of that set out of reach: the
-// applicator contributes matches this position cannot see. There the
-// keyword is not enforced. The alternative is worse than under-reporting —
-// a set computed too small refuses values another applicator had in fact
-// accepted, which is a diagnostic for a mistake the author did not make.
-// unevaluatedItems is likewise not enforced beside contains, for the same
-// reason. No schema shipped with the compiler relies on either keyword.
+// applicator contributes matches this position cannot see. unevaluatedItems
+// beside contains is out of reach for the same reason. A schema declaring
+// either keyword out of reach is refused when the validator is built, with an
+// error naming the keyword and its location in the schema document, wherever
+// it is written, because neither remaining choice is sound: computed anyway,
+// the set comes out too small and refuses values another applicator had in
+// fact accepted; left out, the keyword is checked by nothing and every value
+// passes it. So is a keyword within reach at a position the walk reduces,
+// where the keyword's own schema does not resolve and so cannot be built for
+// the walk to check. A keyword written as true
+// constrains nothing and is never refused. No schema shipped with the compiler
+// carries either keyword.
 //
 // A position the adapter cannot resolve on its own is enforced, but not by
 // the walk, and what it loses is reporting precision rather than the

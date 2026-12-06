@@ -95,6 +95,12 @@ func New(schema *jsonschema.Schema, opts ...Option) (Validator, error) {
 		return nil, err
 	}
 
+	// Likewise a leftover-value keyword written where the walk cannot model
+	// it, which would otherwise be checked by nothing.
+	if err := refuseUnreachableTails(schema); err != nil {
+		return nil, err
+	}
+
 	a := &googleAdapter{
 		root:                  schema,
 		formats:               map[string]string{},
@@ -141,6 +147,12 @@ func New(schema *jsonschema.Schema, opts ...Option) (Validator, error) {
 	// completeness gap rather than a construction error.
 	if err := a.indexSubSchemas(schema, "", a.rootDefs, "", ""); err != nil {
 		return nil, err
+	}
+
+	// A leftover-value keyword within reach whose own schema did not build
+	// refuses the schema too; see refuseUnmodelledTail.
+	if a.refusal != nil {
+		return nil, a.refusal
 	}
 
 	// Positions the sweep could not stand up on their own are checked
@@ -320,6 +332,10 @@ type googleAdapter struct {
 	// stood up on its own to its schema, so the format sweep reaches the subtree
 	// the whole-document check covers for everything else.
 	unresolvedNodes map[string]*jsonschema.Schema
+
+	// refusal is the first position the construction sweep found it cannot
+	// enforce, and the error New returns for it; nil when there is none.
+	refusal *AdapterError
 
 	// withholdSensitive reports that a finding at a position whose value is
 	// sensitive carries no part of that value; see WithholdSensitiveValues.

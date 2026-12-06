@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"text/template"
 
@@ -502,15 +503,15 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 	// keyword index carries the closed form instead, and the walk names
 	// every unaccepted key once, together, in order.
 	if s.AdditionalProperties != nil && !isClosedForm(s.AdditionalProperties) {
-		if bi := a.buildBranchIndex(s.AdditionalProperties, nextAmbient, ""); bi != nil {
+		if bi := a.buildBranchIndex(s.AdditionalProperties, nextAmbient, "", keywordPointer(pointer, "additionalProperties")); bi != nil {
 			a.additionalPropsBranch[path] = bi
 		}
 	}
 
 	if len(s.OneOf) > 0 {
 		branches := make([]*branchIndex, 0, len(s.OneOf))
-		for _, b := range s.OneOf {
-			if bi := a.buildBranchIndex(b, nextAmbient, ""); bi != nil {
+		for index, b := range s.OneOf {
+			if bi := a.buildBranchIndex(b, nextAmbient, "", memberPointer(pointer, "oneOf", strconv.Itoa(index))); bi != nil {
 				branches = append(branches, bi)
 			}
 		}
@@ -521,8 +522,8 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 
 	if len(s.AllOf) > 0 {
 		branches := make([]*branchIndex, 0, len(s.AllOf))
-		for _, b := range s.AllOf {
-			if bi := a.buildBranchIndex(b, nextAmbient, ""); bi != nil {
+		for index, b := range s.AllOf {
+			if bi := a.buildBranchIndex(b, nextAmbient, "", memberPointer(pointer, "allOf", strconv.Itoa(index))); bi != nil {
 				branches = append(branches, bi)
 			}
 		}
@@ -533,8 +534,8 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 
 	if len(s.AnyOf) > 0 {
 		branches := make([]*branchIndex, 0, len(s.AnyOf))
-		for _, b := range s.AnyOf {
-			if bi := a.buildBranchIndex(b, nextAmbient, ""); bi != nil {
+		for index, b := range s.AnyOf {
+			if bi := a.buildBranchIndex(b, nextAmbient, "", memberPointer(pointer, "anyOf", strconv.Itoa(index))); bi != nil {
 				branches = append(branches, bi)
 			}
 		}
@@ -544,7 +545,7 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 	}
 
 	if s.Not != nil {
-		if bi := a.buildBranchIndex(s.Not, nextAmbient, ""); bi != nil {
+		if bi := a.buildBranchIndex(s.Not, nextAmbient, "", keywordPointer(pointer, "not")); bi != nil {
 			a.notIndexes[path] = bi
 		}
 	}
@@ -565,7 +566,7 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 					Err:     ErrSchemaResolve(),
 				}
 			}
-			if bi := a.buildBranchIndex(s.PatternProperties[p], nextAmbient, ""); bi != nil {
+			if bi := a.buildBranchIndex(s.PatternProperties[p], nextAmbient, "", memberPointer(pointer, "patternProperties", p)); bi != nil {
 				entries = append(entries, &patternEntry{pattern: re, branch: bi})
 			}
 		}
@@ -582,7 +583,7 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 		sort.Strings(keys)
 		entries := make([]*dependentEntry, 0, len(keys))
 		for _, k := range keys {
-			if bi := a.buildBranchIndex(s.DependentSchemas[k], nextAmbient, ""); bi != nil {
+			if bi := a.buildBranchIndex(s.DependentSchemas[k], nextAmbient, "", memberPointer(pointer, "dependentSchemas", k)); bi != nil {
 				entries = append(entries, &dependentEntry{triggerKey: k, branch: bi})
 			}
 		}
@@ -591,7 +592,7 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 		}
 	}
 
-	if pk := a.buildPositionKeywords(s, nextAmbient, cited); pk != nil {
+	if pk := a.buildPositionKeywords(s, nextAmbient, cited, pointer); pk != nil {
 		a.keywords[path] = pk
 	}
 
@@ -606,6 +607,7 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 	_, hasOneOf := a.oneOfBranches[path]
 	_, hasNot := a.notIndexes[path]
 	_, hasDependent := a.dependentSchemas[path]
+	a.refuseUnmodelledTail(s, a.keywords[path], pointer, cited)
 	reduced := pruneOwnKeywords(s, evaluatedByWalk{
 		required:         hasRequired,
 		allOf:            hasAllOf,
@@ -640,7 +642,11 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 // the existing walker-completeness gap pattern; the corresponding
 // branch's validation surfaces as a documented gap rather than a
 // construction error).
-func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[string]*jsonschema.Schema, enclosing string) *branchIndex {
+//
+// pointer is the branch's own location in the schema document, composed as
+// indexSubSchemas composes a position's, and each sub-schema built here takes
+// its own from it; it is read only to name a position construction refuses.
+func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[string]*jsonschema.Schema, enclosing, pointer string) *branchIndex {
 	if s == nil {
 		return nil
 	}
@@ -694,7 +700,7 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 	// declaring only array keywords carries no properties and would read as
 	// a leaf, and handing it to the library entire is exactly the one call
 	// that reports an arbitrary one of an element's equally-failing fields.
-	bi.keywords = a.buildPositionKeywords(s, nextAmbient, definition)
+	bi.keywords = a.buildPositionKeywords(s, nextAmbient, definition, pointer)
 
 	// Leaf-vs-compound decision: a branch is a leaf iff it has no
 	// Properties, no nested combinators, no patternProperties, no
@@ -735,7 +741,7 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 			// that is a reference used to fail resolution here and be
 			// dropped) and so a property that is itself an object is walked
 			// per-property instead of being handed to the library whole.
-			if sub := a.buildBranchIndex(s.Properties[name], nextAmbient, definition); sub != nil {
+			if sub := a.buildBranchIndex(s.Properties[name], nextAmbient, definition, childPointer(pointer, name)); sub != nil {
 				bi.subBranches[name] = sub
 			}
 		}
@@ -744,15 +750,15 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 	// The closed form is excluded for the same reason as at the top level:
 	// it constrains no value, and the keyword index carries it.
 	if s.AdditionalProperties != nil && !isClosedForm(s.AdditionalProperties) {
-		if apBi := a.buildBranchIndex(s.AdditionalProperties, nextAmbient, definition); apBi != nil {
+		if apBi := a.buildBranchIndex(s.AdditionalProperties, nextAmbient, definition, keywordPointer(pointer, "additionalProperties")); apBi != nil {
 			bi.additionalPropsBranch = map[string]*branchIndex{"": apBi}
 		}
 	}
 
 	if len(s.OneOf) > 0 {
 		branches := make([]*branchIndex, 0, len(s.OneOf))
-		for _, b := range s.OneOf {
-			if sub := a.buildBranchIndex(b, nextAmbient, definition); sub != nil {
+		for index, b := range s.OneOf {
+			if sub := a.buildBranchIndex(b, nextAmbient, definition, memberPointer(pointer, "oneOf", strconv.Itoa(index))); sub != nil {
 				branches = append(branches, sub)
 			}
 		}
@@ -763,8 +769,8 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 
 	if len(s.AllOf) > 0 {
 		branches := make([]*branchIndex, 0, len(s.AllOf))
-		for _, b := range s.AllOf {
-			if sub := a.buildBranchIndex(b, nextAmbient, definition); sub != nil {
+		for index, b := range s.AllOf {
+			if sub := a.buildBranchIndex(b, nextAmbient, definition, memberPointer(pointer, "allOf", strconv.Itoa(index))); sub != nil {
 				branches = append(branches, sub)
 			}
 		}
@@ -775,8 +781,8 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 
 	if len(s.AnyOf) > 0 {
 		branches := make([]*branchIndex, 0, len(s.AnyOf))
-		for _, b := range s.AnyOf {
-			if sub := a.buildBranchIndex(b, nextAmbient, definition); sub != nil {
+		for index, b := range s.AnyOf {
+			if sub := a.buildBranchIndex(b, nextAmbient, definition, memberPointer(pointer, "anyOf", strconv.Itoa(index))); sub != nil {
 				branches = append(branches, sub)
 			}
 		}
@@ -786,7 +792,7 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 	}
 
 	if s.Not != nil {
-		if notBi := a.buildBranchIndex(s.Not, nextAmbient, definition); notBi != nil {
+		if notBi := a.buildBranchIndex(s.Not, nextAmbient, definition, keywordPointer(pointer, "not")); notBi != nil {
 			bi.notIndexes = map[string]*branchIndex{"": notBi}
 		}
 	}
@@ -803,7 +809,7 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 			if perr != nil {
 				continue
 			}
-			if sub := a.buildBranchIndex(s.PatternProperties[p], nextAmbient, definition); sub != nil {
+			if sub := a.buildBranchIndex(s.PatternProperties[p], nextAmbient, definition, memberPointer(pointer, "patternProperties", p)); sub != nil {
 				entries = append(entries, &patternEntry{pattern: re, branch: sub})
 			}
 		}
@@ -820,7 +826,7 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 		sort.Strings(keys)
 		entries := make([]*dependentEntry, 0, len(keys))
 		for _, k := range keys {
-			if sub := a.buildBranchIndex(s.DependentSchemas[k], nextAmbient, definition); sub != nil {
+			if sub := a.buildBranchIndex(s.DependentSchemas[k], nextAmbient, definition, memberPointer(pointer, "dependentSchemas", k)); sub != nil {
 				entries = append(entries, &dependentEntry{triggerKey: k, branch: sub})
 			}
 		}
@@ -840,6 +846,7 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 	_, hasOneOf := bi.oneOfBranches[""]
 	_, hasNot := bi.notIndexes[""]
 	_, hasDependent := bi.dependentSchemas[""]
+	a.refuseUnmodelledTail(s, bi.keywords, pointer, definition)
 	reduced := pruneOwnKeywords(s, evaluatedByWalk{
 		required:         hasRequired,
 		allOf:            hasAllOf,
