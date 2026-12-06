@@ -58,8 +58,8 @@ func TestWriteLockfileRefusesAnInvalidLockfileAndWritesNothing(t *testing.T) {
 			if !errors.Is(err, lockfile.ErrLockfileInvalid()) {
 				t.Fatalf("%s: error should wrap ErrLockfileInvalid; got %v", name, err)
 			}
-			if !strings.Contains(err.Error(), "verdict_inputs") {
-				t.Errorf("%s: error should name the field path; got %v", name, err)
+			if !strings.Contains(err.Error(), "verdict_inputs[0].role") {
+				t.Errorf("%s: error should name the violated leaf; got %v", name, err)
 			}
 			if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
 				t.Errorf("%s: a refused write must create no file; stat error = %v", name, statErr)
