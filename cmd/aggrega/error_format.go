@@ -251,7 +251,8 @@ func formatCompilerErrorAt(err error, pos diagnosticPosition) string {
 	if stderrors.As(err, &ae) && ae != nil {
 		return formatCompilerErrorAt(ae.ToCompilerError(), pos)
 	}
-	// The trust and signing family LAST among the conversions, and the position
+	// The matched families (trust and signing, and a refused transform-plugin
+	// output) LAST among the conversions, and the position
 	// is a decision rather than an accident. These failures have no domain type
 	// to convert from, so they are recognised by matching the chain against the
 	// conditions themselves — which is a broader test than an errors.As on one
@@ -260,7 +261,7 @@ func formatCompilerErrorAt(err error, pos diagnosticPosition) string {
 	// on a chain that reached the fallback, so nothing that already prints a head
 	// changes: an envelope keeps the category its own boundary chose, and a domain
 	// type keeps the category its authoring surface derives.
-	if te, ok := trustFailureEnvelope(err); ok {
+	if te, ok := familyFailureEnvelope(err); ok {
 		return renderCompilerErrorChain(te, headShortCode(err, pos))
 	}
 	// A chain that names a registered condition and reached here LAST, and it is

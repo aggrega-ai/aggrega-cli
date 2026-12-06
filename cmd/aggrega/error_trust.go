@@ -97,10 +97,16 @@ func trustConditions() []error {
 // It walks the whole chain through errors.Is, so a condition raised many frames
 // below whatever the command returned is still found.
 func matchTrustCondition(err error) bool {
+	return namesAnyCondition(err, trustConditions())
+}
+
+// namesAnyCondition reports whether err's chain names any of conditions,
+// through errors.Is.
+func namesAnyCondition(err error, conditions []error) bool {
 	if err == nil {
 		return false
 	}
-	for _, condition := range trustConditions() {
+	for _, condition := range conditions {
 		if stderrors.Is(err, condition) {
 			return true
 		}
@@ -108,8 +114,27 @@ func matchTrustCondition(err error) bool {
 	return false
 }
 
-// trustFailureEnvelope builds the categorised envelope a trust or signing
-// failure is rendered from, and reports whether err is one.
+// conditionFamily is one set of conditions matched through the chain, and the
+// category its diagnostics carry. Matching is the one mechanism for a family with
+// no domain type to convert from; a family differs from another only in its set
+// and its category.
+type conditionFamily struct {
+	category   cerrors.Category
+	conditions func() []error
+}
+
+// conditionFamilies lists the families in the order the formatter tries them.
+func conditionFamilies() []conditionFamily {
+	return []conditionFamily{
+		{cerrors.TrustError, trustConditions},
+		{cerrors.PolicyError, policyConditions},
+	}
+}
+
+// familyFailureEnvelope builds the categorised envelope a failure naming a
+// condition of one of [conditionFamilies] is rendered from, and reports whether
+// err is one. The first family whose set the chain names fixes the category;
+// the trust family is first, and the sets do not overlap.
 //
 // # It carries the failure's own text and no wrap chain, deliberately
 //
@@ -135,9 +160,11 @@ func matchTrustCondition(err error) bool {
 // the one-line form a category would mean wrapping at every boundary a trust
 // failure crosses — the publish, pull, resolution and validation paths — which
 // is several copies of the judgement above rather than one.
-func trustFailureEnvelope(err error) (*cerrors.CompilerError, bool) {
-	if !matchTrustCondition(err) {
-		return nil, false
+func familyFailureEnvelope(err error) (*cerrors.CompilerError, bool) {
+	for _, family := range conditionFamilies() {
+		if namesAnyCondition(err, family.conditions()) {
+			return cerrors.Unidentified(family.category, cerrors.SourceLocation{}, err.Error(), nil, nil), true
+		}
 	}
-	return cerrors.Unidentified(cerrors.TrustError, cerrors.SourceLocation{}, err.Error(), nil, nil), true
+	return nil, false
 }
