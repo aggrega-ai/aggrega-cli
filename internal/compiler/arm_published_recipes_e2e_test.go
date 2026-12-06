@@ -238,8 +238,8 @@ type armSetReadExemption struct {
 // an entry that stops ranging, or is renamed, fails the test until its
 // exemption is removed.
 var armSetReadExemptions = []armSetReadExemption{
-	{"ContainerAppParameters", "1.2.0", "AppParameters", "ranges over the attachments to refuse a public ingress on an attached Feature that forbids it, a secret reference that names no declared secret, and a secret of a kind the platform cannot read, and to label what is attached; it prints no attachment value"},
-	{"ContainerAppParameters", "1.2.0", "JobParameters", "ranges over the attachments for the same refusals and labels as AppParameters, for a Recipe that runs a job"},
+	{"ContainerAppParameters", "2.1.0", "AppParameters", "ranges over the attachments to refuse a public ingress on an attached Feature that forbids it, a secret reference that names no declared secret, and a secret of a kind the platform cannot read, and to label what is attached; it prints no attachment value"},
+	{"ContainerAppParameters", "2.1.0", "JobParameters", "ranges over the attachments for the same refusals and labels as AppParameters, for a Recipe that runs a job"},
 }
 
 // armSetReadFinding is one mapping that reads the attachment set. library,

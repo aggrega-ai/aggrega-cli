@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the terraform Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "fa04bd832f2a1a8e5e788b97619efded427d47a9"
+const TableRevision = "4205fe3cb101878032c4b84eb2efe62e3532d114"
 
 // generatedRows are the mapping table's rows read from the hub's terraform Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -1769,7 +1769,7 @@ var generatedRows = []cloudimport.Row{
 		Requires: []cloudimport.Requirement{
 			{Key: "values.runtime", Type: "string"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/function-lambda/1.1.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/function-lambda/2.0.0/recipe.yaml",
 	},
 	{
 		Key:       "terraform-aws-modules/msk-kafka-cluster/aws",

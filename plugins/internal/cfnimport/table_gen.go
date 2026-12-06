@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the cloudformation Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "a5a308a11566a2cf920a1a8338b5b408d50fac97"
+const TableRevision = "4205fe3cb101878032c4b84eb2efe62e3532d114"
 
 // generatedRows are the mapping table's rows read from the hub's cloudformation Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -588,7 +588,7 @@ var generatedRows = []cloudimport.Row{
 		Requires: []cloudimport.Requirement{
 			{Key: "values.runtime", Type: "string"},
 		},
-		Origin: "generated aggrega-catalog/recipe/cloudformation/function-lambda/1.1.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/cloudformation/function-lambda/2.0.0/recipe.yaml",
 	},
 	{
 		Key:       "AWS::OpenSearchService::Domain",
