@@ -1276,3 +1276,18 @@ func evaluatedAggregate(t *testing.T, text string) string {
 	}
 	return evaluated.String()
 }
+
+// TestAContainerPortWrittenAroundAnInterpolationIsReadWhole imports a service
+// whose ports entry carries a default inside an interpolation, "${T:-80}": the
+// colon of the default belongs to the interpolation, so the Release names the
+// container port the source states as written and not as a fragment after the
+// colon.
+func TestAContainerPortWrittenAroundAnInterpolationIsReadWhole(t *testing.T) {
+	t.Parallel()
+	out := importOne([]byte("services:\n  web:\n    image: example/app:1.0\n    ports:\n      - \"8080:${T:-80}\"\n"), "")
+	release := fileContent(t, out, "release.yaml")
+	want := "the container port the source states first, ${T:-80}, is not one number"
+	if !strings.Contains(release, want) {
+		t.Errorf("the Release does not say\n%s\nin\n%s", want, release)
+	}
+}
