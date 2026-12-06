@@ -5,7 +5,12 @@ package serve
 
 import (
 	"context"
+	"go/parser"
+	"go/token"
+	"os"
 	"reflect"
+	"regexp"
+	"sort"
 	"strings"
 	"testing"
 
@@ -228,5 +233,102 @@ func TestAnUnroutedMethodIsRefused(t *testing.T) {
 	}
 	if !strings.Contains(body, "aggrega/notAMethod") {
 		t.Errorf("the refusal does not name the method it refused: %s", body)
+	}
+}
+
+// serverDocMethodLine matches one entry of the package comment's method
+// request listing: a tab-indented line that opens with a method name.
+var serverDocMethodLine = regexp.MustCompile(`(?m)^\s+(aggrega/\w+)\s`)
+
+// serverDocListedMethods returns the method names the listing section of the
+// package comment in the given source names, in the order it names them.
+func serverDocListedMethods(t *testing.T, src string) []string {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), "server.go", src, parser.ParseComments|parser.PackageClauseOnly)
+	if err != nil {
+		t.Fatalf("parsing the package comment: %v", err)
+	}
+	if file.Doc == nil {
+		t.Fatal("server.go carries no package comment")
+	}
+	text := file.Doc.Text()
+	const heading = "# The method and notification set"
+	start := strings.Index(text, heading)
+	if start < 0 {
+		t.Fatalf("the package comment has no %q section", heading)
+	}
+	section := text[start+len(heading):]
+	if end := strings.Index(section, "\n# "); end >= 0 {
+		section = section[:end]
+	}
+	// The notifications that follow the requests are not rows of the table.
+	if end := strings.Index(section, "\nNotifications:"); end >= 0 {
+		section = section[:end]
+	}
+	var out []string
+	for _, m := range serverDocMethodLine.FindAllStringSubmatch(section, -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
+// serverDocDifference reports, by name, the methods only the prose lists and
+// the methods only the table routes.
+func serverDocDifference(listed, routed []string) (onlyProse, onlyTable []string) {
+	inProse := map[string]bool{}
+	for _, m := range listed {
+		inProse[m] = true
+	}
+	inTable := map[string]bool{}
+	for _, m := range routed {
+		inTable[m] = true
+		if !inProse[m] {
+			onlyTable = append(onlyTable, m)
+		}
+	}
+	for m := range inProse {
+		if !inTable[m] {
+			onlyProse = append(onlyProse, m)
+		}
+	}
+	sort.Strings(onlyProse)
+	sort.Strings(onlyTable)
+	return onlyProse, onlyTable
+}
+
+// TestServerDocListsEveryRoutedMethod holds the method listing in server.go's
+// package comment to the availability table: the listing names exactly the
+// methods Methods() reports, so the prose cannot name a method the daemon does
+// not route or leave one out.
+func TestServerDocListsEveryRoutedMethod(t *testing.T) {
+	src, err := os.ReadFile("server.go")
+	if err != nil {
+		t.Fatalf("reading server.go: %v", err)
+	}
+	listed := serverDocListedMethods(t, string(src))
+	if len(listed) == 0 {
+		t.Fatal("the package comment's listing names no method; the extraction reads nothing")
+	}
+	// The comparison is proven on a listing with one request removed and one
+	// invented before it judges the real one.
+	dropped := Methods()[0]
+	planted := []string{"aggrega/notARoutedMethod"}
+	for _, m := range listed {
+		if m != dropped {
+			planted = append(planted, m)
+		}
+	}
+	if p, tbl := serverDocDifference(planted, Methods()); len(p) != 1 || p[0] != "aggrega/notARoutedMethod" ||
+		len(tbl) != 1 || tbl[0] != dropped {
+		t.Fatalf("the comparison names %v and %v for a listing missing %q and inventing a method", p, tbl, dropped)
+	}
+	onlyProse, onlyTable := serverDocDifference(listed, Methods())
+	if len(onlyProse) != 0 {
+		t.Errorf("server.go's package comment lists methods the availability table does not route: %s",
+			strings.Join(onlyProse, ", "))
+	}
+	if len(onlyTable) != 0 {
+		t.Errorf("server.go's package comment omits methods the availability table routes: %s",
+			strings.Join(onlyTable, ", "))
 	}
 }

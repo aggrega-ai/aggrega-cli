@@ -30,10 +30,12 @@
 // 🔴 The listing below is a READING AID and is not the enumeration to trust. The
 // authoritative one is the availability table in availability.go, which the
 // routing index is built from and which Methods() reports — so a method exists
-// because a row there names it, and nothing here decides anything. This prose is a
-// second copy of that table's method column, and it has drifted from it before:
-// treat a method absent here as an omission in this comment rather than as a
-// method the daemon does not carry, and read the table when the answer matters.
+// because a row there names it, and nothing here decides anything. The request
+// listing is a second copy of that table's method column, and
+// TestServerDocListsEveryRoutedMethod holds the two together: it fails when a
+// request is named here that no row routes, or routed there that is not named
+// here. The two notifications are not rows of the table, so the test does not
+// reach them.
 //
 // Requests, each answered with a result or a JSON-RPC error envelope:
 //
@@ -117,6 +119,49 @@
 //	                               the request names, from the store every project
 //	                               on the machine shares; a host the store holds
 //	                               nothing for is removed successfully
+//	aggrega/pin                    resolves one entity's sources and writes the lock beside it,
+//	                               pinning what it fetched into the workspace's content cache
+//	aggrega/entityDefinition       reads one catalog entity, by workspace name or by registry
+//	                               reference, and returns its definition
+//	aggrega/releaseClosure         lists the entities and versions a Release's lockfile
+//	                               resolves its closure to
+//	aggrega/insertionPoint         reports where a document's block at a key path ends and
+//	                               what indentation it uses, for an editor placing an entry
+//	aggrega/attachmentContainer    names the container a Feature or Component attaches into
+//	                               at a position, from the Release's graph
+//	aggrega/connectionAtPosition   reports the connection the graph draws at a position in
+//	                               a Release document
+//	aggrega/editDocument           applies a structured edit to a document and drops the
+//	                               state the session held for it
+//	aggrega/getSchema              returns the schema for an entity kind, answering in a
+//	                               workspace nobody has prepared
+//	aggrega/explainError           expands an error code into its explanation
+//	aggrega/scaffoldEntity         returns a starter document for an entity kind, or writes
+//	                               or lists a runnable example
+//	aggrega/search                 searches the offline index of the configured registries
+//	aggrega/registryList           reports the registries the session's configuration holds
+//	                               and their trust posture, without contacting any
+//	aggrega/registryAdd            registers a registry in the configuration
+//	aggrega/registryRemove         removes a registry's entry from the configuration,
+//	                               failing when the query matches nothing
+//	aggrega/registryUpdate         refreshes the offline registry index and reports what
+//	                               it could not read
+//	aggrega/publishEntity          publishes a catalog entity to a registry
+//	aggrega/publishArtifact        publishes a standalone data artifact to a registry
+//	aggrega/signArtifacts          signs published artifacts by reference
+//	aggrega/deprecateArtifact      signs and attaches a deprecation marker to a published
+//	                               version
+//	aggrega/cacheStatus            reports what the on-disk caches hold
+//	aggrega/cachePrune             reclaims cache space the caches no longer need
+//	aggrega/cacheEvict             trims the compiled-module cache to a size cap
+//	aggrega/cacheClear             wipes every cache the session addresses
+//	aggrega/configInit             seeds a workspace configuration file
+//	aggrega/configCapture          writes the effective configuration into the workspace
+//	                               at its effective values
+//	aggrega/skillsInstall          installs the skills this binary ships for the named
+//	                               assistants
+//	aggrega/skillsList             lists the skills this binary ships and the assistants
+//	                               an installation can write them for
 //	aggrega/resolve                position to the definition it names
 //	aggrega/findReferences         position to the sites referencing it
 //	aggrega/findImplementations    position to the entities implementing it
