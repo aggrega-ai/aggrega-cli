@@ -322,7 +322,8 @@ func checkSectionStrings(key string, value any) error {
 	return nil
 }
 
-// escapePointer escapes one reference token of a JSON pointer.
+// escapePointer escapes one reference token of a JSON pointer. A deliberate copy
+// of the escape: the shared vector in internal/pointerescapetest pins its result.
 func escapePointer(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "~", "~0"), "/", "~1")
 }

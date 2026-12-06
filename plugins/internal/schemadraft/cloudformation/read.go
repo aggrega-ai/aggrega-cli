@@ -566,7 +566,8 @@ func (l *lifter) number(raw json.RawMessage, path []string, member string) *json
 // pointerKey is the flags key of the property whose pointer segments are ptr.
 func pointerKey(ptr []string) string { return strings.Join(ptr, "\x00") }
 
-// unescapePointer reads one JSON pointer segment.
+// unescapePointer reads one JSON pointer segment. A deliberate copy of the
+// escape: the shared vector in internal/pointerescapetest pins its result.
 func unescapePointer(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "~1", "/"), "~0", "~")
 }

@@ -25,7 +25,8 @@ import (
 // primitive is the delicate part, it already handles the multi-line, quoted and
 // flow-context scalar shapes, and a private copy here would be a copy that
 // agrees today. The key is addressed as a pointer token, so a key carrying the
-// pointer metacharacters is escaped rather than mis-parsed.
+// pointer metacharacters is escaped rather than mis-parsed; the escape is a
+// deliberate copy that the shared vector in internal/pointerescapetest pins its result.
 //
 // It reports an error when the document does not parse, when the key is absent,
 // or when the key's value is not a scalar — none of which it repairs, because a

@@ -508,7 +508,7 @@ func findSentinelPaths(doc any, sentinel string) (paths []string, interpolated [
 
 // rfc6901Escape escapes a JSON Pointer reference token per RFC 6901: '~' becomes
 // "~0" and '/' becomes "~1", so a key carrying either character addresses the
-// intended location.
+// intended location. A deliberate copy of the escape: the shared vector in internal/pointerescapetest pins its result.
 func rfc6901Escape(token string) string {
 	token = strings.ReplaceAll(token, "~", "~0")
 	token = strings.ReplaceAll(token, "/", "~1")

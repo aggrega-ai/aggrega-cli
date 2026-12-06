@@ -335,7 +335,8 @@ func carryDefinitions(top, inner *levelBuild, parameters map[string]*levelEntry)
 }
 
 // definitionRefs returns, sorted, the definition names the $ref members inside
-// v name, each unescaped from its JSON pointer token.
+// v name, each unescaped from its JSON pointer token by a deliberate copy of the
+// escape: the shared vector in internal/pointerescapetest pins its result.
 func definitionRefs(v any) []string {
 	found := map[string]bool{}
 	var walk func(any)

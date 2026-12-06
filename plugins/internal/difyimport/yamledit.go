@@ -65,7 +65,8 @@ func emptyInSource(source []byte, credentials []importer.Credential) ([]byte, er
 	return append(out, source[at:]...), nil
 }
 
-// pointerTokens splits a JSON Pointer into its unescaped reference tokens.
+// pointerTokens splits a JSON Pointer into its unescaped reference tokens. The
+// unescape is a deliberate copy: the shared vector in internal/pointerescapetest pins its result.
 func pointerTokens(pointer string) ([]string, error) {
 	if !strings.HasPrefix(pointer, "/") {
 		return nil, fmt.Errorf("%q is not a JSON Pointer to a member", pointer)

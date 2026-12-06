@@ -1,0 +1,17 @@
+{
+  "description": "RFC 6901 JSON Pointer reference-token escape. escape(token) replaces each ~ with ~0 and then each / with ~1; unescape(escaped) replaces each ~1 with / and then each ~0 with ~. Every case holds in both directions.",
+  "cases": [
+    {"name": "plain", "token": "labels", "escaped": "labels"},
+    {"name": "slash", "token": "component.aggrega.ai/type", "escaped": "component.aggrega.ai~1type"},
+    {"name": "tilde", "token": "a~b", "escaped": "a~0b"},
+    {"name": "literal-tilde-one", "token": "~1", "escaped": "~01"},
+    {"name": "literal-tilde-zero", "token": "~0", "escaped": "~00"},
+    {"name": "slash-then-tilde", "token": "/~", "escaped": "~1~0"},
+    {"name": "tilde-then-slash", "token": "~/", "escaped": "~0~1"},
+    {"name": "empty", "token": "", "escaped": ""},
+    {"name": "only-slashes", "token": "///", "escaped": "~1~1~1"},
+    {"name": "only-tildes", "token": "~~~", "escaped": "~0~0~0"},
+    {"name": "mixed-separators", "token": "~/~/", "escaped": "~0~1~0~1"},
+    {"name": "non-ascii", "token": "café/ラベル~1", "escaped": "café~1ラベル~01"}
+  ]
+}
