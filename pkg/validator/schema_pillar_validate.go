@@ -138,17 +138,18 @@ func ValidateSchemaPillars(
 			opts = append(opts, compactform.WithSchemaLibraries(libraries))
 		}
 		if _, err := compactform.Compile(valueNode, opts...); err != nil {
-			// The compile failure is carried by the chain beneath the envelope and
-			// not repeated in its sentence: every surface printing the chain, the
-			// terminal's caused-by frames and the one-line forms alike, would
-			// otherwise state it twice.
+			// The sentence states the compile failure, so a surface printing the
+			// envelope alone (the editor's entry, a tool's result line) carries it.
+			// The link beneath is a single-unwrap one whose text is that failure, so
+			// the surfaces that also walk the chain, the terminal's caused-by frames
+			// and the one-line chain, find its text already present and skip it.
 			return cerrors.Wrap(
-				fmt.Errorf("%w: %w", ErrSchemaPillarBodyCompile(), err),
+				pillarBodyCompileFailure{cause: err},
 				cerrors.CatalogError,
 				cerrors.SourceLocation{File: nodeorigin.DocumentOr(valueNode, filePath), Line: valueNode.Line},
 				fmt.Sprintf(
-					"%s %q: %s body failed to compile to JSON Schema 2020-12",
-					entityKind, entityName, schemasurface.Pillar(keyNode.Value),
+					"%s %q: %s body failed to compile to JSON Schema 2020-12: %s",
+					entityKind, entityName, schemasurface.Pillar(keyNode.Value), err.Error(),
 				),
 			)
 		}
@@ -420,3 +421,15 @@ func yamlNodeKindName(k yaml.Kind) string {
 		return "unknown YAML node kind"
 	}
 }
+
+// pillarBodyCompileFailure is the link beneath a schema pillar body's refusal. It
+// names the refusal's condition to errors.Is and unwraps to the compact-form
+// failure, and its text is that failure alone, so a chain rendering that finds
+// the refusal's sentence already stating it prints it once.
+type pillarBodyCompileFailure struct{ cause error }
+
+func (f pillarBodyCompileFailure) Error() string { return f.cause.Error() }
+
+func (f pillarBodyCompileFailure) Unwrap() error { return f.cause }
+
+func (f pillarBodyCompileFailure) Is(target error) bool { return target == errSchemaPillarBodyCompile }
