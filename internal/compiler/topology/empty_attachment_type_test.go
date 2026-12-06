@@ -52,7 +52,7 @@ spec:
 
 // subsystemWideAttachment writes the attachment on the subsystem holding the
 // consuming component, so it draws its connection from every component there.
-// The target sits outside the subsystem, so the only component the attachment
+// The target sits in a sibling subsystem, so the only component the attachment
 // reaches is the one declaring the requirement.
 func subsystemWideAttachment(featureType string) (agg, rel string) {
 	return `apiVersion: aggrega.ai/v1beta1
@@ -72,9 +72,10 @@ spec:
       components:
         worker:
           type: app/svc:1.0.0
-  components:
-    db:
-      type: app/db:1.0.0
+    store:
+      components:
+        db:
+          type: app/db:1.0.0
 `, ""
 }
 
