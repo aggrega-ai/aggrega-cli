@@ -423,6 +423,16 @@ jobs:
           name: embedded-guests
           path: aggrega-cli
 
+      - name: Refuse to build with something listening on the closed proxy port
+        # Deliberately mirrors the --isolated check in aggrega-docs/scripts/check-import-examples.sh,
+        # which cannot be called here: it would run every import example, the import-examples job's work.
+        # The proxies below point at 127.0.0.1:9, so a listener there would lead the build somewhere.
+        run: |
+          if (exec 3<>"/dev/tcp/127.0.0.1/9") 2>/dev/null; then
+            echo "something listens on 127.0.0.1:9, the closed port the offline build points its proxies at" >&2
+            exit 2
+          fi
+
       - name: Build the structured-source example, off the network
         # The Recipe's source: names a file beside it, so nothing is fetched.
         # The build runs offline, with HTTP proxies at a closed loopback port, in
