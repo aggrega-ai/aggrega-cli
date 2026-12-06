@@ -594,17 +594,19 @@ func TestWorkspaceRootFromArgsForms(t *testing.T) {
 	t.Parallel()
 	env := frozenEnv(map[string]string{envWorkspaceRoot: "/from/env"})
 	rows := []struct {
-		name string
-		args []string
-		look func(string) string
+		name     string
+		args     []string
+		look     func(string) string
+		wantRoot string
+		wantOK   bool
 	}{
-		{"equals form", []string{"--workspace-root=/d"}, nil},
-		{"separate value", []string{"--workspace-root", "/d", "build"}, nil},
-		{"explicit empty beats env", []string{"--workspace-root="}, env},
-		{"unknown flag before it", []string{"--no-such-flag", "--workspace-root=/d"}, nil},
-		{"environment fallback", []string{"build"}, env},
-		{"neither", []string{"build"}, frozenEnv(nil)},
-		{"unknown shorthand", []string{"-w", "/d", "build"}, env},
+		{"equals form", []string{"--workspace-root=/d"}, nil, "/d", true},
+		{"separate value", []string{"--workspace-root", "/d", "build"}, nil, "/d", true},
+		{"explicit empty beats env", []string{"--workspace-root="}, env, "", true},
+		{"unknown flag before it", []string{"--no-such-flag", "--workspace-root=/d"}, nil, "/d", true},
+		{"environment fallback", []string{"build"}, env, "/from/env", true},
+		{"neither", []string{"build"}, frozenEnv(nil), "", false},
+		{"unknown shorthand", []string{"-w", "/d", "build"}, env, "/from/env", true},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
@@ -613,6 +615,10 @@ func TestWorkspaceRootFromArgsForms(t *testing.T) {
 				look = frozenEnv(nil)
 			}
 			root, ok := workspaceRootFromArgs(row.args, look)
+			if root != row.wantRoot || ok != row.wantOK {
+				t.Fatalf("workspaceRootFromArgs(%q) = (%q, %v), want (%q, %v)",
+					row.args, root, ok, row.wantRoot, row.wantOK)
+			}
 
 			// The same vector through a copy of the root command's own flag set.
 			fs := pflag.NewFlagSet("root", pflag.ContinueOnError)
