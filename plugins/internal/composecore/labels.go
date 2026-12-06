@@ -183,7 +183,10 @@ func authoredServiceLabels(raw any) (map[string]any, error) {
 // buildSingleOriginMap returns a per-service origins map for the simple
 // case where every service in a merged compose document shares one
 // nodeCtx — the single-origin scenario for sourced-mode rendering.
-// Future multi-origin call sites build the map directly per service.
+// A map with a different origin per service is built directly per service; no
+// production caller does so today, and the multi-origin arm of
+// injectAggregaLabelsIntoServices is held by
+// TestInjectAggregaLabelsIntoServices_TwoOrigins rather than by a live path.
 func buildSingleOriginMap(doc map[string]any, nodeCtx rendercore.NodeRenderContext) map[string]rendercore.NodeRenderContext {
 	origins := map[string]rendercore.NodeRenderContext{}
 	if doc == nil {

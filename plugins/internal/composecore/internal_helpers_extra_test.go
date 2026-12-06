@@ -182,6 +182,37 @@ func TestInjectAggregaLabelsIntoServices_EveryArm(t *testing.T) {
 	}
 }
 
+// TestInjectAggregaLabelsIntoServices_TwoOrigins pins the multi-origin arm of
+// per-service label injection: two services whose origins differ each take
+// their own origin's provenance and neither takes the other's. No production
+// caller builds such a map today, so this test is what holds the arm.
+func TestInjectAggregaLabelsIntoServices_TwoOrigins(t *testing.T) {
+	t.Parallel()
+	doc := map[string]any{
+		"services": map[string]any{
+			"web": map[string]any{"image": "w"},
+			"api": map[string]any{"image": "a"},
+		},
+	}
+	origins := map[string]renderer.NodeRenderContext{
+		"web": {NodeID: "n-web", LabelComponentID: "comp-web"},
+		"api": {NodeID: "n-api", LabelComponentID: "comp-api"},
+	}
+	if err := injectAggregaLabelsIntoServices(doc, origins, "n", "src.yaml"); err != nil {
+		t.Fatalf("injectAggregaLabelsIntoServices: %v", err)
+	}
+	services := doc["services"].(map[string]any)
+	for name, want := range map[string]string{"web": "comp-web", "api": "comp-api"} {
+		labels, ok := services[name].(map[string]any)["labels"].(map[string]any)
+		if !ok {
+			t.Fatalf("service %q received no labels: %v", name, services[name])
+		}
+		if got := labels["aggrega.ai/component-id"]; got != want {
+			t.Errorf("service %q component-id = %v, want %q", name, got, want)
+		}
+	}
+}
+
 // TestApplyContainerSecurityContext_EveryField pins each documented
 // field translation: read-only root FS, capabilities add/drop, user
 // formatting with and without group.
