@@ -4,6 +4,7 @@
 package resolver
 
 import (
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -78,7 +79,10 @@ func isConstraintCheckType(expr ast.Expr) bool {
 }
 
 // classifiersAndReaders counts the checks declaring the catalog-miss sentinel
-// and the other checks that read the catalog-presence fact.
+// and the other checks that read the catalog-presence fact. The census covers
+// the resolver package's own source only: a check declared in another package
+// that raises the same sentinel through the shared halt is not counted here,
+// and the run-time test below is what holds the classifier reached.
 func classifiersAndReaders(checks []declaredCheck) (classifiers, readers int) {
 	for _, c := range checks {
 		if c.sentinel == "ErrGuardEntityViewInconsistency" {
@@ -113,6 +117,31 @@ func parseSource(t *testing.T, name, src string) (map[string]*ast.File, *token.F
 		t.Fatalf("parse planted source: %v", err)
 	}
 	return map[string]*ast.File{name: file}, fset
+}
+
+// TestCatalogMissReachesTheClassifierWhenTheRulesRun drives the declared rules
+// over a view whose component type no catalog entry answers, and asserts the
+// classifier raised exactly one finding. The census above counts declarations;
+// only a run proves the classifier is still invoked, so a rule suite that
+// stopped asking it would leave a missing entry unreported.
+func TestCatalogMissReachesTheClassifierWhenTheRulesRun(t *testing.T) {
+	t.Parallel()
+
+	view := newNormalizedView(normalized(t, oneBareComponent("core/absent:1.0.0", nil)), nil, notFoundCatalog(), nil)
+	errs, err := runDeclaredRules(nil, view, "", "Aggregate demo", "")
+	if err != nil {
+		t.Fatalf("running the declared rules returned an error: %v", err)
+	}
+	classified := 0
+	for _, e := range errs {
+		if errors.Is(e, ErrGuardEntityViewInconsistency()) {
+			classified++
+		}
+	}
+	if classified != 1 {
+		t.Fatalf("the declared rules raised %d findings of the catalog-miss sentinel over one missing entry; want exactly 1 (all findings: %v)",
+			classified, errs)
+	}
 }
 
 func TestCatalogMissIsClassifiedByExactlyOneCheck(t *testing.T) {

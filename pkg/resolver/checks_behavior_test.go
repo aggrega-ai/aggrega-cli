@@ -3450,8 +3450,22 @@ spec:
 		{"nested scopes with a routed entry", header + `  boundaries:
     outer:
       directory: ./outer
+      annotations:
+        feature.myco/scope: "outer-value"
       components:
-        api: {}
+        api:
+          annotations:
+            feature.myco/own: "api-value"
+          features:
+            tls:
+              uses:
+                db:
+                  main:
+                    target: store
+                    inject:
+                      env:
+                        - in: DB_URL
+                          from: value
       aggregates:
         data:
           components:
@@ -3505,6 +3519,35 @@ spec:
 			sort.Strings(wantComponents)
 			if !equalStrings(gotComponents, wantComponents) {
 				t.Errorf("the view records components %v; the shared walker visits %v", gotComponents, wantComponents)
+			}
+
+			if tc.name != "nested scopes with a routed entry" {
+				return
+			}
+			api, store := view.releaseEntrySites["api"], view.releaseEntrySites[types.JoinQualifiedID("data", "store")]
+			if api.site.ScopePath != "outer" || api.site.Component != "api" || len(api.routedKeys) != 0 {
+				t.Errorf("api is written directly under outer; the view records %+v", api)
+			}
+			if store.site.ScopePath != "outer" || store.site.Component != "" || !equalStrings(store.routedKeys, []string{"aggregates", "data", "components", "store"}) {
+				t.Errorf("store is routed through outer's sub-module; the view records %+v", store)
+			}
+			var gotAnnotations []string
+			for _, a := range view.annotations {
+				gotAnnotations = append(gotAnnotations,
+					a.Component+"@"+a.Site.ScopePath+"/"+a.Site.Component+":"+a.Key)
+			}
+			wantAnnotations := []string{"@outer/:feature.myco/scope", "api@outer/api:feature.myco/own"}
+			if !equalStrings(gotAnnotations, wantAnnotations) {
+				t.Errorf("the view records annotations %v; want %v (order included)", gotAnnotations, wantAnnotations)
+			}
+			var gotDeliveries []string
+			for _, d := range view.releaseDeliveries {
+				gotDeliveries = append(gotDeliveries,
+					d.Site.ScopePath+"/"+d.Site.Component+":"+d.Attachment+"."+d.Socket+"."+d.Alias+":"+d.Mechanism)
+			}
+			wantDeliveries := []string{"outer/api:tls.db.main:env"}
+			if !equalStrings(gotDeliveries, wantDeliveries) {
+				t.Errorf("the view records deliveries %v; want %v", gotDeliveries, wantDeliveries)
 			}
 		})
 	}

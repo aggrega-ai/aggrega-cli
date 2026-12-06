@@ -451,12 +451,7 @@ func (v *normalizedView) collectBoundaryContent(nr types.NormalizedRelease) {
 	// because the operator declared no such scope and it has no key to name.
 	_ = types.WalkInstanceTree(rel.Spec.Boundaries, types.BoundaryTree(), "", struct{}{},
 		types.InstanceTreeVisitor[types.Boundary, types.BoundaryComponent, struct{}]{
-			Path: func(parent, name string, synthesized bool) string {
-				if synthesized {
-					return ""
-				}
-				return joinBoundaryPath(parent, name, synthesized)
-			},
+			Path: constraint.JoinBoundaryScope,
 			Enter: func(b types.Boundary, _, path string, acc struct{}) struct{} {
 				if !b.Synthesized {
 					v.boundaryFeatures[path] = b.Features
