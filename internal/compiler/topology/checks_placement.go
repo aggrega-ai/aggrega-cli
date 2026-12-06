@@ -53,7 +53,9 @@ var subModuleIsPlaced = constraint.Check[
 			}
 		}
 		return []constraint.Objection{
-			s.Raise(ErrUnplacedSubModule(), s.ModulePath()),
+			s.RaiseWithAdvice(ErrUnplacedSubModule(),
+				"Route it into a boundary under `aggregates`, or name its components there under `components`.",
+				constraint.Uncaptioned(s.ModulePath())),
 		}
 	},
 }
@@ -152,7 +154,9 @@ var componentIsPlaced = constraint.Check[
 			}
 		}
 		return []constraint.Objection{
-			s.Raise(ErrUnplacedComponent(), node),
+			s.RaiseWithAdvice(ErrUnplacedComponent(),
+				"Name it under a boundary's `components`, or place the sub-module that contributes it under `aggregates`.",
+				constraint.Uncaptioned(node)),
 		}
 	},
 }
@@ -283,7 +287,9 @@ var boundaryComponentResolves = constraint.Check[
 			return nil
 		}
 		return []constraint.Objection{
-			s.Raise(ErrUnresolvedBoundaryComponent(), reference),
+			s.RaiseWithAdvice(ErrUnresolvedBoundaryComponent(),
+				"Correct the name, or remove the entry.",
+				constraint.Uncaptioned(reference)),
 		}
 	},
 }

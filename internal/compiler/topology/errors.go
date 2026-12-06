@@ -258,7 +258,7 @@ func ErrSubAggregateNameCollision() error { return errSubAggregateNameCollision 
 
 var errSubAggregateNameCollision = cerrors.Register("sub-aggregate-name-collision", cerrors.Meta{
 	ShortCode: "E0073",
-	Message:   "flattened node ID collision: rename one of the colliding instances so their flattened IDs differ",
+	Message:   "flattened node ID collision: two instances flatten to one ID",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
@@ -286,8 +286,7 @@ func ErrSubsystemComponentIdentityCollision() error { return errSubsystemCompone
 
 var errSubsystemComponentIdentityCollision = cerrors.Register("subsystem-component-identity-collision", cerrors.Meta{
 	ShortCode: "E0294",
-	Message: "components in different subsystems take the same identity: rename one of them, " +
-		"since a subsystem contributes nothing to a component's identity",
+	Message:   "components in different subsystems take the same identity",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
@@ -424,7 +423,7 @@ func ErrUnplacedSubModule() error { return errUnplacedSubModule }
 
 var errUnplacedSubModule = cerrors.Register("unplaced-sub-module", cerrors.Meta{
 	ShortCode: "E0076",
-	Message:   "sub-module placed in no boundary: route it into a boundary under `aggregates`, or name its components there under `components`",
+	Message:   "sub-module placed in no boundary",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
@@ -450,7 +449,7 @@ func ErrUnplacedComponent() error { return errUnplacedComponent }
 
 var errUnplacedComponent = cerrors.Register("unplaced-component", cerrors.Meta{
 	ShortCode: "E0260",
-	Message:   "component placed in no boundary: name it under a boundary's `components`, or place the sub-module that contributes it under `aggregates`",
+	Message:   "component placed in no boundary",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
@@ -490,6 +489,6 @@ func ErrUnresolvedBoundaryComponent() error { return errUnresolvedBoundaryCompon
 
 var errUnresolvedBoundaryComponent = cerrors.Register("unresolved-boundary-component", cerrors.Meta{
 	ShortCode: "E0261",
-	Message:   "boundary names a component the composition does not hold: correct the name, or remove the entry",
+	Message:   "boundary names a component the composition does not hold",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })

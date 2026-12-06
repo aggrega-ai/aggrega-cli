@@ -356,7 +356,7 @@ func flattenAggregate(
 							fmt.Sprintf("id %q", id),
 							fmt.Sprintf("path %q", childPrefix),
 							fmt.Sprintf("collides with existing entry from %q", existing.SourceAggregate),
-						}, ""))
+						}, "Rename one of the colliding instances so their flattened IDs differ."))
 				}
 				result.Nodes.Set(id, node)
 			}

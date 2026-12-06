@@ -246,13 +246,13 @@ var errOverriddenAnnotation = cerrors.Register("overridden-annotation", cerrors.
 // One sentinel covers both because the remedy is one remedy: rename the
 // component. What differs between the classes is only which rule the new name
 // has to satisfy, and that travels as the occurrence's own detail rather than as
-// a second registered sentence — so the registered wording states the remedy
-// that is true for every occurrence and states no rule it would be wrong about.
+// a second registered sentence — so the registered wording states the fault only
+// and states no rule it would be wrong about, and the raise site supplies the
+// remedy.
 func ErrUnusableComponentIdentity() error { return errUnusableComponentIdentity }
 
 var errUnusableComponentIdentity = cerrors.Register("unusable-component-identity", cerrors.Meta{
 	ShortCode: "E0262",
-	Message: "component identity cannot be the name its emitted resources are stamped with: " +
-		"rename the component",
+	Message:   "component identity cannot be the name its emitted resources are stamped with",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })

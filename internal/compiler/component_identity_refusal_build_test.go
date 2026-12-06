@@ -183,6 +183,9 @@ func TestComponentIdentityRefusal_HaltsOnAnIdentityThatCannotBeStamped(t *testin
 				if !strings.Contains(rendered, row.identity) {
 					t.Errorf("violation %d does not name the offending identity %q: %s", i, row.identity, rendered)
 				}
+				if !strings.HasPrefix(violation.Advice, "Rename the component") {
+					t.Errorf("violation %d advice = %q; want it to open with the remedy", i, violation.Advice)
+				}
 				if !strings.Contains(rendered, row.wantMessage) {
 					t.Errorf("violation %d does not name the rule %q the identity failed: %s",
 						i, row.wantMessage, rendered)

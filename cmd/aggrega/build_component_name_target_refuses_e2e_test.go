@@ -208,8 +208,8 @@ func TestBuild_CapitalsComponentNameIsRefusedWhereItWasWritten(t *testing.T) {
 	}
 	for _, want := range []string{
 		"spec.components." + capitalsComponentName, // the field the developer wrote
-		"release name",         // the target's own name for what refused
-		"rename the component", // the remedy
+		"release name",  // the target's own name for what refused
+		"choose a name", // the remedy
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the halt does not carry %q; got %v", want, err)

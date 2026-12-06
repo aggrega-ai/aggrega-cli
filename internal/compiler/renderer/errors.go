@@ -147,7 +147,7 @@ func ErrUnmappedCustomMechanism() error { return errUnmappedCustomMechanism }
 
 var errUnmappedCustomMechanism = cerrors.Register("custom-mechanism-has-no-mapping", cerrors.Meta{
 	ShortCode: "E0062",
-	Message:   "custom inject mechanism has no matching key in injectMapping output; add the mechanism's key to the Recipe injectMapping",
+	Message:   "custom inject mechanism has no matching key in injectMapping output",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
@@ -1291,7 +1291,7 @@ func ErrComponentIdentityTargetRefuses() error { return errComponentIdentityTarg
 
 var errComponentIdentityTargetRefuses = cerrors.Register("component-identity-target-refuses", cerrors.Meta{
 	ShortCode: "E0263",
-	Message:   "the target will not accept a name derived from this component's authored identity: rename the component",
+	Message:   "the target will not accept a name derived from this component's authored identity",
 	RulePlace: cerrors.RuleEvaluatedElsewhere("The provider guest that renders for the target decides whether a name derived from the " +
 		"component's authored identity is one the target accepts, and returns its own reason and the " +
 		"kind of name it covers verbatim. The grammar belongs to the target and is the guest's to " +

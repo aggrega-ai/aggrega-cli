@@ -596,6 +596,11 @@ spec:
 			if !slices.Equal(got, tc.wantFields) {
 				t.Fatalf("one fault must be reported once, at the key its author edits; want %v, got %v", tc.wantFields, got)
 			}
+			code := "unplaced-component"
+			if errors.Is(tc.sentinel, ErrUnplacedSubModule()) {
+				code = "unplaced-sub-module"
+			}
+			assertPlacementRemedy(t, code, multi.Violations)
 		})
 	}
 }
@@ -1145,6 +1150,7 @@ spec:
 			if got := multi.Violations[0].Entity; got != "Release demo-prod" {
 				t.Fatalf("the diagnostic must name the document the rule is about; got %q", got)
 			}
+			assertPlacementRemedy(t, "unresolved-boundary-component", multi.Violations)
 		})
 	}
 }

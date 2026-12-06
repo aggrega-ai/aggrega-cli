@@ -526,14 +526,16 @@ var ComponentIdentityIsUsable = constraint.Check[
 			// The opening is named rather than described. It is the only part of the
 			// identity the author has to change, and an author told that a name is
 			// reserved without being told how much of it is cannot act on that.
-			return []constraint.Objection{s.RaiseWith(
+			return []constraint.Objection{s.RaiseWithAdvice(
 				ErrUnusableComponentIdentity(),
+				"Rename the component so its name does not open with the reserved text.",
 				constraint.Uncaptioned(identity),
 				constraint.Captioned("which must not open with the reserved", opening),
 			)}
 		default:
-			return []constraint.Objection{s.RaiseWith(
+			return []constraint.Objection{s.RaiseWithAdvice(
 				ErrUnusableComponentIdentity(),
+				"Rename the component to a name that meets the rule above.",
 				constraint.Uncaptioned(identity),
 				constraint.Captioned("which must", defect.Requirement()),
 			)}

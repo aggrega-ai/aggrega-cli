@@ -204,6 +204,9 @@ func TestTwoSubsystemsDeclaringOneNameHaltsTheBuild(t *testing.T) {
 	// author holding only the printed halt can find both declarations. It is read
 	// off the rendered finding rather than off the occurrence's own values,
 	// because the registered sentence and the remedy are composed there.
+	if want := "Rename one of the components, since a subsystem contributes nothing to a component's identity."; reported[0].Advice != want {
+		t.Errorf("advice = %q, want %q", reported[0].Advice, want)
+	}
 	rendered := reported[0].Error()
 	for _, want := range []string{
 		"components in different subsystems take the same identity",

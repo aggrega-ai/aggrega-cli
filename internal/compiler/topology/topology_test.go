@@ -482,6 +482,9 @@ func TestErrSubAggregateNameCollision_HaltsOnOverwrite(t *testing.T) {
 	if !errors.Is(err, ErrSubAggregateNameCollision()) {
 		t.Errorf("expected ErrSubAggregateNameCollision, got %v", err)
 	}
+	if want := "Rename one of the colliding instances"; !strings.Contains(err.Error(), want) {
+		t.Errorf("the raise path must carry the remedy %q; got %v", want, err)
+	}
 }
 
 func TestBuild_DeterministicEdgeOrder(t *testing.T) {

@@ -177,6 +177,12 @@ func TestSettleComposedComponentIdentity_HaltsWhenNoLengthWouldHelp(t *testing.T
 		t.Errorf("the exchange took %d passes; a refusal carrying no bound leaves nothing to try, "+
 			"so it must stop on the first", len(oracle.seen))
 	}
+	if want := "rename the parts the identity is composed from so the target accepts the name they reach"; !strings.HasSuffix(err.Error(), want) {
+		t.Errorf("the raise must end with the remedy %q; got %v", want, err)
+	}
+	if sentence := ErrComponentIdentityTargetRefuses().Error(); strings.Contains(sentence, "rename") {
+		t.Errorf("the registered sentence %q still carries a remedy", sentence)
+	}
 	if !strings.Contains(err.Error(), "release name") {
 		t.Errorf("the halt must carry the target's own name for what refused; got %v", err)
 	}
@@ -341,12 +347,14 @@ func TestSettleAuthoredComponentIdentity_RefusesAndNamesTheAuthoredField(t *test
 	if code, ok := cerrors.ShortCodeOf(err); !ok || code != "E0263" {
 		t.Errorf("the refusal must carry the condition's short code; got %q (present=%v)", code, ok)
 	}
+	if want := "choose a name of at most 12 characters that the target accepts"; !strings.HasSuffix(err.Error(), want) {
+		t.Errorf("the raise must end with the remedy %q; got %v", want, err)
+	}
 	for _, want := range []string{
 		"spec.components.PAYMENTS", // the field the developer wrote
 		"release name",             // the target's own name for what refused
 		"at most 53 characters",    // the target's own reason, carried verbatim
 		"at most 12 characters",    // the budget, so a new name is chosen once rather than twice
-		"rename the component",     // the remedy
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the refusal does not carry %q; got %v", want, err)
@@ -397,6 +405,9 @@ func TestSettleComposedComponentIdentity_ReportsABoundTheSchemeCannotReach(t *te
 	}
 	if !strings.Contains(err.Error(), "shorter than any identity the compiler can compose") {
 		t.Errorf("the halt must say the bound is below what the scheme can reach; got %v", err)
+	}
+	if want := "shorten the parts the identity is composed from"; !strings.HasSuffix(err.Error(), want) {
+		t.Errorf("the raise must end with the remedy %q; got %v", want, err)
 	}
 	if !strings.Contains(err.Error(), "shorten the parts") {
 		t.Errorf("the halt must name the remedy the author can carry out; got %v", err)

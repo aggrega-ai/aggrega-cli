@@ -50,8 +50,9 @@ var ComponentIdentityIsDeclaredOnce = constraint.Check[
 		// the two ends of a single fact — which containers the name was written in
 		// — and a reader needs them side by side to see that the pair is the
 		// finding.
-		return []constraint.Objection{s.RaiseWith(
+		return []constraint.Objection{s.RaiseWithAdvice(
 			ErrSubsystemComponentIdentityCollision(),
+			"Rename one of the components, since a subsystem contributes nothing to a component's identity.",
 			constraint.Uncaptioned(s.NodeID()),
 			constraint.Captioned("declared under subsystems", strings.Join(declaring, ", ")),
 		)}

@@ -1336,8 +1336,9 @@ var AttachmentInjectMappingCoversEveryAuthoredMechanism = constraint.Check[
 			if declared.Mapped {
 				continue
 			}
-			out = append(out, s.RaiseWith(
+			out = append(out, s.RaiseWithAdvice(
 				ErrUnmappedCustomMechanism(),
+				"Add the mechanism's key to the injectMapping output of that FeatureRecipe.",
 				constraint.Uncaptioned(declared.Mechanism),
 				constraint.Captioned("recipe", declared.Recipe),
 			))

@@ -245,4 +245,9 @@ func TestInjectMappingMechanismRuleIsPositionedAtTheAttachment(t *testing.T) {
 	if !stderrors.Is(halt, ErrUnmappedCustomMechanism()) {
 		t.Errorf("the halt must carry the condition's own identity; got %v", halt)
 	}
+	// The registered sentence states the fault; the remedy is supplied where the
+	// rule raises it.
+	if want := "Add the mechanism's key to the injectMapping output of that FeatureRecipe"; !strings.Contains(halt.Error(), want) {
+		t.Errorf("the raise must carry the remedy %q; got %v", want, halt)
+	}
 }
