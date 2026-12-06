@@ -4,10 +4,13 @@
 package catalog
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
 )
 
 // TestRecipeCatalogShellRefusesAComponentRead pins that the Catalog shell the lazy
@@ -52,6 +55,45 @@ func TestRecipeCatalogShellRefusesAComponentRead(t *testing.T) {
 				}
 			}()
 			read()
+		})
+	}
+}
+
+// shellMissPuller reports every registry fetch as a miss.
+type shellMissPuller struct{}
+
+func (shellMissPuller) Pull(_ context.Context, reference, tag string) (*oci.PullResult, error) {
+	return nil, fmt.Errorf("fetch %s:%s: %w", reference, tag, oci.ErrFetchNotFound())
+}
+
+func (shellMissPuller) RegistryPrefix() string { return "hub.aggrega.ai" }
+
+// TestLazyClosureLookupAbsentComponentIsNotFound pins that a Component reference no
+// catalog directory holds resolves through the lazy closure lookup as NotFound with
+// no error and no panic, under the Component hint and under no hint, even though the
+// lookup's tier-1 base is the Component-less shell.
+func TestLazyClosureLookupAbsentComponentIsNotFound(t *testing.T) {
+	ws := t.TempDir()
+	cd := filepath.Join(ws, "catalog")
+	writeCatalogFile(t, cd, "base.yaml", ancestryBaseCompYAML)
+
+	lookup := NewLazyLookup(ws, ".aggrega/cache", []string{cd}, nil).
+		ClosureLookup(shellMissPuller{}, ws, ".aggrega/cache", nil, nil, nil)
+
+	for _, hint := range []string{"component", ""} {
+		t.Run("hint="+hint, func(t *testing.T) {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Fatalf("resolving an absent Component panicked: %v", r)
+				}
+			}()
+			res, err := lookup.ResolveCatalogEntity(context.Background(), "core/absent/nothing:1.0.0", hint)
+			if err != nil {
+				t.Fatalf("ResolveCatalogEntity: %v", err)
+			}
+			if !res.NotFound {
+				t.Errorf("got resolution %+v; want NotFound", res)
+			}
 		})
 	}
 }

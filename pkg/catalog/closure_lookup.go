@@ -1173,6 +1173,12 @@ func (l *catalogLookup) tier1Ladder() []tier1Rung {
 func (l *catalogLookup) tier1RungsFor(entityKind string) []tier1Rung {
 	var rungs []tier1Rung
 	for _, rung := range l.tier1Ladder() {
+		// A catalog that loads no Components (the lazy backing's shell) has no
+		// Component rung: its Components are answered before this ladder is asked,
+		// so a reference reaching it is a miss here, not a read of an absent index.
+		if rung.entityKind == closure.KindComponent && !l.catalog.holdsComponentIndex() {
+			continue
+		}
 		if closure.KindReadableAs(entityKind, rung.entityKind) {
 			rungs = append(rungs, rung)
 		}

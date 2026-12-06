@@ -2576,12 +2576,16 @@ func (c *Catalog) resolveComponentKey(typeURI string) (string, bool, error) {
 	})
 }
 
+// holdsComponentIndex reports whether c indexes the Components it serves, which a
+// shell over a backing that loads them elsewhere does not.
+func (c *Catalog) holdsComponentIndex() bool { return !c.componentsNotLoaded }
+
 // componentIndex returns the Component index a read is made on. A shell that
 // carries no Components (componentsNotLoaded) halts here with an internal-invariant
 // failure naming the fault: the caller holds a shell where it needed a backing
 // that loads Components, and an empty index would read as "no such Component".
 func (c *Catalog) componentIndex() map[string]types.Component {
-	if c.componentsNotLoaded {
+	if !c.holdsComponentIndex() {
 		panic("internal invariant: Component read on a Catalog shell whose components not loaded; " +
 			"resolve Components through the backing that holds them")
 	}
