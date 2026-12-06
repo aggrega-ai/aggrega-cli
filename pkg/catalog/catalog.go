@@ -219,6 +219,14 @@ type Catalog struct {
 	// directories, and a Catalog literal, leave it unset.
 	recipeSetsFromPinsAlone bool
 
+	// componentsNotLoaded marks a Catalog shell built over a backing that holds its
+	// Components elsewhere (the lazy backing's recipeCatalog), so its Components
+	// index is empty by construction rather than because nothing was authored. It
+	// is set where the shell is built and read in componentIndex alone, the one
+	// way a reader reaches the index, so an empty answer from a shell cannot be
+	// mistaken for "no such Component".
+	componentsNotLoaded bool
+
 	// carriedImporters holds, keyed like Plugins (<pluginType>/<name>:<version>),
 	// the importer entities this view serves from what the binary carries of the
 	// core plugins it does not embed, each beside the digest of the module it
@@ -972,8 +980,9 @@ func (c *Catalog) validateSchemaPillarsPass() error {
 	var validationErrors []error
 	schemaLibraries := c.defaultSchemaLibraries()
 
-	componentNames := make([]string, 0, len(c.Components))
-	for name := range c.Components {
+	components := c.componentIndex()
+	componentNames := make([]string, 0, len(components))
+	for name := range components {
 		componentNames = append(componentNames, name)
 	}
 	sort.Strings(componentNames)
@@ -2392,8 +2401,8 @@ func (c *Catalog) resolveAllExtendsFrom(parents extendsParents) []*validator.Val
 		c.narrowingWarnings = append(c.narrowingWarnings, composition.Narrowings...)
 	}
 
-	compKeys := make([]string, 0, len(c.Components))
-	for k := range c.Components {
+	compKeys := make([]string, 0, len(c.componentIndex()))
+	for k := range c.componentIndex() {
 		compKeys = append(compKeys, k)
 	}
 	sort.Strings(compKeys)
@@ -2562,9 +2571,21 @@ func (r *extendsRefusal) refine(kind envelope.Kind, name string, errs []*validat
 // that picks among coexisting versions; resolveFeatureKey /
 // resolveAggregateKey mirror it for the other by-name kinds.
 func (c *Catalog) resolveComponentKey(typeURI string) (string, bool, error) {
-	return selectEntityVersion(c.Components, typeURI, func(v types.Component) (string, string) {
+	return selectEntityVersion(c.componentIndex(), typeURI, func(v types.Component) (string, string) {
 		return v.Metadata.Name, v.Metadata.Version
 	})
+}
+
+// componentIndex returns the Component index a read is made on. A shell that
+// carries no Components (componentsNotLoaded) halts here with an internal-invariant
+// failure naming the fault: the caller holds a shell where it needed a backing
+// that loads Components, and an empty index would read as "no such Component".
+func (c *Catalog) componentIndex() map[string]types.Component {
+	if c.componentsNotLoaded {
+		panic("internal invariant: Component read on a Catalog shell whose components not loaded; " +
+			"resolve Components through the backing that holds them")
+	}
+	return c.Components
 }
 
 // componentOfType returns the Component this catalog's own index resolves
@@ -2590,7 +2611,7 @@ func (c *Catalog) componentOfType(typeURI string) (types.Component, bool) {
 // it. c is not changed.
 func (c *Catalog) WithoutEntitiesAuthoredIn(leaveOut func(document string) bool) *Catalog {
 	view := *c
-	view.Components = withoutAuthoredIn(c, "Component", c.Components, leaveOut)
+	view.Components = withoutAuthoredIn(c, "Component", c.componentIndex(), leaveOut)
 	view.Recipes = withoutAuthoredIn(c, "Recipe", c.Recipes, leaveOut)
 	return &view
 }

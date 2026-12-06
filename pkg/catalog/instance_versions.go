@@ -767,7 +767,7 @@ func inVersionOrder(versions []string) []string {
 // catalog's own Component index holds, in the order inVersionOrder gives.
 func (c *Catalog) ComponentVersions(name string) []string {
 	var held []string
-	for _, comp := range c.Components {
+	for _, comp := range c.componentIndex() {
 		if comp.Metadata.Name == name {
 			held = append(held, comp.Metadata.Version)
 		}

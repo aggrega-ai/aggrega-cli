@@ -2974,6 +2974,10 @@ func (l *LazyLookup) recipeCatalog() *Catalog {
 		// With no catalog directory, every Recipe and FeatureRecipe the shell holds is
 		// one the lockfile pins, so a search over its sets is a search over the pins.
 		recipeSetsFromPinsAlone: len(l.catalogDirs) == 0,
+		// The shell indexes no Component: the lazy view resolves those through its
+		// tiered cascade, so a Component read on the shell halts instead of answering
+		// as if none existed.
+		componentsNotLoaded: true,
 	}
 	return l.recipeCat
 }

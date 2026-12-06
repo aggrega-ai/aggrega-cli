@@ -5,7 +5,9 @@ package catalog
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -365,9 +367,14 @@ func TestLazyLookup_AssertManifestImplementsConsistency_Ancestry(t *testing.T) {
 	if len(shell.Components) != 0 {
 		t.Fatalf("the recipe shell is expected to hold no Component index; it holds %d", len(shell.Components))
 	}
-	if bases, aerr := shell.ComponentAncestry("enterprise/ancestry/leaf:1.0.0"); aerr != nil || len(bases) != 0 {
-		t.Errorf("the recipe shell's own resolver must be blind (bases=%v err=%v)", bases, aerr)
-	}
+	func() {
+		defer func() {
+			if got := fmt.Sprint(recover()); !strings.Contains(got, "components not loaded") {
+				t.Errorf("the recipe shell's own resolver must refuse, not answer from an empty index; recovered %q", got)
+			}
+		}()
+		_, _ = shell.ComponentAncestry("enterprise/ancestry/leaf:1.0.0")
+	}()
 	if bases, aerr := lazy.componentAncestry("enterprise/ancestry/leaf:1.0.0"); aerr != nil || len(bases) != 2 {
 		t.Errorf("the view's own resolver must see the whole chain (bases=%v err=%v)", bases, aerr)
 	}
