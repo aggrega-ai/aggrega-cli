@@ -9,6 +9,14 @@ spec:
   provider:
     capabilities:
       - compose
+    contract:
+      inputKinds:
+        sourced: true
+        synthesized: true
+        artifactsStandalone: true
+      boundaryAssembly: merge
+      reusableInstance: true
+      omits: true
   # Both exports: render_node renders each node, and assemble_boundary merges a
   # boundary's nodes into one docker-compose.yaml.
   exports:

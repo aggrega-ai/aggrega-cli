@@ -10,6 +10,23 @@ spec:
   provider:
     capabilities:
       - helm
+    contract:
+      inputKinds:
+        sourced: true
+        synthesized: true
+        artifactsStandalone: true
+      boundaryAssembly: none
+      reusableInstance: true
+      omits: true
+      sourceIgnore:
+        patterns:
+          - .git/
+          - .hg/
+          - .svn/
+          - .bzr/
+          - templates/.?*
+        files:
+          - .helmignore
   exports:
     - name: render_node
   runtime:

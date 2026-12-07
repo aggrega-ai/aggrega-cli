@@ -10,6 +10,14 @@ spec:
   provider:
     capabilities:
       - compose
+    contract:
+      inputKinds:
+        sourced: true
+        synthesized: true
+        artifactsStandalone: true
+      boundaryAssembly: merge
+      reusableInstance: true
+      omits: true
   exports:
     - name: render_node
   runtime:

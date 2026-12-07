@@ -9,6 +9,27 @@ spec:
   provider:
     capabilities:
       - helm-chart
+    contract:
+      inputKinds:
+        sourced: true
+      boundaryAssembly: nest
+      artifactDelimiters:
+        left: '[['
+        right: ']]'
+      assemblyNameAnnotation:
+        annotation: aggrega.ai/chart-name
+        requireUnique: true
+      reusableInstance: true
+      nestSegment: charts
+      sourceIgnore:
+        patterns:
+          - .git/
+          - .hg/
+          - .svn/
+          - .bzr/
+          - templates/.?*
+        files:
+          - .helmignore
     # This provider's annotation support claim, matching what the published
     # helm-chart provider declares: the assembled chart's name, resolved once for
     # the whole boundary rather than on any node's render path. It reads no

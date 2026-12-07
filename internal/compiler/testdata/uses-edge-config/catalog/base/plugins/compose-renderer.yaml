@@ -9,6 +9,14 @@ spec:
   provider:
     capabilities:
       - compose
+    contract:
+      inputKinds:
+        sourced: true
+        synthesized: true
+        artifactsStandalone: true
+      boundaryAssembly: merge
+      reusableInstance: true
+      omits: true
   # BOTH exports: render_node drives per-node render/synthesis; assemble_boundary
   # drives the per-dispatch-group merge into a single docker-compose.yaml. The
   # dual-export signal routes the compose provider to the assembler adapter.

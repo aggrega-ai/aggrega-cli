@@ -10,6 +10,27 @@ spec:
   provider:
     capabilities:
       - helm-chart
+    contract:
+      inputKinds:
+        sourced: true
+      boundaryAssembly: nest
+      artifactDelimiters:
+        left: '[['
+        right: ']]'
+      assemblyNameAnnotation:
+        annotation: aggrega.ai/chart-name
+        requireUnique: true
+      reusableInstance: true
+      nestSegment: charts
+      sourceIgnore:
+        patterns:
+          - .git/
+          - .hg/
+          - .svn/
+          - .bzr/
+          - templates/.?*
+        files:
+          - .helmignore
   # BOTH exports: render_node copies each sourced sub-chart into a file set;
   # assemble_boundary merges the dispatch group's sub-charts into a single
   # umbrella Chart.yaml + values.yaml. The dual-export signal routes the
