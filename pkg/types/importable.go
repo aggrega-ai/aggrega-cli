@@ -23,6 +23,11 @@ import (
 // discriminator surface its own error sentinel for errors.Is matching;
 // callers pass their type-specific Err…Shape sentinel.
 //
+// The artifact entry, the values mapping and the workload template all decode
+// through this one predicate, each under its own condition passed as sentinel:
+// the three share the shape rule, and each keeps its own identity so an author
+// is told which field was malformed.
+//
 // Shape contract per chapter 06 §"Why content-shape dispatch suffices"
 // and chapter 07 §"$import: — whole-content replacement":
 //

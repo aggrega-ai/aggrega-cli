@@ -15,10 +15,11 @@ import (
 // ErrArtifactLibraryEntryShape fires when an ArtifactLibrary artifacts entry's
 // YAML value is not a mapping of filename to a string scalar body (e.g., the
 // author wrote a scalar or sequence where a bundle mapping was expected, or a
-// file body that is not a scalar). The envelope JSON Schema rejects the same
-// shape at workspace-load time; this sentinel covers the Go-side typed-unmarshal
-// path so consumers can errors.Is against the failure without parsing the
-// formatted error text.
+// file body that is not a scalar). The envelope JSON Schema refuses the same
+// shape when a document is validated; this refusal is the typed decoder's own
+// guard for a decode reached without the envelope (a test, an embedded caller),
+// so consumers can errors.Is against the failure without parsing the formatted
+// error text. A test holds the two layers to the same fixture.
 func ErrArtifactLibraryEntryShape() error { return errArtifactLibraryEntryShape }
 
 var errArtifactLibraryEntryShape = cerrors.Register("artifact-library-entry-shape", cerrors.Meta{

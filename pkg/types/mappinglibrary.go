@@ -14,10 +14,12 @@ import (
 
 // ErrMappingEntryNotScalar fires when a MappingLibrary mapping entry's
 // YAML value is not a scalar (e.g., the author wrote a mapping or
-// sequence instead of a string body). The envelope JSON Schema rejects
-// the same shape at workspace-load time; this sentinel covers the
-// Go-side typed-unmarshal path so consumers can errors.Is against the
-// failure without parsing the formatted error text.
+// sequence instead of a string body). The envelope JSON Schema
+// refuses the same shape when a document is validated; this refusal is the
+// typed decoder's own guard for a decode reached without the envelope (a
+// test, an embedded caller), so callers can errors.Is against the failure
+// without parsing the formatted error text. A test holds the two layers to
+// the same fixture.
 func ErrMappingEntryNotScalar() error { return errMappingEntryNotScalar }
 
 var errMappingEntryNotScalar = cerrors.Register("mapping-entry-not-scalar", cerrors.Meta{
