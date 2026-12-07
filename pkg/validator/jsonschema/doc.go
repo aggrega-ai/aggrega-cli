@@ -30,6 +30,13 @@
 //     reads it to decide what a finding may say (see below), and one built
 //     without passes it through.
 //
+// Written inside a reusable definition, either predicate applies wherever a
+// reference applies the definition, read there as it would be written out in
+// place: x-aggrega-when: gates that position and reads that position's
+// surrounding object, and x-aggrega-validate: checks the value there. A
+// definition a reference reaches nowhere gates and checks nothing, and one that
+// contains itself applies its predicates at every depth the value reaches.
+//
 // The wrapper that the compact-form compiler emits for non-trivial when:
 // cases (if: true + then: + optional else: + x-aggrega-when:) is walked
 // as any consumer would read it — its if: accepts every value, so its

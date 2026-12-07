@@ -5,6 +5,7 @@ package jsonschema
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -36,35 +37,53 @@ import (
 // Composition keyword recursion (allOf/anyOf/oneOf) does not add path
 // segments — the composing entries apply at the same instance position.
 //
+// What the walk finds is recorded in scope, at its instance path relative to
+// the position the scope applies at: instancePath[start:]. The document is one
+// scope, applying at the instance root. Each reusable definition is a scope of
+// its own, walked where it is declared and applying wherever a reference
+// reaches it: a reference is recorded in the scope holding it, at its position,
+// and the definition it names is resolved against the definitions in scope
+// there (defs, the enclosing ones overridden by nearer ones), as the index
+// resolves it. So a predicate written inside a definition gates each position
+// the definition applies at, evaluated against that position's surrounding
+// object, as it would written out in place there; see placePredicates.
+// instancePath is also the path an error names: for a definition, the path of
+// the position declaring it.
+//
 // pointer is the node's own location in the schema document, composed as
 // indexSubSchemas composes a position's; it names a position construction
 // refuses. Every keyword holding several sub-schemas under names is visited in
 // name order, so the same schema is refused for the same position on every
-// run. The definitions a reference was carried to (see carryReferences) are
-// not visited: each copies a schema visited where it was written, and a
-// predicate found again among the definitions would be recorded at the
-// definitions' own level rather than at the position it gates.
+// run.
 //
 // The walk completes silently on success. Errors are *AdapterError
 // wrapping ErrSchemaResolve (when a then: / else: branch fails to
 // resolve) or ErrExtensionEval (when a template fails to parse).
-func (a *googleAdapter) walk(s *jsonschema.Schema, instancePath []string, pointer string) error {
+func (a *googleAdapter) walk(s *jsonschema.Schema, scope *predicateScope, instancePath []string, start int, pointer string, defs map[string]*jsonschema.Schema) error {
 	if s == nil {
 		return nil
 	}
+	defs = definitionsInScope(defs, s.Defs)
+	at := instancePath[start:]
 
 	// Check Schema.Extra for x-aggrega-* extension keywords.
 	if s.Extra != nil {
 		if whenTpl, ok := s.Extra["x-aggrega-when"]; ok {
-			if err := a.collectWhenNode(s, instancePath, pointer, whenTpl); err != nil {
+			if err := a.collectWhenNode(s, scope, instancePath, start, pointer, whenTpl); err != nil {
 				return err
 			}
 		}
 		if validateTpl, ok := s.Extra["x-aggrega-validate"]; ok {
-			if err := a.collectValidateNode(s, instancePath, validateTpl); err != nil {
+			if err := a.collectValidateNode(s, scope, instancePath, start, validateTpl); err != nil {
 				return err
 			}
 		}
+	}
+
+	// A reference applies the definition it names at this position, after
+	// this node's own predicate, which gates the position as a whole.
+	if _, definition, ok := localDefsTarget(s.Ref, defs); ok {
+		scope.entries = append(scope.entries, predicateEntry{at: append([]string{}, at...), definition: definition})
 	}
 
 	// Recurse into sub-schemas. Recursion happens whether or not this
@@ -75,7 +94,7 @@ func (a *googleAdapter) walk(s *jsonschema.Schema, instancePath []string, pointe
 	// path appended with the property name.
 	for _, name := range sortedSchemaNames(s.Properties) {
 		subPath := append(append([]string{}, instancePath...), name)
-		if err := a.walk(s.Properties[name], subPath, childPointer(pointer, name)); err != nil {
+		if err := a.walk(s.Properties[name], scope, subPath, start, childPointer(pointer, name), defs); err != nil {
 			return err
 		}
 	}
@@ -85,7 +104,7 @@ func (a *googleAdapter) walk(s *jsonschema.Schema, instancePath []string, pointe
 	// walk with the parent path so any nested predicates use the
 	// nearest known position. First-pass simplification.
 	if s.AdditionalProperties != nil {
-		if err := a.walk(s.AdditionalProperties, instancePath, keywordPointer(pointer, "additionalProperties")); err != nil {
+		if err := a.walk(s.AdditionalProperties, scope, instancePath, start, keywordPointer(pointer, "additionalProperties"), defs); err != nil {
 			return err
 		}
 	}
@@ -93,57 +112,59 @@ func (a *googleAdapter) walk(s *jsonschema.Schema, instancePath []string, pointe
 	// Composition keywords: each composing entry applies at the same
 	// instance position as the parent node.
 	for index, sub := range s.AllOf {
-		if err := a.walk(sub, instancePath, memberPointer(pointer, "allOf", strconv.Itoa(index))); err != nil {
+		if err := a.walk(sub, scope, instancePath, start, memberPointer(pointer, "allOf", strconv.Itoa(index)), defs); err != nil {
 			return err
 		}
 	}
 	for index, sub := range s.AnyOf {
-		if err := a.walk(sub, instancePath, memberPointer(pointer, "anyOf", strconv.Itoa(index))); err != nil {
+		if err := a.walk(sub, scope, instancePath, start, memberPointer(pointer, "anyOf", strconv.Itoa(index)), defs); err != nil {
 			return err
 		}
 	}
 	for index, sub := range s.OneOf {
-		if err := a.walk(sub, instancePath, memberPointer(pointer, "oneOf", strconv.Itoa(index))); err != nil {
+		if err := a.walk(sub, scope, instancePath, start, memberPointer(pointer, "oneOf", strconv.Itoa(index)), defs); err != nil {
 			return err
 		}
 	}
 	if s.Not != nil {
-		if err := a.walk(s.Not, instancePath, keywordPointer(pointer, "not")); err != nil {
+		if err := a.walk(s.Not, scope, instancePath, start, keywordPointer(pointer, "not"), defs); err != nil {
 			return err
 		}
 	}
 
 	// If/Then/Else: same instance position as parent.
 	if s.If != nil {
-		if err := a.walk(s.If, instancePath, keywordPointer(pointer, "if")); err != nil {
+		if err := a.walk(s.If, scope, instancePath, start, keywordPointer(pointer, "if"), defs); err != nil {
 			return err
 		}
 	}
 	if s.Then != nil {
-		if err := a.walk(s.Then, instancePath, keywordPointer(pointer, "then")); err != nil {
+		if err := a.walk(s.Then, scope, instancePath, start, keywordPointer(pointer, "then"), defs); err != nil {
 			return err
 		}
 	}
 	if s.Else != nil {
-		if err := a.walk(s.Else, instancePath, keywordPointer(pointer, "else")); err != nil {
+		if err := a.walk(s.Else, scope, instancePath, start, keywordPointer(pointer, "else"), defs); err != nil {
 			return err
 		}
 	}
 
-	// $defs entries are reusable definitions, not instance positions.
-	// Walk them so nested predicates (rare) are still discovered, but
-	// keep the instance path at the parent's level.
-	for _, name := range sortedSchemaNames(s.Defs) {
-		if _, carried := a.carried[name]; carried {
-			continue
+	// Each definition is a scope of its own, applying at no position until a
+	// reference reaches it, so a predicate inside one gates nothing where it
+	// is declared. Every one is walked, referenced or not, so a template that
+	// does not parse is refused wherever it is written.
+	for _, keyword := range []string{"$defs", "definitions"} {
+		declared := s.Defs
+		if keyword == "definitions" {
+			declared = s.Definitions
 		}
-		if err := a.walk(s.Defs[name], instancePath, memberPointer(pointer, "$defs", name)); err != nil {
-			return err
-		}
-	}
-	for _, name := range sortedSchemaNames(s.Definitions) {
-		if err := a.walk(s.Definitions[name], instancePath, memberPointer(pointer, "definitions", name)); err != nil {
-			return err
+		for _, name := range sortedSchemaNames(declared) {
+			definition := declared[name]
+			own := &predicateScope{}
+			a.definitionPredicates[definition] = own
+			if err := a.walk(definition, own, instancePath, len(instancePath), memberPointer(pointer, keyword, name), defs); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -154,17 +175,73 @@ func (a *googleAdapter) walk(s *jsonschema.Schema, instancePath []string, pointe
 	// (depend on the instance's runtime keys); first-pass simplification
 	// matching AdditionalProperties' treatment above.
 	for _, pattern := range sortedSchemaNames(s.PatternProperties) {
-		if err := a.walk(s.PatternProperties[pattern], instancePath, memberPointer(pointer, "patternProperties", pattern)); err != nil {
+		if err := a.walk(s.PatternProperties[pattern], scope, instancePath, start, memberPointer(pointer, "patternProperties", pattern), defs); err != nil {
 			return err
 		}
 	}
 	for _, trigger := range sortedSchemaNames(s.DependentSchemas) {
-		if err := a.walk(s.DependentSchemas[trigger], instancePath, memberPointer(pointer, "dependentSchemas", trigger)); err != nil {
+		if err := a.walk(s.DependentSchemas[trigger], scope, instancePath, start, memberPointer(pointer, "dependentSchemas", trigger), defs); err != nil {
 			return err
 		}
 	}
 
 	return nil
+}
+
+// dropPredicateFreeReferences removes every reference to a definition from
+// which no x-aggrega-when: or x-aggrega-validate: node can be reached, through
+// any chain of references, so placing the predicates for an instance follows
+// only the references that lead to one. A schema carrying no predicate — every
+// schema shipped with the compiler — then places nothing on any call.
+func (a *googleAdapter) dropPredicateFreeReferences() {
+	scopes := make([]*predicateScope, 0, len(a.definitionPredicates)+1)
+	scopes = append(scopes, a.predicates)
+	// Only membership is read from what is built below, so the order the
+	// scopes are listed in reaches nothing.
+	for _, scope := range a.definitionPredicates {
+		scopes = append(scopes, scope)
+	}
+	carries := map[*predicateScope]bool{}
+	for changed := true; changed; {
+		changed = false
+		for _, scope := range scopes {
+			if carries[scope] {
+				continue
+			}
+			for _, entry := range scope.entries {
+				if entry.when != nil || entry.validate != nil || carries[a.definitionPredicates[entry.definition]] {
+					carries[scope] = true
+					changed = true
+					break
+				}
+			}
+		}
+	}
+	for _, scope := range scopes {
+		kept := scope.entries[:0]
+		for _, entry := range scope.entries {
+			if entry.definition == nil || carries[a.definitionPredicates[entry.definition]] {
+				kept = append(kept, entry)
+			}
+		}
+		scope.entries = kept
+	}
+}
+
+// definitionsInScope returns the definitions a reference at a node declaring
+// local resolves against: those in scope around it, overridden by its own on
+// a name both declare, as the index grafts them. It returns inScope itself
+// when the node declares none.
+func definitionsInScope(inScope, local map[string]*jsonschema.Schema) map[string]*jsonschema.Schema {
+	if len(local) == 0 {
+		return inScope
+	}
+	merged := make(map[string]*jsonschema.Schema, len(inScope)+len(local))
+	// Each entry is a distinct key, so the order the two maps are read in does
+	// not reach the result.
+	maps.Copy(merged, inScope)
+	maps.Copy(merged, local)
+	return merged
 }
 
 // sortedSchemaNames returns the names a keyword holding sub-schemas under names
@@ -178,16 +255,17 @@ func sortedSchemaNames(children map[string]*jsonschema.Schema) []string {
 	return names
 }
 
-// collectWhenNode records an x-aggrega-when: position in
-// a.whenNodes after pre-compiling its template, pre-resolving the then:
-// branch and indexing the else: branch for the walk.
+// collectWhenNode records an x-aggrega-when: position in scope, at its path
+// relative to the scope (instancePath[start:]), after pre-compiling its
+// template, pre-resolving the then: branch and indexing the else: branch for
+// the walk.
 //
-// The else: branch is resolved on its own, with nothing carried onto it, as it
-// always has been, so what it may reference is unchanged; it is then indexed
+// The else: branch is resolved on its own, with nothing carried onto it, so
+// what it may reference is what a standalone schema may; it is then indexed
 // exactly as a combinator branch is, so the walk reaches every position in it
 // rather than handing it to the library whole. pointer is the node's own
 // location in the schema document.
-func (a *googleAdapter) collectWhenNode(s *jsonschema.Schema, instancePath []string, pointer string, rawTpl any) error {
+func (a *googleAdapter) collectWhenNode(s *jsonschema.Schema, scope *predicateScope, instancePath []string, start int, pointer string, rawTpl any) error {
 	tplStr, ok := rawTpl.(string)
 	if !ok {
 		return &AdapterError{
@@ -207,10 +285,7 @@ func (a *googleAdapter) collectWhenNode(s *jsonschema.Schema, instancePath []str
 		}
 	}
 
-	wn := whenNode{
-		instancePath: append([]string{}, instancePath...),
-		tpl:          tpl,
-	}
+	wn := &whenNode{tpl: tpl}
 
 	if s.Then != nil {
 		resolved, err := s.Then.Resolve(nil)
@@ -239,14 +314,14 @@ func (a *googleAdapter) collectWhenNode(s *jsonschema.Schema, instancePath []str
 		wn.elseBranch = a.buildBranchIndex(s.Else, nil, "", keywordPointer(pointer, "else"))
 	}
 
-	a.whenNodes = append(a.whenNodes, wn)
+	scope.entries = append(scope.entries, predicateEntry{at: append([]string{}, instancePath[start:]...), when: wn})
 	return nil
 }
 
-// collectValidateNode records an x-aggrega-validate: position in
-// a.validateNodes after pre-compiling its template and capturing the
-// x-aggrega-validateMessage: content.
-func (a *googleAdapter) collectValidateNode(s *jsonschema.Schema, instancePath []string, rawTpl any) error {
+// collectValidateNode records an x-aggrega-validate: position in scope, at its
+// path relative to the scope (instancePath[start:]), after pre-compiling its
+// template and capturing the x-aggrega-validateMessage: content.
+func (a *googleAdapter) collectValidateNode(s *jsonschema.Schema, scope *predicateScope, instancePath []string, start int, rawTpl any) error {
 	tplStr, ok := rawTpl.(string)
 	if !ok {
 		return &AdapterError{
@@ -276,10 +351,9 @@ func (a *googleAdapter) collectValidateNode(s *jsonschema.Schema, instancePath [
 		message = "x-aggrega-validate predicate failed"
 	}
 
-	a.validateNodes = append(a.validateNodes, validateNode{
-		instancePath: append([]string{}, instancePath...),
-		tpl:          tpl,
-		message:      message,
+	scope.entries = append(scope.entries, predicateEntry{
+		at:       append([]string{}, instancePath[start:]...),
+		validate: &validateNode{tpl: tpl, message: message},
 	})
 	return nil
 }

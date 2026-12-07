@@ -410,3 +410,165 @@ func TestExtendedWalker_Determinism(t *testing.T) {
 		}
 	}
 }
+
+// findingKeys renders each finding as its path and keyword, in report order,
+// which is what a placement test compares: where a finding sits and which
+// keyword it names, independent of how the library words it.
+func findingKeys(rpt *Report) []string {
+	keys := make([]string, 0, len(rpt.Findings))
+	for _, f := range rpt.Findings {
+		keys = append(keys, f.FieldPath+" "+f.Keyword)
+	}
+	return keys
+}
+
+// TestWhenInsideDefsDoesNotGateTheDocument pins that a when: predicate
+// written inside a reusable definition gates each position a reference
+// reaches the definition at, evaluated against that position's own
+// surrounding object, and nothing else: not the document the definition is
+// declared in, and not a position reaching it from elsewhere.
+func TestWhenInsideDefsDoesNotGateTheDocument(t *testing.T) {
+	t.Parallel()
+	v := buildValidator(t, `{
+		"type": "object",
+		"required": ["name"],
+		"properties": {
+			"name": { "type": "string" },
+			"mode": { "type": "string" },
+			"size": { "$ref": "#/$defs/Size" },
+			"outer": {
+				"type": "object",
+				"properties": {
+					"mode": { "type": "string" },
+					"size": { "$ref": "#/$defs/Size" }
+				}
+			}
+		},
+		"$defs": {
+			"Size": { "type": "integer", "x-aggrega-when": "{{ eq $.mode \"strict\" }}" }
+		}
+	}`)
+
+	for _, row := range []struct {
+		name     string
+		instance map[string]any
+		ctx      *Context
+		want     []string
+	}{
+		{"predicate false at the root position keeps the document's own finding",
+			map[string]any{"mode": "loose", "size": "x"}, nil,
+			[]string{"name required"}},
+		{"predicate true at the root position keeps its finding",
+			map[string]any{"name": "n", "mode": "strict", "size": "x"}, nil,
+			[]string{"size validation"}},
+		{"a nested position reads its own surrounding object, false there",
+			map[string]any{"name": "n", "mode": "strict", "outer": map[string]any{"mode": "loose", "size": "x"}}, nil,
+			[]string{}},
+		{"a nested position reads its own surrounding object, true there",
+			map[string]any{"name": "n", "mode": "loose", "outer": map[string]any{"mode": "strict", "size": "x"}}, nil,
+			[]string{"outer.size validation"}},
+		{"predicates skipped withdraw only the gated positions",
+			map[string]any{"mode": "strict", "size": "x", "outer": map[string]any{"size": "y"}}, &Context{SkipPredicates: true},
+			[]string{"name required"}},
+	} {
+		rpt, err := v.Validate(row.instance, row.ctx)
+		if err != nil {
+			t.Fatalf("%s: Validate: %v", row.name, err)
+		}
+		if got := findingKeys(rpt); strings.Join(got, "; ") != strings.Join(row.want, "; ") {
+			t.Errorf("%s: findings = %q, want %q", row.name, got, row.want)
+		}
+	}
+}
+
+// TestWhenInsideARecursiveDefinitionGatesEveryDepth pins that a when:
+// predicate inside a definition that contains itself gates the position at
+// every depth the value reaches, each read against its own surrounding object.
+func TestWhenInsideARecursiveDefinitionGatesEveryDepth(t *testing.T) {
+	t.Parallel()
+	v := buildValidator(t, `{
+		"type": "object",
+		"properties": { "tree": { "$ref": "#/$defs/Node" } },
+		"$defs": {
+			"Node": {
+				"type": "object",
+				"properties": {
+					"strict": { "type": "boolean" },
+					"size": { "type": "integer", "x-aggrega-when": "{{ $.strict }}" },
+					"child": { "$ref": "#/$defs/Node" }
+				}
+			}
+		}
+	}`)
+	rpt, err := v.Validate(map[string]any{"tree": map[string]any{
+		"strict": false, "size": "a",
+		"child": map[string]any{
+			"strict": true, "size": "b",
+			"child": map[string]any{"strict": false, "size": "c"},
+		},
+	}}, nil)
+	if err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	if got := findingKeys(rpt); strings.Join(got, "; ") != "tree.child.size validation" {
+		t.Errorf("findings = %q, want only the one at the depth whose predicate holds", got)
+	}
+}
+
+// TestWhenReachedThroughAPointerReferenceGatesTheReferencingPosition pins that
+// a when: predicate on a schema a reference names by pointer, rather than as a
+// definition, gates the referencing position as well as its own.
+func TestWhenReachedThroughAPointerReferenceGatesTheReferencingPosition(t *testing.T) {
+	t.Parallel()
+	v := buildValidator(t, `{
+		"type": "object",
+		"properties": {
+			"mode": { "type": "string" },
+			"shape": { "type": "integer", "x-aggrega-when": "{{ eq $.mode \"strict\" }}" },
+			"copy": { "$ref": "#/properties/shape" }
+		}
+	}`)
+	for _, row := range []struct {
+		mode string
+		want string
+	}{
+		{"loose", ""},
+		{"strict", "copy validation; shape validation"},
+	} {
+		rpt, err := v.Validate(map[string]any{"mode": row.mode, "shape": "x", "copy": "y"}, nil)
+		if err != nil {
+			t.Fatalf("mode %s: Validate: %v", row.mode, err)
+		}
+		if got := findingKeys(rpt); strings.Join(got, "; ") != row.want {
+			t.Errorf("mode %s: findings = %q, want %q", row.mode, got, row.want)
+		}
+	}
+}
+
+// TestValidateInsideDefsChecksEachPositionReferencingIt pins that an
+// x-aggrega-validate: predicate inside a definition checks the value at each
+// position a reference applies the definition at.
+func TestValidateInsideDefsChecksEachPositionReferencingIt(t *testing.T) {
+	t.Parallel()
+	v := buildValidator(t, `{
+		"type": "object",
+		"properties": {
+			"a": { "$ref": "#/$defs/Gi" },
+			"b": { "type": "object", "properties": { "c": { "$ref": "#/$defs/Gi" } } }
+		},
+		"$defs": {
+			"Gi": {
+				"type": "string",
+				"x-aggrega-validate": "{{ regexMatch \"Gi$\" . }}",
+				"x-aggrega-validateMessage": "a quantity in Gi"
+			}
+		}
+	}`)
+	rpt, err := v.Validate(map[string]any{"a": "1Mi", "b": map[string]any{"c": "2Gi"}}, nil)
+	if err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	if got := findingKeys(rpt); strings.Join(got, "; ") != "a x-aggrega-validate" {
+		t.Errorf("findings = %q, want one at a", got)
+	}
+}

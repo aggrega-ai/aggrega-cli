@@ -6,6 +6,7 @@ package jsonschema
 import (
 	"bytes"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"text/template"
@@ -38,8 +39,8 @@ import (
 //     are listed in this package's documentation, along with the ones it
 //     leaves to the library and what that costs.
 //
-//  2. Walk the pre-collected x-aggrega-when: nodes shallowest-first.
-//     For each:
+//  2. Walk the x-aggrega-when: nodes, each at every position it applies at
+//     (see placePredicates), shallowest-first. For each:
 //     - Navigate to the node's instance position.
 //     - Evaluate the pre-compiled template against the parent of the
 //     when-node (the surrounding object scope where sibling fields
@@ -62,7 +63,8 @@ import (
 //     requiring it — and on falsy that finding is dropped: a requirement
 //     on a gated node holds only while the predicate does.
 //
-//  3. Walk the pre-collected x-aggrega-validate: nodes. For each:
+//  3. Walk the x-aggrega-validate: nodes, each at every position it applies
+//     at. For each:
 //     - Navigate to the node's instance position.
 //     - Evaluate the pre-compiled template against the field value.
 //     - On falsy: append a Finding carrying the x-aggrega-validateMessage:
@@ -135,6 +137,8 @@ func (a *googleAdapter) Validate(instance any, ctx *Context) (*Report, error) {
 	// order, on every run.
 	a.deterministicWalk(instance, "", rpt)
 
+	whens, validates := a.placePredicates(instance)
+
 	// Predicate-inert mode: the caller lacks the correct parameter context for
 	// the conditional extensions, so do not evaluate them. The deterministic
 	// walk (Step 1) already validated the unconditional structural constraints;
@@ -143,8 +147,8 @@ func (a *googleAdapter) Validate(instance any, ctx *Context) (*Report, error) {
 	// so a conditional constraint neither fires unconditionally nor is checked
 	// against a wrong context), and x-aggrega-validate is skipped entirely.
 	if ctx != nil && ctx.SkipPredicates {
-		for _, wn := range a.whenNodes {
-			rpt.Findings = filterOutPath(rpt.Findings, joinPath(wn.instancePath))
+		for _, wn := range whens {
+			rpt.Findings = filterOutPath(rpt.Findings, joinPath(wn.path))
 		}
 		a.withholdIndexed(rpt)
 		a.withholdEveryRemaining(rpt)
@@ -158,25 +162,25 @@ func (a *googleAdapter) Validate(instance any, ctx *Context) (*Report, error) {
 	// subtree before they are evaluated.
 	handled := []string{}
 nextWhen:
-	for _, wn := range a.whenNodes {
-		whenPathStr := joinPath(wn.instancePath)
+	for _, wn := range whens {
+		whenPathStr := joinPath(wn.path)
 		for _, consumed := range handled {
 			if isUnderPath(whenPathStr, consumed) {
 				continue nextWhen
 			}
 		}
 
-		subInstance, present := navigate(instance, wn.instancePath)
+		subInstance, present := navigate(instance, wn.path)
 
 		// For x-aggrega-when:, the template's data scope is the parent
 		// of the when-node — the surrounding object where sibling
 		// fields live; an `$.architecture` style predicate reads a
 		// sibling of the when-bearing field. For a root-level
-		// when-node (empty instancePath), parent = instance.
+		// when-node (empty path), parent = instance.
 		parentInstance := instance
 		parentPresent := true
-		if len(wn.instancePath) > 0 {
-			parentPath := wn.instancePath[:len(wn.instancePath)-1]
+		if len(wn.path) > 0 {
+			parentPath := wn.path[:len(wn.path)-1]
 			parentInstance, parentPresent = navigate(instance, parentPath)
 		}
 
@@ -194,7 +198,7 @@ nextWhen:
 			}
 		}
 
-		truthy, err := evaluateTemplate(wn.tpl, parentInstance, params)
+		truthy, err := evaluateTemplate(wn.node.tpl, parentInstance, params)
 		if err != nil {
 			return nil, &AdapterError{
 				Path:    whenPathStr,
@@ -217,8 +221,8 @@ nextWhen:
 
 		// If else: was authored, walk the value through it. An absent value has
 		// nothing for it to check.
-		if wn.elseBranch != nil && present {
-			rpt.Findings = append(rpt.Findings, a.walkBranch(wn.elseBranch, subInstance, whenPathStr).Findings...)
+		if wn.node.elseBranch != nil && present {
+			rpt.Findings = append(rpt.Findings, a.walkBranch(wn.node.elseBranch, subInstance, whenPathStr).Findings...)
 		}
 
 		// Record this path as consumed; nested when: nodes inside it
@@ -228,15 +232,15 @@ nextWhen:
 
 	// Step 3: x-aggrega-validate: evaluation.
 nextValidate:
-	for _, vn := range a.validateNodes {
-		vnPathStr := joinPath(vn.instancePath)
+	for _, vn := range validates {
+		vnPathStr := joinPath(vn.path)
 		for _, consumed := range handled {
 			if isUnderPath(vnPathStr, consumed) {
 				continue nextValidate
 			}
 		}
 
-		fieldValue, ok := navigate(instance, vn.instancePath)
+		fieldValue, ok := navigate(instance, vn.path)
 		if !ok {
 			// Field not present in the instance. The deterministic
 			// walk's required-key check (Step 1) reports missing
@@ -245,7 +249,7 @@ nextValidate:
 			continue
 		}
 
-		truthy, err := evaluateTemplate(vn.tpl, fieldValue, params)
+		truthy, err := evaluateTemplate(vn.node.tpl, fieldValue, params)
 		if err != nil {
 			return nil, &AdapterError{
 				Path:    vnPathStr,
@@ -259,7 +263,7 @@ nextValidate:
 			rpt.append(Finding{
 				FieldPath: vnPathStr,
 				Keyword:   "x-aggrega-validate",
-				Message:   vn.message,
+				Message:   vn.node.message,
 			})
 		}
 	}
@@ -271,6 +275,81 @@ nextValidate:
 	a.withholdEveryRemaining(rpt)
 	rpt.sort()
 	return rpt, nil
+}
+
+// placedWhen is an x-aggrega-when: node at one instance position it gates.
+type placedWhen struct {
+	path []string
+	node *whenNode
+}
+
+// placedValidate is an x-aggrega-validate: node at one instance position it
+// checks.
+type placedValidate struct {
+	path []string
+	node *validateNode
+}
+
+// placePredicates returns every instance position each x-aggrega-when: and
+// x-aggrega-validate: node applies at for this instance: a node outside the
+// definitions at the position it is written at, and a node inside a definition
+// at each position a reference applies the definition at, which is where its
+// predicate reads its surrounding object. The when-nodes are ordered
+// shallowest-first, so an outer predicate is evaluated before any nested one it
+// may consume.
+//
+// The positions a definition applies at are found against the instance rather
+// than fixed when the validator is built, because a definition may reach
+// itself: a structure that contains itself applies its definition one value
+// further down at every level the value goes, and only the instance says how
+// deep that is. A reference one value or more down is followed only where that
+// value is present, so the placement ends where the instance does; one at the
+// same position is followed once per definition and position, so a definition
+// applying itself in place ends too. A definition applying at a value that is
+// absent is placed there only for what sits at the position itself: a
+// predicate there governs the requirement its parent states, which is the one
+// finding an absent value can carry.
+func (a *googleAdapter) placePredicates(instance any) ([]placedWhen, []placedValidate) {
+	var whens []placedWhen
+	var validates []placedValidate
+	entered := map[string]bool{}
+
+	var place func(scope *predicateScope, base []string, present bool)
+	place = func(scope *predicateScope, base []string, present bool) {
+		for _, entry := range scope.entries {
+			if !present && len(entry.at) > 0 {
+				continue
+			}
+			path := append(append([]string{}, base...), entry.at...)
+			switch {
+			case entry.when != nil:
+				whens = append(whens, placedWhen{path: path, node: entry.when})
+			case entry.validate != nil:
+				validates = append(validates, placedValidate{path: path, node: entry.validate})
+			default:
+				target := a.definitionPredicates[entry.definition]
+				if target == nil {
+					continue
+				}
+				// Keyed on the definition and the quoted segments, so two paths
+				// spelling the same text with different segments stay apart.
+				key := fmt.Sprintf("%p %q", target, path)
+				if entered[key] {
+					continue
+				}
+				entered[key] = true
+				reached := present
+				if reached && len(entry.at) > 0 {
+					_, reached = navigate(instance, path)
+				}
+				place(target, path, reached)
+			}
+		}
+	}
+	place(a.predicates, nil, true)
+
+	sort.SliceStable(whens, func(i, j int) bool { return len(whens[i].path) < len(whens[j].path) })
+	return whens, validates
 }
 
 // deterministicWalk recursively checks each property in the instance

@@ -138,14 +138,18 @@ func New(schema *jsonschema.Schema, opts ...Option) (Validator, error) {
 		withholdEvery:         chosen.withholdEvery,
 		sensitive:             map[string]*jsonschema.Schema{},
 		carried:               carried.cited,
+		predicates:            &predicateScope{},
+		definitionPredicates:  map[*jsonschema.Schema]*predicateScope{},
 	}
 
 	// First pass: walk the schema to find x-aggrega-when: and
-	// x-aggrega-validate: nodes; pre-compile templates; build the else:
-	// branch of each x-aggrega-when: node for the walk.
-	if err := a.walk(document, nil, ""); err != nil {
+	// x-aggrega-validate: nodes and the references that apply definitions
+	// carrying them; pre-compile templates; build the else: branch of each
+	// x-aggrega-when: node for the walk.
+	if err := a.walk(document, a.predicates, nil, 0, "", nil); err != nil {
 		return nil, err
 	}
+	a.dropPredicateFreeReferences()
 
 	// Second pass: index sub-schemas by instance path. The
 	// deterministic walk at Validate time looks up the sub-schema
@@ -224,16 +228,18 @@ type googleAdapter struct {
 	// chosen non-deterministically.
 	required map[string][]string
 
-	// whenNodes carries the pre-walked x-aggrega-when: positions with
-	// their pre-compiled templates and pre-resolved then: / else:
-	// branches. Sorted shallowest-first by instance path length so
-	// outer predicates process before nested predicates.
-	whenNodes []whenNode
+	// predicates holds the x-aggrega-when: and x-aggrega-validate: nodes the
+	// document carries outside its definitions, with the references to
+	// definitions it holds, at instance paths from the root; see
+	// placePredicates for where each applies.
+	predicates *predicateScope
 
-	// validateNodes carries the pre-walked x-aggrega-validate:
-	// positions with their pre-compiled templates and validateMessage
-	// content.
-	validateNodes []validateNode
+	// definitionPredicates maps each reusable definition the document
+	// declares, at any depth, to the predicates written inside it and the
+	// references it holds, at instance paths relative to whatever position a
+	// reference applies it at. Keyed by the definition's schema, which is what
+	// a reference is resolved to.
+	definitionPredicates map[*jsonschema.Schema]*predicateScope
 
 	// rootDefs holds direct (un-cloned) references to the $defs entries
 	// at the root of the document the index is built from. New() passes
@@ -482,15 +488,30 @@ type dependentEntry struct {
 	branch     *branchIndex
 }
 
-// whenNode is a single x-aggrega-when: position in the schema with
-// its evaluation state pre-prepared.
-type whenNode struct {
-	// instancePath is the path from the root instance to the position
-	// where this x-aggrega-when: applies. Used both to navigate the
-	// instance at Validate time and to filter library findings whose
-	// FieldPath sits under this subtree.
-	instancePath []string
+// predicateScope is what the walk found in one region of the schema document
+// — the document outside its definitions, or one definition — that a
+// position's findings depend on beyond the index: each x-aggrega-when: and
+// x-aggrega-validate: node, and each reference applying a definition, in the
+// order the walk met them, each at its instance path relative to the position
+// the region applies at.
+type predicateScope struct {
+	entries []predicateEntry
+}
 
+// predicateEntry is one item of a predicateScope, at the instance path at
+// relative to the scope's position: an x-aggrega-when: node, an
+// x-aggrega-validate: node, or a reference applying a definition there.
+// Exactly one of when, validate and definition is set.
+type predicateEntry struct {
+	at         []string
+	when       *whenNode
+	validate   *validateNode
+	definition *jsonschema.Schema
+}
+
+// whenNode is a single x-aggrega-when: node in the schema with its
+// evaluation state pre-prepared. Where it applies is its entry's.
+type whenNode struct {
 	// tpl is the pre-compiled x-aggrega-when: template.
 	tpl *template.Template
 
@@ -506,13 +527,9 @@ type whenNode struct {
 	elseBranch *branchIndex
 }
 
-// validateNode is a single x-aggrega-validate: position with its
-// pre-compiled template and the accompanying message.
+// validateNode is a single x-aggrega-validate: node with its pre-compiled
+// template and the accompanying message. Where it applies is its entry's.
 type validateNode struct {
-	// instancePath is the path from the root instance to the field
-	// the validate: predicate constrains.
-	instancePath []string
-
 	// tpl is the pre-compiled x-aggrega-validate: template.
 	tpl *template.Template
 
