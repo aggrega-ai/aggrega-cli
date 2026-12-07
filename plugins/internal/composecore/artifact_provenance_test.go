@@ -223,24 +223,94 @@ func TestSpliceArtifactServiceProvenance_AuthorLabelsSurviveAndProvenanceWins(t 
 	}
 }
 
-// TestSpliceArtifactServiceProvenance_SequenceLabelsAreRefusedNotDiscarded pins
-// the shape guardrail: compose accepts a `labels:` sequence, which provenance
-// entries cannot merge into. Overwriting it would silently discard what the
-// author wrote, so the placer refuses.
-func TestSpliceArtifactServiceProvenance_SequenceLabelsAreRefusedNotDiscarded(t *testing.T) {
+// TestSpliceArtifactServiceProvenance_SequenceLabelsJoinTheMapping pins that a
+// service's `labels:` written as a list takes the same reading in an artifacts:
+// fragment as in a sourced file: the text before the first `=` is the key, the
+// rest the value, an entry with no `=` is a label with an empty value, and the
+// authored labels stay in authored order ahead of the provenance keys.
+func TestSpliceArtifactServiceProvenance_SequenceLabelsJoinTheMapping(t *testing.T) {
 	t.Parallel()
 	src := []byte(`services:
   db-metrics:
     image: postgres-exporter:latest
     labels:
       - tier=backend
+      - zeta=a=b
+      - flag
+      - aggrega.ai/provider=hand-written
+`)
+	body, warning, err := SpliceArtifactServiceProvenance("db-sidecar.yaml", src, hostLabels(), hostAnnotations(), 2, false)
+	if err != nil {
+		t.Fatalf("SpliceArtifactServiceProvenance: %v", err)
+	}
+	if warning != "" {
+		t.Fatalf("unexpected warning: %q", warning)
+	}
+	got := serviceLabels(t, body, "db-metrics")
+	// The sourced path reads the same list through authoredServiceLabels.
+	sourced, err := authoredServiceLabels([]any{"tier=backend", "zeta=a=b", "flag", "aggrega.ai/provider=hand-written"})
+	if err != nil {
+		t.Fatalf("authoredServiceLabels: %v", err)
+	}
+	for k, v := range sourced {
+		if k == "aggrega.ai/provider" {
+			continue
+		}
+		if got[k] != v {
+			t.Errorf("label %q = %q, the sourced path reads %q", k, got[k], v)
+		}
+		if _, ok := got[k]; !ok {
+			t.Errorf("label %q was dropped", k)
+		}
+	}
+	if got["aggrega.ai/provider"] != "compose" {
+		t.Errorf("provenance must win on key collision; aggrega.ai/provider = %q", got["aggrega.ai/provider"])
+	}
+	text := string(body)
+	if !(strings.Index(text, "tier:") < strings.Index(text, "zeta:") && strings.Index(text, "zeta:") < strings.Index(text, "flag:") && strings.Index(text, "flag:") < strings.Index(text, "aggrega.ai/compiler-version")) {
+		t.Errorf("authored labels should keep authored order ahead of the provenance keys:\n%s", text)
+	}
+}
+
+// TestSpliceArtifactServiceProvenance_SequenceLabelEntryThatIsNotTextIsRefused
+// pins that a list entry that is not text halts, naming the service and the
+// entry, as the sourced path does, rather than being dropped.
+func TestSpliceArtifactServiceProvenance_SequenceLabelEntryThatIsNotTextIsRefused(t *testing.T) {
+	t.Parallel()
+	src := []byte(`services:
+  db-metrics:
+    image: postgres-exporter:latest
+    labels:
+      - tier=backend
+      - 7
 `)
 	_, _, err := SpliceArtifactServiceProvenance("db-sidecar.yaml", src, hostLabels(), hostAnnotations(), 2, false)
 	if err == nil {
-		t.Fatal("expected a refusal for a sequence-form labels block rather than a silent overwrite")
+		t.Fatal("expected a refusal for a list entry that is not text")
 	}
 	msg := err.Error()
-	for _, want := range []string{"CATALOG_ERROR", "db-sidecar.yaml", "services.db-metrics", "expected mapping, got sequence"} {
+	for _, want := range []string{"CATALOG_ERROR", "db-sidecar.yaml", "services.db-metrics.labels", "entry 2"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("refusal should carry %q, got %q", want, msg)
+		}
+	}
+}
+
+// TestSpliceArtifactServiceProvenance_ScalarLabelsAreRefusedNotDiscarded pins
+// the shape guardrail for a labels value that is neither a map nor a list.
+func TestSpliceArtifactServiceProvenance_ScalarLabelsAreRefusedNotDiscarded(t *testing.T) {
+	t.Parallel()
+	src := []byte(`services:
+  db-metrics:
+    image: postgres-exporter:latest
+    labels: tier=backend
+`)
+	_, _, err := SpliceArtifactServiceProvenance("db-sidecar.yaml", src, hostLabels(), hostAnnotations(), 2, false)
+	if err == nil {
+		t.Fatal("expected a refusal for a scalar labels value rather than a silent overwrite")
+	}
+	msg := err.Error()
+	for _, want := range []string{"CATALOG_ERROR", "db-sidecar.yaml", "services.db-metrics", "expected mapping, got scalar"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("refusal should carry %q, got %q", want, msg)
 		}

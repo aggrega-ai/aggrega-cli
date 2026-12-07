@@ -134,6 +134,9 @@ func stampDocServiceProvenance(name string, doc *yaml.Node, provenance map[strin
 		if service == nil || service.Kind != yaml.MappingNode {
 			continue
 		}
+		if err := listLabelsAsMapping(name, serviceName, service); err != nil {
+			return 0, err
+		}
 		if err := rendercore.MergeProvenanceIntoMappingChild(
 			name, "services."+serviceName, service, "labels", provenance,
 		); err != nil {
@@ -142,6 +145,45 @@ func stampDocServiceProvenance(name string, doc *yaml.Node, provenance map[strin
 		stamped++
 	}
 	return stamped, nil
+}
+
+// listLabelsAsMapping rewrites a service's `labels:` written as a list into the
+// equivalent mapping, so the shared merge primitive can place the provenance
+// keys beside what the author wrote. The list is read as a sourced file's is
+// (authoredServiceLabels): the text before the first `=` is the key and the
+// text after it the value, an entry with no `=` is a label whose value is
+// empty, and where two entries name one key the later one holds. The authored
+// order is kept. A `labels:` that is not a list is left for the primitive; a
+// list entry that is not text is refused, naming the service and the entry.
+func listLabelsAsMapping(filename, serviceName string, service *yaml.Node) error {
+	_, labels := rendercore.FindKeyValueNode(service, "labels")
+	if labels == nil {
+		return nil
+	}
+	labels = rendercore.UnwrapAlias(labels)
+	if labels.Kind != yaml.SequenceNode {
+		return nil
+	}
+	mapping := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	for i, entry := range labels.Content {
+		entry = rendercore.UnwrapAlias(entry)
+		if entry.Kind != yaml.ScalarNode || entry.Tag != "!!str" {
+			return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: filename},
+				fmt.Sprintf("artifact %q services.%s.labels: entry %d is not text; a list-form label is written as key=value",
+					filename, serviceName, i+1),
+				nil, nil)
+		}
+		key, value, _ := strings.Cut(entry.Value, "=")
+		valueNode := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: value}
+		if _, existing := rendercore.FindKeyValueNode(mapping, key); existing != nil {
+			*existing = *valueNode
+			continue
+		}
+		mapping.Content = append(mapping.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key}, valueNode)
+	}
+	*labels = *mapping
+	return nil
 }
 
 // artifactServiceProvenanceSkipWarning is the user-facing message emitted when a
