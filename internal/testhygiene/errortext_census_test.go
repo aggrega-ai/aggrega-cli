@@ -6,9 +6,11 @@
 package testhygiene
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -39,8 +41,9 @@ var sentinelMatchers = map[string]bool{"Is": true, "As": true}
 // error value by sentinel or type. A condition already reachable through an
 // accessor is asserted through it; the text assertion beside it is the
 // copy that goes stale. Existing offenders are listed in
-// errortext_baseline.txt, which can only shrink: an entry whose function no
-// longer offends fails the test.
+// errortext_baseline.txt. An entry whose function no longer offends fails the
+// test, but a line added for a new offender passes: keeping the list from
+// growing is a convention enforced by review, not by this check.
 func TestNoTestAssertsErrorTextBesideASentinelAssertion(t *testing.T) {
 	found, err := offendingTestFunctions(moduleRoot, censusRoots)
 	if err != nil {
@@ -194,7 +197,7 @@ func offendingTestFunctions(root string, dirs []string) ([]string, error) {
 				if !ok || fn.Body == nil {
 					continue
 				}
-				if functionMatchesErrorBothWays(fn.Body) {
+				if functionMatchesErrorBothWays(fn.Body, importPaths(node)) {
 					out = append(out, rel+":"+fn.Name.Name)
 				}
 			}
@@ -210,14 +213,16 @@ func offendingTestFunctions(root string, dirs []string) ([]string, error) {
 
 // functionMatchesErrorBothWays reports whether the body holds an expression x
 // that is matched by text (`strings.<matcher>(x.Error(), ...)`, `x.Error() ==`
-// or `!=`) and is also the first argument of errors.Is or errors.As.
-func functionMatchesErrorBothWays(body *ast.BlockStmt) bool {
+// or `!=`) and is also the first argument of errors.Is or errors.As. The
+// package of each call is resolved through imports, so an aliased import of
+// "errors" or "strings" counts the same as the unaliased one.
+func functionMatchesErrorBothWays(body *ast.BlockStmt, imports map[string]string) bool {
 	text := map[string]bool{}
 	sentinel := map[string]bool{}
 	ast.Inspect(body, func(n ast.Node) bool {
 		switch v := n.(type) {
 		case *ast.CallExpr:
-			pkg, name, ok := qualifiedCall(v)
+			pkg, name, ok := qualifiedCall(v, imports)
 			if !ok || len(v.Args) == 0 {
 				return true
 			}
@@ -227,7 +232,9 @@ func functionMatchesErrorBothWays(body *ast.BlockStmt) bool {
 					text[x] = true
 				}
 			case pkg == "errors" && sentinelMatchers[name]:
-				sentinel[exprText(v.Args[0])] = true
+				if x := exprText(v.Args[0]); x != "" {
+					sentinel[x] = true
+				}
 			}
 		case *ast.BinaryExpr:
 			if v.Op == token.EQL || v.Op == token.NEQ {
@@ -249,9 +256,28 @@ func functionMatchesErrorBothWays(body *ast.BlockStmt) bool {
 	return false
 }
 
-// qualifiedCall returns the package identifier and function name of a
-// `pkg.Name(...)` call.
-func qualifiedCall(c *ast.CallExpr) (pkg, name string, ok bool) {
+// importPaths maps each name a file's imports bind (the alias, or the last
+// element of the path) to the import path. Blank and dot imports bind no name.
+func importPaths(f *ast.File) map[string]string {
+	out := map[string]string{}
+	for _, spec := range f.Imports {
+		path := strings.Trim(spec.Path.Value, "`\"")
+		name := path[strings.LastIndex(path, "/")+1:]
+		if spec.Name != nil {
+			name = spec.Name.Name
+		}
+		if name == "_" || name == "." {
+			continue
+		}
+		out[name] = path
+	}
+	return out
+}
+
+// qualifiedCall returns the import path of the package and the function name
+// of a `pkg.Name(...)` call, resolving pkg through imports; ok is false when
+// the qualifier is not an imported package.
+func qualifiedCall(c *ast.CallExpr, imports map[string]string) (pkg, name string, ok bool) {
 	sel, isSel := c.Fun.(*ast.SelectorExpr)
 	if !isSel {
 		return "", "", false
@@ -260,7 +286,11 @@ func qualifiedCall(c *ast.CallExpr) (pkg, name string, ok bool) {
 	if !isID {
 		return "", "", false
 	}
-	return id.Name, sel.Sel.Name, true
+	path, imported := imports[id.Name]
+	if !imported {
+		return "", "", false
+	}
+	return path, sel.Sel.Name, true
 }
 
 // errorReceiver returns the text of x when e is the call `x.Error()`.
@@ -273,19 +303,127 @@ func errorReceiver(e ast.Expr) (string, bool) {
 	if !ok || sel.Sel.Name != "Error" {
 		return "", false
 	}
-	return exprText(sel.X), true
+	x := exprText(sel.X)
+	return x, x != ""
 }
 
-// exprText renders an identifier or selector chain; any other expression
-// renders as the empty string, which never matches.
+// exprText keys an expression by its printed form together with the variable
+// its leftmost identifier resolves to, so two different expressions never share
+// a key and two variables that happen to share a name (an `err` declared in
+// separate scopes) are told apart. An identifier the file does not declare
+// keys by its printed form alone.
 func exprText(e ast.Expr) string {
-	switch v := e.(type) {
-	case *ast.Ident:
-		return v.Name
-	case *ast.SelectorExpr:
-		if x := exprText(v.X); x != "" {
-			return x + "." + v.Sel.Name
+	text := types.ExprString(e)
+	if root := rootIdent(e); root != nil && root.Obj != nil {
+		return fmt.Sprintf("%s@%p", text, root.Obj)
+	}
+	return text
+}
+
+// rootIdent returns the leftmost identifier of a selector, index, call, paren
+// or star chain, or nil when the expression does not start from one.
+func rootIdent(e ast.Expr) *ast.Ident {
+	for {
+		switch v := e.(type) {
+		case *ast.Ident:
+			return v
+		case *ast.SelectorExpr:
+			e = v.X
+		case *ast.IndexExpr:
+			e = v.X
+		case *ast.CallExpr:
+			e = v.Fun
+		case *ast.ParenExpr:
+			e = v.X
+		case *ast.StarExpr:
+			e = v.X
+		default:
+			return nil
 		}
 	}
-	return ""
+}
+
+// TestErrorTextCensusKeysEveryExpressionByItsPrintedForm plants functions whose
+// error is an index or call expression: two different indexes never count as
+// the same error, and the same index on both sides does. Aliased imports of
+// errors and strings are read as those packages.
+func TestErrorTextCensusKeysEveryExpressionByItsPrintedForm(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "internal", "planted")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := `package planted
+
+import (
+	"errors"
+	stderrors "errors"
+	str "strings"
+	"strings"
+	"testing"
+)
+
+var errSentinel = errors.New("x")
+
+func TestDifferentIndexes(t *testing.T) {
+	errs := []error{errSentinel, errSentinel}
+	if !errors.Is(errs[0], errSentinel) || errs[1].Error() != "x" {
+		t.Fatal("different errors")
+	}
+}
+
+func TestSameIndex(t *testing.T) {
+	errs := []error{errSentinel}
+	if !errors.Is(errs[0], errSentinel) || !strings.Contains(errs[0].Error(), "x") {
+		t.Fatal("same error")
+	}
+}
+
+func TestDifferentCalls(t *testing.T) {
+	if !errors.Is(first(), errSentinel) || second().Error() != "x" {
+		t.Fatal("different errors")
+	}
+}
+
+func TestShadowedErrors(t *testing.T) {
+	if err := errSentinel; err.Error() != "x" {
+		t.Fatal("text")
+	}
+	if _, err := first(), second(); !errors.Is(err, errSentinel) {
+		t.Fatal("a different err")
+	}
+}
+
+func TestAliasedImports(t *testing.T) {
+	err := errSentinel
+	if !stderrors.Is(err, errSentinel) || err.Error() != "x" {
+		t.Fatal("aliased errors package")
+	}
+}
+
+func TestAliasedStrings(t *testing.T) {
+	err := errSentinel
+	if !errors.Is(err, errSentinel) || !str.Contains(err.Error(), "x") {
+		t.Fatal("aliased strings package")
+	}
+}
+
+func first() error  { return errSentinel }
+func second() error { return errSentinel }
+`
+	if err := os.WriteFile(filepath.Join(dir, "planted_test.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := offendingTestFunctions(root, []string{"internal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"internal/planted/planted_test.go:TestAliasedImports",
+		"internal/planted/planted_test.go:TestAliasedStrings",
+		"internal/planted/planted_test.go:TestSameIndex",
+	}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("census reported %v, want exactly %v", got, want)
+	}
 }

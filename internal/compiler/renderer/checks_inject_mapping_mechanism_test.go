@@ -247,7 +247,7 @@ func TestInjectMappingMechanismRuleIsPositionedAtTheAttachment(t *testing.T) {
 	}
 	// The registered sentence states the fault; the remedy is supplied where the
 	// rule raises it.
-	if want := "Add the mechanism's key to the injectMapping output of that FeatureRecipe"; !strings.Contains(halt.Error(), want) {
+	if want := "Add the mechanism's key to the injectMapping output of that FeatureRecipe"; !strings.Contains(ce.Message(), want) {
 		t.Errorf("the raise must carry the remedy %q; got %v", want, halt)
 	}
 }

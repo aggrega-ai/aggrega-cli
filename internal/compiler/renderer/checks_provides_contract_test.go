@@ -389,7 +389,11 @@ func TestProvidesContractRuleWithoutACallerPresentation(t *testing.T) {
 	if stderrors.Is(err, ErrProvidesContractUnfulfilled()) {
 		t.Errorf("the broken-arrangement refusal must not masquerade as the author's condition; got %v", err)
 	}
-	if !strings.Contains(err.Error(), "fault in the compiler") {
+	var refusal *cerrors.CompilerError
+	if !stderrors.As(err, &refusal) {
+		t.Fatalf("the refusal must be a compiler diagnostic; got %T: %v", err, err)
+	}
+	if !strings.Contains(refusal.Message(), "fault in the compiler") {
 		t.Errorf("the refusal must attribute the fault away from the catalog; got %v", err)
 	}
 }

@@ -140,8 +140,17 @@ func TestAnnotateSkipContextNamesAKindNoCatalogHoldsOnlyWhereItExplains(t *testi
 			}
 			if !tc.listed {
 				want := AnnotateSkipContext(failure, nil, localCatalogNoteFixture)
-				if got.Error() != want.Error() {
-					t.Errorf("a file naming nothing this reference asks for changed the report\n--- got ---\n%s\n--- want ---\n%s", got, want)
+				gotSkip, gotAnnotated := got.(*SkipContextError)
+				wantSkip, wantAnnotated := want.(*SkipContextError)
+				switch {
+				case gotAnnotated != wantAnnotated:
+					t.Errorf("a file naming nothing this reference asks for changed the report's shape: got %T, want %T", got, want)
+				case !gotAnnotated:
+					if got != want {
+						t.Errorf("a file naming nothing this reference asks for changed the failure: got %v, want %v", got, want)
+					}
+				case gotSkip.Leading() != wantSkip.Leading() || gotSkip.Note() != wantSkip.Note():
+					t.Errorf("a file naming nothing this reference asks for changed the report\n--- got ---\n%s\n--- want ---\n%s", gotSkip.Note(), wantSkip.Note())
 				}
 				return
 			}

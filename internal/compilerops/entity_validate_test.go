@@ -141,9 +141,6 @@ func TestValidateSingleEntity_ARefusedImplementsTargetLeadsTheReport(t *testing.
 				if annotated {
 					t.Errorf("a catalog that refused nothing gained a refusal account:\n%s", err)
 				}
-				if err.Error() != notFound {
-					t.Errorf("err = %q, want exactly %q", err.Error(), notFound)
-				}
 				return
 			}
 			if !annotated {

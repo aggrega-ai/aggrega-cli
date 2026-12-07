@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 // The proofs here drive a real build of three Releases that differ in exactly
@@ -157,8 +158,12 @@ func TestBoundaryScopeAttachment_NoDeclaringScopeHalts(t *testing.T) {
 		t.Fatalf("the halt does not carry %v: %s",
 			renderer.ErrBoundaryScopeAttachmentNotDeclaredAtABoundary(), joinErrorChain(err))
 	}
+	var halt *cerrors.CompilerError
+	if !stderrors.As(err, &halt) {
+		t.Fatalf("the halt is not a compiler diagnostic: %s", joinErrorChain(err))
+	}
 	for _, want := range []string{"bridge", "cluster/services-net"} {
-		if !strings.Contains(err.Error(), want) {
+		if !strings.Contains(halt.Message(), want) {
 			t.Errorf("the halt does not name %q, so an author cannot act on it: %s",
 				want, joinErrorChain(err))
 		}
@@ -168,7 +173,7 @@ func TestBoundaryScopeAttachment_NoDeclaringScopeHalts(t *testing.T) {
 	// report a consequence: the boundary projection lookup this configuration used
 	// to fail at reports the missing projection, not the authoring fault, so a
 	// halt still carrying that wording would mean the rule ran too late.
-	if strings.Contains(err.Error(), "no BoundaryFeature attachment found") {
+	if strings.Contains(halt.Message(), "no BoundaryFeature attachment found") {
 		t.Errorf("the halt still names the missing boundary projection, so the rule is reported "+
 			"after the reading it replaces: %s", joinErrorChain(err))
 	}

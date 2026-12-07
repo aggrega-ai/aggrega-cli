@@ -327,8 +327,12 @@ func TestValidateAnnotationBindingTargets_CatalogMissErrors(t *testing.T) {
 	if !stderrors.Is(err, ErrAnnotationBindingTargetUnresolved()) {
 		t.Errorf("halt should carry the binding-target condition; got: %v", err)
 	}
-	if !strings.Contains(err.Error(), "core/unknown") {
-		t.Errorf("error should name the missing Feature; got: %s", err.Error())
+	var finding *ResolverError
+	if !stderrors.As(err, &finding) {
+		t.Fatalf("halt should carry a resolver finding; got %T: %v", err, err)
+	}
+	if !strings.Contains(finding.Message, "core/unknown") {
+		t.Errorf("finding should name the missing Feature; got: %s", finding.Message)
 	}
 }
 
@@ -416,7 +420,8 @@ infra:
 	// A subkey the binding routes and the Feature's contract declares nothing for.
 	err = authoredAnnotationRefusal(t, manifest, nil,
 		releaseAnnotating(t, "feature.myco/sizing:\n  undeclared: anything\n"), catalog)
-	if err == nil || !strings.Contains(err.Error(), "declares no property for") {
+	var finding *ResolverError
+	if !stderrors.As(err, &finding) || !strings.Contains(finding.Message, "declares no property for") {
 		t.Errorf("subkey not declared: expected a halt naming the subkey; got %v", err)
 	}
 }
