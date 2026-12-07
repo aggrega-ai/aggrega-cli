@@ -198,13 +198,13 @@ func RenderChart(
 		}
 	}
 	if err != nil {
-		return ChartRender{}, cerrors.Wrap(plugincondition.ErrPluginFailureUnclassified(), cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q: the chart's values were refused: %v", nodeCtx.NodeID, err))
+		return ChartRender{}, cerrors.Wrap(unclassifiedChartFailure{cause: err}, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q: the chart's values were refused: %v", nodeCtx.NodeID, err))
 	}
 
 	// Render
 	rendered, err := engine.Engine{}.RenderWithContext(ctx, ch, renderVals)
 	if err != nil {
-		return ChartRender{}, cerrors.Wrap(plugincondition.ErrPluginFailureUnclassified(), cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q: the chart's templates failed to render: %v", nodeCtx.NodeID, err))
+		return ChartRender{}, cerrors.Wrap(unclassifiedChartFailure{cause: err}, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q: the chart's templates failed to render: %v", nodeCtx.NodeID, err))
 	}
 
 	// rendered is map[path]string. Path format: "<chart>/templates/<file>.yaml".
@@ -566,4 +566,16 @@ func kebabIdentityPart(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// unclassifiedChartFailure carries a failing chart's own error under the
+// unclassified-failure condition. It reads as the chart's error, so the frame
+// built around it keeps the chart's text as its cause, and it unwraps to both
+// the condition and the chart's error, so a lookup for either finds it.
+type unclassifiedChartFailure struct{ cause error }
+
+func (f unclassifiedChartFailure) Error() string { return f.cause.Error() }
+
+func (f unclassifiedChartFailure) Unwrap() []error {
+	return []error{plugincondition.ErrPluginFailureUnclassified(), f.cause}
 }
