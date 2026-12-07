@@ -1128,7 +1128,7 @@ func buildBoundaryContext(
 	assemblyPath string,
 ) (*types.BoundaryContext, error) {
 	if release == nil {
-		return nil, cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{}, "internal error while building a boundary render context: no Release was supplied", nil, nil)
+		return nil, compilerFaultHalt(cerrors.SourceLocation{}, "internal error while building a boundary render context: no Release was supplied")
 	}
 	parts := strings.Split(boundaryPath, "/")
 	if _, ok := findBoundaryAtPath(release.Spec.Boundaries, parts); !ok {

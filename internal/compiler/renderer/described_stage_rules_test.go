@@ -768,7 +768,7 @@ func presentationsWithoutEnumerations() []presentationWithoutEnumeration {
 //
 // A rule invoked over no subject reports exactly what a rule that ran and
 // approved reports, so each invocation must halt there, with the compiler's own
-// internal-error halt: a catalog-category diagnostic naming no registered
+// internal-error halt: a diagnostic carrying no category and naming no registered
 // condition, because no rule ran and nothing an author wrote is at fault. The
 // control hands the same invocation a present enumeration naming no subject and
 // expects nothing back, so the halt is the absent enumeration's and not the
@@ -792,8 +792,8 @@ func TestDescribedStageRunnersRefuseAPresentationWithoutItsEnumeration(t *testin
 			if !errors.As(err, &diag) {
 				t.Fatalf("%s refused with %T, not a categorised diagnostic: %v", row.name, err, err)
 			}
-			if diag.Category() != cerrors.CatalogError {
-				t.Errorf("%s refused under %q, want %q", row.name, diag.Category(), cerrors.CatalogError)
+			if diag.Category() != "" {
+				t.Errorf("%s refused under %q, want no category: the fault is the compiler's", row.name, diag.Category())
 			}
 			if code, coded := cerrors.CodeOf(err); coded {
 				t.Errorf("%s refused under the registered condition %s, which a rule raises; no rule ran", row.name, code)
@@ -848,8 +848,8 @@ func TestARenderHandedAPresentationWithoutItsEnumerationIsRefusedBeforeAnythingR
 	if !errors.As(err, &diag) {
 		t.Fatalf("the render refused with %T, not a categorised diagnostic: %v", err, err)
 	}
-	if diag.Category() != cerrors.CatalogError {
-		t.Errorf("the render refused under %q, want %q", diag.Category(), cerrors.CatalogError)
+	if diag.Category() != "" {
+		t.Errorf("the render refused under %q, want no category: the fault is the compiler's", diag.Category())
 	}
 	if code, coded := cerrors.CodeOf(err); coded {
 		t.Errorf("the render refused under the registered condition %s, which a rule raises; no rule ran", code)

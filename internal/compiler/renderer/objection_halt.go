@@ -168,6 +168,19 @@ func objectionsAsAdvisories(objections []constraint.Objection) []Diagnostic {
 	return out
 }
 
+// compilerFaultHalt is the halt for a fault in the compiler itself: a check
+// reached without an input the compiler's own assembly installs, so no document
+// an author wrote is at fault and no author edit corrects it.
+//
+// It carries no category. Every category attributes a failure to a document or a
+// producer, and none of them says the compiler reached a check without its
+// inputs, so the message carries the attribution the category cannot; the absent
+// category is the state that says there is no authoring surface to route a
+// reader to. It names no registered condition for the same reason.
+func compilerFaultHalt(at cerrors.SourceLocation, message string) error {
+	return cerrors.Unidentified("", at, message, nil, nil)
+}
+
 // incompleteInputsHalt is the halt a check returns when it is reached holding a
 // presentation but not an input the rules over that presentation need: the
 // enumeration of the subjects they are invoked once per, the retention the
@@ -184,14 +197,10 @@ func objectionsAsAdvisories(objections []constraint.Objection) []Diagnostic {
 // unchecked says what could not be checked and opens the message, and at
 // positions it. The rest of the wording is this function's, so every check
 // refusing the condition reads alike: the fault is the compiler's rather than
-// the author's. The halt carries the catalog category because every category
-// attributes a fault to a document or a producer and none of them says the
-// compiler reached a check without its inputs, so the wording carries the
-// attribution the category cannot. It names no registered condition, because a
-// fault in the compiler has no authoring surface to send a reader to.
+// the author's. The halt is a [compilerFaultHalt]: it carries no category and
+// names no registered condition.
 func incompleteInputsHalt(at cerrors.SourceLocation, unchecked string) error {
-	return cerrors.Unidentified(cerrors.CatalogError, at,
+	return compilerFaultHalt(at,
 		unchecked+" — internal error: the check's inputs were incomplete. This is a fault in the "+
-			"compiler rather than in the catalog, so there is nothing to correct in any document",
-		nil, nil)
+			"compiler rather than in the catalog, so there is nothing to correct in any document")
 }

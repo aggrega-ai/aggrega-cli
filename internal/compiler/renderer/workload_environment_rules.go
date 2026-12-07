@@ -285,11 +285,11 @@ func runAttachmentWorkloadEnvironmentRule(cancelled constraint.Cancellation, sta
 		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
-	return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},
+	return compilerFaultHalt(cerrors.SourceLocation{File: findingFile},
 		"the Workload this FeatureRecipe renders could not be checked for an environment variable named "+
 			"twice in one container — internal error: the render carries no identity to check it under. "+
 			"This is a fault in the compiler rather than in the FeatureRecipe, so there is nothing to "+
-			"correct in the catalog", nil, nil)
+			"correct in the catalog")
 }
 
 // attachmentWorkloadEnvironmentHalt is the halt both attachment owners' findings

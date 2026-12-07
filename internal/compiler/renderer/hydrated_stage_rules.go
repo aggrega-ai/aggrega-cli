@@ -392,11 +392,11 @@ func runAttachmentArtifactPillarRule(
 		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
-	return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},
+	return compilerFaultHalt(cerrors.SourceLocation{File: findingFile},
 		fmt.Sprintf("artifact %q could not be checked against the pillars the FeatureRecipe "+
 			"declares — internal error: the render carries no identity to check it under. This is a "+
 			"fault in the compiler rather than in the FeatureRecipe, so there is nothing to correct "+
-			"in the catalog", outputName), nil, nil)
+			"in the catalog", outputName))
 }
 
 // attachmentArtifactPillarHalt is the halt both owners' findings are returned
@@ -540,11 +540,11 @@ func runAttachmentArtifactContentPinRule(
 		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
-	return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},
+	return compilerFaultHalt(cerrors.SourceLocation{File: findingFile},
 		fmt.Sprintf("artifact %q could not be checked against the content digest recorded for it "+
 			"beside the FeatureRecipe — internal error: the render carries no identity to check it under. This is a "+
 			"fault in the compiler rather than in the FeatureRecipe, so there is nothing to correct "+
-			"in the catalog", outputName), nil, nil)
+			"in the catalog", outputName))
 }
 
 // attachmentArtifactContentPinHalt is the halt both owners' findings are returned

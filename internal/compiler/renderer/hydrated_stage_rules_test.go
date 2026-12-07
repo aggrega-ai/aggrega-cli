@@ -34,8 +34,8 @@ func TestArtifactsWalkWithoutAPresentationHalts(t *testing.T) {
 	if !errors.As(err, &compilerErr) {
 		t.Fatalf("the walk returned %v, want the compiler's internal-error halt", err)
 	}
-	if compilerErr.Category() != cerrors.CatalogError {
-		t.Errorf("the halt is filed under %v, want %v", compilerErr.Category(), cerrors.CatalogError)
+	if compilerErr.Category() != "" {
+		t.Errorf("the halt is filed under %v, want no category: the fault is the compiler's", compilerErr.Category())
 	}
 	if got := compilerErr.Source().File; got != state.RecipePath {
 		t.Errorf("the halt is positioned at %q, want the Recipe %q", got, state.RecipePath)

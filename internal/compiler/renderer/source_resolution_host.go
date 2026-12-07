@@ -260,10 +260,10 @@ func checkLocalSourcePins(input RendererInput, documentPath string) error {
 		return nil
 	}
 	if input.CatalogLookup.LocalSourcePins == nil {
-		return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: documentPath},
+		return compilerFaultHalt(cerrors.SourceLocation{File: documentPath},
 			"the local source could not be checked against the pins recorded for it beside the entity — "+
 				"internal error: the render was given no way to read the source's files. This is a fault in the "+
-				"compiler rather than in the entity, so there is nothing to correct in the catalog", nil, nil)
+				"compiler rather than in the entity, so there is nothing to correct in the catalog")
 	}
 	current, err := input.CatalogLookup.LocalSourcePins(documentPath)
 	if err != nil {

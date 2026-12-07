@@ -774,11 +774,11 @@ func (i attachmentOwnerInputs) readableEmittedFacts(
 		if !i.callerPresentationSupplied {
 			return nil, nil
 		}
-		return nil, cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},
+		return nil, compilerFaultHalt(cerrors.SourceLocation{File: findingFile},
 			"the files this FeatureRecipe emitted could not be checked for two of its blocks "+
 				"meeting on one output name — internal error: the render published no view "+
 				"over its emission. This is a fault in the compiler rather than in the "+
-				"FeatureRecipe, so there is nothing to correct in the catalog", nil, nil)
+				"FeatureRecipe, so there is nothing to correct in the catalog")
 	}
 	if i.emittedInto == nil {
 		return nil, incompleteInputsHalt(cerrors.SourceLocation{File: findingFile},

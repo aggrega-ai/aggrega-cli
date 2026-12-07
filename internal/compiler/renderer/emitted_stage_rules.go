@@ -351,11 +351,11 @@ func runAttachmentEmissionCollisionRule(
 	}
 	axes := owner.emittedAxes()
 	if axes == nil {
-		return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},
+		return compilerFaultHalt(cerrors.SourceLocation{File: findingFile},
 			"the files this FeatureRecipe emitted could not be checked for two of its blocks "+
 				"meeting on one output name — internal error: the check's subject enumeration was "+
 				"absent. This is a fault in the compiler rather than in the FeatureRecipe, so there "+
-				"is nothing to correct in the catalog", nil, nil)
+				"is nothing to correct in the catalog")
 	}
 
 	if key, rooted := owner.nodeAttachmentOwnerKey(); rooted {
@@ -392,11 +392,11 @@ func runAttachmentEmissionCollisionRule(
 		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
-	return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},
+	return compilerFaultHalt(cerrors.SourceLocation{File: findingFile},
 		"the files this FeatureRecipe emitted could not be checked for two of its blocks meeting "+
 			"on one output name — internal error: the render carries no identity to check it under. "+
 			"This is a fault in the compiler rather than in the FeatureRecipe, so there is nothing "+
-			"to correct in the catalog", nil, nil)
+			"to correct in the catalog")
 }
 
 // attachmentEmissionCollisionHalt is the halt both owners' findings are returned as,

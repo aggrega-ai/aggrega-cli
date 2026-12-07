@@ -378,10 +378,10 @@ func phaseB3(ctx context.Context, tmplCtx *types.TemplateContext, state *PhaseBS
 	// approved. A render whose input was assembled without that presentation is
 	// asking for a render rather than a build and is not refused.
 	if state.callerPresentationSupplied && state.hydratedFacts == nil && state.attachmentHydrated == nil {
-		return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: artifactFindingFile(state)},
+		return compilerFaultHalt(cerrors.SourceLocation{File: artifactFindingFile(state)},
 			"the artifacts could not be checked against the pillars the Recipe declares — internal error: "+
 				"the render published no view over its mid-render state. This is a fault in the compiler "+
-				"rather than in the Recipe, so there is nothing to correct in the catalog", nil, nil)
+				"rather than in the Recipe, so there is nothing to correct in the catalog")
 	}
 	emitter, ok := engine.(ArtifactsEmitter)
 	if !ok {
