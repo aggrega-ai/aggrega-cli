@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
+	"github.com/aggrega-ai/aggrega-cli/pkg/digest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
 )
 
@@ -22,9 +23,10 @@ import (
 func TestLockfileIgnoresResolutionTier(t *testing.T) {
 	mk := func(tier string) closure.Closure {
 		return closure.Closure{Entities: []closure.ResolvedRef{{
+			KindHint:        closure.KindComponent,
 			URI:             "hub.aggrega.ai/component/core/compute/api:1.0.0",
 			ResolvedVersion: "1.0.0",
-			Digest:          "sha256:abc",
+			Digest:          digest.ContentDigest([]byte("api-entity")),
 			ResolutionPath:  tier,
 			ReferencedFrom:  []string{"aggregate.spec.components.api.type"},
 		}}}
