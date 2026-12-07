@@ -1106,7 +1106,10 @@ func (e *MultiResolverError) Unwrap() []error {
 // turn, where errors.As alone would reach only the first group.
 //
 // A group is taken whole and not descended into, so a finding is returned once
-// however the group is built. It returns nil when the chain holds no group.
+// however the group is built. A finding that is an element of a join on its own,
+// as a check joining its findings one by one produces, is returned in its place
+// among the groups. It returns nil when the chain holds no group and no such
+// element.
 func GroupViolations(err error) []*ResolverError {
 	var out []*ResolverError
 	var walk func(error)
@@ -1117,6 +1120,10 @@ func GroupViolations(err error) []*ResolverError {
 			out = append(out, wrapped.Violations...)
 		case interface{ Unwrap() []error }:
 			for _, inner := range wrapped.Unwrap() {
+				if single, ok := inner.(*ResolverError); ok && single != nil {
+					out = append(out, single)
+					continue
+				}
 				walk(inner)
 			}
 		case interface{ Unwrap() error }:

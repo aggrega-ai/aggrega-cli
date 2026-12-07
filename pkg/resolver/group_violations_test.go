@@ -26,3 +26,13 @@ func TestGroupViolationsReadsEveryGroupInOrder(t *testing.T) {
 		t.Fatal("a chain holding no group yields nil")
 	}
 }
+
+func TestGroupViolationsReadsEveryFindingJoinedOneByOne(t *testing.T) {
+	t.Parallel()
+	a := &ResolverError{Entity: "a"}
+	b := &ResolverError{Entity: "b"}
+	got := GroupViolations(fmt.Errorf("wrapped: %w", errors.Join(a, b)))
+	if len(got) != 2 || got[0] != a || got[1] != b {
+		t.Fatalf("want both joined findings in order; got %v", got)
+	}
+}
