@@ -129,6 +129,36 @@ func TestFormatCompilerError_DegenerateFrameDedupe(t *testing.T) {
 	}
 }
 
+// TestFormatCompilerError_FrameDedupeIsKeyedOnCategory pins that the frame
+// dedupe is keyed on the category: two chains whose frames agree in source and
+// message print one frame when the categories match and a "caused by:" frame
+// when the inner frame was re-attributed to another category.
+func TestFormatCompilerError_FrameDedupeIsKeyedOnCategory(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name          string
+		innerCategory cerrors.Category
+		wantCausedBy  int
+	}{
+		{"same category prints one frame", cerrors.CatalogError, 0},
+		{"re-attributed inner frame prints a second frame", cerrors.DeveloperError, 1},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			inner := cerrors.Wrap(nil, tc.innerCategory,
+				cerrors.SourceLocation{File: "x.yaml"}, "schema invalid")
+			outer := cerrors.Wrap(inner, cerrors.CatalogError,
+				cerrors.SourceLocation{File: "x.yaml"}, "loading entity: schema invalid")
+
+			got := formatCompilerError(outer)
+			if n := strings.Count(got, "caused by:"); n != tc.wantCausedBy {
+				t.Errorf("caused by frames: got %d, want %d\n%s", n, tc.wantCausedBy, got)
+			}
+		})
+	}
+}
+
 // TestFormatCompilerError_JoinOfNestedChains pins that the multi-error
 // walker and the frame walker compose: each joined chain renders its
 // full frame stack, separated by the documented rule.

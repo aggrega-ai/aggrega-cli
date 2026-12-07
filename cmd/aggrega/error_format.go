@@ -497,6 +497,10 @@ func hasRenderableFrame(err error) bool {
 // pointer, and a message the previous frame's message already contains
 // (equality included). Expression or pillar context on the nested frame
 // always counts as new information.
+//
+// A frame whose category differs from its parent's is information in its own
+// right: the chain re-attributes the failure, and that is shown. Changing the
+// category of a wrap therefore changes how many frames "caused by:" prints.
 func frameRedundant(prev, next *cerrors.CompilerError) bool {
 	if next.Expression() != "" || len(next.Context()) > 0 {
 		return false
