@@ -186,12 +186,19 @@ func SettleAuthoredComponentIdentity(ctx context.Context, engine any, nodeID, au
 	if verdict.reason != "" {
 		detail = append(detail, verdict.reason)
 	}
-	// A bound of zero says no name of any length is accepted, which is a budget no
-	// author can choose within, so it is not offered as one; the target's reason
-	// above says what has to change instead.
+	// The remedy names the edit that repairs the name. A bound above zero is a
+	// budget for the component's own name, so renaming the component within it is
+	// the fix. A bound of zero says no name of any length fits beside the rest of
+	// the name the target builds, so renaming the component repairs nothing and the
+	// remedy says the other part has to be shorter; the target's reason above names
+	// it where the target can. A refusal carrying no bound is one no length repairs.
 	remedy := "choose a name the target accepts"
-	if verdict.bounded && verdict.bound > 0 {
-		remedy = fmt.Sprintf("choose a name of at most %d characters that the target accepts", verdict.bound)
+	switch {
+	case verdict.bounded && verdict.bound > 0:
+		remedy = fmt.Sprintf("rename the component: choose a name of at most %d characters that the target accepts",
+			verdict.bound)
+	case verdict.bounded:
+		remedy = "no component name of any length fits, so shorten the other part the target builds this name from"
 	}
 	return cerrors.Wrap(ErrComponentIdentityTargetRefuses(), cerrors.CatalogError,
 		cerrors.SourceLocation{File: authoredField},

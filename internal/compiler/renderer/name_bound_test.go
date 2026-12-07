@@ -371,6 +371,61 @@ func TestSettleAuthoredComponentIdentity_RefusesAndNamesTheAuthoredField(t *test
 	}
 }
 
+// TestSettleAuthoredComponentIdentity_TheRemedyNamesTheEditThatRepairsTheName
+// holds the refusal's remedy to the bound the target stated.
+//
+// A bound above zero is a budget for the component's own name, so the remedy is
+// renaming the component within it. A bound of zero says no name of any length
+// fits beside the rest of the name the target builds, so renaming the component
+// repairs nothing and the remedy must not ask for it: the other part is what has
+// to be shorter.
+func TestSettleAuthoredComponentIdentity_TheRemedyNamesTheEditThatRepairsTheName(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		scenario string
+		bound    int
+		want     string
+		notWant  string
+	}{
+		{
+			scenario: "a bound the component's name can meet",
+			bound:    12,
+			want:     "rename the component: choose a name of at most 12 characters that the target accepts",
+		},
+		{
+			scenario: "a bound no component name can meet",
+			bound:    0,
+			want:     "no component name of any length fits, so shorten the other part the target builds this name from",
+			notWant:  "rename the component",
+		},
+	} {
+		t.Run(tc.scenario, func(t *testing.T) {
+			t.Parallel()
+
+			oracle := &boundOracle{answer: func(string) DerivedNameVerdict {
+				return DerivedNameVerdict{Kind: "service name", Usable: false, Bound: boundTo(tc.bound),
+					Reason: "a service name is at most 20 characters"}
+			}}
+			err := SettleAuthoredComponentIdentity(context.Background(), oracle,
+				"payments", "spec.components.payments", nil)
+			if !errors.Is(err, ErrComponentIdentityTargetRefuses()) {
+				t.Fatalf("an authored name the target refuses must halt under its condition; got %v", err)
+			}
+			var diag *cerrors.CompilerError
+			if !errors.As(err, &diag) {
+				t.Fatalf("the refusal is not a categorised diagnostic: %T", err)
+			}
+			if !strings.HasSuffix(diag.Message(), tc.want) {
+				t.Errorf("the refusal must end with the remedy %q; got %q", tc.want, diag.Message())
+			}
+			if tc.notWant != "" && strings.Contains(diag.Message(), tc.notWant) {
+				t.Errorf("the refusal asks for %q, which repairs nothing here; got %q", tc.notWant, diag.Message())
+			}
+		})
+	}
+}
+
 // TestSettleComposedComponentIdentity_ReportsABoundTheSchemeCannotReach pins the
 // third refusal, and it exists because the second one would otherwise absorb it
 // and blame the wrong party.

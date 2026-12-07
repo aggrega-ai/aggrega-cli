@@ -239,9 +239,9 @@ func TestServiceNameLengthAuthored_BuildsAt63AndHaltsAt64NamingTheKey(t *testing
 			want: []string{
 				"spec.workload.services." + noRoom,
 				"it is the key that has to be shorter",
-				"choose a name the target accepts",
+				"no component name of any length fits, so shorten the other part the target builds this name from",
 			},
-			notWant: "choose a name of at most 0 characters",
+			notWant: "rename the component",
 		},
 		{scenario: "control: a reference workload's Service carries no key", workload: workloadFormAndKeys(rendercore.WorkloadFormReference, pastTheWall)},
 		{scenario: "control: a question carrying no workload", workload: nil},
