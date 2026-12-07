@@ -61,6 +61,14 @@ func (o EmitOrigin) String() string {
 	}
 }
 
+// IsArtifact reports whether the origin is an artifacts: entry, inline or
+// imported. It is the one answer to "is this emitted file an artifact": the
+// trace capture and the artifact placement both ask it rather than naming
+// the two artifacts origins themselves.
+func (o EmitOrigin) IsArtifact() bool {
+	return o == EmitOriginArtifactsInline || o == EmitOriginArtifactsImport
+}
+
 // EmittedFile carries one rendered file plus the input-kind origin that
 // produced it. Once a render's emission is complete it is reduced to a
 // projection holding, per output name, which blocks produced it — and the

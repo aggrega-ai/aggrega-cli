@@ -404,7 +404,7 @@ func phaseB3(ctx context.Context, tmplCtx *types.TemplateContext, state *PhaseBS
 	// with an artifacts origin are captured here; phaseB4 (synthesis) is the
 	// site of slot 10's per-file trace.
 	for _, f := range files {
-		if f.Origin != EmitOriginArtifactsInline && f.Origin != EmitOriginArtifactsImport {
+		if !f.Origin.IsArtifact() {
 			continue
 		}
 		state.capture(trace.PassPhaseB3, f.Name, tmplCtx)

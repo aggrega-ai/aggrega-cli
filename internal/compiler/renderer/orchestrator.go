@@ -827,7 +827,7 @@ func groupAssemblesAt(pd *pendingDispatch, assemblyPath string) bool {
 func artifactsPlacedBy(pd *pendingDispatch, nodeID string) map[string]struct{} {
 	out := make(map[string]struct{}, len(pd.placed[nodeID]))
 	for _, f := range pd.placed[nodeID] {
-		if f.Origin == EmitOriginArtifactsInline || f.Origin == EmitOriginArtifactsImport {
+		if f.Origin.IsArtifact() {
 			out[f.Name] = struct{}{}
 		}
 	}
