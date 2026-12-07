@@ -90,7 +90,7 @@ var decidersOfInside = map[string]string{
 		"workspace reads",
 	"pkg/catalog:LazyLookup.unverifiedCachedSchemaLibraries": "the cached SchemaLibraries a failed resolution's remedy names",
 	"pkg/oci:readCachedSignatureBundle":                      "the cached signature bundle a recorded signature fact is checked against",
-	"pkg/sourcecache:LookupAndExtract":                       "a pinned source artifact's cached archive, metadata and manifest",
+	"pkg/sourcecache:verifiedSlot":                           "a pinned source artifact's cached archive, metadata and manifest, for every reader of the slot",
 	"pkg/externalinputs:Service.servePinned":                 "a pinned external input's stored blob",
 	"internal/registryindex:LoadHost":                        "a registry host's local searchable index",
 	"internal/cacheops:holdRead":                             "every class root and file a cache status, prune or clear enumerates",
