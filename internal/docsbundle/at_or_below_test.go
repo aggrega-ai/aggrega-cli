@@ -211,20 +211,47 @@ func TestAnUnpublishedVersionWhoseEarlierBundleCannotBeReadSaysBoth(t *testing.T
 }
 
 // TestScaffoldExampleVersionADevelopmentBuildHasNoFallback pins that a version
-// that is no release number is read exactly or not at all.
+// that is no release number is never read from the registry: it names no bundle
+// to fetch, so the refusal says so without an attempt.
 func TestScaffoldExampleVersionADevelopmentBuildHasNoFallback(t *testing.T) {
 	t.Parallel()
 	_, target, reaches, key := publishedAt(t, "1.0.0")
 	_, _, err := EnsureCachedAtOrBelow(context.Background(), requiring(key), t.TempDir(), testRef, "(devel)", target, nil)
 	if !errors.Is(err, docscache.ErrFetchNotFound()) {
-		t.Fatalf("answered %v, want the cache miss of the exact read", err)
+		t.Fatalf("answered %v, want the not-found refusal of a version that names no bundle", err)
 	}
-	if *reaches != 1 {
-		t.Errorf("the registry was reached %d times, want only the exact read's", *reaches)
+	if *reaches != 0 {
+		t.Errorf("the registry was reached %d times, want none", *reaches)
 	}
 	const want = `the build carries no release version ("(devel)"), so no published documentation bundle matches it`
 	if !strings.Contains(err.Error(), want) {
 		t.Errorf("the refusal reads\n%v\nwant it to state: %s", err, want)
+	}
+}
+
+// TestDevelopmentBuildAcquiresNoBundleAndSaysNothing pins that a development
+// build, whose version composes no OCI tag, is refused without asking the
+// registry and without any warning.
+func TestDevelopmentBuildAcquiresNoBundleAndSaysNothing(t *testing.T) {
+	t.Parallel()
+	_, target, reaches, key := publishedAt(t, "1.0.0")
+	var warned []string
+	warn := func(msg string) { warned = append(warned, msg) }
+	held, acquired, err := EnsureCachedAtOrBelow(context.Background(), requiring(key), t.TempDir(), testRef, "(devel)", target, warn)
+	if err == nil {
+		t.Fatalf("answered %q, want a refusal for a version that names no release", held)
+	}
+	if acquired {
+		t.Error("reported an acquisition for a version that names no bundle")
+	}
+	if *reaches != 0 {
+		t.Errorf("the registry was reached %d times, want none", *reaches)
+	}
+	if len(warned) != 0 {
+		t.Errorf("the acquisition warned %q, want nothing", warned)
+	}
+	if !errors.Is(err, docscache.ErrFetchNotFound()) {
+		t.Errorf("the refusal %v does not match the not-found of the version asked for", err)
 	}
 }
 
