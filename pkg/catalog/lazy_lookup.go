@@ -107,6 +107,7 @@ func NewLazyLookup(workspaceRoot, cacheDir string, catalogDirs []string, puller 
 		artifactLibraryVersions: map[string]types.ArtifactLibrary{},
 		plugins:                 map[string]types.Plugin{},
 		recipeSkips:             map[string]error{},
+		pinnedDocuments:         map[string][]byte{},
 		announced:               map[string]struct{}{},
 		schemaAdvisorySeen:      map[string]struct{}{},
 		entityBytes:             map[string][]byte{},
@@ -614,6 +615,7 @@ func (l *LazyLookup) Reset() {
 	l.artifactLibraryVersions = map[string]types.ArtifactLibrary{}
 	l.plugins = map[string]types.Plugin{}
 	l.recipeSkips = map[string]error{}
+	l.pinnedDocuments = map[string][]byte{}
 	l.recipeIndexBuilt = false
 	l.linkFault = nil
 	l.recipeCat = nil
@@ -817,7 +819,12 @@ type LazyLookup struct {
 	// holds, and — recorded on a per-URI cascade read rather than an enumeration
 	// walk — Component and Feature. A file shadowed by an earlier catalog directory
 	// is never recorded here.
-	recipeSkips      map[string]error
+	recipeSkips map[string]error
+	// pinnedDocuments holds the entity document each lockfile-pinned cache slot
+	// unwrapped to, keyed by the slot's label (pinnedSlotLabel). A refusal of such a
+	// slot is keyed by that label rather than by a file, so the document is what
+	// SkippedEntities reads the identity it declares from.
+	pinnedDocuments  map[string][]byte
 	recipeIndexBuilt bool
 
 	// linkFault is the halt for the first link leading out of a catalog
@@ -992,6 +999,7 @@ func (l *LazyLookup) SetPins(pins Pins) {
 	l.artifactLibraryVersions = map[string]types.ArtifactLibrary{}
 	l.plugins = map[string]types.Plugin{}
 	l.recipeSkips = map[string]error{}
+	l.pinnedDocuments = map[string][]byte{}
 	// The record of where each entity came from, and of which source claimed it,
 	// is rebuilt with the enumeration that writes it: an entry placed from a slot
 	// depends on the pins, and the catalog-directory entries are rewritten
@@ -2813,6 +2821,7 @@ func (l *LazyLookup) foldPinnedSlot(key PinKey, pin Pin, allowed map[string]bool
 		l.recordRecipeSkip(label, uerr)
 		return
 	}
+	l.pinnedDocuments[label] = parseData
 	kind := peekEntityKind(parseData)
 	if !allowed[kind] {
 		return
@@ -2882,8 +2891,8 @@ func (l *LazyLookup) foldPinnedSchemaLibrary(parseData, rawBytes []byte, src, sl
 // could not be parsed has no reliable identity to key on: a file path for a
 // catalog-directory document, and the pinned reference for a lockfile-pinned
 // cache slot, which is not a file anyone authored. SkippedEntities recovers what
-// identity it can from each and treats an unreadable key as the answer rather
-// than as a gap.
+// identity it can from each: from the file, or for a pinned slot from the
+// document the slot unwrapped to.
 //
 // One source is warned about once. The pinned-slot fold runs from two builders
 // over two different kind sets, and a slot refused before its kind can be read is
@@ -3561,12 +3570,12 @@ func (l *LazyLookup) Skips() map[string]error {
 // explains. The cost is one header parse per already-refused file — a path no
 // successful load reaches.
 //
-// A skip keyed by something that is not a readable file leaves the identity
-// empty, and that is the answer rather than a gap. A lockfile-pinned cache slot
-// is recorded under its pinned reference rather than under a path, and a
-// document too malformed for its header to be read declares no identity to
-// recover. Such a refusal stays reported by whatever it was keyed under, which
-// is still enough to find it.
+// A lockfile-pinned cache slot is recorded under its pinned reference rather
+// than under a path, so its identity is read from the document the slot
+// unwrapped to. A pinned slot that unwrapped to no document, and a document too
+// malformed for its header to be read, declare no identity to recover; such a
+// refusal stays reported by whatever it was keyed under, which is still enough
+// to find it.
 func (l *LazyLookup) SkippedEntities() []SkippedEntity {
 	skips := l.Skips()
 	if len(skips) == 0 {
@@ -3581,8 +3590,12 @@ func (l *LazyLookup) SkippedEntities() []SkippedEntity {
 	for _, p := range paths {
 		data, rerr := os.ReadFile(p)
 		if rerr != nil {
-			out = append(out, SkippedEntity{Path: p, Err: skips[p]})
-			continue
+			doc, pinned := l.pinnedDocuments[p]
+			if !pinned {
+				out = append(out, SkippedEntity{Path: p, Err: skips[p]})
+				continue
+			}
+			data = doc
 		}
 		out = append(out, newSkippedEntity(p, data, skips[p]))
 	}
