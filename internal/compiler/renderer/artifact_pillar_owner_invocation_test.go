@@ -381,7 +381,7 @@ func ownerAssertDeclaredRuleRefused(t *testing.T, err error, attachment string) 
 	t.Helper()
 	msg := cerrors.CauseChain(err)
 	for _, want := range []string{
-		"artifact template references a pillar the Recipe does not declare",
+		"artifact template references a pillar the document carrying it does not declare",
 		`".source.chart"`,
 		`artifact "` + ownerOffendingArtifact + `"`,
 		`attachment "` + attachment + `"`,

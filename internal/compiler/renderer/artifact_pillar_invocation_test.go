@@ -409,7 +409,7 @@ func TestTheArtifactPillarRuleHaltsTheBuildOnANodesOwnRecipe(t *testing.T) {
 	// pillar is absent, so these two cannot be confused for one another.
 	msg := cerrors.CauseChain(err)
 	for _, want := range []string{
-		"artifact template references a pillar the Recipe does not declare",
+		"artifact template references a pillar the document carrying it does not declare",
 		`".source.chart"`,
 		`artifact "` + invocationOffendingEntry + `"`,
 	} {
@@ -474,7 +474,7 @@ func TestTheFeatureCarriedArtifactIsRefusedByTheDeclaredRule(t *testing.T) {
 
 	msg := cerrors.CauseChain(err)
 	for _, want := range []string{
-		"artifact template references a pillar the Recipe does not declare",
+		"artifact template references a pillar the document carrying it does not declare",
 		`".source.chart"`,
 		`artifact "` + invocationOffendingEntry + `"`,
 		`attachment "mon"`,

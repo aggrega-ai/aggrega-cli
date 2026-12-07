@@ -344,9 +344,9 @@ var errArtifactOutputCollision = cerrors.Register("artifact-output-collision", c
 })
 
 // ErrArtifactPillarNotDeclared fires when an artifacts entry's template reads a
-// pillar the Recipe carrying it does not declare at all: `.workload` or a key
-// beneath it on a Recipe with no workload:, or `.source` or a key beneath it on a
-// Recipe with no source:. Both arms are one condition — a template consuming a
+// pillar the document carrying it does not declare at all — a Recipe or a
+// FeatureRecipe: `.workload` or a key beneath it where it has no workload:, or
+// `.source` or a key beneath it where it has no source:. Both arms are one condition — a template consuming a
 // pillar that was never authored — so they carry one identity, and the wrapping
 // diagnostic names which pillar and the exact expression that reached for it.
 //
@@ -371,7 +371,7 @@ func ErrArtifactPillarNotDeclared() error { return errArtifactPillarNotDeclared 
 
 var errArtifactPillarNotDeclared = cerrors.Register("artifact-pillar-not-declared", cerrors.Meta{
 	ShortCode: "E0029",
-	Message:   "artifact template references a pillar the Recipe does not declare",
+	Message:   "artifact template references a pillar the document carrying it does not declare",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
