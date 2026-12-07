@@ -6,6 +6,7 @@ package resolver
 import (
 	"strings"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
 	"github.com/aggrega-ai/aggrega-cli/pkg/refcycle"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -400,12 +401,7 @@ func resolvePointer(ref string, scopes []map[string]any) (map[string]any, bool) 
 			return nil, false
 		}
 		for _, segment := range strings.Split(strings.TrimPrefix(pointer, "/"), "/") {
-			// Unescape in the order the JSON Pointer grammar requires: "~1"
-			// first, so an escaped tilde cannot be re-read as a separator. This package
-			// keeps its own copy of the escape; the shared vector in
-			// internal/pointerescapetest, not a common function, keeps every copy equal.
-			segment = strings.ReplaceAll(segment, "~1", "/")
-			segments = append(segments, strings.ReplaceAll(segment, "~0", "~"))
+			segments = append(segments, jsonpointer.Unescape(segment))
 		}
 	}
 	for i := len(scopes) - 1; i >= 0; i-- {
