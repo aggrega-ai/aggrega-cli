@@ -45,7 +45,7 @@ func ErrCommandsMismatch() error { return wasm.ErrWasmCommandsMirrorMismatch() }
 // ErrHostFunctionsMismatch reports that an authored host-function record
 // disagrees with the functions the binary actually imports. Entity mode
 // only.
-func ErrHostFunctionsMismatch() error { return wasm.ErrWasmHostFunctionsStampMismatch() }
+func ErrHostFunctionsMismatch() error { return wasm.ErrWasmHostFunctionsRecordMismatch() }
 
 // Options configures a binary-only guest validation.
 type Options struct {

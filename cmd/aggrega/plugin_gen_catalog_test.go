@@ -168,7 +168,7 @@ spec:
 	cfg := pushConfig{Workspace: resolveTempWorkspace(t, tempWorkspaceOptions{Root: dir}), PluginPath: wasmPath, DryRun: true}
 	var out bytes.Buffer
 	_, err = publishops.PushPlugin(t.Context(), &out, cfg, registry, false, entity.Metadata.Name, entity.Metadata.Version, entPath, entityYAML)
-	if errors.Is(err, wasm.ErrWasmHostFunctionsStampMismatch()) {
+	if errors.Is(err, wasm.ErrWasmHostFunctionsRecordMismatch()) {
 		t.Fatalf("push re-derived a different host-function set than the generator stamped: %v", err)
 	}
 	// The host-function check runs ahead of the build-marker verdict, so reaching

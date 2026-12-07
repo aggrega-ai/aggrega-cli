@@ -146,7 +146,7 @@ func VerifyWithoutSignature(in Fetched, diagOut io.Writer) error {
 // VerifyHostFunctionStamp re-derives host functions from a plugin's
 // content-verified .wasm bytes and verifies they match the machine-owned record
 // committed in the entity's spec.runtime.hostFunctions, HALTING
-// on any divergence (ErrWasmHostFunctionsStampMismatch). It is the single
+// on any divergence (ErrWasmHostFunctionsRecordMismatch). It is the single
 // per-plugin host-function check: the pinned closure pass and the shared fetch
 // verification home (through VerifyWithoutSignature) both call it, so no tier
 // carries a second copy of the stamp comparison. A stamp-less entity derives against an empty stamp — the same
@@ -164,7 +164,7 @@ func VerifyHostFunctionStamp(entity *types.Plugin, entityURI, artifactURI string
 	stamped := stampedHostFunctions(entity)
 	if !canonicalStringSetsEqual(stamped, derived) {
 		return fmt.Errorf("plugin %q: stamped spec.runtime.hostFunctions %v does not match %v derived from the verified .wasm %s: %w",
-			entityURI, stamped, derived, artifactURI, wasm.ErrWasmHostFunctionsStampMismatch())
+			entityURI, stamped, derived, artifactURI, wasm.ErrWasmHostFunctionsRecordMismatch())
 	}
 	fmt.Fprintf(diagOut, "  verify: plugin %s host functions match the published .wasm\n", entityURI)
 	return nil

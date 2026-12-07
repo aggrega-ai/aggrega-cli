@@ -525,7 +525,7 @@ func joinedByManifest(row lockfile.VerifiedFactRow) bool {
 // (which would carry no record, or one that does not match its own imports) or a
 // bug in the tooling that records it. Re-deriving from the verified bytes and
 // comparing to the record catches both, and HALTS the pull on any divergence
-// (ErrWasmHostFunctionsStampMismatch).
+// (ErrWasmHostFunctionsRecordMismatch).
 //
 // The two sides of the lifecycle answer a divergence the same way and for
 // different reasons. At publish there is an author present and a file to correct,

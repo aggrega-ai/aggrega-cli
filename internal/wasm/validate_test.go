@@ -69,7 +69,7 @@ func TestValidatePlugin_StreamingCLIPasses(t *testing.T) {
 
 // TestValidatePlugin_EntityCrossChecks proves the entity-mode cross-checks run:
 // an agreeing capability claim and host-function record pass, and a divergent
-// host-function record halts with ErrWasmHostFunctionsStampMismatch. The
+// host-function record halts with ErrWasmHostFunctionsRecordMismatch. The
 // frp-step-go fixture exports "step" (operates=patch, scope=own) and imports no
 // custom host functions.
 func TestValidatePlugin_EntityCrossChecks(t *testing.T) {
@@ -113,8 +113,8 @@ func TestValidatePlugin_EntityCrossChecks(t *testing.T) {
 		DeclaredType: string(PluginTypePipelineStep),
 		Entity:       stale,
 	})
-	if !errors.Is(err, ErrWasmHostFunctionsStampMismatch()) {
-		t.Fatalf("a stale host-function record should halt with ErrWasmHostFunctionsStampMismatch; got %v", err)
+	if !errors.Is(err, ErrWasmHostFunctionsRecordMismatch()) {
+		t.Fatalf("a stale host-function record should halt with ErrWasmHostFunctionsRecordMismatch; got %v", err)
 	}
 }
 

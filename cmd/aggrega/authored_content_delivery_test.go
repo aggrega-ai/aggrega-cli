@@ -341,8 +341,8 @@ func TestMachineStateCapabilitiesWriteDirectly(t *testing.T) {
 
 		before := treeFingerprint(t, root)
 		var out bytes.Buffer
-		if err := stampPluginFile(context.Background(), &out, entityPath, pluginPath); err != nil {
-			t.Fatalf("stampPluginFile: %v", err)
+		if err := recordPluginFile(context.Background(), &out, entityPath, pluginPath); err != nil {
+			t.Fatalf("recordPluginFile: %v", err)
 		}
 		diffs := fingerprintDifferences(before, treeFingerprint(t, root))
 		if len(diffs) == 0 {

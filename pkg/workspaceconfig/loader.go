@@ -51,17 +51,17 @@ var errConfigInvalid = cerrors.Register("workspace-config-invalid", cerrors.Meta
 		"commands that run no build at all, so no declared stage of a compilation holds the document being judged."),
 })
 
-// ErrDuplicateProviderTarget reports that the composed provider list binds
+// ErrDuplicateProviderCapability reports that the composed provider list binds
 // one capability more than once. Errors satisfying
-// errors.Is(err, ErrDuplicateProviderTarget()) carry the offending capability
+// errors.Is(err, ErrDuplicateProviderCapability()) carry the offending capability
 // name. A capability may have exactly one provider-rendering plugin
 // binding in the resolved configuration, so two entries for the same capability
 // — whether within one layer or contributed across the cascade and its
 // `_append` companions — halt resolution loudly rather than silently letting
 // one win.
-func ErrDuplicateProviderTarget() error { return errDuplicateProviderTarget }
+func ErrDuplicateProviderCapability() error { return errDuplicateProviderCapability }
 
-var errDuplicateProviderTarget = cerrors.Register("duplicate-provider-target", cerrors.Meta{
+var errDuplicateProviderCapability = cerrors.Register("duplicate-provider-target", cerrors.Meta{
 	ShortCode: "E0225",
 	Message:   "capability is bound to more than one provider plugin",
 	RulePlace: cerrors.RuleNoStageReaches("Workspace-configuration layer resolution evaluates the rule, over the provider bindings the " +

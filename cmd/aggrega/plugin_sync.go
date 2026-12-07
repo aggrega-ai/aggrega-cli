@@ -45,14 +45,14 @@ whose records are out of sync with its binary.`,
 			if pluginPath == "" {
 				return fmt.Errorf("aggrega plugin sync: --plugin <path-to-.wasm> is required (the recorded host functions and commands are derived from the .wasm)")
 			}
-			return stampPluginFile(cmd.Context(), cmd.OutOrStdout(), args[0], pluginPath)
+			return recordPluginFile(cmd.Context(), cmd.OutOrStdout(), args[0], pluginPath)
 		},
 	}
 	c.Flags().StringVar(&pluginPath, "plugin", "", "Path to the plugin's .wasm artifact whose imports and describe() determine the recorded host functions and commands")
 	return c
 }
 
-// stampPluginFile runs the record alignment and renders the command line's own
+// recordPluginFile runs the record alignment and renders the command line's own
 // account of what it did.
 //
 // The operation itself lives in the plugin operations layer, which every surface
@@ -67,7 +67,7 @@ whose records are out of sync with its binary.`,
 //
 // ctx is the caller's and reaches the guest the alignment describes, so a reader
 // who withdraws the run ends the describe rather than waiting for it.
-func stampPluginFile(ctx context.Context, out io.Writer, entityPath, pluginPath string) error {
+func recordPluginFile(ctx context.Context, out io.Writer, entityPath, pluginPath string) error {
 	res, err := pluginops.Sync(ctx, pluginops.SyncOptions{
 		EntityPath: entityPath,
 		PluginPath: pluginPath,

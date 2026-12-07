@@ -172,3 +172,17 @@ func TestGuestReturnedError_TwoPluginsOneCodeStayDistinguishable(t *testing.T) {
 		}
 	}
 }
+
+// TestHostFunctionRecordMismatchMessageSaysRecorded proves the host-function
+// mismatch condition names the entity field as a recorded set, and keeps its
+// short code.
+func TestHostFunctionRecordMismatchMessageSaysRecorded(t *testing.T) {
+	err := ErrWasmHostFunctionsRecordMismatch()
+	msg, ok := cerrors.MessageOf(err)
+	if !ok || msg != "recorded host-function set does not match .wasm imports" {
+		t.Errorf("the condition registers message %q (found=%t); want the recorded host-function set wording", msg, ok)
+	}
+	if code, ok := cerrors.ShortCodeOf(err); !ok || code != "E0084" {
+		t.Errorf("the condition reports short code %q (found=%t); want E0084", code, ok)
+	}
+}

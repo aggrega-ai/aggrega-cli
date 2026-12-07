@@ -157,8 +157,8 @@ func TestAWalkAskingNoRegistryStillHaltsOnAStampItsWasmDisagreesWith(t *testing.
 			asked := 0
 			_, err := verifyCachedVerdictSocketPlugin(context.Background(), workspaceconfig.Config{}, lazy, seeded.URI,
 				closure.Resolution{ManifestDigest: seeded.ManifestDigest}, root, cacheDir, countingTarget(&asked), registries, &bytes.Buffer{})
-			if !errors.Is(err, wasm.ErrWasmHostFunctionsStampMismatch()) {
-				t.Fatalf("a stamp the .wasm disagrees with must halt the walk with ErrWasmHostFunctionsStampMismatch; got %v", err)
+			if !errors.Is(err, wasm.ErrWasmHostFunctionsRecordMismatch()) {
+				t.Fatalf("a stamp the .wasm disagrees with must halt the walk with ErrWasmHostFunctionsRecordMismatch; got %v", err)
 			}
 		})
 	}

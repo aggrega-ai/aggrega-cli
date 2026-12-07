@@ -465,7 +465,7 @@ func TestResolveProvidersComposeAcrossLayers(t *testing.T) {
 // TestResolveProvidersDuplicateTargetHalts proves the one-binding-per-target
 // rule: two entries for one target — here a base list entry and an _append
 // entry at the same layer — halt resolution loudly with
-// ErrDuplicateProviderTarget, naming the offending target. Schema validation
+// ErrDuplicateProviderCapability, naming the offending target. Schema validation
 // checks each entry's shape but not cross-list target uniqueness, so this is a
 // resolution-time (post-compose) gate.
 func TestResolveProvidersDuplicateTargetHalts(t *testing.T) {
@@ -478,8 +478,8 @@ func TestResolveProvidersDuplicateTargetHalts(t *testing.T) {
 	if err == nil {
 		t.Fatal("Resolve over a duplicate provider target returned nil; expected a loud halt")
 	}
-	if !errors.Is(err, workspaceconfig.ErrDuplicateProviderTarget()) {
-		t.Fatalf("duplicate-target halt must be ErrDuplicateProviderTarget; got: %v", err)
+	if !errors.Is(err, workspaceconfig.ErrDuplicateProviderCapability()) {
+		t.Fatalf("duplicate-target halt must be ErrDuplicateProviderCapability; got: %v", err)
 	}
 	if !strings.Contains(err.Error(), "helm") {
 		t.Errorf("duplicate-target error must name the offending target; got: %v", err)

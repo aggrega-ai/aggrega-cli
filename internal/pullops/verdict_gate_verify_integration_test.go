@@ -113,7 +113,7 @@ func TestVerdictGateSignatureHaltsAtPull(t *testing.T) {
 // stamp re-derivation fires on the verdict tier: the verdict gate's verification
 // home (pluginfetchverify.Verify — the callee verifyCachedVerdictSocketPlugin routes
 // every gate through, locked by the source guard) HALTS with
-// ErrWasmHostFunctionsStampMismatch when a gate's committed
+// ErrWasmHostFunctionsRecordMismatch when a gate's committed
 // spec.runtime.hostFunctions stamp diverges from the imports of its
 // content-verified .wasm, and passes when they match. The workspace is offline
 // so the signature branch is skipped and the host-function check is isolated.
@@ -144,8 +144,8 @@ func TestVerdictGateHostFunctionStampHaltsAtSharedHome(t *testing.T) {
 		in := base
 		in.Entity = pluginEntity("linter/gate", []string{"aggrega_log"})
 		_, err := pluginfetchverify.Verify(context.Background(), in, offline, nil, io.Discard)
-		if !errors.Is(err, wasm.ErrWasmHostFunctionsStampMismatch()) {
-			t.Fatalf("a verdict gate whose stamp diverges from its .wasm imports must halt with ErrWasmHostFunctionsStampMismatch; got %v", err)
+		if !errors.Is(err, wasm.ErrWasmHostFunctionsRecordMismatch()) {
+			t.Fatalf("a verdict gate whose stamp diverges from its .wasm imports must halt with ErrWasmHostFunctionsRecordMismatch; got %v", err)
 		}
 	})
 

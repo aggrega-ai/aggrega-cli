@@ -688,30 +688,30 @@ var errWasmContractMismatch = cerrors.Register("wasm-contract-mismatch", cerrors
 		"invoke a rule over."),
 })
 
-// ErrWasmHostFunctionsStampMismatch indicates that a Plugin entity's stamped
-// runtime host-function record disagrees with the host functions the verified
+// ErrWasmHostFunctionsRecordMismatch indicates that a Plugin entity's recorded
+// runtime host-function set disagrees with the host functions the verified
 // .wasm binary actually imports. The host-function record is machine-owned: the
-// publish flow derives it from the binary's import section and stamps the
+// publish flow derives it from the binary's import section and records the
 // canonical (sorted, de-duplicated) set into the entity. At pull, after the
 // .wasm is content-digest-verified, the host re-derives the set from the
-// verified bytes and compares it to the stamp; a divergence in either direction
+// verified bytes and compares it to the record; a divergence in either direction
 // is a Loud Guardrail that halts the pull.
 //
 // This is defense-in-depth over the content-digest pin: it uniquely catches a
 // binary published by something other than the aggrega publish flow (which would
-// carry no stamp, or a stamp that does not match its own bytes) and a
-// publish-side stamping bug, neither of which the digest pin alone surfaces.
+// carry no record, or a record that does not match its own bytes) and a
+// publish-side recording bug, neither of which the digest pin alone surfaces.
 //
-// The wrapping error names the plugin, the stamped set, and the derived set so
+// The wrapping error names the plugin, the recorded set, and the derived set so
 // the divergence is visible. This sentinel is distinct from
 // ErrWasmContractMismatch: that covers the export operates/scope claim against
-// describe(); this covers the stamped host-function record against the verified
+// describe(); this covers the recorded host-function set against the verified
 // binary's imports.
-func ErrWasmHostFunctionsStampMismatch() error { return errWasmHostFunctionsStampMismatch }
+func ErrWasmHostFunctionsRecordMismatch() error { return errWasmHostFunctionsRecordMismatch }
 
-var errWasmHostFunctionsStampMismatch = cerrors.Register("wasm-host-function-set-mismatch", cerrors.Meta{
+var errWasmHostFunctionsRecordMismatch = cerrors.Register("wasm-host-function-set-mismatch", cerrors.Meta{
 	ShortCode: "E0084",
-	Message:   "wasm: stamped host-function record does not match .wasm imports",
+	Message:   "recorded host-function set does not match .wasm imports",
 	RulePlace: cerrors.RuleEvaluatedElsewhere("This package evaluates the rule itself, at the boundary where a published plugin is " +
 		"acquired: it tests the host-function record an entity carries against the set it re-derives " +
 		"from the import section of the content-verified binary. Unlike its neighbours here the " +
@@ -765,7 +765,7 @@ var errWasmPluginTypeMismatch = cerrors.Register("wasm-plugin-type-mismatch", ce
 //
 // The wrapping error names the plugin, the recorded set, and the described set so
 // the divergence is visible. This sentinel is distinct from
-// ErrWasmHostFunctionsStampMismatch: that covers the stamped host-function record
+// ErrWasmHostFunctionsRecordMismatch: that covers the recorded host-function set
 // against the verified binary's imports; this covers the recorded command mirror
 // against the plugin's describe() self-report.
 func ErrWasmCommandsMirrorMismatch() error { return errWasmCommandsMirrorMismatch }
@@ -821,7 +821,7 @@ var errProducerConsumptionReentry = cerrors.Register("wasm-nested-producer-consu
 //
 // The wrapping error names the plugin, the recorded version, and the described
 // version so the divergence is visible. This sentinel is distinct from
-// ErrWasmCommandsMirrorMismatch and ErrWasmHostFunctionsStampMismatch: those
+// ErrWasmCommandsMirrorMismatch and ErrWasmHostFunctionsRecordMismatch: those
 // cover the command mirror and host-function record; this covers the recorded
 // metadata.version against the plugin's describe() build-provenance version.
 func ErrWasmPluginVersionMismatch() error { return errWasmPluginVersionMismatch }

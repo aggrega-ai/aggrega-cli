@@ -208,8 +208,8 @@ func TestStampPluginFile_WritesHostFunctionsAndCommands(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if err := stampPluginFile(context.Background(), &out, entityPath, pluginPath); err != nil {
-		t.Fatalf("stampPluginFile: %v", err)
+	if err := recordPluginFile(context.Background(), &out, entityPath, pluginPath); err != nil {
+		t.Fatalf("recordPluginFile: %v", err)
 	}
 	if !strings.Contains(out.String(), "Recorded host functions") || !strings.Contains(out.String(), "greet-a") {
 		t.Errorf("first run should report recording host functions and commands; got %q", out.String())
@@ -235,8 +235,8 @@ func TestStampPluginFile_WritesHostFunctionsAndCommands(t *testing.T) {
 
 	// Second run is an idempotent no-op leaving the file byte-identical.
 	var out2 bytes.Buffer
-	if err := stampPluginFile(context.Background(), &out2, entityPath, pluginPath); err != nil {
-		t.Fatalf("second stampPluginFile: %v", err)
+	if err := recordPluginFile(context.Background(), &out2, entityPath, pluginPath); err != nil {
+		t.Fatalf("second recordPluginFile: %v", err)
 	}
 	if !strings.Contains(out2.String(), "Already current") {
 		t.Errorf("second run should report a no-op; got %q", out2.String())

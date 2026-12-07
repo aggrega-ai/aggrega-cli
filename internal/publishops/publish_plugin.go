@@ -153,7 +153,7 @@ func pushPlugin(ctx context.Context, out io.Writer, cfg PushConfig, dest registr
 		return PushResult{}, fmt.Errorf("Plugin %s: spec.commands in %s is out of sync with the .wasm at %s — re-run `aggrega plugin sync %s --plugin %s` and commit the result before publishing: %w",
 			entityIdentity, entityPath, cfg.PluginPath, entityPath, cfg.PluginPath, err)
 	}
-	if errors.Is(err, wasm.ErrWasmHostFunctionsStampMismatch()) {
+	if errors.Is(err, wasm.ErrWasmHostFunctionsRecordMismatch()) {
 		return PushResult{}, fmt.Errorf("Plugin %s: spec.runtime.hostFunctions in %s is out of sync with the .wasm at %s — re-run `aggrega plugin sync %s --plugin %s` and commit the result before publishing: %w",
 			entityIdentity, entityPath, cfg.PluginPath, entityPath, cfg.PluginPath, err)
 	}

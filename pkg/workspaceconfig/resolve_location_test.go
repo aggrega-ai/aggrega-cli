@@ -33,7 +33,7 @@ func TestWorkspaceConfigRefusalNamesContributingLayer(t *testing.T) {
 				"root":   "plugins:\n  providers:\n    - capability: helm\n      uri: provider/helm:1\n",
 				"nearer": "plugins:\n  providers_append:\n    - capability: helm\n      uri: provider/helm-alt:1\n",
 			},
-			refusal:  workspaceconfig.ErrDuplicateProviderTarget,
+			refusal:  workspaceconfig.ErrDuplicateProviderCapability,
 			wantFile: "nearer",
 		},
 		{
@@ -42,7 +42,7 @@ func TestWorkspaceConfigRefusalNamesContributingLayer(t *testing.T) {
 				"root":   "plugins:\n  providers:\n    - capability: helm\n      uri: provider/helm:1\n    - capability: helm\n      uri: provider/helm-alt:1\n",
 				"nearer": "plugins:\n  providers_append:\n    - capability: compose\n      uri: provider/compose:1\n",
 			},
-			refusal:  workspaceconfig.ErrDuplicateProviderTarget,
+			refusal:  workspaceconfig.ErrDuplicateProviderCapability,
 			wantFile: "root",
 		},
 		{

@@ -82,7 +82,7 @@ func pluginArtifactClosure(artifactURI, entityURI, contentDigest string) *closur
 }
 
 // TestVerifyPluginHostFunctions_StampMatchesBinary proves the verify pass
-// passes when the stamped host-function record matches the set re-derived from
+// passes when the recorded host-function set matches the set re-derived from
 // the verified .wasm.
 func TestVerifyPluginHostFunctions_StampMatchesBinary(t *testing.T) {
 	t.Parallel()
@@ -99,7 +99,7 @@ func TestVerifyPluginHostFunctions_StampMatchesBinary(t *testing.T) {
 }
 
 // TestVerifyPluginHostFunctions_StampDivergesHalts proves the pull HALTS with
-// ErrWasmHostFunctionsStampMismatch when the stamped record disagrees with the
+// ErrWasmHostFunctionsRecordMismatch when the stamped record disagrees with the
 // host functions re-derived from the verified .wasm — the non-aggrega-push /
 // stamping-bug case the digest pin alone would not catch.
 func TestVerifyPluginHostFunctions_StampDivergesHalts(t *testing.T) {
@@ -114,8 +114,8 @@ func TestVerifyPluginHostFunctions_StampDivergesHalts(t *testing.T) {
 	cl := pluginArtifactClosure(artifactURI, entityURI, contentDigest)
 
 	err := verifyPluginHostFunctions(context.Background(), cl, loader, workspaceRoot, cacheDir, os.Stderr)
-	if !errors.Is(err, wasm.ErrWasmHostFunctionsStampMismatch()) {
-		t.Fatalf("a divergent stamp should halt with ErrWasmHostFunctionsStampMismatch; got %v", err)
+	if !errors.Is(err, wasm.ErrWasmHostFunctionsRecordMismatch()) {
+		t.Fatalf("a divergent stamp should halt with ErrWasmHostFunctionsRecordMismatch; got %v", err)
 	}
 }
 

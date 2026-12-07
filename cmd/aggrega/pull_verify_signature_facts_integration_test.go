@@ -665,7 +665,7 @@ func TestIntegration_AnOfflineVerifyStillHoldsAVerdictPluginToItsHostFunctions(t
 	misStamped := publishSignedVerdictPluginEntity(t, f.host, "linter", "mis-stamped-gate", "1.0.0", entity, f.signer)
 
 	writeWorkspaceConfig(t, f.ws, signatureFactsStance{required: true, linterURI: misStamped}.config(f))
-	if err := f.pull(t); !errors.Is(err, wasm.ErrWasmHostFunctionsStampMismatch()) {
+	if err := f.pull(t); !errors.Is(err, wasm.ErrWasmHostFunctionsRecordMismatch()) {
 		t.Fatalf("precondition: a connected pull must cache the plugin and halt on its stamp; got %v", err)
 	}
 
@@ -676,7 +676,7 @@ func TestIntegration_AnOfflineVerifyStillHoldsAVerdictPluginToItsHostFunctions(t
 	if errors.Is(verr, egress.ErrOfflineEgress()) {
 		t.Fatalf("the offline verify asked the plugin's registry and was refused:\n%v\n%s", verr, diag)
 	}
-	if !errors.Is(verr, wasm.ErrWasmHostFunctionsStampMismatch()) {
+	if !errors.Is(verr, wasm.ErrWasmHostFunctionsRecordMismatch()) {
 		t.Fatalf("the offline verify must halt on the stamp the cached .wasm disagrees with; got %v\n%s", verr, diag)
 	}
 	if lookups := f.lookups.Load(); lookups != 0 {

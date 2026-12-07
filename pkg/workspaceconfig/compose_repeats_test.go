@@ -95,8 +95,8 @@ func TestTheSamePluginWithDifferentContentIsNotARepeat(t *testing.T) {
 	_, err := resolveRepeats(t,
 		"plugins:\n  providers_append:\n    - capability: compose\n      uri: provider/compose\n",
 		"plugins:\n  providers:\n    - capability: compose\n      uri: provider/compose-other\n")
-	if !errors.Is(err, workspaceconfig.ErrDuplicateProviderTarget()) {
-		t.Errorf("a capability bound to two providers: err = %v; want ErrDuplicateProviderTarget", err)
+	if !errors.Is(err, workspaceconfig.ErrDuplicateProviderCapability()) {
+		t.Errorf("a capability bound to two providers: err = %v; want ErrDuplicateProviderCapability", err)
 	}
 	_, err = resolveRepeats(t,
 		"plugins:\n  importer_append:\n    - uri: importer/alpha:1.0.0\n",

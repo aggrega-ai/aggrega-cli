@@ -902,7 +902,7 @@ func (e *GlobalConfigNotFoundError) Path() string { return e.path }
 // Unwrap reports the condition as fs.ErrNotExist.
 func (e *GlobalConfigNotFoundError) Unwrap() error { return fs.ErrNotExist }
 
-// checkUniqueProviderTargets returns a wrapped ErrDuplicateProviderTarget when
+// checkUniqueProviderTargets returns a wrapped ErrDuplicateProviderCapability when
 // the composed provider list binds one capability more than once. The walk
 // is in list order so the error names the first target seen twice, keeping the
 // diagnostic deterministic for a given composed list.
@@ -914,7 +914,7 @@ func checkUniqueProviderTargets(providers []PluginRef, written []attachmentEntry
 	seen := make(map[string]struct{}, len(providers))
 	for i, ref := range providers {
 		if _, dup := seen[ref.Capability]; dup {
-			return locateEntry(fmt.Errorf("capability %q is bound to more than one provider plugin; keep exactly one plugins.providers entry per capability: %w", ref.Capability, ErrDuplicateProviderTarget()), written, len(providers), i)
+			return locateEntry(fmt.Errorf("capability %q is bound to more than one provider plugin; keep exactly one plugins.providers entry per capability: %w", ref.Capability, ErrDuplicateProviderCapability()), written, len(providers), i)
 		}
 		seen[ref.Capability] = struct{}{}
 	}

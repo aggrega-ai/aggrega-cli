@@ -170,7 +170,7 @@ func ValidatePlugin(ctx context.Context, wasmBytes []byte, opts ValidateOptions)
 		if !HostFunctionsEqual(opts.Entity.HostFunctions, derived) {
 			return ValidateReport{}, fmt.Errorf(
 				"plugin %q: recorded host-function record %v does not match the .wasm imports %v: %w",
-				opts.Identity, opts.Entity.HostFunctions, derived, ErrWasmHostFunctionsStampMismatch())
+				opts.Identity, opts.Entity.HostFunctions, derived, ErrWasmHostFunctionsRecordMismatch())
 		}
 	}
 
