@@ -1066,8 +1066,14 @@ func (p *Plugin) writeSourcePackFailure(writer pluginMemoryWriter, message, code
 // writeSourcePackFailure: it records message on the plugin's warning channel and
 // writes a SourceFileResponse error envelope carrying it, returning the
 // envelope's offset, and it encodes that envelope in the same encoding the
-// success envelope carries for the reason given there.
+// success envelope carries for the reason given there. The envelope always
+// carries a non-empty error: the encoder omits an empty one, and the resulting
+// bare empty reply would read as a successful read of a zero-length file, so an
+// empty message is replaced by a fixed one.
 func (p *Plugin) writeSourceFileFailure(writer pluginMemoryWriter, message, code string) uint64 {
+	if message == "" {
+		message = "aggrega_read_source_file: the read failed without a reason"
+	}
 	p.appendWarning(fmt.Sprintf("plugin %s: %s", p.name, message))
 	b, err := abi.SourceFileResponse{Error: message, HostfuncErrorCode: code}.EncodeCBOR()
 	if err != nil {

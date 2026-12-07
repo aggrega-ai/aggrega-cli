@@ -351,3 +351,38 @@ func TestHandleReadSourceFile_UnreadableRequest(t *testing.T) {
 		t.Errorf("hostfunc_error_code = %q; want %q", env.HostfuncErrorCode, abi.CodeRequestUnreadable)
 	}
 }
+
+// TestSourceFileFailureEnvelopeAlwaysCarriesAnError pins that the read-source-file
+// failure writer never emits the bare empty reply: the encoder omits an empty
+// error, so a failure handed an empty message would otherwise be
+// indistinguishable from a successful read of a zero-length file.
+func TestSourceFileFailureEnvelopeAlwaysCarriesAnError(t *testing.T) {
+	t.Parallel()
+	codes := []string{
+		"",
+		abi.CodeRequestUnreadable,
+		abi.CodeRequestUndecodable,
+		abi.CodeSourceRootUnavailable,
+		abi.CodeSourceReadFailed,
+		abi.CodeSourceEscape,
+	}
+	for _, code := range codes {
+		t.Run("code="+code, func(t *testing.T) {
+			t.Parallel()
+			p := &Plugin{name: "read-source-file-test"}
+			writer := &fakeMemoryWriter{}
+			p.writeSourceFileFailure(writer, "", code)
+
+			env := lastSourceFileEnvelope(t, writer)
+			if env.Error == "" {
+				t.Errorf("failure envelope carries no error (code %q); it encodes as the bare empty reply", code)
+			}
+			if len(env.Content) != 0 {
+				t.Errorf("failure envelope carries content %q; want none", env.Content)
+			}
+			if env.HostfuncErrorCode != code {
+				t.Errorf("hostfunc error code = %q; want %q", env.HostfuncErrorCode, code)
+			}
+		})
+	}
+}
