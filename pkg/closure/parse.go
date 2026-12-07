@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/libraryimport"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -63,7 +64,7 @@ func parseIdentityRefWithFragment(s, fragmentPrefix string) (libraryName, versio
 		return "", "", "", fmt.Errorf("%w: %q", ErrInvalidLibraryRef(), s)
 	}
 	if strings.IndexByte(libraryName, '@') >= 0 {
-		return "", "", "", fmt.Errorf("%w: version separator is ':', not '@' — use %q", ErrInvalidLibraryRef(), strings.Replace(s, "@", ":", 1))
+		return "", "", "", libraryimport.StaleVersionSeparatorRefusal(s, ErrInvalidLibraryRef())
 	}
 	return libraryName, version, fragment, nil
 }

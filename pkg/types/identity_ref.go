@@ -38,6 +38,13 @@ var errLibraryReferenceWhitespace = cerrors.Register("library-reference-whitespa
 		"compilation holds the value either moment judges."),
 })
 
+// HasOCIPrefix reports whether ref carries a registry host (the `oci://` form).
+// It is the one prefix test every import surface shares; a typed field's own
+// HasOCIPrefix method asks it.
+func HasOCIPrefix(ref string) bool {
+	return strings.HasPrefix(ref, "oci://")
+}
+
 // IdentityRefParts reports whether value is a host-less identity library
 // reference on fragmentPrefix — the grammar
 // `<Library>[:<version>]#<fragmentPrefix><entry>`: not empty, not a leading-`#`
@@ -52,7 +59,7 @@ var errLibraryReferenceWhitespace = cerrors.Register("library-reference-whitespa
 // the stale `@` separator, require a non-empty entry, or reject whitespace —
 // each consuming site layers those concerns on the returned parts.
 func IdentityRefParts(value, fragmentPrefix string) (doc, entry string, ok bool) {
-	if value == "" || value[0] == '#' || strings.HasPrefix(value, "oci://") {
+	if value == "" || value[0] == '#' || HasOCIPrefix(value) {
 		return "", "", false
 	}
 	hash := strings.IndexByte(value, '#')
@@ -121,7 +128,7 @@ const ImportFragmentAdvice = "if you meant a library entry rather than a file, t
 // `oci://…` reference is refused at its own consumption site, under the
 // condition that names the host, and is left to it here.
 func IdentityRefCarriesWhitespace(value string) bool {
-	if value == "" || value[0] == '#' || strings.HasPrefix(value, "oci://") {
+	if value == "" || value[0] == '#' || HasOCIPrefix(value) {
 		return false
 	}
 	if strings.IndexByte(value, '#') <= 0 {

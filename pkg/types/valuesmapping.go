@@ -4,8 +4,6 @@
 package types
 
 import (
-	"strings"
-
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"go.yaml.in/yaml/v3"
 )
@@ -83,7 +81,7 @@ func (v ValuesMapping) IsLibraryImport() bool {
 // never by physical registry location; the consumption site rejects a
 // host-bearing reference rather than treating it as a library import.
 func (v ValuesMapping) HasOCIPrefix() bool {
-	return strings.HasPrefix(v.Import, "oci://")
+	return HasOCIPrefix(v.Import)
 }
 
 // IsEmpty reports whether neither mode is populated. The validator

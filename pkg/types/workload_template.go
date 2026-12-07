@@ -4,8 +4,6 @@
 package types
 
 import (
-	"strings"
-
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"go.yaml.in/yaml/v3"
 )
@@ -77,7 +75,7 @@ func (w WorkloadTemplate) IsLibraryImport() bool {
 // never by physical registry location; the consumption site rejects a
 // host-bearing reference rather than treating it as a library import.
 func (w WorkloadTemplate) HasOCIPrefix() bool {
-	return strings.HasPrefix(w.Import, "oci://")
+	return HasOCIPrefix(w.Import)
 }
 
 // UnmarshalYAML dispatches via the shared unmarshalImportable helper.

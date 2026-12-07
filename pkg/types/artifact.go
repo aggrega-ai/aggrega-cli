@@ -5,7 +5,6 @@ package types
 
 import (
 	"os"
-	"strings"
 
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"go.yaml.in/yaml/v3"
@@ -90,7 +89,7 @@ func (a ArtifactEntry) IsLibraryImport() bool {
 // never by physical registry location; the consumption site rejects a
 // host-bearing reference rather than treating it as a library import.
 func (a ArtifactEntry) HasOCIPrefix() bool {
-	return strings.HasPrefix(a.Import, "oci://")
+	return HasOCIPrefix(a.Import)
 }
 
 // Text resolves the entry to its Go-template source string: an empty

@@ -54,15 +54,12 @@ import (
 func resolveWorkloadLibraryImport(ref string, libs map[string]types.WorkloadLibrary, stack []string) (string, error) {
 	found := lookUpWorkloadLibraryEntry(ref, libs)
 	if !found.WellFormed {
-		if strings.HasPrefix(ref, "oci://") {
-			return "", fmt.Errorf("%w: %q; %s", ErrHostInLibraryImport(), ref, libraryimport.HostInLibraryImportRemedy)
-		}
-		return "", fmt.Errorf("%w: %q", ErrWorkloadImportShape(), ref)
+		return "", libraryimport.ShapeRefusal(ref, ErrWorkloadImportShape())
 	}
 	// A stale `@` version separator is rejected with a steer to `:` rather than
 	// falling through to an opaque library-not-found.
 	if found.StaleVersionSeparator {
-		return "", fmt.Errorf("%w: version separator is ':', not '@' — use %q", ErrWorkloadImportShape(), strings.Replace(ref, "@", ":", 1))
+		return "", libraryimport.StaleVersionSeparatorRefusal(ref, ErrWorkloadImportShape())
 	}
 	key := found.Library + "#/workloads/" + found.EntryName
 	if chain, cyclic := refcycle.Check(stack, key); cyclic {

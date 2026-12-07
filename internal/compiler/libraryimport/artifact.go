@@ -150,15 +150,12 @@ func Artifact(ref string, libs map[string]types.ArtifactLibrary) (types.Artifact
 		// shape error rather than a host error, which is the wrong steer. Its
 		// conformance is proved against its specification by a direct test rather
 		// than by a caller.
-		if strings.HasPrefix(ref, "oci://") {
-			return types.ArtifactLibraryEntry{}, fmt.Errorf("%w: %q; %s", ErrHostInLibraryImport(), ref, HostInLibraryImportRemedy)
-		}
-		return types.ArtifactLibraryEntry{}, fmt.Errorf("%w: %q", ErrArtifactImportShape(), ref)
+		return types.ArtifactLibraryEntry{}, ShapeRefusal(ref, ErrArtifactImportShape())
 	}
 	// A stale `@` version separator is rejected with a steer to `:` rather than
 	// falling through to an opaque library-not-found.
 	if found.StaleVersionSeparator {
-		return types.ArtifactLibraryEntry{}, fmt.Errorf("%w: version separator is ':', not '@' — use %q", ErrArtifactImportShape(), strings.Replace(ref, "@", ":", 1))
+		return types.ArtifactLibraryEntry{}, StaleVersionSeparatorRefusal(ref, ErrArtifactImportShape())
 	}
 	if !found.LibraryFound {
 		return types.ArtifactLibraryEntry{}, fmt.Errorf("%w: ArtifactLibrary %q (bundle %q)", ErrArtifactLibraryNotFound(), found.Library, found.BundleName)

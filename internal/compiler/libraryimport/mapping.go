@@ -54,15 +54,12 @@ import (
 func Mapping(ref string, libs map[string]types.MappingLibrary, stack []string) (string, error) {
 	found := LookUpMappingEntry(ref, libs)
 	if !found.WellFormed {
-		if strings.HasPrefix(ref, "oci://") {
-			return "", fmt.Errorf("%w: %q; %s", ErrHostInLibraryImport(), ref, HostInLibraryImportRemedy)
-		}
-		return "", fmt.Errorf("%w: %q", ErrMappingImportShape(), ref)
+		return "", ShapeRefusal(ref, ErrMappingImportShape())
 	}
 	// A stale `@` version separator is rejected with a steer to `:` rather than
 	// falling through to an opaque library-not-found.
 	if found.StaleVersionSeparator {
-		return "", fmt.Errorf("%w: version separator is ':', not '@' — use %q", ErrMappingImportShape(), strings.Replace(ref, "@", ":", 1))
+		return "", StaleVersionSeparatorRefusal(ref, ErrMappingImportShape())
 	}
 	key := found.Library + "#/mappings/" + found.EntryName
 	if chain, cyclic := refcycle.Check(stack, key); cyclic {

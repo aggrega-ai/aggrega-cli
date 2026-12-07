@@ -3784,7 +3784,7 @@ var ArtifactsEntryImportIsWellShaped = constraint.Check[
 			return []constraint.Objection{s.RaiseWithAdvice(
 				ErrArtifactImportShape(),
 				fmt.Sprintf("pin the version with ':' rather than '@' — write %q",
-					strings.Replace(ref, "@", ":", 1)),
+					libraryimport.ColonVersionSeparator(ref)),
 				constraint.Uncaptioned(ref),
 				constraint.Captioned("artifacts entry", s.ArtifactsEntryKey()),
 			)}

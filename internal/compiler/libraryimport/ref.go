@@ -4,6 +4,7 @@
 package libraryimport
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -34,6 +35,32 @@ func SplitRef(ref, fragmentPrefix string) (library, entry string, ok bool) {
 		return "", "", false
 	}
 	return library, ent, true
+}
+
+// ShapeRefusal is the refusal for a library-import reference that did not split.
+// A host-bearing reference (`oci://…`) is refused under [ErrHostInLibraryImport]
+// with its remedy; any other malformed reference is refused under shape, the
+// caller's own shape condition. Every import axis answers a failed split through
+// this one function, so the host test and its wording exist once.
+func ShapeRefusal(ref string, shape error) error {
+	if types.HasOCIPrefix(ref) {
+		return fmt.Errorf("%w: %q; %s", ErrHostInLibraryImport(), ref, HostInLibraryImportRemedy)
+	}
+	return fmt.Errorf("%w: %q", shape, ref)
+}
+
+// StaleVersionSeparatorRefusal is the refusal for a well-formed reference whose
+// library part pins the version with `@`. It names the corrected `:` spelling
+// under shape, the caller's own shape condition, rather than letting the
+// reference fall through to an opaque library-not-found.
+func StaleVersionSeparatorRefusal(ref string, shape error) error {
+	return fmt.Errorf("%w: version separator is ':', not '@' — use %q", shape, ColonVersionSeparator(ref))
+}
+
+// ColonVersionSeparator returns ref with its first `@` version separator
+// spelled `:`, the form every import axis accepts.
+func ColonVersionSeparator(ref string) string {
+	return strings.Replace(ref, "@", ":", 1)
 }
 
 // FieldRootTarget reports whether body's first non-whitespace token is a
