@@ -292,7 +292,7 @@ func TestAnEmptyTypedScopeAttachmentWiresOnlyItsFeaturesSockets(t *testing.T) {
 			if got := filepath.Base(f.File); got != row.file {
 				t.Errorf("the finding names file %q; want %q, the document the subsystem block is written in", f.File, row.file)
 			}
-			if want := `component "` + row.component + `" attachment "shared_backend"`; !strings.Contains(f.Message, want) {
+			if want := `component "` + row.component + `", attachment "shared_backend"`; !strings.Contains(f.Message, want) {
 				t.Errorf("the finding's detail must name the component whose Feature was read (%q); got %q", want, f.Message)
 			}
 		})
