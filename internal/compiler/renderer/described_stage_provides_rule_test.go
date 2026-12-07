@@ -33,6 +33,12 @@ type provAxes struct {
 	nodes []string
 	keys  []string
 	file  string
+
+	// ownRecipes binds each node a Recipe of its own, in a file named after the
+	// node beside file, where the zero value binds every node the one Recipe in
+	// file. Components sharing one Recipe raise one finding between them for a
+	// fault in it, so a proof counting one finding per node binds a Recipe to each.
+	ownRecipes bool
 }
 
 func (a provAxes) Nodes() []constraint.NodeInstance {
@@ -54,10 +60,14 @@ func (a provAxes) Attachments(_ string) []string { return nil }
 // by, which is what stops a fixture from silently omitting one.
 func (a provAxes) Edges() []constraint.EdgeInstance { return nil }
 
-func (a provAxes) ProvidesKeys(_ string) []constraint.AuthoredCoordinate {
+func (a provAxes) ProvidesKeys(node string) []constraint.AuthoredCoordinate {
+	file := a.file
+	if a.ownRecipes {
+		file = a.file + "-" + node
+	}
 	out := make([]constraint.AuthoredCoordinate, 0, len(a.keys))
 	for _, key := range a.keys {
-		out = append(out, constraint.AuthoredCoordinate{Value: key, SourceFile: a.file})
+		out = append(out, constraint.AuthoredCoordinate{Value: key, SourceFile: file})
 	}
 	return out
 }
@@ -236,7 +246,7 @@ func TestTheAuthoredProvidesWalkStopsOnTheIterationAfterTheSignalTurns(t *testin
 			provNodeCount, provKeysPerNode)
 	}
 	const offending = `{{ .context.inject.env.TARGET }}`
-	axes := provAxes{nodes: provNodeIDs(), keys: provKeyIDs(), file: "cancel-recipe"}
+	axes := provAxes{nodes: provNodeIDs(), keys: provKeyIDs(), file: "cancel-recipe", ownRecipes: true}
 
 	// CONTROL — an uncancellable caller reaches every key and the rule raises one
 	// objection per key. Without this the assertions below would pass on a walk

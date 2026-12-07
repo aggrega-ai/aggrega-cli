@@ -41,13 +41,18 @@ func (cancelAxes) Nodes() []constraint.NodeInstance {
 	return out
 }
 
-func (cancelAxes) PipelineSteps(_ string) []constraint.AuthoredCoordinate {
+func (cancelAxes) PipelineSteps(node string) []constraint.AuthoredCoordinate {
 	out := make([]constraint.AuthoredCoordinate, 0, cancelStepsPerNode)
 	for _, step := range cancelStepIDs() {
-		out = append(out, constraint.AuthoredCoordinate{Value: step, SourceFile: "recipes/node.yaml"})
+		out = append(out, constraint.AuthoredCoordinate{Value: step, SourceFile: cancelRecipeFile(node)})
 	}
 	return out
 }
+
+// cancelRecipeFile is the file of the Recipe one fixture node binds. Each node
+// binds a Recipe of its own, so a refused step is a separate finding in each of
+// them; components sharing one Recipe would raise one finding between them.
+func cancelRecipeFile(node string) string { return "recipes/" + node + ".yaml" }
 
 func (cancelAxes) Attachments(_ string) []string { return nil }
 
@@ -215,16 +220,15 @@ func TestTheDescribedStageHaltCarriesEveryFindingsOwnPosition(t *testing.T) {
 		if !errors.As(member, &finding) {
 			t.Fatalf("a finding is not a categorised diagnostic: %v", member)
 		}
-		if finding.Source().File != "recipes/node.yaml" {
-			t.Errorf("finding positioned in %q, want the entity that declares the step", finding.Source().File)
-		}
-		positions[finding.Source().Locator]++
+		positions[finding.Source().File+" at "+finding.Source().Locator]++
 	}
-	for _, step := range cancelStepIDs() {
-		locator := ".spec.pipeline." + step
-		if got, want := positions[locator], cancelNodeCount; got != want {
-			t.Errorf("the halt positions %d finding(s) at %q; want %d — one per component declaring that step",
-				got, locator, want)
+	for _, node := range cancelNodeIDs() {
+		for _, step := range cancelStepIDs() {
+			position := cancelRecipeFile(node) + " at .spec.pipeline." + step
+			if got := positions[position]; got != 1 {
+				t.Errorf("the halt positions %d finding(s) at %s; want one — the step in the Recipe that declares it",
+					got, position)
+			}
 		}
 	}
 }
