@@ -64,7 +64,7 @@ func TestCheckInertProviderFieldsRefusesBothFields(t *testing.T) {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			err := checkInertProviderFields(tc.providers)
+			err := checkInertProviderFields(tc.providers, nil)
 			if err == nil {
 				t.Fatalf("a provider binding carrying %s returned nil; expected a refusal", tc.wantField)
 			}
@@ -91,7 +91,7 @@ func TestCheckInertProviderFieldsAcceptsACleanBinding(t *testing.T) {
 		{Capability: "helm", URI: "provider/helm:1"},
 		{Capability: "compose", URI: "provider/compose:1"},
 	}
-	if err := checkInertProviderFields(providers); err != nil {
+	if err := checkInertProviderFields(providers, nil); err != nil {
 		t.Fatalf("provider bindings carrying neither inert field must pass: %v", err)
 	}
 }

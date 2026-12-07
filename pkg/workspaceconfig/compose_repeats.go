@@ -75,21 +75,29 @@ func selectAt[T any](list []T, positions []int) []T {
 // its first position, when the cascade wrote it again with the same content, as
 // repeatKey compares it: a file captured from the effective configuration beside
 // the global file it was captured over, or two layers that each add the same
-// attachment. Author order is otherwise unchanged. The provenance each importer
-// and catalog directory entry carries follows the list, so a refusal still names
-// the file an entry was written in. Entries naming the same plugin with
-// different content are kept and are judged by the checks that run on the
+// attachment. Author order is otherwise unchanged. The provenance each
+// attachment and catalog directory entry carries follows its list, so a refusal
+// still names the file an entry was written in. Entries naming the same plugin
+// with different content are kept and are judged by the checks that run on the
 // composed lists.
-func composeRepeats(merged *Config, importers *importerEntries, catalogDirs *catalogDirEntries) {
+func composeRepeats(merged *Config, attachments *attachmentOrigins, catalogDirs *catalogDirEntries) {
 	keep := firstOccurrences(merged.Workspace.CatalogDirs)
 	merged.Workspace.CatalogDirs = selectAt(merged.Workspace.CatalogDirs, keep)
 	catalogDirs.keepAt(keep)
 
 	keep = firstOccurrences(merged.Plugins.Importer)
 	merged.Plugins.Importer = selectAt(merged.Plugins.Importer, keep)
-	importers.keepAt(keep)
+	attachments.importer.keepAt(keep)
 
-	merged.Plugins.Governance = selectAt(merged.Plugins.Governance, firstOccurrences(merged.Plugins.Governance))
-	merged.Plugins.Linter = selectAt(merged.Plugins.Linter, firstOccurrences(merged.Plugins.Linter))
-	merged.Plugins.Providers = selectAt(merged.Plugins.Providers, firstOccurrences(merged.Plugins.Providers))
+	keep = firstOccurrences(merged.Plugins.Governance)
+	merged.Plugins.Governance = selectAt(merged.Plugins.Governance, keep)
+	attachments.governance.keepAt(keep)
+
+	keep = firstOccurrences(merged.Plugins.Linter)
+	merged.Plugins.Linter = selectAt(merged.Plugins.Linter, keep)
+	attachments.linter.keepAt(keep)
+
+	keep = firstOccurrences(merged.Plugins.Providers)
+	merged.Plugins.Providers = selectAt(merged.Plugins.Providers, keep)
+	attachments.providers.keepAt(keep)
 }

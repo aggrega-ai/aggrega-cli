@@ -379,9 +379,10 @@ func resolve(start, flagRoot string, lookup func(string) string, platform machin
 	var appendLayers []appendSlices
 	var warnings []string
 	var signingPolicy signingPolicyAccumulator
-	// Where each importer entry the composition below assembles was written,
-	// recorded as each layer is read and before any path in it is anchored.
-	var importerFrom importerEntries
+	// Where each plugin-attachment entry the composition below assembles was
+	// written, recorded as each layer is read and before any path in it is
+	// anchored.
+	attachmentsFrom := newAttachmentOrigins()
 	// Where each catalog directory of the workspace's composed list was written,
 	// recorded the same way.
 	var catalogDirsFrom catalogDirEntries
@@ -397,7 +398,7 @@ func resolve(start, flagRoot string, lookup func(string) string, platform machin
 		}
 		if globalLoaded {
 			gdir := filepath.Dir(globalPath)
-			importerFrom.fromConfigFile(globalPath, globalCfg)
+			attachmentsFrom.fromConfigFile(globalPath, globalCfg)
 			catalogDirsFrom.fromConfigFile(globalPath, globalCfg)
 			ga := captureAppends(globalCfg)
 			resolveAppendPaths(&ga, gdir)
@@ -444,7 +445,7 @@ func resolve(start, flagRoot string, lookup func(string) string, platform machin
 			if lerr != nil {
 				return nil, lerr
 			}
-			importerFrom.fromConfigFile(basePath, raw)
+			attachmentsFrom.fromConfigFile(basePath, raw)
 			catalogDirsFrom.fromConfigFile(basePath, raw)
 			la := captureAppends(raw)
 			resolveAppendPaths(&la, dir)
@@ -478,7 +479,7 @@ func resolve(start, flagRoot string, lookup func(string) string, platform machin
 			if cerr != nil {
 				return nil, cerr
 			}
-			importerFrom.fromCIOverlay(ciPath, ciCfg)
+			attachmentsFrom.fromCIOverlay(ciPath, ciCfg)
 			catalogDirsFrom.fromCIOverlay(ciPath, ciCfg)
 			ci := foldCIAdditive(ciCfg)
 			resolveAppendPaths(&ci, dir)
@@ -498,12 +499,12 @@ func resolve(start, flagRoot string, lookup func(string) string, platform machin
 	}
 
 	applyAppends(&merged, appendLayers...)
-	composeRepeats(&merged, &importerFrom, &catalogDirsFrom)
+	composeRepeats(&merged, &attachmentsFrom, &catalogDirsFrom)
 
 	// A capability may bind exactly one provider plugin. Duplicates can arise
 	// only after compose — within one layer's base list, or across the cascade
 	// and its `_append` companions — so the check runs on the composed list.
-	if err := checkUniqueProviderTargets(merged.Plugins.Providers); err != nil {
+	if err := checkUniqueProviderTargets(merged.Plugins.Providers, attachmentsFrom.providers.composed()); err != nil {
 		return nil, err
 	}
 
@@ -513,14 +514,14 @@ func resolve(start, flagRoot string, lookup func(string) string, platform machin
 	// runs on the composed list too — and names the file each entry was written
 	// in, which the composed list no longer carries. The governance and linter
 	// lists are not judged: a plugin may be attached to them more than once.
-	if err := checkUniqueImporterAttachments(merged.Plugins.Importer, importerFrom.composed()); err != nil {
+	if err := checkUniqueImporterAttachments(merged.Plugins.Importer, attachmentsFrom.importer.composed()); err != nil {
 		return nil, err
 	}
 
 	// The cross-cutting sockets attach by uri; their plugins serve no
 	// capability, so a capability binding on one of them can never resolve.
 	// Catch it at load on the composed lists rather than as a late resolve miss.
-	if err := checkCrossCuttingSocketAttach(merged.Plugins); err != nil {
+	if err := checkCrossCuttingSocketAttach(merged.Plugins, &attachmentsFrom); err != nil {
 		return nil, err
 	}
 
@@ -528,7 +529,7 @@ func resolve(start, flagRoot string, lookup func(string) string, platform machin
 	// its render configuration from the Recipe, so `function` and `with` have no
 	// referent on a provider binding. Reject them at authoring on the composed
 	// list rather than silently dropping them.
-	if err := checkInertProviderFields(merged.Plugins.Providers); err != nil {
+	if err := checkInertProviderFields(merged.Plugins.Providers, attachmentsFrom.providers.composed()); err != nil {
 		return nil, err
 	}
 
@@ -544,7 +545,7 @@ func resolve(start, flagRoot string, lookup func(string) string, platform machin
 	// dispatches it; the dispatch reads attachments by role, so a missing or
 	// unknown role would silently attach to no runner. Reject it at authoring on
 	// the composed list rather than letting the attachment drop out unnoticed.
-	if err := checkGovernanceRoles(merged.Plugins.Governance); err != nil {
+	if err := checkGovernanceRoles(merged.Plugins.Governance, attachmentsFrom.governance.composed()); err != nil {
 		return nil, err
 	}
 
@@ -898,11 +899,15 @@ func (e *GlobalConfigNotFoundError) Unwrap() error { return fs.ErrNotExist }
 // the composed provider list binds one capability more than once. The walk
 // is in list order so the error names the first target seen twice, keeping the
 // diagnostic deterministic for a given composed list.
-func checkUniqueProviderTargets(providers []PluginRef) error {
+//
+// written is where each entry of providers was written, entry for entry. The
+// refusal is annotated with the file that wrote the second entry binding the
+// capability, the one the walk reports; nil written leaves it unannotated.
+func checkUniqueProviderTargets(providers []PluginRef, written []attachmentEntry) error {
 	seen := make(map[string]struct{}, len(providers))
-	for _, ref := range providers {
+	for i, ref := range providers {
 		if _, dup := seen[ref.Capability]; dup {
-			return fmt.Errorf("workspaceconfig: capability %q is bound to more than one provider plugin; keep exactly one plugins.providers entry per capability: %w", ref.Capability, ErrDuplicateProviderTarget())
+			return locateEntry(fmt.Errorf("workspaceconfig: capability %q is bound to more than one provider plugin; keep exactly one plugins.providers entry per capability: %w", ref.Capability, ErrDuplicateProviderTarget()), written, len(providers), i)
 		}
 		seen[ref.Capability] = struct{}{}
 	}
@@ -918,19 +923,29 @@ func checkUniqueProviderTargets(providers []PluginRef) error {
 // the error names the first offending binding deterministically for a given
 // composed config. The check keys only on the socket identity and a non-empty
 // Capability — it never resolves, loads, or describes the referenced plugin.
-func checkCrossCuttingSocketAttach(plugins PluginsConfig) error {
+//
+// origins is where each entry of the three lists was written. The refusal is
+// annotated with the file that wrote the offending entry; a nil origins leaves
+// it unannotated.
+func checkCrossCuttingSocketAttach(plugins PluginsConfig, origins *attachmentOrigins) error {
 	sockets := []struct {
-		name string
-		refs []PluginRef
+		name    string
+		refs    []PluginRef
+		written []attachmentEntry
 	}{
-		{"governance", plugins.Governance},
-		{"linter", plugins.Linter},
-		{"importer", plugins.Importer},
+		{"governance", plugins.Governance, nil},
+		{"linter", plugins.Linter, nil},
+		{"importer", plugins.Importer, nil},
+	}
+	if origins != nil {
+		sockets[0].written = origins.governance.composed()
+		sockets[1].written = origins.linter.composed()
+		sockets[2].written = origins.importer.composed()
 	}
 	for _, socket := range sockets {
-		for _, ref := range socket.refs {
+		for i, ref := range socket.refs {
 			if ref.Capability != "" {
-				return fmt.Errorf("workspaceconfig: the %s socket is bound by capability %q, but the cross-cutting sockets attach by uri: their plugin serves no capability, so a capability lookup matches nothing; attach it with `uri:` instead: %w", socket.name, ref.Capability, ErrCapabilityOnCrossCuttingSocket())
+				return locateEntry(fmt.Errorf("workspaceconfig: the %s socket is bound by capability %q, but the cross-cutting sockets attach by uri: their plugin serves no capability, so a capability lookup matches nothing; attach it with `uri:` instead: %w", socket.name, ref.Capability, ErrCapabilityOnCrossCuttingSocket()), socket.written, len(socket.refs), i)
 			}
 		}
 	}
@@ -964,13 +979,17 @@ func checkCrossCuttingSocketAttach(plugins PluginsConfig) error {
 // distribution is a separately versioned artifact this module pins, so a build
 // resolving an older pin has no schema-level refusal, and this check is then the
 // only thing standing between the author and a field that names nothing.
-func checkInertProviderFields(providers []PluginRef) error {
-	for _, ref := range providers {
+//
+// written is where each entry of providers was written, entry for entry; the
+// refusal is annotated with the file that wrote the offending binding, and nil
+// written leaves it unannotated.
+func checkInertProviderFields(providers []PluginRef, written []attachmentEntry) error {
+	for i, ref := range providers {
 		if ref.Function != "" {
-			return fmt.Errorf("workspaceconfig: the provider socket binding for capability %q sets `function:`, but a provider drives a fixed set of phase-keyed exports rather than one selectable entry, so `function:` names nothing there; remove it: %w", ref.Capability, ErrInertFieldOnProviderSocket())
+			return locateEntry(fmt.Errorf("workspaceconfig: the provider socket binding for capability %q sets `function:`, but a provider drives a fixed set of phase-keyed exports rather than one selectable entry, so `function:` names nothing there; remove it: %w", ref.Capability, ErrInertFieldOnProviderSocket()), written, len(providers), i)
 		}
 		if ref.With != nil {
-			return fmt.Errorf("workspaceconfig: the provider socket binding for capability %q sets `with:`, but provider render configuration belongs in the Recipe, not the workspace provider binding; remove it: %w", ref.Capability, ErrInertFieldOnProviderSocket())
+			return locateEntry(fmt.Errorf("workspaceconfig: the provider socket binding for capability %q sets `with:`, but provider render configuration belongs in the Recipe, not the workspace provider binding; remove it: %w", ref.Capability, ErrInertFieldOnProviderSocket()), written, len(providers), i)
 		}
 	}
 	return nil
@@ -1007,8 +1026,12 @@ func checkProviderCapabilityNames(providers []PluginRef) error {
 // walked in order so the error names the first offending attachment
 // deterministically. The check keys only on the role value; it never resolves,
 // loads, or describes the referenced plugin.
-func checkGovernanceRoles(governance []PluginRef) error {
-	for _, ref := range governance {
+//
+// written is where each attachment was written, entry for entry; the refusal is
+// annotated with the file that wrote the offending attachment, and nil written
+// leaves it unannotated.
+func checkGovernanceRoles(governance []PluginRef, written []attachmentEntry) error {
+	for i, ref := range governance {
 		if _, ok := plugintype.GovernanceRoleTier(ref.Role); ok {
 			continue
 		}
@@ -1018,11 +1041,11 @@ func checkGovernanceRoles(governance []PluginRef) error {
 			names[i] = string(r)
 		}
 		if ref.Role == "" {
-			return fmt.Errorf("workspaceconfig: governance attachment %q declares no role; set `role:` to one of %s: %w",
-				ref.URI, strings.Join(names, ", "), ErrGovernanceRoleInvalid())
+			return locateEntry(fmt.Errorf("workspaceconfig: governance attachment %q declares no role; set `role:` to one of %s: %w",
+				ref.URI, strings.Join(names, ", "), ErrGovernanceRoleInvalid()), written, len(governance), i)
 		}
-		return fmt.Errorf("workspaceconfig: governance attachment %q declares unknown role %q; use one of %s: %w",
-			ref.URI, ref.Role, strings.Join(names, ", "), ErrGovernanceRoleInvalid())
+		return locateEntry(fmt.Errorf("workspaceconfig: governance attachment %q declares unknown role %q; use one of %s: %w",
+			ref.URI, ref.Role, strings.Join(names, ", "), ErrGovernanceRoleInvalid()), written, len(governance), i)
 	}
 	return nil
 }

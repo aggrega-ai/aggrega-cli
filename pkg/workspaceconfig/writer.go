@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/ociref"
 	"github.com/aggrega-ai/aggrega-cli/pkg/plugintype"
 	"github.com/aggrega-ai/aggrega-cli/pkg/registryhost"
@@ -44,7 +45,7 @@ func UpsertRegistry(path string, reg RegistryConfig) error {
 	if reg.Host == "" {
 		return fmt.Errorf("workspaceconfig: UpsertRegistry: registry host is required")
 	}
-	return mutateConfigDocument(path, registryMutation(reg))
+	return locateAliasRefusal(mutateConfigDocument(path, registryMutation(reg)), path)
 }
 
 // RegistryDocument returns the bytes UpsertRegistry would write for reg at path,
@@ -65,7 +66,18 @@ func RegistryDocument(path string, reg RegistryConfig) ([]byte, error) {
 		return nil, fmt.Errorf("workspaceconfig: RegistryDocument: registry host is required")
 	}
 	out, _, err := composeConfigDocument(path, registryMutation(reg))
-	return out, err
+	return out, locateAliasRefusal(err, path)
+}
+
+// locateAliasRefusal annotates a refusal to register an alias another host
+// already holds with the document being edited, which is where that other entry
+// is written; any other error is returned as it is. The annotation leaves the
+// error's text unchanged.
+func locateAliasRefusal(err error, path string) error {
+	if err == nil || !errors.Is(err, ErrDuplicateRegistryAlias()) {
+		return err
+	}
+	return cerrors.Locate(err, cerrors.SourceLocation{File: path})
 }
 
 // registryMutation builds the node surgery that records reg in a config
