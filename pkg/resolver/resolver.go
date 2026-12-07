@@ -220,11 +220,15 @@ func resolveFromInputs(ctx context.Context, in ResolveInputs) (*ResolveResult, e
 	// the parse core). Assert here, at the earliest point every boundary consumer
 	// (WireBoundaryInfra below, the release guards, the renderer) sits behind, so
 	// none of them silently misses a components-only Release's components. An
-	// internal-invariant breach, not an authoring error.
-	if release != nil {
-		if _, hasDefault := release.Spec.Boundaries.Get("default"); hasDefault && release.Spec.Components.Len() > 0 {
-			return nil, fmt.Errorf("%w: construct releases through the normalization core (types.NormalizeRelease via the load path), not a hand-built literal", ErrUnnormalizedRelease())
-		}
+	// internal-invariant breach, not an authoring error. Inputs carrying no
+	// Release at all break the same contract more plainly: every resolve reads
+	// the Release, so the entry halts on its absence before anything below reads
+	// through it.
+	if release == nil {
+		return nil, fmt.Errorf("%w: no Release reached the resolve entry; a resolve reads one Release, loaded through the normalization core", ErrUnnormalizedRelease())
+	}
+	if _, hasDefault := release.Spec.Boundaries.Get("default"); hasDefault && release.Spec.Components.Len() > 0 {
+		return nil, fmt.Errorf("%w: construct releases through the normalization core (types.NormalizeRelease via the load path), not a hand-built literal", ErrUnnormalizedRelease())
 	}
 
 	// Load parameters' $import: target if present (mode 2), beside the Release
@@ -351,7 +355,7 @@ func resolveFromInputs(ctx context.Context, in ResolveInputs) (*ResolveResult, e
 	// The components a routing entry routes in without naming them are named under
 	// it first, so the wiring below — and every walk of the boundary tree after
 	// it — reads them as the entries an author could have written.
-	if in.PlaceRoutedComponents != nil && release != nil {
+	if in.PlaceRoutedComponents != nil {
 		in.PlaceRoutedComponents(na, release)
 	}
 

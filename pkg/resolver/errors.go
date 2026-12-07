@@ -749,7 +749,8 @@ var errDuplicateBoundaryComponent = cerrors.Register("duplicate-boundary-compone
 // backstopping the `NormalizedRelease` type. Asserted at resolveFromInputs
 // entry — the earliest point every boundary consumer (WireBoundaryInfra, the
 // release guards, the renderer via rr.Release) sits behind — so one check
-// protects the whole pipeline, not just the renderer.
+// protects the whole pipeline, not just the renderer. It also fires when the
+// resolve inputs carry no Release at all, a breach of the same contract.
 func ErrUnnormalizedRelease() error { return errUnnormalizedRelease }
 
 var errUnnormalizedRelease = cerrors.Register("release-not-in-canonical-form", cerrors.Meta{

@@ -298,7 +298,10 @@ var errSubsystemComponentIdentityCollision = cerrors.Register("subsystem-compone
 // literal or a load path that skipped the parse core. This is an
 // internal-invariant breach, not an authoring error — a Loud Guardrail
 // (Invariant 4) backstopping the NormalizedAggregate type rather than
-// silently flattening a half-normalized graph.
+// silently flattening a half-normalized graph. It also fires when no
+// Aggregate arrives at all: a topology build handed no ResolveResult or one
+// carrying no Aggregate, or a sub-aggregate loader that returns no Aggregate
+// and no error.
 func ErrUnnormalizedAggregate() error { return errUnnormalizedAggregate }
 
 var errUnnormalizedAggregate = cerrors.Register("aggregate-not-in-canonical-form", cerrors.Meta{

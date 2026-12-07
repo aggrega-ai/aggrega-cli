@@ -313,20 +313,25 @@ func flattenAggregate(
 			if err != nil {
 				return nil, cerrors.Wrap(err, cerrors.DeveloperError, cerrors.SourceLocation{File: sourceFile, Instance: childPrefix}, fmt.Sprintf("%v", ErrSubAggregateLoad()))
 			}
+			// A loader that reports no failure owes a document. One that hands
+			// back none breaks the loader's contract, not anything the author
+			// wrote, so it halts with the internal-invariant condition the
+			// topology entry raises for an absent root Aggregate rather than with
+			// the load failure an author can fix.
+			if childAgg == nil {
+				return nil, fmt.Errorf("%w: the loader for sub-aggregate %q at %q returned no Aggregate and no error", ErrUnnormalizedAggregate(), subAgg.Type, childPrefix)
+			}
 
 			// Recorded once the module has loaded and before its own tree is
 			// walked, so the order is the importing module before the modules
 			// nested inside it — the same outer-before-inner order the Release's
 			// routed-module report uses, so the two read against each other
 			// without either being re-sorted.
-			declaration := ModuleDeclaration{
+			result.Modules = append(result.Modules, ModuleDeclaration{
 				Path:       childPrefix,
 				DeclaredIn: sourceFile,
-			}
-			if childAgg != nil {
-				declaration.Exports = childAgg.Spec.ExportedComponents.Keys()
-			}
-			result.Modules = append(result.Modules, declaration)
+				Exports:    childAgg.Spec.ExportedComponents.Keys(),
+			})
 
 			childVisited := copyVisited(visited)
 			childVisited[subAgg.Type] = true
@@ -385,15 +390,13 @@ func flattenAggregate(
 			// node; resolveExportTarget follows that indirection to the concrete
 			// internal node ID so every stored export value is already-resolved —
 			// the contract the edge-target rewrite relies on.
-			if childAgg != nil {
-				for exportAlias, localRef := range childAgg.Spec.ExportedComponents.All() {
-					candidate := qualifiedID(childPrefix, localRef)
-					resolved, err := resolveExportTarget(candidate, result.Nodes, childResult.ExportedComponents)
-					if err != nil {
-						return nil, err
-					}
-					result.ExportedComponents.Set(qualifiedID(childPrefix, exportAlias), resolved)
+			for exportAlias, localRef := range childAgg.Spec.ExportedComponents.All() {
+				candidate := qualifiedID(childPrefix, localRef)
+				resolved, err := resolveExportTarget(candidate, result.Nodes, childResult.ExportedComponents)
+				if err != nil {
+					return nil, err
 				}
+				result.ExportedComponents.Set(qualifiedID(childPrefix, exportAlias), resolved)
 			}
 			// The aliases the modules nested inside the child export travel up with
 			// the child's nodes. A module's own document reaches a module it imports

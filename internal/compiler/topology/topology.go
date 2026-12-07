@@ -490,6 +490,12 @@ func Build(cfg BuildConfig) (*TopologyResult, error) {
 // to completion. Build is the background-context convenience wrapper for
 // callers that do not participate in cancellation.
 func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error) {
+	// A build reads one Aggregate, so a caller that hands it none breaks the
+	// entry's contract the same way a hand-built literal does below: halt on the
+	// absence before anything reads through it.
+	if cfg.ResolveResult == nil || cfg.ResolveResult.Aggregate == nil {
+		return nil, fmt.Errorf("%w: no Aggregate reached the topology build; a build reads the Aggregate of a resolve result", ErrUnnormalizedAggregate())
+	}
 	agg := cfg.ResolveResult.Aggregate
 
 	// Loud guardrail (Invariant 4): an Aggregate born through the normalization
@@ -499,10 +505,8 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 	// that state is a normalization bypass (a hand-built literal, or a load path
 	// that skipped the parse core). Fail loud rather than silently flatten a
 	// half-normalized graph. An internal-invariant breach, not an authoring error.
-	if agg != nil {
-		if _, hasDefault := agg.Spec.Subsystems.Get("default"); hasDefault && agg.Spec.Components.Len() > 0 {
-			return nil, fmt.Errorf("%w: construct aggregates through the normalization core (types.Normalize via the parse path), not a hand-built literal", ErrUnnormalizedAggregate())
-		}
+	if _, hasDefault := agg.Spec.Subsystems.Get("default"); hasDefault && agg.Spec.Components.Len() > 0 {
+		return nil, fmt.Errorf("%w: construct aggregates through the normalization core (types.Normalize via the parse path), not a hand-built literal", ErrUnnormalizedAggregate())
 	}
 
 	// Phase boundary: a cancelled context (e.g. the daemon's shutdown drain)
