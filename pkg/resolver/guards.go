@@ -420,6 +420,7 @@ func contractCompileFailures(v *normalizedView) []*ResolverError {
 			Entity:  fmt.Sprintf("Component %s", f.ComponentType),
 			Field:   contractField(f),
 			Message: f.Err.Error(),
+			Advice:  ContractCompileFailureAdvice,
 			Err:     ErrSchemaContractCompileFailure(),
 		})
 	}
@@ -672,3 +673,8 @@ func runDeclaredRules(
 
 	return errs, nil
 }
+
+// ContractCompileFailureAdvice is the remedy a declared contract that builds no
+// validator carries wherever it is refused: the contract is the author's, so the
+// author either repairs it or withdraws it.
+const ContractCompileFailureAdvice = "Correct the contract where it is declared, or remove it if the configuration it covers needs no validation."

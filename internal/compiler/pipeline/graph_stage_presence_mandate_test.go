@@ -171,7 +171,7 @@ func TestThePresenceMandateRuleHaltsThroughTheViolationChannel(t *testing.T) {
 			// the message and recovers position as a range rather than reading
 			// the locator as words. Without the declaring type, two components
 			// demanding one type would read as the same string there.
-			for _, want := range []string{wantTypes[i], mandateType, mandateLabel} {
+			for _, want := range []string{wantTypes[i], mandateType, mandateLabel, "Attach a Feature of the required type to the component"} {
 				if !strings.Contains(violation.Message, want) {
 					t.Errorf("violation %d message does not name %q: %q", i, want, violation.Message)
 				}

@@ -29,23 +29,11 @@ var adviceMarkers = []string{
 }
 
 // adviceAllowed holds the sentences that open a clause with a marker and are
-// nonetheless statements, and the sentences registered with advice that has not
-// yet moved to its raise path. The guard fails on the entry that stops matching, so
+// nonetheless statements. The guard fails on the entry that stops matching, so
 // the list can only shrink. Each entry is keyed by the registered handle and
 // carries the reason the sentence states a condition and not a remedy; an entry
 // with no reason fails the guard.
 var adviceAllowed = map[string]string{
-	"pkg/catalog.ErrAmbiguousProviderPlugin":                        "the sentence still carries its remedy (add a plugins.providers entry); the remedy moves to the raise path and the entry goes",
-	"pkg/catalog.ErrNoRecipeResolved":                               "the sentence still carries its remedy (add an explicit Manifest mapping); the remedy moves to the raise path and the entry goes",
-	"pkg/egress.ErrOfflineEgress":                                   "the sentence still carries its remedy (pass --offline=false or clear the offline key); the remedy moves to the raise path and the entry goes",
-	"pkg/resolver.ErrDuplicateBoundaryComponent":                    "the sentence still carries its remedy (declare each component in one boundary); the remedy moves to the raise path and the entry goes",
-	"pkg/resolver.ErrInvalidParameterRef":                           "the sentence still carries its remedy (check the parameter expression); the remedy moves to the raise path and the entry goes",
-	"pkg/resolver.ErrReleaseChainComposesBothRoutingKeys":           "the sentence still carries its remedy (declare one routing shape); the remedy moves to the raise path and the entry goes",
-	"pkg/resolver.ErrSchemaContractCompileFailure":                  "the sentence still carries its remedy (correct or remove the contract); the remedy moves to the raise path and the entry goes",
-	"pkg/validator/envelope.ErrImportKeyWhereNothingImports":        "the sentence still carries its remedy (write the field's entries in place); the remedy moves to the raise path and the entry goes",
-	"pkg/resolver.ErrFeatureMergeConflict":                          "the sentence still carries its remedy (reconcile the Aggregate and Release declarations); the remedy moves to the raise path and the entry goes",
-	"pkg/resolver.ErrMissingRequiredFeature":                        "the sentence still carries its remedy (attach a Feature of the required type); the remedy moves to the raise path and the entry goes",
-	"pkg/resolver.ErrUnknownUsesSocket":                             "the sentence still carries its remedy (name a socket the entity declares); the remedy moves to the raise path and the entry goes",
 	"internal/compiler/rendercore.ErrReferenceFormRequiresEndpoint": "a statement, not a remedy",
 	"pkg/types.ErrMalformedVersionPin":                              "a statement, not a remedy",
 }

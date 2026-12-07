@@ -257,7 +257,8 @@ func aggregateComponentSite(
 	connection *types.AttachmentConnection,
 ) constraint.AttachmentSite {
 	if connection != nil {
-		return constraint.ConnectionAttachmentSiteInAggregate(node, connection.Socket, connection.Alias, connection.Attachment)
+		return constraint.ConnectionAttachmentSiteInAggregate(
+			node, connection.Socket, connection.Alias, connection.Attachment)
 	}
 	return constraint.AttachmentSiteInBlock(constraint.AuthoringDocumentAggregate, componentSite, name, node.SourceFile)
 }

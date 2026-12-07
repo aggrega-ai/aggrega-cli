@@ -46,11 +46,14 @@ import (
 // set — which is why one expression covers both and neither can drift from the
 // other.
 //
-// It is the only place either shape of the rule performs the comparison. The
-// surfaces the framework walks per socket call it directly; the surfaces invoked
-// once per attachment reach it through the loop below. So a change to what the
-// rule considers valid lands in one place and reaches both shapes, and neither
-// can drift from the other by carrying its own copy of the test.
+// It is the rule-side home of the comparison, and it asks it through
+// [socketDeclared] and reports through [unknownUsesSocketDetail] and
+// [unknownUsesSocketAdvice], the same three functions the findings raised outside
+// a rule's invocation ([UnknownUsesSocketFinding]) are made from. The surfaces
+// the framework walks per socket call it directly; the surfaces invoked once per
+// attachment reach it through the loop below. So a change to what the rule
+// considers valid, or to how it reports, lands in one place and reaches every
+// shape, and none can drift from another by carrying its own copy of the test.
 //
 // It takes the names rather than the view they were read from, and that is a
 // constraint of the declaration rather than a style: a rule's point in the
@@ -69,11 +72,11 @@ func attachmentSocketObjection(
 	socket string,
 	declared []string,
 ) []constraint.Objection {
-	if slices.Contains(declared, socket) {
+	if socketDeclared(declared, socket) {
 		return nil
 	}
-	return []constraint.Objection{s.Raise(ErrUnknownUsesSocket(),
-		append([]string{featureType, socket}, declared...)...)}
+	return []constraint.Objection{s.RaiseWithAdvice(ErrUnknownUsesSocket(), unknownUsesSocketAdvice,
+		unknownUsesSocketDetail(featureType, socket, declared)...)}
 }
 
 // attachmentSocketObjections asks the comparison above of every socket an
@@ -293,11 +296,11 @@ var releaseEdgeSocketDeclared = constraint.Check[
 		declared := v.DeclaredSocketNames(componentType)
 		var out []constraint.Objection
 		for socket := range wired.All() {
-			if slices.Contains(declared, socket) {
+			if socketDeclared(declared, socket) {
 				continue
 			}
-			out = append(out, s.Raise(ErrUnknownUsesSocket(),
-				append([]string{componentType, socket}, declared...)...))
+			out = append(out, s.RaiseWithAdvice(ErrUnknownUsesSocket(), unknownUsesSocketAdvice,
+				unknownUsesSocketDetail(componentType, socket, declared)...))
 		}
 		return out
 	},

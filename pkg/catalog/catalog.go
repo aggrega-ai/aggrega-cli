@@ -963,11 +963,11 @@ func UnusablePillarContractErrors(
 			resolver.ErrSchemaContractCompileFailure(),
 			cerrors.CatalogError,
 			cerrors.SourceLocation{File: schemaContractDocument(u.Field, filePath, schemaNode, sockets), Line: u.Line},
-			cerrors.ComposeMessage(resolver.ErrSchemaContractCompileFailure(), nil, fmt.Sprintf(
+			cerrors.ComposeMessage(resolver.ErrSchemaContractCompileFailure(), []string{fmt.Sprintf(
 				"%s %q: %s declares a schema no validator can be built from, so the %s it "+
 					"constrains would go unmeasured: %s",
 				entityKind, entityName, u.Field, u.Pillar, u.Err.Error(),
-			)),
+			)}, resolver.ContractCompileFailureAdvice),
 		))
 	}
 	return out
@@ -2087,11 +2087,11 @@ func refuseUnsupportedLibraryFormats(e types.SchemaLibrary, path string) error {
 				resolver.ErrSchemaContractCompileFailure(),
 				cerrors.CatalogError,
 				cerrors.SourceLocation{File: path, Line: entry.Content.Line},
-				cerrors.ComposeMessage(resolver.ErrSchemaContractCompileFailure(), nil, fmt.Sprintf(
+				cerrors.ComposeMessage(resolver.ErrSchemaContractCompileFailure(), []string{fmt.Sprintf(
 					"SchemaLibrary %q: schema %q names a format no validator can check, so the values "+
 						"it constrains would go unmeasured: %s",
 					e.Metadata.Name, name, ferr.Error(),
-				)),
+				)}, "Name a format the validator supports in the schema, or remove its format keyword."),
 			)
 		}
 	}

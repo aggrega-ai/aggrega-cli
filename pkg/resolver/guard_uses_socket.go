@@ -4,7 +4,8 @@
 package resolver
 
 import (
-	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -154,10 +155,9 @@ func ReleaseEntryCreatesEdge(entry types.ReleaseUsesEntry) bool {
 }
 
 // ValidateFeatureUsesAgainstSchema validates an attachment's `uses` block against
-// the attached catalog Feature's usesSchema. Two failure modes — the Feature
-// declares no usesSchema, so no socket may be named; or it declares one and the
-// attachment names a socket absent from it — and a silent skip on an unknown
-// catalog Feature type. Used for every attachment on the one `features` surface,
+// the attached catalog Feature's usesSchema: a socket the schema does not
+// declare is refused, and a Feature declaring no usesSchema declares none, so no
+// socket may be named. An unknown catalog Feature type is skipped silently. Used for every attachment on the one `features` surface,
 // whatever the attachment produces: they all resolve through the Feature catalog
 // kind.
 //
@@ -192,33 +192,65 @@ func ValidateFeatureUsesAgainstSchema(entity string, at FeatureUsesSite, uses ty
 		return nil
 	}
 
-	if catFeat.Spec.UsesSchema.Len() == 0 {
-		var errs []*ResolverError
-		for socket := range uses.All() {
-			errs = append(errs, &ResolverError{
-				Entity:  entity,
-				Field:   at.Locate(socket),
-				File:    at.File,
-				Message: at.subject(socket) + fmt.Sprintf("feature type %q has no usesSchema — uses declarations are not allowed", featType),
-				Err:     ErrUnknownUsesSocket(),
-			})
-		}
-		return errs
-	}
-
+	// A Feature declaring no usesSchema is the most constrained answer, not an
+	// absent one: its declared set is empty, so every socket is refused through
+	// the same comparison as any other.
+	declared := catFeat.Spec.UsesSchema.Keys()
 	var errs []*ResolverError
 	for socket := range uses.All() {
-		if _, ok := catFeat.Spec.UsesSchema.Get(socket); !ok {
-			errs = append(errs, &ResolverError{
-				Entity:  entity,
-				Field:   at.Locate(socket),
-				File:    at.File,
-				Message: at.subject("") + fmt.Sprintf("socket %q not defined in feature type %q usesSchema (valid: %v)", socket, featType, catFeat.Spec.UsesSchema.Keys()),
-				Err:     ErrUnknownUsesSocket(),
-			})
+		if finding := UnknownUsesSocketFinding(entity, at.Locate(socket), at.File, featType, socket, declared, at.context()...); finding != nil {
+			errs = append(errs, finding)
 		}
 	}
 	return errs
+}
+
+// unknownUsesSocketAdvice is the remedy every refusal of an undeclared uses
+// socket carries, whichever surface wrote the socket.
+const unknownUsesSocketAdvice = "Name a socket the entity's usesSchema declares, or add this one to its usesSchema."
+
+// socketDeclared is the comparison every refusal of an undeclared uses socket is
+// made by: a socket is declared when the entity's declared set names it.
+func socketDeclared(declared []string, socket string) bool {
+	return slices.Contains(declared, socket)
+}
+
+// unknownUsesSocketDetail is the detail of every refusal of an undeclared uses
+// socket: the entity that owns the surface (a Feature type or a component type),
+// the socket the author wrote, then the sockets that entity declares in author
+// order, the alternatives an author picks from. An entity declaring none leaves
+// the list empty.
+func unknownUsesSocketDetail(owner, socket string, declared []string) []constraint.DetailValue {
+	detail := make([]constraint.DetailValue, 0, 2+len(declared))
+	detail = append(detail, constraint.Uncaptioned(owner), constraint.Uncaptioned(socket))
+	for _, name := range declared {
+		detail = append(detail, constraint.Uncaptioned(name))
+	}
+	return detail
+}
+
+// UnknownUsesSocketFinding is the refusal of one uses socket for a caller that
+// reports outside a rule's invocation, or nil when the owner declares the
+// socket. It makes the comparison and builds the finding through the same
+// functions the rules over authored documents use, so the one condition reads
+// the same detail and advice whichever stage finds it.
+//
+// field and file place the finding; extra values follow the common detail and
+// name what only the caller knows, such as the attachment the socket was
+// written under.
+func UnknownUsesSocketFinding(entity, field, file, owner, socket string, declared []string, extra ...constraint.DetailValue) *ResolverError {
+	if socketDeclared(declared, socket) {
+		return nil
+	}
+	detail := append(unknownUsesSocketDetail(owner, socket, declared), extra...)
+	return &ResolverError{
+		Entity:  entity,
+		Field:   field,
+		File:    file,
+		Message: strings.Join(constraint.RenderDetail(detail...), ", "),
+		Advice:  unknownUsesSocketAdvice,
+		Err:     ErrUnknownUsesSocket(),
+	}
 }
 
 // FeatureUsesSite says where an attachment's `uses` block was written, for the
@@ -237,15 +269,16 @@ type FeatureUsesSite struct {
 	Attachment string
 }
 
-// subject is the opening of a finding's detail naming the attachment it is
-// about, and the socket where the rest of the detail does not name it; empty
-// where the site names no component.
-func (s FeatureUsesSite) subject(socket string) string {
+// context is the detail naming the attachment a finding is about, appended to
+// the common detail; empty where the site names no component. A locator through
+// a key holding the dialect's separator stops at the container that key sits in,
+// so this is then the only place the component and the attachment appear.
+func (s FeatureUsesSite) context() []constraint.DetailValue {
 	if s.Component == "" {
-		return ""
+		return nil
 	}
-	if socket == "" {
-		return fmt.Sprintf("component %q attachment %q: ", s.Component, s.Attachment)
+	return []constraint.DetailValue{
+		constraint.Captioned("component", s.Component),
+		constraint.Captioned("attachment", s.Attachment),
 	}
-	return fmt.Sprintf("component %q attachment %q socket %q: ", s.Component, s.Attachment, socket)
 }

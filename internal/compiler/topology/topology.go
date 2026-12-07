@@ -1573,15 +1573,10 @@ func guardSubAggregateReleaseEdges(
 		if !found {
 			continue // classified once by the per-node view-inconsistency check
 		}
-		if _, declared := catComp.Spec.UsesSchema.Get(ref.Socket); !declared {
-			errs = append(errs, &resolver.ResolverError{
-				Entity: entity,
-				Field:  ref.Instance(releasePath).Locator(),
-				File:   releasePath,
-				Message: fmt.Sprintf("component %q alias %q: socket %q not defined in component type %q usesSchema (valid: %v)",
-					ref.NodeID, ref.Alias, ref.Socket, node.ComponentType, catComp.Spec.UsesSchema.Keys()),
-				Err: resolver.ErrUnknownUsesSocket(),
-			})
+		if finding := resolver.UnknownUsesSocketFinding(entity, ref.Instance(releasePath).Locator(), releasePath,
+			node.ComponentType, ref.Socket, catComp.Spec.UsesSchema.Keys(),
+			constraint.Captioned("component", ref.NodeID), constraint.Captioned("alias", ref.Alias)); finding != nil {
+			errs = append(errs, finding)
 		}
 	}
 	return errs

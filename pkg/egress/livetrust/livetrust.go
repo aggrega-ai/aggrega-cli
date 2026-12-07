@@ -52,7 +52,7 @@ import (
 // [WithSharedRoot] and [TrustedRootWithin].
 func TrustedRoot(cfg workspaceconfig.Config) (root.TrustedMaterial, error) {
 	if cfg.Offline {
-		return nil, egress.ErrOfflineEgress()
+		return nil, egress.OfflineRefusal()
 	}
 	live, err := root.NewLiveTrustedRoot(liveOptions())
 	if err != nil {
@@ -112,7 +112,7 @@ func LastFetchedRootFile(cfg workspaceconfig.Config, cacheDir string) (string, e
 	if err != nil {
 		return "", fmt.Errorf("the signature check could not run offline: it verifies against the public "+
 			"Sigstore trust root, which cannot be fetched while the workspace is offline, and no usable copy "+
-			"fetched earlier is held on this machine (%v): %w", err, egress.ErrOfflineEgress())
+			"fetched earlier is held on this machine (%v): %w", err, egress.OfflineRefusal())
 	}
 	return path, nil
 }

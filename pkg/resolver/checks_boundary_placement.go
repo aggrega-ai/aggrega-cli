@@ -90,8 +90,9 @@ var componentIsPlacedInOneBoundary = constraint.Check[
 			if !placementsConflict(prior, own) {
 				continue
 			}
-			return []constraint.Objection{s.RaiseWith(
+			return []constraint.Objection{s.RaiseWithAdvice(
 				ErrDuplicateBoundaryComponent(),
+				"Declare the component in exactly one boundary, and delete the entry in the other.",
 				placedValue(own),
 				constraint.Captioned(placedInCaption(own.Axis), own.BoundaryPath),
 				constraint.Captioned(alreadyPlacedCaption(prior.Axis), prior.BoundaryPath),

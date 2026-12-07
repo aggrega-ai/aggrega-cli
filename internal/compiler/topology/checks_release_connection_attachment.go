@@ -345,8 +345,7 @@ var releaseConnectionAttachmentTypeAgreesWithTheDeveloper = constraint.Check[
 			}
 			out = append(out, s.RaiseWithAdvice(
 				resolver.ErrFeatureMergeConflict(),
-				"Drop the type from the Release's entry so it sizes the attachment the Aggregate declares, "+
-					"or name the same Feature in both documents.",
+				resolver.FeatureMergeConflictAdvice,
 				constraint.Captioned("the Aggregate names", authored),
 				constraint.Captioned("the Release names", deployed),
 				constraint.Captioned("for the slot", slot),

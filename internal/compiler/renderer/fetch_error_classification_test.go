@@ -21,10 +21,12 @@ import (
 
 // TestOfflineEgressRoutesToFetchErrorFamily proves the offline-egress refusal
 // is classified into the FETCH_ERROR family by the source-resolution error
-// classifier, and that its self-carried remediation is not double-appended.
+// classifier, and that the classified message adds the clause only a build has:
+// populate the cache from a connected environment. The refusal's own remedy, the
+// flag and the key, is carried by the refusal where it is raised.
 func TestOfflineEgressRoutesToFetchErrorFamily(t *testing.T) {
 	t.Parallel()
-	wrapped := fmt.Errorf("fetch referrers: %w", egress.ErrOfflineEgress())
+	wrapped := fmt.Errorf("fetch referrers: %w", egress.OfflineRefusal())
 	ce, ok := renderer.WrapSourceResolutionErrorForTest(wrapped)
 	if !ok {
 		t.Fatal("wrapped ErrOfflineEgress did not produce a CompilerError")
@@ -34,6 +36,13 @@ func TestOfflineEgressRoutesToFetchErrorFamily(t *testing.T) {
 	}
 	if !errors.Is(ce, egress.ErrOfflineEgress()) {
 		t.Errorf("classified error no longer detects ErrOfflineEgress in its chain")
+	}
+	text, _ := renderer.WrapSourceResolutionErrorForTest(wrapped)
+	if want := "aggrega pull --release <release>"; !strings.Contains(cerrors.CauseChain(text), want) {
+		t.Errorf("classified message %q lacks the build's clause %q", cerrors.CauseChain(text), want)
+	}
+	if got := strings.Count(cerrors.CauseChain(text), egress.OfflineRemedy); got != 1 {
+		t.Errorf("classified message carries the refusal's remedy %d times, want once: %q", got, cerrors.CauseChain(text))
 	}
 }
 

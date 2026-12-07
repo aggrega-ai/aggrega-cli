@@ -171,7 +171,8 @@ var releaseChainComposesOneRoutingShape = constraint.Check[
 		if !declaresBoundaries || !declaresComponents {
 			return nil
 		}
-		return []constraint.Objection{s.RaiseWith(ErrReleaseChainComposesBothRoutingKeys(),
+		return []constraint.Objection{s.RaiseWithAdvice(ErrReleaseChainComposesBothRoutingKeys(),
+			"Declare one routing shape across the chain: named boundaries in every document that routes, or top-level components in every one, never both.",
 			constraint.Captioned("boundaries declared by", boundariesAt),
 			constraint.Captioned("components declared by", componentsAt))}
 	},

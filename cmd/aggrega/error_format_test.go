@@ -318,8 +318,9 @@ func TestFormatCompilerError_LocatedFindings_DistinguishTwoComponentsOfOneType(t
 	// presence-mandate rule composes them: the registered wording, then the
 	// declaring component type, the demanded type and the mandate's label —
 	// none of which names the component instance.
-	const message = `missing required feature: attach a Feature of the required type to the component ` +
-		`("core/compute/api-server", "core/observability/monitoring", "monitoring")`
+	const message = `missing required feature: no attachment on the component supplies the type its component type requires ` +
+		`("core/compute/api-server", "core/observability/monitoring", "monitoring"). ` +
+		`Attach a Feature of the required type to the component.`
 	const document = "workspace/aggregate.yaml"
 	const firstKey = ".spec.components.checkout"
 	const secondKey = ".spec.components.inventory"

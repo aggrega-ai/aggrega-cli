@@ -136,7 +136,7 @@ func (a *httpsAdapter) Resolve(ctx context.Context, spec sourceresolver.SourceSp
 	if _, isProd := a.getter.(*productionGetter); isProd {
 		transport, ok := egressTransport(spec.Client)
 		if !ok {
-			return nil, egress.ErrOfflineEgress()
+			return nil, egress.OfflineRefusal()
 		}
 		// One option carries the stop to both fetches, because this slice is what
 		// the index lookup and the chart download are each handed.

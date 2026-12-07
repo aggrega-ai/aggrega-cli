@@ -74,6 +74,7 @@ func InterpolateParameters(raw []byte, params map[string]any) ([]byte, error) {
 		return nil, &ResolverError{
 			Entity:  "Aggregate",
 			Message: fmt.Sprintf("template parse error: %v", err),
+			Advice:  parameterRefParseAdvice,
 			Err:     ErrInvalidParameterRef(),
 		}
 	}
@@ -94,12 +95,23 @@ func InterpolateParameters(raw []byte, params map[string]any) ([]byte, error) {
 		return nil, &ResolverError{
 			Entity:  "Aggregate",
 			Message: undefinedRootReads(refs) + fmt.Sprintf("template execution error: %v", err),
+			Advice:  parameterRefExecutionAdvice,
 			Err:     ErrInvalidParameterRef(),
 		}
 	}
 
 	return buf.Bytes(), nil
 }
+
+// parameterRefParseAdvice and parameterRefExecutionAdvice are the remedies an
+// invalid parameter reference carries, one per way the reference fails: a
+// template that does not parse has nothing to do with declaration, and one that
+// parses and fails to run reads something the contract does not declare. Both
+// raise paths of each failure read the same text.
+const (
+	parameterRefParseAdvice     = "Correct the template syntax in the reference."
+	parameterRefExecutionAdvice = "Name a parameter the Aggregate declares in the reference, or declare the parameter."
+)
 
 // parametersRoot is the one root an Aggregate's own text is rendered against: the
 // key the fulfilled parameters sit under in the data the text is executed with.

@@ -19,7 +19,7 @@ func ErrInvalidParameterRef() error { return errInvalidParameterRef }
 
 var errInvalidParameterRef = cerrors.Register("invalid-parameter-ref", cerrors.Meta{
 	ShortCode: "E0158",
-	Message:   "invalid parameter reference: check the {{ .parameters.* }} expression names a declared parameter and parses as a Go template",
+	Message:   "invalid parameter reference: a {{ .parameters.* }} expression does not parse as a Go template or reads a parameter nothing declares",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
@@ -142,7 +142,7 @@ func ErrNoRecipeResolved() error { return errNoRecipeResolved }
 
 var errNoRecipeResolved = cerrors.Register("no-recipe-resolved", cerrors.Meta{
 	ShortCode: "E0099",
-	Message:   "no recipe resolved for component/feature instance: add an explicit Manifest mapping for its type",
+	Message:   "no recipe resolved for component/feature instance",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
@@ -439,8 +439,7 @@ var errSchemaContractCompileFailure = cerrors.Register(
 	"schema-contract-compile-failure", cerrors.Meta{
 		ShortCode: "E0257",
 		Message: "declared schema contract could not be compiled into a usable schema, so nothing " +
-			"was validated against it: correct the contract where it is declared, or remove it " +
-			"if the configuration it covers needs no validation",
+			"was validated against it",
 		RulePlace: cerrors.RuleOverAuthoredInput(),
 	})
 
@@ -602,7 +601,7 @@ func ErrMissingRequiredFeature() error { return errMissingRequiredFeature }
 
 var errMissingRequiredFeature = cerrors.Register("missing-required-feature", cerrors.Meta{
 	ShortCode: "E0162",
-	Message:   "missing required feature: attach a Feature of the required type to the component",
+	Message:   "missing required feature: no attachment on the component supplies the type its component type requires",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
@@ -612,7 +611,7 @@ func ErrFeatureMergeConflict() error { return errFeatureMergeConflict }
 
 var errFeatureMergeConflict = cerrors.Register("feature-merge-conflict", cerrors.Meta{
 	ShortCode: "E0153",
-	Message:   "feature merge conflict: reconcile the Aggregate and Release declarations for the feature",
+	Message:   "feature merge conflict: the Aggregate and the Release name different Features under one attachment",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
@@ -627,7 +626,7 @@ func ErrUnknownUsesSocket() error { return errUnknownUsesSocket }
 
 var errUnknownUsesSocket = cerrors.Register("unknown-uses-socket", cerrors.Meta{
 	ShortCode: "E0171",
-	Message:   "unknown uses socket: name a socket the entity declares in its usesSchema — only a component's own uses block may name one the catalog did not declare",
+	Message:   "unknown uses socket: the entity's usesSchema does not declare it; only a component's own uses block may name one the catalog did not declare",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
@@ -736,7 +735,7 @@ func ErrDuplicateBoundaryComponent() error { return errDuplicateBoundaryComponen
 
 var errDuplicateBoundaryComponent = cerrors.Register("duplicate-boundary-component", cerrors.Meta{
 	ShortCode: "E0151",
-	Message:   "component declared in more than one boundary: declare each component in exactly one boundary",
+	Message:   "component declared in more than one boundary",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
@@ -788,8 +787,7 @@ func ErrReleaseChainComposesBothRoutingKeys() error {
 var errReleaseChainComposesBothRoutingKeys = cerrors.Register(
 	"release-chain-composes-both-routing-keys", cerrors.Meta{
 		ShortCode: "E0296",
-		Message: "release extends chain composes both named boundaries and top-level components: " +
-			"declare one routing shape across the chain, never both",
+		Message:   "release extends chain composes both named boundaries and top-level components",
 		RulePlace: cerrors.RuleOverAuthoredInput(),
 	})
 

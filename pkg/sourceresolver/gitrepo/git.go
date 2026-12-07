@@ -113,7 +113,7 @@ func NewAdapter() sourceresolver.Adapter {
 // clone to another host.
 func defaultClone(ctx context.Context, destDir, url string, httpClient *http.Client, auth transport.AuthMethod) (*git.Repository, error) {
 	if httpClient == nil {
-		return nil, egress.ErrOfflineEgress()
+		return nil, egress.OfflineRefusal()
 	}
 	transportclient.InstallProtocol("https", githttp.NewClient(httpClient))
 	transportclient.InstallProtocol("http", githttp.NewClient(httpClient))

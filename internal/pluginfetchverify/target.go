@@ -36,7 +36,7 @@ import (
 func RemoteTargetFor(httpClient *http.Client) pullverify.TargetFor {
 	return func(e pullverify.Entity) (oras.ReadOnlyTarget, string, error) {
 		if httpClient == nil {
-			return nil, "", egress.ErrOfflineEgress()
+			return nil, "", egress.OfflineRefusal()
 		}
 		// A catalog entity's URI is a host-less bare identity, so its repository
 		// reference is the location bound at resolution time (host + path), carried

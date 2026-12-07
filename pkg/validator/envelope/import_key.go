@@ -53,7 +53,7 @@ func ErrImportKeyWhereNothingImports() error { return errImportKeyWhereNothingIm
 
 var errImportKeyWhereNothingImports = aggerrors.Register("import-key-where-nothing-imports", aggerrors.Meta{
 	ShortCode: "E0383",
-	Message:   "a `$import` key is written in a field that does not accept `$import:`; write the field's entries in place",
+	Message:   "a `$import` key is written in a field that does not accept `$import:`",
 	RulePlace: aggerrors.RuleOverAuthoredInput(),
 })
 

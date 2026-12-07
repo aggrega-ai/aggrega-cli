@@ -51,41 +51,57 @@ func TestHTTPClientOfflineRefuses(t *testing.T) {
 	}
 }
 
-// The offline refusal carries its own remediation so callers that surface it
-// need append none, and the source-resolution classifier will not double-append.
-func TestErrOfflineEgressCarriesRemediation(t *testing.T) {
-	if got := egress.ErrOfflineEgress().Error(); !contains(got, "remediation:") {
-		t.Errorf("ErrOfflineEgress message %q lacks a remediation clause", got)
+// The registered sentence states the condition and nothing else; the ways out are
+// supplied where the refusal is raised, so a raise that names a different act
+// does not inherit a remedy written for another.
+func TestErrOfflineEgressStatesTheConditionAndTheRaiseCarriesTheRemedy(t *testing.T) {
+	sentence := egress.ErrOfflineEgress().Error()
+	if contains(sentence, "remediation") || contains(sentence, "--offline") {
+		t.Errorf("the registered sentence carries a remedy: %q", sentence)
+	}
+	_, matched := egress.RoundTripper(workspaceconfig.Config{Offline: true})
+	if !errors.Is(matched, egress.ErrOfflineEgress()) {
+		t.Fatalf("offline RoundTripper: err = %v; want ErrOfflineEgress", matched)
+	}
+	_, refusal := egress.RoundTripper(workspaceconfig.Config{Offline: true})
+	if !contains(refusal.Error(), egress.OfflineRemedy) {
+		t.Errorf("the constructor refusal %q lacks the remedy", refusal.Error())
 	}
 }
 
-// TestErrOfflineEgressNamesTheKeyTheLoaderReads holds the remediation's spelling
-// of the configuration key against the constant that names it.
+// TestOfflineRemedyNamesTheKeyTheLoaderReads holds the remedy's spelling of the
+// configuration key against the constant that names it, at a raise a reader
+// reaches: the pre-flight refusal and the constructor refusal.
 //
-// The two are a deliberate duplicate: the generator that publishes this sentence
-// reads it from the declaration's own source text and refuses a value naming a
-// constant, so the key has to be written out. This is the comparison that
-// duplication owes — and it is owed rather than optional, because the shipped
-// remediation named a key the loader does not read, and nothing failed. A reader
-// following it was sent to write a key the schema refuses, and refuses for the
-// wrong reason.
-func TestErrOfflineEgressNamesTheKeyTheLoaderReads(t *testing.T) {
-	got := egress.ErrOfflineEgress().Error()
-	if !contains(got, workspaceconfig.OfflineSettingKey) {
-		t.Errorf("the remediation does not name the offline key at all: %q", got)
+// It is owed because a remedy once named a key the loader does not read, and
+// nothing failed: a reader following it was sent to write a key the schema
+// refuses, and refuses for the wrong reason.
+func TestOfflineRemedyNamesTheKeyTheLoaderReads(t *testing.T) {
+	_, ctorErr := egress.RoundTripper(workspaceconfig.Config{Offline: true})
+	root := t.TempDir()
+	offline := true
+	rw, err := workspaceconfig.ResolveWithFlags(root, root, workspaceconfig.FlagOverlay{Offline: &offline})
+	if err != nil {
+		t.Fatalf("resolve a workspace: %v", err)
 	}
-	// The wrong spelling, which is the one that shipped. The posture is a
-	// top-level setting; the `workspace:` block is the root marker and admits
-	// only the catalog directories, so a key written inside it is refused.
-	if contains(got, "workspace."+workspaceconfig.OfflineSettingKey) {
-		t.Errorf("the remediation names the key beneath the root-marker block, where the schema does not admit it: %q", got)
-	}
-	// What a reader does for one run. The flag exists so a committed or
-	// exported posture can be got past without editing anything, so a
-	// remediation that does not name it withholds the only answer available to
-	// somebody who did not write the file.
-	if !contains(got, "--"+workspaceconfig.OfflineSettingKey+"=false") {
-		t.Errorf("the remediation does not say how to override the posture for one run: %q", got)
+	for name, got := range map[string]string{
+		"the constructor refusal": ctorErr.Error(),
+		"the pre-flight refusal":  egress.RefuseIfOffline(rw, "publish").Error(),
+	} {
+		if !contains(got, "`"+workspaceconfig.OfflineSettingKey+"` key") {
+			t.Errorf("%s does not name the offline key: %q", name, got)
+		}
+		// The posture is a top-level setting; the `workspace:` block is the root
+		// marker and admits only the catalog directories, so a key written inside
+		// it is refused.
+		if contains(got, "workspace."+workspaceconfig.OfflineSettingKey) {
+			t.Errorf("%s names the key beneath the root-marker block, where the schema does not admit it: %q", name, got)
+		}
+		// What a reader does for one run: the flag is the only answer available
+		// to somebody who did not write the file.
+		if !contains(got, "--"+workspaceconfig.OfflineSettingKey+"=false") {
+			t.Errorf("%s does not say how to override the posture for one run: %q", name, got)
+		}
 	}
 }
 

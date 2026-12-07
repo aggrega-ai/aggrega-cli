@@ -24,7 +24,7 @@ import (
 // own answer places it on the socket the author wrote.
 func TestAModuleFindingIsPublishedOnTheModuleDocument(t *testing.T) {
 	t.Parallel()
-	const detail = "has no usesSchema"
+	const detail = "Name a socket the entity's usesSchema declares"
 	ws := moduleFindingWorkspace(t)
 	srv := newTestServer(t, ws, nil, nil)
 	dirs := []string{filepath.Join(ws, "catalog-edge"), filepath.Join(ws, "catalog-cov")}

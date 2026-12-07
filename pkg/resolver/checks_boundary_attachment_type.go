@@ -16,6 +16,11 @@ import (
 // mapping of its name cannot stand in for the Feature.
 const UntypedAttachmentCause = "is attached with no type, so no feature recipe can be chosen for it, whatever the Manifest maps"
 
+// MappedRecipeAbsentAdvice is the remedy for a Manifest mapping that names a
+// recipe the catalog does not hold, read by the rule that finds it before the
+// catalog is consulted and by the lookup that finds it while resolving.
+const MappedRecipeAbsentAdvice = "correct the mapping value in the Manifest, or publish the recipe it names"
+
 // boundaryAttachmentNamesItsType reports each attachment a Release boundary
 // writes on itself that names no Feature type, whether it leaves the type out or
 // writes it empty.

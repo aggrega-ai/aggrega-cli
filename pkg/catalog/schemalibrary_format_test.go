@@ -59,7 +59,7 @@ func TestLoad_SchemaLibrary_UnsupportedFormatRefusedAtLoad(t *testing.T) {
 	// flattened form is what a single-line context shows.
 	chain := cerrors.CauseChain(err)
 	for _, s := range []string{`SchemaLibrary "Secrets"`, `schema "Creds"`, `format "password" is not supported`,
-		strings.Join(stringformat.Names(), ", ")} {
+		strings.Join(stringformat.Names(), ", "), "Name a format the validator supports in the schema"} {
 		if !strings.Contains(chain, s) {
 			t.Errorf("the refusal does not carry %q:\n  %s", s, chain)
 		}

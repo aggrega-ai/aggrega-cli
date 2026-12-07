@@ -66,7 +66,8 @@ var aggregateTextParsesAsATemplate = constraint.Check[
 			return nil
 		}
 		return []constraint.Objection{
-			s.Raise(ErrInvalidParameterRef(), fmt.Sprintf("template parse error: %v", err)),
+			s.RaiseWithAdvice(ErrInvalidParameterRef(), parameterRefParseAdvice,
+				constraint.Uncaptioned(fmt.Sprintf("template parse error: %v", err))),
 		}
 	},
 }

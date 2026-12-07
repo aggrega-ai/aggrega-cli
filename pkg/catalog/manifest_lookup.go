@@ -107,7 +107,7 @@ func ErrAmbiguousProviderPlugin() error { return errAmbiguousProviderPlugin }
 
 var errAmbiguousProviderPlugin = cerrors.Register("ambiguous-provider-plugin", cerrors.Meta{
 	ShortCode: "E0092",
-	Message:   "capability is served by more than one provider plugin; add a plugins.providers entry to select one",
+	Message:   "capability is served by more than one provider plugin",
 	RulePlace: cerrors.RuleNoStageReaches("A pull's recipe-plugin descent evaluates the rule, as each in-closure Recipe's declared " +
 		"capability is matched against the provider-rendering plugins serving it and against the bindings " +
 		"the workspace configuration composes — and the same descent records the binding it settles on for " +
@@ -1547,7 +1547,7 @@ func (c *Catalog) resolveFeatureRecipeForVerify(manifest *types.Manifest, instan
 			if fault := mappedRecipePinFault(uri, instanceName, featureType); fault != nil {
 				return fault
 			}
-			return fmt.Errorf("%w: feature %q (type %q): the Manifest maps it to feature recipe %q, which is not in the catalog", ErrNoRecipeResolved(), instanceName, featureType, uri)
+			return fmt.Errorf("%w: feature %q (type %q): the Manifest maps it to feature recipe %q, which is not in the catalog; %s", ErrNoRecipeResolved(), instanceName, featureType, uri, resolver.MappedRecipeAbsentAdvice)
 		}
 		return nil
 	}

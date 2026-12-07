@@ -140,7 +140,12 @@ func wrapSourceResolutionError(err error, nodeID, label string) error {
 	message := label
 	if sentinel, ok := matchFetchSentinel(err); ok {
 		category = cerrors.FetchError
-		if !strings.Contains(err.Error(), "remediation:") {
+		if errors.Is(sentinel, egress.ErrOfflineEgress()) {
+			// The refusal carries the ways out every operation shares; the clause
+			// below is the one that holds only for a build, which is the work this
+			// classifier reports.
+			message = message + "; " + offlineBuildRemedy
+		} else if !strings.Contains(err.Error(), "remediation:") {
 			if rem := oci.RemediationFor(sentinel, hostFromSourceErr(err)); rem != "" {
 				message = message + "; " + rem
 			}
@@ -148,6 +153,12 @@ func wrapSourceResolutionError(err error, nodeID, label string) error {
 	}
 	return cerrors.Wrap(err, category, cerrors.SourceLocation{Instance: nodeID}, message)
 }
+
+// offlineBuildRemedy is what a build refused for an offline workspace can do
+// that no other offline refusal can: fill the cache where the network is
+// reachable, then build here.
+const offlineBuildRemedy = "remediation: where the build needs content the machine does not have, run " +
+	"`aggrega pull --release <release>` from a connected environment first to populate the cache"
 
 // matchFetchSentinel walks the error chain via errors.Is against each
 // fetch-family sentinel: the remote-acquisition faults declared at
@@ -177,8 +188,8 @@ func matchFetchSentinel(err error) (error, bool) {
 		return oci.ErrFetchInterrupted(), true
 	case errors.Is(err, egress.ErrOfflineEgress()):
 		// An offline-egress refusal is a fetch-family fault: from the user's
-		// perspective it is an inability to fetch. It carries its own remediation,
-		// so the classifier appends none.
+		// perspective it is an inability to fetch. The refusal carries the remedy
+		// every operation shares; the classifier adds the one a build has.
 		return egress.ErrOfflineEgress(), true
 	default:
 		return nil, false

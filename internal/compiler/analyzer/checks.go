@@ -389,8 +389,9 @@ var RequiredAttachmentTypeAttached = constraint.Check[
 			if mandate.Malformed != "" || slices.Contains(attached, mandate.Type) {
 				continue
 			}
-			out = append(out, s.RaiseWith(
+			out = append(out, s.RaiseWithAdvice(
 				resolver.ErrMissingRequiredFeature(),
+				"Attach a Feature of the required type to the component.",
 				constraint.Uncaptioned(mandate.Type),
 				constraint.Captioned("required by component type", componentType),
 				constraint.Captioned("under the requirement label", mandate.Label),

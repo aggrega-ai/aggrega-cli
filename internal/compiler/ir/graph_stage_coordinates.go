@@ -248,8 +248,8 @@ func (c *GraphStageCoordinates) Edges() []constraint.EdgeInstance { return c.edg
 // A connection is enumerated once per origin key. Where one origin key names
 // more than one connection — one attachment instance name declared at two scopes
 // draws one from each block, and the key names two that wire one socket and one
-// alias to one target alike — the key appears once and the fact keyed by it answers for every payload under
-// it, so no authored block goes unexamined.
+// alias to one target alike — the key appears once and the fact keyed by it
+// answers for every payload under it, so no authored block goes unexamined.
 func (c *GraphStageCoordinates) OriginatedConnections() []constraint.OriginatedConnectionInstance {
 	return c.connections
 }

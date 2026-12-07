@@ -44,7 +44,15 @@ var attachmentTypeAgreesAcrossDocuments = constraint.Check[
 			return nil
 		}
 		return []constraint.Objection{
-			s.Raise(ErrFeatureMergeConflict(), authored, deployed),
+			s.RaiseWithAdvice(ErrFeatureMergeConflict(), FeatureMergeConflictAdvice,
+				constraint.Uncaptioned(authored), constraint.Uncaptioned(deployed)),
 		}
 	},
 }
+
+// FeatureMergeConflictAdvice is the remedy a feature merge conflict carries
+// wherever it is raised: the Aggregate and the Release name different Features
+// under one attachment, whether the attachment sits on a component or on one of
+// its connections, so one wording serves both.
+const FeatureMergeConflictAdvice = "Drop the type from the Release's entry so it configures the attachment the Aggregate declares, " +
+	"or name the same Feature in both documents."

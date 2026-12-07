@@ -96,7 +96,7 @@ var NodeResolvesToARecipe = constraint.Check[
 		if outcome == nodeRecipeReferenceAbsent {
 			return []constraint.Objection{s.RaiseWithAdvice(
 				ErrNoRecipeResolved(),
-				"correct the mapping value in the Manifest, or publish the recipe it names",
+				resolver.MappedRecipeAbsentAdvice,
 				constraint.Uncaptioned(node),
 				constraint.Captioned("of type", componentType),
 				constraint.Captioned("mapped to recipe", reference),

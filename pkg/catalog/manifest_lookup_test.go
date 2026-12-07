@@ -810,6 +810,11 @@ func TestVerifyRecipeResolution_ShapeFaultVersusAbsentEntity(t *testing.T) {
 	if want := `feature recipe "no-such-feature-recipe:1.0.0", which is not in the catalog`; !strings.Contains(absentErr.Error(), want) {
 		t.Errorf("missing-entity diagnostic changed; expected %q in %v", want, absentErr)
 	}
+	// The mapping exists, so "add a mapping" would be the wrong remedy: the finding
+	// says to correct the value or publish what it names.
+	if want := resolver.MappedRecipeAbsentAdvice; !strings.Contains(absentErr.Error(), want) {
+		t.Errorf("missing-entity diagnostic lacks its remedy %q: %v", want, absentErr)
+	}
 	// The component side of the same input, read through the producer that now
 	// owns it: mapped, and absent from the catalog. Read here rather than left to
 	// the rule's own proofs because it is the other half of THIS test's

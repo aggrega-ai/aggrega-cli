@@ -81,6 +81,9 @@ type Service struct {
 	// records holds every known pin keyed by URL: the pinned view passed at
 	// construction plus acquisitions made through this Service.
 	records map[string]lockfile.ExternalInput
+	// acquired marks the URLs pinned by this Service instance (absent from
+	// the construction-time view); AcquiredRecords reports exactly these.
+	acquired map[string]bool
 }
 
 // StoreRoot returns the root of the external-input subtree of the workspace's
@@ -134,10 +137,11 @@ func NewService(root string, acquire bool, client *http.Client, pinned []lockfil
 		records[rec.URL] = cloneRecord(rec)
 	}
 	return &Service{
-		root:    root,
-		acquire: acquire,
-		client:  client,
-		records: records,
+		root:     root,
+		acquire:  acquire,
+		client:   client,
+		records:  records,
+		acquired: map[string]bool{},
 	}
 }
 
@@ -176,6 +180,21 @@ func (s *Service) Fetch(ctx context.Context, rawURL string, requiredBy string) (
 			rawURL, ErrAcquisitionDisabled())
 	}
 	return s.acquireAndPin(ctx, kind, rawURL, requiredBy)
+}
+
+// AcquiredRecords returns the records for URLs pinned by this Service
+// instance — URLs absent from the pinned view at construction — sorted by URL
+// for deterministic emission. The returned records do not alias the Service's
+// internal state.
+func (s *Service) AcquiredRecords() []lockfile.ExternalInput {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]lockfile.ExternalInput, 0, len(s.acquired))
+	for u := range s.acquired {
+		out = append(out, cloneRecord(s.records[u]))
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].URL < out[j].URL })
+	return out
 }
 
 // Records returns every record the Service holds — the construction-time
@@ -348,6 +367,7 @@ func (s *Service) acquireAndPin(ctx context.Context, kind inputKind, rawURL, req
 		rec.RequiredBy = []string{requiredBy}
 	}
 	s.records[rawURL] = rec
+	s.acquired[rawURL] = true
 	return payload, nil
 }
 
@@ -369,7 +389,7 @@ func (s *Service) appendProvenance(rawURL, requiredBy string) {
 // bytes. Non-2xx statuses are errors naming the URL and status.
 func (s *Service) httpGet(ctx context.Context, rawURL string) ([]byte, error) {
 	if s.client == nil {
-		return nil, fmt.Errorf("externalinputs: fetch %q: %w", rawURL, egress.ErrOfflineEgress())
+		return nil, fmt.Errorf("externalinputs: fetch %q: %w", rawURL, egress.OfflineRefusal())
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
@@ -395,7 +415,7 @@ func (s *Service) httpGet(ctx context.Context, rawURL string) ([]byte, error) {
 // the payload against the manifest's layer descriptor either way.
 func (s *Service) ociPull(ctx context.Context, repoRef, ref string) (*oci.PullResult, error) {
 	if s.client == nil {
-		return nil, fmt.Errorf("externalinputs: pull %q: %w", repoRef, egress.ErrOfflineEgress())
+		return nil, fmt.Errorf("externalinputs: pull %q: %w", repoRef, egress.OfflineRefusal())
 	}
 	repo, err := oci.NewRemoteRepository(repoRef, s.client)
 	if err != nil {
