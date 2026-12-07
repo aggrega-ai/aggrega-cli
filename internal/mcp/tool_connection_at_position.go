@@ -205,7 +205,7 @@ func connectionAtPositionInvoke(s *server, ctx context.Context, args json.RawMes
 			tw.root,
 			tw.cfg,
 			s.serverVersion,
-			compilerops.WithLockfile(lf, lf != nil),
+			compilerops.WithPresentLockfile(lf),
 			compilerops.WithDisplay(s.runDisplay()),
 		),
 		pipeline.Options{SkipRender: true},

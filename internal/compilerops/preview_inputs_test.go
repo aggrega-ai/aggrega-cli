@@ -161,3 +161,29 @@ func TestNoExternalInputsIsTheAbsentSeam(t *testing.T) {
 		t.Error("naming the no-seam sentinel is a decision, not a defective construction")
 	}
 }
+
+// TestWithLockfileNeverClaimsPreexistenceOverNil proves the constructor refuses
+// the "pre-existing" claim when there is no lockfile to make it about, so the
+// drift gate never reads a claim that names nothing.
+func TestWithLockfileNeverClaimsPreexistenceOverNil(t *testing.T) {
+	t.Parallel()
+
+	seam := PinnedExternalInputs(t.TempDir(), ".aggrega/cache", workspaceconfig.Default(), nil, nil)
+	in := NewPreviewInputs(
+		seam,
+		nil,
+		"release.yaml",
+		"/workspace",
+		workspaceconfig.Default(),
+		"compiler-version",
+		WithLockfile(nil, true),
+	)
+
+	if in.lockfile != nil {
+		t.Fatalf("WithLockfile(nil, _) carried a lockfile: %v", in.lockfile)
+	}
+	if in.lockfilePreexisted {
+		t.Error("WithLockfile(nil, true) claimed a lockfile was on disk before the run; " +
+			"there is no lockfile for that claim to be about")
+	}
+}

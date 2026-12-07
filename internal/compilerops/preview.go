@@ -169,12 +169,20 @@ type PreviewOption func(*PreviewInputs)
 // WithLockfile supplies the Release's loaded lockfile and whether it was on disk
 // before this run. The two travel together because neither answers anything
 // alone: "pre-existing" is a fact about a lockfile, so a caller cannot claim it
-// without naming one.
+// without naming one. A nil lockfile is never pre-existing, whatever the caller
+// passes for preexisted.
 func WithLockfile(lf *lockfile.Lockfile, preexisted bool) PreviewOption {
 	return func(in *PreviewInputs) {
 		in.lockfile = lf
-		in.lockfilePreexisted = preexisted
+		in.lockfilePreexisted = preexisted && lf != nil
 	}
+}
+
+// WithPresentLockfile supplies a lockfile the caller loaded and will not fill, so
+// "pre-existing" is exactly "a lockfile was given". A nil lockfile supplies
+// nothing and claims nothing.
+func WithPresentLockfile(lf *lockfile.Lockfile) PreviewOption {
+	return WithLockfile(lf, lf != nil)
 }
 
 // WithComposedLockfile supplies a lockfile the caller has composed and is about

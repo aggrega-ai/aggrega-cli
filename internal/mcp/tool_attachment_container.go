@@ -175,7 +175,7 @@ func attachmentContainerInvoke(s *server, ctx context.Context, args json.RawMess
 			tw.root,
 			tw.cfg,
 			s.serverVersion,
-			compilerops.WithLockfile(lf, lf != nil),
+			compilerops.WithPresentLockfile(lf),
 			compilerops.WithDisplay(s.runDisplay()),
 		),
 		pipeline.Options{SkipRender: true},
