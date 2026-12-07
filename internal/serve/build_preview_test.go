@@ -407,3 +407,68 @@ func TestBuildPreviewReportsTheOutputDirectoryABuildWouldUse(t *testing.T) {
 		}
 	}
 }
+
+// TestBuildPreviewNamesTheOutputDirectoryOfTheBuildSendingTheSameOutputParent
+// holds the preview to the build's own answer when both name an outputParent:
+// the directory the preview reports is the one the build with that parent writes
+// into, and a parent the build refuses is refused by the preview with the same
+// answer.
+func TestBuildPreviewNamesTheOutputDirectoryOfTheBuildSendingTheSameOutputParent(t *testing.T) {
+	t.Parallel()
+	root := releaseCatalogWorkspace(t, "")
+	const release = "release-shared.yaml"
+	sess := newTestSession(t, root, bytes.NewReader(nil), &bytes.Buffer{})
+	srv, err := sess.workspaceFor(root)
+	if err != nil {
+		t.Fatalf("open the workspace at %s: %v", root, err)
+	}
+	ask := func(id int, method string, params any) jsonRPCResponse {
+		t.Helper()
+		var in, out bytes.Buffer
+		in.Write(framedRequest(id, method, params))
+		resp, _ := runOneRequestPastPushes(t, srv, &in, &out)
+		return resp
+	}
+	if resp := ask(1, "aggrega/resolveDependencies", resolveDependenciesParams{Release: release}); resp.Error != nil {
+		t.Fatalf("resolve dependencies: %d %s", resp.Error.Code, resp.Error.Message)
+	}
+	directoryOf := func(resp jsonRPCResponse, method string) string {
+		t.Helper()
+		if resp.Error != nil {
+			t.Fatalf("%s was refused: %d %s", method, resp.Error.Code, resp.Error.Message)
+		}
+		var got struct {
+			OutputDirectory string `json:"outputDirectory"`
+		}
+		if err := json.Unmarshal(resp.Result, &got); err != nil {
+			t.Fatalf("decode the %s answer: %v (body %s)", method, err, resp.Result)
+		}
+		return got.OutputDirectory
+	}
+
+	const parent = "docs"
+	preview := directoryOf(ask(2, "aggrega/buildPreview", buildPreviewParams{Release: release, OutputParent: parent}), "aggrega/buildPreview")
+	built := directoryOf(ask(3, "aggrega/build", buildParams{Release: release, OutputParent: parent}), "aggrega/build")
+	if preview != built {
+		t.Errorf("the preview naming outputParent %q names %q and the build naming it wrote to %q", parent, preview, built)
+	}
+	if rooted := directoryOf(ask(4, "aggrega/buildPreview", buildPreviewParams{Release: release}), "aggrega/buildPreview"); rooted == preview {
+		t.Errorf("the preview naming outputParent %q names the directory %q a request naming none names", parent, rooted)
+	}
+
+	for _, refused := range []string{"../elsewhere", filepath.Join(t.TempDir(), "abs")} {
+		pre := ask(5, "aggrega/buildPreview", buildPreviewParams{Release: release, OutputParent: refused})
+		bld := ask(6, "aggrega/build", buildParams{Release: release, OutputParent: refused})
+		if bld.Error == nil {
+			t.Fatalf("precondition: the build did not refuse outputParent %q", refused)
+		}
+		if pre.Error == nil {
+			t.Errorf("the preview accepted outputParent %q, which the build refuses", refused)
+			continue
+		}
+		if pre.Error.Code != bld.Error.Code || pre.Error.Message != bld.Error.Message {
+			t.Errorf("outputParent %q: the preview answered %d %q, the build %d %q",
+				refused, pre.Error.Code, pre.Error.Message, bld.Error.Code, bld.Error.Message)
+		}
+	}
+}

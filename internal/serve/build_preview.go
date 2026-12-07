@@ -16,6 +16,14 @@ import (
 type buildPreviewParams struct {
 	Release string `json:"release"`
 
+	// OutputParent is the directory the output directory is created inside,
+	// relative to the workspace root, with the meaning and the refusals it has on
+	// the build beside this one: it is resolved by the same function, so the
+	// directory this request names is the one a build sending the same value
+	// writes into. Absent, or empty, names the directory beneath the workspace
+	// root. The directory is named and never created.
+	OutputParent string `json:"outputParent,omitempty"`
+
 	// AutoPull is accepted here in order to be REFUSED, and the difference
 	// between refusing it and ignoring it is the whole reason the field exists.
 	// The field the build beside this one carries resolves dependencies and
@@ -42,10 +50,10 @@ type buildPreviewParams struct {
 //
 // OutputDirectory is the directory a build of this Release would write the
 // artifacts into, under the key and in the spelling the build's own answer
-// carries it, because both are composed by buildOutputRoot. It is the directory
-// of a build whose request names no outputParent, since this request takes
-// none. Composing it creates nothing: the directory is named, not made, and need
-// not exist yet.
+// carries it, because both are composed by buildOutputRoot. It follows the
+// request's outputParent when one is named, exactly as a build's does, and is the
+// directory beneath the workspace root when none is. Composing it creates
+// nothing: the directory is named, not made, and need not exist yet.
 //
 // Files are the output-relative names of the artifacts a build of this Release
 // would emit, sorted, so a caller reporting them reports the same sequence on
@@ -143,6 +151,13 @@ func (s *Server) handleBuildPreview(ctx context.Context, params buildPreviewPara
 		return buildPreviewResult{}, policyErr
 	}
 
+	// The directory is composed first so a refused outputParent is answered before
+	// any render runs; composing it creates nothing.
+	outRoot, destErr := s.buildOutputRoot(params.OutputParent)
+	if destErr != nil {
+		return buildPreviewResult{}, destErr
+	}
+
 	if errEnvelope := s.catalogDirsRefusal(params.Release); errEnvelope != nil {
 		return buildPreviewResult{}, errEnvelope
 	}
@@ -161,12 +176,6 @@ func (s *Server) handleBuildPreview(ctx context.Context, params buildPreviewPara
 	}
 	if writeErr != nil {
 		return buildPreviewResult{}, writeErr
-	}
-	// The directory is the one the build beside this method composes for a
-	// request naming no outputParent; composing it creates nothing.
-	outRoot, destErr := s.buildOutputRoot("")
-	if destErr != nil {
-		return buildPreviewResult{}, destErr
 	}
 	// The envelope above answered every refusal, so the finished payload is what
 	// names the artifact set this method reports and then drops.
