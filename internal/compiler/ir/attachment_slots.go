@@ -82,7 +82,7 @@ func (s attachmentSlotSet) facts(slot string, declared resolver.SensitiveLeaves)
 // Release deploys and no Manifest maps. Such a reader still owes the same answer
 // the graph would give, so it calls the derivation the graph build applies — the
 // socket's slots read through [resolver.SocketAttachmentSlots], the Feature's
-// declarations through [CompileFeatureSchema] — rather than reading the slot's
+// declarations through [resolver.CompileFeatureSchema] — rather than reading the slot's
 // marker itself and agreeing with the build only for as long as the two are
 // written alike.
 //
@@ -96,7 +96,7 @@ func ConnectionAttachmentFacts(
 ) (binding string, sensitive bool) {
 	set := newAttachmentSlotSet(resolver.SocketAttachmentSlots(catalogLookup, componentType, connection.Socket))
 	var declared resolver.SensitiveLeaves
-	if compiled, ok := CompileFeatureSchema(catalogLookup, featureType); ok {
+	if compiled, ok := resolver.CompileFeatureSchema(catalogLookup, featureType); ok {
 		declared = resolver.DeclaredSensitiveLeaves(compiled)
 	}
 	return set.facts(connection.Attachment, declared)

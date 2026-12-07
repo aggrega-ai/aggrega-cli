@@ -15,7 +15,6 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredshape"
-	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
@@ -1214,7 +1213,7 @@ func declaredFeatureLeaves(opts inspectOptions, lookup resolver.CatalogLookup, f
 	if opts.unredacted {
 		return resolver.SensitiveLeaves{}
 	}
-	compiled, ok := ir.CompileFeatureSchema(lookup, featureType)
+	compiled, ok := resolver.CompileFeatureSchema(lookup, featureType)
 	if !ok {
 		return resolver.SensitiveLeaves{}
 	}

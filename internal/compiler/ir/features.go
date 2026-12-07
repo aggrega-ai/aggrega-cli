@@ -835,7 +835,7 @@ func collectNodeFeatures(
 		if schemaMiss[featureType] {
 			return nil, false
 		}
-		compiled, ok := CompileFeatureSchema(catalogLookup, featureType)
+		compiled, ok := resolver.CompileFeatureSchema(catalogLookup, featureType)
 		if !ok {
 			schemaMiss[featureType] = true
 			return nil, false
@@ -2228,7 +2228,7 @@ func buildBoundaryFeaturesProjection(
 		if schemaMiss[featureType] {
 			return nil, false
 		}
-		compiled, ok := CompileFeatureSchema(catalogLookup, featureType)
+		compiled, ok := resolver.CompileFeatureSchema(catalogLookup, featureType)
 		if !ok {
 			schemaMiss[featureType] = true
 			return nil, false

@@ -21,32 +21,6 @@ func effectiveComponentSchema(lookup resolver.CatalogLookup, componentType strin
 	return lookup.EffectiveSchema(componentType)
 }
 
-// CompileFeatureSchema resolves one attachment Feature type to its compiled
-// whole-entity schema. It delegates to resolver.CompileFeatureSchema, which is
-// the one home for that resolution, so every reader of an attachment's declared
-// schema — the pillar-conformance gate, the sensitivity derivation, and the
-// display surfaces that redact what a Feature declares sensitive — sees the same
-// schema for the same type and cannot disagree about what the Feature declares.
-//
-// It holds no resolution logic of its own and must not acquire any. A body here
-// that re-derived the answer would be a second copy agreeing on the day it was
-// written, and that agreement is exactly what would hide the divergence later.
-// What the resolution does with an extending Feature, with the catalog's schema
-// libraries, and with a Feature that is absent or whose declared schema does not
-// resolve is stated at that one home rather than restated here.
-//
-// The bool result does not distinguish a Feature that declares no contract from
-// one whose contract does not resolve. The classifying form compileFeatureSchema
-// in the resolver package keeps them apart, and a contract that does not resolve
-// is reported at catalog load, with its cause, by the pillar pass
-// validateSchemaPillarsPass in pkg/catalog, not by this function.
-//
-// Callers that resolve the same type repeatedly memoise around this function
-// rather than inside it, so the cache's lifetime stays the caller's decision.
-func CompileFeatureSchema(lookup resolver.CatalogLookup, featureType string) (compactform.Schema, bool) {
-	return resolver.CompileFeatureSchema(lookup, featureType)
-}
-
 // componentPillarDefaults compiles a Component's schema and returns the declared
 // defaults for the values and infra pillars as nested OrderedMaps. A Component
 // with no schema, or one whose schema fails to compile, yields empty maps — a

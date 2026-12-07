@@ -296,6 +296,9 @@ func CompileComponentContract(catalog CatalogLookup, compType string) (compactfo
 // whether there is a resolved contract. A contract that does not resolve is
 // reported at catalog load, with its cause, by the pillar pass
 // validateSchemaPillarsPass in pkg/catalog, not by this function.
+//
+// This is the one home for resolving a Feature's declared contract: callers
+// use this name, and no other function re-derives the resolution.
 func CompileFeatureSchema(catalog CatalogLookup, featureType string) (compactform.Schema, bool) {
 	compiled, declared, err := compileFeatureSchema(catalog, featureType)
 	if !declared || err != nil {

@@ -4,7 +4,6 @@
 package renderer
 
 import (
-	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/trace"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
@@ -64,7 +63,7 @@ func (r *declarationReaders) feature(featureType string) resolver.SensitiveLeave
 		return d
 	}
 	var declared resolver.SensitiveLeaves
-	if compiled, ok := ir.CompileFeatureSchema(r.lookup, featureType); ok {
+	if compiled, ok := resolver.CompileFeatureSchema(r.lookup, featureType); ok {
 		declared = resolver.DeclaredSensitiveLeaves(compiled)
 	}
 	r.features[featureType] = declared

@@ -55,12 +55,6 @@ func TestSchemaCompileBoolFormsNameTheirClassifyingForm(t *testing.T) {
 			fn:       "CompileFeatureSchema",
 			mustName: []string{"compileFeatureSchema", reporter},
 		},
-		{
-			label:    "ir CompileFeatureSchema",
-			file:     "../../internal/compiler/ir/schema_defaults.go",
-			fn:       "CompileFeatureSchema",
-			mustName: []string{"compileFeatureSchema", reporter},
-		},
 	}
 	for _, c := range cases {
 		doc := docOfFunc(t, c.file, c.fn)
