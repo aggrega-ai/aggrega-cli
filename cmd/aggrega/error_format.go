@@ -388,8 +388,9 @@ func headShortCode(err error, pos diagnosticPosition) string {
 //     every joined sub-error: a "caused by (N):" header, then each
 //     sub-error through the full formatCompilerError recursion (its own
 //     frame walk, multi-error walk, and conversion branches), separated
-//     by the same "---" rule the top-level Join rendering uses. The walk
-//     ends at the link — the chain forks there and each sub-chain owns
+//     by the same "---" rule the top-level Join rendering uses. A join of
+//     one renders as its member, continuing the chain without the header.
+//     The walk ends at the link — the chain forks there and each sub-chain owns
 //     its own tail. Recursion terminates because sub-errors are
 //     independent chains re-entering branches that terminate.
 //
@@ -412,7 +413,11 @@ func renderCompilerErrorChain(head *cerrors.CompilerError, shortCode string) str
 					rendered = append(rendered, s)
 				}
 			}
-			if len(rendered) > 0 {
+			if len(rendered) == 1 {
+				// A group of one is the finding itself: it continues the
+				// chain as a wrapped cause would, with no count to state.
+				b.WriteString(indentCausedBy(rendered[0], depth+1))
+			} else if len(rendered) > 0 {
 				pad := strings.Repeat("  ", depth+1)
 				fmt.Fprintf(&b, "\n%scaused by (%d):", pad, len(rendered))
 				for i, block := range rendered {

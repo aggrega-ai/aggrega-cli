@@ -484,3 +484,35 @@ func TestFormatCompilerError_ShortCode_EachTopLevelJoinElementCarriesItsOwn(t *t
 		}
 	}
 }
+
+// TestOneMemberJoinRendersAsItsMember pins that a join holding one finding,
+// filed under an envelope, reads as that finding at the continuing position
+// and carries no count header: the envelope over the join renders exactly as
+// the envelope over the finding itself.
+func TestOneMemberJoinRendersAsItsMember(t *testing.T) {
+	t.Parallel()
+	finding := cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "a.yaml", Line: 11}, "finding alpha", nil, nil)
+	wrap := func(cause error) error {
+		return cerrors.Wrap(cause, cerrors.CatalogError, cerrors.SourceLocation{}, "the pass found one thing")
+	}
+	got := formatCompilerError(wrap(stderrors.Join(finding)))
+	want := formatCompilerError(wrap(finding))
+	if strings.Contains(got, "caused by (1):") {
+		t.Errorf("a one-member join must not carry a count header\n--- got ---\n%s", got)
+	}
+	if got != want {
+		t.Errorf("a one-member join must render as its member\n--- got ---\n%s\n--- want ---\n%s", got, want)
+	}
+}
+
+// TestTwoMemberJoinKeepsItsHeader pins that a join of two findings under an
+// envelope still states how many it holds.
+func TestTwoMemberJoinKeepsItsHeader(t *testing.T) {
+	t.Parallel()
+	a := cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "a.yaml", Line: 11}, "finding alpha", nil, nil)
+	b := cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "b.yaml", Line: 22}, "finding beta", nil, nil)
+	got := formatCompilerError(cerrors.Wrap(stderrors.Join(a, b), cerrors.CatalogError, cerrors.SourceLocation{}, "the pass found two things"))
+	if !strings.Contains(got, "caused by (2):") {
+		t.Errorf("a two-member join must keep its count header\n--- got ---\n%s", got)
+	}
+}
