@@ -124,6 +124,15 @@ func (c *coordinateSet) withReleaseSource(releaseSource string) *coordinateSet {
 // A connection both documents wrote is one connection and is enumerated once.
 // Enumerating it per document would invoke every rule over it twice and report
 // one authoring fault as two.
+//
+// Two properties bound what this enumeration holds. It reads only the
+// component's own `uses` and the Release's `uses`, so a connection an attachment
+// draws from its own `uses` is absent. And it keys on (socket, alias), so a
+// connection written under one pair by the component, the Release and an
+// attachment is one instance, with no Origin set. A rule that must see the
+// attachment-drawn connections, or tell the surfaces that wrote one pair apart, runs over
+// GraphView with [constraint.OriginatedConnectionSubject] instead, which
+// enumerates every connection with the surface that drew it.
 func connectionsOf(view *normalizedView, node constraint.NodeInstance) []constraint.EdgeInstance {
 	var out []constraint.EdgeInstance
 	seen := map[socketAlias]bool{}
@@ -179,6 +188,11 @@ func (c *coordinateSet) Nodes() []constraint.NodeInstance { return c.nodes }
 // The developer document comes first because it is the document that declares
 // the architecture; the Release's entries follow, contributing the
 // connections it wired that the developer did not.
+//
+// The axis holds the connections written in a component's own `uses` and in the
+// Release's `uses`, one per (socket, alias) with no Origin set; connections an
+// attachment draws are not on it. [connectionsOf] states the two properties and
+// names the axis that holds the wider set.
 func (c *coordinateSet) Edges() []constraint.EdgeInstance { return c.edges }
 
 // Subsystems returns every scope the Aggregate's author declared, at every

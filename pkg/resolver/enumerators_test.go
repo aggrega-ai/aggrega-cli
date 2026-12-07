@@ -389,3 +389,76 @@ func coordinateValues(coordinates []constraint.AuthoredCoordinate) []string {
 	}
 	return out
 }
+
+// TestNormalizedEdgeEnumeratorEnumeratesDeclaredUsesOnly pins what the edge axis
+// of the normalized view holds: the connections written in a component's own
+// `uses` and in the Release's `uses`, one per (socket, alias), with no origin.
+//
+// An attachment's own `uses` draws a connection too, but it is not on this axis:
+// the graph view's originated-connection axis holds it, with the attachment that
+// drew it. The component's, the Release's and the attachment's connection
+// written under one (socket, alias) are one instance here.
+//
+// INVARIANT: the axis yields one instance per declared (socket, alias) of a
+// component's and the Release's `uses`, and no attachment-drawn connection.
+// CONSEQUENCE: were it widened without a stated origin, a rule moved onto this
+// axis would judge an attachment's connection as if the component had written it
+// and point its finding at a dependency block the component does not have.
+func TestNormalizedEdgeEnumeratorEnumeratesDeclaredUsesOnly(t *testing.T) {
+	t.Parallel()
+
+	verbose := types.OrderedMap[types.VerboseUsesEntry]{}
+	verbose.Set("primary", types.VerboseUsesEntry{Target: "db"})
+	uses := types.OrderedMap[types.UsesSocketValue]{}
+	uses.Set("backend", types.UsesSocketValue{Verbose: verbose})
+
+	// The attachment draws one connection on the same (socket, alias) and one
+	// on a socket and alias only it writes.
+	sameEntry := types.OrderedMap[types.FeatureUsesEntry]{}
+	sameEntry.Set("primary", types.FeatureUsesEntry{Target: "db"})
+	onlyEntry := types.OrderedMap[types.FeatureUsesEntry]{}
+	onlyEntry.Set("via-feature", types.FeatureUsesEntry{Target: "db"})
+	featureUses := types.OrderedMap[types.FeatureUsesSocketValue]{}
+	featureUses.Set("backend", types.FeatureUsesSocketValue{Verbose: sameEntry})
+	featureUses.Set("sidecar", types.FeatureUsesSocketValue{Verbose: onlyEntry})
+	features := types.OrderedMap[types.FeatureInstance]{}
+	features.Set("audit", types.FeatureInstance{Type: componentTypeURI, Uses: featureUses})
+
+	components := types.OrderedMap[types.ComponentInstance]{}
+	components.Set("web", types.ComponentInstance{Type: componentTypeURI, Uses: uses, Features: features})
+	components.Set("db", types.ComponentInstance{Type: componentTypeURI})
+	na := normalized(t, &types.Aggregate{
+		Metadata: types.AggregateMetadata{Name: "declared-uses-only"},
+		Spec:     types.AggregateSpec{Components: components},
+	})
+
+	// The Release writes the same (socket, alias) a third time.
+	relEntry := types.OrderedMap[types.ReleaseUsesEntry]{}
+	relEntry.Set("primary", types.ReleaseUsesEntry{Target: "db"})
+	relUses := types.OrderedMap[types.OrderedMap[types.ReleaseUsesEntry]]{}
+	relUses.Set("backend", relEntry)
+	relComponents := types.OrderedMap[types.BoundaryComponent]{}
+	relComponents.Set("web", types.BoundaryComponent{Uses: relUses})
+	boundaries := types.OrderedMap[types.Boundary]{}
+	boundaries.Set("prod", types.Boundary{Components: relComponents})
+	release := &types.Release{Spec: types.ReleaseSpec{Boundaries: boundaries}}
+
+	edges := newCoordinateSet(newNormalizedView(na, release, CatalogLookup{}, nil)).Edges()
+
+	got := make([]string, 0, len(edges))
+	for _, e := range edges {
+		got = append(got, e.Node.ID+"/"+e.Socket+"/"+e.Alias)
+		if e.Origin != (constraint.ConnectionOrigin{}) {
+			t.Errorf("the edge %s/%s/%s carries origin %+v; want none.\n"+
+				"INVARIANT: this axis does not track origins.", e.Node.ID, e.Socket, e.Alias, e.Origin)
+		}
+	}
+	want := []string{"web/backend/primary"}
+	if !equalStrings(got, want) {
+		t.Fatalf("the edge axis returned %v; want %v.\n"+
+			"INVARIANT: one instance for the triple three surfaces write, and none for "+
+			"the attachment's own connection.\n"+
+			"CONSEQUENCE: a rule moved onto this axis would see a different set than the "+
+			"one the axis states.", got, want)
+	}
+}

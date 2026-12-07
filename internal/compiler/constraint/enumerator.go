@@ -147,6 +147,11 @@ type EdgeInstance struct {
 	// yields was drawn there. An enumeration that yields connections drawn
 	// elsewhere fills it, or it names a `uses` block those components do not
 	// have.
+	//
+	// The edge axis of the resolver's normalized view is such an enumeration: it
+	// holds the connections written in a component's own `uses` and in the
+	// Release's `uses`, one per triple, and no connection an attachment draws.
+	// The originated-connection axis of [GraphView] holds those, with Origin set.
 	Origin ConnectionOrigin
 }
 
