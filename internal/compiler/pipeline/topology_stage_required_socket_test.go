@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 )
@@ -325,5 +326,27 @@ func TestTheRequiredSocketRuleReportsEverySocketOnOneComponent(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("the findings must follow the order the component type declares its sockets; got %v, want %v", got, want)
 		}
+	}
+}
+
+// TestRequiredSocketFaultCategoryFollowsTheRemedy proves the fault is filed
+// under the category of whoever edits the fix.
+//
+// The requirement is declared on a catalog Component, but the finding is
+// positioned at the dependency block of a component instance in the Aggregate,
+// which is where the connection is written. A category exists to route a fault
+// to the person who can act, so the Aggregate author's category is the one it
+// carries, read here through the structured error's accessor.
+func TestRequiredSocketFaultCategoryFollowsTheRemedy(t *testing.T) {
+	t.Parallel()
+
+	violations := requiredSocketViolations(t,
+		compileAgainst(t, splicedCatalog(t, webUIRequiresItsSocket), true))
+
+	if len(violations) != 1 {
+		t.Fatalf("one unpopulated required socket must raise exactly one violation; got %d: %+v", len(violations), violations)
+	}
+	if got := violations[0].ToCompilerError().Category(); got != cerrors.DeveloperError {
+		t.Errorf("category = %v, want %v: the unwired socket is written in the Aggregate", got, cerrors.DeveloperError)
 	}
 }

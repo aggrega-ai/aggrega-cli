@@ -14,26 +14,28 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 )
 
-// The entity a finding from this stage is reported against.
+// The entity a finding from this stage is reported against unless a rule below
+// names another.
 //
-// It names the kind whose declaration the finding is about rather than the
-// document the locator points into, and the two genuinely differ here: the
-// broken declaration is on a catalog Component and the position an author sees
-// it at is the component instance that names that type. The kind is what decides
-// the fault category a caller routes on, so naming the authoring surface instead
-// would report a catalog fault as the Aggregate author's to fix.
+// One rule decides every choice among the entity constants of this file: the
+// kind names the document whose author edits the fix, because the fault category
+// a caller routes on exists to send a fault to the person who can act. A fault
+// is not filed by where the broken declaration sits. The broken declaration is
+// on a catalog Component and the position an author sees it at is the component
+// instance that names that type, so a presence mandate that cannot be parsed is
+// the catalog's to repair, and the kind says so.
 const topologyStageEntity = "Component"
 
-// The entity an identity finding from this stage is reported against, which is
-// deliberately not the one above.
+// The entity an identity finding, and an unwired required socket, is reported
+// against, which is deliberately not the one above.
 //
-// The kind decides the fault category a caller routes on, and these rules name
-// different faults. A broken presence mandate is declared on a catalog
-// Component, so the remedy is in the catalog and the kind says so. An identity
-// that cannot be stamped, and an identity a second component was also declared
-// under, are both names their own author wrote in the Aggregate they authored,
-// so reporting either as a catalog fault would send that author to a file
-// holding nothing they can change — the failure a category exists to prevent.
+// A broken presence mandate is declared on a catalog Component and repaired
+// there. An identity that cannot be stamped, and an identity a second component
+// was also declared under, are names their own author wrote in the Aggregate
+// they authored. A required socket is declared on a catalog Component too, but
+// it is left unwired in the Aggregate, whose author writes the connection, so
+// reporting any of these as a catalog fault would send that author to a file
+// holding nothing they can change: the failure a category exists to prevent.
 //
 // The kind is named without an instance because this stage holds no aggregate
 // name to put after it: a composition carries the components a module tree
@@ -265,7 +267,7 @@ func runTopologyStageRules(
 		return nil, err
 	}
 	if err := found.record(
-		resolver.RequiredSocketIsPopulated.Severity, topologyStageEntity, socketObjections,
+		resolver.RequiredSocketIsPopulated.Severity, topologyStageIdentityEntity, socketObjections,
 	); err != nil {
 		return nil, err
 	}
