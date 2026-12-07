@@ -1,0 +1,14 @@
+# The release-validation parity cases every leg runs, one name per line. The
+# validate verb's test (cmd/aggrega) and the validate tool's test (internal/mcp)
+# each build their own fixtures and each assert that their case names equal this
+# list, so a case added to or dropped from one leg fails until the list and the
+# other leg follow.
+clean
+extends-broken
+pillar-invalid
+library-unresolved
+resolve-failing
+resolution-incomplete
+input-kind-capability-failing
+arm-input-kind-capability-failing
+mapping-inconsistent

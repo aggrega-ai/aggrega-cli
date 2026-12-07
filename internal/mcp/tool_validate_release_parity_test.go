@@ -34,6 +34,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -559,5 +560,49 @@ func assertReleaseRenderVerdictInvariant(t *testing.T, p validateResultPayload) 
 	}
 	if strings.Contains(concise, "notice:") {
 		t.Errorf("concise render carried an advisory line:\n%s", concise)
+	}
+}
+
+// TestReleaseParityCasesMatchTheCLILeg holds this leg to the case set the CLI
+// validate verb's leg runs. Both legs read their expected names from the one
+// list in the compiler's testdata, so a case present in one leg and absent from
+// the other fails by name rather than going unrun.
+func TestReleaseParityCasesMatchTheCLILeg(t *testing.T) {
+	listPath := filepath.Join(moduleRoot(t), "internal", "compiler", "testdata", "release-parity-cases.txt")
+	raw, err := os.ReadFile(listPath)
+	if err != nil {
+		t.Fatalf("read the shared case list: %v", err)
+	}
+	var want []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			want = append(want, line)
+		}
+	}
+	if len(want) == 0 || want[0] != "clean" {
+		t.Fatalf("the shared case list %s read as %q; it must open with the control case %q", listPath, want, "clean")
+	}
+
+	have := map[string]bool{}
+	var got []string
+	for _, c := range releaseParityCases() {
+		have[c.name] = true
+		got = append(got, c.name)
+	}
+	listed := map[string]bool{}
+	var missing, extra []string
+	for _, n := range want {
+		listed[n] = true
+		if !have[n] {
+			missing = append(missing, n)
+		}
+	}
+	for _, n := range got {
+		if !listed[n] {
+			extra = append(extra, n)
+		}
+	}
+	if len(missing) > 0 || len(extra) > 0 {
+		t.Fatalf("this leg's cases differ from the shared list: missing %q, not in the list %q", missing, extra)
 	}
 }

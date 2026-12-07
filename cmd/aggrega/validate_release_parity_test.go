@@ -21,6 +21,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -52,6 +53,9 @@ type cliReleaseParityCase struct {
 	// result must carry for the case to be exercising it. The empty class is the
 	// clean case's, which must carry no finding at all.
 	subject cliFindingClass
+	// onlyInputKindFindings, when set, is the number of input-kind findings the
+	// case carries, and that they are the whole of its verdict.
+	onlyInputKindFindings int
 }
 
 // cliFindingClass names a class of blocking finding by the field of the core
@@ -65,6 +69,7 @@ const (
 	cliClassLibrary   cliFindingClass = "library"
 	cliClassResolver  cliFindingClass = "resolver"
 	cliClassInputKind cliFindingClass = "input-kind"
+	cliClassMapping   cliFindingClass = "mapping"
 )
 
 // cliCoreCarriesClass reports whether the core result carries at least one
@@ -73,8 +78,13 @@ const (
 //
 // The resolver class is the per-violation channel, which carries a required
 // parameter left unfilled and an instance the Manifest maps no recipe for alike.
-func cliCoreCarriesClass(vr *compilerops.ValidateResult, class cliFindingClass) bool {
+//
+// The mapping class is not a field of the result: the closure resolution decides
+// it, so it is read off the findings that resolution returned beside the result.
+func cliCoreCarriesClass(vr *compilerops.ValidateResult, consistency []error, class cliFindingClass) bool {
 	switch class {
+	case cliClassMapping:
+		return len(consistency) > 0
 	case cliClassExtends:
 		return len(vr.ClosureExtendsErrors) > 0
 	case cliClassPillar:
@@ -200,6 +210,55 @@ spec:
   components: {}
 `
 
+// cliMappingInconsistentManifest maps the api-server type onto the web-ui recipe,
+// whose spec.implements names a different type. Both entities live in the shared
+// catalog, so the mapping resolves and is judged rather than skipped.
+const cliMappingInconsistentManifest = `apiVersion: aggrega.ai/v1beta1
+kind: Manifest
+metadata:
+  name: parity-manifest
+  version: "1.0.0"
+spec:
+  mappings:
+    components:
+      type:
+        core/compute/api-server: helm-web-ui-synthesized-with-artifacts:1.0.0
+`
+
+const cliArmInputKindManifest = `apiVersion: aggrega.ai/v1beta1
+kind: Manifest
+metadata:
+  name: parity-manifest
+  version: "1.0.0"
+spec:
+  mappings:
+    components:
+      type:
+        core/compute/api-server: api-arm:1.0.0
+`
+
+// cliArmInputKindRecipe declares a synthesized workload but binds the arm
+// capability, whose embedded provider takes sourced and artifact input only.
+const cliArmInputKindRecipe = `apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: api-arm
+  version: "1.0.0"
+spec:
+  capability: arm
+  implements: core/compute/api-server
+  provides:
+    host: "{{ .context.instance_id }}.svc"
+    service_port: "8080"
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    replicas: 1
+    containers:
+      main:
+        image: x:latest
+`
+
 const cliInputKindManifest = `apiVersion: aggrega.ai/v1beta1
 kind: Manifest
 metadata:
@@ -306,6 +365,18 @@ func cliReleaseParityCases() []cliReleaseParityCase {
 				"plugins/sourced-only-renderer.yaml": cliInputKindPlugin,
 			},
 			subject: cliClassInputKind},
+		// The same class against the arm provider the binary embeds: the Recipe
+		// declares a synthesized workload, and the embedded arm contract accepts no
+		// synthesized input.
+		{name: "arm-input-kind-capability-failing", aggregate: cliBackendAggregate, manifest: cliArmInputKindManifest,
+			overlay:               map[string]string{"recipes/api-arm.yaml": cliArmInputKindRecipe},
+			subject:               cliClassInputKind,
+			onlyInputKindFindings: 1},
+		// The mapping-table class, decided by the closure resolution rather than by
+		// a ValidateResult gate, so its finding is read off the resolution's own
+		// findings.
+		{name: "mapping-inconsistent", aggregate: cliBackendAggregate, manifest: cliMappingInconsistentManifest,
+			subject: cliClassMapping},
 	}
 }
 
@@ -452,8 +523,13 @@ func cliFindingTexts(findings []cliFinding) []string {
 // The pillar, library and verdict-plugin trust gates ride the verdict error, whose
 // text carries theirs verbatim, so each of those is read verbatim. Every other finding
 // is written to diagOut and is read by cliFindingFacts.
-func cliCoreUnderlyingFindings(vr *compilerops.ValidateResult) []cliFinding {
+func cliCoreUnderlyingFindings(vr *compilerops.ValidateResult, consistency []error) []cliFinding {
 	var out []cliFinding
+	// The mapping findings were decided ahead of every gate, and the renderer
+	// reports them first.
+	for _, f := range consistency {
+		out = append(out, streamedFinding(f))
+	}
 	for _, e := range vr.ClosureExtendsErrors {
 		out = append(out, streamedFinding(e))
 	}
@@ -514,8 +590,11 @@ func tier4ResolveDiagnostics(vr *compilerops.ValidateResult) []*resolver.Resolve
 // renderer writes to diagOut (extends, pipeline diagnostics, input-kind). The
 // pillar and library errors are deliberately excluded — the renderer returns each
 // as the verdict error and writes nothing to diagOut for it.
-func cliDiagOutRoutedFindings(vr *compilerops.ValidateResult) []cliFinding {
+func cliDiagOutRoutedFindings(vr *compilerops.ValidateResult, consistency []error) []cliFinding {
 	var out []cliFinding
+	for _, f := range consistency {
+		out = append(out, streamedFinding(f))
+	}
 	for _, e := range vr.ClosureExtendsErrors {
 		out = append(out, streamedFinding(e))
 	}
@@ -547,6 +626,15 @@ func cliDiagOutRoutedFindings(vr *compilerops.ValidateResult) []cliFinding {
 // against.
 func cliOracleValidate(t *testing.T, rw *workspaceconfig.ResolvedWorkspace, releasePath string, catalogFlagDirs []string) *compilerops.ValidateResult {
 	t.Helper()
+	vr, _ := cliOracleCore(t, rw, releasePath, catalogFlagDirs)
+	return vr
+}
+
+// cliOracleCore is cliOracleValidate with the Manifest mapping findings the
+// closure resolution returned beside the result, which validateRelease hands the
+// renderer and which no ValidateResult field carries.
+func cliOracleCore(t *testing.T, rw *workspaceconfig.ResolvedWorkspace, releasePath string, catalogFlagDirs []string) (*compilerops.ValidateResult, []error) {
+	t.Helper()
 	wsRoot := rw.Root()
 	wsCfg := rw.Config()
 	cacheDir := wsCfg.ResolvedArtifactCacheDir()
@@ -561,7 +649,7 @@ func cliOracleValidate(t *testing.T, rw *workspaceconfig.ResolvedWorkspace, rele
 	if cerr != nil {
 		t.Fatalf("oracle ResolveClosure failed: %v", cerr)
 	}
-	return compilerops.Validate(context.Background(), compilerops.ValidateInputs{
+	vr := compilerops.Validate(context.Background(), compilerops.ValidateInputs{
 		View:            lazyView,
 		Closure:         resolved.Closure,
 		Lookup:          resolved.Lookup,
@@ -574,6 +662,7 @@ func cliOracleValidate(t *testing.T, rw *workspaceconfig.ResolvedWorkspace, rele
 		WorkspaceConfig: wsCfg,
 		CompilerVersion: provenanceCompilerVersion(),
 	})
+	return vr, resolved.ManifestConsistencyFindings
 }
 
 func sameErr(a, b error) bool {
@@ -614,8 +703,8 @@ func TestValidateReleaseCoreParity(t *testing.T) {
 			var diagCon, outCon bytes.Buffer
 			errCon := validateRelease(context.Background(), rw, releasePath, dirs, compilerops.VerbosityConcise, false, false, &diagCon, &outCon)
 
-			vr := cliOracleValidate(t, rw, releasePath, dirs)
-			underlying := cliCoreUnderlyingFindings(vr)
+			vr, consistency := cliOracleCore(t, rw, releasePath, dirs)
+			underlying := cliCoreUnderlyingFindings(vr, consistency)
 			coreClean := len(underlying) == 0
 
 			// Fixture sanity: each case exercises its own class. A finding of some
@@ -625,9 +714,20 @@ func TestValidateReleaseCoreParity(t *testing.T) {
 				if !coreClean {
 					t.Fatalf("clean fixture is not clean: core findings %#v", cliFindingTexts(underlying))
 				}
-			} else if !cliCoreCarriesClass(vr, c.subject) {
+			} else if !cliCoreCarriesClass(vr, consistency, c.subject) {
 				t.Fatalf("case %q carries no %s finding, which is its subject; the fixture no longer exercises its class (core findings %#v)",
 					c.name, c.subject, cliFindingTexts(underlying))
+			}
+
+			// A case that states how many input-kind findings it carries holds the
+			// whole verdict to them, as the tool leg's twin does.
+			if c.onlyInputKindFindings > 0 {
+				if got := len(vr.InputKindErrors); got != c.onlyInputKindFindings {
+					t.Fatalf("input-kind findings = %d, want %d", got, c.onlyInputKindFindings)
+				}
+				if len(underlying) != c.onlyInputKindFindings {
+					t.Fatalf("findings = %#v, want only the %d input-kind finding(s)", cliFindingTexts(underlying), c.onlyInputKindFindings)
+				}
 			}
 
 			// Verdict correctness against the oracle.
@@ -662,7 +762,7 @@ func TestValidateReleaseCoreParity(t *testing.T) {
 			// first summary. The pillar gate writes nothing to diagOut in either form
 			// (its text rides the verdict error), so it is exempt from the diagOut
 			// volume check.
-			routed := cliDiagOutRoutedFindings(vr)
+			routed := cliDiagOutRoutedFindings(vr, consistency)
 			if len(routed) > 0 {
 				if diagDet.String() == diagCon.String() {
 					t.Errorf("verbosity did not change diagOut volume:\n%s", diagDet.String())
@@ -906,5 +1006,58 @@ func TestRenderReleaseValidationPublishesPhaseErrorBesidePerViolationFindings(t 
 					c.wantInstanceNamed, diag.String())
 			}
 		})
+	}
+}
+
+// TestReleaseParityCasesMatchTheToolLeg holds this leg to the case set the
+// validate tool's leg runs. Both legs read their expected names from the one
+// list in the compiler's testdata, so a case present in one leg and absent from
+// the other fails here by name rather than going unrun.
+func TestReleaseParityCasesMatchTheToolLeg(t *testing.T) {
+	cwd, err := filepath.Abs(".")
+	if err != nil {
+		t.Fatalf("abs cwd: %v", err)
+	}
+	listPath := filepath.Join(filepath.Dir(filepath.Dir(cwd)), "internal", "compiler", "testdata", "release-parity-cases.txt")
+	raw, err := os.ReadFile(listPath)
+	if err != nil {
+		t.Fatalf("read the shared case list: %v", err)
+	}
+	var want []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			want = append(want, line)
+		}
+	}
+	if len(want) == 0 || want[0] != "clean" {
+		t.Fatalf("the shared case list %s read as %q; it must open with the control case %q", listPath, want, "clean")
+	}
+
+	var got []string
+	for _, c := range cliReleaseParityCases() {
+		got = append(got, c.name)
+	}
+	have := map[string]bool{}
+	for _, n := range got {
+		have[n] = true
+	}
+	var missing []string
+	for _, n := range want {
+		if !have[n] {
+			missing = append(missing, n)
+		}
+	}
+	listed := map[string]bool{}
+	for _, n := range want {
+		listed[n] = true
+	}
+	var extra []string
+	for _, n := range got {
+		if !listed[n] {
+			extra = append(extra, n)
+		}
+	}
+	if len(missing) > 0 || len(extra) > 0 {
+		t.Fatalf("this leg's cases differ from the shared list: missing %q, not in the list %q", missing, extra)
 	}
 }
