@@ -108,8 +108,8 @@ func TestUsesEdgeSubagg_NonConformingInfraHalts(t *testing.T) {
 }
 
 // TestUsesEdgeSubagg_SocketDeclarationMarked pins the declaration marker on a
-// FLATTENED SUB-AGGREGATE component, which is where the socket guards previously
-// had a coverage gap and therefore where a marker hole would most plausibly open.
+// FLATTENED SUB-AGGREGATE component, which is the shape the socket guards must
+// also cover, and therefore where a marker hole would most plausibly open.
 // One component authors two edges: one on a socket its type declares, one on a
 // socket nothing declares. Both build, both reach the IR, and they carry the two
 // contrasting marker values in a single graph.

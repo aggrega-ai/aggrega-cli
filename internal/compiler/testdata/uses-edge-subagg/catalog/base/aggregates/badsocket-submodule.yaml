@@ -7,12 +7,12 @@ spec:
   components:
     # `bad` authors two edges from the same component so one graph carries both
     # declaration values. `databases` is declared by the core/api usesSchema, so
-    # its edge is marked declared and its selector is evaluated as before.
+    # its edge is marked declared and its selector is evaluated.
     # `nonexistent` is not declared anywhere, so its edge is marked ad-hoc and
     # there is no selector to evaluate. The target exists in both cases, so the
     # dangling sweep stays quiet and the marker is what the build is being read
-    # for — on a flattened sub-aggregate component, which is where the socket
-    # guards previously had a coverage gap.
+    # for — on a flattened sub-aggregate component, which is the shape the socket
+    # guards must also cover.
     bad:
       type: core/api
       uses:
