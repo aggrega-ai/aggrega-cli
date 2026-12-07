@@ -13,6 +13,7 @@ import (
 
 	frp "github.com/aggrega-ai/aggrega-cli/internal/compiler/featurerecipe_pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/armcore/armexpr"
 )
@@ -171,7 +172,7 @@ func LinkPublish(edge rendercore.LinkEdge, producerFiles []rendercore.RenderedFi
 		merged := clone(metadata)
 		merged[DeploymentNameMetadataKey] = name
 		if hasMetadata {
-			ops = append(ops, addOp("/"+sectionMetadata+"/"+escapePointer(DeploymentNameMetadataKey), name))
+			ops = append(ops, addOp("/"+sectionMetadata+"/"+jsonpointer.Escape(DeploymentNameMetadataKey), name))
 		} else {
 			ops = append(ops, addOp("/"+sectionMetadata, map[string]any{DeploymentNameMetadataKey: name}))
 		}
@@ -726,11 +727,11 @@ func templateLevel(template map[string]any, prefix string) *level {
 	for _, section := range sortedKeys(template) {
 		entries, ok := template[section].(map[string]any)
 		if !ok {
-			l.put(section, "", &levelEntry{body: template[section], pointer: prefix + "/" + escapePointer(section)})
+			l.put(section, "", &levelEntry{body: template[section], pointer: prefix + "/" + jsonpointer.Escape(section)})
 			continue
 		}
 		for _, name := range sortedKeys(entries) {
-			l.put(section, name, &levelEntry{body: entries[name], pointer: prefix + "/" + escapePointer(section) + "/" + escapePointer(name)})
+			l.put(section, name, &levelEntry{body: entries[name], pointer: prefix + "/" + jsonpointer.Escape(section) + "/" + jsonpointer.Escape(name)})
 		}
 	}
 	return l
@@ -881,7 +882,7 @@ func readsDeclared(edge rendercore.LinkEdge, l linkedLevel, key string, n armexp
 	declared := templateLevel(l.template, l.prefix).declared()
 	at := site{
 		section: sectionOutputs,
-		entry:   &levelEntry{pointer: l.prefix + "/" + sectionOutputs + "/" + escapePointer(OutputName(edge.Target.Node, key)), contributor: edge.Target.Node},
+		entry:   &levelEntry{pointer: l.prefix + "/" + sectionOutputs + "/" + jsonpointer.Escape(OutputName(edge.Target.Node, key)), contributor: edge.Target.Node},
 		path:    []string{"value"},
 	}
 	var fault error
@@ -961,7 +962,7 @@ func (w *outputWrites) apply(l linkedLevel, added map[string]any) ([]frp.JSONPat
 	var ops []frp.JSONPatchOp
 	if has {
 		for _, name := range sortedKeys(added) {
-			ops = append(ops, addOp(l.prefix+"/"+sectionOutputs+"/"+escapePointer(name), added[name]))
+			ops = append(ops, addOp(l.prefix+"/"+sectionOutputs+"/"+jsonpointer.Escape(name), added[name]))
 		}
 	} else {
 		ops = append(ops, addOp(l.prefix+"/"+sectionOutputs, added))

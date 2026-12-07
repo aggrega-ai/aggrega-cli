@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/armcore/armexpr"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/sensitivemapping"
@@ -173,7 +174,7 @@ func bindOne(where, name string, decl, definitions map[string]any, value any) (e
 		}
 		return map[string]any{"value": nil}, true, nil
 	}
-	pointer := "/" + escapePointer(name) + "/value"
+	pointer := "/" + jsonpointer.Escape(name) + "/value"
 	if text, ok := value.(string); ok && armexpr.IsExpression(text) {
 		if err := checkStrings(text, pointer); err != nil {
 			return nil, false, withParameter(notRepresentable, err)

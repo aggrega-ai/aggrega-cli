@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/armcore/armexpr"
 )
@@ -54,7 +55,7 @@ func CheckLimits(level map[string]any, encoded []byte) error {
 			return err
 		}
 		if len(body) > maxResourceBytes {
-			return exceeded(fmt.Sprintf("holds the resource at JSON pointer /%s/%s of %d bytes", sectionResources, escapePointer(symbol), len(body)),
+			return exceeded(fmt.Sprintf("holds the resource at JSON pointer /%s/%s of %d bytes", sectionResources, jsonpointer.Escape(symbol), len(body)),
 				fmt.Sprintf("%d bytes for one resource", maxResourceBytes))
 		}
 	}
@@ -84,7 +85,7 @@ func longExpression(v any, pointer string) (string, int, bool) {
 		}
 	case map[string]any:
 		for _, key := range sortedKeys(x) {
-			if p, n, found := longExpression(x[key], pointer+"/"+escapePointer(key)); found {
+			if p, n, found := longExpression(x[key], pointer+"/"+jsonpointer.Escape(key)); found {
 				return p, n, true
 			}
 		}

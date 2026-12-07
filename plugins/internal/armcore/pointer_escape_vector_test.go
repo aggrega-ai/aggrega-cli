@@ -9,11 +9,6 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/pointerescapetest"
 )
 
-// TestEscapePointerMatchesTheVector holds the token escape to the shared vector.
-func TestEscapePointerMatchesTheVector(t *testing.T) {
-	pointerescapetest.CheckEscape(t, escapePointer)
-}
-
 // TestDefinitionRefsUnescapesEveryVectorToken holds the definition-reference
 // reader to the shared vector.
 func TestDefinitionRefsUnescapesEveryVectorToken(t *testing.T) {

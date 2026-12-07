@@ -12,6 +12,7 @@ import (
 
 	frp "github.com/aggrega-ai/aggrega-cli/internal/compiler/featurerecipe_pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
@@ -132,7 +133,7 @@ func LinkPublish(edge rendercore.LinkEdge, producerFiles []rendercore.RenderedFi
 			Scope: frp.DocumentScopeOwn,
 			Key:   StackTemplateName,
 			Op:    "add",
-			Path:  "/Outputs/" + rfc6901Escape(ownOutputName) + "/Export",
+			Path:  "/Outputs/" + jsonpointer.Escape(ownOutputName) + "/Export",
 			Value: map[string]any{"Name": exportName},
 		})
 	}
@@ -494,7 +495,7 @@ func findSentinelPaths(doc any, sentinel string) (paths []string, interpolated [
 			}
 			sort.Strings(keys)
 			for _, k := range keys {
-				walk(v[k], ptr+"/"+rfc6901Escape(k))
+				walk(v[k], ptr+"/"+jsonpointer.Escape(k))
 			}
 		case []any:
 			for i, item := range v {
@@ -504,16 +505,4 @@ func findSentinelPaths(doc any, sentinel string) (paths []string, interpolated [
 	}
 	walk(doc, "")
 	return paths, interpolated
-}
-
-// rfc6901Escape escapes a JSON Pointer reference token per RFC 6901: '~' becomes
-// "~0" and '/' becomes "~1", so a key carrying either character addresses the
-// intended location.
-//
-// This code is built into a Wasm guest, which cannot call the host's escape, so it carries its own copy; the
-// shared vector in internal/pointerescapetest pins its result.
-func rfc6901Escape(token string) string {
-	token = strings.ReplaceAll(token, "~", "~0")
-	token = strings.ReplaceAll(token, "/", "~1")
-	return token
 }

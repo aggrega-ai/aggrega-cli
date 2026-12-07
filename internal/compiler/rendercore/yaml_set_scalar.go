@@ -4,9 +4,8 @@
 package rendercore
 
 import (
-	"strings"
-
 	frp "github.com/aggrega-ai/aggrega-cli/internal/compiler/featurerecipe_pipeline"
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 )
 
 // SetTopLevelScalar replaces the scalar a top-level mapping key holds, editing
@@ -27,16 +26,12 @@ import (
 // agrees today. The key is addressed as a pointer token, so a key carrying the
 // pointer metacharacters is escaped rather than mis-parsed.
 //
-// This package keeps its own copy of the escape rather than importing one: the module has no shared pointer
-// helper, and the shared vector in internal/pointerescapetest, not a common function, keeps every copy equal.
-//
 // It reports an error when the document does not parse, when the key is absent,
 // or when the key's value is not a scalar — none of which it repairs, because a
 // caller that meant to own a field of a shape it did not expect has a premise
 // wrong rather than a value to fix.
 func SetTopLevelScalar(body []byte, key, value string, indent int) ([]byte, error) {
-	token := strings.ReplaceAll(key, "~", "~0")
-	token = strings.ReplaceAll(token, "/", "~1")
+	token := jsonpointer.Escape(key)
 	return editDocumentBody(body, []frp.JSONPatchOp{{
 		Op:    "replace",
 		Path:  "/" + token,

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	frp "github.com/aggrega-ai/aggrega-cli/internal/compiler/featurerecipe_pipeline"
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 
 	"go.yaml.in/yaml/v3"
@@ -778,9 +779,6 @@ func isScalarValue(value any) bool {
 // tokens, unescaping ~1 to "/" and ~0 to "~". An empty pointer yields no
 // tokens (the whole document). A pointer that does not start with "/" (and is
 // non-empty) is malformed.
-//
-// This package keeps its own copy of the escape rather than importing one: the module has no shared pointer
-// helper, and the shared vector in internal/pointerescapetest, not a common function, keeps every copy equal.
 func parseJSONPointer(p string) ([]string, error) {
 	if p == "" {
 		return nil, nil
@@ -791,9 +789,7 @@ func parseJSONPointer(p string) ([]string, error) {
 	parts := strings.Split(p[1:], "/")
 	out := make([]string, len(parts))
 	for i, raw := range parts {
-		raw = strings.ReplaceAll(raw, "~1", "/")
-		raw = strings.ReplaceAll(raw, "~0", "~")
-		out[i] = raw
+		out[i] = jsonpointer.Unescape(raw)
 	}
 	return out, nil
 }

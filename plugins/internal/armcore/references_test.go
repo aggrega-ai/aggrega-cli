@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/armcore/armexpr"
 )
@@ -31,7 +32,7 @@ func levelOf(t *testing.T, contributions ...contribution) *level {
 				l.put(section, name, &levelEntry{
 					body:        frag.Sections[section][name],
 					contributor: c.contributor,
-					pointer:     "/" + section + "/" + escapePointer(name),
+					pointer:     "/" + section + "/" + jsonpointer.Escape(name),
 				})
 			}
 		}

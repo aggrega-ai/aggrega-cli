@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/cfncore/cfntemplate"
@@ -337,7 +338,7 @@ func pointerText(at []string, name string, withheld bool) string {
 			b.WriteString(rendercore.OmitFieldText(seg, true))
 			continue
 		}
-		b.WriteString(rfc6901Escape(seg))
+		b.WriteString(jsonpointer.Escape(seg))
 	}
 	return b.String()
 }

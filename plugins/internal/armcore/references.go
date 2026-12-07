@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/armcore/armexpr"
 )
@@ -83,7 +84,7 @@ func (s site) pointer() string {
 	b.WriteString(s.entry.pointer)
 	for _, key := range s.path {
 		b.WriteByte('/')
-		b.WriteString(escapePointer(key))
+		b.WriteString(jsonpointer.Escape(key))
 	}
 	return b.String()
 }

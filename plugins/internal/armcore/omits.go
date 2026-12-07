@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/armcore/armexpr"
 )
@@ -293,7 +294,7 @@ func (s *omitScan) pointer(path []string) string {
 			}
 		}
 		b.WriteByte('/')
-		b.WriteString(escapePointer(seg))
+		b.WriteString(jsonpointer.Escape(seg))
 	}
 	return b.String()
 }

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderctx"
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/armcore/armexpr"
 )
@@ -336,9 +337,6 @@ func carryDefinitions(top, inner *levelBuild, parameters map[string]*levelEntry)
 
 // definitionRefs returns, sorted, the definition names the $ref members inside
 // v name, each unescaped from its JSON pointer token.
-//
-// This code is built into a Wasm guest, which cannot call the host's escape, so it carries its own copy; the
-// shared vector in internal/pointerescapetest pins its result.
 func definitionRefs(v any) []string {
 	found := map[string]bool{}
 	var walk func(any)
@@ -347,7 +345,7 @@ func definitionRefs(v any) []string {
 		case map[string]any:
 			if ref, ok := x["$ref"].(string); ok && strings.HasPrefix(ref, definitionRefPrefix) {
 				token := strings.TrimPrefix(ref, definitionRefPrefix)
-				found[strings.ReplaceAll(strings.ReplaceAll(token, "~1", "/"), "~0", "~")] = true
+				found[jsonpointer.Unescape(token)] = true
 			}
 			for _, k := range sortedKeys(x) {
 				walk(x[k])

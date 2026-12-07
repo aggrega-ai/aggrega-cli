@@ -14,6 +14,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderctx"
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 )
 
@@ -242,7 +243,7 @@ func (b *levelBuild) mergeReads(reads []read) error {
 		for _, section := range sortedKeys(r.frag.Sections) {
 			entries := r.frag.Sections[section]
 			for _, name := range sortedKeys(entries) {
-				key, pointer := name, "/"+section+"/"+escapePointer(name)
+				key, pointer := name, "/"+section+"/"+jsonpointer.Escape(name)
 				if section == sectionOutputs {
 					key = OutputName(r.identity, name)
 				}

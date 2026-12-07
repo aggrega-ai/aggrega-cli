@@ -6,6 +6,8 @@ package armcore
 import (
 	"fmt"
 	"strings"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 )
 
 // StampProvenance records a provenance set on each resource a fragment deploys,
@@ -33,7 +35,7 @@ func StampProvenance(fragment map[string]any, set map[string]string) (advisory s
 		if ok && isExisting(body) {
 			continue
 		}
-		pointer := "/" + sectionResources + "/" + escapePointer(symbol)
+		pointer := "/" + sectionResources + "/" + jsonpointer.Escape(symbol)
 		if !ok {
 			unstamped = append(unstamped, fmt.Sprintf("%s (at JSON pointer %s, not an object)", symbol, pointer))
 			continue

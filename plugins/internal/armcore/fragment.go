@@ -11,6 +11,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/parse"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderctx"
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	"github.com/aggrega-ai/aggrega-cli/pkg/anchorcycle"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
@@ -167,7 +168,7 @@ func readSection(key string, disp disposition, value any) (map[string]any, error
 		for _, name := range sortedKeys(m) {
 			if !isSymbolicName(name) {
 				return nil, refuse(plugincondition.ErrPluginValueNotRepresentable,
-					fmt.Sprintf("the symbolic name at JSON pointer /%s/%s is not one ARM admits; use letters, digits and underscores, starting with a letter or an underscore", key, escapePointer(name)))
+					fmt.Sprintf("the symbolic name at JSON pointer /%s/%s is not one ARM admits; use letters, digits and underscores, starting with a letter or an underscore", key, jsonpointer.Escape(name)))
 			}
 		}
 		return clone(m), nil
@@ -191,7 +192,7 @@ func functionSources(value any) map[string]FunctionSource {
 		members, _ := ns["members"].(map[string]any)
 		for _, member := range sortedKeys(members) {
 			out[name+"."+member] = FunctionSource{Namespace: name, Member: member,
-				Pointer: fmt.Sprintf("/%s/%d/members/%s", sectionFunctions, i, escapePointer(member))}
+				Pointer: fmt.Sprintf("/%s/%d/members/%s", sectionFunctions, i, jsonpointer.Escape(member))}
 		}
 	}
 	return out
@@ -220,7 +221,7 @@ func readFunctions(value any) (map[string]any, error) {
 			full := name + "." + member
 			if _, dup := out[full]; dup {
 				return nil, refuse(plugincondition.ErrPluginCannotExpressInput,
-					fmt.Sprintf("the function declared at JSON pointer /%s/%d/members/%s is declared more than once in one fragment; declare it once", sectionFunctions, i, escapePointer(member)))
+					fmt.Sprintf("the function declared at JSON pointer /%s/%d/members/%s is declared more than once in one fragment; declare it once", sectionFunctions, i, jsonpointer.Escape(member)))
 			}
 			out[full] = members[member]
 		}
@@ -268,7 +269,7 @@ func checkStrings(v any, pointer string) error {
 			fmt.Sprintf("the text at JSON pointer %s is read by ARM as an expression but does not parse (offset %d: %s); correct the expression, or write [[ at its start to keep it literal text", pointer, offset, reason))
 	case map[string]any:
 		for _, k := range sortedKeys(x) {
-			if err := checkStrings(x[k], pointer+"/"+escapePointer(k)); err != nil {
+			if err := checkStrings(x[k], pointer+"/"+jsonpointer.Escape(k)); err != nil {
 				return err
 			}
 		}
@@ -290,10 +291,10 @@ func checkStrings(v any, pointer string) error {
 func checkSectionStrings(key string, value any) error {
 	resources, isObject := value.(map[string]any)
 	if key != sectionResources || !isObject {
-		return checkStrings(value, "/"+escapePointer(key))
+		return checkStrings(value, "/"+jsonpointer.Escape(key))
 	}
 	for _, symbol := range sortedKeys(resources) {
-		pointer := "/" + sectionResources + "/" + escapePointer(symbol)
+		pointer := "/" + sectionResources + "/" + jsonpointer.Escape(symbol)
 		body, isObject := resources[symbol].(map[string]any)
 		properties, hasProperties := body["properties"].(map[string]any)
 		if !isObject || !isDeployment(body) || !hasProperties {
@@ -306,7 +307,7 @@ func checkSectionStrings(key string, value any) error {
 			if k == "properties" {
 				continue
 			}
-			if err := checkStrings(body[k], pointer+"/"+escapePointer(k)); err != nil {
+			if err := checkStrings(body[k], pointer+"/"+jsonpointer.Escape(k)); err != nil {
 				return err
 			}
 		}
@@ -314,20 +315,12 @@ func checkSectionStrings(key string, value any) error {
 			if k == "template" {
 				continue
 			}
-			if err := checkStrings(properties[k], pointer+"/properties/"+escapePointer(k)); err != nil {
+			if err := checkStrings(properties[k], pointer+"/properties/"+jsonpointer.Escape(k)); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
-}
-
-// escapePointer escapes one reference token of a JSON pointer.
-//
-// This code is built into a Wasm guest, which cannot call the host's escape, so it carries its own copy; the
-// shared vector in internal/pointerescapetest pins its result.
-func escapePointer(s string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(s, "~", "~0"), "/", "~1")
 }
 
 // sortedKeys returns the keys of m in sorted order, so nothing derived from a
