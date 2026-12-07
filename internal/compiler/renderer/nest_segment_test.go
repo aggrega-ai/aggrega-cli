@@ -14,9 +14,9 @@ import (
 // nestingEngine returns a nesting provider that names segment as the directory
 // its contributors' per-node files sit under. An empty segment is a provider that
 // names none, which is what the no-directory proofs below drive.
-func nestingEngine(segment string) *collisionAssemblerEngine {
-	return &collisionAssemblerEngine{
-		collisionEngine: collisionEngine{emit: []renderer.RenderedFile{
+func nestingEngine(segment string) *collisionAssemblerProvider {
+	return &collisionAssemblerProvider{
+		collisionProvider: collisionProvider{emit: []renderer.RenderedFile{
 			{Path: "templates/deployment.yaml", Content: []byte("a: 1\n")},
 		}},
 		merged: map[string]renderer.AssembledFile{

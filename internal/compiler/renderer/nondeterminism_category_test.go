@@ -190,7 +190,7 @@ func (artifactsUnawareEngine) Render(context.Context, map[string]any, renderer.N
 // source:, workload: or artifacts: on the host Recipe, no host crossing reaches
 // the provider at all, so every provider fault below belongs to the attachment's
 // FeatureRecipe render.
-func renderWithFeatureRecipe(t *testing.T, frSpec types.FeatureRecipeSpec, engine renderer.Provider) (*renderer.RenderResult, error) {
+func renderWithFeatureRecipe(t *testing.T, frSpec types.FeatureRecipeSpec, provider renderer.Provider) (*renderer.RenderResult, error) {
 	t.Helper()
 
 	const nodeID = "api"
@@ -232,7 +232,7 @@ func renderWithFeatureRecipe(t *testing.T, frSpec types.FeatureRecipeSpec, engin
 		},
 	}
 
-	factory := func(string) (renderer.Provider, error) { return engine, nil }
+	factory := func(string) (renderer.Provider, error) { return provider, nil }
 
 	return renderer.RenderAll(context.Background(), input, lookup, factory)
 }
@@ -482,7 +482,7 @@ containers:
 //
 // Both host Recipes declare no input kind, so no host crossing reaches the
 // provider and every provider fault below belongs to the boundary-scope render.
-func renderWithBoundaryScopeFeatureRecipe(t *testing.T, frSpec types.FeatureRecipeSpec, engine renderer.Provider) error {
+func renderWithBoundaryScopeFeatureRecipe(t *testing.T, frSpec types.FeatureRecipeSpec, provider renderer.Provider) error {
 	t.Helper()
 
 	host := &types.Recipe{
@@ -503,7 +503,7 @@ func renderWithBoundaryScopeFeatureRecipe(t *testing.T, frSpec types.FeatureReci
 		},
 	}
 
-	factory := func(string) (renderer.Provider, error) { return engine, nil }
+	factory := func(string) (renderer.Provider, error) { return provider, nil }
 
 	_, err := renderer.RenderAll(context.Background(), composeBridgeBoundaryInput(), lookup, factory)
 	if err == nil {

@@ -132,8 +132,8 @@ func (e *declaringEngine) Contract() renderer.ProviderContract {
 }
 
 // runDeclaringRender drives the full pipeline over the named component instances,
-// all in one boundary and all rendered by engine.
-func runDeclaringRender(instances []string, engine renderer.Provider) (*renderer.RenderResult, error) {
+// all in one boundary and all rendered by provider.
+func runDeclaringRender(instances []string, provider renderer.Provider) (*renderer.RenderResult, error) {
 	nodes := types.OrderedMap[types.IRNode]{}
 	for _, id := range instances {
 		nodes.Set(id, types.IRNode{Component: "core/api", BoundaryPath: "default"})
@@ -159,7 +159,7 @@ func runDeclaringRender(instances []string, engine renderer.Provider) (*renderer
 		},
 		FeatureRecipe: func(_, _ string) (*types.FeatureRecipe, bool) { return nil, false },
 	}
-	factory := func(_ string) (renderer.Provider, error) { return engine, nil }
+	factory := func(_ string) (renderer.Provider, error) { return provider, nil }
 	return renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, factory)
 }
 

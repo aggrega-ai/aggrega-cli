@@ -18,7 +18,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
-// collisionEngine is a synthetic provider engine that emits a fixed set of
+// collisionProvider is a synthetic provider that emits a fixed set of
 // files for every node it renders. Two nodes rendered through it therefore emit
 // the same paths, which is the shape a collision at assembly takes: independent
 // contributors landing on one output path.
@@ -26,35 +26,35 @@ import (
 // The base type implements neither BoundaryAssembler nor BoundaryAssemblyReporter,
 // so a dispatch group of these finalizes flat — per-node files land directly
 // under the dispatch path with nothing to keep them apart.
-type collisionEngine struct {
+type collisionProvider struct {
 	emit []renderer.RenderedFile
 }
 
-func (e *collisionEngine) Render(_ context.Context, _ map[string]any, _ renderer.NodeRenderContext) ([]renderer.RenderedFile, error) {
+func (e *collisionProvider) Render(_ context.Context, _ map[string]any, _ renderer.NodeRenderContext) ([]renderer.RenderedFile, error) {
 	out := make([]renderer.RenderedFile, len(e.emit))
 	copy(out, e.emit)
 	return out, nil
 }
 
-func (e *collisionEngine) Contract() renderer.ProviderContract {
+func (e *collisionProvider) Contract() renderer.ProviderContract {
 	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
-// collisionAssemblerEngine adds boundary assembly to collisionEngine: it returns
+// collisionAssemblerProvider adds boundary assembly to collisionProvider: it returns
 // a fixed merged set and controls whether per-node files nest under the
 // contributing instance. nest=true is the shape that keeps two contributors'
 // identically-named files apart; nest=false is the shape that does not.
 // nestSegment is the per-node sub-directory this provider names; empty names no
 // enclosing directory at all, so each contributor sits directly at the dispatch
 // position.
-type collisionAssemblerEngine struct {
-	collisionEngine
+type collisionAssemblerProvider struct {
+	collisionProvider
 	merged      map[string]renderer.AssembledFile
 	nest        bool
 	nestSegment string
 }
 
-func (e *collisionAssemblerEngine) BoundaryAssembly() string {
+func (e *collisionAssemblerProvider) BoundaryAssembly() string {
 	if e.nest {
 		return "nest"
 	}
@@ -64,9 +64,9 @@ func (e *collisionAssemblerEngine) BoundaryAssembly() string {
 // NestSegment names the directory this provider's contributors sit under, read
 // by the orchestrator from the provider's own self-description rather than from
 // the assemble reply.
-func (e *collisionAssemblerEngine) NestSegment() string { return e.nestSegment }
+func (e *collisionAssemblerProvider) NestSegment() string { return e.nestSegment }
 
-func (e *collisionAssemblerEngine) AssembleBoundary(_ context.Context, _ renderer.BoundaryInfo) (map[string]renderer.AssembledFile, error) {
+func (e *collisionAssemblerProvider) AssembleBoundary(_ context.Context, _ renderer.BoundaryInfo) (map[string]renderer.AssembledFile, error) {
 	out := map[string]renderer.AssembledFile{}
 	for k, v := range e.merged {
 		out[k] = v
@@ -85,10 +85,10 @@ func (e *collisionAssemblerEngine) AssembleBoundary(_ context.Context, _ rendere
 type collisionGraphFacts struct{ constraint.GraphView }
 
 // runCollisionRender drives the full pipeline over the named component
-// instances, all in one boundary and all rendered by engine, and returns
+// instances, all in one boundary and all rendered by provider, and returns
 // whatever the pipeline produced. Every instance renders through the same
-// engine, so instances emitting one path is the collision under test.
-func runCollisionRender(instances []string, engine renderer.Provider) (*renderer.RenderResult, error) {
+// provider, so instances emitting one path is the collision under test.
+func runCollisionRender(instances []string, provider renderer.Provider) (*renderer.RenderResult, error) {
 	nodes := types.OrderedMap[types.IRNode]{}
 	for _, id := range instances {
 		nodes.Set(id, types.IRNode{Component: "core/api", BoundaryPath: "default"})
@@ -114,7 +114,7 @@ func runCollisionRender(instances []string, engine renderer.Provider) (*renderer
 		},
 		FeatureRecipe: func(_, _ string) (*types.FeatureRecipe, bool) { return nil, false },
 	}
-	factory := func(_ string) (renderer.Provider, error) { return engine, nil }
+	factory := func(_ string) (renderer.Provider, error) { return provider, nil }
 	return renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, factory)
 }
 
@@ -153,7 +153,7 @@ func collisionFindings(err error) []string {
 func TestRenderAll_FlatContributorsOnOneOutputPathHalt(t *testing.T) {
 	t.Parallel()
 
-	engine := &collisionEngine{emit: []renderer.RenderedFile{
+	engine := &collisionProvider{emit: []renderer.RenderedFile{
 		{Path: "shared.yaml", Content: []byte("a: 1\n")},
 	}}
 	res, err := runCollisionRender([]string{"alpha", "beta"}, engine)
@@ -192,7 +192,7 @@ func TestRenderAll_FlatContributorsOnOneOutputPathHalt(t *testing.T) {
 func TestRenderAll_CollisionDiagnosticIsOrderIndependent(t *testing.T) {
 	t.Parallel()
 
-	engine := &collisionEngine{emit: []renderer.RenderedFile{
+	engine := &collisionProvider{emit: []renderer.RenderedFile{
 		{Path: "shared.yaml", Content: []byte("a: 1\n")},
 	}}
 	instances := []string{"alpha", "beta", "gamma"}
@@ -226,7 +226,7 @@ func TestRenderAll_CollisionDiagnosticIsOrderIndependent(t *testing.T) {
 func TestRenderAll_CollisionAcrossManyPathsIsOrderIndependent(t *testing.T) {
 	t.Parallel()
 
-	engine := &collisionEngine{emit: []renderer.RenderedFile{
+	engine := &collisionProvider{emit: []renderer.RenderedFile{
 		{Path: "zeta.yaml", Content: []byte("z: 1\n")},
 		{Path: "alpha.yaml", Content: []byte("a: 1\n")},
 		{Path: "mid.yaml", Content: []byte("m: 1\n")},
@@ -263,8 +263,8 @@ func TestRenderAll_CollisionAcrossManyPathsIsOrderIndependent(t *testing.T) {
 func TestRenderAll_AssemblyAndContributorCollisionNamesBoth(t *testing.T) {
 	t.Parallel()
 
-	engine := &collisionAssemblerEngine{
-		collisionEngine: collisionEngine{emit: []renderer.RenderedFile{
+	engine := &collisionAssemblerProvider{
+		collisionProvider: collisionProvider{emit: []renderer.RenderedFile{
 			{Path: "shared.yaml", Content: []byte("a: 1\n")},
 		}},
 		merged: map[string]renderer.AssembledFile{
@@ -299,8 +299,8 @@ func TestRenderAll_AssemblyAndContributorCollisionNamesBoth(t *testing.T) {
 func TestRenderAll_NestedContributorsWithOneFilenameDoNotCollide(t *testing.T) {
 	t.Parallel()
 
-	engine := &collisionAssemblerEngine{
-		collisionEngine: collisionEngine{emit: []renderer.RenderedFile{
+	engine := &collisionAssemblerProvider{
+		collisionProvider: collisionProvider{emit: []renderer.RenderedFile{
 			{Path: "templates/deployment.yaml", Content: []byte("a: 1\n")},
 		}},
 		merged: map[string]renderer.AssembledFile{

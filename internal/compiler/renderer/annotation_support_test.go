@@ -428,18 +428,18 @@ func TestNodeInputKind_ClaimedBy(t *testing.T) {
 	}
 }
 
-// contractEngine is a Provider whose only interesting behaviour is the contract it
+// contractProvider is a Provider whose only interesting behaviour is the contract it
 // reports and how many times it was asked for one. The read count is what makes the
 // gate's early return observable: reading a contract calls the guest's describe() in
 // production, so whether the gate consulted it is a behaviour worth asserting rather
 // than an implementation detail.
-type contractEngine struct {
+type contractProvider struct {
 	noopEngine
 	caps  ProviderContract
 	reads int
 }
 
-func (e *contractEngine) Contract() ProviderContract {
+func (e *contractProvider) Contract() ProviderContract {
 	e.reads++
 	return e.caps
 }
@@ -536,7 +536,7 @@ func TestGateInputKind_RefusesEveryDeclaredKind(t *testing.T) {
 		{"all three: refused for the workload, reported before artifacts", true, true, true, "synthesized"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := gateInputKind("node-1", "only-sourced", &contractEngine{caps: sourcedOnly},
+			err := gateInputKind("node-1", "only-sourced", &contractProvider{caps: sourcedOnly},
 				tc.hasSource, tc.hasWorkload, tc.hasArtifs)
 
 			if tc.wantRefusedKind == "" {
@@ -564,7 +564,7 @@ func TestGateInputKind_RefusesEveryDeclaredKind(t *testing.T) {
 // be passed without the contract being consulted at all, or the gate would load a
 // guest for a node that renders nothing.
 func TestGateInputKind_NoInputKindNeverReadsTheContract(t *testing.T) {
-	engine := &contractEngine{caps: ProviderContract{Sourced: true}}
+	engine := &contractProvider{caps: ProviderContract{Sourced: true}}
 
 	if err := gateInputKind("node-1", "p", engine, false, false, false); err != nil {
 		t.Fatalf("a node declaring no input kind must pass: %v", err)

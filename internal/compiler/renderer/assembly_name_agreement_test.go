@@ -17,7 +17,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
-// namingAssemblerEngine is a synthetic provider that folds its dispatch group's
+// namingAssemblerProvider is a synthetic provider that folds its dispatch group's
 // per-node output into one artifact and names that artifact from a boundary
 // annotation, requiring every boundary feeding the group to resolve the annotation
 // to one value.
@@ -25,33 +25,33 @@ import (
 // It genuinely assembles — the merged document is produced below — so a group it
 // serves reaches the naming rule rather than being stopped earlier by the rule
 // about a provider whose plugin offers no assembly.
-type namingAssemblerEngine struct {
+type namingAssemblerProvider struct {
 	annotation string
 	mustAgree  bool
 }
 
-func (namingAssemblerEngine) Render(_ context.Context, _ map[string]any, nodeCtx renderer.NodeRenderContext) ([]renderer.RenderedFile, error) {
+func (namingAssemblerProvider) Render(_ context.Context, _ map[string]any, nodeCtx renderer.NodeRenderContext) ([]renderer.RenderedFile, error) {
 	return []renderer.RenderedFile{{
 		Path:    nodeCtx.NodeID + ".yaml",
 		Content: []byte("instance: " + nodeCtx.NodeID + "\n"),
 	}}, nil
 }
 
-func (namingAssemblerEngine) Contract() renderer.ProviderContract {
+func (namingAssemblerProvider) Contract() renderer.ProviderContract {
 	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
-func (namingAssemblerEngine) BoundaryAssembly() string { return "nest" }
+func (namingAssemblerProvider) BoundaryAssembly() string { return "nest" }
 
 // NestSegment names the directory this provider's contributors sit under, which a
 // nesting provider declares for itself.
-func (namingAssemblerEngine) NestSegment() string { return "charts" }
+func (namingAssemblerProvider) NestSegment() string { return "charts" }
 
-func (e namingAssemblerEngine) AssemblyNameAnnotation() (string, bool) {
+func (e namingAssemblerProvider) AssemblyNameAnnotation() (string, bool) {
 	return e.annotation, e.mustAgree
 }
 
-func (namingAssemblerEngine) AssembleBoundary(_ context.Context, info renderer.BoundaryInfo) (map[string]renderer.AssembledFile, error) {
+func (namingAssemblerProvider) AssembleBoundary(_ context.Context, info renderer.BoundaryInfo) (map[string]renderer.AssembledFile, error) {
 	var b strings.Builder
 	b.WriteString("assembly: " + info.ChartName + "\n")
 	for _, bp := range info.ContributingBoundaries {
@@ -146,7 +146,7 @@ func runNamingCase(t *testing.T, c namingCase) error {
 		},
 		FeatureRecipe: func(_, _ string) (*types.FeatureRecipe, bool) { return nil, false },
 	}
-	engine := namingAssemblerEngine{annotation: c.annotation, mustAgree: c.mustAgree}
+	engine := namingAssemblerProvider{annotation: c.annotation, mustAgree: c.mustAgree}
 	factory := func(string) (renderer.Provider, error) { return engine, nil }
 
 	_, err := renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, factory)

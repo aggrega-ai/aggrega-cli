@@ -18,7 +18,7 @@ import (
 // per-node output travels as fragments to the assembler or is placed by the
 // orchestrator.
 type contributorCaptureEngine struct {
-	collisionEngine
+	collisionProvider
 	mode string
 	got  renderer.BoundaryInfo
 }
@@ -68,7 +68,7 @@ func TestBoundaryInfoNamesEveryContributor(t *testing.T) {
 			t.Parallel()
 
 			engine := &contributorCaptureEngine{
-				collisionEngine: collisionEngine{emit: []renderer.RenderedFile{
+				collisionProvider: collisionProvider{emit: []renderer.RenderedFile{
 					{Path: "unit.txt", Content: []byte("u\n")},
 				}},
 				mode: mode,
@@ -115,7 +115,7 @@ func TestPlacedAndIntermediateMapsAreComplements(t *testing.T) {
 	}
 	for mode, want := range cases {
 		engine := &contributorCaptureEngine{
-			collisionEngine: collisionEngine{emit: []renderer.RenderedFile{
+			collisionProvider: collisionProvider{emit: []renderer.RenderedFile{
 				{Path: "unit.txt", Content: []byte("u\n")},
 			}},
 			mode: mode,
@@ -143,7 +143,7 @@ func TestNestedContributorsLandUnderTheSegmentTheAssemblerNames(t *testing.T) {
 	t.Parallel()
 
 	engine := &contributorCaptureEngine{
-		collisionEngine: collisionEngine{emit: []renderer.RenderedFile{
+		collisionProvider: collisionProvider{emit: []renderer.RenderedFile{
 			{Path: "unit.txt", Content: []byte("u\n")},
 		}},
 		mode: "nest",

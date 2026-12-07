@@ -37,41 +37,41 @@ type contributionCase struct {
 	assembles bool
 }
 
-// contributionEngine is a synthetic provider engine that emits one file named
+// contributionProvider is a synthetic provider that emits one file named
 // after the node it rendered, so every node's contribution is identifiable in
 // the rendered output by inspection. It implements neither BoundaryAssembler nor
 // BoundaryAssemblyReporter, so a group of these finalizes flat — per-node files
 // land directly under the group's path.
-type contributionEngine struct {
+type contributionProvider struct {
 	capability string
 }
 
-func (e *contributionEngine) Render(_ context.Context, _ map[string]any, nodeCtx renderer.NodeRenderContext) ([]renderer.RenderedFile, error) {
+func (e *contributionProvider) Render(_ context.Context, _ map[string]any, nodeCtx renderer.NodeRenderContext) ([]renderer.RenderedFile, error) {
 	return []renderer.RenderedFile{{
 		Path:    nodeCtx.NodeID + ".yaml",
 		Content: []byte("instance: " + nodeCtx.NodeID + "\n"),
 	}}, nil
 }
 
-func (e *contributionEngine) Contract() renderer.ProviderContract {
+func (e *contributionProvider) Contract() renderer.ProviderContract {
 	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
-// contributionAssemblerEngine adds boundary assembly to contributionEngine,
+// contributionAssemblerProvider adds boundary assembly to contributionProvider,
 // nesting each contributor under its own instance so two boundaries merging into
 // one group produce no path collision.
-type contributionAssemblerEngine struct {
-	contributionEngine
+type contributionAssemblerProvider struct {
+	contributionProvider
 }
 
-func (e *contributionAssemblerEngine) BoundaryAssembly() string { return "nest" }
+func (e *contributionAssemblerProvider) BoundaryAssembly() string { return "nest" }
 
 // NestSegment names the directory this provider's contributors sit under. A
 // nesting provider names its own, because the host invents none: any name the
 // host could supply would be some target's word in the provider-agnostic core.
-func (e *contributionAssemblerEngine) NestSegment() string { return "charts" }
+func (e *contributionAssemblerProvider) NestSegment() string { return "charts" }
 
-func (e *contributionAssemblerEngine) AssembleBoundary(_ context.Context, info renderer.BoundaryInfo) (map[string]renderer.AssembledFile, error) {
+func (e *contributionAssemblerProvider) AssembleBoundary(_ context.Context, info renderer.BoundaryInfo) (map[string]renderer.AssembledFile, error) {
 	// The merged document names every boundary that fed the group, in the order
 	// the group recorded them, so the assembled bytes themselves carry evidence
 	// of a many-to-one merge.
@@ -127,9 +127,9 @@ func runContributionCase(t *testing.T, c contributionCase) *renderer.RenderResul
 	}
 	factory := func(providerRef string) (renderer.Provider, error) {
 		if c.assembles {
-			return &contributionAssemblerEngine{contributionEngine{capability: providerRef}}, nil
+			return &contributionAssemblerProvider{contributionProvider{capability: providerRef}}, nil
 		}
-		return &contributionEngine{capability: providerRef}, nil
+		return &contributionProvider{capability: providerRef}, nil
 	}
 
 	res, err := renderer.RenderAll(context.Background(), input, lookup, factory)
