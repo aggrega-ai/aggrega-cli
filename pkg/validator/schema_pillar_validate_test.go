@@ -385,3 +385,47 @@ func TestPillarBodyCompileFailureStatesTheCompactFormFailureOnce(t *testing.T) {
 		t.Errorf("the one-line refusal must name the pillar whose body failed; got:\n%s", chain)
 	}
 }
+
+// TestSpecSchemaDescriptionStatesModeThreePosition pins that the spec.schema
+// description of the Component and Feature schemas says a cross-document
+// reference is written inside a single pillar and not at spec.schema, the
+// position the validator admits, as the file-replacement mode states both of
+// its positions.
+func TestSpecSchemaDescriptionStatesModeThreePosition(t *testing.T) {
+	for name, file := range map[string]string{
+		"component": "component-v1beta1.schema.json",
+		"feature":   "feature-v1beta1.schema.json",
+	} {
+		t.Run(name, func(t *testing.T) {
+			desc := schemaFieldDescription(t, wasmtest.SiblingPath(t, "aggrega-schemas", "json", file))
+			_, modeThree, ok := strings.Cut(desc, "(3) ")
+			if !ok {
+				t.Fatalf("the %s spec.schema description has no mode 3: %q", name, desc)
+			}
+			modeThree, _, _ = strings.Cut(modeThree, "(4) ")
+			modeThree, _, _ = strings.Cut(modeThree, "The companion fields")
+			if !strings.Contains(modeThree, "inside a single pillar") || !strings.Contains(modeThree, "not at spec.schema") {
+				t.Errorf("mode 3 must state it is written inside a single pillar and not at spec.schema; got: %q", modeThree)
+			}
+		})
+	}
+}
+
+// TestSpecSchemaRefAtBlockPositionIsRefusedNamingItsPosition pins the halt a
+// cross-document reference written at spec.schema meets: the unknown-pillar
+// condition, naming the key and the position it was written at.
+func TestSpecSchemaRefAtBlockPositionIsRefusedNamingItsPosition(t *testing.T) {
+	err := ValidateSchemaPillars("Component", "core/x", "fixtures/x.yaml", "",
+		parseSchemaBody(t, "$ref: Lib#/schemas/shape\n"), nil)
+	if err == nil {
+		t.Fatal("a $ref written at spec.schema must be refused; got nil")
+	}
+	if !errors.Is(err, ErrUnknownSchemaPillar()) {
+		t.Fatalf("the refusal must carry the unknown-pillar condition; got: %v", err)
+	}
+	for _, want := range []string{`"$ref"`, ".spec.schema.$ref", "allowed: values, infra, provides"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the diagnostic should carry %q; got: %s", want, err.Error())
+		}
+	}
+}
