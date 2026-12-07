@@ -25,9 +25,9 @@ type SchemaLibraryMetadata struct {
 	// Description A concise summary of what the library covers.
 	Description string `json:"description,omitempty" yaml:"description,omitempty"`
 	// Labels Author-declared labels. The compiler is content-neutral and does not interpret label values: they are opaque metadata, carried for whatever reads the library to match on.
-	Labels OrderedMap[string] `json:"labels,omitempty,omitzero" yaml:"labels,omitempty"`
+	Labels OrderedMap[string] `json:"labels,omitzero" yaml:"labels,omitempty"`
 	// Annotations Author-declared annotations. Same opaque-metadata posture as labels.
-	Annotations OrderedMap[string] `json:"annotations,omitempty,omitzero" yaml:"annotations,omitempty"`
+	Annotations OrderedMap[string] `json:"annotations,omitzero" yaml:"annotations,omitempty"`
 }
 
 // SchemaLibrarySpec The SchemaLibrary's content. spec.schemas is required and must declare at least one entry; spec.templates is optional and only present when the library uses parameterized helpers.
@@ -35,5 +35,5 @@ type SchemaLibrarySpec struct {
 	// Schemas Named map of reusable schema definitions. Each entry's content is validated by the compact-form compiler at parse time; the envelope-level validation only checks the structural wrapping.
 	Schemas OrderedMap[SchemaEntry] `json:"schemas" yaml:"schemas"`
 	// Templates Optional named map of parameterized helpers. Schema entries reference templates by name via $instantiate:; literal scalar substitution only — no embedded Go templates, no conditionals, no loops. The library substitution layer is intentionally narrower than full template evaluation so authoring stays in the schema language rather than introducing a separate templating surface.
-	Templates OrderedMap[TemplateEntry] `json:"templates,omitempty,omitzero" yaml:"templates,omitempty"`
+	Templates OrderedMap[TemplateEntry] `json:"templates,omitzero" yaml:"templates,omitempty"`
 }

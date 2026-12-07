@@ -49,11 +49,11 @@ type Boundary struct {
 	// map via [ScalarOnly] (structured annotations are routing
 	// instructions for Feature expansion and do not surface in
 	// template substrate).
-	Annotations OrderedMap[*AnnotationValue]  `json:"annotations,omitempty,omitzero" yaml:"annotations,omitempty"`
-	Features    OrderedMap[BoundaryFeature]   `json:"features,omitempty,omitzero" yaml:"features,omitempty"`
-	Boundaries  OrderedMap[Boundary]          `json:"boundaries,omitempty,omitzero" yaml:"boundaries,omitempty"`
-	Components  OrderedMap[BoundaryComponent] `json:"components,omitempty,omitzero" yaml:"components,omitempty"`
-	Aggregates  OrderedMap[AggregateRouting]  `json:"aggregates,omitempty,omitzero" yaml:"aggregates,omitempty"`
+	Annotations OrderedMap[*AnnotationValue]  `json:"annotations,omitzero" yaml:"annotations,omitempty"`
+	Features    OrderedMap[BoundaryFeature]   `json:"features,omitzero" yaml:"features,omitempty"`
+	Boundaries  OrderedMap[Boundary]          `json:"boundaries,omitzero" yaml:"boundaries,omitempty"`
+	Components  OrderedMap[BoundaryComponent] `json:"components,omitzero" yaml:"components,omitempty"`
+	Aggregates  OrderedMap[AggregateRouting]  `json:"aggregates,omitzero" yaml:"aggregates,omitempty"`
 
 	// Synthesized marks a boundary the compiler created rather than the
 	// author — the `default` boundary synthesized for a Release that declares
@@ -85,16 +85,16 @@ type BoundaryComponent struct {
 	// whole-value opt-out from the inherited cascade. Component-level
 	// entries override the inherited boundary cascade per key; sibling
 	// components retain their own annotation maps independently.
-	Annotations OrderedMap[*AnnotationValue] `json:"annotations,omitempty,omitzero" yaml:"annotations,omitempty"`
-	Infra       OrderedMap[any]              `json:"infra,omitempty,omitzero" yaml:"infra,omitempty"`
-	Features    OrderedMap[BoundaryFeature]  `json:"features,omitempty,omitzero" yaml:"features,omitempty"`
+	Annotations OrderedMap[*AnnotationValue] `json:"annotations,omitzero" yaml:"annotations,omitempty"`
+	Infra       OrderedMap[any]              `json:"infra,omitzero" yaml:"infra,omitempty"`
+	Features    OrderedMap[BoundaryFeature]  `json:"features,omitzero" yaml:"features,omitempty"`
 	// Uses is the operator edge surface, socket-keyed then alias-keyed (the
 	// same topology shape as the Aggregate uses block). Within Architect-
 	// declared sockets the Release may wire a declared-but-unbound socket to an
 	// existing component (target) and/or supply per-edge infra. It carries no
 	// values (the Release values: ban). Distinct from [BoundaryFeature.Uses],
 	// which is the feature-attachment topology, not the component-edge surface.
-	Uses OrderedMap[OrderedMap[ReleaseUsesEntry]] `json:"uses,omitempty,omitzero" yaml:"uses,omitempty"`
+	Uses OrderedMap[OrderedMap[ReleaseUsesEntry]] `json:"uses,omitzero" yaml:"uses,omitempty"`
 }
 
 // ReleaseUsesEntry is one operator-authored per-edge connection within a
@@ -108,13 +108,13 @@ type BoundaryComponent struct {
 // Schema: release-v1beta1.schema.json#/$defs/release_uses_block
 type ReleaseUsesEntry struct {
 	Target string          `json:"target,omitempty" yaml:"target,omitempty"`
-	Infra  OrderedMap[any] `json:"infra,omitempty,omitzero" yaml:"infra,omitempty"`
+	Infra  OrderedMap[any] `json:"infra,omitzero" yaml:"infra,omitempty"`
 	// Features carries the attachments the Release puts on this connection,
 	// keyed by the slot each fills, in author order: the sizing for an
 	// attachment the Aggregate also declares on the connection, or a whole
 	// attachment only the Release makes. A name has to be a slot the socket
 	// declares; the build refuses any other name when it loads.
-	Features OrderedMap[ReleaseConnectionAttachment] `json:"features,omitempty,omitzero" yaml:"features,omitempty"`
+	Features OrderedMap[ReleaseConnectionAttachment] `json:"features,omitzero" yaml:"features,omitempty"`
 }
 
 // ReleaseConnectionAttachment is one attachment a Release connection entry
@@ -125,7 +125,7 @@ type ReleaseUsesEntry struct {
 type ReleaseConnectionAttachment struct {
 	Type        string          `json:"type,omitempty" yaml:"type,omitempty"`
 	Description string          `json:"description,omitempty" yaml:"description,omitempty"`
-	Infra       OrderedMap[any] `json:"infra,omitempty,omitzero" yaml:"infra,omitempty"`
+	Infra       OrderedMap[any] `json:"infra,omitzero" yaml:"infra,omitempty"`
 }
 
 // BoundaryFeature is a feature attachment within a Release boundary — including
@@ -148,15 +148,15 @@ type ReleaseConnectionAttachment struct {
 type BoundaryFeature struct {
 	Type        string                             `json:"type,omitempty" yaml:"type,omitempty"`
 	Description string                             `json:"description,omitempty" yaml:"description,omitempty"`
-	Infra       OrderedMap[any]                    `json:"infra,omitempty,omitzero" yaml:"infra,omitempty"`
-	Uses        OrderedMap[FeatureUsesSocketValue] `json:"uses,omitempty,omitzero" yaml:"uses,omitempty"`
+	Infra       OrderedMap[any]                    `json:"infra,omitzero" yaml:"infra,omitempty"`
+	Uses        OrderedMap[FeatureUsesSocketValue] `json:"uses,omitzero" yaml:"uses,omitempty"`
 }
 
 // AggregateRouting routes a nested Aggregate sub-module's components into a boundary.
 // Schema: release-v1beta1.schema.json#/$defs/aggregate_routing
 type AggregateRouting struct {
-	Components OrderedMap[BoundaryComponent] `json:"components,omitempty,omitzero" yaml:"components,omitempty"`
-	Aggregates OrderedMap[AggregateRouting]  `json:"aggregates,omitempty,omitzero" yaml:"aggregates,omitempty"`
+	Components OrderedMap[BoundaryComponent] `json:"components,omitzero" yaml:"components,omitempty"`
+	Aggregates OrderedMap[AggregateRouting]  `json:"aggregates,omitzero" yaml:"aggregates,omitempty"`
 }
 
 // NormalizedRelease wraps a [Release] that has passed [NormalizeRelease] — its

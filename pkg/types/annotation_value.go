@@ -58,7 +58,7 @@ import (
 // that the merge step consumes.
 type AnnotationValue struct {
 	Scalar     *string         `yaml:"-" json:"scalar,omitempty"`
-	Structured OrderedMap[any] `yaml:"-" json:"structured,omitempty,omitzero"`
+	Structured OrderedMap[any] `yaml:"-" json:"structured,omitzero"`
 }
 
 // IsScalar reports whether the value carries a scalar string. Returns

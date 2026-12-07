@@ -36,19 +36,19 @@ type AggregateMetadata struct {
 	// Keywords A list of descriptive keywords for UI discoverability.
 	Keywords []string `json:"keywords,omitempty" yaml:"keywords,omitempty"`
 	// Labels Module-level duck-typing labels for catalog discovery, policy evaluation, and Studio/IDE filtering. These labels describe the Aggregate's identity as a reusable module (e.g., aggregate.aggrega.ai/tier: infrastructure, aggregate.aggrega.ai/compliance: pci-dss). They do NOT cascade to child component nodes — component labels come exclusively from the Component catalog entity in Domain 2.
-	Labels OrderedMap[string] `json:"labels,omitempty,omitzero" yaml:"labels,omitempty"`
+	Labels OrderedMap[string] `json:"labels,omitzero" yaml:"labels,omitempty"`
 }
 
 // AggregateSpec The Developer Intent surface: the global parameter contract, nested aggregate imports, the exported-component public API, subsystem groupings, and the component instances that make up the module.
 type AggregateSpec struct {
 	// Parameters Global environment contract. Each entry is a typed-contract object authoring the compact-form vocabulary subset (type, description, default, enum, min/max, minLength/maxLength, pattern, format, validate, validateMessage, required, items, valuesType, properties). Nested structure is expressed via the typed-form properties: sub-field. Release fulfillment may be inline (parameters: {...}) or single-source file import (parameters: {$import: <path>}); the parameter-contract layer validates the merged map against this contract before parameter interpolation. The Aggregate page of the language reference teaches the full vocabulary.
-	Parameters OrderedMap[any] `json:"parameters,omitempty,omitzero" yaml:"parameters,omitempty"`
+	Parameters OrderedMap[any] `json:"parameters,omitzero" yaml:"parameters,omitempty"`
 	// Aggregates Nested aggregates acting as imported modules.
-	Aggregates OrderedMap[SubAggregate] `json:"aggregates,omitempty,omitzero" yaml:"aggregates,omitempty"`
+	Aggregates OrderedMap[SubAggregate] `json:"aggregates,omitzero" yaml:"aggregates,omitempty"`
 	// ExportedComponents The Public API Interface. Maps an exposed public name to an internal component ID. Parent Aggregates importing this module reference components by these public names.
-	ExportedComponents OrderedMap[string] `json:"exportedComponents,omitempty,omitzero" yaml:"exportedComponents,omitempty"`
+	ExportedComponents OrderedMap[string] `json:"exportedComponents,omitzero" yaml:"exportedComponents,omitempty"`
 	// Subsystems Named logical groupings of an Aggregate's components into subsystems. Mutually exclusive with top-level components — declaring both is rejected. A subsystem the author names default is an ordinary declared subsystem, distinct from the synthesized default the compiler creates for a components-only Aggregate.
-	Subsystems OrderedMap[Subsystem] `json:"subsystems,omitempty,omitzero" yaml:"subsystems,omitempty"`
+	Subsystems OrderedMap[Subsystem] `json:"subsystems,omitzero" yaml:"subsystems,omitempty"`
 	// Components The map of logical atomic components that make up this Aggregate, authored directly at the top level. Top-level components and subsystems are mutually exclusive — declaring both is rejected. When components are authored here (without subsystems), the compiler folds them into a synthesized default subsystem at load, and the IR marks that subsystem as synthesized.
-	Components OrderedMap[ComponentInstance] `json:"components,omitempty,omitzero" yaml:"components,omitempty"`
+	Components OrderedMap[ComponentInstance] `json:"components,omitzero" yaml:"components,omitempty"`
 }

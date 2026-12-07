@@ -110,7 +110,7 @@ type IRSpec struct {
 	// source-descent and the render-time boundary-FR dispatch read, so neither
 	// re-walks the Release. omitempty: only graphs with boundary-level Feature
 	// attachments carry it, so non-boundary-FR fixtures do not churn IR goldens.
-	BoundaryFeatures OrderedMap[OrderedMap[IRBoundaryFeature]] `json:"boundary_features,omitempty,omitzero"`
+	BoundaryFeatures OrderedMap[OrderedMap[IRBoundaryFeature]] `json:"boundary_features,omitzero"`
 	Provenance       IRProvenance                              `json:"provenance"`
 }
 
@@ -133,7 +133,7 @@ type IRSpec struct {
 // Schema: ir-v1beta1.schema.json#/properties/spec/properties/boundary_features
 type IRBoundaryFeature struct {
 	Type  string          `json:"type"`
-	Infra OrderedMap[any] `json:"infra,omitempty,omitzero"`
+	Infra OrderedMap[any] `json:"infra,omitzero"`
 	// SensitivePayloadLeaves names the leaves this boundary attachment's
 	// infra payload carries that the attached Feature declares sensitive,
 	// each as the pillar-prefixed dotted path the datum occupies. Only
@@ -212,9 +212,9 @@ type IRNode struct {
 	// Aggregate.Spec.Subsystems.<...>.Annotations, etc.) rather than
 	// from these fields. The annotation-expansion phase does exactly
 	// that.
-	CatalogAnnotations   OrderedMap[string] `json:"catalog_annotations,omitempty,omitzero"`
-	ReleaseAnnotations   OrderedMap[string] `json:"release_annotations,omitempty,omitzero"`
-	AggregateAnnotations OrderedMap[string] `json:"aggregate_annotations,omitempty,omitzero"`
+	CatalogAnnotations   OrderedMap[string] `json:"catalog_annotations,omitzero"`
+	ReleaseAnnotations   OrderedMap[string] `json:"release_annotations,omitzero"`
+	AggregateAnnotations OrderedMap[string] `json:"aggregate_annotations,omitzero"`
 
 	SelfInject *InjectBlock `json:"self_inject,omitempty"` // Component-level self-inject data for self-inject resolution
 
@@ -258,7 +258,7 @@ type IRNode struct {
 	// A copy of the same values here would sit outside that marking, so a
 	// declared-sensitive value would reach every reader of the graph in the
 	// clear.
-	Uses OrderedMap[UsesSocketValue] `json:"uses,omitempty,omitzero"`
+	Uses OrderedMap[UsesSocketValue] `json:"uses,omitzero"`
 	// SensitivePayloadLeaves names the leaves this node's values and infra
 	// payload carries that its Component declares sensitive, each as the
 	// pillar-prefixed dotted path the datum occupies — "values.<path>" or
@@ -372,9 +372,9 @@ type IREdge struct {
 	// authored value wins). Both project into the consuming node's render
 	// context at .context.uses.<alias>.values / .context.uses.<alias>.infra
 	// (the uses map is alias-keyed). Opaque to the core.
-	Values OrderedMap[any]                `json:"values,omitempty,omitzero"`
-	Infra  OrderedMap[any]                `json:"infra,omitempty,omitzero"`
-	Inject OrderedMap[OrderedMap[string]] `json:"inject,omitempty,omitzero"`
+	Values OrderedMap[any]                `json:"values,omitzero"`
+	Infra  OrderedMap[any]                `json:"infra,omitzero"`
+	Inject OrderedMap[OrderedMap[string]] `json:"inject,omitzero"`
 	// SensitivePayloadLeaves names the leaves Values and Infra carry that the
 	// socket they are written against declares sensitive, each as the
 	// pillar-prefixed dotted path the datum occupies — "values.<path>" or
@@ -509,7 +509,7 @@ type IRFeatureEntry struct {
 	// Empty when the attached Feature declares no labels, and when its type
 	// resolves to no catalog entity — the same condition that leaves
 	// ResolvedVersion empty.
-	Labels OrderedMap[string] `json:"labels,omitempty,omitzero"`
+	Labels OrderedMap[string] `json:"labels,omitzero"`
 	// CatalogAnnotations carries the attached Feature's catalog annotations
 	// verbatim, in the order its catalog entity declares them. Verbatim is the
 	// contract, on the same terms as Labels: the annotations are neither
@@ -535,7 +535,7 @@ type IRFeatureEntry struct {
 	// Empty when the attached Feature declares no annotations, and when its
 	// type resolves to no catalog entity — the same condition that leaves
 	// ResolvedVersion empty.
-	CatalogAnnotations OrderedMap[string] `json:"catalog_annotations,omitempty,omitzero"`
+	CatalogAnnotations OrderedMap[string] `json:"catalog_annotations,omitzero"`
 	// Binding names the attachment slot this attachment fills, or
 	// AttachmentBindingFree when it fills none. The slot pairs with the
 	// attachment by NAME — an attachment fills a slot when the Feature is
@@ -567,14 +567,14 @@ type IRFeatureEntry struct {
 	// answering for both subjects would report on two unrelated declarations
 	// under one name.
 	Binding          string                         `json:"binding,omitempty"`
-	Values           OrderedMap[any]                `json:"values,omitempty,omitzero"`
-	Infra            OrderedMap[any]                `json:"infra,omitempty,omitzero"`
-	Inject           OrderedMap[OrderedMap[string]] `json:"inject,omitempty,omitzero"`
+	Values           OrderedMap[any]                `json:"values,omitzero"`
+	Infra            OrderedMap[any]                `json:"infra,omitzero"`
+	Inject           OrderedMap[OrderedMap[string]] `json:"inject,omitzero"`
 	Origin           AttachmentOrigin               `json:"origin,omitempty"`
 	AnnotationKey    string                         `json:"annotation_key,omitempty"`
 	AnnotationSource string                         `json:"annotation_source,omitempty"`
-	ValuesProvenance OrderedMap[FieldProvenance]    `json:"values_provenance,omitempty,omitzero"`
-	InfraProvenance  OrderedMap[FieldProvenance]    `json:"infra_provenance,omitempty,omitzero"`
+	ValuesProvenance OrderedMap[FieldProvenance]    `json:"values_provenance,omitzero"`
+	InfraProvenance  OrderedMap[FieldProvenance]    `json:"infra_provenance,omitzero"`
 	// Sensitive is true when the attachment handles material an author
 	// declared sensitive: either the attached Feature declares a
 	// sensitive leaf in its values, infra or provides pillar, or the
@@ -594,7 +594,7 @@ type IRFeatureEntry struct {
 	// inherited its sensitivity from. An attachment declaring no
 	// delivery mechanism has no delivery key to mark, so the map is
 	// empty for it.
-	SensitiveInject OrderedMap[OrderedMap[string]] `json:"sensitive_inject,omitempty,omitzero"`
+	SensitiveInject OrderedMap[OrderedMap[string]] `json:"sensitive_inject,omitzero"`
 	// SensitivePayloadLeaves names the leaves this attachment's values
 	// and infra payload carries that the attached Feature declares
 	// sensitive, each as the pillar-prefixed dotted path the datum

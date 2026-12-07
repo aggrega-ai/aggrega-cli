@@ -515,8 +515,8 @@ func DecodeVerboseInjectEntry(entry any) (in, value, from string, hasValue, hasF
 type FeatureInstance struct {
 	Type        string                             `json:"type" yaml:"type"`
 	Description string                             `json:"description,omitempty" yaml:"description,omitempty"`
-	Values      OrderedMap[any]                    `json:"values,omitempty,omitzero" yaml:"values,omitempty"`
-	Uses        OrderedMap[FeatureUsesSocketValue] `json:"uses,omitempty,omitzero" yaml:"uses,omitempty"`
+	Values      OrderedMap[any]                    `json:"values,omitzero" yaml:"values,omitempty"`
+	Uses        OrderedMap[FeatureUsesSocketValue] `json:"uses,omitzero" yaml:"uses,omitempty"`
 	Inject      *InjectBlock                       `json:"inject,omitempty" yaml:"inject,omitempty"`
 }
 

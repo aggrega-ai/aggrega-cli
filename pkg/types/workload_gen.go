@@ -27,11 +27,11 @@ type Workload struct {
 	// InitContainers Ordered list of containers that run to completion before the main containers start.
 	InitContainers []ContainerSpec `json:"initContainers,omitempty" yaml:"initContainers,omitempty"`
 	// Containers Ordered map of container name → container spec. At least one entry required. Author order is preserved.
-	Containers OrderedMap[ContainerSpec] `json:"containers,omitempty,omitzero" yaml:"containers,omitempty"`
+	Containers OrderedMap[ContainerSpec] `json:"containers,omitzero" yaml:"containers,omitempty"`
 	// Volumes Ordered map of volume name → volume spec. Each volume spec declares exactly one of: ephemeral, configmap, secret, persistent, persistentTemplate.
-	Volumes OrderedMap[VolumeSpec] `json:"volumes,omitempty,omitzero" yaml:"volumes,omitempty"`
+	Volumes OrderedMap[VolumeSpec] `json:"volumes,omitzero" yaml:"volumes,omitempty"`
 	// Services Ordered map of service name → service spec. On helm each entry becomes a separate K8s Service, and an entry whose type is Loopback halts the build. On compose there is no separate service primitive, so entries do not map one to one: an entry whose type is NodePort or LoadBalancer publishes its ports on every host interface of the workload's own compose service, an entry whose type is Loopback publishes its ports there on the host's loopback address only, an entry whose type is ClusterIP or Headless publishes nothing, and every published port is collected into that one service's port list with the host port matching the container port. On helm each Service is named `<name>-<key>`: the name the workload's own Deployment (or other controller) carries, then a hyphen and the entry's key, so a Workload declaring `services.http` whose Deployment is named `api-server` renders a Service named `api-server-http`. On compose a key names nothing in the output.
-	Services OrderedMap[ServiceSpec] `json:"services,omitempty,omitzero" yaml:"services,omitempty"`
+	Services OrderedMap[ServiceSpec] `json:"services,omitzero" yaml:"services,omitempty"`
 	// Scheduling K8s-native scheduling constraints. Translated directly for helm. On a compose target these constraints reach no part of the output, and a warning reports the block when it is authored.
 	Scheduling         *Scheduling         `json:"scheduling,omitempty" yaml:"scheduling,omitempty"`
 	PodSecurityContext *PodSecurityContext `json:"podSecurityContext,omitempty" yaml:"podSecurityContext,omitempty"`

@@ -32,7 +32,7 @@ type UsesSchemaEntry struct {
 	// a Component declares in its own featuresSchema. A connection carrying an
 	// attachment under any other name is refused when the build loads, and a
 	// socket declaring none admits no attachment on its connections.
-	FeaturesSchema OrderedMap[AttachmentSlot] `json:"featuresSchema,omitempty,omitzero" yaml:"featuresSchema,omitempty"`
+	FeaturesSchema OrderedMap[AttachmentSlot] `json:"featuresSchema,omitzero" yaml:"featuresSchema,omitempty"`
 
 	// ValueSchema is the per-edge developer-config contract for this socket:
 	// the JSON Schema 2020-12 content an edge's `values` block (authored in

@@ -69,7 +69,7 @@ type VerboseUsesEntry struct {
 	// the operator's surface and is authored on a Release edge entry, which
 	// carries its own Infra field. The developer declares the connection and
 	// its values; the Release sizes it.
-	Values OrderedMap[any] `yaml:"values,omitempty" json:"values,omitempty,omitzero"`
+	Values OrderedMap[any] `yaml:"values,omitempty" json:"values,omitzero"`
 
 	// Features carries the attachments this connection holds, keyed by the
 	// slot each fills, in author order. A name has to be a slot the socket
@@ -77,7 +77,7 @@ type VerboseUsesEntry struct {
 	// when it loads. Each attachment becomes an attachment of the consuming
 	// component named by [JoinConnectionAttachmentName], carrying the
 	// connection it came from as data. Empty when the entry declares none.
-	Features OrderedMap[ConnectionAttachment] `yaml:"features,omitempty" json:"features,omitempty,omitzero"`
+	Features OrderedMap[ConnectionAttachment] `yaml:"features,omitempty" json:"features,omitzero"`
 }
 
 // ConnectionAttachment is one attachment a connection on a component's own
@@ -90,7 +90,7 @@ type VerboseUsesEntry struct {
 type ConnectionAttachment struct {
 	Type        string          `json:"type" yaml:"type"`
 	Description string          `json:"description,omitempty" yaml:"description,omitempty"`
-	Values      OrderedMap[any] `json:"values,omitempty,omitzero" yaml:"values,omitempty"`
+	Values      OrderedMap[any] `json:"values,omitzero" yaml:"values,omitempty"`
 }
 
 // AttachmentConnection names the connection an attachment of a component was
@@ -154,7 +154,7 @@ type FeatureUsesSocketValue struct {
 type FeatureUsesEntry struct {
 	Target string          `yaml:"target,omitempty" json:"target,omitempty"`
 	Inject *InjectBlock    `yaml:"inject,omitempty" json:"inject,omitempty"`
-	Values OrderedMap[any] `yaml:"values,omitempty" json:"values,omitempty,omitzero"`
+	Values OrderedMap[any] `yaml:"values,omitempty" json:"values,omitzero"`
 }
 
 // FeatureUsesConnections projects a Feature's `uses:` block onto the shape a
@@ -406,8 +406,8 @@ func (e *VerboseUsesEntry) UnmarshalJSON(data []byte) error {
 		type plain struct {
 			Target   string                           `json:"target,omitempty"`
 			Inject   *InjectBlock                     `json:"inject,omitempty"`
-			Values   OrderedMap[any]                  `json:"values,omitempty,omitzero"`
-			Features OrderedMap[ConnectionAttachment] `json:"features,omitempty,omitzero"`
+			Values   OrderedMap[any]                  `json:"values,omitzero"`
+			Features OrderedMap[ConnectionAttachment] `json:"features,omitzero"`
 		}
 		var p plain
 		if err := json.Unmarshal(data, &p); err != nil {
@@ -445,8 +445,8 @@ func (e VerboseUsesEntry) MarshalJSON() ([]byte, error) {
 	type plain struct {
 		Target   string                           `json:"target,omitempty"`
 		Inject   *InjectBlock                     `json:"inject,omitempty"`
-		Values   OrderedMap[any]                  `json:"values,omitempty,omitzero"`
-		Features OrderedMap[ConnectionAttachment] `json:"features,omitempty,omitzero"`
+		Values   OrderedMap[any]                  `json:"values,omitzero"`
+		Features OrderedMap[ConnectionAttachment] `json:"features,omitzero"`
 	}
 	return json.Marshal(plain{Target: e.Target, Inject: e.Inject, Values: e.Values, Features: e.Features})
 }

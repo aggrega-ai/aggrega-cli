@@ -61,7 +61,7 @@ type MutatorNode struct {
 	// Labels The node's duck-typing and ontology labels.
 	Labels types.OrderedMap[string] `json:"labels" yaml:"labels" cbor:"labels"`
 	// Values The values the node's component instance declares in the Aggregate, keyed as the author wrote them and in the author's order. Every template in the Aggregate has already been evaluated against its parameters, so a value hoisted into a parameter arrives as the value the Release supplied, or as the parameter's default. Only the instance's own values are here: a default the Component's schema declares, and anything a Recipe or a Feature contributes, are not. A value the Component declares sensitive arrives withheld, exactly as the governance verdict over the whole graph receives it: in its place sits the same single-key withheld-marker object that verdict carries, naming the reason declared, and a sibling value no declaration reaches arrives as written. A plugin reads them to decide which labels to add; a patch cannot reach them. Absent when the instance declares no values.
-	Values types.OrderedMap[any] `json:"values,omitempty,omitzero" yaml:"values,omitempty" cbor:"values,omitempty"`
+	Values types.OrderedMap[any] `json:"values,omitzero" yaml:"values,omitempty" cbor:"values,omitempty"`
 }
 
 // MutatorSource One definition file handed to the plugin: its base-name path and the file's content. Both are carried verbatim; the host does not parse the content.

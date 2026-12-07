@@ -98,7 +98,7 @@ type SubAggregate struct {
 	// Active is the module's presence toggle; nil means omitted, so the module
 	// is present. See [ActiveFlag].
 	Active     *ActiveFlag     `json:"active,omitempty" yaml:"active,omitempty"`
-	Parameters OrderedMap[any] `json:"parameters,omitempty,omitzero" yaml:"parameters,omitempty"`
+	Parameters OrderedMap[any] `json:"parameters,omitzero" yaml:"parameters,omitempty"`
 }
 
 // Subsystem is a logical grouping of developer intent. Recursive via nested Subsystems.
@@ -132,11 +132,11 @@ type Subsystem struct {
 	// bindings whose maps route an annotation key (or a subkey of a
 	// Structured value) through the infra pillar halt at annotation
 	// expansion time.
-	Annotations OrderedMap[*AnnotationValue] `json:"annotations,omitempty,omitzero" yaml:"annotations,omitempty"`
+	Annotations OrderedMap[*AnnotationValue] `json:"annotations,omitzero" yaml:"annotations,omitempty"`
 
-	Features   OrderedMap[FeatureInstance]   `json:"features,omitempty,omitzero" yaml:"features,omitempty"`
-	Subsystems OrderedMap[Subsystem]         `json:"subsystems,omitempty,omitzero" yaml:"subsystems,omitempty"`
-	Components OrderedMap[ComponentInstance] `json:"components,omitempty,omitzero" yaml:"components,omitempty"`
+	Features   OrderedMap[FeatureInstance]   `json:"features,omitzero" yaml:"features,omitempty"`
+	Subsystems OrderedMap[Subsystem]         `json:"subsystems,omitzero" yaml:"subsystems,omitempty"`
+	Components OrderedMap[ComponentInstance] `json:"components,omitzero" yaml:"components,omitempty"`
 
 	// Synthesized marks a subsystem the compiler created rather than the
 	// author — the `default` subsystem synthesized for an Aggregate that
@@ -156,10 +156,10 @@ type ComponentInstance struct {
 	// component is present. See [ActiveFlag].
 	Active      *ActiveFlag                 `json:"active,omitempty" yaml:"active,omitempty"`
 	Description string                      `json:"description,omitempty" yaml:"description,omitempty"`
-	Values      OrderedMap[any]             `json:"values,omitempty,omitzero" yaml:"values,omitempty"`
+	Values      OrderedMap[any]             `json:"values,omitzero" yaml:"values,omitempty"`
 	Inject      *InjectBlock                `json:"inject,omitempty" yaml:"inject,omitempty"`      // Component-level self-inject
-	Uses        OrderedMap[UsesSocketValue] `json:"uses,omitempty,omitzero" yaml:"uses,omitempty"` // UsesBlock: socket → simple []string or verbose alias-map
-	Features    OrderedMap[FeatureInstance] `json:"features,omitempty,omitzero" yaml:"features,omitempty"`
+	Uses        OrderedMap[UsesSocketValue] `json:"uses,omitzero" yaml:"uses,omitempty"` // UsesBlock: socket → simple []string or verbose alias-map
+	Features    OrderedMap[FeatureInstance] `json:"features,omitzero" yaml:"features,omitempty"`
 
 	// Annotations are Developer-authored annotations at the component
 	// scope. Values follow the same [AnnotationValue] shape as on
@@ -176,7 +176,7 @@ type ComponentInstance struct {
 	// through the binding's values-pillar paths; bindings whose maps
 	// route an annotation key (or a subkey of a Structured value)
 	// through the infra pillar halt at annotation expansion time.
-	Annotations OrderedMap[*AnnotationValue] `json:"annotations,omitempty,omitzero" yaml:"annotations,omitempty"`
+	Annotations OrderedMap[*AnnotationValue] `json:"annotations,omitzero" yaml:"annotations,omitempty"`
 }
 
 // NormalizedAggregate wraps an [Aggregate] that has passed [Normalize] — its

@@ -238,8 +238,8 @@ func (m ManifestMappings) MarshalYAML() (any, error) {
 // Resolution order: name wins over type. Versioned type keys win over unversioned.
 // Schema: manifest-v1beta1.schema.json#/$defs/mapping_tier
 type MappingTier struct {
-	Type OrderedMap[string] `json:"type,omitempty,omitzero" yaml:"type,omitempty"`
-	Name OrderedMap[string] `json:"name,omitempty,omitzero" yaml:"name,omitempty"`
+	Type OrderedMap[string] `json:"type,omitzero" yaml:"type,omitempty"`
+	Name OrderedMap[string] `json:"name,omitzero" yaml:"name,omitempty"`
 	// Pointer rather than value, because "absent" and "declared empty" are
 	// two different declarations here and the value form collapses them into
 	// one. A tier that omits the key inherits the annotation bindings of the

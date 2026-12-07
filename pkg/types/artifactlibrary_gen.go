@@ -25,9 +25,9 @@ type ArtifactLibraryMetadata struct {
 	// Description A concise summary of what the library covers.
 	Description string `json:"description,omitempty" yaml:"description,omitempty"`
 	// Labels Author-declared labels. The compiler is content-neutral and does not interpret label values: they are opaque metadata, carried for whatever reads the library to match on.
-	Labels OrderedMap[string] `json:"labels,omitempty,omitzero" yaml:"labels,omitempty"`
+	Labels OrderedMap[string] `json:"labels,omitzero" yaml:"labels,omitempty"`
 	// Annotations Author-declared annotations. Same opaque-metadata posture as labels.
-	Annotations OrderedMap[string] `json:"annotations,omitempty,omitzero" yaml:"annotations,omitempty"`
+	Annotations OrderedMap[string] `json:"annotations,omitzero" yaml:"annotations,omitempty"`
 }
 
 // ArtifactLibrarySpec The ArtifactLibrary's content. spec.artifacts is required and must declare at least one bundle. spec carries additionalProperties: false — no parallel authoring modes are accepted at the envelope level. The single-authoring-mode posture keeps rendering uniform (Go template throughout) and avoids forcing authors to switch evaluation models mid-render when consuming imported bundles.

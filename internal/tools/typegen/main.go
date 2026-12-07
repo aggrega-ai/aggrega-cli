@@ -2240,8 +2240,14 @@ func emitStruct(b *strings.Builder, typeName, doc string, n schemaNode, used map
 			nested = append(nested, pending{name: nestedName, doc: p.node.Description, node: p.node})
 		}
 		jsonTag, yamlTag := p.name, p.name
+		_, orderedMap := orderedMapValueType(gt)
 		if !required[p.name] {
-			jsonTag += ",omitempty"
+			// An order-preserving container is a struct value, so omitempty does
+			// nothing to it and omitzero alone states the omission; the tag below
+			// carries only omitzero for these fields.
+			if !orderedMap {
+				jsonTag += ",omitempty"
+			}
 			yamlTag += ",omitempty"
 			// encoding/json's omitempty is a no-op on a struct VALUE, so a
 			// non-required struct-valued field emits `{}` for an author who

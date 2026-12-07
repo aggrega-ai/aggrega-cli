@@ -30,19 +30,19 @@ type TemplateContext struct {
 	Values   OrderedMap[any]    `json:"values" yaml:"values"`
 	Infra    OrderedMap[any]    `json:"infra" yaml:"infra"`
 	Locals   OrderedMap[string] `json:"locals" yaml:"locals"`
-	Provides OrderedMap[string] `json:"provides,omitempty,omitzero" yaml:"provides,omitempty"`
+	Provides OrderedMap[string] `json:"provides,omitzero" yaml:"provides,omitempty"`
 	// Features is every attachment on the node, keyed by the instance name
 	// the author gave it. One pillar for every attachment family — what
 	// differs between attachments is what they produce, not how a template
 	// reads them. An attachment written on one of the node's connections is
 	// not among them; a template reads it under that connection, at
 	// [EnrichedEdge.Features].
-	Features       OrderedMap[TemplateAttachment] `json:"features,omitempty,omitzero" yaml:"features,omitempty"`
+	Features       OrderedMap[TemplateAttachment] `json:"features,omitzero" yaml:"features,omitempty"`
 	Metadata       *TemplateMetadata              `json:"metadata,omitempty" yaml:"metadata,omitempty"`
 	AttachmentName string                         `json:"attachment_name,omitempty" yaml:"attachment_name,omitempty"`
 	Inject         *InjectPipe                    `json:"inject,omitempty" yaml:"inject,omitempty"`         // the attachment's own authored delivery pipe
 	InjectRaw      any                            `json:"inject_raw,omitempty" yaml:"inject_raw,omitempty"` // immutable Developer intent; null if omitted
-	Steps          OrderedMap[StepOutput]         `json:"steps,omitempty,omitzero" yaml:"steps,omitempty"`
+	Steps          OrderedMap[StepOutput]         `json:"steps,omitzero" yaml:"steps,omitempty"`
 	// Source is the evaluated source of the entity whose templates read it. On a
 	// Recipe's templates it is Recipe.Spec.Source, from source resolution onward,
 	// and nil for a Recipe declaring none. On a FeatureRecipe's templates it is
@@ -120,7 +120,7 @@ type ContextBlock struct {
 	// unread: no alphabet, grammar or length from any target reaches the compiler
 	// through it.
 	RenderedName string                   `json:"rendered_name,omitempty" yaml:"rendered_name,omitempty"`
-	Labels       OrderedMap[string]       `json:"labels,omitempty,omitzero" yaml:"labels,omitempty"`
+	Labels       OrderedMap[string]       `json:"labels,omitzero" yaml:"labels,omitempty"`
 	Annotations  *AnnotationBuckets       `json:"annotations,omitempty" yaml:"annotations,omitempty"`
 	Inject       InjectPipe               `json:"inject" yaml:"inject"`
 	Uses         OrderedMap[EnrichedEdge] `json:"uses" yaml:"uses"`
@@ -231,9 +231,9 @@ type InboundEdge struct {
 // AnnotationBuckets holds the three cascading annotation origins for a node.
 // Schema: template-context-v1beta1.schema.json context.annotations
 type AnnotationBuckets struct {
-	Release   OrderedMap[string] `json:"release,omitempty,omitzero" yaml:"release,omitempty"`
-	Catalog   OrderedMap[string] `json:"catalog,omitempty,omitzero" yaml:"catalog,omitempty"`
-	Aggregate OrderedMap[string] `json:"aggregate,omitempty,omitzero" yaml:"aggregate,omitempty"`
+	Release   OrderedMap[string] `json:"release,omitzero" yaml:"release,omitempty"`
+	Catalog   OrderedMap[string] `json:"catalog,omitzero" yaml:"catalog,omitempty"`
+	Aggregate OrderedMap[string] `json:"aggregate,omitzero" yaml:"aggregate,omitempty"`
 }
 
 // InjectPipe is the pre-hydrated delivery pipe available in templates.
@@ -252,10 +252,10 @@ type AnnotationBuckets struct {
 //
 // Schema: template-context-v1beta1.schema.json context.inject
 type InjectPipe struct {
-	Env        OrderedMap[string]             `json:"env,omitempty,omitzero" yaml:"env,omitempty"`
-	File       OrderedMap[string]             `json:"file,omitempty,omitzero" yaml:"file,omitempty"`
-	Arg        OrderedMap[string]             `json:"arg,omitempty,omitzero" yaml:"arg,omitempty"`
-	All        OrderedMap[string]             `json:"all,omitempty,omitzero" yaml:"all,omitempty"`
+	Env        OrderedMap[string]             `json:"env,omitzero" yaml:"env,omitempty"`
+	File       OrderedMap[string]             `json:"file,omitzero" yaml:"file,omitempty"`
+	Arg        OrderedMap[string]             `json:"arg,omitzero" yaml:"arg,omitempty"`
+	All        OrderedMap[string]             `json:"all,omitzero" yaml:"all,omitempty"`
 	Additional OrderedMap[OrderedMap[string]] `json:"-" yaml:"-"`
 }
 
@@ -515,7 +515,7 @@ type EnrichedEdge struct {
 	Socket          string                         `json:"socket" yaml:"socket"`
 	Provides        OrderedMap[string]             `json:"provides" yaml:"provides"`
 	Inject          OrderedMap[OrderedMap[string]] `json:"inject" yaml:"inject"`
-	Labels          OrderedMap[string]             `json:"labels,omitempty,omitzero" yaml:"labels,omitempty"`
+	Labels          OrderedMap[string]             `json:"labels,omitzero" yaml:"labels,omitempty"`
 	Annotations     *AnnotationBuckets             `json:"annotations,omitempty" yaml:"annotations,omitempty"`
 	Component       string                         `json:"component,omitempty" yaml:"component,omitempty"`
 	ResolvedVersion string                         `json:"resolved_version,omitempty" yaml:"resolved_version,omitempty"`
@@ -526,8 +526,8 @@ type EnrichedEdge struct {
 	// config, opaque to the core, projected at
 	// .context.uses.<alias>.{values,infra} (the uses map is alias-keyed).
 	OriginRelease bool            `json:"origin_release,omitempty" yaml:"origin_release,omitempty"`
-	Values        OrderedMap[any] `json:"values,omitempty,omitzero" yaml:"values,omitempty"`
-	Infra         OrderedMap[any] `json:"infra,omitempty,omitzero" yaml:"infra,omitempty"`
+	Values        OrderedMap[any] `json:"values,omitzero" yaml:"values,omitempty"`
+	Infra         OrderedMap[any] `json:"infra,omitzero" yaml:"infra,omitempty"`
 
 	// Features holds the attachments written on this connection, keyed by the
 	// slot name the connection's socket declares for each, in the shape the
@@ -540,7 +540,7 @@ type EnrichedEdge struct {
 	// template ranging the node's attachments to find its own by type would
 	// otherwise be handed a connection's credential as if the node had attached
 	// it. Empty for a connection that carries none.
-	Features OrderedMap[TemplateAttachment] `json:"features,omitempty,omitzero" yaml:"features,omitempty"`
+	Features OrderedMap[TemplateAttachment] `json:"features,omitzero" yaml:"features,omitempty"`
 
 	// Per-endpoint placement, carried as pure opaque data for a provider engine to
 	// resolve into a network identity (the compose engine compares resolved names
@@ -628,10 +628,10 @@ type TemplateMetadata struct {
 type TemplateAttachment struct {
 	Type            string             `json:"type" yaml:"type"`
 	ResolvedVersion string             `json:"resolved_version,omitempty" yaml:"resolved_version,omitempty"`
-	Labels          OrderedMap[string] `json:"labels,omitempty,omitzero" yaml:"labels,omitempty"`
-	Values          OrderedMap[any]    `json:"values,omitempty,omitzero" yaml:"values,omitempty"`
-	Infra           OrderedMap[any]    `json:"infra,omitempty,omitzero" yaml:"infra,omitempty"`
-	Provides        OrderedMap[string] `json:"provides,omitempty,omitzero" yaml:"provides,omitempty"`
+	Labels          OrderedMap[string] `json:"labels,omitzero" yaml:"labels,omitempty"`
+	Values          OrderedMap[any]    `json:"values,omitzero" yaml:"values,omitempty"`
+	Infra           OrderedMap[any]    `json:"infra,omitzero" yaml:"infra,omitempty"`
+	Provides        OrderedMap[string] `json:"provides,omitzero" yaml:"provides,omitempty"`
 }
 
 // StepOutput holds the outputs exported by one pipeline step for inter-step communication.
@@ -657,13 +657,13 @@ type BoundaryContext struct {
 	Path                           string                    `json:"path" yaml:"path"`
 	AssemblyPath                   string                    `json:"assembly_path,omitempty" yaml:"assembly_path,omitempty"`
 	BoundaryName                   string                    `json:"boundary_name" yaml:"boundary_name"`
-	Components                     OrderedMap[ComponentInfo] `json:"components,omitempty,omitzero" yaml:"components,omitempty"`
+	Components                     OrderedMap[ComponentInfo] `json:"components,omitzero" yaml:"components,omitempty"`
 	InternalUsesEdges              []EnrichedEdge            `json:"internal_uses_edges,omitempty" yaml:"internal_uses_edges,omitempty"`
 	OutgoingCrossBoundaryUsesEdges []EnrichedEdge            `json:"outgoing_cross_boundary_uses_edges,omitempty" yaml:"outgoing_cross_boundary_uses_edges,omitempty"`
 	IncomingCrossBoundaryUsesEdges []EnrichedEdge            `json:"incoming_cross_boundary_uses_edges,omitempty" yaml:"incoming_cross_boundary_uses_edges,omitempty"`
 	CrossBoundaryUsesEdges         []EnrichedEdge            `json:"cross_boundary_uses_edges,omitempty" yaml:"cross_boundary_uses_edges,omitempty"`
-	Labels                         OrderedMap[string]        `json:"labels,omitempty,omitzero" yaml:"labels,omitempty"`
-	Annotations                    OrderedMap[string]        `json:"annotations,omitempty,omitzero" yaml:"annotations,omitempty"`
+	Labels                         OrderedMap[string]        `json:"labels,omitzero" yaml:"labels,omitempty"`
+	Annotations                    OrderedMap[string]        `json:"annotations,omitzero" yaml:"annotations,omitempty"`
 	FeatureAttachments             []TemplateAttachment      `json:"feature_attachments,omitempty" yaml:"feature_attachments,omitempty"`
 }
 

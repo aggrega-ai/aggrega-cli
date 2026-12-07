@@ -85,10 +85,10 @@ type ContainerSpec struct {
 	ImagePullPolicy string                    `json:"imagePullPolicy,omitempty" yaml:"imagePullPolicy,omitempty"`
 	Command         []string                  `json:"command,omitempty" yaml:"command,omitempty"`
 	Args            []string                  `json:"args,omitempty" yaml:"args,omitempty"`
-	Variables       OrderedMap[string]        `json:"variables,omitempty,omitzero" yaml:"variables,omitempty"`
-	Attachments     OrderedMap[AttachmentRef] `json:"attachments,omitempty,omitzero" yaml:"attachments,omitempty"`
+	Variables       OrderedMap[string]        `json:"variables,omitzero" yaml:"variables,omitempty"`
+	Attachments     OrderedMap[AttachmentRef] `json:"attachments,omitzero" yaml:"attachments,omitempty"`
 	EnvFrom         []EnvFromSource           `json:"envFrom,omitempty" yaml:"envFrom,omitempty"`
-	Ports           OrderedMap[PortSpec]      `json:"ports,omitempty,omitzero" yaml:"ports,omitempty"`
+	Ports           OrderedMap[PortSpec]      `json:"ports,omitzero" yaml:"ports,omitempty"`
 	Resources       *ResourceSpec             `json:"resources,omitempty" yaml:"resources,omitempty"`
 	Health          *HealthSpec               `json:"health,omitempty" yaml:"health,omitempty"`
 	VolumeMounts    []VolumeMount             `json:"volumeMounts,omitempty" yaml:"volumeMounts,omitempty"`
@@ -412,7 +412,7 @@ type PersistentTemplateVolume struct {
 // description of the field.
 type ServiceSpec struct {
 	Type  string          `json:"type" yaml:"type"`
-	Ports OrderedMap[int] `json:"ports,omitempty,omitzero" yaml:"ports,omitempty"`
+	Ports OrderedMap[int] `json:"ports,omitzero" yaml:"ports,omitempty"`
 }
 
 // ResourceSpec carries container resource requests and limits.

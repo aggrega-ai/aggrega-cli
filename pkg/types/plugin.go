@@ -552,5 +552,5 @@ type PluginRuntime struct {
 	// ConfigKV carries plugin-specific configuration the runtime hands to the
 	// plugin at start, as string-to-string pairs in author order so the
 	// emitted record is byte-identical across runs.
-	ConfigKV OrderedMap[string] `json:"configKV,omitempty,omitzero" yaml:"configKV,omitempty"`
+	ConfigKV OrderedMap[string] `json:"configKV,omitzero" yaml:"configKV,omitempty"`
 }
