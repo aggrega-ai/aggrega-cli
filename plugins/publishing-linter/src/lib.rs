@@ -3,11 +3,10 @@
 
 //! Publishing-linter Wasm plugin.
 //!
-//! Convergence point for the publishing-discipline rule set. At plugin
-//! v0.1.0 the only rule registered is `schema-evolution` (PATCH /
-//! MINOR / MAJOR classification of a schema-evolution change). Subsequent rule work
-//! adds modules under [`rules`] and registers them in [`lint_rules`]'s
-//! dispatch table.
+//! Convergence point for the publishing-discipline rule set. The rules are
+//! enumerated in [`lint_rules`]'s dispatch table, each one implemented in a
+//! module under [`rules`], and the table is held in lockstep with the host's
+//! default rule set by `TestRuleIDsMatchGuestDispatchTable`.
 //!
 //! The plugin self-describes via [`describe`]; the host validates that
 //! descriptor against its plugin contract before invoking
