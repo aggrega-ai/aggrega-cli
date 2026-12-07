@@ -1037,6 +1037,67 @@ func TestTheReleaseComponentAttachmentSocketRuleReadsBothDocumentsNames(t *testi
 	}
 }
 
+// One attachment wired on both documents with overlapping sockets: socket a only
+// on the Aggregate, b only on the Release, c on both, none of them declared by
+// the Feature. The socket axis is the union, the Aggregate's sockets in its
+// order and then the Release's extras, so it runs a, c, b whatever order the
+// Release wrote them in. Each rule narrows to its own document and locates each
+// objection inside that document: the Aggregate rule raises a and c at the
+// Aggregate's attachment, the Release rule raises c and b at the Release's.
+func TestAttachmentSocketsOverTwoDocumentsLocateEachWrittenSocketInItsOwnDocument(t *testing.T) {
+	t.Parallel()
+
+	catalog := socketNameRuleCatalog()
+	na := normalized(t, socketAggregate(attachmentBlock(
+		namedFill{"audit", wiredAttachment(socketAuditType, "a", "c")},
+	)))
+	release := loadRelease(t, releaseDocument(`    edge:
+      directory: ./output
+      components:
+        web:
+          features:
+            audit:
+              type: core/audit:1.0.0
+              uses:
+                b: [anything]
+                c: [anything]
+`))
+	view := newNormalizedView(na, release, catalog, nil)
+	coordinates := newCoordinateSet(view)
+
+	aggregate, err := constraint.RunOnNodeAttachmentSockets[constraint.NormalizedView](
+		nil, coordinates, coordinates, coordinates, view, componentAttachmentSocketDeclared)
+	if err != nil {
+		t.Fatalf("the Aggregate rule's attachment socket walk returned an error: %v", err)
+	}
+	wantAggregate := []string{
+		".spec.components.web.features.audit.uses.a",
+		".spec.components.web.features.audit.uses.c",
+	}
+	if got := locatorsOf(aggregate); !equalStrings(got, wantAggregate) {
+		t.Errorf("Aggregate rule raised %v; want %v", got, wantAggregate)
+	}
+	if got := declaredSocketsOf(aggregate); !equalStrings(got, []string{"a", "c"}) {
+		t.Errorf("Aggregate rule socket sequence = %v; want [a c]", got)
+	}
+
+	released, err := constraint.RunOnNodeAttachmentSockets[constraint.NormalizedView](
+		nil, coordinates, coordinates.inRelease(), coordinates, view, releaseComponentAttachmentSocketDeclared)
+	if err != nil {
+		t.Fatalf("the Release rule's attachment socket walk returned an error: %v", err)
+	}
+	wantRelease := []string{
+		".spec.boundaries.edge.components.web.features.audit.uses.c",
+		".spec.boundaries.edge.components.web.features.audit.uses.b",
+	}
+	if got := locatorsOf(released); !equalStrings(got, wantRelease) {
+		t.Errorf("Release rule raised %v; want %v", got, wantRelease)
+	}
+	if got := declaredSocketsOf(released); !equalStrings(got, []string{"c", "b"}) {
+		t.Errorf("Release rule socket sequence = %v; want [c b]", got)
+	}
+}
+
 // nestedScope builds one declared scope carrying an attachment block, wrapped in
 // the outer scopes named before it, and returns the outermost scope's own name
 // beside it.

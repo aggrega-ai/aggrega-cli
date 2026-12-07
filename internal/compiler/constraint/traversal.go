@@ -786,7 +786,13 @@ func RunOnNodeAttachments[V View](
 // in node order, then attachment order, then socket order.
 //
 // The axis is the wired set and never the set the attached Feature declares —
-// the enumerator's own contract, stated there and not restated here. What the
+// the enumerator's own contract, stated there and not restated here. An
+// attachment wired in both the Aggregate and the Release has one merged axis:
+// the Aggregate's sockets in its order, then the sockets only the Release
+// wires in the Release's order; a socket written in both is visited once, in
+// the Aggregate's position. The site the traversal is given decides which
+// document locates a finding, so a rule that must object only to the sockets
+// of one document narrows to that document itself. What the
 // Feature declares is a fact keyed by its type, which a rule over one of these
 // sockets reads and compares the socket it was invoked for against.
 //
