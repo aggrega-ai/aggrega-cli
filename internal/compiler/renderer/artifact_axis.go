@@ -121,7 +121,7 @@ func (r *RenderResult) HydratedArtifactAxis(sourceFile func(node string) string)
 // sourceFile labels the file a node's entries were written in, for positioning a
 // finding; it may be nil.
 //
-// It returns nil when the render published no presentation to read that fact
+// It returns nil when the render published no view to read that fact
 // from, for the reason the sibling above returns nil.
 func (r *RenderResult) RenderedArtifactAxis(sourceFile func(node string) string) *ArtifactAxis {
 	if r == nil || r.RenderedView == nil {

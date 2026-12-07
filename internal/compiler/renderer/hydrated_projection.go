@@ -690,7 +690,7 @@ type attachmentOwnerInputs struct {
 	emittedFacts constraint.EmittedView
 
 	// callerPresentationSupplied reports whether the render's CALLER handed in the
-	// presentation this render's chain extends.
+	// view this render's chain extends.
 	//
 	// It is what separates the two ways emittedFacts can be nil, and the separation
 	// matters because one of them must not be silent. A caller that supplied
@@ -830,7 +830,7 @@ type ownerProducts struct {
 	emittedFacts constraint.EmittedView
 
 	// callerPresentationSupplied reports whether the render's caller handed in the
-	// presentation the chain extends, which is what tells a render asked for by a
+	// view the chain extends, which is what tells a render asked for by a
 	// caller assembling its own input from a chain that broke in this package.
 	callerPresentationSupplied bool
 }

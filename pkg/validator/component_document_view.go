@@ -37,20 +37,22 @@ import (
 // itself carries is the obligation asserted at the bottom of this file: a
 // Component fact added to the registry stops this type compiling, and a fact
 // carried by any other kind does not reach it.
-// componentPresentation names which of a Component's document-stage facts a
-// presentation was built to answer.
+//
+// componentPresentation names which of a Component's document-stage facts the
+// view offers: the form a componentDocumentView was built in, to answer those
+// facts.
 //
 // It exists because the Component's facts are read off two different things. The
 // assertion facts are read off the chain a resolve walked, which a load holding
 // one file does not have; the schema keys are read off the authored block, which
 // a resolve holding a merged chain no longer distinguishes from its base's. So a
-// presentation carries one or the other, while the obligation interface holds this
+// view carries one or the other, while the obligation interface holds this
 // type to answering all of them — and the honest answer to the facts it was not
 // built for is a refusal rather than an empty one, which a rule cannot tell from
 // an entity that declared nothing.
 //
-// The values are the phrase the refusal reads, so what a presentation carries is
-// said once rather than once in the field and again in each message.
+// The values are the phrase the refusal reads, so what a view carries is said
+// once rather than once in the field and again in each message.
 type componentPresentation string
 
 const (
@@ -60,7 +62,7 @@ const (
 	componentDeclaredSelectors componentPresentation = "the selectors the Component's own document declares"
 
 	// componentMapsOfNames is read by the document envelope's gate, which
-	// presents the Component as it arrives; no presentation built here carries
+	// presents the Component as it arrives; no view built here carries
 	// it, so asking one of them for it is refused.
 	componentMapsOfNames componentPresentation = "the keys the Component's own document writes into its maps of names, which the document envelope's gate presents"
 )
@@ -71,8 +73,8 @@ type componentDocumentView struct {
 	// bodies for exactly the Component's own facts.
 	constraint.ComponentDocumentBase
 
-	// presents is what this value was built from, and every accessor outside that
-	// presentation refuses.
+	// presents is the form this value was built in, and every accessor outside that
+	// form refuses.
 	presents componentPresentation
 
 	// path is the workspace-relative file the document was read from. It is the
@@ -101,15 +103,15 @@ type componentDocumentView struct {
 
 	// pillarKeys are the top-level keys the authored schema block declares, in
 	// the order the author wrote them. They are the Component's half of the
-	// schema-block presentation and are empty on every other.
+	// schema-block view and are empty on every other.
 	pillarKeys []string
 
 	// shape is what the walk found about the chain's structure, on a
-	// presentation built from that walk and empty on every other.
+	// view built from that walk and empty on every other.
 	shape extendsChainShape
 
 	// socketSelectors and slotSelectors are the selectors the document declares
-	// on its sockets and on its slots, on a presentation built from the
+	// on its sockets and on its slots, on a view built from the
 	// document's own declarations and empty on every other.
 	socketSelectors []constraint.DeclaredSelector
 	slotSelectors   []constraint.DeclaredSelector
@@ -120,7 +122,7 @@ type componentDocumentView struct {
 // root last.
 //
 // The answers are read here rather than taken from the caller because the reading
-// has exactly one producer, and routing the presentation through it is what keeps
+// has exactly one producer, and routing the view through it is what keeps
 // the fact single-valued. A caller passing its own name list could pass one read
 // from a different chain, or read differently.
 //
@@ -194,7 +196,7 @@ func (v componentDocumentView) ComponentSchemaPillarKeys(document string) []stri
 //
 // It is a second constructor rather than a second field on the first, because
 // the two are built at different moments from different things: the assertion
-// presentation is built from a chain that walked cleanly, and this one is built
+// view is built from a chain that walked cleanly, and this one is built
 // from the walk's outcome whether it did or not. A constructor answering both
 // would have to accept a chain it may not have.
 //
@@ -302,7 +304,7 @@ func (v componentDocumentView) ComponentSlotSelectors(document string) []constra
 }
 
 // ComponentAssertionNames is presented where the document envelope's gate reads
-// the Component as it arrives, and no presentation built here carries it.
+// the Component as it arrives, and no view built here carries it.
 func (v componentDocumentView) ComponentAssertionNames(document string) []string {
 	v.refuseOtherDocument(document, "ComponentAssertionNames")
 	v.refuseOtherPresentation(componentMapsOfNames, "ComponentAssertionNames")
@@ -310,7 +312,7 @@ func (v componentDocumentView) ComponentAssertionNames(document string) []string
 }
 
 // ComponentAttachmentSlotNames is presented where the document envelope's gate
-// reads the Component as it arrives, and no presentation built here carries it.
+// reads the Component as it arrives, and no view built here carries it.
 func (v componentDocumentView) ComponentAttachmentSlotNames(document string) []string {
 	v.refuseOtherDocument(document, "ComponentAttachmentSlotNames")
 	v.refuseOtherPresentation(componentMapsOfNames, "ComponentAttachmentSlotNames")
@@ -351,9 +353,9 @@ func (v componentDocumentView) refuseOtherDocument(document, accessor string) {
 //
 // The second assertion is the half the embedded base cannot supply. Embedding
 // makes every document-stage fact compile, so the view assertion alone would
-// accept a presentation answering none of them; naming the kind's own obligation
+// accept a view answering none of them; naming the kind's own obligation
 // is what makes a Component fact added to the registry fail here, and on no
-// presentation of another kind.
+// view of another kind.
 var (
 	_ constraint.DocumentView           = componentDocumentView{}
 	_ constraint.ComponentDocumentFacts = componentDocumentView{}
