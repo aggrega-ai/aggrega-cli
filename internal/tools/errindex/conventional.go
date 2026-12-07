@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/tools/raisescan"
 )
 
 // conventionalName matches the declaration convention a reader takes for a
@@ -81,7 +83,7 @@ func conventionalDecls(file *ast.File, path, pkgDir string, imports map[string]s
 				continue
 			}
 			form := "a function declaration"
-			if !yieldsErrorAlone(d.Type) {
+			if !raisescan.YieldsErrorAlone(d.Type) {
 				form = "a function declaration that does not take nothing and return one error"
 			}
 			var reaches []string

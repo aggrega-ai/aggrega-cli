@@ -6,7 +6,6 @@ package main
 import (
 	"fmt"
 	"go/ast"
-	"go/build/constraint"
 	"go/parser"
 	"go/token"
 	"os"
@@ -14,6 +13,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/tools/raisescan"
 )
 
 // errorsPackageDir is the module-relative directory of the package that declares
@@ -98,159 +99,6 @@ func (id Identity) admitted() bool { return id.Raised || id.DeclaredAhead != "" 
 // loses the package a caller was told to import.
 func (id Identity) Handle() string { return id.Pkg + "." + id.Name }
 
-// skipDirs are directory names whose contents declare nothing the matching
-// surface contains: version-control and dependency trees, and the deliberately
-// malformed fixtures under testdata.
-//
-// The plugin tree is deliberately not among them. What shares no identity with
-// the host binary is a guest's entry point, which is constrained to the
-// WebAssembly guest target and compiled into nothing else; the translation core
-// beside it carries no constraint at all and builds for the host and the guest
-// alike, so the conditions it declares are the very ones a caller matches. That
-// line runs between files rather than around a directory, so it is read per file
-// by [guestEntryPoint] and not written down here as a path.
-var skipDirs = map[string]bool{
-	".git":         true,
-	"vendor":       true,
-	"node_modules": true,
-	"testdata":     true,
-}
-
-// wasmGuestTags are the build tags only a WebAssembly guest target satisfies:
-// the operating system a guest is built for, and the architecture it is built
-// as.
-//
-// This set is the whole of what separates a guest's entry point from the core
-// beside it, so it is declared once and consulted by both axes a build
-// constraint can be written on — the //go:build expression and the file name.
-var wasmGuestTags = map[string]bool{
-	"wasip1": true,
-	"wasm":   true,
-}
-
-// maxConstraintTags bounds the enumeration in [requiresGuestTag]. A build
-// constraint names a handful of tags at most; the bound exists so that an
-// expression naming an implausible number of them is refused by name, rather
-// than silently taking a fallback in whichever direction happens to be
-// convenient.
-const maxConstraintTags = 16
-
-// guestEntryPoint reports whether a file's build constraints can be satisfied
-// only by a WebAssembly guest target.
-//
-// That is the property the matching surface turns on, and it is read from each
-// file rather than from where the file sits. A guest's entry point is
-// constrained to the guest target, so it enters no host binary and publishes
-// nothing a caller can match; a shared core carries no constraint, builds for
-// host and guest alike, and declares the conditions a caller reaches through an
-// ordinary import. Deciding this by directory would restate the same split as a
-// list of paths, and a guest added later would sit outside the list while
-// looking exactly like one inside it.
-//
-// Both axes are read. The expression is decided by satisfiability with the guest
-// tags held false; the file name is decided by its final underscore-separated
-// segment, which is where a target suffix restricting the file to a guest
-// appears.
-func guestEntryPoint(path string, file *ast.File) (bool, error) {
-	if wasmGuestTags[targetSuffix(path)] {
-		return true, nil
-	}
-	expr, err := buildConstraint(file)
-	if err != nil || expr == nil {
-		return false, err
-	}
-	return requiresGuestTag(expr)
-}
-
-// targetSuffix returns the build-target suffix a file name carries, which Go
-// reads from the final underscore-separated segment of the name.
-//
-// A name with no underscore carries no suffix at all: the constrained form is
-// name_target.go, so a file called wasm.go is restricted by nothing and its
-// declarations belong to every build.
-func targetSuffix(path string) string {
-	base := strings.TrimSuffix(filepath.Base(path), ".go")
-	i := strings.LastIndex(base, "_")
-	if i < 0 {
-		return ""
-	}
-	return base[i+1:]
-}
-
-// buildConstraint returns the //go:build expression the file carries, or nil
-// when it carries none. Only a comment above the package clause is read, which
-// is where the toolchain requires the constraint to sit.
-func buildConstraint(file *ast.File) (constraint.Expr, error) {
-	for _, group := range file.Comments {
-		if group.Pos() > file.Package {
-			break
-		}
-		for _, c := range group.List {
-			if !constraint.IsGoBuild(c.Text) {
-				continue
-			}
-			return constraint.Parse(c.Text)
-		}
-	}
-	return nil, nil
-}
-
-// requiresGuestTag reports whether expr is unsatisfiable unless one of
-// [wasmGuestTags] holds.
-//
-// It decides that by enumerating the assignments of the tags expr actually
-// names, with the guest tags held false: when no such assignment satisfies expr,
-// no build lacking a guest target can include the file. Enumerating is what
-// makes the answer exact. A structural recursion over the expression would have
-// to treat each operand as independent, and a tag appearing on both sides of an
-// operator — unix && !unix — is then read as satisfiable when it is not.
-//
-// Holding the guest tags false rather than testing one reference target is what
-// keeps the result a function of the tree alone. A file excluded from the target
-// that happens to be running the scan is a different property, and reading that
-// one would make the identity set differ between the machines it is generated
-// on.
-func requiresGuestTag(expr constraint.Expr) (bool, error) {
-	var free []string
-	seen := map[string]bool{}
-	var collect func(constraint.Expr)
-	collect = func(e constraint.Expr) {
-		switch v := e.(type) {
-		case *constraint.TagExpr:
-			if wasmGuestTags[v.Tag] || seen[v.Tag] {
-				return
-			}
-			seen[v.Tag] = true
-			free = append(free, v.Tag)
-		case *constraint.NotExpr:
-			collect(v.X)
-		case *constraint.AndExpr:
-			collect(v.X)
-			collect(v.Y)
-		case *constraint.OrExpr:
-			collect(v.X)
-			collect(v.Y)
-		}
-	}
-	collect(expr)
-	if len(free) > maxConstraintTags {
-		return false, fmt.Errorf("the build constraint %q names %d tags, more than the %d this scan enumerates",
-			expr.String(), len(free), maxConstraintTags)
-	}
-	for mask := 0; mask < 1<<len(free); mask++ {
-		on := make(map[string]bool, len(free))
-		for i, tag := range free {
-			if mask&(1<<i) != 0 {
-				on[tag] = true
-			}
-		}
-		if expr.Eval(func(tag string) bool { return on[tag] }) {
-			return false, nil
-		}
-	}
-	return true, nil
-}
-
 // registered is what one registration declares: the two codes the identity is
 // registered under and the message it renders. It is keyed by the package-local
 // name the registration is bound to, which is the name the accessor beside it
@@ -289,15 +137,6 @@ type declaredPlace struct {
 	unreadable  string
 }
 
-// accessorTarget is what an accessor's body yields. Exactly one field is set:
-// the package-local name of the registration that declares the identity, or the
-// qualified handle of an identity in another package that the accessor
-// re-exports.
-type accessorTarget struct {
-	local string
-	alias string
-}
-
 // scan reads every non-test Go file under root and returns the identities the
 // module declares, ordered by package then name so the output is a function of
 // the tree alone and not of the order the filesystem happened to yield.
@@ -320,7 +159,7 @@ type accessorTarget struct {
 // and the same parse — a second walk would be a second recogniser of which files
 // count, and two recognisers of one population agree until the day a file takes
 // a shape only one of them reads. What counts as reaching a condition, and the
-// occurrences that are excluded, is [collectRaiseSites]; what counts as a
+// occurrences that are excluded, is [raisescan.Reach.Read]; what counts as a
 // severity declaration is [collectAdvisories].
 //
 // Reaching a condition has two spellings and only one of them is the accessor.
@@ -355,63 +194,22 @@ type accessorTarget struct {
 // because it reaches its condition through something other than a call to that
 // condition's accessor.
 func scan(root, modulePath string) ([]Identity, error) {
-	type accessorDecl struct {
-		pkg    string
-		name   string
-		target accessorTarget
-	}
-
 	registrations := map[string]registered{} // pkgDir + "." + local name
-	accessors := []accessorDecl{}            // in discovery order, sorted later
+	accessors := []raisescan.Declared{}      // in discovery order, sorted later
 	seen := map[string]bool{}                // accessor handles already declared
-	raised := map[string]bool{}              // handles production code invokes
-	named := map[string]bool{}               // pkgDir + "." + every package-local name production code mentions
+	reach := raisescan.NewReach()            // what production code reaches, resolved against the accessors below
 	advisory := map[string]bool{}            // handles a check declares at warning severity
 	conventional := []conventionalDecl{}     // every package-level name matching the condition convention
 
-	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		if info.IsDir() {
-			if path != root && skipDirs[info.Name()] {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		rel, rerr := filepath.Rel(root, filepath.Dir(path))
-		if rerr != nil {
-			return rerr
-		}
-		pkgDir := filepath.ToSlash(rel)
-		if pkgDir == "." {
-			pkgDir = ""
-		}
-
-		fset := token.NewFileSet()
-		// Comments are retained because a build constraint is one, and the
-		// constraint is what separates a guest's entry point from the core beside
-		// it.
-		file, perr := parser.ParseFile(fset, path, nil, parser.ParseComments)
-		if perr != nil {
-			return fmt.Errorf("parse %s: %w", path, perr)
-		}
-		guest, gerr := guestEntryPoint(path, file)
-		if gerr != nil {
-			return fmt.Errorf("%s: %w", path, gerr)
-		}
-
-		imports := importMap(file, modulePath)
+	err := raisescan.Walk(root, modulePath, func(src raisescan.Source) error {
+		path, file, pkgDir, imports, guest := src.Path, src.File, src.Pkg, src.Imports, src.Guest
 
 		// Raise sites are read from every production file, a guest's entry point
 		// included; declarations are read only from the files a host build can
 		// reach. The two questions take different file sets deliberately, and
-		// [collectRaiseSites] records why: a condition declared in a shared core
+		// [raisescan.Reach.Read] records why: a condition declared in a shared core
 		// and raised only from the guest beside it is raised.
-		collectRaiseSites(raised, named, file, pkgDir, imports)
+		reach.Read(src)
 
 		// Check declarations are read from the same file set as raise sites, and
 		// for the same reason: a check is production code that runs, and where it
@@ -436,7 +234,7 @@ func scan(root, modulePath string) ([]Identity, error) {
 		for _, decl := range file.Decls {
 			switch d := decl.(type) {
 			case *ast.FuncDecl:
-				name, target, ok := accessor(d, imports)
+				name, target, ok := raisescan.Accessor(d, imports)
 				if !ok {
 					continue
 				}
@@ -449,7 +247,7 @@ func scan(root, modulePath string) ([]Identity, error) {
 					return fmt.Errorf("%s: %s declared twice", path, h)
 				}
 				seen[h] = true
-				accessors = append(accessors, accessorDecl{pkg: pkgDir, name: name, target: target})
+				accessors = append(accessors, raisescan.Declared{Pkg: pkgDir, Name: name, Target: target})
 			case *ast.GenDecl:
 				if d.Tok != token.CONST && d.Tok != token.VAR {
 					continue
@@ -490,26 +288,12 @@ func scan(root, modulePath string) ([]Identity, error) {
 		return nil, err
 	}
 
-	// The mention side of the raise question is resolved once the whole tree has
-	// been read, and only here can it be: a package-local binding is
-	// package-scoped, so the accessor that publishes it may be declared in any
-	// file of that package — either side of the raise that names it. Joining per
-	// file would make a condition's raise state depend on the order the walk
-	// reached the two files in, which is an answer about the filesystem rather
-	// than about the tree.
-	//
-	// The binding is taken from the accessor's own declaration, which is what
-	// [accessor] already returns, so the correspondence between a published name
-	// and the value behind it is read rather than inferred from a spelling
-	// convention the compiler does not enforce.
-	for _, acc := range accessors {
-		if acc.target.local == "" {
-			continue
-		}
-		if named[acc.pkg+"."+acc.target.local] {
-			raised[acc.pkg+"."+acc.name] = true
-		}
-	}
+	// Whether each condition is raised is answered once the whole tree has been
+	// read, by the reader the generator shares with the sentinel census: a raise
+	// that names a package-local binding can only be joined to the accessor
+	// publishing it after every file of that package has been seen. See
+	// [raisescan.Reach.Resolve].
+	raised := reach.Resolve(accessors)
 
 	// The declaring accessors are resolved first, because a re-export takes the
 	// code and the message registered against the identity it forwards to and
@@ -518,10 +302,10 @@ func scan(root, modulePath string) ([]Identity, error) {
 	byHandle := map[string]*Identity{}
 	out := make([]Identity, 0, len(accessors))
 	for _, acc := range accessors {
-		if acc.target.alias != "" {
+		if acc.Target.Alias != "" {
 			continue
 		}
-		reg, ok := registrations[acc.pkg+"."+acc.target.local]
+		reg, ok := registrations[acc.Pkg+"."+acc.Target.Local]
 		if !ok {
 			// The accessor returns a package-local name that no registration
 			// binds, so the handle names no identity: matching it would read
@@ -530,7 +314,7 @@ func scan(root, modulePath string) ([]Identity, error) {
 			// leaving it exported and apparently matchable.
 			return nil, fmt.Errorf("%s.%s returns %s, which no registration in that package binds; "+
 				"a caller matching the handle would match whatever that name holds rather than a declared condition",
-				acc.pkg, acc.name, acc.target.local)
+				acc.Pkg, acc.Name, acc.Target.Local)
 		}
 		if reg.shortCode == "" {
 			// Reported rather than served with an empty column, for the reason
@@ -542,12 +326,12 @@ func scan(root, modulePath string) ([]Identity, error) {
 			// this is the earlier, cheaper place to say so.
 			return nil, fmt.Errorf("%s.%s registers no short code; "+
 				"every condition declares one, and a listing that showed none for this handle "+
-				"would read as a condition without one", acc.pkg, acc.name)
+				"would read as a condition without one", acc.Pkg, acc.Name)
 		}
-		byHandle[acc.pkg+"."+acc.name] = &Identity{
-			Pkg: acc.pkg, Name: acc.name, Code: reg.code, ShortCode: reg.shortCode, Message: reg.message,
-			DeclaredAhead: reg.declaredAhead, Raised: raised[acc.pkg+"."+acc.name],
-			Advisory: advisory[acc.pkg+"."+acc.name],
+		byHandle[acc.Pkg+"."+acc.Name] = &Identity{
+			Pkg: acc.Pkg, Name: acc.Name, Code: reg.code, ShortCode: reg.shortCode, Message: reg.message,
+			DeclaredAhead: reg.declaredAhead, Raised: raised[acc.Pkg+"."+acc.Name],
+			Advisory: advisory[acc.Pkg+"."+acc.Name],
 		}
 	}
 	// A re-export forwards to a DECLARING accessor and never to another
@@ -558,52 +342,46 @@ func scan(root, modulePath string) ([]Identity, error) {
 	// order the two happened to be walked in.
 	reExported := map[string]bool{}
 	for _, acc := range accessors {
-		if acc.target.alias != "" {
-			reExported[acc.pkg+"."+acc.name] = true
+		if acc.Target.Alias != "" {
+			reExported[acc.Pkg+"."+acc.Name] = true
 		}
 	}
-	// Every re-export is resolved to its origin, and raise credit is propagated
-	// to that origin, BEFORE any re-exported identity is built. A re-export and
-	// the identity it forwards to are one value, so raising either raises both —
-	// and an origin read before every one of its re-exports had been credited
-	// would carry the wrong answer into whichever of them happened to be built
-	// first, which is a result that depends on walk order rather than on the
-	// tree.
+	// Every re-export is resolved to its origin BEFORE any re-exported identity is
+	// built. Raise credit already travels both ways between a re-export and the
+	// identity it forwards to, because the two are one value; see
+	// [raisescan.Reach.Resolve].
 	origins := make(map[string]*Identity, len(accessors))
 	for _, acc := range accessors {
-		if acc.target.alias == "" {
+		if acc.Target.Alias == "" {
 			continue
 		}
-		origin, ok := byHandle[acc.target.alias]
+		origin, ok := byHandle[acc.Target.Alias]
 		if !ok {
-			if reExported[acc.target.alias] {
+			if reExported[acc.Target.Alias] {
 				return nil, fmt.Errorf("%s.%s re-exports %s, which is itself a re-export; "+
 					"a re-export names the identity it forwards to, so a chain would print a reader "+
 					"a second name to follow rather than the one that declares the condition",
-					acc.pkg, acc.name, acc.target.alias)
+					acc.Pkg, acc.Name, acc.Target.Alias)
 			}
-			return nil, fmt.Errorf("%s.%s re-exports %s, which registers no message", acc.pkg, acc.name, acc.target.alias)
+			return nil, fmt.Errorf("%s.%s re-exports %s, which registers no message", acc.Pkg, acc.Name, acc.Target.Alias)
 		}
-		origins[acc.pkg+"."+acc.name] = origin
-		if raised[acc.pkg+"."+acc.name] {
-			origin.Raised = true
-		}
+		origins[acc.Pkg+"."+acc.Name] = origin
 		// A check naming a re-export declares the severity of the one value both
 		// names reach, so the credit is propagated to the origin exactly as raise
 		// credit is — and before any re-exported identity is built, so the answer
 		// does not depend on which of them the walk reached first.
-		if advisory[acc.pkg+"."+acc.name] {
+		if advisory[acc.Pkg+"."+acc.Name] {
 			origin.Advisory = true
 		}
 	}
 	for _, acc := range accessors {
-		if acc.target.alias == "" {
+		if acc.Target.Alias == "" {
 			continue
 		}
-		origin := origins[acc.pkg+"."+acc.name]
-		byHandle[acc.pkg+"."+acc.name] = &Identity{
-			Pkg: acc.pkg, Name: acc.name, Code: origin.Code, ShortCode: origin.ShortCode,
-			Message: origin.Message, AliasOf: acc.target.alias,
+		origin := origins[acc.Pkg+"."+acc.Name]
+		byHandle[acc.Pkg+"."+acc.Name] = &Identity{
+			Pkg: acc.Pkg, Name: acc.Name, Code: origin.Code, ShortCode: origin.ShortCode,
+			Message: origin.Message, AliasOf: acc.Target.Alias,
 			DeclaredAhead: origin.DeclaredAhead, Raised: origin.Raised,
 			Advisory: origin.Advisory,
 		}
@@ -617,7 +395,7 @@ func scan(root, modulePath string) ([]Identity, error) {
 	}
 
 	for _, acc := range accessors {
-		id := byHandle[acc.pkg+"."+acc.name]
+		id := byHandle[acc.Pkg+"."+acc.Name]
 		id.Importable = importable(id.Pkg)
 		out = append(out, *id)
 	}
@@ -815,38 +593,6 @@ func retirementEntry(el ast.Expr) (Retirement, error) {
 	return out, nil
 }
 
-// importMap maps each in-module import's local name to its module-relative
-// directory. Out-of-module imports are dropped: a re-export can only forward to
-// an identity this scan can resolve.
-func importMap(file *ast.File, modulePath string) map[string]string {
-	out := map[string]string{}
-	for _, spec := range file.Imports {
-		p, err := strconv.Unquote(spec.Path.Value)
-		if err != nil {
-			continue
-		}
-		if p != modulePath && !strings.HasPrefix(p, modulePath+"/") {
-			continue
-		}
-		dir := strings.TrimPrefix(strings.TrimPrefix(p, modulePath), "/")
-		local := lastSegment(dir)
-		if spec.Name != nil {
-			local = spec.Name.Name
-		}
-		out[local] = dir
-	}
-	return out
-}
-
-// lastSegment returns the default local name of an import: its final path
-// segment, which an explicit alias in the import spec overrides.
-func lastSegment(dir string) string {
-	if i := strings.LastIndex(dir, "/"); i >= 0 {
-		return dir[i+1:]
-	}
-	return dir
-}
-
 // errorsPackageAlias reports the local name the file uses for the package that
 // declares Code, and whether the file IS that package — in which case the
 // declarations are unqualified.
@@ -860,77 +606,6 @@ func errorsPackageAlias(imports map[string]string, pkgDir string) (string, bool)
 		}
 	}
 	return "", false
-}
-
-// accessor reports the exported name an accessor declares and what its body
-// yields, for the two shapes that publish an identity:
-//
-//	func ErrX() error { return errX }              // declares, over a registration
-//	func ErrX() error { return otherpkg.ErrY() }   // re-exports another package's
-//
-// The signature is checked rather than the name alone. A name beginning "Err"
-// is not on its own evidence of an accessor — a package-level formatting or
-// predicate helper can share the prefix — and it is the empty parameter list
-// with a single unnamed `error` result that tells them apart.
-//
-// A body forwarding to another accessor in the SAME package is deliberately not
-// recognised. Such a handle names an identity that is already reachable under
-// its own name from the same import, so admitting it would put one condition on
-// the page twice, under a second name a reader gains nothing by matching. The
-// omission is stated on [scan] as a cost rather than left to be inferred here.
-func accessor(fd *ast.FuncDecl, imports map[string]string) (string, accessorTarget, bool) {
-	none := accessorTarget{}
-	if fd.Recv != nil || fd.Body == nil || fd.Name == nil {
-		return "", none, false
-	}
-	name := fd.Name.Name
-	if !strings.HasPrefix(name, "Err") || !yieldsErrorAlone(fd.Type) {
-		return "", none, false
-	}
-	if len(fd.Body.List) != 1 {
-		return "", none, false
-	}
-	ret, ok := fd.Body.List[0].(*ast.ReturnStmt)
-	if !ok || len(ret.Results) != 1 {
-		return "", none, false
-	}
-	switch v := ret.Results[0].(type) {
-	case *ast.Ident:
-		return name, accessorTarget{local: v.Name}, true
-	case *ast.CallExpr:
-		sel, ok := v.Fun.(*ast.SelectorExpr)
-		if !ok || len(v.Args) != 0 || !strings.HasPrefix(sel.Sel.Name, "Err") {
-			return "", none, false
-		}
-		pkgIdent, ok := sel.X.(*ast.Ident)
-		if !ok {
-			return "", none, false
-		}
-		dir, ok := imports[pkgIdent.Name]
-		if !ok {
-			return "", none, false
-		}
-		return name, accessorTarget{alias: dir + "." + sel.Sel.Name}, true
-	}
-	return "", none, false
-}
-
-// yieldsErrorAlone reports whether the signature takes nothing and returns a
-// single unnamed error, which is the shape that distinguishes an accessor from
-// any other function sharing the name prefix.
-func yieldsErrorAlone(ft *ast.FuncType) bool {
-	if ft.TypeParams != nil || (ft.Params != nil && len(ft.Params.List) != 0) {
-		return false
-	}
-	if ft.Results == nil || len(ft.Results.List) != 1 {
-		return false
-	}
-	result := ft.Results.List[0]
-	if len(result.Names) != 0 {
-		return false
-	}
-	id, ok := result.Type.(*ast.Ident)
-	return ok && id.Name == "error"
 }
 
 // registration reports the package-local name and the declared content of

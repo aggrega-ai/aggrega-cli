@@ -44,7 +44,7 @@
 // not written at those sites at all. Both are read, the binding taken from the
 // accessor's own declaration rather than from a spelling convention. What is
 // excluded, and why each exclusion is what keeps the report able to have a
-// member, is recorded at [collectRaiseSites].
+// member, is recorded at [raisescan.Reach.Read].
 //
 // Absence is never silent. Every -out run names every excluded registration, and
 // every condition published as declared-ahead, so a condition cannot become

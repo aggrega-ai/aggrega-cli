@@ -8,6 +8,8 @@ import (
 	"go/ast"
 	"sort"
 	"strings"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/tools/raisescan"
 )
 
 // constraintPackageDir is the module-relative directory of the package that
@@ -123,7 +125,7 @@ func collectAdvisories(advisory map[string]bool, file *ast.File, pkgDir string, 
 		if !namesConstraintSymbol(severity, warningSeverityName, local, isConstraintPkg) {
 			return true
 		}
-		h, readable := invokedHandle(sentinelCall(sentinel), pkgDir, imports)
+		h, readable := raisescan.InvokedHandle(sentinelCall(sentinel), pkgDir, imports)
 		if !readable {
 			unreadable = append(unreadable, pkgDir)
 			return true

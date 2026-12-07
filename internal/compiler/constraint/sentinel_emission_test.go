@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/tools/raisescan"
 )
 
 // The sentinel-emission assertion.
@@ -604,20 +606,42 @@ func TestSentinelEmissionSitesAreTheFrameworkDispatch(t *testing.T) {
 			strings.Join(scannedRoots, ", "))
 	}
 
-	var offFramework, unemitted, withinFramework, forwarding []string
+	raisedPerDetector := detectorRaised(t)
+
+	var offFramework, unemitted, withinFramework, forwarding, unattributed []string
 	for _, name := range declared {
 		sites := emitters[name]
-		if len(sites) == 0 {
+		detected, tracked := raisedPerDetector[name]
+		switch {
+		case len(sites) == 0 && len(forwards[name]) > 0:
 			// A sentinel with no site of its own whose declaration names
 			// another sentinel is a forwarding declaration, not a rule nothing
 			// raises. Only the no-site set is read this way: one that does have
 			// sites is already answered truthfully, and re-reading it here would
 			// move a name out of a count that describes it correctly.
-			if len(forwards[name]) > 0 {
-				forwarding = append(forwarding, name)
-			} else {
-				unemitted = append(unemitted, name)
-			}
+			forwarding = append(forwarding, name)
+			continue
+		case tracked && !detected:
+			// Whether a condition is raised is decided by the shared reader the
+			// published condition reference is generated from, never by this
+			// census's own naming reading, so the two cannot answer differently.
+			// This holds whether or not the census saw sites: a name only
+			// mentioned, or only matched, is a site to the census and no raise
+			// to the reader.
+			unemitted = append(unemitted, name)
+			continue
+		case len(sites) == 0 && !tracked:
+			// No accessor publishes the name, so the shared reader has no
+			// handle to answer for and the census's own reading is all there is.
+			unemitted = append(unemitted, name)
+			continue
+		case len(sites) == 0:
+			// Raised, per the shared reader, by a path this census attributes
+			// to no host: it cannot say whether the dispatch is the only
+			// emission path. Named, not failed, because the raise itself is
+			// sound; [TestSentinelCensusAgreesWithRaisedDetector] fails on the
+			// disagreement.
+			unattributed = append(unattributed, name)
 			continue
 		}
 		outside := false
@@ -718,6 +742,11 @@ func TestSentinelEmissionSitesAreTheFrameworkDispatch(t *testing.T) {
 			"which is why it is reported apart from those.",
 			len(forwarding), strings.Join(namedList(namedWithForwards(forwarding, forwards), 12), "; "))
 	}
+	if len(unattributed) > 0 {
+		t.Logf("%d sentinel(s) are raised, per the shared raise reader, from a path the census attributes "+
+			"to no emission host, so whether the dispatch is their only emission path is unread: %s.",
+			len(unattributed), strings.Join(namedList(unattributed, 12), ", "))
+	}
 	assertUnemittedSentinels(t, unemitted)
 	assertEveryConditionDeclaresItsPlace(t, declared, forwarding, declaredAt, placements)
 
@@ -781,8 +810,82 @@ func assertOffFrameworkCeiling(t *testing.T, ratcheted, declared int) {
 	}
 }
 
-// assertUnemittedSentinels blocks on any sentinel the census finds no emission
-// site for.
+// detectorRaised returns, for every sentinel name an accessor publishes in this
+// module, whether the shared raise reader says production code raises it. The
+// reader keys on (package, name); this census keys on the bare name, so two
+// same-named conditions in different packages read as raised when either is.
+// That is the census's own granularity, and the only one a comparison with it
+// can use.
+func detectorRaised(t *testing.T) map[string]bool {
+	t.Helper()
+
+	handles, err := raisescan.Raised(moduleRoot, readModulePath(t, moduleRoot))
+	if err != nil {
+		t.Fatalf("read which conditions production code raises under %s: %v", moduleRoot, err)
+	}
+	byName := map[string]bool{}
+	for handle, raised := range handles {
+		name := handle[strings.LastIndex(handle, ".")+1:]
+		byName[name] = byName[name] || raised
+	}
+	return byName
+}
+
+// TestSentinelCensusAgreesWithRaisedDetector holds the census's emission-site
+// reading to the shared raise reader on the one question both answer: is this
+// declared condition raised.
+//
+// The census asks it as a by-product of attributing each emission site to a
+// host, which is a different and narrower reading than the shared reader's. The
+// census is therefore kept as an independent cross-check of the reader rather
+// than the other way round: the verdicts that block on a condition nothing raises
+// come from the reader (see [TestSentinelEmissionSitesAreTheFrameworkDispatch]),
+// and this test fails if the census's attribution ever stops seeing a raise the
+// reader sees, or sees one the reader does not.
+//
+// The two agree on every name the reader tracks. The
+// names the reader does not track are the ones no accessor publishes, so it has
+// no handle to answer for them and they are left out of the comparison.
+func TestSentinelCensusAgreesWithRaisedDetector(t *testing.T) {
+	t.Parallel()
+
+	declared, _, emitters, forwards, _ := sentinelCensus(t)
+	raisedPerDetector := detectorRaised(t)
+
+	var compared int
+	var censusOnly, detectorOnly []string
+	for _, name := range declared {
+		detected, tracked := raisedPerDetector[name]
+		if !tracked {
+			continue
+		}
+		compared++
+		census := len(emitters[name]) > 0 || len(forwards[name]) > 0
+		switch {
+		case census && !detected:
+			censusOnly = append(censusOnly, name)
+		case detected && !census:
+			detectorOnly = append(detectorOnly, name)
+		}
+	}
+	if compared == 0 {
+		t.Fatalf("no declared sentinel is one the raise reader tracks, so agreement over an empty set certifies nothing")
+	}
+	if len(censusOnly) > 0 {
+		t.Errorf("%d sentinel(s) have an emission site in the census and no raise per the shared reader, "+
+			"so the census reads a mention or a match as emission: %s",
+			len(censusOnly), strings.Join(namedList(censusOnly, 12), ", "))
+	}
+	if len(detectorOnly) > 0 {
+		t.Errorf("%d sentinel(s) are raised per the shared reader and have no emission site in the census, "+
+			"so the census attributes no host to a live raise: %s",
+			len(detectorOnly), strings.Join(namedList(detectorOnly, 12), ", "))
+	}
+}
+
+// assertUnemittedSentinels blocks on any sentinel nothing raises: one the shared
+// raise reader reports unraised, or one no accessor publishes and the census
+// finds no emission site for.
 //
 // The population is empty, so there is no recorded set of permitted names and
 // no narrowing of the corpus — the reasoning is at [unemittedSentinelsBlock].
@@ -799,21 +902,18 @@ func assertUnemittedSentinels(t *testing.T, unemitted []string) {
 	}
 
 	if len(unemitted) > 0 {
-		report("%d sentinel(s) have no emission site at all: %s.\n"+
+		report("%d sentinel(s) are raised by nothing: %s.\n"+
 			"INVARIANT: every declared sentinel is raised somewhere, or says on its own registration that "+
 			"it is declared ahead of the work that will raise it.\n"+
 			"CONSEQUENCE: a sentinel nothing emits is either a rule that was removed without its name, or "+
 			"a name minted for a check that was never written. A consumer can match against it forever "+
 			"and never see it.\n"+
-			"ATTRIBUTION: a raise is read from a declared function body that names the sentinel and from a "+
-			"package-level value that obtains it, under either spelling a raise takes — the exported name, "+
-			"and the package-local binding the accessor publishes, which is the only spelling available "+
-			"inside the declaring package. An accessor's own declaration is excluded, or every "+
-			"accessor-published sentinel would read as raised by the declaration that publishes it and this "+
-			"list could never have a member. A sentinel reached only as a function VALUE — an entry in a "+
-			"dispatch table something else calls — is not credited and lands here. That is the "+
-			"under-attributing direction on purpose: it is a false alarm somebody investigates rather than "+
-			"an unraised condition reported as raised.\n"+
+			"ATTRIBUTION: for a sentinel an accessor publishes, whether it is raised is read by the shared "+
+			"raise reader the published condition reference is generated from: an accessor invocation or a "+
+			"mention of the package-local binding it publishes, wherever it stands, never an accessor's own "+
+			"declaration and never an argument to errors.Is or errors.As. A sentinel no accessor publishes "+
+			"is read by this census's own naming reading of declared function bodies and package-level "+
+			"values.\n"+
 			"REMEDY: raise it from the check that owns the rule; or, if it is deliberately declared ahead "+
 			"of the work that will raise it, say so on its own registration with a DeclaredAhead note, "+
 			"which is where that fact belongs and where the published reference reads it; or delete the "+
