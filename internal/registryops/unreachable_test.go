@@ -6,30 +6,14 @@ package registryops
 import (
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/nettest"
 	"oras.land/oras-go/v2/registry/remote/errcode"
 )
-
-// releasedLoopbackPort returns a loopback address nothing listens on: a port
-// that was bound and released, so a registry configured there is refused by this
-// machine and nothing leaves it.
-func releasedLoopbackPort(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("bind a loopback port: %v", err)
-	}
-	addr := l.Addr().String()
-	if err := l.Close(); err != nil {
-		t.Fatalf("release the loopback port: %v", err)
-	}
-	return addr
-}
 
 // answeringRegistry stands a loopback registry whose every answer handle writes,
 // and returns its address. A loopback host is spoken to in plain HTTP by both the
@@ -114,7 +98,7 @@ func TestTheIndexWalkSaysWhichRegistryCouldNotBeReached(t *testing.T) {
 		},
 		{
 			name:            "a registry nothing listens for could not be reached",
-			host:            releasedLoopbackPort,
+			host:            func(t *testing.T) string { return nettest.RefusedLoopbackAddr(t) },
 			wantErr:         true,
 			wantUnreachable: true,
 		},
@@ -219,7 +203,7 @@ func TestRegistrationSaysWhetherTheRegistryCouldBeReached(t *testing.T) {
 		},
 		{
 			name:              "a registry nothing listens for advertised no policy because it could not be reached",
-			host:              releasedLoopbackPort,
+			host:              func(t *testing.T) string { return nettest.RefusedLoopbackAddr(t) },
 			wantNotAdvertised: true,
 			wantUnreachable:   true,
 		},

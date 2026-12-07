@@ -6,31 +6,15 @@ package serve
 import (
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/nettest"
 	"github.com/aggrega-ai/aggrega-cli/internal/registryops"
 )
-
-// releasedLoopbackRegistry returns a loopback address nothing listens on: a port
-// that was bound and released, so a registry configured there is refused by this
-// machine and nothing leaves it.
-func releasedLoopbackRegistry(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("bind a loopback port: %v", err)
-	}
-	addr := l.Addr().String()
-	if err := l.Close(); err != nil {
-		t.Fatalf("release the loopback port: %v", err)
-	}
-	return addr
-}
 
 // loopbackRegistry stands a loopback registry answering every request through
 // handle. A loopback host is spoken to in plain HTTP by the index walk and the
@@ -99,7 +83,7 @@ func TestTheDaemonSaysWhichRegistryCouldNotBeReached(t *testing.T) {
 		},
 		{
 			name:            "a registry nothing listens for could not be reached",
-			host:            releasedLoopbackRegistry,
+			host:            func(t *testing.T) string { return nettest.RefusedLoopbackAddr(t) },
 			wantFailure:     true,
 			wantUnreachable: true,
 		},

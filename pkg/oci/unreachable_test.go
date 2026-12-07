@@ -16,24 +16,9 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/nettest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
 )
-
-// closedLoopbackAddress returns a loopback address nothing listens on: a port
-// that was bound and released, so a connection to it is refused by this machine
-// rather than sent anywhere.
-func closedLoopbackAddress(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("bind a loopback port: %v", err)
-	}
-	addr := l.Addr().String()
-	if err := l.Close(); err != nil {
-		t.Fatalf("release the loopback port: %v", err)
-	}
-	return addr
-}
 
 // asAClientSeesIt wraps a transport failure the way the HTTP client and the
 // registry operations above it do, so each row is read through the chain a
@@ -95,7 +80,7 @@ func TestUnreachableReadsTheTransportFailureNotItsWords(t *testing.T) {
 		{
 			name: "a connection refused by a real loopback port could not be reached",
 			err: func(t *testing.T) error {
-				resp, err := (&http.Client{}).Get("http://" + closedLoopbackAddress(t) + "/v2/_catalog")
+				resp, err := (&http.Client{}).Get("http://" + nettest.RefusedLoopbackAddr(t) + "/v2/_catalog")
 				if resp != nil {
 					_ = resp.Body.Close()
 				}
