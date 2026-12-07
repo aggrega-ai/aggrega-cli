@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
 )
@@ -202,6 +203,22 @@ func workloadImportCases() []workloadImportCase {
 			wantResolved: ErrHostInLibraryImport(),
 			why: "a host-bearing reference is its own condition, raised where the field is " +
 				"consumed; the fact answers empty for it so neither rule below judges it",
+		},
+		{
+			name:         "a reference naming a path beside the workspace",
+			ref:          "./workloads/web.yaml",
+			wantResolved: resolver.ErrYAMLLoad(),
+			why: "the reference names a path rather than a library, so the entry rule declines it " +
+				"and no rule over it is declared; the resolution reads it as a workload file, and " +
+				"the file is not there, so it raises the file-load condition",
+		},
+		{
+			name:         "a reference naming a bare file name",
+			ref:          "web.yaml",
+			wantResolved: resolver.ErrYAMLLoad(),
+			why: "the reference names a path rather than a library, so the entry rule declines it " +
+				"and no rule over it is declared; the resolution reads it as a workload file, and " +
+				"the file is not there, so it raises the file-load condition",
 		},
 	}
 }
