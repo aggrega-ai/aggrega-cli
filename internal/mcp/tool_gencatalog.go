@@ -34,7 +34,7 @@ type genCatalogRunner func(ctx context.Context, opts gencatalog.Options, out io.
 type genCatalogArgs struct {
 	FromEmbedded bool   `json:"from_embedded"`
 	Plugin       string `json:"plugin"`
-	Output       string `json:"output_dir"`
+	OutputDir    string `json:"output_dir"`
 	Overlay      string `json:"overlay"`
 }
 
@@ -105,7 +105,7 @@ func genCatalogInvoke(s *server, ctx context.Context, args json.RawMessage) (*ca
 	case !a.FromEmbedded && strings.TrimSpace(a.Plugin) == "":
 		return errorResult("gen-catalog requires one of 'from_embedded': true or a 'plugin' path")
 	}
-	if strings.TrimSpace(a.Output) == "" {
+	if strings.TrimSpace(a.OutputDir) == "" {
 		return errorResult("gen-catalog requires an 'output_dir' directory")
 	}
 	if strings.TrimSpace(a.Overlay) == "" {
@@ -129,7 +129,7 @@ func genCatalogInvoke(s *server, ctx context.Context, args json.RawMessage) (*ca
 		}
 		pluginPath = resolved
 	}
-	outputDir, refusal := tw.workspacePath("gen-catalog", "output_dir", strings.TrimSpace(a.Output))
+	outputDir, refusal := tw.workspacePath("gen-catalog", "output_dir", strings.TrimSpace(a.OutputDir))
 	if refusal != "" {
 		return errorResult(refusal)
 	}

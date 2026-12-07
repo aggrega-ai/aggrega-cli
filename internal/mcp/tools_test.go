@@ -363,7 +363,7 @@ func TestGenCatalogToolInvokesCore(t *testing.T) {
 	// argument on this surface is, so the expectations are composed from the
 	// workspace this server resolves rather than from the spellings sent.
 	ws := resolvedToolWorkspace(t, s, "", nil)
-	res := callTool(t, s, "gen-catalog", genCatalogArgs{FromEmbedded: true, Output: "out", Overlay: "overlays"})
+	res := callTool(t, s, "gen-catalog", genCatalogArgs{FromEmbedded: true, OutputDir: "out", Overlay: "overlays"})
 	if res.IsError {
 		t.Fatalf("gen-catalog reported error: %s", res.Content[0].Text)
 	}
@@ -381,7 +381,7 @@ func TestGenCatalogToolInvokesCore(t *testing.T) {
 	}
 
 	// The single-plugin case builds the plugin-path options.
-	res = callTool(t, s, "gen-catalog", genCatalogArgs{Plugin: "p.wasm", Output: "out", Overlay: "o.yaml"})
+	res = callTool(t, s, "gen-catalog", genCatalogArgs{Plugin: "p.wasm", OutputDir: "out", Overlay: "o.yaml"})
 	if res.IsError {
 		t.Fatalf("gen-catalog (single) reported error: %s", res.Content[0].Text)
 	}
@@ -399,7 +399,7 @@ func TestGenCatalogToolInvokesCore(t *testing.T) {
 	s.runGenCatalog = func(_ context.Context, _ gencatalog.Options, _ io.Writer) error {
 		return fmt.Errorf("overlay for guest has no metadata.name")
 	}
-	bad := callTool(t, s, "gen-catalog", genCatalogArgs{Plugin: "p.wasm", Output: "out", Overlay: "o.yaml"})
+	bad := callTool(t, s, "gen-catalog", genCatalogArgs{Plugin: "p.wasm", OutputDir: "out", Overlay: "o.yaml"})
 	if !bad.IsError || !strings.Contains(bad.Content[0].Text, "metadata.name") {
 		t.Errorf("gen-catalog failure did not surface error guidance: %+v", bad)
 	}
@@ -504,4 +504,39 @@ func equalStrings(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// TestGenCatalogArgumentsKeepTheirWireKeys pins the JSON keys of the gen-catalog
+// tool's argument and result shapes. Both name a directory-valued field, so their Go
+// identifiers differ; a rename that moves either tag fails here.
+func TestGenCatalogArgumentsKeepTheirWireKeys(t *testing.T) {
+	argBytes, err := json.Marshal(genCatalogArgs{OutputDir: "out"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var argKeys map[string]any
+	if err := json.Unmarshal(argBytes, &argKeys); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := argKeys["output_dir"]; !ok || got != "out" {
+		t.Fatalf("genCatalogArgs marshals as %s; want the key output_dir holding out", argBytes)
+	}
+	if _, ok := argKeys["output"]; ok {
+		t.Fatalf("genCatalogArgs marshals as %s; the argument must not carry the key output", argBytes)
+	}
+
+	resBytes, err := json.Marshal(genCatalogResultPayload{Output: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var resKeys map[string]any
+	if err := json.Unmarshal(resBytes, &resKeys); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := resKeys["output"]; !ok || got != "x" {
+		t.Fatalf("genCatalogResultPayload marshals as %s; want the key output holding x", resBytes)
+	}
+	if _, ok := resKeys["output_dir"]; ok {
+		t.Fatalf("genCatalogResultPayload marshals as %s; the result must not carry the key output_dir", resBytes)
+	}
 }
