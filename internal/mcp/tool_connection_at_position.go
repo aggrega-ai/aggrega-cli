@@ -225,8 +225,7 @@ func connectionAtPositionInvoke(s *server, ctx context.Context, args json.RawMes
 	}
 	result, err := serve.ConnectionAtPosition(tw.root, graph, release, releasePath, file, pos, enc)
 	if err != nil {
-		return errorResult(explainDiagnostic(fmt.Sprintf("No connection can be reported at a position in %q: %s",
-			a.File, err.Error()), ""))
+		return errorResult(explainToolError(fmt.Sprintf("No connection can be reported at a position in %q.", a.File), err, ""))
 	}
 
 	payload := connectionAtPositionPayload{ConnectionAtPositionResult: result}

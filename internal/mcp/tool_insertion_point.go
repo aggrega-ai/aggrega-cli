@@ -141,9 +141,8 @@ func insertionPointInvoke(s *server, ctx context.Context, args json.RawMessage) 
 
 	result, err := serve.InsertionPoint(tw.root, file, a.Container, enc)
 	if err != nil {
-		return errorResult(explainDiagnostic(fmt.Sprintf(
-			"No insertion point can be reported for %s in %q: %s", renderContainerPath(a.Container), a.File,
-			err.Error()), ""))
+		return errorResult(explainToolError(fmt.Sprintf(
+			"No insertion point can be reported for %s in %q.", renderContainerPath(a.Container), a.File), err, ""))
 	}
 	payload := insertionPointPayload{InsertionPointResult: result}
 	payload.WorkspaceRoot, payload.WorkspaceRootWithheld = tw.reportedLocationField(tw.root)

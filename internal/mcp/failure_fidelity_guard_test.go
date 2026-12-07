@@ -559,31 +559,50 @@ func censusProseOnlyFailureReturns(t *testing.T) (map[string]int, int) {
 // which includes the invoke functions of package-level tool descriptors.
 func censusFile(file *ast.File) int {
 	count := 0
-	visit := func(root ast.Node) {
-		ast.Inspect(root, func(n ast.Node) bool {
+	walkDeclaredBodies(file, func(_ string, body *ast.BlockStmt) {
+		ast.Inspect(body, func(n ast.Node) bool {
 			if call, ok := n.(*ast.CallExpr); ok && isProseOnlyFailureReturn(call) {
 				count++
 			}
 			return true
 		})
-	}
+	})
+	return count
+}
+
+// walkDeclaredBodies is the one walk over where a package's handlers live. It
+// calls visit with the body of every function declaration, and with the body of
+// every outermost function literal inside a package-level declaration, which is
+// where a tool descriptor holds its invoke function. The name passed is the
+// function's, or the first name the package-level declaration binds. The two
+// constructors that build a failure result are left out: they delegate to each
+// other, and that delegation is the single construction site rather than any
+// tool's failure return.
+func walkDeclaredBodies(file *ast.File, visit func(name string, body *ast.BlockStmt)) {
 	for _, decl := range file.Decls {
 		switch d := decl.(type) {
 		case *ast.FuncDecl:
-			if d.Body == nil {
+			if d.Body == nil || d.Name.Name == "errorResult" || d.Name.Name == "structuredErrorResult" {
 				continue
 			}
-			// The two constructors delegate to each other, and that delegation is
-			// the single construction site rather than any tool's failure return.
-			if d.Name.Name == "errorResult" || d.Name.Name == "structuredErrorResult" {
-				continue
-			}
-			visit(d.Body)
+			visit(d.Name.Name, d.Body)
 		case *ast.GenDecl:
-			visit(d)
+			name := ""
+			for _, spec := range d.Specs {
+				if vs, ok := spec.(*ast.ValueSpec); ok && len(vs.Names) > 0 {
+					name = vs.Names[0].Name
+					break
+				}
+			}
+			ast.Inspect(d, func(n ast.Node) bool {
+				if lit, ok := n.(*ast.FuncLit); ok {
+					visit(name, lit.Body)
+					return false
+				}
+				return true
+			})
 		}
 	}
-	return count
 }
 
 // TestFailureFidelityCensusVisitsPackageLevelLiterals runs the census over a

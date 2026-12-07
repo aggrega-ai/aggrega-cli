@@ -4,12 +4,15 @@
 package mcp
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/serve"
+	"github.com/aggrega-ai/aggrega-cli/internal/validateops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -427,8 +430,14 @@ func TestResolveToolWorkspaceFailureIsAnExplainedError(t *testing.T) {
 	if !strings.HasPrefix(text, "Could not resolve the workspace for validation.") {
 		t.Errorf("the refusal does not open with the action that did not happen:\n%s", text)
 	}
-	if !strings.Contains(text, missing) {
-		t.Errorf("the refusal does not carry the resolver's reason naming the root %q:\n%s", missing, text)
+	// The shared layer's account of the failure, read from the same fixture, is
+	// carried whole: it names the root, and nothing of it is rewritten.
+	_, reason := s.resolveToolWorkspace(missing, nil)
+	if reason == nil {
+		t.Fatalf("resolving the workspace at %q did not fail", missing)
+	}
+	if !strings.Contains(text, reason.Error()) {
+		t.Errorf("the refusal does not carry the resolver's reason %q whole:\n%s", reason.Error(), text)
 	}
 	if pointer := docPointerLine(docServerReference); !strings.HasSuffix(text, pointer) {
 		t.Errorf("the refusal does not close with the pointer %q:\n%s", pointer, text)
@@ -467,8 +476,24 @@ func TestCatalogLoadFailureIsAnExplainedError(t *testing.T) {
 	if !strings.HasPrefix(text, "Catalog validation could not load the catalog.") {
 		t.Errorf("the refusal does not open with the action that did not happen:\n%s", text)
 	}
-	if !strings.Contains(text, "broken.yaml") {
-		t.Errorf("the refusal does not carry the loader's account naming the document:\n%s", text)
+	// The loader's account, read from the same fixture through the one pass the
+	// command line runs, is carried whole: it names the document, and nothing of it
+	// is rewritten.
+	tw, err := s.resolveToolWorkspace(root, []string{catalogDir})
+	if err != nil {
+		t.Fatalf("resolve the workspace at %q: %v", root, err)
+	}
+	passes, err := serve.WholeCatalogPasses(tw.rw, tw.flagDirs)
+	if err != nil || len(passes) == 0 {
+		t.Fatalf("the catalog passes of %q: %v (%d pass(es))", root, err, len(passes))
+	}
+	outcome := validateops.ValidateCatalogPasses(context.Background(), tw.root, tw.cacheDir,
+		[]workspaceconfig.CatalogPass{passes[0]}, tw.catalogPassPins, nil)[0]
+	if outcome.LoadErr == nil {
+		t.Fatalf("the shared pass loaded the catalog at %q", catalogDir)
+	}
+	if !strings.Contains(text, outcome.LoadErr.Error()) {
+		t.Errorf("the refusal does not carry the loader's account %q whole:\n%s", outcome.LoadErr.Error(), text)
 	}
 	if pointer := docPointerLine(docPointerFor("component")); !strings.HasSuffix(text, pointer) {
 		t.Errorf("the refusal does not close with the pointer %q:\n%s", pointer, text)

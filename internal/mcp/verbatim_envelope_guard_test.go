@@ -8,6 +8,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -22,22 +23,41 @@ import (
 // failure.
 //
 // A site is checked when the argument of an envelope constructor (errorResult or
-// structuredErrorResult) mentions an error variable whose nearest preceding
-// assignment in the same function takes its value from a call into an operations
-// package (an import named like "compilerops" or "publishops"). The mention
-// passes when the error travels as a call argument or through its own Error
-// method into one of the package's renderers, and fails when it sits under a
-// string concatenation or a fmt formatting call, which is the message being
-// composed over it.
+// structuredErrorResult) mentions a variable whose nearest preceding assignment
+// in the same function takes its value from a call into a shared layer (the
+// packages in sharedLayerPackages). The mention passes when the error travels as
+// a call argument or through its own Error method into one of the package's
+// renderers, and fails when it sits under a string concatenation or a fmt
+// formatting call, which is the message being composed over it. A variable
+// assigned from an expression that composes over such an error, a reassigned
+// error or a message built ahead of the envelope, carries the composition with
+// it.
 //
-// What this reads is syntax. A renderer that composes inside its own body is
-// outside its reach; those renderers are the package's explain helpers, which
-// carry the error's text whole.
+// The walk covers function declarations and the function literals of
+// package-level declarations, where the tool specs hold their invoke functions
+// (walkDeclaredBodies, the walk the failure-fidelity census also uses).
+//
+// What this reads is syntax, one function at a time. It does not see a renderer
+// that composes inside its own body (those are the package's explain helpers,
+// which carry the error's text whole), an error that reaches the envelope
+// through another function the handler calls, or a composition outside an
+// envelope constructor's argument, such as a line appended to a diagnostics
+// list.
+
+// sharedLayerPackages names, as patterns over an import's local name, the packages
+// whose errors a tool lifts from a layer the command line and the language server
+// also run: the operations packages and the serve package.
+var sharedLayerPackages = []string{"*ops", "serve"}
 
 // composingLiftedErrorSites is the ledger of sites that compose over a lifted
-// operation's error on purpose, keyed "<file>:<function>" with the reason. It is
-// meant to stay empty.
-var composingLiftedErrorSites = map[string]string{}
+// operation's error on purpose, keyed "<file>:<function>" with the reason. A
+// package-level spec is keyed by the first name its declaration binds.
+var composingLiftedErrorSites = map[string]string{
+	"tool_attachment_container.go:attachmentContainerInvoke": "the shared layer answers with a refusal value, not an error; " +
+		"its Reason text is carried whole after a sentence naming the container asked for",
+	"tool_candidates.go:attachCandidatesForGraphNode": "the shared layer answers with a refusal value, not an error; " +
+		"its Reason text is carried whole after a sentence naming the connection asked about",
+}
 
 // liftedErrorSite names one envelope construction site that composes over a
 // lifted operation's error.
@@ -58,17 +78,13 @@ func composingLiftedSites(fset *token.FileSet, file *ast.File, fileName string) 
 		if imp.Name != nil {
 			name = imp.Name.Name
 		}
-		if strings.HasSuffix(name, "ops") {
+		if isSharedLayer(name) {
 			opsImports[name] = true
 		}
 	}
-	for _, decl := range file.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Body == nil || fn.Name.Name == "errorResult" || fn.Name.Name == "structuredErrorResult" {
-			continue
-		}
-		assigns := liftedAssignments(fn.Body, opsImports)
-		ast.Inspect(fn.Body, func(n ast.Node) bool {
+	walkDeclaredBodies(file, func(declName string, body *ast.BlockStmt) {
+		assigns := liftedAssignments(body, opsImports)
+		ast.Inspect(body, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
 			if !ok || !isEnvelopeConstructor(call) || len(call.Args) == 0 {
 				return true
@@ -76,7 +92,7 @@ func composingLiftedSites(fset *token.FileSet, file *ast.File, fileName string) 
 			for _, use := range liftedErrorUses(call.Args[0], call.Pos(), assigns) {
 				if use.composed {
 					composing = append(composing, liftedErrorSite{
-						key:  fileName + ":" + fn.Name.Name,
+						key:  fileName + ":" + declName,
 						line: fset.Position(call.Pos()).Line,
 					})
 				} else {
@@ -85,8 +101,19 @@ func composingLiftedSites(fset *token.FileSet, file *ast.File, fileName string) 
 			}
 			return true
 		})
-	}
+	})
 	return composing, verbatim
+}
+
+// isSharedLayer reports whether an import's local name is one of
+// sharedLayerPackages.
+func isSharedLayer(name string) bool {
+	for _, pattern := range sharedLayerPackages {
+		if ok, _ := path.Match(pattern, name); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // isEnvelopeConstructor reports whether a call builds a failure result.
@@ -102,6 +129,9 @@ func isEnvelopeConstructor(call *ast.CallExpr) bool {
 type liftedAssignment struct {
 	pos    token.Pos
 	lifted bool
+	// composed is set on an assignment that takes its value from an expression
+	// composing over a lifted error, so a later mention of the name carries it.
+	composed bool
 }
 
 func liftedAssignments(body *ast.BlockStmt, opsImports map[string]bool) map[string][]liftedAssignment {
@@ -109,17 +139,21 @@ func liftedAssignments(body *ast.BlockStmt, opsImports map[string]bool) map[stri
 	// The error is the last value a Go operation returns, so only the last name an
 	// assignment binds is taken for the error; the values beside it are results.
 	record := func(lhs []ast.Expr, rhs []ast.Expr, pos token.Pos) {
-		lifted := false
+		lifted, composed := false, false
 		for _, r := range rhs {
 			if intoOperationsPackage(r, opsImports) {
 				lifted = true
+			}
+			for _, use := range liftedErrorUses(r, pos, out) {
+				lifted = true
+				composed = composed || use.composed
 			}
 		}
 		if len(lhs) == 0 {
 			return
 		}
 		if id, ok := lhs[len(lhs)-1].(*ast.Ident); ok && id.Name != "_" {
-			out[id.Name] = append(out[id.Name], liftedAssignment{pos: pos, lifted: lifted})
+			out[id.Name] = append(out[id.Name], liftedAssignment{pos: pos, lifted: lifted, composed: composed})
 		}
 	}
 	ast.Inspect(body, func(n ast.Node) bool {
@@ -180,8 +214,8 @@ func liftedErrorUses(arg ast.Expr, callPos token.Pos, assigns map[string][]lifte
 	walk = func(n ast.Node, composing bool) {
 		switch x := n.(type) {
 		case *ast.Ident:
-			if isLiftedAt(x.Name, callPos, assigns) {
-				uses = append(uses, liftedErrorUse{composed: composing})
+			if lifted, carried := isLiftedAt(x.Name, callPos, assigns); lifted {
+				uses = append(uses, liftedErrorUse{composed: composing || carried})
 			}
 		case *ast.BinaryExpr:
 			walk(x.X, composing || x.Op == token.ADD)
@@ -205,8 +239,9 @@ func liftedErrorUses(arg ast.Expr, callPos token.Pos, assigns map[string][]lifte
 }
 
 // isLiftedAt reports whether the nearest assignment of name before pos takes its
-// value from a call into an operations package.
-func isLiftedAt(name string, pos token.Pos, assigns map[string][]liftedAssignment) bool {
+// value from a call into a shared layer, and whether that value already carries a
+// composition over the layer's error.
+func isLiftedAt(name string, pos token.Pos, assigns map[string][]liftedAssignment) (lifted, composed bool) {
 	nearest := liftedAssignment{}
 	found := false
 	for _, a := range assigns[name] {
@@ -214,7 +249,7 @@ func isLiftedAt(name string, pos token.Pos, assigns map[string][]liftedAssignmen
 			nearest, found = a, true
 		}
 	}
-	return found && nearest.lifted
+	return found && nearest.lifted, found && nearest.composed
 }
 
 // isFormattingCall reports whether a call builds text out of its arguments: a
@@ -375,5 +410,94 @@ func reassigned() {
 	}
 	if verbatim != 2 {
 		t.Errorf("verbatim sites = %d, want 2 (the helper and the direct spelling)", verbatim)
+	}
+}
+
+// TestVerbatimGuardReadsPackageLevelToolSpecs proves the walk reaches a handler
+// declared inside a function literal of a package-level declaration, which is
+// where the tool specs hold their invoke functions, and that it follows an error
+// through a reassignment or a precomposed message before it reaches the envelope.
+// Its control is a real spec: the draft tool's, whose lifted operation calls all
+// sit in such a literal.
+func TestVerbatimGuardReadsPackageLevelToolSpecs(t *testing.T) {
+	const src = `package mcp
+
+import "example.invalid/compilerops"
+
+var spec = toolSpec{
+	invoke: func() {
+		_, err := compilerops.Run()
+		if err != nil {
+			return errorResult("draft: " + err.Error())
+		}
+	},
+}
+
+var other = toolSpec{
+	invoke: func() {
+		_, err := compilerops.Run()
+		if err != nil {
+			return errorResult(err.Error())
+		}
+	},
+}
+
+func reassignedOverTheError() {
+	_, err := compilerops.Run()
+	err = fmt.Errorf("x: %w", err)
+	return errorResult(err.Error())
+}
+
+func precomposedMessage() {
+	_, err := compilerops.Run()
+	msg := "x: " + err.Error()
+	return errorResult(msg)
+}
+
+func precomposedButVerbatim() {
+	_, err := compilerops.Run()
+	msg := err.Error()
+	return errorResult(msg)
+}
+
+func siblingLiteralsDoNotShareAnError() {
+	_ = func() {
+		_, err := compilerops.Run()
+		_ = err
+	}
+}
+
+var sibling = toolSpec{
+	invoke: func() {
+		err := somethingLocal()
+		return errorResult("refused: " + err.Error())
+	},
+}
+`
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "planted.go", src, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatalf("parse planted source: %v", err)
+	}
+	composing, verbatim := composingLiftedSites(fset, file, "planted.go")
+	var got []string
+	for _, s := range composing {
+		got = append(got, s.key)
+	}
+	want := []string{"planted.go:spec", "planted.go:reassignedOverTheError", "planted.go:precomposedMessage"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("composing sites = %v, want %v", got, want)
+	}
+	if verbatim != 2 {
+		t.Errorf("verbatim sites = %d, want 2 (the package-level spec and the plain message variable)", verbatim)
+	}
+
+	real, err := parser.ParseFile(fset, "tool_getschema.go", nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatalf("parse tool_getschema.go: %v", err)
+	}
+	if _, n := composingLiftedSites(fset, real, "tool_getschema.go"); n == 0 {
+		t.Errorf("the walk found no verbatim site in tool_getschema.go, whose draft tool passes a lifted " +
+			"operation's error through inside a package-level spec")
 	}
 }
