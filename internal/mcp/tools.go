@@ -667,7 +667,7 @@ func (s *server) handleToolsList(ctx context.Context) (any, *rpcError) {
 // workspace was found and none was named; then [server.withoutHostLocations],
 // which over a listener spells each location in the text those leave the way a
 // caller there may be told it; and last [withTextAnswer], which copies the text
-// into the structured payload. All four are here rather than in each tool
+// into the structured payload. They are here rather than in each tool
 // because this is the one line every result crosses, and the copy is last
 // because it has to read the text the caller receives.
 func (s *server) handleToolsCall(ctx context.Context, params json.RawMessage) (any, *rpcError) {
