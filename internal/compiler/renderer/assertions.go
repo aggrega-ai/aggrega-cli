@@ -114,13 +114,17 @@ func EvaluateAssertion(name, body string, ctx AssertionContext, withheld redact.
 		numbers:    true,
 		extraFuncs: funcs,
 		failed: func(stage templateEvalStage, err error) error {
+			// The caller that knows where the assertion was written names it, with its
+			// entity and instance; the template engine's own text beneath already
+			// carries the name it was handed. A wrap here quoting that name again
+			// would state it twice on one line.
 			if stage == stageParse {
-				return fmt.Errorf("assertion %q parse: %w", name, err)
+				return fmt.Errorf("parse: %w", err)
 			}
 			if _, coded := cerrors.ShortCodeOf(err); !coded {
 				err = &assertionTextStop{err: err}
 			}
-			return fmt.Errorf("assertion %q: %w", name, err)
+			return err
 		},
 	}.run()
 	return err

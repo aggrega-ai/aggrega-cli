@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -314,5 +315,47 @@ func TestStep4b_UsesProvidesReferenceFails(t *testing.T) {
 	}
 	if !errors.Is(err, ErrAssertionFailed()) || AssertionCalledFail(err) {
 		t.Errorf("want a missing-key stop under ErrAssertionFailed that is not a fail call; got %v", err)
+	}
+}
+
+// TestFailingAssertionNameAppearsOnceInTheChain walks one failing assertion per
+// failure shape — a fail call, a key the context does not hold, a body that does
+// not parse — and counts the statements of "assertion <name>" in the chain an
+// author reads. The walk's wrap names the assertion with its entity and instance;
+// the evaluator beneath it adds what only it knows and states no second
+// "assertion" naming, neither the bare name nor the qualified one the template
+// engine is handed.
+func TestFailingAssertionNameAppearsOnceInTheChain(t *testing.T) {
+	t.Parallel()
+
+	const bare = "min_replicas"
+	qualified := "Recipe/web/api/" + bare
+	cases := []struct {
+		shape string
+		body  string
+	}{
+		{"a fail call", `{{ fail "replicas must be positive" }}`},
+		{"a missing key", `{{ .values.typo }}`},
+		{"a parse error", `{{ if }}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.shape, func(t *testing.T) {
+			t.Parallel()
+			err := walkAssertions("Recipe", "web", "api", omString(t, bare, tc.body),
+				AssertionContext{Values: map[string]any{}}, redact.Keys{}, "recipes/web.yaml")
+			if err == nil {
+				t.Fatal("the assertion did not fail")
+			}
+			chain := err.Error()
+			if got := strings.Count(chain, `assertion "`); got != 1 {
+				t.Errorf("the chain states %d `assertion \"<name>\"` namings; want 1.\nchain: %s", got, chain)
+			}
+			if got := strings.Count(chain, `assertion "`+bare+`"`); got != 1 {
+				t.Errorf("the chain names the bare assertion %d times; want 1.\nchain: %s", got, chain)
+			}
+			if strings.Contains(chain, `assertion "`+qualified+`"`) {
+				t.Errorf("the chain quotes the qualified name as a second assertion naming.\nchain: %s", chain)
+			}
+		})
 	}
 }
