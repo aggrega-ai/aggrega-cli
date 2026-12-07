@@ -300,15 +300,10 @@ func TestRunTier4Validation_MissingRequiredParameterPositionsAtAggregateKey(t *t
 // one whose OriginFile names a different file. The helper drops
 // the cross-file entry and emits a Diagnostic only for the match.
 //
-// Today no production analyzer path populates OriginFile — the
-// daemon's runTier4Validation backfills the field with the
-// validated file path for every entry, so all entries pass the
-// filter (a no-op). This test exercises the filter LOGIC directly
-// by supplying pre-populated OriginFile values that simulate the
-// future case where an analyzer enhancement tracks per-error
-// file origins. The filter is correctness defense against that
-// enhancement landing — without this test, a future change that
-// breaks the filter could ship undetected.
+// Analysis errors raised from an objection carry the objection's own source
+// file as OriginFile, and the helper backfills an empty OriginFile with the
+// validated file. This test supplies pre-populated OriginFile values directly,
+// so it holds the filter's own logic apart from where the values come from.
 func TestAnalyzerErrorsToDiagnostics_FiltersCrossFileEntries(t *testing.T) {
 	t.Parallel()
 	const validatedFile = "/workspace/aggregate.yaml"
@@ -344,11 +339,10 @@ func TestAnalyzerErrorsToDiagnostics_FiltersCrossFileEntries(t *testing.T) {
 }
 
 // TestAnalyzerErrorsToDiagnostics_BackfillsEmptyOriginFile pins the
-// behavior the production daemon path relies on today: analyzer
-// errors whose OriginFile is empty get backfilled with the validated
-// file path and pass the filter. This matches today's analyzer (which
-// doesn't track OriginFile) and ensures the filter is a no-op until
-// a future enhancement populates the field.
+// behavior of analyzerErrorsToDiagnostics: an analysis error whose
+// OriginFile is empty is backfilled with the validated file path and passes
+// the filter, so an entry that names no origin is shown on the file being
+// validated.
 func TestAnalyzerErrorsToDiagnostics_BackfillsEmptyOriginFile(t *testing.T) {
 	t.Parallel()
 	const validatedFile = "/workspace/aggregate.yaml"
@@ -357,8 +351,7 @@ func TestAnalyzerErrorsToDiagnostics_BackfillsEmptyOriginFile(t *testing.T) {
 		{
 			Kind:    analyzer.AnalysisErrorLocated,
 			Message: "selector violation: no OriginFile set by analyzer",
-			// OriginFile intentionally empty — matches today's
-			// analyzer behavior.
+			// OriginFile intentionally empty: the helper backfills it.
 		},
 	}
 
