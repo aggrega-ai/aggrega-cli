@@ -5,15 +5,21 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/buildops"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 )
 
 // TestRunBuild_AnnotationBindingValidationError pins the annotation-
 // binding validation error path: a Manifest that binds an annotation
-// to a path not declared by the target Feature surfaces an OPS_ERROR.
+// to a Feature the build's catalog does not hold halts the build with the
+// binding-target condition, categorised OPS_ERROR.
 func TestRunBuild_AnnotationBindingValidationError(t *testing.T) {
 	root := t.TempDir()
 	t.Chdir(root)
@@ -55,12 +61,13 @@ metadata:
   version: 1.0.0
 spec:
   mappings:
-    annotations:
-      "feature.myco/example":
-        target: nonexistent/feature
-        maps:
-          values:
-            something: { to: nonexistent_path }
+    features:
+      annotations:
+        "feature.myco/example":
+          feature: core/nonexistent:1.0.0
+          maps:
+            values:
+              - something
     components:
       type:
         core/server: server-recipe:1.0.0
@@ -101,9 +108,25 @@ spec:
 	catalogDirs := []string{catalogRoot}
 	traceEnabled := false
 
-	// Either succeeds (no annotations on Aggregate to fire on) or fails;
-	// both paths exercise the validation dispatch.
-	_ = dispatchBuild(context.Background(), resolveTempWorkspace(t, tempWorkspaceOptions{Root: root}), releasePath, catalogDirs, traceEnabled, os.Stderr, os.Stdout)
+	// The build pulls its own lockfile, so the binding rule is the first halt it
+	// meets; a separate pull would halt on the same rule before the build began.
+	err := dispatchBuildWithDiag(context.Background(), resolveTempWorkspace(t, tempWorkspaceOptions{Root: root}), releasePath, catalogDirs, traceEnabled,
+		buildDiagOptions{}, rootedBuildOptions(t, root, buildops.RunOptions{AutoPull: true}), io.Discard, io.Discard)
+	if err == nil {
+		t.Fatal("an annotation binding routed to a Feature the catalog does not hold must halt the build")
+	}
+	if !errors.Is(err, resolver.ErrAnnotationBindingTargetUnresolved()) {
+		t.Fatalf("the halt must carry the binding-target condition; got %v", err)
+	}
+	// The halt reaches the caller as the resolver's own error; the category the
+	// terminal prints is the one it converts to.
+	var resolverErr *resolver.ResolverError
+	if !errors.As(err, &resolverErr) {
+		t.Fatalf("the halt must be the resolver's error; got %T", err)
+	}
+	if got := resolverErr.ToCompilerError().Category(); got != cerrors.OpsError {
+		t.Errorf("category = %v, want %v", got, cerrors.OpsError)
+	}
 }
 
 // TestRunBuild_MalformedAggregate pins the resolver-error path: a
