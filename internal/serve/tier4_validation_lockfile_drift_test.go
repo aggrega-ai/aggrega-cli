@@ -17,6 +17,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
 	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
+	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -226,9 +227,9 @@ func diagnosticsWithCode(diags []Diagnostic, code string) []Diagnostic {
 func TestTier4ValidationReportsAStaleLockfileForARaisedLibraryFloor(t *testing.T) {
 	t.Parallel()
 	driftCode := conditionCodesOf(lockfile.ErrLockfileDrift()).Code
-	unresolvedCode := conditionCodesOf(compactform.ErrUnresolvedSchemaLibraryRef()).Code
-	if driftCode == "" || unresolvedCode == "" {
-		t.Fatalf("a condition carries no code (drift %q, unresolved reference %q), so the assertions would be vacuous", driftCode, unresolvedCode)
+	pillarBodyCode := conditionCodesOf(validator.ErrSchemaPillarBodyCompile()).Code
+	if driftCode == "" || pillarBodyCode == "" {
+		t.Fatalf("a condition carries no code (drift %q, refused pillar body %q), so the assertions would be vacuous", driftCode, pillarBodyCode)
 	}
 
 	w := newLibraryReferenceWorkspace(t)
@@ -246,8 +247,8 @@ func TestTier4ValidationReportsAStaleLockfileForARaisedLibraryFloor(t *testing.T
 	var holds int
 	diags := w.validateAggregate(t, w.server(t, &holds))
 
-	if got := diagnosticsWithCode(diags, unresolvedCode); len(got) != 0 {
-		t.Errorf("the reference is reported unresolved though the catalog holds it at the raised floor: %v", diagMessages(got))
+	if got := diagnosticsWithCode(diags, pillarBodyCode); len(got) != 0 {
+		t.Errorf("the reference is reported refused though the catalog holds it at the raised floor: %v", diagMessages(got))
 	}
 	drift := diagnosticsWithCode(diags, driftCode)
 	if len(drift) != 1 {
@@ -276,9 +277,9 @@ func TestTier4ValidationReportsAStaleLockfileForARaisedLibraryFloor(t *testing.T
 func TestTier4ValidationKeepsAnUnresolvedLibraryReferenceTheLockfileDoesNotExplain(t *testing.T) {
 	t.Parallel()
 	driftCode := conditionCodesOf(lockfile.ErrLockfileDrift()).Code
-	unresolvedCode := conditionCodesOf(compactform.ErrUnresolvedSchemaLibraryRef()).Code
-	if driftCode == "" || unresolvedCode == "" {
-		t.Fatalf("a condition carries no code (drift %q, unresolved reference %q), so the assertions would be vacuous", driftCode, unresolvedCode)
+	pillarBodyCode := conditionCodesOf(validator.ErrSchemaPillarBodyCompile()).Code
+	if driftCode == "" || pillarBodyCode == "" {
+		t.Fatalf("a condition carries no code (drift %q, refused pillar body %q), so the assertions would be vacuous", driftCode, pillarBodyCode)
 	}
 
 	for _, tc := range []struct {
@@ -317,8 +318,8 @@ func TestTier4ValidationKeepsAnUnresolvedLibraryReferenceTheLockfileDoesNotExpla
 			if got := diagnosticsWithCode(diags, driftCode); len(got) != 0 {
 				t.Errorf("a lockfile-drift diagnostic was reported: %v", diagMessages(got))
 			}
-			if got := diagnosticsWithCode(diags, unresolvedCode); len(got) != 1 {
-				t.Errorf("want one unresolved SchemaLibrary reference diagnostic; got %d among %v", len(got), diagMessages(diags))
+			if got := diagnosticsWithCode(diags, pillarBodyCode); len(got) != 1 {
+				t.Errorf("want one refused-pillar-body diagnostic; got %d among %v", len(got), diagMessages(diags))
 			}
 		})
 	}
@@ -332,9 +333,9 @@ func TestTier4ValidationKeepsAnUnresolvedLibraryReferenceTheLockfileDoesNotExpla
 func TestTier4ValidationKeepsAMisspeltEntryOverAStaleLockfile(t *testing.T) {
 	t.Parallel()
 	driftCode := conditionCodesOf(lockfile.ErrLockfileDrift()).Code
-	unresolvedCode := conditionCodesOf(compactform.ErrUnresolvedSchemaLibraryRef()).Code
-	if driftCode == "" || unresolvedCode == "" {
-		t.Fatalf("a condition carries no code (drift %q, unresolved reference %q), so the assertions would be vacuous", driftCode, unresolvedCode)
+	pillarBodyCode := conditionCodesOf(validator.ErrSchemaPillarBodyCompile()).Code
+	if driftCode == "" || pillarBodyCode == "" {
+		t.Fatalf("a condition carries no code (drift %q, refused pillar body %q), so the assertions would be vacuous", driftCode, pillarBodyCode)
 	}
 
 	w := newLibraryReferenceWorkspace(t)
@@ -362,8 +363,8 @@ func TestTier4ValidationKeepsAMisspeltEntryOverAStaleLockfile(t *testing.T) {
 	var holds int
 	diags := w.validateAggregate(t, w.server(t, &holds))
 
-	if got := diagnosticsWithCode(diags, unresolvedCode); len(got) != 1 {
-		t.Errorf("want one unresolved SchemaLibrary reference diagnostic; got %d among %v", len(got), diagMessages(diags))
+	if got := diagnosticsWithCode(diags, pillarBodyCode); len(got) != 1 {
+		t.Errorf("want one refused-pillar-body diagnostic; got %d among %v", len(got), diagMessages(diags))
 	}
 	if got := diagnosticsWithCode(diags, driftCode); len(got) != 0 {
 		t.Errorf("the misspelt entry was answered with lockfile drift: %v", diagMessages(got))

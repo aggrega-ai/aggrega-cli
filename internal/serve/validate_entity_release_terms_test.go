@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
+	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -112,9 +112,9 @@ func TestValidateChecksACatalogEntityInTheTermsOfTheReleaseNamed(t *testing.T) {
 	at := func(rel string) string { return filepath.Join(root, rel) }
 	sized := at("variant-sized/component/db.yaml")
 	recipe := at("variant-recipe/recipe/helm/service/1.0.0/recipe.yaml")
-	libraryCode := conditionCodesOf(compactform.ErrUnresolvedSchemaLibraryRef()).Code
-	if libraryCode == "" {
-		t.Fatal("the unresolved-library condition carries no code, so the rows asserting it would be vacuous")
+	pillarBodyCode := conditionCodesOf(validator.ErrSchemaPillarBodyCompile()).Code
+	if pillarBodyCode == "" {
+		t.Fatal("the refused-pillar-body condition carries no code, so the rows asserting it would be vacuous")
 	}
 	const closurePrefix = "Dependencies: "
 	const notAnEntityTarget = "single-entity validation target"
@@ -139,7 +139,7 @@ func TestValidateChecksACatalogEntityInTheTermsOfTheReleaseNamed(t *testing.T) {
 		{name: "a Component in the terms of the Release whose directories carry its library is clean",
 			file: sized, release: "release-sized.yaml", clean: true},
 		{name: "the same Component in the terms of a Release whose directories lack the library fails naming it",
-			file: sized, release: "release-plain.yaml", code: libraryCode,
+			file: sized, release: "release-plain.yaml", code: pillarBodyCode,
 			carries: []string{"SchemaLibrary Sizing not found in catalog"}, lacks: []string{closurePrefix}},
 		{name: "the other variant is clean in its own Release's terms",
 			file: at("variant-plain/component/db.yaml"), release: "release-plain.yaml", clean: true},
@@ -148,7 +148,7 @@ func TestValidateChecksACatalogEntityInTheTermsOfTheReleaseNamed(t *testing.T) {
 			edit: func(s string) string {
 				return strings.Replace(s, `"Sizing#/schemas/Storage"`, `"Absent#/schemas/Storage"`, 1)
 			},
-			code:    libraryCode,
+			code:    pillarBodyCode,
 			carries: []string{"SchemaLibrary Absent not found in catalog"}},
 		{name: "a Recipe whose Component declares a required slot is clean in its own Release's terms",
 			file: recipe, release: "release-recipe.yaml", clean: true},
