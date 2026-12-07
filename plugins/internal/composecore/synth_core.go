@@ -199,7 +199,7 @@ func SynthesizeWorkloadCore(
 			// single shared persistent volume. A partial-support warning
 			// records the reduced fidelity out-of-band.
 			frag.Volumes[volumeName(componentID, name)] = Volume{}
-			diags = append(diags, rendercore.PartialSupportDiagnostic(composeTargetName, "persistentTemplate",
+			diags = append(diags, rendercore.PartialSupportDiagnostic(composeTargetName, "volumes."+name+".persistentTemplate",
 				"per-replica volume templating is not available and the volume degrades to a shared persistent volume"))
 		}
 

@@ -194,7 +194,7 @@ func TestUnmountedVolume_PersistentTemplateReportsTwoDistinctFacts(t *testing.T)
 	var templating, unmounted *renderctx.Diagnostic
 	for i := range diags {
 		switch {
-		case diags[i].SourceRef == "persistentTemplate":
+		case diags[i].SourceRef == "volumes.state.persistentTemplate":
 			templating = &diags[i]
 		case diags[i].SourceRef == "volumes.state":
 			unmounted = &diags[i]

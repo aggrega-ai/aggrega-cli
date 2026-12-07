@@ -434,7 +434,7 @@ func TestUnsupportedField_PersistentTemplatePartial(t *testing.T) {
 	}
 	var found bool
 	for _, d := range diags {
-		if d.SourceRef != "persistentTemplate" {
+		if d.SourceRef != "volumes.session.persistentTemplate" {
 			continue
 		}
 		found = true
@@ -447,6 +447,34 @@ func TestUnsupportedField_PersistentTemplatePartial(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("no persistentTemplate diagnostic (all: %+v)", diags)
+	}
+
+	// Two persistentTemplate volumes in one Workload each carry their own
+	// coordinate, in volume author order, so the author can tell them apart.
+	w2 := &types.Workload{APIVersion: "aggrega.ai/v1beta1", Kind: "Workload", Form: "stateful"}
+	c2 := types.ContainerSpec{Image: "store:1.0"}
+	c2.Ports.Set("api", types.PortSpec{Port: 9000})
+	c2.VolumeMounts = []types.VolumeMount{{Name: "a", Path: "/var/a"}, {Name: "b", Path: "/var/b"}}
+	w2.Containers.Set("main", c2)
+	w2.Volumes.Set("a", types.VolumeSpec{PersistentTemplate: &types.PersistentTemplateVolume{Size: "1Gi"}})
+	w2.Volumes.Set("b", types.VolumeSpec{PersistentTemplate: &types.PersistentTemplateVolume{Size: "1Gi"}})
+	svc2 := types.ServiceSpec{Type: "ClusterIP"}
+	svc2.Ports.Set("api", 9000)
+	w2.Services.Set("internal", svc2)
+
+	_, diags2, err := SynthesizeWorkloadCore(w2, nodeCtxFor("store"))
+	if err != nil {
+		t.Fatalf("synth two persistentTemplate volumes: %v", err)
+	}
+	var refs []string
+	for _, d := range diags2 {
+		if strings.Contains(d.SourceRef, "persistentTemplate") {
+			refs = append(refs, d.SourceRef)
+		}
+	}
+	want := []string{"volumes.a.persistentTemplate", "volumes.b.persistentTemplate"}
+	if got, wantJoined := strings.Join(refs, ","), strings.Join(want, ","); got != wantJoined {
+		t.Fatalf("partial-support SourceRefs = %q, want %q (all: %+v)", got, wantJoined, diags2)
 	}
 }
 
