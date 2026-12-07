@@ -237,7 +237,7 @@ func TestOutputNameLedgerAdmitsOneEntryRestated(t *testing.T) {
 			// own sentence as well — otherwise a merge refusal, which carries
 			// the same condition, would read as this one.
 			if errors.Is(err, plugincondition.ErrPluginOutputNameCollision()) &&
-				strings.Contains(err.Error(), "two entries an author wrote reach one stack Output name") {
+				strings.Contains(err.Error(), "entries an author wrote reach one stack Output name") {
 				t.Fatalf("one entry name restated was read as two entries colliding: %v", err)
 			}
 			switch {
@@ -284,7 +284,7 @@ func TestTheRetainedLedgerReportsEveryCollisionDeterministically(t *testing.T) {
 	if !errors.Is(first, plugincondition.ErrPluginOutputNameCollision()) {
 		t.Fatalf("report does not carry the output-name-collision condition: %v", first)
 	}
-	if want := "two entries an author wrote reach one stack Output name"; !strings.Contains(first.Error(), want) {
+	if want := "entries an author wrote reach one stack Output name"; !strings.Contains(first.Error(), want) {
 		t.Fatalf("report is not the stack-Output collision.\n  want: %s\n  got:  %v", want, first)
 	}
 	t.Logf("halt: %s", first)
@@ -633,5 +633,37 @@ func TestRefusalsReturnErrorsRatherThanPanicking(t *testing.T) {
 			_, _ = AssembleStack([]NodeFragment{{NodeID: "orders", Files: [][]byte{[]byte(fragment)}}})
 			_, _, _ = DeclaredNames("orders", [][]byte{[]byte(fragment)})
 		})
+	}
+}
+
+// TestOutputNameCollisionOfThreeEntriesNamesEveryPartyWithoutAPairClaim holds
+// that the Output-name collision halt names every entry that reached one name
+// and claims no pair when three of them did.
+func TestOutputNameCollisionOfThreeEntriesNamesEveryPartyWithoutAPairClaim(t *testing.T) {
+	t.Parallel()
+	ledger := &outputNameLedger{sources: map[string][]authoredOutputEntry{
+		"sharedXname": {
+			{component: "orders", section: sectionProvides, entry: "a"},
+			{component: "billing", section: sectionProvides, entry: "b"},
+			{component: "search", section: sectionExplicitOutputs, entry: "c"},
+		},
+	}}
+	err := ledger.err()
+	if err == nil {
+		t.Fatal("the ledger reported nothing for three entries reaching one name")
+	}
+	if !errors.Is(err, plugincondition.ErrPluginOutputNameCollision()) {
+		t.Fatalf("report does not carry the output-name-collision condition: %v", err)
+	}
+	msg := err.Error()
+	for _, want := range []string{`"orders"`, `"billing"`, `"search"`, `entry "a"`, `entry "b"`, `entry "c"`} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("halt does not name %s: %s", want, msg)
+		}
+	}
+	for _, pair := range []string{"two entries", "either"} {
+		if strings.Contains(msg, pair) {
+			t.Errorf("halt makes a pair claim (%q) for three entries: %s", pair, msg)
+		}
 	}
 }

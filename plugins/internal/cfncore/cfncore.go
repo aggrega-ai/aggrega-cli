@@ -1253,7 +1253,7 @@ func (l *outputNameLedger) err() error {
 	}
 	return cerrors.Wrap(plugincondition.ErrPluginOutputNameCollision(),
 		cerrors.TranslationError, cerrors.SourceLocation{},
-		fmt.Sprintf("cloudformation-provider: two entries an author wrote reach one stack Output name: %s; an Output name is built by encoding the component and the entry into the letters and digits a logical id admits, rather than by dropping what it does not, so two entries an author wrote apart stay apart — renaming either end clears the build", strings.Join(clauses, "; ")))
+		fmt.Sprintf("cloudformation-provider: entries an author wrote reach one stack Output name: %s; an Output name is built by encoding the component and the entry into the letters and digits a logical id admits, rather than by dropping what it does not, so entries an author wrote apart stay apart — renaming all but one of them clears the build", strings.Join(clauses, "; ")))
 }
 
 // joinPhrases joins already-ordered phrases into one English list.

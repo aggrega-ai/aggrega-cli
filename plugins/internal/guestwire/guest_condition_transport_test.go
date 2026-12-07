@@ -106,7 +106,7 @@ var guestFailureKinds = []guestFailureKind{
 	// cloudformation — fragment normalization and name declaration, on render_node.
 	{"E0230", "cloudformation-provider: one mapping key is written more than once",
 		plugincondition.ErrPluginOutputNameCollision(), wasmengine.RenderNodeExport.Name()},
-	{"E0233", "cloudformation-provider: two entries an author wrote reach one stack Output name",
+	{"E0233", "cloudformation-provider: entries an author wrote reach one stack Output name",
 		plugincondition.ErrPluginOutputNameCollision(), wasmengine.RenderNodeExport.Name()},
 	// cloudformation — cross-boundary linking, on the two link exports.
 	{"E0231", "cloudformation-provider: cross-boundary link resolve received no consumer stack template",

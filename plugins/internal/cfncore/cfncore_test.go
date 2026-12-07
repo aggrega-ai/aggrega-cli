@@ -545,7 +545,7 @@ func TestAssembleStackRefusesANameAlreadyCarryingDifferentContent(t *testing.T) 
 			// Both refusals now carry one condition, so the check this row does
 			// not exercise is identified by its own sentence rather than by the
 			// condition it shares with the merge's refusal.
-			if strings.Contains(err.Error(), "two entries an author wrote reach one stack Output name") {
+			if strings.Contains(err.Error(), "entries an author wrote reach one stack Output name") {
 				t.Fatalf("the merge's refusal was preempted by the Output-name collision check, which this row does not exercise: %v", err)
 			}
 			msg := err.Error()

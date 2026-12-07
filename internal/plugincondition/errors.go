@@ -86,10 +86,10 @@ var errPluginRequiredInputUnresolved = cerrors.Register("plugin-required-input-u
 		"to invoke a rule over."),
 })
 
-// ErrPluginOutputNameCollision indicates that two things a plugin produced
-// occupy one name in its output. It is keyed on the consequence rather than on
-// where either name came from: one slot, two things that must go in it, and
-// emitting would silently drop one. Whether either name was authored or derived
+// ErrPluginOutputNameCollision indicates that more than one thing a plugin
+// produced occupies one name in its output. It is keyed on the consequence rather than on
+// where any name came from: one slot, several things that must go in it, and
+// emitting would silently drop all but one. Whether a name was authored or derived
 // is the plugin's own business and is in its sentence.
 //
 // It is one of the conditions a plugin chooses from.
@@ -97,7 +97,7 @@ func ErrPluginOutputNameCollision() error { return errPluginOutputNameCollision 
 
 var errPluginOutputNameCollision = cerrors.Register("plugin-output-name-collision", cerrors.Meta{
 	ShortCode: "E0290",
-	Message:   "two things a plugin produced occupy one name in its output",
+	Message:   "more than one thing a plugin produced occupies one name in its output",
 	RulePlace: cerrors.RuleEvaluatedElsewhere("A guest plugin names the things it produces, inside its own module, and discovers the " +
 		"collision there; the host's plugin socket raises the condition on the failure that guest returned. The " +
 		"rule runs over the plugin's own output where no view of a compilation reaches, so there is " +
