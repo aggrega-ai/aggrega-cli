@@ -502,6 +502,43 @@ func TestCascadeFailureDiagnosticClearsWhenTheReleaseLoads(t *testing.T) {
 	}
 }
 
+// TestCascadeWithdrawalLeavesAValidationsEntryOnTheSamePath pins that the mark,
+// not a memory of earlier cascade paths, decides what a later cascade call
+// withdraws: once a validation has replaced the cascade's entry on a Release, a
+// call that no longer reports that Release failed leaves the validation's entry.
+func TestCascadeWithdrawalLeavesAValidationsEntryOnTheSamePath(t *testing.T) {
+	t.Parallel()
+	tmp := t.TempDir()
+	releaseA := filepath.Join(tmp, "release.yaml")
+	text := "apiVersion: aggrega.ai/v1beta1\nkind: Release\nmetadata:\n  name: r\nspec:\n  bogus_key: 1\n"
+	if err := os.WriteFile(releaseA, []byte(text), 0o644); err != nil {
+		t.Fatalf("write release: %v", err)
+	}
+	_, loadErr := resolver.LoadRelease(releaseA)
+	if loadErr == nil {
+		t.Fatal("the fixture Release loaded; the cascade-failure branch needs a load error")
+	}
+	var out bytes.Buffer
+	srv := newTestServer(t, tmp, nil, &out)
+	ctx, flush := serializerContext(t, &out)
+	failing := cascadeAttempt{AuthoringReleaseConfigured: true, AuthoringReleasePath: releaseA, AuthoringReleaseLoadError: loadErr}
+	if published := srv.publishCascadeFailureDiagnostics(ctx, failing); published != 1 {
+		t.Fatalf("published %d candidates; want 1", published)
+	}
+	// The validation of the buffer the client holds replaces the cascade's entry.
+	srv.setDiagnostics(releaseA, textChecked([]byte(text)), []Diagnostic{
+		{Line: 6, Column: 3, Severity: editorSeverityError, Message: "validation finding"},
+	})
+	if published := srv.publishCascadeFailureDiagnostics(ctx, cascadeAttempt{}); published != 0 {
+		t.Fatalf("published %d candidates; want 0", published)
+	}
+	flush()
+	got := srv.snapshotDiagnostics(releaseA)
+	if len(got) != 1 || got[0].Message != "validation finding" {
+		t.Errorf("the cascade call changed the validation's entry on the Release: %+v", got)
+	}
+}
+
 // TestDiagnosticCodeOnClosureLevelFailure covers the closure-level class: a
 // failure of the whole workspace resolution — a sibling document that cannot be
 // loaded, a reference no catalog resolves — reported at the head of the edited

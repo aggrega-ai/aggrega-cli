@@ -808,7 +808,8 @@ func (s *Server) handleValidate(ctx context.Context, params validateParams) (val
 // diagnostic on its own file, then pushes it via the same
 // aggrega/publishDiagnostics channel lockfile-drift uses. Returns the
 // number of failed candidates published; an entry an earlier call set for a
-// Release this call no longer finds failed is withdrawn and published empty.
+// Release this call's attempt does not report failed is withdrawn and published
+// empty, whether the Release was repaired or the cascade stopped before it.
 // The load error already carries
 // the rendered, path-pointed envelope detail (the same text the CLI
 // shows); the diagnostic anchors at 1:1 because a document-envelope
@@ -834,9 +835,12 @@ func (s *Server) publishCascadeFailureDiagnostics(ctx context.Context, attempt c
 		})
 		_ = s.publishDiagnostics(ctx, fc.Path)
 	}
-	// A Release an earlier call squiggled that this call no longer finds failed
-	// (repaired outside the editor) loses that entry. The store's mark is the
-	// record of what the cascade set, so no session list of paths is kept.
+	// A Release an earlier call squiggled that this call's attempt no longer
+	// reports failed loses that entry. The attempt reports only the candidates
+	// the cascade evaluated, and it stops at the first step that loads, so a
+	// broken Release the cascade did not reach this time is withdrawn too and is
+	// squiggled again by the call that reaches it. The store's mark is the record
+	// of what the cascade set, so no session list of paths is kept.
 	for _, file := range s.dropStaleCascadeDiagnostics(paths) {
 		_ = s.publishDiagnostics(ctx, file)
 	}
