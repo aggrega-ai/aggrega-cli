@@ -264,8 +264,11 @@ func main() {
 	// The page is read once here and the same segmentation feeds both tiers. Two
 	// reads would be two states of one file, and the tier reading the second
 	// would be reporting against a page the other never saw.
-	entries, err := readEntries(*out)
+	entries, bare, err := readPage(*out)
 	if err != nil {
+		fail(err)
+	}
+	if err := refuseEntriesWithoutCovers(bare, *out); err != nil {
 		fail(err)
 	}
 	covered, err := resolveCoverage(ids, entries, *out)

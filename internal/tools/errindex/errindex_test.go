@@ -2923,3 +2923,50 @@ func TestScanDeclared_RefusesADuplicateShortCodeBeforeAnyAdmission(t *testing.T)
 		}
 	}
 }
+
+// TestFatalHaltEntryWithoutCoversIsRefused plants a page with one entry-level
+// heading that declares no coverage beside one that does, a covering
+// declaration under a subsection, and a heading-shaped line inside a fence, and
+// asserts the refusal names exactly the bare heading.
+func TestFatalHaltEntryWithoutCoversIsRefused(t *testing.T) {
+	t.Parallel()
+	root := haltsPageIn(t, "# Halts\n\n## Section\n\n"+
+		"### Covered entry\n\n<!-- covers: pkg/thing.ErrQuoted -->\n\nProse.\n\n"+
+		"### Entry with no declaration\n\nProse that documents no condition.\n\n"+
+		"### Entry covered under a subsection\n\n#### Detail\n\n<!-- covers: pkg/thing.ErrPlain -->\n\nProse.\n\n"+
+		"### Entry with a fenced heading line\n\n<!-- covers: pkg/thing.ErrPlain -->\n\n```yaml\n### not a heading\n```\n")
+	_, bare, err := readPage(root)
+	if err != nil {
+		t.Fatalf("readPage: %v", err)
+	}
+	err = refuseEntriesWithoutCovers(bare, root)
+	if err == nil {
+		t.Fatal("a page with an entry that declares no coverage was accepted")
+	}
+	if !strings.Contains(err.Error(), "Entry with no declaration") {
+		t.Errorf("the refusal does not name the bare heading: %v", err)
+	}
+	for _, other := range []string{"Covered entry", "covered under a subsection", "fenced heading line", "not a heading"} {
+		if strings.Contains(err.Error(), other) {
+			t.Errorf("the refusal names %q, which declares its coverage or opens no entry: %v", other, err)
+		}
+	}
+}
+
+// TestFatalHaltPageEveryEntryDeclaresCoverage reads the published page and
+// asserts it has no entry-level heading without a coverage declaration.
+func TestFatalHaltPageEveryEntryDeclaresCoverage(t *testing.T) {
+	t.Parallel()
+	docsRoot := filepath.Join("..", "..", "..", "..", "aggrega-docs")
+	entries, bare, err := readPage(docsRoot)
+	if err != nil {
+		t.Fatalf("readPage: %v", err)
+	}
+	// Calibration: a page read as empty would pass the refusal below.
+	if len(entries) == 0 {
+		t.Fatal("the page carries no coverage declaration; the read is broken, not the page")
+	}
+	if err := refuseEntriesWithoutCovers(bare, docsRoot); err != nil {
+		t.Error(err)
+	}
+}

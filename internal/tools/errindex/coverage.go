@@ -62,12 +62,20 @@ type pageEntry struct {
 	Prose   string   // the entry's text, the declaration included
 }
 
+// entryHeadingLevel is the heading level at which the page opens an entry. A
+// heading at this level that carries no coverage declaration documents no
+// condition, which the page does not allow: prose that documents none (a note
+// on why something is not a halt, say) is written as a paragraph beneath the
+// section it belongs to rather than as an entry.
+const entryHeadingLevel = 3
+
 // readEntries returns one entry per coverage declaration on the page, in page
 // order.
 //
-// It is the only reader of the page, so the two tiers that consume it compare
-// against one segmentation of one read rather than each parsing the tree for
-// itself.
+// It is the reader of the page the tiers compare against, so they consume one
+// segmentation of one read rather than each parsing the tree for itself; the
+// generator itself reads through [readPage] so that the entries without a
+// declaration come from that same read.
 //
 // A declaration no heading opens carries an empty Heading and empty Prose rather
 // than being dropped. Dropping it would leave both tiers comparing fewer claims
@@ -75,9 +83,21 @@ type pageEntry struct {
 // page with nothing wrong; the callers report it as the instrument failure it
 // is.
 func readEntries(docsRoot string) ([]pageEntry, error) {
+	entries, _, err := readPage(docsRoot)
+	return entries, err
+}
+
+// readPage returns the page's entries as [readEntries] does, and with them the
+// text of every entry-level heading whose span carries no coverage declaration,
+// in page order.
+//
+// A span is the heading's own containment, so a declaration under a subsection
+// counts for the entry that contains it: the entry names the condition its
+// subsection documents.
+func readPage(docsRoot string) (entries []pageEntry, bare []string, err error) {
 	data, err := os.ReadFile(filepath.Join(docsRoot, haltsRelPath))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	text := string(data)
 	lines := strings.Split(text, "\n")
@@ -119,7 +139,8 @@ func readEntries(docsRoot string) ([]pageEntry, error) {
 	}
 
 	matches := coverageAnchor.FindAllStringSubmatchIndex(text, -1)
-	entries := make([]pageEntry, 0, len(matches))
+	entries = make([]pageEntry, 0, len(matches))
+	declared := make([]int, 0, len(matches))
 	for _, m := range matches {
 		entry := pageEntry{Handles: handlesIn(text[m[2]:m[3]])}
 		// The heading that opens a declaration's entry is the last one at or
@@ -128,6 +149,7 @@ func readEntries(docsRoot string) ([]pageEntry, error) {
 		// whose span the declaration falls inside.
 		at := -1
 		line := strings.Count(text[:m[0]], "\n")
+		declared = append(declared, line)
 		for i, h := range headings {
 			if h.line > line {
 				break
@@ -140,7 +162,44 @@ func readEntries(docsRoot string) ([]pageEntry, error) {
 		}
 		entries = append(entries, entry)
 	}
-	return entries, nil
+
+	for i, h := range headings {
+		if h.level != entryHeadingLevel {
+			continue
+		}
+		has := false
+		for _, line := range declared {
+			if line >= h.line && line < ends[i] {
+				has = true
+				break
+			}
+		}
+		if !has {
+			bare = append(bare, h.text)
+		}
+	}
+	return entries, bare, nil
+}
+
+// refuseEntriesWithoutCovers fails when the page has an entry-level heading that
+// declares no coverage, naming each such heading.
+//
+// An entry that names no condition is prose the build cannot tie to anything it
+// raises, so it reads as documented while nothing checks it. Every heading is
+// named in one report rather than the first, so a page with several needs one
+// repair pass, not one run per heading.
+func refuseEntriesWithoutCovers(bare []string, docsRoot string) error {
+	if len(bare) == 0 {
+		return nil
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s has %d entry heading(s) with no coverage declaration:", filepath.Join(docsRoot, haltsRelPath), len(bare))
+	for _, h := range bare {
+		fmt.Fprintf(&b, "\n  %s", h)
+	}
+	b.WriteString("\n  add a covers declaration naming the condition the entry documents, or, if it documents no condition, " +
+		"write it as a paragraph beneath its section instead of as an entry heading")
+	return fmt.Errorf("%s", b.String())
 }
 
 // headingLevel returns the level of the heading a line opens, or zero when the
