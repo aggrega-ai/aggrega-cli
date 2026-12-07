@@ -8,6 +8,11 @@
 
 package constraint
 
+// This file imports exactly one package: the authored types package. A fact
+// whose result or parameter names a type from any other package is therefore
+// an emitter change plus an edit to the admitted set of result types, not a
+// registry edit alone. TestNoAccessorReturnsAnUnadmittedShape refuses an
+// admitted type outside that package.
 import "github.com/aggrega-ai/aggrega-cli/pkg/types"
 
 // HeldBackNote is one phrase of the account of why an instance compiles
@@ -949,14 +954,24 @@ type DocumentView interface {
 	// would make that question unanswerable and would put two stages out of
 	// order with each other.
 	//
-	// Keyed by document; read from resolver.ResolveInputs.AggregateRawBytes.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.ResolveInputs.AggregateRawBytes
 	RawAggregateText(document string) []byte
 
 	// DeclaredParameterKeys are the parameter names the Aggregate's contract
 	// declares, in author order.
 	//
-	// Keyed by (document, parameter); read from
-	// types.AggregateSpec.Parameters.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, parameter). These are not the accessor's parameters, which
+	// are document: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.AggregateSpec.Parameters
 	DeclaredParameterKeys(document string) []string
 
 	// AggregateExportedComponentNames are the public names the presented
@@ -965,7 +980,12 @@ type DocumentView interface {
 	// They are the keys as authored, so a key no reference could ever name is
 	// among them, and an Aggregate declaring no such map declares none.
 	//
-	// Keyed by document; read from types.AggregateSpec.ExportedComponents.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.AggregateSpec.ExportedComponents
 	AggregateExportedComponentNames(document string) []string
 
 	// AggregateInstanceImportKeyBlocks are the per-instance blocks of the
@@ -981,15 +1001,25 @@ type DocumentView interface {
 	// `$import` is a language directive, and what a contract admits does not
 	// make it content.
 	//
-	// Keyed by document; read from types.AggregateSpec.Components.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.AggregateSpec.Components
 	AggregateInstanceImportKeyBlocks(document string) []string
 
 	// EntityAssertionNameSet are the assertion names an entity declares across
 	// its resolved inheritance chain, in author order with the chain root's
 	// first.
 	//
-	// Keyed by (document, assertion); read from
-	// types.ComponentSpec.Assertions.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, assertion). These are not the accessor's parameters, which
+	// are document: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.ComponentSpec.Assertions
 	EntityAssertionNameSet(document string) []string
 
 	// EntityAssertionDeclaringEntity is the entity that declares an assertion
@@ -1010,7 +1040,13 @@ type DocumentView interface {
 	// declaration by an entity carrying no name are different findings, and a
 	// rule that cannot tell them apart reports the wrong one.
 	//
-	// Keyed by (document, assertion); read from types.ComponentMetadata.Name.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, assertion). These are not the accessor's parameters, which
+	// are document, assertion: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.ComponentMetadata.Name
 	EntityAssertionDeclaringEntity(document string, assertion string) (string, bool)
 
 	// ComponentSchemaPillarKeys are the top-level keys the presented
@@ -1027,8 +1063,13 @@ type DocumentView interface {
 	// rule invoked once per key raises in invocation order and that order is
 	// the order the findings reach the reader.
 	//
-	// Keyed by (document, schema-pillar); read from
-	// types.ComponentSpec.Schema.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, schema-pillar). These are not the accessor's parameters,
+	// which are document: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.ComponentSpec.Schema
 	ComponentSchemaPillarKeys(document string) []string
 
 	// FeatureSchemaPillarKeys are the top-level keys the presented Feature's
@@ -1047,7 +1088,13 @@ type DocumentView interface {
 	// fact's documentation has one home and a second copy would be the one
 	// that drifts.
 	//
-	// Keyed by (document, schema-pillar); read from types.FeatureSpec.Schema.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, schema-pillar). These are not the accessor's parameters,
+	// which are document: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureSpec.Schema
 	FeatureSchemaPillarKeys(document string) []string
 
 	// ComponentAssertionNames are the assertion names the presented
@@ -1058,14 +1105,24 @@ type DocumentView interface {
 	// base declares is that base's to answer for, in its own file. A Component
 	// declaring no assertions declares none.
 	//
-	// Keyed by document; read from types.ComponentSpec.Assertions.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentSpec.Assertions
 	ComponentAssertionNames(document string) []string
 
 	// ComponentAttachmentSlotNames are the attachment slots the presented
 	// Component's own featuresSchema map declares, in author order. A
 	// Component declaring no such map declares none.
 	//
-	// Keyed by document; read from types.ComponentSpec.FeaturesSchema.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentSpec.FeaturesSchema
 	ComponentAttachmentSlotNames(document string) []string
 
 	// FeatureAssertionNames are the assertion names the presented Feature's
@@ -1075,14 +1132,24 @@ type DocumentView interface {
 	// block, declared twice because a fact is filed under exactly one document
 	// kind; what it reads is what the Component's fact states.
 	//
-	// Keyed by document; read from types.FeatureSpec.Assertions.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureSpec.Assertions
 	FeatureAssertionNames(document string) []string
 
 	// FeatureAttachmentSlotNames are the attachment slots the presented
 	// Feature's own featuresSchema map declares, in author order, declared
 	// beside the Component's fact for the reason the assertion names are.
 	//
-	// Keyed by document; read from types.FeatureSpec.FeaturesSchema.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureSpec.FeaturesSchema
 	FeatureAttachmentSlotNames(document string) []string
 
 	// FeatureSelectorImportKeyTerms are the entries of the presented Feature's
@@ -1093,7 +1160,12 @@ type DocumentView interface {
 	// read as one more label requirement and nothing is imported. An entry
 	// written as a selector string is not read: it holds no key.
 	//
-	// Keyed by document; read from types.FeatureSpec.AppliesToAnyOf.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureSpec.AppliesToAnyOf
 	FeatureSelectorImportKeyTerms(document string) []string
 
 	// ComponentSocketSelectors are the label selectors the presented
@@ -1111,7 +1183,12 @@ type DocumentView interface {
 	// wires is evaluated by no rule over a compilation, so a rule over this
 	// fact is the one place such a selector is read at all.
 	//
-	// Keyed by document; read from types.UsesSchemaEntry.Selector.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.UsesSchemaEntry.Selector
 	ComponentSocketSelectors(document string) []DeclaredSelector
 
 	// ComponentSlotSelectors are the label selectors the presented Component's
@@ -1127,7 +1204,12 @@ type DocumentView interface {
 	// document and why every declared slot is carried is what the socket fact
 	// beside this one states.
 	//
-	// Keyed by document; read from types.AttachmentSlot.Selector.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.AttachmentSlot.Selector
 	ComponentSlotSelectors(document string) []DeclaredSelector
 
 	// FeatureSocketSelectors are the label selectors the presented Feature's
@@ -1141,7 +1223,12 @@ type DocumentView interface {
 	// point a rule read it. What is read and why is what the Component's own
 	// fact states.
 	//
-	// Keyed by document; read from types.UsesSchemaEntry.Selector.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.UsesSchemaEntry.Selector
 	FeatureSocketSelectors(document string) []DeclaredSelector
 
 	// FeatureSlotSelectors are the label selectors the presented Feature's own
@@ -1153,7 +1240,12 @@ type DocumentView interface {
 	// It is a second fact for the reason the Feature's socket fact gives, and
 	// what is read and why is what the Component's own slot fact states.
 	//
-	// Keyed by document; read from types.AttachmentSlot.Selector.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.AttachmentSlot.Selector
 	FeatureSlotSelectors(document string) []DeclaredSelector
 
 	// ComponentExtendsChainCycleEdge is the edge at which the chain the
@@ -1179,7 +1271,12 @@ type DocumentView interface {
 	// entity names itself without one — so a fact comparing the texts would
 	// report an edge one lap further round the loop than the edge at fault.
 	//
-	// Keyed by document; read from types.ComponentSpec.Extends.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentSpec.Extends
 	ComponentExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool)
 
 	// ComponentExtendsChainLength is how many entities the chain the presented
@@ -1198,7 +1295,12 @@ type DocumentView interface {
 	// The count is of entities rather than of edges, so a Component extending
 	// nothing reaches one.
 	//
-	// Keyed by document; read from types.ComponentSpec.Extends.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentSpec.Extends
 	ComponentExtendsChainLength(document string) (int, bool)
 
 	// FeatureExtendsChainCycleEdge is the edge at which the chain the
@@ -1215,7 +1317,12 @@ type DocumentView interface {
 	// fact's documentation has one home and a second copy would be the one
 	// that drifts.
 	//
-	// Keyed by document; read from types.FeatureSpec.Extends.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureSpec.Extends
 	FeatureExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool)
 
 	// FeatureExtendsChainLength is how many entities the chain the presented
@@ -1225,7 +1332,12 @@ type DocumentView interface {
 	// length fact declares for a Component. Why there are two, and why a chain
 	// that closes on itself has no length to report, is stated there.
 	//
-	// Keyed by document; read from types.FeatureSpec.Extends.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureSpec.Extends
 	FeatureExtendsChainLength(document string) (int, bool)
 
 	// ManifestExtendsChainCycleEdge is the edge at which the chain the
@@ -1243,7 +1355,12 @@ type DocumentView interface {
 	// each link the way its author named it, which is the text an author reads
 	// rather than the path a machine composed.
 	//
-	// Keyed by document; read from types.ManifestSpec.Extends.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ManifestSpec.Extends
 	ManifestExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool)
 
 	// ManifestExtendsChainLength is how many Manifests the chain the presented
@@ -1255,7 +1372,12 @@ type DocumentView interface {
 	// The count is of files rather than of names, for the reason the
 	// Manifest's own cycle fact gives.
 	//
-	// Keyed by document; read from types.ManifestSpec.Extends.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ManifestSpec.Extends
 	ManifestExtendsChainLength(document string) (int, bool)
 
 	// ReleaseExtendsChainCycleEdge is the edge at which the chain the
@@ -1274,7 +1396,12 @@ type DocumentView interface {
 	// this answers names each link the way its author named it, which is the
 	// text an author reads rather than the path a machine composed.
 	//
-	// Keyed by document; read from types.ReleaseSpec.Extends.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ReleaseSpec.Extends
 	ReleaseExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool)
 
 	// ReleaseExtendsChainLength is how many Releases the chain the presented
@@ -1286,7 +1413,12 @@ type DocumentView interface {
 	// The count is of files rather than of names, for the reason the Release's
 	// own cycle fact gives.
 	//
-	// Keyed by document; read from types.ReleaseSpec.Extends.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ReleaseSpec.Extends
 	ReleaseExtendsChainLength(document string) (int, bool)
 
 	// ReleaseExtendsChainBoundariesDeclaredBy is the Release along the chain
@@ -1305,7 +1437,12 @@ type DocumentView interface {
 	// Answering which Release contributes which key is what lets the rule name
 	// both files instead of blaming whichever one was presented.
 	//
-	// Keyed by document; read from types.ReleaseSpec.Boundaries.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ReleaseSpec.Boundaries
 	ReleaseExtendsChainBoundariesDeclaredBy(document string) (string, bool)
 
 	// ReleaseExtendsChainComponentsDeclaredBy is the Release along the chain
@@ -1315,7 +1452,12 @@ type DocumentView interface {
 	// It is the counterpart of the chain's boundaries fact, and the reason
 	// both exist rather than one answering both sides is stated there.
 	//
-	// Keyed by document; read from types.ReleaseSpec.Components.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ReleaseSpec.Components
 	ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool)
 
 	// ReleaseInstanceImportKeyBlocks are the per-instance blocks of the
@@ -1332,7 +1474,12 @@ type DocumentView interface {
 	// `$import` is a language directive, and what a contract admits does not
 	// make it content.
 	//
-	// Keyed by document; read from types.ReleaseSpec.Components.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ReleaseSpec.Components
 	ReleaseInstanceImportKeyBlocks(document string) []string
 
 	// ReleaseExtendsChainInheritedLiteralDirectories are the boundaries whose
@@ -1350,7 +1497,12 @@ type DocumentView interface {
 	// not readable from the Release that did not. Only the fold holds both
 	// halves.
 	//
-	// Keyed by document; read from types.Boundary.Directory.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.Boundary.Directory
 	ReleaseExtendsChainInheritedLiteralDirectories(document string) []string
 
 	// ManifestAnnotationBindingKeys are the annotation keys the presented
@@ -1370,8 +1522,13 @@ type DocumentView interface {
 	// annotation expansion reads are the same set, and a rule invoked over it
 	// is asking about the whole of what the compiler acts on.
 	//
-	// Keyed by (document, annotation-binding); read from
-	// types.MappingTier.Annotations.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, annotation-binding). These are not the accessor's parameters,
+	// which are document: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.MappingTier.Annotations
 	ManifestAnnotationBindingKeys(document string) []string
 
 	// ManifestAnnotationBindingFeature is the Feature an annotation binding
@@ -1383,8 +1540,13 @@ type DocumentView interface {
 	// binding naming the empty Feature are different findings, and a rule that
 	// cannot tell them apart reports the wrong one.
 	//
-	// Keyed by (document, annotation-binding); read from
-	// types.AnnotationBinding.Feature.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, annotation-binding). These are not the accessor's parameters,
+	// which are document, binding: the arguments the accessor is handed in
+	// order to answer for that subject, and which may be a projection of one
+	// of its coordinates.
+	//
+	// source-field: types.AnnotationBinding.Feature
 	ManifestAnnotationBindingFeature(document string, binding string) (string, bool)
 
 	// ManifestAnnotationBindingRoutes are the routing slots one annotation
@@ -1402,8 +1564,13 @@ type DocumentView interface {
 	// rule reporting on a route reports in the order it read them, and that
 	// order is the order the findings reach the reader.
 	//
-	// Keyed by (document, annotation-binding); read from
-	// types.AnnotationBinding.Maps.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, annotation-binding). These are not the accessor's parameters,
+	// which are document, binding: the arguments the accessor is handed in
+	// order to answer for that subject, and which may be a projection of one
+	// of its coordinates.
+	//
+	// source-field: types.AnnotationBinding.Maps
 	ManifestAnnotationBindingRoutes(document string, binding string) []AnnotationBindingRoute
 
 	// AnnotationBindingSubkeyTarget is what one subkey written under an
@@ -1432,8 +1599,13 @@ type DocumentView interface {
 	// pillar lists routes through infra, which is the routing the compiler
 	// acts on and a separate condition advises about.
 	//
-	// Keyed by (document, annotation-binding); read from
-	// types.AnnotationBinding.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, annotation-binding). These are not the accessor's parameters,
+	// which are binding, subkey: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.AnnotationBinding
 	AnnotationBindingSubkeyTarget(binding string, subkey string) (AnnotationSubkeyTarget, bool)
 
 	// AnnotationBindingDeclaredRoutes are the routing slots the binding of one
@@ -1454,8 +1626,13 @@ type DocumentView interface {
 	// absence of a route differently, and a rule that could not tell them
 	// apart would refuse an annotation no binding claims.
 	//
-	// Keyed by (document, annotation-binding); read from
-	// types.AnnotationBinding.Maps.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, annotation-binding). These are not the accessor's parameters,
+	// which are binding: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.AnnotationBinding.Maps
 	AnnotationBindingDeclaredRoutes(binding string) ([]AnnotationBindingRoute, bool)
 
 	// RecipeValuesMappingDeclared reports whether the presented Recipe
@@ -1468,7 +1645,12 @@ type DocumentView interface {
 	// asking about that decision, so splitting them would hand every such rule
 	// three answers to recombine.
 	//
-	// Keyed by document; read from types.RecipeSpec.ValuesMapping.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.ValuesMapping
 	RecipeValuesMappingDeclared(document string) bool
 
 	// RecipeSourceDeclared reports whether the presented Recipe declares a
@@ -1483,7 +1665,12 @@ type DocumentView interface {
 	// this answers. What the pointer contains is the engine's contract to
 	// define, so nothing here reads inside it.
 	//
-	// Keyed by document; read from types.RecipeSpec.Source.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Source
 	RecipeSourceDeclared(document string) bool
 
 	// RecipeSourceEntryWritten reports whether the presented Recipe writes the
@@ -1515,8 +1702,13 @@ type DocumentView interface {
 	// the entry's presence and composes with the declared reading for the
 	// rest.
 	//
-	// Keyed by (document, recipe-source-field); read from
-	// types.RecipeSpec.Source.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, recipe-source-field). These are not the accessor's
+	// parameters, which are document: the arguments the accessor is handed in
+	// order to answer for that subject, and which may be a projection of one
+	// of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Source
 	RecipeSourceEntryWritten(document string) bool
 
 	// RecipeWorkloadDeclared reports whether the presented Recipe declares a
@@ -1529,7 +1721,12 @@ type DocumentView interface {
 	// asking about that decision, so splitting them would hand every such rule
 	// three answers to recombine.
 	//
-	// Keyed by document; read from types.RecipeSpec.Workload.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Workload
 	RecipeWorkloadDeclared(document string) bool
 
 	// RecipeArtifactsDeclared reports whether the presented Recipe declares
@@ -1543,7 +1740,12 @@ type DocumentView interface {
 	// number the authored document carries is not the number of outputs.
 	// Nothing here reads inside an entry.
 	//
-	// Keyed by document; read from types.RecipeSpec.Artifacts.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Artifacts
 	RecipeArtifactsDeclared(document string) bool
 
 	// RecipeAuthoredSourceKind is the source kind the presented Recipe's
@@ -1565,7 +1767,12 @@ type DocumentView interface {
 	// `kind:`. A kind written as anything but a string answers with its text,
 	// so a rule comparing it is handed what the author typed.
 	//
-	// Keyed by document; read from types.RecipeSpec.Source.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Source
 	RecipeAuthoredSourceKind(document string) (string, bool)
 
 	// RecipeSourceKindServed reports whether this program serves a source
@@ -1580,7 +1787,12 @@ type DocumentView interface {
 	// subject such a rule is invoked once per, while the answer follows from
 	// the kind alone.
 	//
-	// Keyed by document; read from sourcekind.Served(kind).
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are kind: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: sourcekind.Served(kind)
 	RecipeSourceKindServed(kind string) bool
 
 	// RecipeAuthoredSourceField is the text the presented Recipe's structured
@@ -1595,7 +1807,12 @@ type DocumentView interface {
 	// Recipe declaring no source, and for a key the structured source does not
 	// write.
 	//
-	// Keyed by document; read from types.RecipeSpec.Source.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document,
+	// key: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Source
 	RecipeAuthoredSourceField(document string, key string) (string, bool)
 
 	// RecipeSourceKindOCIModule reports whether a source kind is an OCI module
@@ -1609,7 +1826,12 @@ type DocumentView interface {
 	// whether the kind takes `module_subdir`; the second is whether the kind
 	// is an OCI module kind at all.
 	//
-	// Keyed by document; read from sourcekind.OCIArtifactOf(kind).
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are kind: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: sourcekind.OCIArtifactOf(kind)
 	RecipeSourceKindOciModule(kind string) (bool, bool)
 
 	// RecipeAuthoredSourceReference is the reference the presented Recipe's
@@ -1628,7 +1850,12 @@ type DocumentView interface {
 	// answers with no text. The second result names which key the text sits
 	// under, so a finding about it can name the key the author edits.
 	//
-	// Keyed by document; read from types.RecipeSpec.Source.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Source
 	RecipeAuthoredSourceReference(document string) (string, bool)
 
 	// RecipeOutputLabelKeys are the keys the presented Recipe's literal
@@ -1648,8 +1875,13 @@ type DocumentView interface {
 	// reader — so sorting is what makes the first finding the same one every
 	// time.
 	//
-	// Keyed by (document, output-label); read from
-	// types.RecipeSpec.OutputLabels.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, output-label). These are not the accessor's parameters, which
+	// are document: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.RecipeSpec.OutputLabels
 	RecipeOutputLabelKeys(document string) []string
 
 	// RecipeOutputComponentLabelKeys are the component label keys the
@@ -1667,8 +1899,13 @@ type DocumentView interface {
 	// orders differ because the two blocks differ in shape, not because either
 	// rule wanted a different one.
 	//
-	// Keyed by (document, output-label); read from
-	// types.RecipeSpec.OutputComponentLabels.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, output-label). These are not the accessor's parameters, which
+	// are document: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.RecipeSpec.OutputComponentLabels
 	RecipeOutputComponentLabelKeys(document string) []string
 
 	// RecipePipelineStepIds are the ids the presented Recipe's pipeline steps
@@ -1681,14 +1918,24 @@ type DocumentView interface {
 	// id, which is why the ids are a question about the document as written. A
 	// Recipe declaring no pipeline declares none.
 	//
-	// Keyed by document; read from types.RecipeSpec.Pipeline.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Pipeline
 	RecipePipelineStepIds(document string) []string
 
 	// RecipeAssertionNames are the assertion names the presented Recipe
 	// declares, in author order. A Recipe declaring no assertions declares
 	// none.
 	//
-	// Keyed by document; read from types.RecipeSpec.Assertions.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Assertions
 	RecipeAssertionNames(document string) []string
 
 	// RecipeProvidesKeys are the keys the presented Recipe's provides block
@@ -1698,14 +1945,24 @@ type DocumentView interface {
 	// implements declares them, so a key no consumer could read is among them.
 	// A Recipe declaring no provides block declares none.
 	//
-	// Keyed by document; read from types.RecipeSpec.Provides.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Provides
 	RecipeProvidesKeys(document string) []string
 
 	// RecipeLocalNames are the names the presented Recipe's locals block
 	// declares, in author order. A Recipe declaring no locals block declares
 	// none.
 	//
-	// Keyed by document; read from types.RecipeSpec.Locals.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Locals
 	RecipeLocalNames(document string) []string
 
 	// ManifestRecipeMappingEntries are the entries of the presented Manifest's
@@ -1726,8 +1983,13 @@ type DocumentView interface {
 	// axes inside a tier: there is no author order between them to carry, and
 	// a rule reporting in invocation order needs one that does not move.
 	//
-	// Keyed by (document, mapping-entry); read from
-	// types.ManifestSpec.Mappings.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, mapping-entry). These are not the accessor's parameters,
+	// which are document: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.ManifestSpec.Mappings
 	ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping
 
 	// ManifestRecipeMappingReference is the Recipe or FeatureRecipe reference
@@ -1746,7 +2008,13 @@ type DocumentView interface {
 	// naming either field would state half the source and leave the other half
 	// to be discovered from the accessor's parameters.
 	//
-	// Keyed by (document, mapping-entry); read from types.MappingTier.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, mapping-entry). These are not the accessor's parameters,
+	// which are document, tier, axis, key: the arguments the accessor is
+	// handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: types.MappingTier
 	ManifestRecipeMappingReference(document string, tier string, axis string, key string) (string, bool)
 
 	// FeatureRecipeSourceDeclared reports whether the presented FeatureRecipe
@@ -1763,7 +2031,12 @@ type DocumentView interface {
 	// rule consulting it could not say which of them the author is being sent
 	// to.
 	//
-	// Keyed by document; read from types.FeatureRecipeSpec.Source.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Source
 	FeatureRecipeSourceDeclared(document string) bool
 
 	// FeatureRecipeValuesMappingDeclared reports whether the presented
@@ -1776,7 +2049,12 @@ type DocumentView interface {
 	// asking about that decision, so splitting them would hand every such rule
 	// three answers to recombine.
 	//
-	// Keyed by document; read from types.FeatureRecipeSpec.ValuesMapping.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.ValuesMapping
 	FeatureRecipeValuesMappingDeclared(document string) bool
 
 	// FeatureRecipeAuthoredSourceKind is the source kind the presented
@@ -1790,7 +2068,12 @@ type DocumentView interface {
 	// result is false, is what the Recipe's own fact states; it is not
 	// restated here, because a fact's documentation has one home.
 	//
-	// Keyed by document; read from types.FeatureRecipeSpec.Source.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Source
 	FeatureRecipeAuthoredSourceKind(document string) (string, bool)
 
 	// FeatureRecipeSourceKindServed reports whether this program serves a
@@ -1801,7 +2084,12 @@ type DocumentView interface {
 	// kind. Both read the one declaration of the served set, so the two cannot
 	// answer differently about a kind.
 	//
-	// Keyed by document; read from sourcekind.Served(kind).
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are kind: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: sourcekind.Served(kind)
 	FeatureRecipeSourceKindServed(kind string) bool
 
 	// FeatureRecipeAuthoredSourceField is the text the presented
@@ -1813,7 +2101,12 @@ type DocumentView interface {
 	// document kind. What it reads, and when its second result is false, is
 	// what the Recipe's own fact states.
 	//
-	// Keyed by document; read from types.FeatureRecipeSpec.Source.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document,
+	// key: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Source
 	FeatureRecipeAuthoredSourceField(document string, key string) (string, bool)
 
 	// FeatureRecipeSourceKindOCIModule reports whether a source kind is an OCI
@@ -1827,7 +2120,12 @@ type DocumentView interface {
 	// whether the kind takes `module_subdir`; the second is whether the kind
 	// is an OCI module kind at all.
 	//
-	// Keyed by document; read from sourcekind.OCIArtifactOf(kind).
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are kind: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: sourcekind.OCIArtifactOf(kind)
 	FeatureRecipeSourceKindOciModule(kind string) (bool, bool)
 
 	// FeatureRecipeAuthoredSourceReference is the reference the presented
@@ -1839,7 +2137,12 @@ type DocumentView interface {
 	// document kind. What it reads is what the Recipe's own fact states; it is
 	// not restated here, because a fact's documentation has one home.
 	//
-	// Keyed by document; read from types.FeatureRecipeSpec.Source.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Source
 	FeatureRecipeAuthoredSourceReference(document string) (string, bool)
 
 	// FeatureRecipePipelineStepIds are the ids the presented FeatureRecipe's
@@ -1852,7 +2155,12 @@ type DocumentView interface {
 	// what the Recipe's fact states; it is not restated here, because a fact's
 	// documentation has one home.
 	//
-	// Keyed by document; read from types.FeatureRecipeSpec.Pipeline.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Pipeline
 	FeatureRecipePipelineStepIds(document string) []string
 
 	// FeatureRecipeAssertionNames are the assertion names the presented
@@ -1860,21 +2168,36 @@ type DocumentView interface {
 	// authored kind that writes the block, declared twice because a fact is
 	// filed under exactly one document kind.
 	//
-	// Keyed by document; read from types.FeatureRecipeSpec.Assertions.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Assertions
 	FeatureRecipeAssertionNames(document string) []string
 
 	// FeatureRecipeProvidesKeys are the keys the presented FeatureRecipe's
 	// provides block publishes, in author order; what it reads is what the
 	// Recipe's fact states.
 	//
-	// Keyed by document; read from types.FeatureRecipeSpec.Provides.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Provides
 	FeatureRecipeProvidesKeys(document string) []string
 
 	// FeatureRecipeLocalNames are the names the presented FeatureRecipe's
 	// locals block declares, in author order; what it reads is what the
 	// Recipe's fact states.
 	//
-	// Keyed by document; read from types.FeatureRecipeSpec.Locals.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Locals
 	FeatureRecipeLocalNames(document string) []string
 
 	// PluginRuntimeConfigKeys are the keys the presented Plugin's
@@ -1882,7 +2205,12 @@ type DocumentView interface {
 	// entries the host hands the plugin by name. A Plugin declaring no such
 	// map declares none.
 	//
-	// Keyed by document; read from types.PluginRuntime.ConfigKV.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.PluginRuntime.ConfigKV
 	PluginRuntimeConfigKeys(document string) []string
 
 	// ReleaseBoundaryPlacements is everything the presented Release's
@@ -1922,7 +2250,12 @@ type DocumentView interface {
 	// spells no level, so its entries carry the empty boundary path and are
 	// named at the top-level shape their author wrote.
 	//
-	// Keyed by boundary-placement; read from types.ReleaseSpec.Boundaries.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// boundary-placement. These are not the accessor's parameters, which are
+	// none: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ReleaseSpec.Boundaries
 	ReleaseBoundaryPlacements() []BoundaryPlacement
 }
 
@@ -1972,8 +2305,13 @@ type CatalogView interface {
 	// function of a reference and the catalog, and nothing normalized enters
 	// it — so it lands at the catalog stage rather than at the one after it.
 	//
-	// Keyed by (document, mapping-entry); read from
-	// resolver.MappedRecipeImplements(catalog, tier, reference).
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, mapping-entry). These are not the accessor's parameters,
+	// which are tier, reference: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: resolver.MappedRecipeImplements(catalog, tier, reference)
 	MappedRecipeImplements(tier string, reference string) (string, bool)
 
 	// MappedTypeExtendsAncestry are the mapping keys of every base a component
@@ -2008,8 +2346,13 @@ type CatalogView interface {
 	// The order is the chain's and is carried rather than sorted, because an
 	// extends chain is a sequence and has one.
 	//
-	// Keyed by (document, mapping-entry); read from
-	// resolver.CatalogLookup.ComponentAncestry(componentType).
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, mapping-entry). These are not the accessor's parameters,
+	// which are componentType: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: resolver.CatalogLookup.ComponentAncestry(componentType)
 	MappedTypeExtendsAncestry(componentType string) ([]string, bool)
 
 	// CatalogFeaturePresent reports whether the catalog this build resolves
@@ -2044,8 +2387,12 @@ type CatalogView interface {
 	// invoked where a node set exists and reads this fact there, because a
 	// stage contains the stage it extends.
 	//
-	// Keyed by (node, attachment); read from
-	// resolver.CatalogLookup.Feature(featureType).
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// featureType: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.CatalogLookup.Feature(featureType)
 	CatalogFeaturePresent(featureType string) bool
 
 	// CompiledFeatureSchema is the contract a Feature type declares over the
@@ -2087,8 +2434,13 @@ type CatalogView interface {
 	// which iterates nothing; one that walked the whole document to build
 	// output would put a byte-identical result at the mercy of map iteration.
 	//
-	// Keyed by (document, annotation-binding); read from
-	// resolver.CompileFeatureSchema(catalog, featureType).
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, annotation-binding). These are not the accessor's parameters,
+	// which are featureType: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: resolver.CompileFeatureSchema(catalog, featureType)
 	CompiledFeatureSchema(featureType string) (map[string]any, bool)
 }
 
@@ -2110,13 +2462,24 @@ type NormalizedView interface {
 	// declaring the empty type are different findings, and a check that cannot
 	// tell them apart reports the wrong one.
 	//
-	// Keyed by node; read from types.ComponentInstance.Type.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentInstance.Type
 	InstanceComponentType(node string) (string, bool)
 
 	// SocketRequired reports whether a dependency socket declared on a
 	// component type must be populated.
 	//
-	// Keyed by (node, socket); read from types.UsesSchemaEntry.Required.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are
+	// componentType, socket: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.UsesSchemaEntry.Required
 	SocketRequired(componentType string, socket string) bool
 
 	// SocketInjectMechanismNames are the delivery mechanisms a dependency
@@ -2152,7 +2515,13 @@ type NormalizedView interface {
 	// dictate reads the Feature-side counterpart beside it and picks between
 	// the two by the surface that drew the connection.
 	//
-	// Keyed by (node, socket); read from types.UsesSchemaEntry.Inject.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are
+	// componentType, socket: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.UsesSchemaEntry.Inject
 	SocketInjectMechanismNames(componentType string, socket string) []string
 
 	// SocketDeclaredSlotNames are the attachment slot names a dependency
@@ -2173,7 +2542,13 @@ type NormalizedView interface {
 	// slot either — so a rule naming the reason to an author reads the
 	// declared socket set beside this.
 	//
-	// Keyed by (node, socket); read from types.UsesSchemaEntry.FeaturesSchema.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are
+	// componentType, socket: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.UsesSchemaEntry.FeaturesSchema
 	SocketDeclaredSlotNames(componentType string, socket string) []string
 
 	// AttachmentSocketInjectMechanismNames are the delivery mechanisms a
@@ -2212,8 +2587,13 @@ type NormalizedView interface {
 	// attachment that wrote it, which is what an author can act on, where the
 	// type alone would leave them looking for which attachment meant it.
 	//
-	// Keyed by (node, attachment, socket); read from
-	// types.UsesSchemaEntry.Inject.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, socket). These are not the accessor's parameters,
+	// which are featureType, socket: the arguments the accessor is handed in
+	// order to answer for that subject, and which may be a projection of one
+	// of its coordinates.
+	//
+	// source-field: types.UsesSchemaEntry.Inject
 	AttachmentSocketInjectMechanismNames(featureType string, socket string) []string
 
 	// PerEdgeTarget is the target one connection names, as authored — empty
@@ -2225,7 +2605,12 @@ type NormalizedView interface {
 	// create an edge; a fact that silently applied either rule would make one
 	// of them wrong somewhere else.
 	//
-	// Keyed by edge; read from types.VerboseUsesEntry.Target.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.VerboseUsesEntry.Target
 	PerEdgeTarget(node string, socket string, alias string) string
 
 	// PerEdgeValues is the developer's configuration for one connection on one
@@ -2252,7 +2637,12 @@ type NormalizedView interface {
 	// an unordered payload would put a byte-identical result at the mercy of
 	// map iteration.
 	//
-	// Keyed by edge; read from types.VerboseUsesEntry.Values.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.VerboseUsesEntry.Values
 	PerEdgeValues(node string, socket string, alias string) types.OrderedMap[any]
 
 	// PerEdgeAttachmentNames are the names one connection of an instance's own
@@ -2271,7 +2661,12 @@ type NormalizedView interface {
 	// written by separate hands on separate documents and a finding has to
 	// name the one its author wrote.
 	//
-	// Keyed by edge; read from types.VerboseUsesEntry.Features.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.VerboseUsesEntry.Features
 	PerEdgeAttachmentNames(node string, socket string, alias string) []string
 
 	// AuthoredPerEdgeInject is the delivery a connection dictates as it was
@@ -2299,7 +2694,12 @@ type NormalizedView interface {
 	// a separate document — the allowlist the socket declares — so a rule
 	// reads the two together and neither carries the other.
 	//
-	// Keyed by edge; read from types.VerboseUsesEntry.Inject.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.VerboseUsesEntry.Inject
 	AuthoredPerEdgeInject(node string, socket string, alias string) types.OrderedMap[any]
 
 	// CompactSocketTargets are the target names a socket lists in the short
@@ -2318,7 +2718,12 @@ type NormalizedView interface {
 	// and populates nothing, so a rule asking whether a socket was populated
 	// cannot read the list's length as its answer.
 	//
-	// Keyed by (node, socket); read from types.UsesSocketValue.Compact.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are node,
+	// socket: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.UsesSocketValue.Compact
 	CompactSocketTargets(node string, socket string) []string
 
 	// AuthoredUsesSocketConnections are the connections an instance's own
@@ -2376,7 +2781,12 @@ type NormalizedView interface {
 	// an entry under is the separate fact declared beside it, and the two
 	// answer differently for the same authored document.
 	//
-	// Keyed by (node, socket); read from types.ComponentInstance.Uses.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are node:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentInstance.Uses
 	AuthoredUsesSocketConnections(node string) types.OrderedMap[int]
 
 	// AuthoredUsesSocketEntryAliases are the aliases an instance's own
@@ -2432,13 +2842,23 @@ type NormalizedView interface {
 	// the same authorship rule, because it is separately authored and
 	// independently absent, and neither carries the other.
 	//
-	// Keyed by (node, socket); read from types.ComponentInstance.Uses.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are node,
+	// socket: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentInstance.Uses
 	AuthoredUsesSocketEntryAliases(node string, socket string) []string
 
 	// AuthoredAttachmentNames are the attachment names an instance declares,
 	// in author order.
 	//
-	// Keyed by (node, attachment); read from types.ComponentInstance.Features.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentInstance.Features
 	AuthoredAttachmentNames(node string) []string
 
 	// AuthoredAttachmentType is the Feature type an Aggregate declares for one
@@ -2463,7 +2883,13 @@ type NormalizedView interface {
 	// the socket names are what that Feature is wired on, so they are asked a
 	// different number of times.
 	//
-	// Keyed by (node, attachment); read from types.FeatureInstance.Type.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureInstance.Type
 	AuthoredAttachmentType(node string, attachment string) (string, bool)
 
 	// AttachmentAuthoredUsesSocketNames are the socket names an attachment's
@@ -2473,8 +2899,13 @@ type NormalizedView interface {
 	// surface from the component's own sockets, which is why the fact is keyed
 	// per attachment as well as per node.
 	//
-	// Keyed by (node, attachment, socket); read from
-	// types.FeatureInstance.Uses.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, socket). These are not the accessor's parameters,
+	// which are node, attachment: the arguments the accessor is handed in
+	// order to answer for that subject, and which may be a projection of one
+	// of its coordinates.
+	//
+	// source-field: types.FeatureInstance.Uses
 	AttachmentAuthoredUsesSocketNames(node string, attachment string) []string
 
 	// SubsystemAttachmentDeclaration is what an attachment declared on a
@@ -2510,7 +2941,13 @@ type NormalizedView interface {
 	// What the sockets are checked against is a separate fact on a separate
 	// document: the socket set the attached Feature declares.
 	//
-	// Keyed by (subsystem, attachment); read from types.Subsystem.Features.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (subsystem, attachment). These are not the accessor's parameters, which
+	// are subsystem, attachment: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.Subsystem.Features
 	SubsystemAttachmentDeclaration(subsystem string, attachment string) (AttachmentDeclaration, bool)
 
 	// AuthoredAnnotationSubvalue is the value an author wrote at one
@@ -2551,7 +2988,13 @@ type NormalizedView interface {
 	// measure and no instance to be invoked for; a rule that judged one would
 	// refuse an author for removing something.
 	//
-	// Keyed by authored-annotation; read from types.AnnotationValue.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// authored-annotation. These are not the accessor's parameters, which are
+	// document, scope, component, key, subkey: the arguments the accessor is
+	// handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: types.AnnotationValue
 	AuthoredAnnotationSubvalue(document string, scope string, component string, key string, subkey string) (any, bool)
 
 	// SlotRequired reports whether an attachment slot declared on a component
@@ -2561,7 +3004,13 @@ type NormalizedView interface {
 	// separate authored surfaces with separate rules over them, so they are
 	// separate facts and separate subjects.
 	//
-	// Keyed by (node, slot); read from types.AttachmentSlot.Required.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, slot). These are not the accessor's parameters, which are
+	// componentType, slot: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.AttachmentSlot.Required
 	SlotRequired(componentType string, slot string) bool
 
 	// SocketSlotRequired reports whether one slot a component type's
@@ -2579,7 +3028,13 @@ type NormalizedView interface {
 	// answer as a declared slot left optional: the question is whether a
 	// connection owes a fill, and neither owes one.
 	//
-	// Keyed by edge; read from types.AttachmentSlot.Required.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are componentType,
+	// socket, slot: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.AttachmentSlot.Required
 	SocketSlotRequired(componentType string, socket string, slot string) bool
 
 	// AuthoredInjectBlockPresent reports whether an instance wrote an
@@ -2607,20 +3062,35 @@ type NormalizedView interface {
 	// Delivery dictated on a connection is separately authored and
 	// independently absent, and neither carries the other.
 	//
-	// Keyed by node; read from types.ComponentInstance.Inject.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentInstance.Inject
 	AuthoredInjectBlockPresent(node string) bool
 
 	// AuthoredInjectMechanismNames are the delivery mechanisms an instance's
 	// injection block declares, in author order.
 	//
-	// Keyed by (node, mechanism); read from types.ComponentInstance.Inject.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, mechanism). These are not the accessor's parameters, which are
+	// node: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentInstance.Inject
 	AuthoredInjectMechanismNames(node string) []string
 
 	// AuthoredInjectDeliveryKeys are the keys an instance's injection block
 	// delivers through one mechanism, in author order.
 	//
-	// Keyed by (node, mechanism, delivery-key); read from
-	// types.ComponentInstance.Inject.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, mechanism, delivery-key). These are not the accessor's
+	// parameters, which are node, mechanism: the arguments the accessor is
+	// handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: types.ComponentInstance.Inject
 	AuthoredInjectDeliveryKeys(node string, mechanism string) []string
 
 	// AuthoredInjectProvidesReference is the published key one delivery entry
@@ -2644,8 +3114,13 @@ type NormalizedView interface {
 	// connection's own authored delivery payload, and the two are
 	// independently absent.
 	//
-	// Keyed by (node, mechanism, delivery-key); read from
-	// types.ComponentInstance.Inject.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, mechanism, delivery-key). These are not the accessor's
+	// parameters, which are node, mechanism, deliveryKey: the arguments the
+	// accessor is handed in order to answer for that subject, and which may be
+	// a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentInstance.Inject
 	AuthoredInjectProvidesReference(node string, mechanism string, deliveryKey string) (string, bool)
 
 	// AuthoredInjectDelivery is one delivery mechanism of one injection block
@@ -2672,7 +3147,13 @@ type NormalizedView interface {
 	// is a key and never shown to an author; where a finding about the block
 	// is positioned is the subject's locator.
 	//
-	// Keyed by inject-delivery; read from types.InjectBlock.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// inject-delivery. These are not the accessor's parameters, which are
+	// document, block, mechanism: the arguments the accessor is handed in
+	// order to answer for that subject, and which may be a projection of one
+	// of its coordinates.
+	//
+	// source-field: types.InjectBlock
 	AuthoredInjectDelivery(document string, block string, mechanism string) any
 
 	// AuthoredInjectBlockAttachment is the attachment an injection block is
@@ -2692,7 +3173,13 @@ type NormalizedView interface {
 	// publishes, and the second answers empty here. A Release attachment
 	// writes no block of its own, so every block in the Release answers empty.
 	//
-	// Keyed by inject-delivery; read from types.FeatureInstance.Inject.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// inject-delivery. These are not the accessor's parameters, which are
+	// document, block: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureInstance.Inject
 	AuthoredInjectBlockAttachment(document string, block string) string
 
 	// AuthoredValuesPillar is one configuration pillar as the author wrote it,
@@ -2711,7 +3198,13 @@ type NormalizedView interface {
 	// answer the renderer's would differ from. The care belongs to what a rule
 	// does with the payload rather than to the payload's type.
 	//
-	// Keyed by (node, pillar, leaf); read from types.ComponentInstance.Values.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, pillar, leaf). These are not the accessor's parameters, which are
+	// node, pillar: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.ComponentInstance.Values
 	AuthoredValuesPillar(node string, pillar string) types.OrderedMap[any]
 
 	// AuthoredAttachmentBlock is an instance's whole authored attachment
@@ -2722,7 +3215,12 @@ type NormalizedView interface {
 	// this is the one such rule whose sub-document is typed rather than
 	// opaque.
 	//
-	// Keyed by (node, attachment); read from types.ComponentInstance.Features.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentInstance.Features
 	//
 	// Reported exception: the return shape exposes an authored entity type, so
 	// a reader of this fact can reach authoring detail the fact does not name;
@@ -2741,7 +3239,13 @@ type NormalizedView interface {
 	// distinguished the two would put a second condition on one question, and
 	// the two could then disagree.
 	//
-	// Keyed by (node, socket); read from types.UsesSchemaEntry.Selector.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are
+	// componentType, socket: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.UsesSchemaEntry.Selector
 	SocketSelector(componentType string, socket string) string
 
 	// AttachmentSocketSelector is the label constraint declared on a socket of
@@ -2754,8 +3258,13 @@ type NormalizedView interface {
 	// than in the component's. One fact spanning both would have to pick a
 	// surface, and would answer for the wrong one wherever the other applied.
 	//
-	// Keyed by (node, attachment, socket); read from
-	// types.UsesSchemaEntry.Selector.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, socket). These are not the accessor's parameters,
+	// which are featureType, socket: the arguments the accessor is handed in
+	// order to answer for that subject, and which may be a projection of one
+	// of its coordinates.
+	//
+	// source-field: types.UsesSchemaEntry.Selector
 	AttachmentSocketSelector(featureType string, socket string) string
 
 	// SlotSelector is the label constraint an attachment slot declares on
@@ -2768,7 +3277,13 @@ type NormalizedView interface {
 	// of the Feature filling it, a socket's against the labels of the node an
 	// edge points at.
 	//
-	// Keyed by (node, slot); read from types.AttachmentSlot.Selector.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, slot). These are not the accessor's parameters, which are
+	// componentType, slot: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.AttachmentSlot.Selector
 	SlotSelector(componentType string, slot string) string
 
 	// SocketSlotSelector is the label constraint one slot a component type's
@@ -2791,7 +3306,13 @@ type NormalizedView interface {
 	// under a name at all is the socket's slot-name set's question, asked when
 	// the documents are read.
 	//
-	// Keyed by (node, attachment); read from types.AttachmentSlot.Selector.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// componentType, socket, slot: the arguments the accessor is handed in
+	// order to answer for that subject, and which may be a projection of one
+	// of its coordinates.
+	//
+	// source-field: types.AttachmentSlot.Selector
 	SocketSlotSelector(componentType string, socket string, slot string) string
 
 	// SlotInjectMechanismNames are the delivery mechanisms an attachment slot
@@ -2808,7 +3329,13 @@ type NormalizedView interface {
 	// material is consumed by the Recipe internally rather than delivered to
 	// the workload, so a fill dictating any delivery for it is refused.
 	//
-	// Keyed by (node, slot); read from types.AttachmentSlot.Inject.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, slot). These are not the accessor's parameters, which are
+	// componentType, slot: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.AttachmentSlot.Inject
 	SlotInjectMechanismNames(componentType string, slot string) []string
 
 	// FeatureAppliesTo is the single label constraint a Feature declares on
@@ -2817,7 +3344,12 @@ type NormalizedView interface {
 	// The requirements written inside it all hold together, so the whole of it
 	// is one constraint and one fact.
 	//
-	// Keyed by (node, attachment); read from types.FeatureSpec.AppliesTo.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// featureType: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureSpec.AppliesTo
 	FeatureAppliesTo(featureType string) string
 
 	// FeatureAppliesToAnyOf are the alternative label constraints a Feature
@@ -2831,7 +3363,12 @@ type NormalizedView interface {
 	// authored forms, a constraint string or a flat set of pairs matched by
 	// equality, and which form an item carries is part of the answer.
 	//
-	// Keyed by (node, attachment); read from types.FeatureSpec.AppliesToAnyOf.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// featureType: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureSpec.AppliesToAnyOf
 	//
 	// Reported exception: the return shape exposes an authored entity type, so
 	// a reader of this fact can reach the authored item shape the fact does
@@ -2855,8 +3392,12 @@ type NormalizedView interface {
 	// has folded; a fact is placed at the earliest stage at which it is
 	// complete, the way a Feature's applicability is.
 	//
-	// Keyed by (node, attachment); read from
-	// types.Interoperability.ConflictsWith.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// featureType: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.Interoperability.ConflictsWith
 	FeatureConflictsWith(featureType string) []string
 
 	// AttachmentFeatureLabels is the label set the catalog entity an
@@ -2870,7 +3411,12 @@ type NormalizedView interface {
 	// the same labels later; a fact is placed at the earliest stage at which
 	// it is complete.
 	//
-	// Keyed by (node, attachment); read from types.FeatureMetadata.Labels.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// featureType: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureMetadata.Labels
 	AttachmentFeatureLabels(featureType string) types.OrderedMap[string]
 
 	// RequiredAttachmentMandates are the presence mandates a component type
@@ -2890,7 +3436,12 @@ type NormalizedView interface {
 	// a named slot being bound, and the two are separate facts because they
 	// are separate questions.
 	//
-	// Keyed by node; read from types.RequiredAttachmentTypes(annotations).
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are componentType: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RequiredAttachmentTypes(annotations)
 	RequiredAttachmentMandates(componentType string) []types.RequiredAttachmentType
 
 	// DeclaredSocketNames are the dependency socket names a component type
@@ -2912,7 +3463,12 @@ type NormalizedView interface {
 	// refuse authoring the product accepts; what it answers is which sockets
 	// carry a declaration to read.
 	//
-	// Keyed by node; read from types.ComponentSpec.UsesSchema.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are componentType: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentSpec.UsesSchema
 	DeclaredSocketNames(componentType string) []string
 
 	// DeclaredInjectMechanismNames are the delivery mechanisms a component
@@ -2933,7 +3489,12 @@ type NormalizedView interface {
 	// separately and are independently absent, so a rule over either names a
 	// different authored site.
 	//
-	// Keyed by node; read from types.ComponentSpec.Inject.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are componentType: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentSpec.Inject
 	DeclaredInjectMechanismNames(componentType string) []string
 
 	// AttachmentDeclaredSocketNames are the dependency socket names the
@@ -2957,7 +3518,12 @@ type NormalizedView interface {
 	// where the type alone would leave them looking for which attachment meant
 	// it.
 	//
-	// Keyed by (node, attachment); read from types.FeatureSpec.UsesSchema.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// featureType: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureSpec.UsesSchema
 	AttachmentDeclaredSocketNames(featureType string) []string
 
 	// DeclaredSlotNames are the attachment slot names a component type
@@ -2979,8 +3545,13 @@ type NormalizedView interface {
 	// binds is one the type declares, and the answer has to name that
 	// attachment.
 	//
-	// Keyed by (node, attachment); read from
-	// types.ComponentSpec.FeaturesSchema.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// componentType: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.ComponentSpec.FeaturesSchema
 	DeclaredSlotNames(componentType string) []string
 
 	// CatalogComponentPresent reports whether the catalog this build resolves
@@ -3005,8 +3576,12 @@ type NormalizedView interface {
 	// to ask about, which is a condition settled where the view is produced
 	// rather than reported once per node.
 	//
-	// Keyed by node; read from
-	// resolver.CatalogLookup.Component(componentType).
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are componentType: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.CatalogLookup.Component(componentType)
 	CatalogComponentPresent(componentType string) bool
 
 	// ReleasePerEdgeTarget is the target a Release's per-edge entry names for
@@ -3045,7 +3620,12 @@ type NormalizedView interface {
 	// without warranting it: a fact no check reads remains a candidate for
 	// removal.
 	//
-	// Keyed by edge; read from types.ReleaseUsesEntry.Target.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ReleaseUsesEntry.Target
 	ReleasePerEdgeTarget(node string, socket string, alias string) string
 
 	// ReleasePerEdgeInfra is the operator's configuration for one connection
@@ -3071,7 +3651,12 @@ type NormalizedView interface {
 	// target the same entry names is: the edge it is keyed by is identified in
 	// part by a node the other document declares.
 	//
-	// Keyed by edge; read from types.ReleaseUsesEntry.Infra.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ReleaseUsesEntry.Infra
 	ReleasePerEdgeInfra(node string, socket string, alias string) types.OrderedMap[any]
 
 	// ReleasePerEdgeAttachmentNames are the names a Release's per-edge entry
@@ -3090,7 +3675,12 @@ type NormalizedView interface {
 	// component's type is knowable yet is a separate question, answered by the
 	// stage that reads it.
 	//
-	// Keyed by edge; read from types.ReleaseUsesEntry.Features.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ReleaseUsesEntry.Features
 	ReleasePerEdgeAttachmentNames(node string, socket string, alias string) []string
 
 	// ReleasePerEdgeAttachmentType is the Feature type one attachment a
@@ -3111,7 +3701,12 @@ type NormalizedView interface {
 	// connection's entry and the component's own attachment block is a
 	// separate surface with a fact of its own.
 	//
-	// Keyed by edge; read from types.ReleaseConnectionAttachment.Type.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias,
+	// attachment: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ReleaseConnectionAttachment.Type
 	ReleasePerEdgeAttachmentType(node string, socket string, alias string, attachment string) (string, bool)
 
 	// ReleaseAuthoredUsesSocketConnections are the connections a Release's own
@@ -3182,7 +3777,12 @@ type NormalizedView interface {
 	// opposite as readily, and a rule measuring this against what the
 	// Aggregate declared would then be comparing the wrong entry.
 	//
-	// Keyed by (node, socket); read from types.BoundaryComponent.Uses.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are node:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.BoundaryComponent.Uses
 	ReleaseAuthoredUsesSocketConnections(node string) types.OrderedMap[int]
 
 	// ReleaseAuthoredUsesSocketEntryAliases are the aliases a Release's own
@@ -3250,7 +3850,12 @@ type NormalizedView interface {
 	// opposite as readily, and a rule measuring this against what the
 	// Aggregate declared would then be comparing the wrong entry.
 	//
-	// Keyed by (node, socket); read from types.BoundaryComponent.Uses.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are node,
+	// socket: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.BoundaryComponent.Uses
 	ReleaseAuthoredUsesSocketEntryAliases(node string, socket string) []string
 
 	// ReleaseComponentEntryPresent reports whether the Release wrote an entry
@@ -3289,7 +3894,12 @@ type NormalizedView interface {
 	// so the fact covers that authoring form without a reader knowing the form
 	// exists.
 	//
-	// Keyed by node; read from types.Boundary.Components.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: types.Boundary.Components
 	ReleaseComponentEntryPresent(node string) bool
 
 	// ReleaseComponentInfra is the operator's physical-sizing configuration
@@ -3337,7 +3947,12 @@ type NormalizedView interface {
 	// opposite as readily, and a rule measuring this against what the
 	// Aggregate declared would then be comparing the wrong entry.
 	//
-	// Keyed by node; read from types.BoundaryComponent.Infra.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: types.BoundaryComponent.Infra
 	ReleaseComponentInfra(node string) types.OrderedMap[any]
 
 	// BoundaryAttachmentDeclaration is what an attachment declared on a
@@ -3364,7 +3979,13 @@ type NormalizedView interface {
 	// written by different hands and either can be absent without the other,
 	// so a rule reads them together and neither carries the other.
 	//
-	// Keyed by (boundary, attachment); read from types.Boundary.Features.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment). These are not the accessor's parameters, which
+	// are boundary, attachment: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.Boundary.Features
 	BoundaryAttachmentDeclaration(boundary string, attachment string) (AttachmentDeclaration, bool)
 
 	// ReleaseAttachmentType is the Feature type a Release declares for one
@@ -3404,7 +4025,13 @@ type NormalizedView interface {
 	// opposite as readily, and a rule measuring this against what the
 	// Aggregate declared would then be comparing the wrong entry.
 	//
-	// Keyed by (node, attachment); read from types.BoundaryFeature.Type.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.BoundaryFeature.Type
 	ReleaseAttachmentType(node string, attachment string) (string, bool)
 
 	// ReleaseAttachmentAuthoredUsesSocketNames are the socket names an
@@ -3437,8 +4064,13 @@ type NormalizedView interface {
 	// opposite as readily, and a rule measuring this against what the
 	// Aggregate declared would then be comparing the wrong entry.
 	//
-	// Keyed by (node, attachment, socket); read from
-	// types.BoundaryFeature.Uses.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, socket). These are not the accessor's parameters,
+	// which are node, attachment: the arguments the accessor is handed in
+	// order to answer for that subject, and which may be a projection of one
+	// of its coordinates.
+	//
+	// source-field: types.BoundaryFeature.Uses
 	ReleaseAttachmentAuthoredUsesSocketNames(node string, attachment string) []string
 
 	// AuthoredComponentSchemaText is the contract document a component type
@@ -3482,7 +4114,12 @@ type NormalizedView interface {
 	// without warranting it: a fact no check reads remains a candidate for
 	// removal.
 	//
-	// Keyed by node; read from types.ComponentSpec.Schema.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are componentType: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentSpec.Schema
 	AuthoredComponentSchemaText(componentType string) []byte
 
 	// SocketValueSchemaText is the contract a component type's dependency
@@ -3525,7 +4162,13 @@ type NormalizedView interface {
 	// without warranting it: a fact no check reads remains a candidate for
 	// removal.
 	//
-	// Keyed by (node, socket); read from types.UsesSchemaEntry.ValueSchema.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are
+	// componentType, socket: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.UsesSchemaEntry.ValueSchema
 	SocketValueSchemaText(componentType string, socket string) []byte
 
 	// SocketInfraSchemaText is the contract a component type's dependency
@@ -3564,7 +4207,13 @@ type NormalizedView interface {
 	// without warranting it: a fact no check reads remains a candidate for
 	// removal.
 	//
-	// Keyed by (node, socket); read from types.UsesSchemaEntry.InfraSchema.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are
+	// componentType, socket: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.UsesSchemaEntry.InfraSchema
 	SocketInfraSchemaText(componentType string, socket string) []byte
 
 	// HeldBackDetail is, for an authored property of one pillar of a component
@@ -3583,7 +4232,13 @@ type NormalizedView interface {
 	// rule reading this fact reports the detail beside its own and decides
 	// nothing from it.
 	//
-	// Keyed by node; read from resolver.CatalogLookup.HeldBackDetail.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are componentType,
+	// pillar, path: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: resolver.CatalogLookup.HeldBackDetail
 	HeldBackDetail(componentType string, pillar string, path string) []HeldBackNote
 
 	// CompiledComponentSchema is the contract a component type declares over
@@ -3616,8 +4271,12 @@ type NormalizedView interface {
 	// which iterates nothing; one that walked the whole document to build
 	// output would put a byte-identical result at the mercy of map iteration.
 	//
-	// Keyed by node; read from resolver.CompileComponentSchema(catalog,
-	// componentType).
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are componentType: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.CompileComponentSchema(catalog, componentType)
 	CompiledComponentSchema(componentType string) (map[string]any, bool)
 
 	// CompiledSocketValueSchema is the contract a component type's dependency
@@ -3667,9 +4326,14 @@ type NormalizedView interface {
 	// which iterates nothing; one that walked the whole document to build
 	// output would put a byte-identical result at the mercy of map iteration.
 	//
-	// Keyed by (node, socket); read from
-	// resolver.CompileSocketPillarSchema(catalog, componentType, socket,
-	// "values").
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are
+	// componentType, socket: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: resolver.CompileSocketPillarSchema(catalog, componentType,
+	// socket, "values")
 	CompiledSocketValueSchema(componentType string, socket string) (map[string]any, bool)
 
 	// CompiledSocketInfraSchema is the contract a component type's dependency
@@ -3716,9 +4380,14 @@ type NormalizedView interface {
 	// which iterates nothing; one that walked the whole document to build
 	// output would put a byte-identical result at the mercy of map iteration.
 	//
-	// Keyed by (node, socket); read from
-	// resolver.CompileSocketPillarSchema(catalog, componentType, socket,
-	// "infra").
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are
+	// componentType, socket: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: resolver.CompileSocketPillarSchema(catalog, componentType,
+	// socket, "infra")
 	CompiledSocketInfraSchema(componentType string, socket string) (map[string]any, bool)
 
 	// DeclaredProvidesKeys are the names a component type's contract declares
@@ -3743,8 +4412,12 @@ type NormalizedView interface {
 	// written on different documents, and a rule over either names a different
 	// authored site.
 	//
-	// Keyed by node; read from resolver.ComponentProvidesKeys(component,
-	// libraries).
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are componentType: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.ComponentProvidesKeys(component, libraries)
 	DeclaredProvidesKeys(componentType string) []string
 
 	// ResolvedParameterContext is what a document's declared parameter
@@ -3805,8 +4478,12 @@ type NormalizedView interface {
 	// fulfilment is a separate declaration keyed by the node rather than by a
 	// document.
 	//
-	// Keyed by document; read from resolver.ApplyParameterDefaults(contract,
-	// params).
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.ApplyParameterDefaults(contract, params)
 	ResolvedParameterContext(document string) map[string]any
 }
 
@@ -3860,7 +4537,12 @@ type TopologyView interface {
 	// entity under that name is a separate fact, and a rule needing both asks
 	// both.
 	//
-	// Keyed by node; read from topology.TopologyNode.ComponentType.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: topology.TopologyNode.ComponentType
 	FlattenedNodeComponentType(node string) (string, bool)
 
 	// FlattenedNodes are the identities of every node in the flattened set, in
@@ -3882,7 +4564,12 @@ type TopologyView interface {
 	// A component a false activation toggle removed is absent, as it is from
 	// every fact over the flattened set.
 	//
-	// Keyed by node; read from topology.TopologyResult.Nodes.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are none: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: topology.TopologyResult.Nodes
 	FlattenedNodes() []string
 
 	// NodeMappedRecipeReference is the Recipe reference the Manifest's mapping
@@ -3916,7 +4603,12 @@ type TopologyView interface {
 	// the catalog holds a Recipe at it is a separate fact, and a rule needing
 	// both asks both.
 	//
-	// Keyed by node; read from resolver.NodeRecipeResolution.Reference.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.NodeRecipeResolution.Reference
 	NodeMappedRecipeReference(node string) (string, bool)
 
 	// NodeRecipeMappingAmbiguousKeys are the version-distinct mapping keys a
@@ -3948,7 +4640,12 @@ type TopologyView interface {
 	// so a diagnostic names the keys in the order the author reads them in the
 	// document.
 	//
-	// Keyed by node; read from resolver.NodeRecipeResolution.AmbiguousKeys.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.NodeRecipeResolution.AmbiguousKeys
 	NodeRecipeMappingAmbiguousKeys(node string) []string
 
 	// NodeMappedRecipePresent reports whether the catalog holds a Recipe at
@@ -3975,7 +4672,12 @@ type TopologyView interface {
 	// this says only that nothing the author can be said to have chosen came
 	// back.
 	//
-	// Keyed by node; read from resolver.NodeRecipeResolution.Present.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.NodeRecipeResolution.Present
 	NodeMappedRecipePresent(node string) bool
 
 	// NodeRecipePinCandidates are the catalog Recipes whose declared
@@ -4008,7 +4710,12 @@ type TopologyView interface {
 	// base would change which candidates a diagnostic lists, and what to
 	// suggest is a separate choice from what to accept.
 	//
-	// Keyed by node; read from resolver.NodeRecipeResolution.PinCandidates.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.NodeRecipeResolution.PinCandidates
 	NodeRecipePinCandidates(node string) []string
 
 	// NodeRecipePinCandidatesFromPinsAlone reports whether a node's pin
@@ -4029,8 +4736,12 @@ type TopologyView interface {
 	// It is false wherever no candidates are resolved — for a node the
 	// Manifest maps, and for one whose lookup refused.
 	//
-	// Keyed by node; read from
-	// resolver.NodeRecipeResolution.PinCandidatesFromPinsAlone.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.NodeRecipeResolution.PinCandidatesFromPinsAlone
 	NodeRecipePinCandidatesFromPinsAlone(node string) bool
 
 	// NodeRecipeBaseTypeCandidates are the catalog Recipes whose declared
@@ -4050,8 +4761,12 @@ type TopologyView interface {
 	// implements, and is empty otherwise. An empty answer means no base
 	// candidate is offered, not that no ancestor exists.
 	//
-	// Keyed by node; read from
-	// resolver.NodeRecipeResolution.BaseTypeCandidates.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.NodeRecipeResolution.BaseTypeCandidates
 	NodeRecipeBaseTypeCandidates(node string) []string
 
 	// NodeRecipeMappingTypeKey is the type-axis key of the Manifest's mapping
@@ -4074,7 +4789,12 @@ type TopologyView interface {
 	// resolved under the qualified identity the composition gave it, and that
 	// identity exists only here.
 	//
-	// Keyed by node; read from resolver.NodeRecipeResolution.TypeKey.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.NodeRecipeResolution.TypeKey
 	NodeRecipeMappingTypeKey(node string) (string, bool)
 
 	// NodeResolvedComponentType is the component type a node carries, at the
@@ -4096,7 +4816,12 @@ type TopologyView interface {
 	// A node whose Recipe resolution was never performed — a build whose
 	// catalog holds no recipe index — answers with the empty string.
 	//
-	// Keyed by node; read from resolver.NodeRecipeResolution.ResolvedType.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.NodeRecipeResolution.ResolvedType
 	NodeResolvedComponentType(node string) string
 
 	// ResolvedParameter is the value one named parameter resolved to for a
@@ -4108,8 +4833,12 @@ type TopologyView interface {
 	// byte-identical output at the mercy of map iteration; a keyed lookup
 	// iterates nothing.
 	//
-	// Keyed by (node, parameter); read from
-	// topology.TopologyNode.ResolvedParameters.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, parameter). These are not the accessor's parameters, which are
+	// node, name: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: topology.TopologyNode.ResolvedParameters
 	ResolvedParameter(node string, name string) (any, bool)
 
 	// ResolvedUsesSocketConnections are the connections a node ends up with
@@ -4165,7 +4894,12 @@ type TopologyView interface {
 	// cannot. A rule asking what an author wrote reads those; a rule asking
 	// what the build drew reads this.
 	//
-	// Keyed by (node, socket); read from topology.TopologyResult.Edges.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, socket). These are not the accessor's parameters, which are node:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: topology.TopologyResult.Edges
 	ResolvedUsesSocketConnections(node string) types.OrderedMap[int]
 
 	// FlattenedConnectionAttachmentNames are the attachments the connections
@@ -4187,7 +4921,12 @@ type TopologyView interface {
 	// entry the Release wrote has to see every connection the node's block
 	// carries an attachment on.
 	//
-	// Keyed by node; read from topology.TopologyNode.Uses.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: topology.TopologyNode.Uses
 	FlattenedConnectionAttachmentNames(node string) types.OrderedMap[types.OrderedMap[[]string]]
 
 	// FlattenedConnectionAttachmentType is the Feature type one attachment the
@@ -4205,7 +4944,12 @@ type TopologyView interface {
 	// sub-module contributes keeps its dependency block in that module's
 	// document, which is read only when the composition is flattened.
 	//
-	// Keyed by edge; read from types.ConnectionAttachment.Type.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias,
+	// attachment: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ConnectionAttachment.Type
 	FlattenedConnectionAttachmentType(node string, socket string, alias string, attachment string) (string, bool)
 
 	// PerEdgeAuthoredTarget is the target one connection names, as the
@@ -4235,7 +4979,12 @@ type TopologyView interface {
 	// one connection of a node, and two connections under one alias are
 	// refused once the graph is final.
 	//
-	// Keyed by edge; read from topology.NormalizedEdge.AuthoredTarget.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: topology.NormalizedEdge.AuthoredTarget
 	PerEdgeAuthoredTarget(node string, socket string, alias string) string
 
 	// PerEdgeAddressedTarget is the name one connection's target was looked up
@@ -4259,7 +5008,12 @@ type TopologyView interface {
 	// — through an alias the module exports, or past its export list —
 	// reads this.
 	//
-	// Keyed by edge; read from topology.NormalizedEdge.AddressedTarget.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: topology.NormalizedEdge.AddressedTarget
 	PerEdgeAddressedTarget(node string, socket string, alias string) string
 
 	// PerEdgeConnectionDrawn reports whether the composition drew a connection
@@ -4287,7 +5041,12 @@ type TopologyView interface {
 	// needing to tell them apart reads the flattened node set beside this,
 	// which is the fact reporting membership of the composition.
 	//
-	// Keyed by edge; read from topology.TopologyResult.Edges.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: topology.TopologyResult.Edges
 	PerEdgeConnectionDrawn(node string, socket string, alias string) bool
 
 	// ReleaseAuthoredEdgeConfigurations is every entry the Release's per-edge
@@ -4335,8 +5094,13 @@ type TopologyView interface {
 	// without warranting it: a fact no check reads remains a candidate for
 	// removal.
 	//
-	// Keyed by release-edge-configuration; read from
-	// types.BoundaryComponent.Uses.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// release-edge-configuration. These are not the accessor's parameters,
+	// which are none: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.BoundaryComponent.Uses
 	ReleaseAuthoredEdgeConfigurations() []ReleaseEdgeConfiguration
 
 	// NodeBoundaryPlacement is the boundary a node was placed in, and whether
@@ -4367,7 +5131,12 @@ type TopologyView interface {
 	// key, because boundaries nest and two boundaries at different depths may
 	// carry one name.
 	//
-	// Keyed by node; read from topology.TopologyNode.BoundaryPath.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: topology.TopologyNode.BoundaryPath
 	NodeBoundaryPlacement(node string) (string, bool)
 
 	// NodeDeclaringSubsystems are the subsystems that declared a component
@@ -4401,7 +5170,12 @@ type TopologyView interface {
 	// held, or one a false activation toggle removed, which the facts beside
 	// this one tell apart.
 	//
-	// Keyed by node; read from topology.TopologyResult.DeclaringSubsystems.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: topology.TopologyResult.DeclaringSubsystems
 	NodeDeclaringSubsystems(node string) []string
 
 	// ModuleContributedNodes are the nodes a sub-module contributed to the
@@ -4427,7 +5201,12 @@ type TopologyView interface {
 	// and a module a false activation toggle removed contributes nothing here
 	// because it was never composed.
 	//
-	// Keyed by module; read from topology.TopologyNode.SourceAggregate.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// module. These are not the accessor's parameters, which are module: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: topology.TopologyNode.SourceAggregate
 	ModuleContributedNodes(module string) []string
 
 	// ModuleExportedAliases are the aliases a sub-module's own document lists
@@ -4452,7 +5231,12 @@ type TopologyView interface {
 	// removed, which was never loaded and declares nothing. An empty list with
 	// true is a module that exports nothing.
 	//
-	// Keyed by module; read from topology.ModuleDeclaration.Exports.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// module. These are not the accessor's parameters, which are module: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: topology.ModuleDeclaration.Exports
 	ModuleExportedAliases(module string) ([]string, bool)
 
 	// ComponentDeactivated reports whether the composition removed a component
@@ -4479,7 +5263,12 @@ type TopologyView interface {
 	// beside this one and never by this one alone, which reports removal and
 	// never existence.
 	//
-	// Keyed by node; read from topology.TopologyResult.Pruned.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: topology.TopologyResult.Pruned
 	ComponentDeactivated(node string) bool
 
 	// BoundaryDeclaredComponentReferences are the components the Release's
@@ -4523,8 +5312,13 @@ type TopologyView interface {
 	// holding exactly those entries, so the axis covers that authoring form
 	// without a reader knowing the form exists.
 	//
-	// Keyed by boundary-component-reference; read from
-	// types.Boundary.Components.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// boundary-component-reference. These are not the accessor's parameters,
+	// which are none: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.Boundary.Components
 	BoundaryDeclaredComponentReferences() []string
 
 	// BoundaryAttachmentReachedNodes are the nodes one attachment a boundary
@@ -4553,8 +5347,13 @@ type TopologyView interface {
 	// attachment reaches. Every attachment one boundary declares reaches the
 	// same nodes.
 	//
-	// Keyed by (boundary, attachment); read from
-	// topology.TopologyNode.BoundaryPath.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment). These are not the accessor's parameters, which
+	// are boundary, attachment: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: topology.TopologyNode.BoundaryPath
 	BoundaryAttachmentReachedNodes(boundary string, attachment string) []string
 }
 
@@ -4589,8 +5388,13 @@ type GraphView interface {
 	// annotation behind it and deliberately so: every field a rule reads is
 	// absent in both cases.
 	//
-	// Keyed by (node, attachment, pillar, leaf); read from
-	// types.IRFeatureEntry.ValuesProvenance and .InfraProvenance.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, pillar, leaf). These are not the accessor's
+	// parameters, which are node, attachment, pillar, leaf: the arguments the
+	// accessor is handed in order to answer for that subject, and which may be
+	// a projection of one of its coordinates.
+	//
+	// source-field: types.IRFeatureEntry.ValuesProvenance and .InfraProvenance
 	PerLeafAttachmentProvenance(node string, attachment string, pillar string, leaf string) LeafProvenance
 
 	// PerLeafAttachmentAuthoredComponent is the component key the entry that
@@ -4620,7 +5424,13 @@ type GraphView interface {
 	// surfaces and this names whichever spelling the document that supplied
 	// the leaf used.
 	//
-	// Keyed by (node, attachment, pillar, leaf); read from ir.AttachmentSites.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, pillar, leaf). These are not the accessor's
+	// parameters, which are node, attachment, pillar, leaf: the arguments the
+	// accessor is handed in order to answer for that subject, and which may be
+	// a projection of one of its coordinates.
+	//
+	// source-field: ir.AttachmentSites
 	PerLeafAttachmentAuthoredComponent(node string, attachment string, pillar string, leaf string) string
 
 	// NodeLabels is the label set a node carries once every contributing
@@ -4631,7 +5441,12 @@ type GraphView interface {
 	// read another's labels: a rule about an edge asks about the node at the
 	// far end of it, which is never the node the rule is invoked over.
 	//
-	// Keyed by node; read from types.IRNode.Labels.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: types.IRNode.Labels
 	NodeLabels(node string) types.OrderedMap[string]
 
 	// PerEdgeOriginFeatureType is the Feature type an edge originated from,
@@ -4654,7 +5469,12 @@ type GraphView interface {
 	// reaching for the declaration needs the type, so a fact conflating them
 	// would hand half of its readers the wrong string.
 	//
-	// Keyed by edge; read from types.IREdge.OriginFeature.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.IREdge.OriginFeature
 	PerEdgeOriginFeatureType(node string, socket string, alias string) string
 
 	// PerEdgeResolvedTarget is the node an edge resolves to.
@@ -4666,7 +5486,12 @@ type GraphView interface {
 	// form for that question would make the rule wrong for exactly those edges
 	// whose target the author left implicit.
 	//
-	// Keyed by edge; read from types.IREdge.Target.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.IREdge.Target
 	PerEdgeResolvedTarget(node string, socket string, alias string) string
 
 	// AttachmentResolvedType is the Feature type an attachment resolves to,
@@ -4677,7 +5502,13 @@ type GraphView interface {
 	// block authored on the node itself is silent for precisely the
 	// attachments a rule most needs to reach.
 	//
-	// Keyed by (node, attachment); read from types.IRFeatureEntry.Type.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.IRFeatureEntry.Type
 	AttachmentResolvedType(node string, attachment string) string
 
 	// MergedAttachmentNames are the attachment names a node carries once the
@@ -4697,8 +5528,12 @@ type GraphView interface {
 	// could re-derive a declared fact from this one — which is the shape
 	// every return here exists to keep closed.
 	//
-	// Keyed by (node, attachment); read from
-	// types.IRSpec.FeatureValuesMapping.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.IRSpec.FeatureValuesMapping
 	MergedAttachmentNames(node string) []string
 
 	// BoundaryAttachmentTypes are the attachments every Release boundary
@@ -4717,8 +5552,12 @@ type GraphView interface {
 	// rule reporting what a mapping key could have named needs every name the
 	// build holds, and no coordinate it is invoked for would select them.
 	//
-	// Keyed by (boundary, attachment); read from
-	// types.IRSpec.BoundaryFeatures.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment). These are not the accessor's parameters, which
+	// are none: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.IRSpec.BoundaryFeatures
 	BoundaryAttachmentTypes() []BoundaryAttachmentType
 
 	// AttachmentContributions are the places one attachment a node carries was
@@ -4742,7 +5581,13 @@ type GraphView interface {
 	// written, including one whose configuration every other place displaced
 	// and one that wrote no configuration at all.
 	//
-	// Keyed by (node, attachment); read from ir.AttachmentSites.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: ir.AttachmentSites
 	AttachmentContributions(node string, attachment string) []AttachmentContribution
 
 	// AttachmentConnection is the connection one attachment a node carries was
@@ -4762,7 +5607,13 @@ type GraphView interface {
 	// contributions to one connection attachment are merged into one
 	// attachment there, and either may be the one that carried the connection.
 	//
-	// Keyed by (node, attachment); read from types.IRFeatureEntry.Connection.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.IRFeatureEntry.Connection
 	AttachmentConnection(node string, attachment string) (AttachmentConnection, bool)
 
 	// UsesInjectDeliverySockets are the dependency sockets through which a
@@ -4790,7 +5641,13 @@ type GraphView interface {
 	// collides with nothing, so reading the authored side would refuse a
 	// pairing the build never produces.
 	//
-	// Keyed by (node, mechanism, delivery-key); read from types.IREdge.Inject.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, mechanism, delivery-key). These are not the accessor's
+	// parameters, which are node, mechanism, key: the arguments the accessor
+	// is handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: types.IREdge.Inject
 	UsesInjectDeliverySockets(node string, mechanism string, key string) []string
 
 	// PerEdgeInject is what one dependency edge delivers: per delivery
@@ -4827,7 +5684,12 @@ type GraphView interface {
 	// without warranting it: a fact no check reads remains a candidate for
 	// removal.
 	//
-	// Keyed by edge; read from types.IREdge.Inject.
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.IREdge.Inject
 	PerEdgeInject(node string, socket string, alias string) types.OrderedMap[types.OrderedMap[string]]
 
 	// OriginatedConnectionAuthoredDelivery is the delivery a connection
@@ -4873,7 +5735,13 @@ type GraphView interface {
 	// document — the keys the target's component type publishes — so a
 	// rule reads the two together and neither carries the other.
 	//
-	// Keyed by originated-connection; read from ir.OriginatedConnections.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// originated-connection. These are not the accessor's parameters, which
+	// are node, origin, attachment, socket, alias, target: the arguments the
+	// accessor is handed in order to answer for that subject, and which may be
+	// a projection of one of its coordinates.
+	//
+	// source-field: ir.OriginatedConnections
 	OriginatedConnectionAuthoredDelivery(node string, origin string, attachment string, socket string, alias string, target string) []types.OrderedMap[any]
 
 	// NodeDrawnConnections is every connection the composition drew on a node,
@@ -4908,7 +5776,12 @@ type GraphView interface {
 	// first — the component's own attachment block wherever the name is
 	// declared there — and carries no position.
 	//
-	// Keyed by node; read from ir.OriginatedConnections.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: ir.OriginatedConnections
 	NodeDrawnConnections(node string) []NodeConnection
 }
 
@@ -4945,8 +5818,13 @@ type DescribedView interface {
 	// source field, so a rule matching the two composes this fact with that
 	// one rather than asking a single fact to span both surfaces.
 	//
-	// Keyed by (node, pipeline-step); read from
-	// wasm.PluginDescriptor.Capabilities.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, pipeline-step). These are not the accessor's parameters, which
+	// are node, step: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: wasm.PluginDescriptor.Capabilities
 	StepPluginCompatibleCapabilities(node string, step string) []string
 
 	// StepExportScope is the document root the export a pipeline step
@@ -4963,7 +5841,13 @@ type DescribedView interface {
 	// several exports and a step dispatches to exactly one of them, so the
 	// plugin alone does not determine the answer.
 	//
-	// Keyed by (node, pipeline-step); read from wasm.PluginExport.Scope.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, pipeline-step). These are not the accessor's parameters, which
+	// are node, step: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: wasm.PluginExport.Scope
 	StepExportScope(node string, step string) string
 
 	// ProviderBoundaryAssembly is how the rendering provider a node resolves
@@ -4983,7 +5867,12 @@ type DescribedView interface {
 	// is not a function of any single node in the group. A rule about a group
 	// needs that election, which is keyed by the group rather than by a node.
 	//
-	// Keyed by node; read from wasm.ProviderContract.BoundaryAssembly.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: wasm.ProviderContract.BoundaryAssembly
 	ProviderBoundaryAssembly(node string) string
 
 	// ProviderCrossBoundaryLinking reports whether the rendering provider a
@@ -5011,7 +5900,12 @@ type DescribedView interface {
 	// answers for itself, so a rule about a connection reads the fact twice
 	// rather than asking one coordinate to speak for both.
 	//
-	// Keyed by node; read from wasm.ProviderContract.CrossBoundaryLinking.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: wasm.ProviderContract.CrossBoundaryLinking
 	ProviderCrossBoundaryLinking(node string) bool
 
 	// NodeDeclaresAuthoredSource reports whether a node's Recipe declares
@@ -5038,7 +5932,12 @@ type DescribedView interface {
 	// target to name output from, which is the one question this fact is
 	// asked.
 	//
-	// Keyed by node; read from types.RecipeSpec.Source.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Source
 	NodeDeclaresAuthoredSource(node string) bool
 
 	// NodeRenderedName is the name the provider rendering a node's own
@@ -5070,7 +5969,12 @@ type DescribedView interface {
 	// A rule may ask whether a name exists and may spend the string; it cannot
 	// learn the target's naming from it.
 	//
-	// Keyed by node; read from rendercore.RenderedNameOutput.Name.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: rendercore.RenderedNameOutput.Name
 	NodeRenderedName(node string) string
 
 	// NodeRenderingProvider is the provider that renders a node's own
@@ -5095,7 +5999,12 @@ type DescribedView interface {
 	// no provider, and a rule asking what renders its documents has nothing to
 	// match rather than an unconstrained match.
 	//
-	// Keyed by node; read from types.RecipeSpec.Capability.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Capability
 	NodeRenderingProvider(node string) string
 
 	// AttachmentRenderingProvider is the provider that renders one
@@ -5116,8 +6025,13 @@ type DescribedView interface {
 	// Emptiness is a real answer, as it is for the node-scoped provider: an
 	// attachment with no bound FeatureRecipe renders through no provider.
 	//
-	// Keyed by (node, attachment); read from
-	// types.FeatureRecipeSpec.Capability.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Capability
 	AttachmentRenderingProvider(node string, attachment string) string
 
 	// AttachmentExecutionScope is the scope one attachment's bound
@@ -5142,8 +6056,13 @@ type DescribedView interface {
 	// states no scope generates per component, which is also what an
 	// attachment with no bound FeatureRecipe amounts to.
 	//
-	// Keyed by (node, attachment); read from
-	// types.FeatureRecipeSpec.ExecutionScope.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.ExecutionScope
 	AttachmentExecutionScope(node string, attachment string) string
 
 	// AttachmentReadsCallerRenderFacts reports whether one attachment's bound
@@ -5164,8 +6083,13 @@ type DescribedView interface {
 	// does not set the declaration, and an attachment with no bound
 	// FeatureRecipe, both answer false.
 	//
-	// Keyed by (node, attachment); read from
-	// types.FeatureRecipeSpec.ReadsCallerRenderFacts.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.ReadsCallerRenderFacts
 	AttachmentReadsCallerRenderFacts(node string, attachment string) bool
 
 	// AttachmentReadsTargetRenderFacts reports whether one attachment's bound
@@ -5187,8 +6111,13 @@ type DescribedView interface {
 	// does not set the declaration, and an attachment with no bound
 	// FeatureRecipe, both answer false.
 	//
-	// Keyed by (node, attachment); read from
-	// types.FeatureRecipeSpec.ReadsTargetRenderFacts.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.ReadsTargetRenderFacts
 	AttachmentReadsTargetRenderFacts(node string, attachment string) bool
 
 	// AttachmentStepPluginCompatibleCapabilities are the provider capabilities
@@ -5207,8 +6136,13 @@ type DescribedView interface {
 	// without the attachment would answer for whichever pipeline happened to
 	// be asked last.
 	//
-	// Keyed by (node, attachment, pipeline-step); read from
-	// wasm.PluginDescriptor.Capabilities.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, pipeline-step). These are not the accessor's
+	// parameters, which are node, attachment, step: the arguments the accessor
+	// is handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: wasm.PluginDescriptor.Capabilities
 	AttachmentStepPluginCompatibleCapabilities(node string, attachment string, step string) []string
 
 	// AttachmentStepExportScope is the document root the export one step of an
@@ -5227,8 +6161,13 @@ type DescribedView interface {
 	// provider facts compose, and neither provider fact has to know which one
 	// a given step will select.
 	//
-	// Keyed by (node, attachment, pipeline-step); read from
-	// wasm.PluginExport.Scope.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, pipeline-step). These are not the accessor's
+	// parameters, which are node, attachment, step: the arguments the accessor
+	// is handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: wasm.PluginExport.Scope
 	AttachmentStepExportScope(node string, attachment string, step string) string
 
 	// BoundaryAttachmentRenderingProvider is the provider that renders one
@@ -5250,8 +6189,13 @@ type DescribedView interface {
 	// matches every step against this one provider, and the host-addressed
 	// case does not arise.
 	//
-	// Keyed by (boundary, attachment); read from
-	// types.FeatureRecipeSpec.Capability.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment). These are not the accessor's parameters, which
+	// are boundary, attachment: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Capability
 	BoundaryAttachmentRenderingProvider(boundary string, attachment string) string
 
 	// BoundaryAttachmentStepPluginCompatibleCapabilities are the provider
@@ -5270,8 +6214,13 @@ type DescribedView interface {
 	// boundary and the attachment, and a node-rooted key could not name it at
 	// all.
 	//
-	// Keyed by (boundary, attachment, pipeline-step); read from
-	// wasm.PluginDescriptor.Capabilities.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment, pipeline-step). These are not the accessor's
+	// parameters, which are boundary, attachment, step: the arguments the
+	// accessor is handed in order to answer for that subject, and which may be
+	// a projection of one of its coordinates.
+	//
+	// source-field: wasm.PluginDescriptor.Capabilities
 	BoundaryAttachmentStepPluginCompatibleCapabilities(boundary string, attachment string, step string) []string
 
 	// BoundaryAttachmentStepExportScope is the document root the export one
@@ -5289,8 +6238,13 @@ type DescribedView interface {
 	// have, which is a rule's finding about the authoring rather than a
 	// condition a rule may take for granted.
 	//
-	// Keyed by (boundary, attachment, pipeline-step); read from
-	// wasm.PluginExport.Scope.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment, pipeline-step). These are not the accessor's
+	// parameters, which are boundary, attachment, step: the arguments the
+	// accessor is handed in order to answer for that subject, and which may be
+	// a projection of one of its coordinates.
+	//
+	// source-field: wasm.PluginExport.Scope
 	BoundaryAttachmentStepExportScope(boundary string, attachment string, step string) string
 
 	// AuthoredNodeProvides is the template text a node's Recipe declares for
@@ -5316,7 +6270,12 @@ type DescribedView interface {
 	// either way; a second result reporting presence would put a second
 	// condition on one question, and the two could then disagree.
 	//
-	// Keyed by (node, provides-key); read from types.RecipeSpec.Provides.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, provides-key). These are not the accessor's parameters, which are
+	// node, key: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Provides
 	AuthoredNodeProvides(node string, key string) string
 
 	// DeclaredLocalsKeys are the local names a node's Recipe declares, in
@@ -5334,7 +6293,12 @@ type DescribedView interface {
 	// this fact together with the authored text beside it decides the whole
 	// question from declarations.
 	//
-	// Keyed by (node, locals-key); read from types.RecipeSpec.Locals.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, locals-key). These are not the accessor's parameters, which are
+	// node: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Locals
 	DeclaredLocalsKeys(node string) []string
 
 	// AuthoredNodeLocals is the template text a node's Recipe declares for one
@@ -5360,7 +6324,12 @@ type DescribedView interface {
 	// either way; a second result reporting presence would put a second
 	// condition on one question, and the two could then disagree.
 	//
-	// Keyed by (node, locals-key); read from types.RecipeSpec.Locals.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, locals-key). These are not the accessor's parameters, which are
+	// node, key: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Locals
 	AuthoredNodeLocals(node string, key string) string
 
 	// AttachmentDeclaredLocalsKeys are the local names the FeatureRecipe one
@@ -5389,8 +6358,13 @@ type DescribedView interface {
 	// evaluated, and a rule that admits or refuses what an author may write
 	// has to be able to run BEFORE the evaluation it exists to prevent.
 	//
-	// Keyed by (node, attachment, locals-key); read from
-	// types.FeatureRecipeSpec.Locals.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, locals-key). These are not the accessor's parameters,
+	// which are node, attachment: the arguments the accessor is handed in
+	// order to answer for that subject, and which may be a projection of one
+	// of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Locals
 	AttachmentDeclaredLocalsKeys(node string, attachment string) []string
 
 	// AttachmentAuthoredLocals is the template text the FeatureRecipe one
@@ -5420,8 +6394,13 @@ type DescribedView interface {
 	// whose text is empty leaves a rule over the text with nothing to read
 	// either way.
 	//
-	// Keyed by (node, attachment, locals-key); read from
-	// types.FeatureRecipeSpec.Locals.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, locals-key). These are not the accessor's parameters,
+	// which are node, attachment, key: the arguments the accessor is handed in
+	// order to answer for that subject, and which may be a projection of one
+	// of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Locals
 	AttachmentAuthoredLocals(node string, attachment string, key string) string
 
 	// BoundaryAttachmentDeclaredLocalsKeys are the local names the
@@ -5444,8 +6423,13 @@ type DescribedView interface {
 	// because such an attachment stands against no single component: there is
 	// no node whose Recipe could contribute one.
 	//
-	// Keyed by (boundary, attachment, locals-key); read from
-	// types.FeatureRecipeSpec.Locals.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment, locals-key). These are not the accessor's
+	// parameters, which are boundary, attachment: the arguments the accessor
+	// is handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Locals
 	BoundaryAttachmentDeclaredLocalsKeys(boundary string, attachment string) []string
 
 	// BoundaryAttachmentAuthoredLocals is the template text the FeatureRecipe
@@ -5467,8 +6451,13 @@ type DescribedView interface {
 	// Emptiness is one answer rather than two. The key is enumerated rather
 	// than looked up, so it exists whenever the fact is asked.
 	//
-	// Keyed by (boundary, attachment, locals-key); read from
-	// types.FeatureRecipeSpec.Locals.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment, locals-key). These are not the accessor's
+	// parameters, which are boundary, attachment, key: the arguments the
+	// accessor is handed in order to answer for that subject, and which may be
+	// a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Locals
 	BoundaryAttachmentAuthoredLocals(boundary string, attachment string, key string) string
 
 	// BoundaryAttachmentExecutionScope is the scope the FeatureRecipe one
@@ -5494,8 +6483,13 @@ type DescribedView interface {
 	// stating no scope generates per component, which is also what an
 	// attachment with no bound FeatureRecipe amounts to.
 	//
-	// Keyed by (boundary, attachment); read from
-	// types.FeatureRecipeSpec.ExecutionScope.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment). These are not the accessor's parameters, which
+	// are boundary, attachment: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.ExecutionScope
 	BoundaryAttachmentExecutionScope(boundary string, attachment string) string
 
 	// AuthoredNodeTemplateText is the template text a node's own Recipe writes
@@ -5533,8 +6527,13 @@ type DescribedView interface {
 	// the render reaches it and there is nothing authored in this document to
 	// hand over.
 	//
-	// Keyed by (node, template-field); read from
-	// renderer.RecipeTemplateFields(recipe).
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, template-field). These are not the accessor's parameters, which
+	// are node, field: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: renderer.RecipeTemplateFields(recipe)
 	AuthoredNodeTemplateText(node string, field string) string
 
 	// AttachmentAuthoredTemplateText is the template text the FeatureRecipe
@@ -5574,8 +6573,13 @@ type DescribedView interface {
 	// resolved when the render reaches it and there is nothing authored in
 	// this document to hand over.
 	//
-	// Keyed by (node, attachment, template-field); read from
-	// renderer.AttachmentTemplateFields(fr).
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, template-field). These are not the accessor's
+	// parameters, which are node, attachment, field: the arguments the
+	// accessor is handed in order to answer for that subject, and which may be
+	// a projection of one of its coordinates.
+	//
+	// source-field: renderer.AttachmentTemplateFields(fr)
 	AttachmentAuthoredTemplateText(node string, attachment string, field string) string
 
 	// BoundaryAttachmentAuthoredTemplateText is the template text the
@@ -5608,8 +6612,13 @@ type DescribedView interface {
 	// render reaches it and there is nothing authored in this document to hand
 	// over.
 	//
-	// Keyed by (boundary, attachment, template-field); read from
-	// renderer.BoundaryScopeFRTemplateFields(fr).
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment, template-field). These are not the accessor's
+	// parameters, which are boundary, attachment, field: the arguments the
+	// accessor is handed in order to answer for that subject, and which may be
+	// a projection of one of its coordinates.
+	//
+	// source-field: renderer.BoundaryScopeFRTemplateFields(fr)
 	BoundaryAttachmentAuthoredTemplateText(boundary string, attachment string, field string) string
 
 	// BoundaryAuthoredPathTemplateText is the template text one boundary of a
@@ -5649,8 +6658,13 @@ type DescribedView interface {
 	// because what the render evaluates in its place is a default this
 	// compiler supplies rather than anything anybody authored.
 	//
-	// Keyed by (boundary, path-template-field); read from
-	// renderer.BoundaryPathTemplateFields(b).
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, path-template-field). These are not the accessor's
+	// parameters, which are boundary, field: the arguments the accessor is
+	// handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: renderer.BoundaryPathTemplateFields(b)
 	BoundaryAuthoredPathTemplateText(boundary string, field string) string
 
 	// ProviderArtifactTemplateDelimiters is the delimiter pair the provider
@@ -5672,7 +6686,12 @@ type DescribedView interface {
 	// property of the provider, the text a property of the Recipe, and a rule
 	// over an entry reads both.
 	//
-	// Keyed by node; read from wasm.ProviderContract.ArtifactDelimiters.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: wasm.ProviderContract.ArtifactDelimiters
 	ProviderArtifactTemplateDelimiters(node string) ArtifactTemplateDelimiters
 
 	// AttachmentProviderArtifactTemplateDelimiters is the delimiter pair the
@@ -5699,8 +6718,13 @@ type DescribedView interface {
 	// pair is applied to is the reading rule's question and is not a
 	// coordinate of this one.
 	//
-	// Keyed by (node, attachment); read from
-	// wasm.ProviderContract.ArtifactDelimiters.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: wasm.ProviderContract.ArtifactDelimiters
 	AttachmentProviderArtifactTemplateDelimiters(node string, attachment string) ArtifactTemplateDelimiters
 
 	// BoundaryAttachmentProviderArtifactTemplateDelimiters is the delimiter
@@ -5723,8 +6747,13 @@ type DescribedView interface {
 	// pair nor the pair of an attachment on some component is the pair its
 	// entries are read with, and no node-rooted key can name it.
 	//
-	// Keyed by (boundary, attachment); read from
-	// wasm.ProviderContract.ArtifactDelimiters.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment). These are not the accessor's parameters, which
+	// are boundary, attachment: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: wasm.ProviderContract.ArtifactDelimiters
 	BoundaryAttachmentProviderArtifactTemplateDelimiters(boundary string, attachment string) ArtifactTemplateDelimiters
 
 	// ProviderHonoursOmits reports whether the rendering provider a node
@@ -5747,7 +6776,12 @@ type DescribedView interface {
 	// the render reaches for the provider, and a refusal naming the claim
 	// would report a different fault first.
 	//
-	// Keyed by node; read from wasm.ProviderContract.Omits.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: wasm.ProviderContract.Omits
 	ProviderHonoursOmits(node string) (bool, bool)
 
 	// AttachmentProviderHonoursOmits reports whether the rendering provider
@@ -5768,7 +6802,13 @@ type DescribedView interface {
 	// answer false in both results, on the reading the node-scoped form
 	// carries.
 	//
-	// Keyed by (node, attachment); read from wasm.ProviderContract.Omits.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: wasm.ProviderContract.Omits
 	AttachmentProviderHonoursOmits(node string, attachment string) (bool, bool)
 
 	// BoundaryAttachmentProviderHonoursOmits reports whether the rendering
@@ -5783,7 +6823,13 @@ type DescribedView interface {
 	// a boundary holding no components. Its absences read as they do for every
 	// form of this fact.
 	//
-	// Keyed by (boundary, attachment); read from wasm.ProviderContract.Omits.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment). These are not the accessor's parameters, which
+	// are boundary, attachment: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: wasm.ProviderContract.Omits
 	BoundaryAttachmentProviderHonoursOmits(boundary string, attachment string) (bool, bool)
 
 	// NodeDeclaresOmits reports whether a node's Recipe declares omit entries,
@@ -5800,7 +6846,12 @@ type DescribedView interface {
 	// False is a real answer and covers a node with no bound Recipe as well as
 	// one whose Recipe declares no entries.
 	//
-	// Keyed by node; read from types.RecipeSpec.Omits.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Omits
 	NodeDeclaresOmits(node string) bool
 
 	// AttachmentDeclaresOmits reports whether the FeatureRecipe one attachment
@@ -5813,7 +6864,13 @@ type DescribedView interface {
 	// covers an attachment with no bound FeatureRecipe as well as one
 	// declaring no entries.
 	//
-	// Keyed by (node, attachment); read from types.FeatureRecipeSpec.Omits.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Omits
 	AttachmentDeclaresOmits(node string, attachment string) bool
 
 	// BoundaryAttachmentDeclaresOmits reports whether the FeatureRecipe one
@@ -5824,8 +6881,13 @@ type DescribedView interface {
 	// is, and reads the authored list for the reason the node-scoped form
 	// does.
 	//
-	// Keyed by (boundary, attachment); read from
-	// types.FeatureRecipeSpec.Omits.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment). These are not the accessor's parameters, which
+	// are boundary, attachment: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Omits
 	BoundaryAttachmentDeclaresOmits(boundary string, attachment string) bool
 
 	// ProviderAcceptsBoundaryArtifacts reports whether the rendering provider
@@ -5846,7 +6908,12 @@ type DescribedView interface {
 	// silent where no provider stands behind the binding, and the render
 	// reports that binding where it reaches for the provider.
 	//
-	// Keyed by node; read from wasm.ProviderContract.BoundaryArtifacts.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: wasm.ProviderContract.BoundaryArtifacts
 	ProviderAcceptsBoundaryArtifacts(node string) (bool, bool)
 
 	// RecipeBoundaryArtifactsDeclared reports whether a node's own Recipe
@@ -5866,8 +6933,13 @@ type DescribedView interface {
 	// other than the block answers false, so a rule over this axis is handed
 	// the one position it governs.
 	//
-	// Keyed by (node, recipe-boundary-block); read from
-	// types.RecipeSpec.Boundary.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, recipe-boundary-block). These are not the accessor's parameters,
+	// which are node, block: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.RecipeSpec.Boundary
 	RecipeBoundaryArtifactsDeclared(node string, block string) bool
 
 	// ArtifactsEntryImportReference is the library reference one entry of a
@@ -5895,7 +6967,13 @@ type DescribedView interface {
 	// both answer empty — the keys are enumerated rather than guessed, so a
 	// key reaching here that the document does not write names nothing.
 	//
-	// Keyed by (node, artifacts-entry); read from types.RecipeSpec.Artifacts.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, artifacts-entry). These are not the accessor's parameters, which
+	// are node, entry: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.RecipeSpec.Artifacts
 	ArtifactsEntryImportReference(node string, entry string) string
 
 	// ArtifactsEntryLibraryDeclared reports whether the ArtifactLibrary one
@@ -5916,8 +6994,13 @@ type DescribedView interface {
 	// written and would be free to differ afterwards, with nothing comparing
 	// them.
 	//
-	// Keyed by (node, artifacts-entry); read from
-	// renderer.RenderInput.ArtifactLibraries.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, artifacts-entry). These are not the accessor's parameters, which
+	// are node, entry: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: renderer.RenderInput.ArtifactLibraries
 	ArtifactsEntryLibraryDeclared(node string, entry string) bool
 
 	// ArtifactsEntryBundleDeclared reports whether the ArtifactLibrary one
@@ -5937,8 +7020,13 @@ type DescribedView interface {
 	// a library to publish or to pin, the other a bundle name to correct
 	// inside a library that is already there.
 	//
-	// Keyed by (node, artifacts-entry); read from
-	// renderer.RenderInput.ArtifactLibraries.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, artifacts-entry). These are not the accessor's parameters, which
+	// are node, entry: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: renderer.RenderInput.ArtifactLibraries
 	ArtifactsEntryBundleDeclared(node string, entry string) bool
 
 	// ArtifactsEntryBundleFileNames are the names of the files the bundle one
@@ -5962,8 +7050,13 @@ type DescribedView interface {
 	// either case, which is the same answer an empty bundle gives and is the
 	// ordinary outcome rather than an approval.
 	//
-	// Keyed by (node, artifacts-entry); read from
-	// types.ArtifactLibraryEntry.Files.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, artifacts-entry). These are not the accessor's parameters, which
+	// are node, entry: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.ArtifactLibraryEntry.Files
 	ArtifactsEntryBundleFileNames(node string, entry string) []string
 
 	// ArtifactsEntryBundleNestedImportFiles are the names of the files whose
@@ -5989,8 +7082,13 @@ type DescribedView interface {
 	// or bundle was not found, and — the ordinary answer — for a bundle
 	// whose every file body is template content.
 	//
-	// Keyed by (node, artifacts-entry); read from
-	// types.ArtifactLibraryEntry.Files.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, artifacts-entry). These are not the accessor's parameters, which
+	// are node, entry: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.ArtifactLibraryEntry.Files
 	ArtifactsEntryBundleNestedImportFiles(node string, entry string) []string
 
 	// RecipeValuesMappingImportReference is the library reference a node's own
@@ -6018,8 +7116,13 @@ type DescribedView interface {
 	// rather than guessed, so a coordinate reaching here that the document
 	// does not write names nothing.
 	//
-	// Keyed by (node, recipe-import-field); read from
-	// types.RecipeSpec.ValuesMapping.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, recipe-import-field). These are not the accessor's parameters,
+	// which are node, field: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.RecipeSpec.ValuesMapping
 	RecipeValuesMappingImportReference(node string, field string) string
 
 	// RecipeValuesMappingLibraryDeclared reports whether the MappingLibrary a
@@ -6040,8 +7143,13 @@ type DescribedView interface {
 	// the day they were written and would be free to differ afterwards, with
 	// nothing comparing them.
 	//
-	// Keyed by (node, recipe-import-field); read from
-	// renderer.RenderInput.MappingLibraries.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, recipe-import-field). These are not the accessor's parameters,
+	// which are node, field: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: renderer.RenderInput.MappingLibraries
 	RecipeValuesMappingLibraryDeclared(node string, field string) bool
 
 	// RecipeValuesMappingEntryDeclared reports whether the MappingLibrary a
@@ -6061,8 +7169,13 @@ type DescribedView interface {
 	// a library to publish or to pin, the other an entry name to correct
 	// inside a library that is already there.
 	//
-	// Keyed by (node, recipe-import-field); read from
-	// renderer.RenderInput.MappingLibraries.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, recipe-import-field). These are not the accessor's parameters,
+	// which are node, field: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: renderer.RenderInput.MappingLibraries
 	RecipeValuesMappingEntryDeclared(node string, field string) bool
 
 	// RecipeWorkloadImportReference is the library reference a node's own
@@ -6089,8 +7202,13 @@ type DescribedView interface {
 	// rather than guessed, so a coordinate reaching here that the document
 	// does not write names nothing.
 	//
-	// Keyed by (node, recipe-import-field); read from
-	// types.RecipeSpec.Workload.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, recipe-import-field). These are not the accessor's parameters,
+	// which are node, field: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.RecipeSpec.Workload
 	RecipeWorkloadImportReference(node string, field string) string
 
 	// RecipeWorkloadLibraryDeclared reports whether the WorkloadLibrary a
@@ -6110,8 +7228,13 @@ type DescribedView interface {
 	// were written and would be free to differ afterwards, with nothing
 	// comparing them.
 	//
-	// Keyed by (node, recipe-import-field); read from
-	// renderer.RenderInput.WorkloadLibraries.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, recipe-import-field). These are not the accessor's parameters,
+	// which are node, field: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: renderer.RenderInput.WorkloadLibraries
 	RecipeWorkloadLibraryDeclared(node string, field string) bool
 
 	// RecipeWorkloadEntryDeclared reports whether the WorkloadLibrary a node's
@@ -6131,8 +7254,13 @@ type DescribedView interface {
 	// a library to publish or to pin, the other an entry name to correct
 	// inside a library that is already there.
 	//
-	// Keyed by (node, recipe-import-field); read from
-	// renderer.RenderInput.WorkloadLibraries.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, recipe-import-field). These are not the accessor's parameters,
+	// which are node, field: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: renderer.RenderInput.WorkloadLibraries
 	RecipeWorkloadEntryDeclared(node string, field string) bool
 }
 
@@ -6154,7 +7282,12 @@ type HydratedView interface {
 	// ResolvedNodeProvides is the value a node's Recipe resolved for one
 	// provides key, and whether the key was resolved at all.
 	//
-	// Keyed by (node, provides-key); read from renderer.NodeProvides.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, provides-key). These are not the accessor's parameters, which are
+	// node, key: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: renderer.NodeProvides
 	ResolvedNodeProvides(node string, key string) (string, bool)
 
 	// ValuesMappingTemplateRefs are the context paths a node's inline
@@ -6179,8 +7312,12 @@ type HydratedView interface {
 	// The paths come back sorted. A template has no single reading order to
 	// preserve, so sorting is what makes the result the same on every run.
 	//
-	// Keyed by node; read from
-	// gotmpl.CollectTemplateFieldAccesses(valuesMapping.Inline).
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: gotmpl.CollectTemplateFieldAccesses(valuesMapping.Inline)
 	ValuesMappingTemplateRefs(node string) ([]string, bool)
 
 	// ResolvedNodeSourceDeclared reports whether a node's Recipe carries a
@@ -6202,7 +7339,12 @@ type HydratedView interface {
 	// structure to walk into — and what it would find there is
 	// provider-defined content the framework declares no fact for.
 	//
-	// Keyed by node; read from types.RecipeSpec.Source.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Source
 	ResolvedNodeSourceDeclared(node string) bool
 
 	// ParsedNodeWorkloadPresent reports whether a node's render state carries
@@ -6218,7 +7360,12 @@ type HydratedView interface {
 	// document, and a rule handed it could walk into content the framework
 	// declares no fact for.
 	//
-	// Keyed by node; read from renderer.PhaseBState.ParsedWorkload.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: renderer.PhaseBState.ParsedWorkload
 	ParsedNodeWorkloadPresent(node string) bool
 
 	// ParsedNodeWorkloadEnvironmentNames are the environment names each
@@ -6244,7 +7391,12 @@ type HydratedView interface {
 	// one what its containers name. It is empty for a node whose render parsed
 	// no workload.
 	//
-	// Keyed by node; read from renderer.PhaseBState.ParsedWorkload.
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: renderer.PhaseBState.ParsedWorkload
 	ParsedNodeWorkloadEnvironmentNames(node string) []ContainerEnvironmentNames
 
 	// NodeInjectDeliveries are the deliveries a node's injection pipe carries
@@ -6295,7 +7447,12 @@ type HydratedView interface {
 	// answer for a component that delivers nothing into its own render
 	// context.
 	//
-	// Keyed by (node, attachment); read from types.InjectPipe.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.InjectPipe
 	NodeInjectDeliveries(node string) []InjectDelivery
 
 	// AttachmentInjectMappingMechanisms are the delivery mechanisms the host
@@ -6326,8 +7483,13 @@ type HydratedView interface {
 	// for a component that declares no injection block of its own, which is
 	// the ordinary answer.
 	//
-	// Keyed by (node, attachment); read from
-	// types.FeatureRecipeSpec.InjectMapping.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.InjectMapping
 	AttachmentInjectMappingMechanisms(node string, attachment string) []InjectMappingMechanism
 
 	// AttachmentInjectMappingUndeliveredKeys are the top-level keys this
@@ -6349,8 +7511,13 @@ type HydratedView interface {
 	// flat delivery dictionary, and for an output whose every key the merge
 	// applies, which is the ordinary answer.
 	//
-	// Keyed by (node, attachment); read from
-	// types.FeatureRecipeSpec.InjectMapping.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.InjectMapping
 	AttachmentInjectMappingUndeliveredKeys(node string, attachment string) []InjectMappingUndeliveredKey
 
 	// ArtifactTemplateText is the template text standing at one of a node's
@@ -6377,7 +7544,13 @@ type HydratedView interface {
 	// asks the same question of all three, so one fact over the three is what
 	// keeps such a rule from having to know which form it was handed.
 	//
-	// Keyed by (node, artifact); read from types.RecipeSpec.Artifacts.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, artifact). These are not the accessor's parameters, which are
+	// node, artifact: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.RecipeSpec.Artifacts
 	ArtifactTemplateText(node string, artifact string) string
 
 	// ArtifactRecordedContentPin is the content digest recorded beside a
@@ -6410,7 +7583,13 @@ type HydratedView interface {
 	// the key with the bundle's own filename nested under it, matches no
 	// recorded pin, which is the same answer its authoring form gives.
 	//
-	// Keyed by (node, artifact); read from recipepin.Lock.ArtifactDigests.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, artifact). These are not the accessor's parameters, which are
+	// node, artifact: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: recipepin.Lock.ArtifactDigests
 	ArtifactRecordedContentPin(node string, artifact string) (string, bool)
 
 	// ArtifactImportedPath is the file one of a node's artifacts was supplied
@@ -6445,7 +7624,13 @@ type HydratedView interface {
 	// reason to name where the content came from — and the two are read
 	// together or the second is read for an entry the first never resolved.
 	//
-	// Keyed by (node, artifact); read from types.RecipeSpec.Artifacts.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, artifact). These are not the accessor's parameters, which are
+	// node, artifact: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.RecipeSpec.Artifacts
 	ArtifactImportedPath(node string, artifact string) string
 
 	// AttachmentResolvedSourceDeclared reports whether the FeatureRecipe one
@@ -6475,7 +7660,13 @@ type HydratedView interface {
 	// value over would hand a rule provider-defined content the framework
 	// declares no fact for.
 	//
-	// Keyed by (node, attachment); read from types.FeatureRecipeSpec.Source.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Source
 	AttachmentResolvedSourceDeclared(node string, attachment string) bool
 
 	// AttachmentParsedWorkloadPresent reports whether the render of one
@@ -6500,7 +7691,13 @@ type HydratedView interface {
 	// a rule handed it could walk into content the framework declares no fact
 	// for.
 	//
-	// Keyed by (node, attachment); read from types.FeatureRecipeSpec.Workload.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Workload
 	AttachmentParsedWorkloadPresent(node string, attachment string) bool
 
 	// AttachmentParsedWorkloadEnvironmentNames are the environment names each
@@ -6521,7 +7718,13 @@ type HydratedView interface {
 	// while the workload being asked about is the attachment's. It is empty
 	// for an attachment whose render parsed no workload.
 	//
-	// Keyed by (node, attachment); read from types.FeatureRecipeSpec.Workload.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment). These are not the accessor's parameters, which are
+	// node, attachment: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Workload
 	AttachmentParsedWorkloadEnvironmentNames(node string, attachment string) []ContainerEnvironmentNames
 
 	// AttachmentArtifactTemplateText is the template text standing at one
@@ -6547,8 +7750,13 @@ type HydratedView interface {
 	// library bundle. A rule asking what an artifact template may reference
 	// asks the same question of all three.
 	//
-	// Keyed by (node, attachment, artifact); read from
-	// types.FeatureRecipeSpec.Artifacts.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, artifact). These are not the accessor's parameters,
+	// which are node, attachment, artifact: the arguments the accessor is
+	// handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Artifacts
 	AttachmentArtifactTemplateText(node string, attachment string, artifact string) string
 
 	// AttachmentArtifactRecordedContentPin is the content digest recorded
@@ -6568,8 +7776,13 @@ type HydratedView interface {
 	// recorded for the host's Recipe — and two attachments on one node
 	// record independently, with nothing making their output names distinct.
 	//
-	// Keyed by (node, attachment, artifact); read from
-	// recipepin.Lock.ArtifactDigests.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, artifact). These are not the accessor's parameters,
+	// which are node, attachment, artifact: the arguments the accessor is
+	// handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: recipepin.Lock.ArtifactDigests
 	AttachmentArtifactRecordedContentPin(node string, attachment string, artifact string) (string, bool)
 
 	// AttachmentArtifactImportedPath is the file one artifact of the
@@ -6589,8 +7802,13 @@ type HydratedView interface {
 	// none. Two attachments on one node import independently, with nothing
 	// making their output names distinct.
 	//
-	// Keyed by (node, attachment, artifact); read from
-	// types.FeatureRecipeSpec.Artifacts.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, artifact). These are not the accessor's parameters,
+	// which are node, attachment, artifact: the arguments the accessor is
+	// handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Artifacts
 	AttachmentArtifactImportedPath(node string, attachment string, artifact string) string
 
 	// BoundaryAttachmentResolvedSourceDeclared reports whether the
@@ -6618,8 +7836,13 @@ type HydratedView interface {
 	// whose keys the provider defines, and the framework declares no fact for
 	// what is inside it.
 	//
-	// Keyed by (boundary, attachment); read from
-	// types.FeatureRecipeSpec.Source.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment). These are not the accessor's parameters, which
+	// are boundary, attachment: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Source
 	BoundaryAttachmentResolvedSourceDeclared(boundary string, attachment string) bool
 
 	// BoundaryAttachmentParsedWorkloadPresent reports whether the render of
@@ -6641,8 +7864,13 @@ type HydratedView interface {
 	// and a rule handed it could walk into content the framework declares no
 	// fact for.
 	//
-	// Keyed by (boundary, attachment); read from
-	// types.FeatureRecipeSpec.Workload.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment). These are not the accessor's parameters, which
+	// are boundary, attachment: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Workload
 	BoundaryAttachmentParsedWorkloadPresent(boundary string, attachment string) bool
 
 	// BoundaryAttachmentParsedWorkloadEnvironmentNames are the environment
@@ -6662,8 +7890,13 @@ type HydratedView interface {
 	// times over. It is empty for an attachment whose render parsed no
 	// workload.
 	//
-	// Keyed by (boundary, attachment); read from
-	// types.FeatureRecipeSpec.Workload.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment). These are not the accessor's parameters, which
+	// are boundary, attachment: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Workload
 	BoundaryAttachmentParsedWorkloadEnvironmentNames(boundary string, attachment string) []ContainerEnvironmentNames
 
 	// BoundaryAttachmentArtifactTemplateText is the template text standing at
@@ -6693,8 +7926,13 @@ type HydratedView interface {
 	// inline, supplied by an imported file, or supplied by an entry of a
 	// library bundle.
 	//
-	// Keyed by (boundary, attachment, artifact); read from
-	// types.FeatureRecipeSpec.Artifacts.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment, artifact). These are not the accessor's
+	// parameters, which are boundary, attachment, artifact: the arguments the
+	// accessor is handed in order to answer for that subject, and which may be
+	// a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Artifacts
 	BoundaryAttachmentArtifactTemplateText(boundary string, attachment string, artifact string) string
 
 	// BoundaryAttachmentArtifactRecordedContentPin is the content digest
@@ -6713,8 +7951,13 @@ type HydratedView interface {
 	// many keys as the boundary has members and none at all for a boundary
 	// holding none.
 	//
-	// Keyed by (boundary, attachment, artifact); read from
-	// recipepin.Lock.ArtifactDigests.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment, artifact). These are not the accessor's
+	// parameters, which are boundary, attachment, artifact: the arguments the
+	// accessor is handed in order to answer for that subject, and which may be
+	// a projection of one of its coordinates.
+	//
+	// source-field: recipepin.Lock.ArtifactDigests
 	BoundaryAttachmentArtifactRecordedContentPin(boundary string, attachment string, artifact string) (string, bool)
 
 	// BoundaryAttachmentArtifactImportedPath is the file one artifact of the
@@ -6731,8 +7974,13 @@ type HydratedView interface {
 	// many keys as the boundary has members and none at all for a boundary
 	// holding none.
 	//
-	// Keyed by (boundary, attachment, artifact); read from
-	// types.FeatureRecipeSpec.Artifacts.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment, artifact). These are not the accessor's
+	// parameters, which are boundary, attachment, artifact: the arguments the
+	// accessor is handed in order to answer for that subject, and which may be
+	// a projection of one of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Artifacts
 	BoundaryAttachmentArtifactImportedPath(boundary string, attachment string, artifact string) string
 }
 
@@ -6793,7 +8041,12 @@ type EmittedView interface {
 	// that one is what several nodes' output became once a group assembled it,
 	// under paths an assembly may have renamed, nested or merged away.
 	//
-	// Keyed by (node, path); read from renderer.PhaseBState.EmittedFiles.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, path). These are not the accessor's parameters, which are node,
+	// path: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: renderer.PhaseBState.EmittedFiles
 	EmittedFileOriginSet(node string, path string) []string
 
 	// AttachmentEmittedFileOriginSet are the authored input blocks that
@@ -6841,8 +8094,13 @@ type EmittedView interface {
 	// this render's blocks has already happened under that name, whatever
 	// prefix is later composed onto it.
 	//
-	// Keyed by (node, attachment, path); read from
-	// renderer.PhaseBState.EmittedFiles.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, attachment, path). These are not the accessor's parameters, which
+	// are node, attachment, path: the arguments the accessor is handed in
+	// order to answer for that subject, and which may be a projection of one
+	// of its coordinates.
+	//
+	// source-field: renderer.PhaseBState.EmittedFiles
 	AttachmentEmittedFileOriginSet(node string, attachment string, path string) []string
 
 	// BoundaryAttachmentEmittedFileOriginSet are the authored input blocks
@@ -6876,8 +8134,13 @@ type EmittedView interface {
 	// blocks meeting on one name have already collided in that render's own
 	// output, whichever way it is later routed.
 	//
-	// Keyed by (boundary, attachment, path); read from
-	// renderer.PhaseBState.EmittedFiles.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment, path). These are not the accessor's parameters,
+	// which are boundary, attachment, path: the arguments the accessor is
+	// handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: renderer.PhaseBState.EmittedFiles
 	BoundaryAttachmentEmittedFileOriginSet(boundary string, attachment string, path string) []string
 }
 
@@ -6913,8 +8176,13 @@ type DispatchedView interface {
 	// empty one: a path with no provider at it is a path no group assembled
 	// at, so the coordinate does not exist and no rule is invoked for it.
 	//
-	// Keyed by (assembly-path, provider); read from
-	// renderer.AssemblyContribution.Provider.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (assembly-path, provider). These are not the accessor's parameters,
+	// which are assemblyPath: the arguments the accessor is handed in order to
+	// answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: renderer.AssemblyContribution.Provider
 	AssemblyGroupProviderSet(assemblyPath string) []string
 
 	// AssemblyGroupBoundarySet are the boundaries whose components fed one
@@ -6932,8 +8200,13 @@ type DispatchedView interface {
 	// the fact is about which boundaries met rather than about how much each
 	// brought.
 	//
-	// Keyed by (assembly-path, provider); read from
-	// renderer.AssemblyContribution.Boundaries.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (assembly-path, provider). These are not the accessor's parameters,
+	// which are assemblyPath, provider: the arguments the accessor is handed
+	// in order to answer for that subject, and which may be a projection of
+	// one of its coordinates.
+	//
+	// source-field: renderer.AssemblyContribution.Boundaries
 	AssemblyGroupBoundarySet(assemblyPath string, provider string) []string
 
 	// AssemblyGroupProviderAssembly is how the provider elected to assemble
@@ -6953,8 +8226,13 @@ type DispatchedView interface {
 	// has no claim to state. Both leave the group with no assembly to perform,
 	// which is one answer to the question this fact asks rather than two.
 	//
-	// Keyed by (assembly-path, provider); read from
-	// wasm.ProviderContract.BoundaryAssembly.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (assembly-path, provider). These are not the accessor's parameters,
+	// which are assemblyPath, provider: the arguments the accessor is handed
+	// in order to answer for that subject, and which may be a projection of
+	// one of its coordinates.
+	//
+	// source-field: wasm.ProviderContract.BoundaryAssembly
 	AssemblyGroupProviderAssembly(assemblyPath string, provider string) string
 
 	// AssemblyGroupAssemblerProvided reports whether the plugin serving the
@@ -6975,7 +8253,13 @@ type DispatchedView interface {
 	// group that does not is the claim, which is the other fact, so a rule
 	// about the mismatch reads both.
 	//
-	// Keyed by (assembly-path, provider); read from types.PluginSpec.Exports.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (assembly-path, provider). These are not the accessor's parameters,
+	// which are assemblyPath, provider: the arguments the accessor is handed
+	// in order to answer for that subject, and which may be a projection of
+	// one of its coordinates.
+	//
+	// source-field: types.PluginSpec.Exports
 	AssemblyGroupAssemblerProvided(assemblyPath string, provider string) bool
 
 	// AssemblyGroupAssemblyNameAnnotation is the boundary annotation the
@@ -7004,8 +8288,13 @@ type DispatchedView interface {
 	// authored, which is one answer to the question this fact asks rather than
 	// two.
 	//
-	// Keyed by (assembly-path, provider); read from
-	// wasm.ProviderContract.AssemblyNameAnnotation.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (assembly-path, provider). These are not the accessor's parameters,
+	// which are assemblyPath, provider: the arguments the accessor is handed
+	// in order to answer for that subject, and which may be a projection of
+	// one of its coordinates.
+	//
+	// source-field: wasm.ProviderContract.AssemblyNameAnnotation
 	AssemblyGroupAssemblyNameAnnotation(assemblyPath string, provider string) (string, bool)
 
 	// AssemblyGroupBoundaryAssemblyNames is what each boundary feeding one
@@ -7028,8 +8317,13 @@ type DispatchedView interface {
 	// name to the assembly it feeds — and a rule about whether the group's
 	// boundaries agree has to be able to say which one that was.
 	//
-	// Keyed by (assembly-path, provider); read from
-	// resolver.ResolveResult.BoundaryAnnotations.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (assembly-path, provider). These are not the accessor's parameters,
+	// which are assemblyPath, provider: the arguments the accessor is handed
+	// in order to answer for that subject, and which may be a projection of
+	// one of its coordinates.
+	//
+	// source-field: resolver.ResolveResult.BoundaryAnnotations
 	AssemblyGroupBoundaryAssemblyNames(assemblyPath string, provider string) types.OrderedMap[string]
 
 	// AssemblyGroupDerivedNames are the names the contributors to one dispatch
@@ -7075,8 +8369,13 @@ type DispatchedView interface {
 	// over this covers every space any contributor declares without naming a
 	// provider or learning a format.
 	//
-	// Keyed by (assembly-path, provider); read from
-	// rendercore.RenderNodeOutput.DerivedKeys.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (assembly-path, provider). These are not the accessor's parameters,
+	// which are assemblyPath, provider: the arguments the accessor is handed
+	// in order to answer for that subject, and which may be a projection of
+	// one of its coordinates.
+	//
+	// source-field: rendercore.RenderNodeOutput.DerivedKeys
 	AssemblyGroupDerivedNames(assemblyPath string, provider string) []DerivedNameDeclaration
 
 	// AssemblyGroupBoundaryPathDeclarations are the path declarations whose
@@ -7101,8 +8400,13 @@ type DispatchedView interface {
 	// evaluation shares is the group it sent its contribution to, which exists
 	// once the contributions are sorted.
 	//
-	// Keyed by (assembly-path, provider); read from
-	// renderer.pendingDispatch.pathDeclarations.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (assembly-path, provider). These are not the accessor's parameters,
+	// which are assemblyPath, provider: the arguments the accessor is handed
+	// in order to answer for that subject, and which may be a projection of
+	// one of its coordinates.
+	//
+	// source-field: renderer.pendingDispatch.pathDeclarations
 	AssemblyGroupBoundaryPathDeclarations(assemblyPath string, provider string) []BoundaryPathDeclaration
 
 	// AssemblyGroupContributorDirectories are the contributors one dispatch
@@ -7125,8 +8429,13 @@ type DispatchedView interface {
 	// reads, so a rule over it reads the directory the build would create
 	// rather than a second composition of it.
 	//
-	// Keyed by (assembly-path, provider); read from
-	// renderer.pendingDispatch.nodeProducer.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (assembly-path, provider). These are not the accessor's parameters,
+	// which are assemblyPath, provider: the arguments the accessor is handed
+	// in order to answer for that subject, and which may be a projection of
+	// one of its coordinates.
+	//
+	// source-field: renderer.pendingDispatch.nodeProducer
 	AssemblyGroupContributorDirectories(assemblyPath string, provider string) []ContributorDirectory
 
 	// BoundaryAttachmentOutputRouting is where the render sent the output of
@@ -7156,8 +8465,13 @@ type DispatchedView interface {
 	// component and for a coordinate the render routed nothing for: neither
 	// joined a group for a rule to ask about.
 	//
-	// Keyed by (boundary, attachment); read from
-	// renderer.pendingDispatch.intermediates.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (boundary, attachment). These are not the accessor's parameters, which
+	// are boundary, attachment: the arguments the accessor is handed in order
+	// to answer for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: renderer.pendingDispatch.intermediates
 	BoundaryAttachmentOutputRouting(boundary string, attachment string) (AttachmentOutputRouting, bool)
 }
 
@@ -7205,7 +8519,13 @@ type RenderedView interface {
 	// of what an author needs. That rule reads the producer set declared
 	// beside this one, which carries the attribution this one does not.
 	//
-	// Keyed by (assembly-path, provider); read from renderer.AssembledFile.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (assembly-path, provider). These are not the accessor's parameters,
+	// which are assemblyPath, provider: the arguments the accessor is handed
+	// in order to answer for that subject, and which may be a projection of
+	// one of its coordinates.
+	//
+	// source-field: renderer.AssembledFile
 	EmittedFilePathSet(assemblyPath string, provider string) []string
 
 	// AssembledFileContent is the bytes standing at one output path of one
@@ -7220,8 +8540,13 @@ type RenderedView interface {
 	// than receiving the assembly, so no rule can walk from one path to
 	// another's content.
 	//
-	// Keyed by (assembly-path, provider); read from
-	// renderer.AssembledFile.Content.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (assembly-path, provider). These are not the accessor's parameters,
+	// which are assemblyPath, provider, path: the arguments the accessor is
+	// handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: renderer.AssembledFile.Content
 	AssembledFileContent(assemblyPath string, provider string, path string) []byte
 
 	// AssembledFileProducerSet are the contributors that placed a file at one
@@ -7271,8 +8596,13 @@ type RenderedView interface {
 	// grouped are a separate fact at an earlier stage, and neither is
 	// derivable from the other.
 	//
-	// Keyed by (assembly-path, provider); read from
-	// renderer.AssemblyContribution.PathProducers.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (assembly-path, provider). These are not the accessor's parameters,
+	// which are assemblyPath, provider, path: the arguments the accessor is
+	// handed in order to answer for that subject, and which may be a
+	// projection of one of its coordinates.
+	//
+	// source-field: renderer.AssemblyContribution.PathProducers
 	AssembledFileProducerSet(assemblyPath string, provider string, path string) []string
 
 	// ArtifactProjectionNameSet are the artifact names a node projects, in
@@ -7289,12 +8619,23 @@ type RenderedView interface {
 	// framework already exposes as a fact of its own, so a rule could
 	// re-derive a declared fact from this one.
 	//
-	// Keyed by (node, artifact); read from types.RecipeSpec.Artifacts.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, artifact). These are not the accessor's parameters, which are
+	// node: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Artifacts
 	ArtifactProjectionNameSet(node string) []string
 
 	// ArtifactProjectionContent is the bytes one of a node's artifacts
 	// projected to.
 	//
-	// Keyed by (node, artifact); read from types.RecipeSpec.Artifacts.
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, artifact). These are not the accessor's parameters, which are
+	// node, artifact: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.RecipeSpec.Artifacts
 	ArtifactProjectionContent(node string, artifact string) []byte
 }

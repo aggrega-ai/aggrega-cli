@@ -8,6 +8,11 @@
 
 package constraint
 
+// This file imports exactly one package: the authored types package. A fact
+// whose result or parameter names a type from any other package is therefore
+// an emitter change plus an edit to the admitted set of result types, not a
+// registry edit alone. TestNoAccessorReturnsAnUnadmittedShape refuses an
+// admitted type outside that package.
 import "github.com/aggrega-ai/aggrega-cli/pkg/types"
 
 // AggregateDocumentBase is a base for an implementation of DocumentView

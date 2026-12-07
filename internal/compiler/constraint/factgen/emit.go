@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"go/format"
 	"strings"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint/sourcefieldmarker"
 )
 
 const (
@@ -23,6 +25,17 @@ package constraint
 `
 
 	typesImportPath = "github.com/aggrega-ai/aggrega-cli/pkg/types"
+
+	// singleImportNote sits beside the import line of the generated files that
+	// import the authored types package. It states that the import is the only
+	// one and what that costs a fact declaration, so a reader meeting the lone
+	// import line does not take it for an omission.
+	singleImportNote = `// This file imports exactly one package: the authored types package. A fact
+// whose result or parameter names a type from any other package is therefore
+// an emitter change plus an edit to the admitted set of result types, not a
+// registry edit alone. TestNoAccessorReturnsAnUnadmittedShape refuses an
+// admitted type outside that package.
+`
 
 	// viewContract is the contract every generated view carries, stated once
 	// on the chain's base so a reader reaching any view reaches it.
@@ -63,7 +76,7 @@ func emitViews(c chain) ([]byte, error) {
 		}
 	}
 	if needsTypes {
-		fmt.Fprintf(&b, "\nimport %q\n", typesImportPath)
+		writeSingleImport(&b)
 	}
 
 	for _, r := range records {
@@ -110,14 +123,35 @@ func emitViews(c chain) ([]byte, error) {
 	return out, nil
 }
 
+// writeSingleImport writes the import of the authored types package, preceded
+// by the statement that it is the generated file's only import.
+func writeSingleImport(b *strings.Builder) {
+	b.WriteString("\n")
+	b.WriteString(singleImportNote)
+	fmt.Fprintf(b, "import %q\n", typesImportPath)
+}
+
 // accessorDoc assembles one accessor's godoc: the fact's own documentation, then
-// the two lines a reader needs to relate the accessor to the registry — what it
-// is keyed by and which source field it reads — and, where one exists, the reported
-// exception to the no-raw-document rule.
+// the lines a reader needs to relate the accessor to the registry — the subject
+// the check reading it is invoked at, set apart from the accessor's own
+// parameters, and the source field it reads, announced by the one marker the
+// guard scans for — and, where one exists, the reported exception to the
+// no-raw-document rule.
 func accessorDoc(f factDecl) string {
+	params := "none"
+	if len(f.Params) > 0 {
+		names := make([]string, 0, len(f.Params))
+		for _, p := range f.Params {
+			names = append(names, p.Name)
+		}
+		params = strings.Join(names, ", ")
+	}
 	doc := f.Doc
-	doc += fmt.Sprintf("\n\nKeyed by %s; read from %s.",
-		kind{Coordinates: f.Subject}.Display(), f.SourceField)
+	doc += fmt.Sprintf("\n\nSubject coordinates: a check reading this fact is invoked once per %s. "+
+		"These are not the accessor's parameters, which are %s: the arguments the accessor is handed "+
+		"in order to answer for that subject, and which may be a projection of one of its coordinates.",
+		kind{Coordinates: f.Subject}.Display(), params)
+	doc += fmt.Sprintf("\n\n%s %s", sourcefieldmarker.Announcement, f.SourceField)
 	if f.ReportedException != "" {
 		doc += "\n\nReported exception: " + f.ReportedException + "."
 	}
@@ -164,12 +198,7 @@ It is derived from the kind's outermost coordinate rather than declared per kind
 		if i > 0 {
 			b.WriteString("\n")
 		}
-		plural := "facts"
-		if len(k.Facts) == 1 {
-			plural = "fact"
-		}
-		fmt.Fprintf(&b, "\t// %s is the subject kind %s, keyed by %d declared %s.\n",
-			k.GoName(), k.Display(), len(k.Facts), plural)
+		fmt.Fprintf(&b, "\t// %s is the subject kind %s.\n", k.GoName(), k.Display())
 		fmt.Fprintf(&b, "\t%s SubjectKind = %q\n", k.GoName(), k.Display())
 	}
 	b.WriteString(")\n")
@@ -253,21 +282,20 @@ func emitSubjectKindsRegion(_ chain, kinds []kind, _ []tupleShare) ([]byte, erro
 	b.WriteString("per innermost coordinate within each outer one. Traversal is derived from the\n")
 	b.WriteString("outermost coordinate: a document-rooted kind is push, because no point in the\n")
 	b.WriteString("compilation holds a materialised document set to walk.\n\n")
-	b.WriteString("| Kind | Coordinates | Traversal | Go constant | Keyed facts |\n")
-	b.WriteString("|---|---|---|---|---|\n")
+	b.WriteString("| Kind | Coordinates | Traversal | Go constant |\n")
+	b.WriteString("|---|---|---|---|\n")
 	for _, k := range kinds {
 		coords := make([]string, 0, len(k.Coordinates))
 		for _, c := range k.Coordinates {
 			coords = append(coords, "`"+c+"`")
 		}
-		fmt.Fprintf(&b, "| `%s` | %s | %s | `%s` | %d |\n",
-			k.Display(), strings.Join(coords, " › "), k.Traversal(), k.GoName(), len(k.Facts))
+		fmt.Fprintf(&b, "| `%s` | %s | %s | `%s` |\n",
+			k.Display(), strings.Join(coords, " › "), k.Traversal(), k.GoName())
 	}
 	// The generated placement table is named rather than linked: this text is a
 	// string literal in a Go file, and the page's own curated prose is what
 	// locates the table for its reader.
-	fmt.Fprintf(&b, "\n%d kinds, keyed by %d declared facts. Which facts key which kind, and at\n",
-		len(kinds), len(facts))
+	b.WriteString("\nWhich facts key which kind, and at\n")
 	b.WriteString("which stage each is complete, is carried by the generated placement table\n")
 	b.WriteString("named at the top of this page.\n")
 
@@ -321,17 +349,17 @@ func emitPlacementTable(c chain, kinds []kind, shares []tupleShare) ([]byte, err
 	b.WriteString("value it reads was already produced for it. A stage reaching for nothing\n")
 	b.WriteString("declares that rather than omitting it, and an omission halts generation, so a\n")
 	b.WriteString("cell reading `none` is an assertion and not a gap.\n\n")
-	b.WriteString("| Stage | Contains | What is complete | Host powers | Facts |\n")
-	b.WriteString("|---|---|---|---|---|\n")
+	b.WriteString("| Stage | Contains | What is complete | Host powers |\n")
+	b.WriteString("|---|---|---|---|\n")
 	for i, s := range c.order {
 		contains := "—"
 		if i > 0 {
 			contains = "`" + c.order[i-1].Name + "`"
 		}
-		fmt.Fprintf(&b, "| `%s` | %s | %s | %s | %d |\n",
-			s.Name, contains, s.Holds, hostPowerCell(s.HostPowers), len(c.facts[s.Name]))
+		fmt.Fprintf(&b, "| `%s` | %s | %s | %s |\n",
+			s.Name, contains, s.Holds, hostPowerCell(s.HostPowers))
 	}
-	fmt.Fprintf(&b, "\nTotal: **%d facts** over **%d stages**.\n\n", len(facts), len(c.order))
+	b.WriteString("\n")
 
 	b.WriteString("## Facts\n\n")
 	b.WriteString("The source field is the pipeline product field the fact reads, named as a Go\n")
@@ -373,7 +401,7 @@ func emitPlacementTable(c chain, kinds []kind, shares []tupleShare) ([]byte, err
 	}
 
 	b.WriteString("## The derived subject-kind set\n\n")
-	b.WriteString("A kind exists if and only if some fact is keyed by it, so the count is\n")
+	b.WriteString("A kind exists if and only if some fact is keyed by it, so the set is\n")
 	b.WriteString("whatever the registry says. The traversal model is derived from the kind's\n")
 	b.WriteString("outermost coordinate: a document-rooted kind is push, because no point in the\n")
 	b.WriteString("compilation holds a materialised document set to walk.\n\n")
@@ -386,7 +414,7 @@ func emitPlacementTable(c chain, kinds []kind, shares []tupleShare) ([]byte, err
 		}
 		fmt.Fprintf(&b, "| `%s` | %s | %s |\n", k.Display(), k.Traversal(), strings.Join(quoted, ", "))
 	}
-	fmt.Fprintf(&b, "\nTotal: **%d kinds**.\n\n", len(kinds))
+	b.WriteString("\n")
 
 	b.WriteString("## Facts sharing a (stage, source field, subject) tuple\n\n")
 	b.WriteString("Two facts sharing all three read one source field at one point of the compilation\n")

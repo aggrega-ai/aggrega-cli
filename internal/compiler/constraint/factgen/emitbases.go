@@ -81,7 +81,7 @@ func emitViewBases(c chain) ([]byte, error) {
 	b.WriteString(goHeader)
 
 	if mentionsAuthoredTypes(facts) {
-		fmt.Fprintf(&b, "\nimport %q\n", typesImportPath)
+		writeSingleImport(&b)
 	}
 
 	// The root stage has two axes, so its bases are per authored document kind:
@@ -279,6 +279,11 @@ func stageFactsDoc(s stageDecl) string {
 // The import is decided per generated file from that file's own declarations,
 // because a file importing a package nothing in it mentions does not compile and
 // one omitting a package it does mention does not either.
+//
+// The authored types package is the only package a generated file imports; the
+// file states that beside the import line (see writeSingleImport), because a
+// result naming a type from another package needs an emitter change and not a
+// registry edit alone.
 func mentionsAuthoredTypes(fs []factDecl) bool {
 	for _, f := range fs {
 		if strings.Contains(f.Returns, authoredTypePrefix) {

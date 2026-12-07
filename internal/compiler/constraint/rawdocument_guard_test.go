@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint/sourcefieldmarker"
 )
 
 // The no-raw-document guard.
@@ -642,7 +644,7 @@ func declaredFieldCarriers(t *testing.T, file *ast.File) (map[string]map[string]
 	owned := map[string]map[string]bool{}
 	declared := 0
 	for _, a := range accessorDecls(file) {
-		carrier, occurrences := declaredCarrier(a.doc)
+		field0, occurrences := declaredSourceField(a.doc)
 		switch {
 		case occurrences == 0:
 			continue
@@ -654,14 +656,14 @@ func declaredFieldCarriers(t *testing.T, file *ast.File) (map[string]map[string]
 		}
 		declared++
 
-		owner, field, ownsField, classified := carrierField(carrier)
+		owner, field, ownsField, classified := carrierField(field0)
 		if !classified {
 			t.Errorf("%s names the source carrier %q, which this guard cannot classify.\n"+
 				"Three carrier shapes are admitted: a package-qualified type and field, a function "+
 				"carrier, and a bare package-qualified type. A fourth shape is not proof that it owns a "+
 				"field and not proof that it owns none, so the carrier set would be silently short by "+
 				"one and the rule keyed on it correspondingly weaker. Classify the shape deliberately.",
-				a.name, carrier)
+				a.name, field0)
 			continue
 		}
 		if !ownsField {
@@ -675,24 +677,27 @@ func declaredFieldCarriers(t *testing.T, file *ast.File) (map[string]map[string]
 	return owned, declared
 }
 
-// declaredCarrier extracts the source carrier an accessor's godoc names, and how
-// many times it names one.
+// declaredSourceField extracts the source field an accessor's godoc names, and
+// how many times it names one.
+//
+// The source field is announced by the generator's own marker and by nothing
+// else, so prose using the words "read from" is never counted.
 //
 // The godoc is wrapped at a fixed width, so the carrier routinely lands on a line
 // of its own and a reader matching against the raw text would miss it. Splitting
 // on whitespace normalizes that away, and it is safe to do so because the wrap
 // breaks between words: a carrier is one whitespace-free token, so it is never
 // split.
-func declaredCarrier(doc string) (string, int) {
+func declaredSourceField(doc string) (string, int) {
 	words := strings.Fields(doc)
-	carrier, occurrences := "", 0
-	for i := 0; i+2 < len(words); i++ {
-		if words[i] == "read" && words[i+1] == "from" {
+	named, occurrences := "", 0
+	for i := 0; i+1 < len(words); i++ {
+		if words[i] == sourcefieldmarker.Announcement {
 			occurrences++
-			carrier = strings.TrimSuffix(words[i+2], ".")
+			named = words[i+1]
 		}
 	}
-	return carrier, occurrences
+	return named, occurrences
 }
 
 // carrierField splits a declared carrier into the type that owns a field and the
@@ -957,4 +962,25 @@ func sortedKeys(m map[string]bool) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// TestSourceFieldAnnouncementIsUnambiguous pins that only the generator's own
+// announcement marker counts as naming a source field. Prose using the words
+// "read from" in their ordinary sense is not an announcement, and a doc as the
+// generator writes one carries exactly one, with the field it names.
+func TestSourceFieldAnnouncementIsUnambiguous(t *testing.T) {
+	t.Parallel()
+
+	prose := "The value is read from the caller's own copy before types.Other.Field is consulted."
+	if named, n := declaredSourceField(prose); n != 0 {
+		t.Errorf("ordinary prose using the words \"read from\" was counted as %d announcement(s) naming %q; "+
+			"only %q announces a source field", n, named, sourcefieldmarker.Announcement)
+	}
+
+	generated := "Whether the socket is connected.\n\nSubject coordinates: read from here.\n\n" +
+		sourcefieldmarker.Announcement + " types.UsesSchemaEntry.Name"
+	named, n := declaredSourceField(generated)
+	if n != 1 || named != "types.UsesSchemaEntry.Name" {
+		t.Errorf("a generated accessor doc made %d announcement(s), the last naming %q; want exactly one, types.UsesSchemaEntry.Name", n, named)
+	}
 }

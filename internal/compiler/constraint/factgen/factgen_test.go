@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint/sourcefieldmarker"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -800,5 +801,96 @@ func TestOverCollectingWalkFactsCarryThePolarityClause(t *testing.T) {
 	}
 	if got := factsMissingPolarityClause([]factDecl{other}); len(got) != 0 {
 		t.Errorf("a fact that names no walk was named: %v", got)
+	}
+}
+
+// TestSubjectKindFileIsByteStableUnderAFactOnlyIncrement pins that declaring one
+// more fact under an existing subject kind leaves the generated subject-kind
+// file untouched: the file names the kinds and their traversal, and carries no
+// tally of the facts keyed by each, so a tally moving can never be the reason it
+// changes.
+//
+// It runs sequentially because it swaps the package-level registry for a copy
+// holding one extra fact, and restores it before returning.
+func TestSubjectKindFileIsByteStableUnderAFactOnlyIncrement(t *testing.T) {
+	render := func() []byte {
+		t.Helper()
+		kinds, err := deriveKinds()
+		if err != nil {
+			t.Fatalf("the subject kinds do not derive: %v", err)
+		}
+		out, err := emitSubjectKinds(kinds)
+		if err != nil {
+			t.Fatalf("emit the subject-kind file: %v", err)
+		}
+		return out
+	}
+
+	before := render()
+
+	original := facts
+	defer func() { facts = original }()
+	extra := original[0]
+	extra.Name += "-increment-probe"
+	facts = append(append([]factDecl(nil), original...), extra)
+
+	if after := render(); string(after) != string(before) {
+		t.Errorf("the subject-kind file changed when one fact keyed by an existing kind was added, "+
+			"so it embeds something that moves with the fact count.\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+}
+
+// TestAccessorDocSeparatesTheSubjectFromTheParameters pins that an accessor's
+// godoc says what the fact is keyed by in words distinct from the accessor's
+// own arguments, for a fact whose two differ.
+func TestAccessorDocSeparatesTheSubjectFromTheParameters(t *testing.T) {
+	t.Parallel()
+	var probe factDecl
+	for _, f := range facts {
+		if len(f.Params) > 0 && len(f.Subject) > 0 && f.Params[0].Name != f.Subject[len(f.Subject)-1] {
+			probe = f
+			break
+		}
+	}
+	if probe.Name == "" {
+		t.Fatal("no declared fact has parameters differing from its subject, so this test has nothing to probe")
+	}
+	doc := strings.Join(strings.Fields(accessorDoc(probe)), " ")
+
+	subject := kind{Coordinates: probe.Subject}.Display()
+	for _, want := range []string{
+		"invoked once per " + subject,
+		"not the accessor's parameters",
+		probe.Params[0].Name,
+	} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("the accessor doc for %s lacks %q, so a reader cannot tell the subject from the arguments:\n%s",
+				probe.Name, want, doc)
+		}
+	}
+	if strings.Count(doc, sourcefieldmarker.Announcement) != 1 {
+		t.Errorf("the accessor doc for %s carries the source field announcement %d times, want once:\n%s",
+			probe.Name, strings.Count(doc, sourcefieldmarker.Announcement), doc)
+	}
+}
+
+// TestViewsFileHeaderStatesItsSingleImport pins that the generated view-chain
+// file says it imports exactly one package and what follows from that.
+func TestViewsFileHeaderStatesItsSingleImport(t *testing.T) {
+	t.Parallel()
+	for _, base := range []string{"views_gen.go", "viewbases_gen.go"} {
+		out, err := generateFor(base)
+		if err != nil {
+			t.Fatalf("generate %s: %v", base, err)
+		}
+		text := string(out)
+		if !strings.Contains(text, "imports exactly one package") ||
+			!strings.Contains(text, "admitted set") ||
+			!strings.Contains(text, "TestNoAccessorReturnsAnUnadmittedShape") {
+			t.Errorf("%s does not state its single import, what it implies, and the guard that holds it", base)
+		}
+		if idx, imp := strings.Index(text, "imports exactly one package"), strings.Index(text, "\nimport "); idx < 0 || imp < 0 || idx > imp {
+			t.Errorf("%s states its single import after the import line rather than beside it", base)
+		}
 	}
 }

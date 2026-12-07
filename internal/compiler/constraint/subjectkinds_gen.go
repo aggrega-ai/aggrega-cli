@@ -40,151 +40,151 @@ const (
 )
 
 const (
-	// SubjectDocument is the subject kind document, keyed by 50 declared facts.
+	// SubjectDocument is the subject kind document.
 	SubjectDocument SubjectKind = "document"
 
-	// SubjectDocumentParameter is the subject kind (document, parameter), keyed by 1 declared fact.
+	// SubjectDocumentParameter is the subject kind (document, parameter).
 	SubjectDocumentParameter SubjectKind = "(document, parameter)"
 
-	// SubjectDocumentAssertion is the subject kind (document, assertion), keyed by 2 declared facts.
+	// SubjectDocumentAssertion is the subject kind (document, assertion).
 	SubjectDocumentAssertion SubjectKind = "(document, assertion)"
 
-	// SubjectDocumentSchemaPillar is the subject kind (document, schema-pillar), keyed by 2 declared facts.
+	// SubjectDocumentSchemaPillar is the subject kind (document, schema-pillar).
 	SubjectDocumentSchemaPillar SubjectKind = "(document, schema-pillar)"
 
-	// SubjectDocumentAnnotationBinding is the subject kind (document, annotation-binding), keyed by 6 declared facts.
+	// SubjectDocumentAnnotationBinding is the subject kind (document, annotation-binding).
 	SubjectDocumentAnnotationBinding SubjectKind = "(document, annotation-binding)"
 
-	// SubjectDocumentRecipeSourceField is the subject kind (document, recipe-source-field), keyed by 1 declared fact.
+	// SubjectDocumentRecipeSourceField is the subject kind (document, recipe-source-field).
 	SubjectDocumentRecipeSourceField SubjectKind = "(document, recipe-source-field)"
 
-	// SubjectDocumentOutputLabel is the subject kind (document, output-label), keyed by 2 declared facts.
+	// SubjectDocumentOutputLabel is the subject kind (document, output-label).
 	SubjectDocumentOutputLabel SubjectKind = "(document, output-label)"
 
-	// SubjectDocumentMappingEntry is the subject kind (document, mapping-entry), keyed by 4 declared facts.
+	// SubjectDocumentMappingEntry is the subject kind (document, mapping-entry).
 	SubjectDocumentMappingEntry SubjectKind = "(document, mapping-entry)"
 
-	// SubjectBoundaryPlacement is the subject kind boundary-placement, keyed by 1 declared fact.
+	// SubjectBoundaryPlacement is the subject kind boundary-placement.
 	SubjectBoundaryPlacement SubjectKind = "boundary-placement"
 
-	// SubjectNode is the subject kind node, keyed by 41 declared facts.
+	// SubjectNode is the subject kind node.
 	SubjectNode SubjectKind = "node"
 
-	// SubjectNodeSocket is the subject kind (node, socket), keyed by 14 declared facts.
+	// SubjectNodeSocket is the subject kind (node, socket).
 	SubjectNodeSocket SubjectKind = "(node, socket)"
 
-	// SubjectNodeAttachmentSocket is the subject kind (node, attachment, socket), keyed by 4 declared facts.
+	// SubjectNodeAttachmentSocket is the subject kind (node, attachment, socket).
 	SubjectNodeAttachmentSocket SubjectKind = "(node, attachment, socket)"
 
-	// SubjectEdge is the subject kind edge, keyed by 16 declared facts.
+	// SubjectEdge is the subject kind edge.
 	SubjectEdge SubjectKind = "edge"
 
-	// SubjectNodeAttachment is the subject kind (node, attachment), keyed by 29 declared facts.
+	// SubjectNodeAttachment is the subject kind (node, attachment).
 	SubjectNodeAttachment SubjectKind = "(node, attachment)"
 
-	// SubjectSubsystemAttachment is the subject kind (subsystem, attachment), keyed by 1 declared fact.
+	// SubjectSubsystemAttachment is the subject kind (subsystem, attachment).
 	SubjectSubsystemAttachment SubjectKind = "(subsystem, attachment)"
 
-	// SubjectAuthoredAnnotation is the subject kind authored-annotation, keyed by 1 declared fact.
+	// SubjectAuthoredAnnotation is the subject kind authored-annotation.
 	SubjectAuthoredAnnotation SubjectKind = "authored-annotation"
 
-	// SubjectNodeSlot is the subject kind (node, slot), keyed by 3 declared facts.
+	// SubjectNodeSlot is the subject kind (node, slot).
 	SubjectNodeSlot SubjectKind = "(node, slot)"
 
-	// SubjectNodeMechanism is the subject kind (node, mechanism), keyed by 1 declared fact.
+	// SubjectNodeMechanism is the subject kind (node, mechanism).
 	SubjectNodeMechanism SubjectKind = "(node, mechanism)"
 
-	// SubjectNodeMechanismDeliveryKey is the subject kind (node, mechanism, delivery-key), keyed by 3 declared facts.
+	// SubjectNodeMechanismDeliveryKey is the subject kind (node, mechanism, delivery-key).
 	SubjectNodeMechanismDeliveryKey SubjectKind = "(node, mechanism, delivery-key)"
 
-	// SubjectInjectDelivery is the subject kind inject-delivery, keyed by 2 declared facts.
+	// SubjectInjectDelivery is the subject kind inject-delivery.
 	SubjectInjectDelivery SubjectKind = "inject-delivery"
 
-	// SubjectNodePillarLeaf is the subject kind (node, pillar, leaf), keyed by 1 declared fact.
+	// SubjectNodePillarLeaf is the subject kind (node, pillar, leaf).
 	SubjectNodePillarLeaf SubjectKind = "(node, pillar, leaf)"
 
-	// SubjectBoundaryAttachment is the subject kind (boundary, attachment), keyed by 12 declared facts.
+	// SubjectBoundaryAttachment is the subject kind (boundary, attachment).
 	SubjectBoundaryAttachment SubjectKind = "(boundary, attachment)"
 
-	// SubjectNodeParameter is the subject kind (node, parameter), keyed by 1 declared fact.
+	// SubjectNodeParameter is the subject kind (node, parameter).
 	SubjectNodeParameter SubjectKind = "(node, parameter)"
 
-	// SubjectReleaseEdgeConfiguration is the subject kind release-edge-configuration, keyed by 1 declared fact.
+	// SubjectReleaseEdgeConfiguration is the subject kind release-edge-configuration.
 	SubjectReleaseEdgeConfiguration SubjectKind = "release-edge-configuration"
 
-	// SubjectModule is the subject kind module, keyed by 2 declared facts.
+	// SubjectModule is the subject kind module.
 	SubjectModule SubjectKind = "module"
 
-	// SubjectBoundaryComponentReference is the subject kind boundary-component-reference, keyed by 1 declared fact.
+	// SubjectBoundaryComponentReference is the subject kind boundary-component-reference.
 	SubjectBoundaryComponentReference SubjectKind = "boundary-component-reference"
 
-	// SubjectNodeAttachmentPillarLeaf is the subject kind (node, attachment, pillar, leaf), keyed by 2 declared facts.
+	// SubjectNodeAttachmentPillarLeaf is the subject kind (node, attachment, pillar, leaf).
 	SubjectNodeAttachmentPillarLeaf SubjectKind = "(node, attachment, pillar, leaf)"
 
-	// SubjectOriginatedConnection is the subject kind originated-connection, keyed by 1 declared fact.
+	// SubjectOriginatedConnection is the subject kind originated-connection.
 	SubjectOriginatedConnection SubjectKind = "originated-connection"
 
-	// SubjectNodePipelineStep is the subject kind (node, pipeline-step), keyed by 2 declared facts.
+	// SubjectNodePipelineStep is the subject kind (node, pipeline-step).
 	SubjectNodePipelineStep SubjectKind = "(node, pipeline-step)"
 
-	// SubjectNodeAttachmentPipelineStep is the subject kind (node, attachment, pipeline-step), keyed by 2 declared facts.
+	// SubjectNodeAttachmentPipelineStep is the subject kind (node, attachment, pipeline-step).
 	SubjectNodeAttachmentPipelineStep SubjectKind = "(node, attachment, pipeline-step)"
 
-	// SubjectBoundaryAttachmentPipelineStep is the subject kind (boundary, attachment, pipeline-step), keyed by 2 declared facts.
+	// SubjectBoundaryAttachmentPipelineStep is the subject kind (boundary, attachment, pipeline-step).
 	SubjectBoundaryAttachmentPipelineStep SubjectKind = "(boundary, attachment, pipeline-step)"
 
-	// SubjectNodeProvidesKey is the subject kind (node, provides-key), keyed by 2 declared facts.
+	// SubjectNodeProvidesKey is the subject kind (node, provides-key).
 	SubjectNodeProvidesKey SubjectKind = "(node, provides-key)"
 
-	// SubjectNodeLocalsKey is the subject kind (node, locals-key), keyed by 2 declared facts.
+	// SubjectNodeLocalsKey is the subject kind (node, locals-key).
 	SubjectNodeLocalsKey SubjectKind = "(node, locals-key)"
 
-	// SubjectNodeAttachmentLocalsKey is the subject kind (node, attachment, locals-key), keyed by 2 declared facts.
+	// SubjectNodeAttachmentLocalsKey is the subject kind (node, attachment, locals-key).
 	SubjectNodeAttachmentLocalsKey SubjectKind = "(node, attachment, locals-key)"
 
-	// SubjectBoundaryAttachmentLocalsKey is the subject kind (boundary, attachment, locals-key), keyed by 2 declared facts.
+	// SubjectBoundaryAttachmentLocalsKey is the subject kind (boundary, attachment, locals-key).
 	SubjectBoundaryAttachmentLocalsKey SubjectKind = "(boundary, attachment, locals-key)"
 
-	// SubjectNodeTemplateField is the subject kind (node, template-field), keyed by 1 declared fact.
+	// SubjectNodeTemplateField is the subject kind (node, template-field).
 	SubjectNodeTemplateField SubjectKind = "(node, template-field)"
 
-	// SubjectNodeAttachmentTemplateField is the subject kind (node, attachment, template-field), keyed by 1 declared fact.
+	// SubjectNodeAttachmentTemplateField is the subject kind (node, attachment, template-field).
 	SubjectNodeAttachmentTemplateField SubjectKind = "(node, attachment, template-field)"
 
-	// SubjectBoundaryAttachmentTemplateField is the subject kind (boundary, attachment, template-field), keyed by 1 declared fact.
+	// SubjectBoundaryAttachmentTemplateField is the subject kind (boundary, attachment, template-field).
 	SubjectBoundaryAttachmentTemplateField SubjectKind = "(boundary, attachment, template-field)"
 
-	// SubjectBoundaryPathTemplateField is the subject kind (boundary, path-template-field), keyed by 1 declared fact.
+	// SubjectBoundaryPathTemplateField is the subject kind (boundary, path-template-field).
 	SubjectBoundaryPathTemplateField SubjectKind = "(boundary, path-template-field)"
 
-	// SubjectNodeRecipeBoundaryBlock is the subject kind (node, recipe-boundary-block), keyed by 1 declared fact.
+	// SubjectNodeRecipeBoundaryBlock is the subject kind (node, recipe-boundary-block).
 	SubjectNodeRecipeBoundaryBlock SubjectKind = "(node, recipe-boundary-block)"
 
-	// SubjectNodeArtifactsEntry is the subject kind (node, artifacts-entry), keyed by 5 declared facts.
+	// SubjectNodeArtifactsEntry is the subject kind (node, artifacts-entry).
 	SubjectNodeArtifactsEntry SubjectKind = "(node, artifacts-entry)"
 
-	// SubjectNodeRecipeImportField is the subject kind (node, recipe-import-field), keyed by 6 declared facts.
+	// SubjectNodeRecipeImportField is the subject kind (node, recipe-import-field).
 	SubjectNodeRecipeImportField SubjectKind = "(node, recipe-import-field)"
 
-	// SubjectNodeArtifact is the subject kind (node, artifact), keyed by 5 declared facts.
+	// SubjectNodeArtifact is the subject kind (node, artifact).
 	SubjectNodeArtifact SubjectKind = "(node, artifact)"
 
-	// SubjectNodeAttachmentArtifact is the subject kind (node, attachment, artifact), keyed by 3 declared facts.
+	// SubjectNodeAttachmentArtifact is the subject kind (node, attachment, artifact).
 	SubjectNodeAttachmentArtifact SubjectKind = "(node, attachment, artifact)"
 
-	// SubjectBoundaryAttachmentArtifact is the subject kind (boundary, attachment, artifact), keyed by 3 declared facts.
+	// SubjectBoundaryAttachmentArtifact is the subject kind (boundary, attachment, artifact).
 	SubjectBoundaryAttachmentArtifact SubjectKind = "(boundary, attachment, artifact)"
 
-	// SubjectNodePath is the subject kind (node, path), keyed by 1 declared fact.
+	// SubjectNodePath is the subject kind (node, path).
 	SubjectNodePath SubjectKind = "(node, path)"
 
-	// SubjectNodeAttachmentPath is the subject kind (node, attachment, path), keyed by 1 declared fact.
+	// SubjectNodeAttachmentPath is the subject kind (node, attachment, path).
 	SubjectNodeAttachmentPath SubjectKind = "(node, attachment, path)"
 
-	// SubjectBoundaryAttachmentPath is the subject kind (boundary, attachment, path), keyed by 1 declared fact.
+	// SubjectBoundaryAttachmentPath is the subject kind (boundary, attachment, path).
 	SubjectBoundaryAttachmentPath SubjectKind = "(boundary, attachment, path)"
 
-	// SubjectAssemblyPathProvider is the subject kind (assembly-path, provider), keyed by 12 declared facts.
+	// SubjectAssemblyPathProvider is the subject kind (assembly-path, provider).
 	SubjectAssemblyPathProvider SubjectKind = "(assembly-path, provider)"
 )
 
