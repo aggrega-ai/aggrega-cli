@@ -41,6 +41,7 @@ import (
 	"strings"
 	"testing"
 
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"go.yaml.in/yaml/v3"
@@ -337,6 +338,46 @@ spec:
 	}
 	if !errors.Is(err, types.ErrForbiddenKeyword()) {
 		t.Errorf("expected ErrForbiddenKeyword in chain; got %v", err)
+	}
+}
+
+// TestLoad_SchemaLibrary_TemplateBodyReferenceNamesTheTemplate verifies a
+// template body carrying `$instantiate:` is refused at load and the refusal
+// names the template that carries it, not a schema that consumes it.
+func TestLoad_SchemaLibrary_TemplateBodyReferenceNamesTheTemplate(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	body := `apiVersion: aggrega.ai/v1beta1
+kind: SchemaLibrary
+metadata:
+  name: NestedRef
+  version: 1.0.0
+spec:
+  schemas:
+    Placeholder:
+      type: object
+  templates:
+    Inner:
+      $params: {}
+      type: string
+    Outer:
+      $params: {}
+      type: object
+      properties:
+        nested:
+          $instantiate: Inner
+`
+	if err := os.WriteFile(filepath.Join(dir, "library.yaml"), []byte(body), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	_, err := LoadAll("", dir)
+	if err == nil {
+		t.Fatal("expected a refusal for $instantiate in a template body; got nil")
+	}
+	if msg := cerrors.CauseChain(err); !strings.Contains(msg, `template "Outer"`) || !strings.Contains(msg, "$instantiate") {
+		t.Errorf("refusal does not name the template and the key: %v", err)
 	}
 }
 

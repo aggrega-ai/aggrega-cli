@@ -420,3 +420,125 @@ func findScalarUnderPath(t *testing.T, node *yaml.Node, path []string) *yaml.Nod
 	}
 	return current
 }
+
+// libraryFromYAML decodes a SchemaLibrary document for a template test.
+func libraryFromYAML(t *testing.T, src string) *SchemaLibrary {
+	t.Helper()
+	var lib SchemaLibrary
+	if err := yaml.Unmarshal([]byte(src), &lib); err != nil {
+		t.Fatalf("YAML unmarshal: %v", err)
+	}
+	return &lib
+}
+
+// TestTemplateBodyCarryingAReferenceIsRefusedAtTheTemplate pins that a
+// template body holding a `$instantiate:` reference is refused where the
+// template is validated, and again on the resolved body, with the text the
+// direct case (a malformed reference as a schema entry) is refused in: a
+// plain refusal that names the `$instantiate` key.
+func TestTemplateBodyCarryingAReferenceIsRefusedAtTheTemplate(t *testing.T) {
+	t.Parallel()
+	lib := libraryFromYAML(t, `apiVersion: aggrega.ai/v1beta1
+kind: SchemaLibrary
+metadata:
+  name: Nested
+  version: 1.0.0
+spec:
+  schemas:
+    Placeholder:
+      type: object
+  templates:
+    Inner:
+      $params: {}
+      type: string
+    Outer:
+      $params: {}
+      type: object
+      properties:
+        nested:
+          $instantiate: Inner
+`)
+	tmpl, _ := lib.Spec.Templates.Get("Outer")
+	err := ValidateTemplateBody(&tmpl)
+	if err == nil {
+		t.Fatal("ValidateTemplateBody accepted a body carrying $instantiate")
+	}
+	if !strings.Contains(err.Error(), "$instantiate") {
+		t.Errorf("refusal does not name the key: %v", err)
+	}
+
+	if _, err := InstantiateTemplate(lib, "Outer", nil); err == nil {
+		t.Error("InstantiateTemplate resolved a body carrying $instantiate")
+	}
+}
+
+// TestTemplateParameterIntroducingAReferenceKeyIsRefused pins the resolved-body
+// scan: a parameter value that lands in key position as `$instantiate` is
+// refused after substitution.
+func TestTemplateParameterIntroducingAReferenceKeyIsRefused(t *testing.T) {
+	t.Parallel()
+	lib := libraryFromYAML(t, `apiVersion: aggrega.ai/v1beta1
+kind: SchemaLibrary
+metadata:
+  name: Keyed
+  version: 1.0.0
+spec:
+  schemas:
+    Placeholder:
+      type: object
+  templates:
+    Keyed:
+      $params:
+        key: {}
+      type: object
+      properties:
+        $key: Inner
+`)
+	tmpl, _ := lib.Spec.Templates.Get("Keyed")
+	if err := ValidateTemplateBody(&tmpl); err != nil {
+		t.Fatalf("a body with no literal reference was refused statically: %v", err)
+	}
+	_, err := InstantiateTemplate(lib, "Keyed", map[string]any{"key": "$instantiate"})
+	if err == nil || !strings.Contains(err.Error(), "$instantiate") {
+		t.Errorf("a parameter introducing the key was not refused on the resolved body: %v", err)
+	}
+}
+
+// TestUntypedTemplateParameterRefusesANonScalar pins that a parameter declared
+// without a type refuses a mapping and a sequence, naming the parameter and
+// the scalar-only contract, through the parameter-type condition.
+func TestUntypedTemplateParameterRefusesANonScalar(t *testing.T) {
+	t.Parallel()
+	lib := libraryFromYAML(t, `apiVersion: aggrega.ai/v1beta1
+kind: SchemaLibrary
+metadata:
+  name: Untyped
+  version: 1.0.0
+spec:
+  schemas:
+    Placeholder:
+      type: object
+  templates:
+    Loose:
+      $params:
+        value: {}
+      type: object
+      const: $value
+`)
+	for name, arg := range map[string]any{
+		"mapping":  map[string]any{"a": 1},
+		"sequence": []any{"a", "b"},
+	} {
+		_, err := InstantiateTemplate(lib, "Loose", map[string]any{"value": arg})
+		if !errors.Is(err, ErrTemplateParamTypeMismatch()) {
+			t.Errorf("%s: expected ErrTemplateParamTypeMismatch; got %v", name, err)
+			continue
+		}
+		if msg := err.Error(); !strings.Contains(msg, `"value"`) || !strings.Contains(msg, "scalar") {
+			t.Errorf("%s: refusal does not name the parameter and the scalar contract: %v", name, err)
+		}
+	}
+	if _, err := InstantiateTemplate(lib, "Loose", map[string]any{"value": "ok"}); err != nil {
+		t.Errorf("an untyped parameter refused a scalar: %v", err)
+	}
+}

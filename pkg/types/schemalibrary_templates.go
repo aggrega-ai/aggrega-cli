@@ -6,6 +6,7 @@ package types
 import (
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -221,6 +222,9 @@ func InstantiateTemplate(lib *SchemaLibrary, templateName string, args map[strin
 	if err := scanForbiddenKeywords(body); err != nil {
 		return yaml.Node{}, err
 	}
+	if err := scanForReference(body); err != nil {
+		return yaml.Node{}, err
+	}
 
 	return *body, nil
 }
@@ -256,7 +260,14 @@ func typecheckParam(paramName string, decl ParamDecl, argVal any) error {
 		}
 	case "":
 		// Untyped parameter — accept any literal scalar. Authors who want
-		// type-checked parameters declare an explicit type.
+		// type-checked parameters declare an explicit type. A mapping, a
+		// sequence or a null is not a literal scalar: substitution inserts
+		// one scalar, so it would be rendered as Go's text of the value.
+		if v := reflect.ValueOf(argVal); !v.IsValid() {
+			return fmt.Errorf("%q expected a scalar, got %s", paramName, authoredshape.Of(argVal))
+		} else if k := v.Kind(); k == reflect.Map || k == reflect.Slice || k == reflect.Array {
+			return fmt.Errorf("%q expected a scalar, got %s", paramName, authoredshape.Of(argVal))
+		}
 	default:
 		return fmt.Errorf("%q has unsupported type %q (string/integer/number/boolean/<empty>)", paramName, decl.Type)
 	}
@@ -331,6 +342,29 @@ func scanForbiddenKeywords(node *yaml.Node) error {
 	return nil
 }
 
+// scanForReference walks a template body, or a resolved one, and rejects a
+// mapping key `$instantiate`. Substitution inserts scalars into the body and
+// never resolves a reference inside it, so a body carrying one would reach
+// the schema compiler unresolved and be rejected there against the consumer.
+func scanForReference(node *yaml.Node) error {
+	if node == nil {
+		return nil
+	}
+	if node.Kind == yaml.MappingNode {
+		for i := 0; i+1 < len(node.Content); i += 2 {
+			if key := node.Content[i]; key.Value == instantiateKey {
+				return fmt.Errorf("a template body cannot carry %s (line %d): substitution inserts scalars and resolves no nested reference", instantiateKey, key.Line)
+			}
+		}
+	}
+	for _, child := range node.Content {
+		if err := scanForReference(child); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // deepCopyNode produces a deep clone of a yaml.Node so substitution can
 // mutate the copy without touching the template's original body.
 func deepCopyNode(node *yaml.Node) *yaml.Node {
@@ -359,7 +393,8 @@ func ValidateSchemaEntry(entry *SchemaEntry) error {
 }
 
 // ValidateTemplateBody walks a template entry's body and rejects forbidden
-// JSON Schema keywords. Run by the parser at SchemaLibrary parse time so
+// JSON Schema keywords and a `$instantiate:` key, which a body cannot carry:
+// substitution is single-pass and resolves no nested reference. Run by the parser at SchemaLibrary parse time so
 // templates with literal `$dynamicAnchor` / `$dynamicRef` in their bodies
 // fail fast at workspace load rather than at first instantiation. The
 // post-substitution scan inside InstantiateTemplate catches the
@@ -370,5 +405,8 @@ func ValidateTemplateBody(tmpl *TemplateEntry) error {
 	if tmpl == nil || tmpl.Body.Kind == 0 {
 		return nil
 	}
-	return scanForbiddenKeywords(&tmpl.Body)
+	if err := scanForbiddenKeywords(&tmpl.Body); err != nil {
+		return err
+	}
+	return scanForReference(&tmpl.Body)
 }
