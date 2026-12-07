@@ -8166,8 +8166,9 @@ type EmittedView interface {
 // naming that group's output, the contributors each group places under a
 // directory of their own, the group each boundary-level attachment's
 // output joined, and the names each group's contributors declared they
-// derived inside their own output — all of it complete before any group
-// assembles.
+// derived inside their own output, and the artifact names each node
+// projected with the bytes each evaluated to — all of it complete before
+// any group assembles.
 //
 // It embeds EmittedView, so every fact complete earlier is readable here
 // and the containment is a compile-time fact rather than a documented
@@ -8487,10 +8488,45 @@ type DispatchedView interface {
 	//
 	// source-field: renderer.pendingDispatch.intermediates
 	BoundaryAttachmentOutputRouting(boundary string, attachment string) (AttachmentOutputRouting, bool)
+
+	// ArtifactProjectionNameSet are the artifact names a node projects, in
+	// author order.
+	//
+	// It is a separate fact from the bytes one artifact projects to, and the
+	// pair is deliberate rather than one question under two names. This one
+	// answers which artifacts exist, which a rule needs in hand before it can
+	// ask about any single one; the other answers what stands in one, which is
+	// unanswerable until a name is in hand.
+	//
+	// The fact is a name list and not the projected entries themselves.
+	// Handing back the entries would let a rule reach the projected bytes the
+	// framework already exposes as a fact of its own, so a rule could
+	// re-derive a declared fact from this one.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, artifact). These are not the accessor's parameters, which are
+	// node: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Artifacts
+	ArtifactProjectionNameSet(node string) []string
+
+	// ArtifactProjectionContent is the bytes one of a node's artifacts
+	// projected to.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, artifact). These are not the accessor's parameters, which are
+	// node, artifact: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: types.RecipeSpec.Artifacts
+	ArtifactProjectionContent(node string, artifact string) []byte
 }
 
-// RenderedView exposes the facts complete at the rendered stage: artifact
-// bytes and the emitted file set.
+// RenderedView exposes the facts complete at the rendered stage: the
+// emitted file set: the output paths each group wrote, the bytes at each,
+// and the contributors that placed them.
 //
 // It embeds DispatchedView, so every fact complete earlier is readable
 // here and the containment is a compile-time fact rather than a documented
@@ -8618,38 +8654,4 @@ type RenderedView interface {
 	//
 	// source-field: renderer.AssemblyContribution.PathProducers
 	AssembledFileProducerSet(assemblyPath string, provider string, path string) []string
-
-	// ArtifactProjectionNameSet are the artifact names a node projects, in
-	// author order.
-	//
-	// It is a separate fact from the bytes one artifact projects to, and the
-	// pair is deliberate rather than one question under two names. This one
-	// answers which artifacts exist, which a rule needs in hand before it can
-	// ask about any single one; the other answers what stands in one, which is
-	// unanswerable until a name is in hand.
-	//
-	// The fact is a name list and not the projected entries themselves.
-	// Handing back the entries would let a rule reach the projected bytes the
-	// framework already exposes as a fact of its own, so a rule could
-	// re-derive a declared fact from this one.
-	//
-	// Subject coordinates: a check reading this fact is invoked once per
-	// (node, artifact). These are not the accessor's parameters, which are
-	// node: the arguments the accessor is handed in order to answer for that
-	// subject, and which may be a projection of one of its coordinates.
-	//
-	// source-field: types.RecipeSpec.Artifacts
-	ArtifactProjectionNameSet(node string) []string
-
-	// ArtifactProjectionContent is the bytes one of a node's artifacts
-	// projected to.
-	//
-	// Subject coordinates: a check reading this fact is invoked once per
-	// (node, artifact). These are not the accessor's parameters, which are
-	// node, artifact: the arguments the accessor is handed in order to answer
-	// for that subject, and which may be a projection of one of its
-	// coordinates.
-	//
-	// source-field: types.RecipeSpec.Artifacts
-	ArtifactProjectionContent(node string, artifact string) []byte
 }

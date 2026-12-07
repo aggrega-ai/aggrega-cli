@@ -206,7 +206,9 @@ var stages = []stageDecl{
 			"contributors each group places under a directory of their own, " +
 			"the group each boundary-level attachment's output joined, and " +
 			"the names each group's contributors declared they derived inside " +
-			"their own output — all of it complete before any group assembles",
+			"their own output, and the artifact names each node projected with " +
+			"the bytes each evaluated to — all of it complete before any group " +
+			"assembles",
 		// Producing this stage's facts renders every node, which calls the
 		// rendering provider's guest across the boundary. The grouping itself
 		// reaches for nothing further: it evaluates each boundary's own path
@@ -216,7 +218,7 @@ var stages = []stageDecl{
 	{
 		Name:    "rendered",
 		Extends: "dispatched",
-		Holds:   "artifact bytes and the emitted file set",
+		Holds:   "the emitted file set: the output paths each group wrote, the bytes at each, and the contributors that placed them",
 		// The bytes are produced by the rendering provider and by the pipeline
 		// steps, each of which is a guest the host calls across the boundary.
 		HostPowers: []hostPower{powerGuestCrossing},
@@ -7735,7 +7737,7 @@ var facts = []factDecl{
 	},
 	{
 		Name:        "artifact-projection-name-set",
-		Stage:       "rendered",
+		Stage:       "dispatched",
 		SourceField: "types.RecipeSpec.Artifacts",
 		Subject:     []string{"node", "artifact"},
 		Params:      []paramDecl{{Name: "node", Type: "string"}},
@@ -7755,7 +7757,7 @@ var facts = []factDecl{
 	},
 	{
 		Name:        "artifact-projection-content",
-		Stage:       "rendered",
+		Stage:       "dispatched",
 		SourceField: "types.RecipeSpec.Artifacts",
 		Subject:     []string{"node", "artifact"},
 		Params: []paramDecl{

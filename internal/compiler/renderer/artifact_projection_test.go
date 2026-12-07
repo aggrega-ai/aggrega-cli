@@ -41,8 +41,8 @@ func declaredAtRenderedStage(t *testing.T) []string {
 	return own
 }
 
-// retainedArtifactFieldNames returns the names this stage's own retention
-// carries, taken from the two structures that hold them.
+// retainedArtifactFieldNames returns the names the dispatched stage's artifact
+// retention carries, taken from the two structures that hold them.
 //
 // Both are read for the reason the mid-render retention's own guard reads two:
 // one structure holds what is retained per node and the other what is retained
@@ -65,14 +65,9 @@ func retainedArtifactFieldNames(t *testing.T) []string {
 }
 
 // delegatedAtRenderedStage returns the accessor names the presentation answers
-// from what the render ALREADY retains, derived from the seam it delegates them
-// through rather than from a list.
-//
-// Deriving them matters as much as deriving the retained set. Two of this stage's
-// facts read the attribution the assembly retains beside each group, so they need
-// no field of their own — and a hand-written note of which two would be a second
-// copy of the split, going stale exactly when a further fact is declared here.
-// The seam's own method set is the split.
+// through the seam it delegates them to, derived from the seam rather than from a
+// list: a hand-written note of which facts they are would go stale exactly when a
+// further fact is declared here.
 func delegatedAtRenderedStage(t *testing.T) []string {
 	t.Helper()
 	seam := reflect.TypeOf((*assembledOutputFacts)(nil)).Elem()
@@ -84,67 +79,31 @@ func delegatedAtRenderedStage(t *testing.T) []string {
 	return names
 }
 
-// TestRetainedProjectionCoversEveryDeclaredRenderedFact holds this stage's two
-// answering sources to the framework's declarations instead of to a list somebody
+// TestTheDelegationSeamCoversEveryDeclaredRenderedFact holds this stage's
+// answering source to the framework's declarations instead of to a list somebody
 // maintains.
 //
-// A name declared at this stage with nothing to answer it from would leave the
-// retention silently behind — the declaration would exist, the presentation would
-// return a zero value, and no build would fail. So the sets are compared in every
-// direction and the failure names the offending side.
-func TestRetainedProjectionCoversEveryDeclaredRenderedFact(t *testing.T) {
+// Every fact declared here is answered through the seam, so the comparison is
+// against the seam alone and runs in both directions: a name declared here that
+// the seam does not carry would leave the presentation silently behind, and a seam
+// method left behind by a withdrawn fact answers a question no declaration asks.
+func TestTheDelegationSeamCoversEveryDeclaredRenderedFact(t *testing.T) {
 	t.Parallel()
 
 	declared := declaredAtRenderedStage(t)
-	retained := retainedArtifactFieldNames(t)
 	delegated := delegatedAtRenderedStage(t)
 
-	// A comparison of empty sets would pass while proving nothing, so every set's
-	// non-emptiness is asserted before the comparison rather than assumed.
+	// A comparison of empty sets would pass while proving nothing.
 	if len(declared) == 0 {
-		t.Fatalf("no accessor is declared at this stage; the derivation from the generated views is broken, not the retention")
-	}
-	if len(retained) == 0 {
-		t.Fatalf("this stage's retention carries no field at all")
+		t.Fatalf("no accessor is declared at this stage; the derivation from the generated views is broken, not the seam")
 	}
 	if len(delegated) == 0 {
-		t.Fatalf("the delegation seam declares no method; the split between retained and already-retained facts is not derivable")
+		t.Fatalf("the delegation seam declares no method; this stage's answering source is not derivable")
 	}
 
-	answered := map[string]string{}
-	for _, name := range retained {
-		answered[name] = "the retention taken for this stage"
+	if !slices.Equal(declared, delegated) {
+		t.Errorf("the accessors declared at this stage and the delegation seam differ: declared %v, seam %v", declared, delegated)
 	}
-	for _, name := range delegated {
-		if from, clash := answered[name]; clash {
-			t.Errorf("%q is answered both by %s and by the delegation seam; one fact has one producer", name, from)
-			continue
-		}
-		answered[name] = "the delegation seam"
-	}
-
-	for _, name := range declared {
-		if _, ok := answered[name]; !ok {
-			t.Errorf("nothing answers %q: it is declared at this stage, no field retains it and the delegation seam does not carry it", name)
-		}
-	}
-
-	declaredSet := map[string]bool{}
-	for _, name := range declared {
-		declaredSet[name] = true
-	}
-	for _, name := range retained {
-		if !declaredSet[name] {
-			t.Errorf("the retention carries %q, which is declared at no stage past the one before this; retain what the declarations name and nothing else", name)
-		}
-	}
-	for _, name := range delegated {
-		if !declaredSet[name] {
-			t.Errorf("the delegation seam carries %q, which is declared at no stage past the one before this; a seam method left behind by a withdrawn fact answers a question nobody asks", name)
-		}
-	}
-
-	t.Logf("declared at this stage %v; retained %v; delegated %v", declared, retained, delegated)
 }
 
 // whitespaceArtifactRecipe returns a Recipe declaring three artifacts, the middle
@@ -313,19 +272,16 @@ func TestRenderedPresentationRefusesAPartialConstruction(t *testing.T) {
 
 	result := &RenderResult{}
 	earlier := newHydratedView(nil, nil)
-	live := newArtifactProjections()
 
 	for _, tc := range []struct {
-		name        string
-		earlier     constraint.DispatchedView
-		assembled   assembledOutputFacts
-		projections *artifactProjections
+		name      string
+		earlier   constraint.DispatchedView
+		assembled assembledOutputFacts
 	}{
-		{"no earlier view", nil, assembledOutput{result: result}, live},
-		{"no assembled-output seam", stubDispatchedView{}, nil, live},
-		{"no artifact retention", stubDispatchedView{}, assembledOutput{result: result}, nil},
+		{"no earlier view", nil, assembledOutput{result: result}},
+		{"no assembled-output seam", stubDispatchedView{}, nil},
 	} {
-		if got := newRenderedView(tc.earlier, tc.assembled, tc.projections); got != nil {
+		if got := newRenderedView(tc.earlier, tc.assembled); got != nil {
 			t.Errorf("%s: a view was built anyway", tc.name)
 		}
 	}
@@ -383,8 +339,8 @@ func (s stubDispatchedView) AssemblyGroupBoundarySet(assemblyPath, provider stri
 func presentationOverTheRender(t *testing.T, res *RenderResult) constraint.RenderedView {
 	t.Helper()
 	view := newRenderedView(
-		stubDispatchedView{groups: assemblyGroups{result: res}},
-		assembledOutput{result: res}, res.artifacts,
+		newDispatchedView(stubEmittedView{}, assemblyGroups{result: res}, res.artifacts),
+		assembledOutput{result: res},
 	)
 	if view == nil {
 		t.Fatal("the view refused to build over a completed render")

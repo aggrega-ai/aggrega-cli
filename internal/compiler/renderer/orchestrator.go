@@ -3205,7 +3205,7 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	// Present how the grouping came out, with the facts complete earlier answered
 	// by the presentation built before the node walk.
 	result.DispatchedView = newDispatchedView(
-		result.EmittedView, assemblyGroups{result: result},
+		result.EmittedView, assemblyGroups{result: result}, input.artifacts,
 	)
 
 	// The rules declared over the grouping are invoked here, against the directory
@@ -3535,12 +3535,10 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	// Present what this render produced, with the facts complete earlier answered
 	// by the presentation built before the node walk. Built here rather than beside
 	// that one because this is the first point holding every product it names: the
-	// output paths the loop above has just filled in, and the artifact retention the
-	// walk has filled. Building it earlier would hand a reader a presentation whose
-	// path facts answer from an attribution not yet completed.
-	result.RenderedView = newRenderedView(
-		result.DispatchedView, assembledOutput{result: result}, input.artifacts,
-	)
+	// output paths the loop above has just filled in. Building it earlier would hand
+	// a reader a presentation whose path facts answer from an attribution not yet
+	// completed.
+	result.RenderedView = newRenderedView(result.DispatchedView, assembledOutput{result: result})
 
 	// The rules declared over what this render assembled are invoked here, against
 	// the same group axes the stage before this ran over — the paths and the

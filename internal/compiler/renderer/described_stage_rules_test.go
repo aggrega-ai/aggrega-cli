@@ -432,12 +432,12 @@ func emittedOver(described constraint.DescribedView) constraint.EmittedView {
 }
 
 func dispatchedOver(described constraint.DescribedView) constraint.DispatchedView {
-	return newDispatchedView(emittedOver(described), assemblyGroups{result: &RenderResult{}})
+	return newDispatchedView(emittedOver(described), assemblyGroups{result: &RenderResult{}}, newArtifactProjections())
 }
 
 func renderedOver(described constraint.DescribedView) constraint.RenderedView {
 	return newRenderedView(
-		dispatchedOver(described), assembledOutput{result: &RenderResult{}}, newArtifactProjections(),
+		dispatchedOver(described), assembledOutput{result: &RenderResult{}},
 	)
 }
 

@@ -16,11 +16,9 @@ import (
 // assembled group — so a presentation deriving them again would give one fact two
 // producers, free to disagree with nothing comparing them; naming the seam is
 // what makes the delegation visible as delegation. And the seam's method set is
-// how the guard beside this file tells a fact answered from something the render
-// already holds from a fact answered from the retention taken for this stage:
-// with the split declared here, that guard derives it rather than carrying a list
-// of which facts are which, and a list is exactly what would go stale the moment
-// a further fact is declared at this stage.
+// how the guard beside this file derives which facts this stage answers itself
+// rather than carrying a list of them, and a list is exactly what would go stale
+// the moment a further fact is declared at this stage.
 type assembledOutputFacts interface {
 	// EmittedFilePathSet are the output paths one assembly group wrote, in path
 	// order.
@@ -75,9 +73,8 @@ func (a assembledOutput) AssembledFileProducerSet(assemblyPath string, provider 
 }
 
 // renderedView presents, as named facts, what a render produced: the output paths
-// each assembly group wrote, the bytes standing at one of them,
-// the artifact names each node projected, and the bytes each of those artifacts
-// evaluated to.
+// each assembly group wrote, the bytes standing at one of them, and the
+// contributors that placed a file at one.
 //
 // It satisfies [constraint.RenderedView], and the compiler holds it to that
 // contract at the bottom of this file rather than a comment claiming it.
@@ -91,35 +88,22 @@ func (a assembledOutput) AssembledFileProducerSet(assemblyPath string, provider 
 // producers of a fact are free to disagree with nothing comparing them. That
 // presentation in turn embeds the one below it, so a rule
 // reading an earlier fact through this value reaches the same answer that
-// stage's own presentation gives.
+// stage's own presentation gives. The artifact names each node projected and the
+// bytes each evaluated to are among them: the node walk's retention is complete
+// before any group assembles, so those facts are answered one stage earlier.
 //
-// # Some facts come from the render's own retention and the rest from this stage's
+// # Every fact comes from the attribution the assembly retains
 //
 // The output-path set, the bytes at one path, and the contributors that placed a
 // file at one path are read from the attribution the assembly retains beside each
-// group, through the seam above. The artifact name
-// set and the bytes one artifact evaluated to are read from the retention the
-// artifacts walk fills, because the state those describe is a loop-local: it is
-// built for one node, used to render it, and dropped when that node's turn ends.
+// group, through the seam above.
 //
-// That split is not a convenience. Deriving the artifact facts from the text
-// retained before evaluation would fail twice over, and both failures are silent:
-// the retained text is the entry BEFORE anything evaluates it, so producing bytes
-// from it means evaluating a template again against a context this presentation
-// does not hold; and the two key sets differ, because the text is recorded before
-// the walk skips an entry that evaluates to nothing and before it refuses a name
-// already emitted, so such an entry is in the earlier key set and absent from
-// this one.
+// # A coordinate the render did not reach answers with a zero value
 //
-// # A node or a coordinate the render did not reach answers with a zero value
-//
-// A fact accessor returns a value and never an error, so a node absent from the
-// retention is answered with the zero value of the fact asked for. For a node
-// that projected no artifacts that is also the truthful answer, and deliberately
-// so at this layer: every artifact the walk projects is recorded, so a node with
-// no answer is one that projected nothing or one a render never reached — and a
-// render that stopped short reports why it stopped, which is not this stage's
-// finding.
+// A fact accessor returns a value and never an error, so a path absent from the
+// attribution is answered with the zero value of the fact asked for. For a group
+// that wrote no such path that is also the truthful answer, and a render that
+// stopped short reports why it stopped, which is not this stage's finding.
 //
 // # Values are handed over uncopied
 //
@@ -131,11 +115,6 @@ func (a assembledOutput) AssembledFileProducerSet(assemblyPath string, provider 
 type renderedView struct {
 	constraint.DispatchedView
 	assembledOutputFacts
-
-	// projections is the render's retention of what each node's artifacts walk
-	// projected. It is held by pointer because the retention is filled as the
-	// node walk proceeds.
-	projections *artifactProjections
 }
 
 // newRenderedView presents what a render produced, with the facts complete
@@ -150,71 +129,25 @@ type renderedView struct {
 // already produced and never produces one of its own.
 //
 // A build constructs exactly one of these and publishes it on the render's
-// result. Constructing a second one over a different retention would give this
-// stage's facts a second producer, free to disagree with the first about an
-// artifact neither of them records twice.
+// result. Constructing a second one over a different seam would give this
+// stage's facts a second producer, free to disagree with the first.
 //
-// It returns nil when the earlier presentation, the assembled-output seam or the
-// retention is absent. A presentation missing any of them would answer a whole
+// It returns nil when the earlier presentation or the assembled-output seam is
+// absent. A presentation missing either would answer a whole
 // class of facts from nothing, and a presentation that answers emptily is worse
 // than an absent one, because a rule reading it cannot tell an empty answer from
 // a real one.
 func newRenderedView(
 	earlier constraint.DispatchedView,
 	assembled assembledOutputFacts,
-	projections *artifactProjections,
 ) constraint.RenderedView {
-	if earlier == nil || assembled == nil || projections == nil {
+	if earlier == nil || assembled == nil {
 		return nil
 	}
 	return &renderedView{
 		DispatchedView:       earlier,
 		assembledOutputFacts: assembled,
-		projections:          projections,
 	}
-}
-
-// ArtifactProjectionNameSet returns the artifact names a node projected, in
-// author order.
-//
-// Author order is the fact rather than an incidental property of it: the walk
-// reaches a Recipe's entries in the order that document declares them, and a
-// library bundle's files in the order the bundle declares them, so the order this
-// returns is the order somebody wrote. The names are the output names each entry
-// resolved to, whichever form the entry took: an entry written inline and one
-// supplied by an imported file each resolve to their own authored key, and one
-// supplied by a library bundle to a name per file the bundle holds, each nested
-// under that key — so there a single entry contributes several names and its
-// authored key is the prefix they share rather than any one of them.
-//
-// The set is the RENDER's rather than the Recipe's. An entry whose template
-// evaluated to nothing is not here, because the walk emits no file for it; a rule
-// reading this therefore asks about artifacts that exist in the output rather
-// than about entries that were declared.
-func (v *renderedView) ArtifactProjectionNameSet(node string) []string {
-	p, ok := v.projections.projection(node)
-	if !ok {
-		return nil
-	}
-	return p.ArtifactProjectionNameSet
-}
-
-// ArtifactProjectionContent returns the bytes one of a node's artifacts evaluated
-// to.
-//
-// The artifact is named by the output name the entry resolved to, which is the
-// name this stage's own name-set fact enumerates and the name the traversal
-// invoking a rule keys each subject by.
-//
-// An artifact the retention does not hold answers with no bytes, which is what a
-// node the render did not reach, an entry that evaluated to nothing, and an
-// artifact of an attachment rather than of the node's own Recipe all give.
-func (v *renderedView) ArtifactProjectionContent(node string, artifact string) []byte {
-	p, ok := v.projections.projection(node)
-	if !ok {
-		return nil
-	}
-	return p.ArtifactProjectionContent[artifact]
 }
 
 // selfReportRefusal reports the first plugin self-report the presentation this

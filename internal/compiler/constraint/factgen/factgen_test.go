@@ -1070,3 +1070,28 @@ func TestSharedStageSourceFieldSubjectIsReportedNotRefused(t *testing.T) {
 		}
 	}
 }
+
+// TestArtifactProjectionFactsAreDeclaredAtTheirCompletionStage pins the stage
+// each artifact-projection fact is declared at: the node walk fills the
+// retention both read, so it is complete once every node's own render is
+// grouped, and a rule reading either is askable at the dispatched stage rather
+// than one stage later.
+func TestArtifactProjectionFactsAreDeclaredAtTheirCompletionStage(t *testing.T) {
+	t.Parallel()
+
+	seen := map[string]bool{}
+	for _, f := range facts {
+		if f.Name != "artifact-projection-name-set" && f.Name != "artifact-projection-content" {
+			continue
+		}
+		seen[f.Name] = true
+		if f.Stage != "dispatched" {
+			t.Errorf("fact %q is declared at stage %q, want %q", f.Name, f.Stage, "dispatched")
+		}
+	}
+	for _, name := range []string{"artifact-projection-name-set", "artifact-projection-content"} {
+		if !seen[name] {
+			t.Errorf("fact %q is not in the registry", name)
+		}
+	}
+}

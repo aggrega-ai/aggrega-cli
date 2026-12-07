@@ -65,19 +65,16 @@ func delegatedAtDispatchedStage(t *testing.T) []string {
 // return a zero value, and no build would fail. So the sets are compared in both
 // directions and the failure names the offending side.
 //
-// # Every fact here is answered through the seam
+// # Two answering sources
 //
-// The other stages answer some of their facts from a presentation field of their
-// own beside a delegation seam, and their guards read both sources. This stage has
-// one: everything it answers is recorded on the render's own result when the last
-// node is sorted into its group, and every one of those records is read back
-// through the seam rather than reached for directly. The comparison is therefore
-// against the seam alone.
+// The grouping facts are recorded on the render's own result when the last node is
+// sorted into its group, and each is read back through the seam rather than reached
+// for directly. The artifact facts are answered from the retention the node walk
+// fills, held in a field of the presentation. The comparison reads both sources, and
+// a fact answered by both is reported, because one fact has one producer.
 //
-// That is a property of how this stage answers rather than a simplification, and
-// the failure below says so: a fact answered from anywhere but the seam is a
-// second answering source, and this guard reports such a fact as unanswered until
-// that source is read here too. Widening it then is the intended repair.
+// A fact answered from anywhere else is a further answering source, and this guard
+// reports such a fact as unanswered until that source is read here too.
 //
 // # What this catches that the compiler does not
 //
@@ -97,6 +94,7 @@ func TestTheDelegationSeamCoversEveryDeclaredDispatchedFact(t *testing.T) {
 
 	declared := declaredAtDispatchedStage(t)
 	delegated := delegatedAtDispatchedStage(t)
+	retained := retainedArtifactFieldNames(t)
 
 	// A comparison of empty sets would pass while proving nothing, so every set's
 	// non-emptiness is asserted before the comparison rather than assumed.
@@ -107,15 +105,25 @@ func TestTheDelegationSeamCoversEveryDeclaredDispatchedFact(t *testing.T) {
 		t.Fatalf("the delegation seam declares no method, so this stage's answering source is not derivable")
 	}
 
-	answered := map[string]bool{}
+	if len(retained) == 0 {
+		t.Fatalf("this stage's artifact retention carries no field at all")
+	}
+
+	answered := map[string]string{}
+	for _, name := range retained {
+		answered[name] = "the artifact retention"
+	}
 	for _, name := range delegated {
-		answered[name] = true
+		if from, clash := answered[name]; clash {
+			t.Errorf("%q is answered both by %s and by the delegation seam; one fact has one producer", name, from)
+			continue
+		}
+		answered[name] = "the delegation seam"
 	}
 	for _, name := range declared {
-		if !answered[name] {
-			t.Errorf("nothing answers %q: it is declared at this stage and the delegation seam does not carry it. "+
-				"Either the seam is missing the method, or the fact is answered from somewhere other than "+
-				"the seam and this comparison reads only the seam", name)
+		if _, ok := answered[name]; !ok {
+			t.Errorf("nothing answers %q: it is declared at this stage, no retained field holds it and the "+
+				"delegation seam does not carry it", name)
 		}
 	}
 
@@ -130,7 +138,13 @@ func TestTheDelegationSeamCoversEveryDeclaredDispatchedFact(t *testing.T) {
 		}
 	}
 
-	t.Logf("declared at this stage %v; delegated %v", declared, delegated)
+	for _, name := range retained {
+		if !declaredSet[name] {
+			t.Errorf("the retention carries %q, which is declared at no stage past the one before this; retain what the declarations name and nothing else", name)
+		}
+	}
+
+	t.Logf("declared at this stage %v; retained %v; delegated %v", declared, retained, delegated)
 }
 
 // TestTheDispatchedPresentationRefusesAPartialConstruction asserts the
@@ -147,20 +161,22 @@ func TestTheDispatchedPresentationRefusesAPartialConstruction(t *testing.T) {
 		name    string
 		earlier constraint.EmittedView
 		groups  assemblyGroupFacts
+		retain  *artifactProjections
 	}{
-		{"no earlier view", nil, assemblyGroups{result: &RenderResult{}}},
-		{"no group seam", stubEmittedView{}, nil},
-		{"neither source", nil, nil},
+		{"no earlier view", nil, assemblyGroups{result: &RenderResult{}}, newArtifactProjections()},
+		{"no group seam", stubEmittedView{}, nil, newArtifactProjections()},
+		{"no artifact retention", stubEmittedView{}, assemblyGroups{result: &RenderResult{}}, nil},
+		{"no source", nil, nil, nil},
 	} {
-		if got := newDispatchedView(tc.earlier, tc.groups); got != nil {
+		if got := newDispatchedView(tc.earlier, tc.groups, tc.retain); got != nil {
 			t.Errorf("%s: a view was built anyway", tc.name)
 		}
 	}
 
 	// The positive control. Without it a constructor that refused everything
 	// would satisfy every row above while presenting nothing at all.
-	if got := newDispatchedView(stubEmittedView{}, assemblyGroups{result: &RenderResult{}}); got == nil {
-		t.Error("the view refused both sources present, so the refusals above prove nothing")
+	if got := newDispatchedView(stubEmittedView{}, assemblyGroups{result: &RenderResult{}}, newArtifactProjections()); got == nil {
+		t.Error("the view refused every source present, so the refusals above prove nothing")
 	}
 }
 
