@@ -144,12 +144,14 @@ func ReleaseEdgeEntries(release *types.Release) []ReleaseEdgeEntry {
 // only and configures an edge some other authoring document already drew, so it
 // draws nothing itself.
 //
-// The rule has one home because two stages ask it from opposite sides and must
-// not disagree: the graph-build pass asks it to decide whether to draw the edge,
-// and the required-socket rule asks it to decide whether a socket counts as
-// bound. Were the two to answer differently, a socket the second omitted would
-// be reported as missing its required binding while the graph that gets rendered
-// wires it — a document rejected for a connection the build itself makes.
+// The rule has one home because two readers ask it and must not disagree: the
+// graph-build pass asks it to decide whether to draw the edge, and the
+// Release-authored connection count (ReleaseAuthoredUsesSocketConnections),
+// which the declared required-socket rule reads, asks it to decide whether a
+// socket counts as bound. Were the two to answer differently, a socket the
+// count omitted would be reported as missing its required binding while the
+// graph that gets rendered wires it — a document rejected for a connection the
+// build itself makes.
 func ReleaseEntryCreatesEdge(entry types.ReleaseUsesEntry) bool {
 	return entry.Target != ""
 }

@@ -1098,7 +1098,7 @@ func (v *normalizedView) ReleaseAuthoredUsesSocketConnections(node string) types
 	for socket, aliases := range bc.Uses.All() {
 		count := 0
 		for _, entry := range aliases.All() {
-			if entry.Target != "" {
+			if ReleaseEntryCreatesEdge(entry) {
 				count++
 			}
 		}

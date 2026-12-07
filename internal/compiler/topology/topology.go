@@ -746,8 +746,9 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 					// Target existence is enforced by the rules declared over
 					// the finalised graph, not here. Whether the entry
 					// creates an edge at all is the resolver's rule, asked
-					// through the one predicate the required-socket rule also
-					// asks, so neither stage can answer it differently.
+					// through the one predicate the Release-authored connection
+					// count also asks, which the required-socket rule reads, so
+					// neither can answer it differently.
 					if resolver.ReleaseEntryCreatesEdge(entry) {
 						edges = append(edges, NormalizedEdge{
 							Source:         nodeID,

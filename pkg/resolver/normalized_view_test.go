@@ -554,3 +554,87 @@ func isGeneratedSource(file *ast.File) bool {
 	}
 	return false
 }
+
+// TestReleaseAuthoredUsesSocketConnectionsFollowsTheCreatesEdgePredicate pins
+// the Release-authored connection count to the one predicate that decides
+// whether a per-edge entry creates an edge. An entry naming a target counts;
+// a targetless entry configures an existing edge and does not.
+func TestReleaseAuthoredUsesSocketConnectionsFollowsTheCreatesEdgePredicate(t *testing.T) {
+	t.Parallel()
+
+	entries := types.OrderedMap[types.ReleaseUsesEntry]{}
+	entries.Set("withTarget", types.ReleaseUsesEntry{Target: "app/db"})
+	entries.Set("configureOnly", types.ReleaseUsesEntry{})
+	sockets := types.OrderedMap[types.OrderedMap[types.ReleaseUsesEntry]]{}
+	sockets.Set("socket", entries)
+	v := &normalizedView{
+		releaseComponents: map[string]types.BoundaryComponent{"node": {Uses: sockets}},
+	}
+
+	want := 0
+	for _, entry := range entries.All() {
+		if ReleaseEntryCreatesEdge(entry) {
+			want++
+		}
+	}
+	if want != 1 {
+		t.Fatalf("the predicate admits %d of the two entries, want 1: the fixture is wrong", want)
+	}
+	counts := v.ReleaseAuthoredUsesSocketConnections("node")
+	got, ok := counts.Get("socket")
+	if !ok || got != want {
+		t.Fatalf("ReleaseAuthoredUsesSocketConnections counts %d (present %v), want %d, the entries ReleaseEntryCreatesEdge admits", got, ok, want)
+	}
+
+	// The count must come from the predicate itself, not from a copy of its
+	// test: the method body calls ReleaseEntryCreatesEdge and reads no Target.
+	calls, readsTarget := createsEdgeCallIn(t, "normalized_view.go", nil, "ReleaseAuthoredUsesSocketConnections")
+	if !calls || readsTarget {
+		t.Fatalf("ReleaseAuthoredUsesSocketConnections calls ReleaseEntryCreatesEdge=%v and reads a Target selector=%v; want the call and no selector", calls, readsTarget)
+	}
+
+	// The reader finds a planted inline comparison, so the zero above is not a
+	// reader that matches nothing.
+	planted := []byte("package resolver\n\nfunc Planted(e struct{ Target string }) bool { return e.Target != \"\" }\n")
+	pCalls, pReads := createsEdgeCallIn(t, "planted.go", planted, "Planted")
+	if pCalls || !pReads {
+		t.Fatalf("the source read returned calls=%v readsTarget=%v for a planted inline comparison", pCalls, pReads)
+	}
+}
+
+// createsEdgeCallIn reports whether the named function's body calls
+// ReleaseEntryCreatesEdge and whether it selects a field named Target. It reads
+// path unless src is supplied.
+func createsEdgeCallIn(t *testing.T, path string, src []byte, fn string) (calls, readsTarget bool) {
+	t.Helper()
+	var input any
+	if src != nil {
+		input = src
+	}
+	file, err := parser.ParseFile(token.NewFileSet(), path, input, 0)
+	if err != nil {
+		t.Fatalf("parse %s: %v", path, err)
+	}
+	for _, decl := range file.Decls {
+		f, ok := decl.(*ast.FuncDecl)
+		if !ok || f.Name.Name != fn || f.Body == nil {
+			continue
+		}
+		ast.Inspect(f.Body, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.CallExpr:
+				if id, isIdent := x.Fun.(*ast.Ident); isIdent && id.Name == "ReleaseEntryCreatesEdge" {
+					calls = true
+				}
+			case *ast.SelectorExpr:
+				if x.Sel.Name == "Target" {
+					readsTarget = true
+				}
+			}
+			return true
+		})
+		return calls, readsTarget
+	}
+	t.Fatalf("no function %s in %s", fn, path)
+	return false, false
+}
