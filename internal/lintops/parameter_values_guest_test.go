@@ -29,8 +29,6 @@ import (
 
 	"oras.land/oras-go/v2/content/memory"
 
-	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
-
 	"github.com/aggrega-ai/aggrega-cli/internal/wasmfixture"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
@@ -58,7 +56,7 @@ func echoDispatch(t *testing.T) linterDispatch {
 		t.Fatalf("read echo guest: %v", err)
 	}
 	echo := []LinterAttachment{{Plugin: pluginpath.ResolvedPlugin{Bytes: guest}}}
-	return func(ctx context.Context, _ []LinterAttachment, inputs []validator.LinterInput) ([][]abi.Diagnostic, error) {
+	return func(ctx context.Context, _ []LinterAttachment, inputs []validator.LinterInput) ([][]attributedDiagnostic, error) {
 		return dispatchLinterAttachments(ctx, echo, inputs)
 	}
 }

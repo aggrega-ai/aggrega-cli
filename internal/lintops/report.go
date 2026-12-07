@@ -57,7 +57,12 @@ type Finding struct {
 	// rule assigns one.
 	Classification string `json:"classification,omitempty"`
 	// Suggest is a remediation hint, when the producing rule offers one.
-	Suggest  string           `json:"suggest,omitempty"`
+	Suggest string `json:"suggest,omitempty"`
+	// Origin is the plugin URI of the linter attachment that produced the
+	// finding. It is set only when more than one linter attachment ran, which is
+	// when a reader needs it to tell one attachment's finding from another's;
+	// with a single attachment it is empty and the report reads as it always has.
+	Origin   string           `json:"origin,omitempty"`
 	Location *FindingLocation `json:"location,omitempty"`
 }
 
@@ -188,9 +193,21 @@ func FindingFrom(d abi.Diagnostic, file string) Finding {
 // FindingsFrom projects a run's diagnostics onto the shared shape, all attached
 // to the same entity file, preserving order.
 func FindingsFrom(ds []abi.Diagnostic, file string) []Finding {
+	attributed := make([]attributedDiagnostic, len(ds))
+	for i, d := range ds {
+		attributed[i] = attributedDiagnostic{Diagnostic: d}
+	}
+	return attributedFindingsFrom(attributed, file)
+}
+
+// attributedFindingsFrom projects a run's attributed diagnostics onto the shared
+// shape, each carrying the origin its dispatch stamped, preserving order.
+func attributedFindingsFrom(ds []attributedDiagnostic, file string) []Finding {
 	out := make([]Finding, 0, len(ds))
 	for _, d := range ds {
-		out = append(out, FindingFrom(d, file))
+		f := FindingFrom(d.Diagnostic, file)
+		f.Origin = d.origin
+		out = append(out, f)
 	}
 	return out
 }
@@ -216,11 +233,21 @@ type FindingCollector struct {
 // Add appends the diagnostics one entity file produced, attributing every one to
 // that file. It is safe on a nil receiver.
 func (c *FindingCollector) Add(ds []abi.Diagnostic, file string) {
+	c.add(FindingsFrom(ds, file))
+}
+
+// addAttributed is [FindingCollector.Add] for diagnostics that carry the linter
+// attachment that raised them. It is safe on a nil receiver.
+func (c *FindingCollector) addAttributed(ds []attributedDiagnostic, file string) {
+	c.add(attributedFindingsFrom(ds, file))
+}
+
+func (c *FindingCollector) add(fs []Finding) {
 	if c == nil {
 		return
 	}
 	c.reached = true
-	c.findings = append(c.findings, FindingsFrom(ds, file)...)
+	c.findings = append(c.findings, fs...)
 }
 
 // Entities records how many entity files the run covered. It is safe on a nil

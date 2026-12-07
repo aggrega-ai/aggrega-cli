@@ -14,8 +14,6 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
-
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
 	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
@@ -385,7 +383,7 @@ func runRelease(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, rele
 // findings, one slice per input per attachment. dispatchLinterAttachments is the
 // one production value; it is a type so a test can stand in for it and record
 // the inputs at the point they leave for a guest.
-type linterDispatch func(ctx context.Context, attachments []LinterAttachment, inputs []validator.LinterInput) ([][]abi.Diagnostic, error)
+type linterDispatch func(ctx context.Context, attachments []LinterAttachment, inputs []validator.LinterInput) ([][]attributedDiagnostic, error)
 
 // conventionsRun is what a conventions pass reads beyond the files it checks.
 type conventionsRun struct {
@@ -532,9 +530,9 @@ func lintConventionsFiles(ctx context.Context, rw *workspaceconfig.ResolvedWorks
 // discarded so that a finding reaching the report still halting stops the pass
 // instead of being printed as advice — which is the one outcome a reader could
 // not tell from a clean run.
-func reportAdvisories(findings []abi.Diagnostic, kind, path string, diagOut io.Writer, collect *FindingCollector) (int, error) {
+func reportAdvisories(findings []attributedDiagnostic, kind, path string, diagOut io.Writer, collect *FindingCollector) (int, error) {
 	aggregated := downgradeToWarning(findings)
-	collect.Add(aggregated, path)
+	collect.addAttributed(aggregated, path)
 	if len(aggregated) == 0 {
 		return 0, nil
 	}

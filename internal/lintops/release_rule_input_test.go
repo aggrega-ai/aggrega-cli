@@ -259,8 +259,8 @@ type recordingDispatch struct {
 	answer   func(validator.LinterInput) []abi.Diagnostic
 }
 
-func (r *recordingDispatch) dispatch(_ context.Context, _ []LinterAttachment, inputs []validator.LinterInput) ([][]abi.Diagnostic, error) {
-	out := make([][]abi.Diagnostic, 0, len(inputs))
+func (r *recordingDispatch) dispatch(_ context.Context, _ []LinterAttachment, inputs []validator.LinterInput) ([][]attributedDiagnostic, error) {
+	out := make([][]attributedDiagnostic, 0, len(inputs))
 	for _, in := range inputs {
 		payload, err := json.Marshal(in)
 		if err != nil {
@@ -272,7 +272,11 @@ func (r *recordingDispatch) dispatch(_ context.Context, _ []LinterAttachment, in
 		if r.answer != nil {
 			findings = r.answer(in)
 		}
-		out = append(out, findings)
+		attributed := make([]attributedDiagnostic, len(findings))
+		for i, d := range findings {
+			attributed[i] = attributedDiagnostic{Diagnostic: d}
+		}
+		out = append(out, attributed)
 	}
 	return out, nil
 }

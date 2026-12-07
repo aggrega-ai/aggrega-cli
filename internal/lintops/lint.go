@@ -409,7 +409,7 @@ func RunEntity(ctx context.Context, cfg Config) error {
 		if verdict != "" {
 			proposedBump := bumpDirection(previousVersion, header.Metadata.Version)
 			if !proposedBumpSatisfies(proposedBump, verdict) {
-				cfg.Collect.Add(aggregated, cfg.EntityPath)
+				cfg.Collect.addAttributed(aggregated, cfg.EntityPath)
 				cfg.Collect.Entities(1)
 				// The findings are reported first and the refusal joined after
 				// them, so the bump refusal reads as the verdict over the
@@ -426,7 +426,7 @@ func RunEntity(ctx context.Context, cfg Config) error {
 		}
 	}
 
-	cfg.Collect.Add(aggregated, cfg.EntityPath)
+	cfg.Collect.addAttributed(aggregated, cfg.EntityPath)
 	cfg.Collect.Entities(1)
 	if err := reportFindings(aggregated, header.Kind, cfg.EntityPath, cfg.DiagOut); err != nil {
 		return err
@@ -463,8 +463,8 @@ func bumpRefusal(header lintEntityHeader, previousVersion, proposedBump, verdict
 // verdict: the rule reports at the halting severity to convey the
 // classification, and once the bump is verified compatible the finding is an
 // advisory rather than a reason to stop.
-func downgradeRuleToWarning(findings []abi.Diagnostic, ruleID string) []abi.Diagnostic {
-	out := make([]abi.Diagnostic, len(findings))
+func downgradeRuleToWarning(findings []attributedDiagnostic, ruleID string) []attributedDiagnostic {
+	out := make([]attributedDiagnostic, len(findings))
 	for i, f := range findings {
 		if f.RuleID == ruleID && f.Severity == abi.SeverityHalt {
 			f.Severity = abi.SeverityWarn
@@ -695,6 +695,15 @@ func ResolveLinterPlugins(cliFlag string, wsCfg workspaceconfig.Config, trusted 
 	return attachments, nil
 }
 
+// attributedDiagnostic is a linter diagnostic paired with the plugin of the
+// linter attachment that raised it. The pairing is what lets the report tell two
+// attachments agreeing from one finding listed twice; the origin is empty when a
+// single attachment ran, since every finding then has the one source.
+type attributedDiagnostic struct {
+	abi.Diagnostic
+	origin string
+}
+
 // dispatchLinterAttachments runs inputs at every resolved linter attachment, in
 // authored order, returning the per-dispatch findings concatenated in that same
 // order — the first attachment's per-rule results, then the second's, and so on.
@@ -710,15 +719,25 @@ func ResolveLinterPlugins(cliFlag string, wsCfg workspaceconfig.Config, trusted 
 // ctx reaches each attachment's guest, so a caller who gives up part way through
 // a multi-attachment run ends the evaluation that is running rather than waiting
 // for the remaining attachments to be asked and answered.
-func dispatchLinterAttachments(ctx context.Context, attachments []LinterAttachment, inputs []validator.LinterInput) ([][]abi.Diagnostic, error) {
-	var raw [][]abi.Diagnostic
+func dispatchLinterAttachments(ctx context.Context, attachments []LinterAttachment, inputs []validator.LinterInput) ([][]attributedDiagnostic, error) {
+	var raw [][]attributedDiagnostic
 	for _, attachment := range attachments {
 		spec := resolver.PluginSpec("publishing-linter", attachment.Plugin)
 		findings, err := validator.DispatchPublishingLinterBatch(ctx, spec, attachment.Export, inputs)
 		if err != nil {
 			return nil, err
 		}
-		raw = append(raw, findings...)
+		origin := ""
+		if len(attachments) > 1 {
+			origin = attachment.Plugin.URI
+		}
+		for _, perRule := range findings {
+			stamped := make([]attributedDiagnostic, len(perRule))
+			for i, d := range perRule {
+				stamped[i] = attributedDiagnostic{Diagnostic: d, origin: origin}
+			}
+			raw = append(raw, stamped)
+		}
 	}
 	return raw, nil
 }
@@ -1113,8 +1132,8 @@ func componentLinterJSON(comp types.Component) json.RawMessage {
 
 // aggregateFindings flattens the per-rule finding slices into a single ordered
 // list, preserving rule-iteration order.
-func aggregateFindings(perRule [][]abi.Diagnostic) []abi.Diagnostic {
-	var all []abi.Diagnostic
+func aggregateFindings(perRule [][]attributedDiagnostic) []attributedDiagnostic {
+	var all []attributedDiagnostic
 	for _, findings := range perRule {
 		all = append(all, findings...)
 	}
@@ -1126,20 +1145,20 @@ func aggregateFindings(perRule [][]abi.Diagnostic) []abi.Diagnostic {
 // nothing when the document passes or is of a kind that scope does not validate.
 // The stage is validate's own, so lint and validate word the same failure alike,
 // and the finding carries the short code of the condition the refusal reports.
-func envelopeSchemaAdvisory(kind string, data []byte, path string) []abi.Diagnostic {
+func envelopeSchemaAdvisory(kind string, data []byte, path string) []attributedDiagnostic {
 	refusal := validateops.EnvelopeStage(kind, data, path)
 	if refusal == nil {
 		return nil
 	}
 	code, _ := cerrors.ShortCodeOf(refusal)
-	return []abi.Diagnostic{{Severity: abi.SeverityWarn, Message: cerrors.CauseChain(refusal), Code: code}}
+	return []attributedDiagnostic{{Diagnostic: abi.Diagnostic{Severity: abi.SeverityWarn, Message: cerrors.CauseChain(refusal), Code: code}}}
 }
 
 // downgradeToWarning re-severitizes every halting finding to the advisory
 // severity. Default mode (no --pre-publish) treats every rule's output as
 // informational.
-func downgradeToWarning(findings []abi.Diagnostic) []abi.Diagnostic {
-	out := make([]abi.Diagnostic, len(findings))
+func downgradeToWarning(findings []attributedDiagnostic) []attributedDiagnostic {
+	out := make([]attributedDiagnostic, len(findings))
 	for i, f := range findings {
 		if f.Severity == abi.SeverityHalt {
 			f.Severity = abi.SeverityWarn
@@ -1152,9 +1171,9 @@ func downgradeToWarning(findings []abi.Diagnostic) []abi.Diagnostic {
 // downgradeFirstPublicationToWarning re-severitizes the schema-evolution rule's
 // classification finding to the advisory severity for the first-publication
 // case. Other rules' findings stay at whatever severity they had.
-func downgradeFirstPublicationToWarning(findings []abi.Diagnostic) []abi.Diagnostic {
+func downgradeFirstPublicationToWarning(findings []attributedDiagnostic) []attributedDiagnostic {
 	evolution := ruleID(errSchemaEvolution)
-	out := make([]abi.Diagnostic, len(findings))
+	out := make([]attributedDiagnostic, len(findings))
 	for i, f := range findings {
 		if f.RuleID == evolution && f.Severity == abi.SeverityHalt {
 			f.Severity = abi.SeverityWarn
@@ -1192,9 +1211,9 @@ func downgradeFirstPublicationToWarning(findings []abi.Diagnostic) []abi.Diagnos
 //
 // entityPath locates every finding from this run, and a finding that located
 // itself more precisely carries its own line, column and authored key on top.
-func reportFindings(findings []abi.Diagnostic, entityKind, entityPath string, diagOut io.Writer) error {
+func reportFindings(findings []attributedDiagnostic, entityKind, entityPath string, diagOut io.Writer) error {
 	var halts []error
-	for _, f := range FindingsFrom(findings, entityPath) {
+	for _, f := range attributedFindingsFrom(findings, entityPath) {
 		if f.Severity != abi.SeverityHalt {
 			fmt.Fprintln(diagOut, advisoryLine(f))
 			continue
@@ -1250,6 +1269,11 @@ func advisoryLine(f Finding) string {
 	}
 	b.WriteString(" ")
 	b.WriteString(f.Message)
+	if f.Origin != "" {
+		b.WriteString(" (origin: ")
+		b.WriteString(f.Origin)
+		b.WriteString(")")
+	}
 	return b.String()
 }
 
@@ -1304,7 +1328,7 @@ func findingSource(f Finding) cerrors.SourceLocation {
 // classificationFromFindings extracts the schema-evolution rule's classification
 // verdict. Returns "" when no schema-evolution finding exists. Multi-finding edge
 // case: HIGHEST classification wins (MAJOR > MINOR > PATCH).
-func classificationFromFindings(findings []abi.Diagnostic) string {
+func classificationFromFindings(findings []attributedDiagnostic) string {
 	evolution := ruleID(errSchemaEvolution)
 	rank := map[string]int{"PATCH": 0, "MINOR": 1, "MAJOR": 2}
 	highest := ""
