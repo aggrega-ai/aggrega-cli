@@ -4,9 +4,9 @@
 package resolver
 
 import (
-	"slices"
 	"strings"
 
+	"github.com/aggrega-ai/aggrega-cli/pkg/entitykind"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
@@ -984,11 +984,6 @@ func (e *ResolverError) MessageWithoutSubject() string {
 	return e.compose(nil)
 }
 
-// documentKinds are the entity kinds a finding's Entity can open with when it
-// refers to an authored document, as [DocumentEntity] and the resolver's own raise
-// sites spell them.
-var documentKinds = []string{"Aggregate", "Release", "Manifest", "Recipe", "FeatureRecipe", "Component", "Feature"}
-
 // MessageForDocument renders the finding for a surface that positions it against
 // one open document of the given kind: [ResolverError.MessageWithoutSubject] when
 // the finding is about that document, and the same composition carrying the
@@ -996,7 +991,8 @@ var documentKinds = []string{"Aggregate", "Release", "Manifest", "Recipe", "Feat
 // position the surface draws does not say.
 //
 // The entity is left out for the document's own findings for the reason
-// MessageWithoutSubject states; it is kept for a Recipe's, say, because the
+// MessageWithoutSubject states; it is kept for another kind's, a Recipe's say,
+// because the
 // surface places that finding against a document the Recipe is not part of, and a
 // reader would otherwise have no way to learn which Recipe to open. A finding
 // naming no entity, or one that does not open with a document kind, stays
@@ -1009,14 +1005,14 @@ func (e *ResolverError) MessageForDocument(kind string) string {
 	return e.compose([]string{e.Entity})
 }
 
-// namesADocumentOtherThan reports whether the finding's entity opens with the
-// kind of an authored document and that kind is not the given one.
+// namesADocumentOtherThan reports whether the finding's entity opens with an
+// entity kind, as [entitykind.IsKind] defines one, other than the given one.
 func (e *ResolverError) namesADocumentOtherThan(kind string) bool {
 	head, _, _ := strings.Cut(e.Entity, " ")
 	if head == kind {
 		return false
 	}
-	return slices.Contains(documentKinds, head)
+	return entitykind.IsKind(entitykind.Kind(head))
 }
 
 func (e *ResolverError) Unwrap() error {
