@@ -83,6 +83,11 @@ var errReferenceUnresolvable = cerrors.Register("reference-unresolvable", cerror
 // valid URL whose target does not exist.
 func ErrUnresolvedSchemaLibraryRef() error { return errUnresolvedSchemaLibraryRef }
 
+// The declared place covers both raise paths, the library name absent from the
+// catalog and the entry name absent from a library that is present. Each is a
+// rule over authored input: the consumer's `$ref` is what an author can be wrong
+// about. Whether the rule holds depends on the SchemaLibrary document the
+// reference names, so the evaluator needs the catalog as well as the consumer.
 var errUnresolvedSchemaLibraryRef = cerrors.Register("unresolved-schema-library-ref", cerrors.Meta{
 	ShortCode: "E0121",
 	Message:   "compactform: cross-document $ref target not found",

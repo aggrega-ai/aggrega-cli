@@ -777,6 +777,11 @@ const (
 // departure from where rules go — the rule is another evaluator's, or no stage
 // reaches it, or there is no rule at all — and this is where rules go, about
 // which there is nothing to say.
+//
+// A place is one value per condition. A condition raised from paths of different
+// kinds declares the place of its rule paths and says in its own godoc which raise
+// paths that covers; the paths that are not rules report through it without the
+// declaration describing them.
 func RuleOverAuthoredInput() RulePlace {
 	return RulePlace{class: rulePlaceOverAuthoredInput}
 }

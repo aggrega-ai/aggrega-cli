@@ -62,6 +62,11 @@ func ErrEntityEnvelope() error { return errEntityEnvelope }
 // one the engine could not validate may be perfectly well-formed.
 // Advice that fits one of them is wrong on another, so each path supplies the
 // advice true of it rather than the sentence carrying any.
+//
+// The declared place is true of the schema-violation path only, a rule over
+// authored input. The parse failure and the engine failure that report through
+// the same condition are not rules at all, and the one declaration does not
+// describe them.
 var errEntityEnvelope = aggerrors.Register("entity-envelope-invalid", aggerrors.Meta{
 	ShortCode: "E0215",
 	Message:   "document envelope validation failed",

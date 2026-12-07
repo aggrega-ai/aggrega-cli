@@ -21,6 +21,11 @@ import (
 // Workload against the embedded Workload JSON Schema.
 func ErrWorkloadValidation() error { return errWorkloadValidation }
 
+// The declared place is true of the schema-finding path only, where the parsed
+// Workload breaks the embedded schema: a rule over authored input. The pipeline
+// failures that report through the same condition (a document that will not
+// marshal or parse, or an engine that could not run) are not rules at all, and
+// the one declaration does not describe them.
 var errWorkloadValidation = cerrors.Register("workload-not-valid", cerrors.Meta{
 	ShortCode: "E0214",
 	Message:   "workload validation failed",
