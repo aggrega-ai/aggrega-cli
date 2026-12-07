@@ -4098,39 +4098,36 @@ func evaluateAllBoundaryDirectories(
 	if release == nil {
 		return out, nil
 	}
-	var walk func(name, parentPath string, b types.Boundary) error
-	walk = func(name, parentPath string, b types.Boundary) error {
-		currentPath := name
-		if parentPath != "" {
-			currentPath = parentPath + "/" + name
-		}
-		if b.Directory != "" {
-			// Capability and Manifest.RecipeName are left zero: this walk runs once
-			// per boundary, before any component is placed, so neither a provider
-			// binding nor a bound recipe exists to name. They render as empty
-			// segments, which is what a boundary-level directory template gets today.
-			data := PathTemplateContext{
-				BoundaryName:   currentPath,
-				Parameters:     parameters,
-				ParentBoundary: parentBoundaryData(currentPath, parameters, out, perBoundaryAnnotations),
-			}
-			eval, err := EvalPathTemplate("directory:"+currentPath, "directory", currentPath, b.Directory, data)
-			if err != nil {
-				return cerrors.Wrap(err, cerrors.OpsError, cerrors.SourceLocation{File: currentPath}, fmt.Sprintf("boundary %q directory eval", currentPath))
-			}
-			out[currentPath] = eval
-		}
-		for childName, childBoundary := range b.Boundaries.All() {
-			if err := walk(childName, currentPath, childBoundary); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	for bName, boundary := range release.Spec.Boundaries.All() {
-		if err := walk(bName, "", boundary); err != nil {
-			return nil, err
-		}
+	// Enter cannot fail, so the first fault is held and every later boundary is
+	// left unevaluated: the walk reports the first fault in the order it visits.
+	var firstErr error
+	_ = types.WalkInstanceTree(release.Spec.Boundaries, types.BoundaryTree(), "", struct{}{},
+		types.InstanceTreeVisitor[types.Boundary, types.BoundaryComponent, struct{}]{
+			Path: constraint.JoinBoundaryScope,
+			Enter: func(b types.Boundary, _, currentPath string, acc struct{}) struct{} {
+				if firstErr != nil || b.Directory == "" {
+					return acc
+				}
+				// Capability and Manifest.RecipeName are left zero: this walk runs once
+				// per boundary, before any component is placed, so neither a provider
+				// binding nor a bound recipe exists to name. They render as empty
+				// segments, which is what a boundary-level directory template gets today.
+				data := PathTemplateContext{
+					BoundaryName:   currentPath,
+					Parameters:     parameters,
+					ParentBoundary: parentBoundaryData(currentPath, parameters, out, perBoundaryAnnotations),
+				}
+				eval, err := EvalPathTemplate("directory:"+currentPath, "directory", currentPath, b.Directory, data)
+				if err != nil {
+					firstErr = cerrors.Wrap(err, cerrors.OpsError, cerrors.SourceLocation{File: currentPath}, fmt.Sprintf("boundary %q directory eval", currentPath))
+					return acc
+				}
+				out[currentPath] = eval
+				return acc
+			},
+		})
+	if firstErr != nil {
+		return nil, firstErr
 	}
 	return out, nil
 }
