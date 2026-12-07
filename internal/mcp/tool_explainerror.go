@@ -87,12 +87,30 @@ func explainDiagnosticAt(message, page string) string {
 	return b.String()
 }
 
+// docPointerOpening is how the line closing a piece of guidance opens, ahead of
+// the published address of the page it names (docPointerLine).
+const docPointerOpening = "See: "
+
 // docPointerLine is the line that closes a piece of guidance by naming the page
 // to read, by its published address. It is the one place that line is written,
 // so every refusal and every expansion here spells its pointer the same way
 // whichever page it names.
 func docPointerLine(page string) string {
-	return "See: " + docAddress(page)
+	return docPointerOpening + docAddress(page)
+}
+
+// closingPointer splits a piece of guidance into what precedes the line closing
+// it by naming the page to read and that line, where the guidance closes with
+// one (docPointerLine); otherwise it returns the guidance whole and no line.
+//
+// It is what lets a block be added to composed guidance while the pointer stays
+// where every piece of guidance here keeps it, last.
+func closingPointer(guidance string) (body, pointer string) {
+	i := strings.LastIndex(guidance, "\n\n"+docPointerOpening)
+	if i < 0 || strings.Contains(guidance[i+2:], "\n") {
+		return guidance, ""
+	}
+	return guidance[:i], guidance[i+2:]
 }
 
 // docAddress returns the address a pointer names a page by: where the published
@@ -146,6 +164,12 @@ func conditionNoteFor(shortCode string) string {
 // sends a failure through, so a build error, a validation-load failure, and a
 // missing search plugin all reach the caller as guidance rather than an opaque
 // code.
+//
+// The explanation of the condition a failure names — what explain-error answers
+// for it — is added where the failure leaves dispatch
+// ([server.withConditionExplanation]) rather than here, because reading the
+// published walk-through takes the session and the call's context, and this
+// helper is handed neither.
 //
 // kind selects the pointer, except for a refusal of the workspace the call
 // resolves (toolWorkspaceRefusal), which points at the page teaching which
@@ -286,6 +310,25 @@ type conditionExpansion struct {
 	Note      string
 	Condition *explainErrorCondition
 	Entries   []explainErrorEntry
+}
+
+// blocks returns the parts of the expansion a reader is shown, in the order they
+// are shown: the shared explanation of the condition, then whatever could not be
+// added to it.
+//
+// An absent part is left out rather than returned empty, so a text joining these
+// has no blank gap where an explanation would have been. It is the one statement
+// of which parts are shown and in which order, read by the explain-error answer
+// and by a failure carrying the same explanation (withConditionExplanation), so
+// the two cannot come to show one condition two ways.
+func (e *conditionExpansion) blocks() []string {
+	var shown []string
+	for _, block := range []string{e.Rendered, e.Note} {
+		if block != "" {
+			shown = append(shown, block)
+		}
+	}
+	return shown
 }
 
 // explainCondition returns the shared explanation of the condition the given
@@ -516,11 +559,53 @@ var explainErrorToolSpec = toolSpec{
 // about a spent number reads as the diagnostic, why the number names nothing now,
 // and the pointer — with no blank gap where an explanation would have been.
 func explainGuidance(message string, expansion *conditionExpansion, page string) string {
-	blocks := []string{message}
-	for _, block := range []string{expansion.Rendered, expansion.Note} {
-		if block != "" {
-			blocks = append(blocks, block)
-		}
-	}
+	blocks := append([]string{message}, expansion.blocks()...)
 	return strings.Join(append(blocks, docPointerLine(page)), "\n\n")
+}
+
+// withConditionExplanation adds, to the text of a failing tool's answer that names
+// a halting condition, the explanation explain-error gives that condition — the
+// shared explanation and, where the published walk-through could not be read, the
+// reason it is missing — and hands every other answer on as it was composed.
+//
+// A failure is the answer whose reader cannot cheaply ask a follow-up, so it
+// carries the explanation itself rather than leaving the reader to call another
+// tool for it. The condition is read out of the failure's text, as explain-error
+// reads it out of the diagnostic it is sent, and explained by the same
+// composition (explainCondition). The helpers a failure is composed through write
+// the code of a condition this binary declares, read off the failure's chain, into
+// that text (explainToolErrorAt, explainToolRefusal), so such a condition is
+// named there whether or not the failure's own words carry its code.
+//
+// The explanation goes ahead of the line naming the page to read where the
+// failure closes with one (closingPointer), so the failure keeps closing with its
+// pointer and reads in the order an explain-error answer does: the failure, the
+// explanation, then the page.
+//
+// Nothing is added where the text names no condition anything resolves — no
+// code, a run of characters shaped like one that names nothing, or a spent
+// number — so such a failure reaches the caller exactly as its tool composed it.
+// An explanation that could not be rendered leaves the failure as composed too:
+// the failure is the answer, and the explanation an addition to it.
+//
+// It runs where every result crosses dispatch because that is the one place
+// holding both the session the published pages are read from and the call's own
+// context, ctx, which the pages are read under; the helpers a tool composes its
+// failure through hold neither.
+func (s *server) withConditionExplanation(ctx context.Context, res *callToolResult) *callToolResult {
+	if res == nil || !res.IsError || len(res.Content) != 1 || res.Content[0].Type != "text" {
+		return res
+	}
+	text := strings.TrimSpace(res.Content[0].Text)
+	expansion, rerr := s.explainCondition(ctx, text)
+	if rerr != nil || expansion == nil || expansion.Condition == nil {
+		return res
+	}
+	body, pointer := closingPointer(text)
+	blocks := append([]string{body}, expansion.blocks()...)
+	if pointer != "" {
+		blocks = append(blocks, pointer)
+	}
+	res.Content[0].Text = strings.Join(blocks, "\n\n")
+	return res
 }

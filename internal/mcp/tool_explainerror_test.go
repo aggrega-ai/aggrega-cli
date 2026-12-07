@@ -16,13 +16,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
 
 	"oras.land/oras-go/v2/content/memory"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/internal/haltref"
+	"github.com/aggrega-ai/aggrega-cli/internal/pullops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/docscache"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
@@ -453,4 +456,91 @@ func TestAPointerNamesAKindsPageOrAPageOutrightThroughOneLine(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestToolFailureCarriesTheConditionExplanationExplainErrorGives drives a failure
+// naming a halting condition through a tool other than explain-error — the pull
+// tool, whose dependency resolution refuses — and holds its text to carrying what
+// explain-error answers the same condition with.
+//
+// A failure is the answer whose reader cannot cheaply ask a follow-up, so the
+// comparison is against the tool that answers the follow-up: with the published
+// pages cached, each entry explain-error teaches the authoring fix with is in the
+// failure; with none to read, the reason explain-error gives for the missing
+// walk-through is. The condition is the probe's, read off its accessors rather
+// than quoted, so the case names one that exists when it runs.
+//
+// The last row is the control on the other side: a failure naming no condition is
+// handed on exactly as the tool composed it, so the explanation is added for a
+// condition and never for a failure as such.
+func TestToolFailureCarriesTheConditionExplanationExplainErrorGives(t *testing.T) {
+	t.Parallel()
+	short, code, sentence := haltProbe(t)
+	_, root, dirs, releasePath := pullWorkspace(t)
+
+	refuse := func(t *testing.T, s *server, failure error) string {
+		t.Helper()
+		s.toolchain = pullToolchainStamp
+		s.resolveDependencies = func(context.Context, pullops.Config) (pullops.Result, error) {
+			return pullops.Result{}, failure
+		}
+		res := callPull(t, s, pullArgs{Release: releasePath, WorkspaceRoot: root, CatalogDirs: dirs})
+		if !res.IsError {
+			t.Fatalf("the pull completed although its resolution refused: %s", res.Content[0].Text)
+		}
+		return res.Content[0].Text
+	}
+	coded := fmt.Errorf("resolve the dependencies: %w", docscache.ErrPageNotFound())
+
+	t.Run("with the published pages cached, the walk-through", func(t *testing.T) {
+		s := seedHaltDocsWorkspace(t, haltFixturePages(short, code, sentence))
+		asked, _ := explainErrorPayload(t, s, explainErrorArgs{Message: haltDiagnostic(short, sentence)})
+		if asked.Condition == nil || asked.Condition.Code != code || len(asked.Entries) == 0 {
+			t.Fatalf("explain-error does not answer %s with its condition and walk-through, so this row "+
+				"compares nothing: %+v", short, asked)
+		}
+
+		text := refuse(t, s, coded)
+		if !strings.Contains(text, code) {
+			t.Errorf("the failure does not name the condition %s:\n%s", code, text)
+		}
+		for _, entry := range asked.Entries {
+			if !strings.Contains(text, entry.Body) {
+				t.Errorf("the failure omits the entry %q explain-error teaches the fix with.\n"+
+					"--- failure ---\n%s\n--- entry ---\n%s", entry.Heading, text, entry.Body)
+			}
+		}
+		// The explanation joins the failure ahead of the page it names, so the failure
+		// still closes with its pointer, as explain-error's answer does.
+		if pointer := "\n\n" + docPointerLine(docPointerFor("release")); !strings.HasSuffix(text, pointer) {
+			t.Errorf("the failure does not close with %q:\n%s", pointer, text)
+		}
+	})
+
+	t.Run("with no documentation to read, the reason the walk-through is missing", func(t *testing.T) {
+		s := pinnedDocsServer(t, t.TempDir(), t.TempDir())
+		asked, _ := explainErrorPayload(t, s, explainErrorArgs{Message: haltDiagnostic(short, sentence)})
+		if asked.Condition == nil || asked.Note == "" {
+			t.Fatalf("explain-error does not answer %s with its condition and the reason the walk-through "+
+				"is missing, so this row compares nothing: %+v", short, asked)
+		}
+
+		text := refuse(t, s, coded)
+		if !strings.Contains(text, asked.Note) {
+			t.Errorf("the failure omits the reason explain-error gives for the missing walk-through.\n"+
+				"--- failure ---\n%s\n--- reason ---\n%s", text, asked.Note)
+		}
+	})
+
+	t.Run("a failure naming no condition stays as the tool composed it", func(t *testing.T) {
+		s := seedHaltDocsWorkspace(t, haltFixturePages(short, code, sentence))
+		uncoded := errors.New("the registry did not answer")
+
+		text := refuse(t, s, uncoded)
+		want := explainToolError(pullFailureSummary(false, 0), compilerops.FailureAnswer(uncoded), "release")
+		if text != want {
+			t.Errorf("a failure naming no condition gained text on its way out.\n--- got ---\n%s\n"+
+				"--- want ---\n%s", text, want)
+		}
+	})
 }

@@ -660,12 +660,14 @@ func (s *server) handleToolsList(ctx context.Context) (any, *rpcError) {
 // pulls, builds, lints or searches carries it into the work it drives, so ending
 // the run ends that work rather than only its report.
 //
-// The tool's result is handed on through [server.withoutHostLocations], which
-// over a listener spells each location in its text the way a caller there may be
-// told it, after [server.withNoWorkspaceNotice], which over the process's own
-// streams says which folder an answer used where no workspace was found and none
-// was named, and then through [withTextAnswer], which copies the text those two
-// leave into the structured payload. All three are here rather than in each tool
+// The tool's result is handed on through [server.withConditionExplanation],
+// which adds to a failure naming a halting condition the explanation
+// explain-error gives that condition; then [server.withNoWorkspaceNotice], which
+// over the process's own streams says which folder an answer used where no
+// workspace was found and none was named; then [server.withoutHostLocations],
+// which over a listener spells each location in the text those leave the way a
+// caller there may be told it; and last [withTextAnswer], which copies the text
+// into the structured payload. All four are here rather than in each tool
 // because this is the one line every result crosses, and the copy is last
 // because it has to read the text the caller receives.
 func (s *server) handleToolsCall(ctx context.Context, params json.RawMessage) (any, *rpcError) {
@@ -704,10 +706,13 @@ func (s *server) handleToolsCall(ctx context.Context, params json.RawMessage) (a
 		// any tool's answer, a tool added later included, and a caller that did is
 		// told which folder an answer used where no workspace was found and none was
 		// named; and a caller reading only the structured payload reads that same text.
+		// A failure naming a halting condition carries that condition's explanation
+		// as well, because its reader cannot cheaply ask for it.
 		// The refusals above name no location, carry no structured payload, and are
 		// not read.
 		res, rpcErr := spec.invoke(s, ctx, p.Arguments)
-		return withTextAnswer(s.withoutHostLocations(s.withNoWorkspaceNotice(spec.operation, res))), rpcErr
+		return withTextAnswer(s.withoutHostLocations(s.withNoWorkspaceNotice(spec.operation,
+			s.withConditionExplanation(ctx, res)))), rpcErr
 	}
 	// One class of name is answered with more than "no such tool", and it is the
 	// class a caller is most likely to have read about somewhere else: a tool
