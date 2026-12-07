@@ -16,9 +16,18 @@ package constraint
 //   - an exported interface embedding [Subject] and adding one unexported
 //     marker method, which is what makes the kinds distinct at compile time;
 //   - an unexported struct embedding provenance, which is why a subject cannot
-//     be constructed outside this package;
-//   - an unexported constructor taking the source file and the segments the
-//     author typed, which is why locator assembly has one home.
+//     be constructed outside this package, and embedding the unexported struct
+//     that declares the kind's coordinates, which is where they are declared once;
+//   - an unexported constructor taking the source file, that coordinates struct
+//     and the segments the author typed, which is why locator assembly has one
+//     home.
+//
+// The coordinates arrive as one struct a call site fills by field name, and the
+// segments as a slice, so no constructor takes a run of strings followed by a
+// variadic of strings. In that shape a string added to the run would take the
+// first segment and shift every argument after it with every call still
+// compiling; in this one a coordinate added to a kind is a field the call sites
+// name, and a parameter added to a constructor is a call that no longer compiles.
 //
 // A kind whose site can sit in either authoring document — a connection, an
 // attachment written on one — also declares a second constructor taking which
@@ -90,6 +99,10 @@ type DocumentParameterSubject interface {
 
 type documentParameterSubject struct {
 	provenance
+	documentParameterCoordinates
+}
+
+type documentParameterCoordinates struct {
 	parameter string
 }
 
@@ -97,10 +110,12 @@ func (documentParameterSubject) documentParameter() {}
 
 func (s documentParameterSubject) ParameterName() string { return s.parameter }
 
-func newDocumentParameterSubject(sourceFile, parameter string, segments ...string) DocumentParameterSubject {
+func newDocumentParameterSubject(
+	sourceFile string, coordinates documentParameterCoordinates, segments []string,
+) DocumentParameterSubject {
 	return documentParameterSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		parameter:  parameter,
+		provenance:                   newProvenance(sourceFile, segments...),
+		documentParameterCoordinates: coordinates,
 	}
 }
 
@@ -118,6 +133,10 @@ type DocumentAssertionSubject interface {
 
 type documentAssertionSubject struct {
 	provenance
+	documentAssertionCoordinates
+}
+
+type documentAssertionCoordinates struct {
 	assertion string
 }
 
@@ -125,10 +144,12 @@ func (documentAssertionSubject) documentAssertion() {}
 
 func (s documentAssertionSubject) AssertionName() string { return s.assertion }
 
-func newDocumentAssertionSubject(sourceFile, assertion string, segments ...string) DocumentAssertionSubject {
+func newDocumentAssertionSubject(
+	sourceFile string, coordinates documentAssertionCoordinates, segments []string,
+) DocumentAssertionSubject {
 	return documentAssertionSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		assertion:  assertion,
+		provenance:                   newProvenance(sourceFile, segments...),
+		documentAssertionCoordinates: coordinates,
 	}
 }
 
@@ -158,6 +179,10 @@ type DocumentSchemaPillarSubject interface {
 
 type documentSchemaPillarSubject struct {
 	provenance
+	documentSchemaPillarCoordinates
+}
+
+type documentSchemaPillarCoordinates struct {
 	key string
 }
 
@@ -166,12 +191,11 @@ func (documentSchemaPillarSubject) documentSchemaPillar() {}
 func (s documentSchemaPillarSubject) SchemaPillarKey() string { return s.key }
 
 func newDocumentSchemaPillarSubject(
-	sourceFile, key string,
-	segments ...string,
+	sourceFile string, coordinates documentSchemaPillarCoordinates, segments []string,
 ) DocumentSchemaPillarSubject {
 	return documentSchemaPillarSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		key:        key,
+		provenance:                      newProvenance(sourceFile, segments...),
+		documentSchemaPillarCoordinates: coordinates,
 	}
 }
 
@@ -216,6 +240,10 @@ type DocumentOutputLabelSubject interface {
 
 type documentOutputLabelSubject struct {
 	provenance
+	documentOutputLabelCoordinates
+}
+
+type documentOutputLabelCoordinates struct {
 	block string
 	key   string
 }
@@ -227,13 +255,11 @@ func (s documentOutputLabelSubject) OutputLabelBlock() string { return s.block }
 func (s documentOutputLabelSubject) OutputLabelKey() string { return s.key }
 
 func newDocumentOutputLabelSubject(
-	sourceFile, block, key string,
-	segments ...string,
+	sourceFile string, coordinates documentOutputLabelCoordinates, segments []string,
 ) DocumentOutputLabelSubject {
 	return documentOutputLabelSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		block:      block,
-		key:        key,
+		provenance:                     newProvenance(sourceFile, segments...),
+		documentOutputLabelCoordinates: coordinates,
 	}
 }
 
@@ -277,6 +303,10 @@ type DocumentRecipeSourceFieldSubject interface {
 
 type documentRecipeSourceFieldSubject struct {
 	provenance
+	documentRecipeSourceFieldCoordinates
+}
+
+type documentRecipeSourceFieldCoordinates struct {
 	field string
 }
 
@@ -285,12 +315,11 @@ func (documentRecipeSourceFieldSubject) documentRecipeSourceField() {}
 func (s documentRecipeSourceFieldSubject) RecipeSourceField() string { return s.field }
 
 func newDocumentRecipeSourceFieldSubject(
-	sourceFile, field string,
-	segments ...string,
+	sourceFile string, coordinates documentRecipeSourceFieldCoordinates, segments []string,
 ) DocumentRecipeSourceFieldSubject {
 	return documentRecipeSourceFieldSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		field:      field,
+		provenance:                           newProvenance(sourceFile, segments...),
+		documentRecipeSourceFieldCoordinates: coordinates,
 	}
 }
 
@@ -317,6 +346,10 @@ type DocumentAnnotationBindingSubject interface {
 
 type documentAnnotationBindingSubject struct {
 	provenance
+	documentAnnotationBindingCoordinates
+}
+
+type documentAnnotationBindingCoordinates struct {
 	binding string
 }
 
@@ -325,12 +358,11 @@ func (documentAnnotationBindingSubject) documentAnnotationBinding() {}
 func (s documentAnnotationBindingSubject) AnnotationBindingKey() string { return s.binding }
 
 func newDocumentAnnotationBindingSubject(
-	sourceFile, binding string,
-	segments ...string,
+	sourceFile string, coordinates documentAnnotationBindingCoordinates, segments []string,
 ) DocumentAnnotationBindingSubject {
 	return documentAnnotationBindingSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		binding:    binding,
+		provenance:                           newProvenance(sourceFile, segments...),
+		documentAnnotationBindingCoordinates: coordinates,
 	}
 }
 
@@ -373,6 +405,10 @@ type DocumentMappingEntrySubject interface {
 
 type documentMappingEntrySubject struct {
 	provenance
+	documentMappingEntryCoordinates
+}
+
+type documentMappingEntryCoordinates struct {
 	tier string
 	axis string
 	key  string
@@ -387,14 +423,11 @@ func (s documentMappingEntrySubject) MappingAxis() string { return s.axis }
 func (s documentMappingEntrySubject) MappingKey() string { return s.key }
 
 func newDocumentMappingEntrySubject(
-	sourceFile, tier, axis, key string,
-	segments ...string,
+	sourceFile string, coordinates documentMappingEntryCoordinates, segments []string,
 ) DocumentMappingEntrySubject {
 	return documentMappingEntrySubject{
-		provenance: newProvenance(sourceFile, segments...),
-		tier:       tier,
-		axis:       axis,
-		key:        key,
+		provenance:                      newProvenance(sourceFile, segments...),
+		documentMappingEntryCoordinates: coordinates,
 	}
 }
 
@@ -422,6 +455,10 @@ type NodeSubject interface {
 // coordinate, so this is the one kind where the collision arises.
 type nodeSubject struct {
 	provenance
+	nodeCoordinates
+}
+
+type nodeCoordinates struct {
 	nodeID string
 }
 
@@ -429,10 +466,10 @@ func (nodeSubject) node() {}
 
 func (s nodeSubject) NodeID() string { return s.nodeID }
 
-func newNodeSubject(sourceFile, node string, segments ...string) NodeSubject {
+func newNodeSubject(sourceFile string, coordinates nodeCoordinates, segments []string) NodeSubject {
 	return nodeSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		nodeID:     node,
+		provenance:      newProvenance(sourceFile, segments...),
+		nodeCoordinates: coordinates,
 	}
 }
 
@@ -453,6 +490,10 @@ type NodeSocketSubject interface {
 
 type nodeSocketSubject struct {
 	provenance
+	nodeSocketCoordinates
+}
+
+type nodeSocketCoordinates struct {
 	node   string
 	socket string
 }
@@ -463,11 +504,12 @@ func (s nodeSocketSubject) NodeID() string { return s.node }
 
 func (s nodeSocketSubject) SocketName() string { return s.socket }
 
-func newNodeSocketSubject(sourceFile, node, socket string, segments ...string) NodeSocketSubject {
+func newNodeSocketSubject(
+	sourceFile string, coordinates nodeSocketCoordinates, segments []string,
+) NodeSocketSubject {
 	return nodeSocketSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		socket:     socket,
+		provenance:            newProvenance(sourceFile, segments...),
+		nodeSocketCoordinates: coordinates,
 	}
 }
 
@@ -504,6 +546,10 @@ type EdgeSubject interface {
 
 type edgeSubject struct {
 	provenance
+	edgeCoordinates
+}
+
+type edgeCoordinates struct {
 	node   string
 	socket string
 	alias  string
@@ -517,19 +563,19 @@ func (s edgeSubject) SocketName() string { return s.socket }
 
 func (s edgeSubject) AliasName() string { return s.alias }
 
-func newEdgeSubject(sourceFile, node, socket, alias string, segments ...string) EdgeSubject {
-	return newEdgeSubjectWrittenIn("", sourceFile, node, socket, alias, segments...)
+func newEdgeSubject(sourceFile string, coordinates edgeCoordinates, segments []string) EdgeSubject {
+	return newEdgeSubjectWrittenIn("", sourceFile, coordinates, segments)
 }
 
 // newEdgeSubjectWrittenIn is [newEdgeSubject] for a connection whose site records
 // which authoring document it was written in; document is empty where it records
 // none.
-func newEdgeSubjectWrittenIn(document, sourceFile, node, socket, alias string, segments ...string) EdgeSubject {
+func newEdgeSubjectWrittenIn(
+	document, sourceFile string, coordinates edgeCoordinates, segments []string,
+) EdgeSubject {
 	return edgeSubject{
-		provenance: newProvenanceIn(document, sourceFile, segments...),
-		node:       node,
-		socket:     socket,
-		alias:      alias,
+		provenance:      newProvenance(sourceFile, segments...).writtenIn(document),
+		edgeCoordinates: coordinates,
 	}
 }
 
@@ -579,6 +625,10 @@ type OriginatedConnectionSubject interface {
 
 type originatedConnectionSubject struct {
 	provenance
+	originatedConnectionCoordinates
+}
+
+type originatedConnectionCoordinates struct {
 	node       string
 	kind       string
 	attachment string
@@ -602,28 +652,20 @@ func (s originatedConnectionSubject) AliasName() string { return s.alias }
 func (s originatedConnectionSubject) TargetNodeID() string { return s.target }
 
 func newOriginatedConnectionSubject(
-	sourceFile, node, kind, attachment, socket, alias, target string,
-	segments ...string,
+	sourceFile string, coordinates originatedConnectionCoordinates, segments []string,
 ) OriginatedConnectionSubject {
-	return newOriginatedConnectionSubjectWrittenIn(
-		"", sourceFile, node, kind, attachment, socket, alias, target, segments...)
+	return newOriginatedConnectionSubjectWrittenIn("", sourceFile, coordinates, segments)
 }
 
 // newOriginatedConnectionSubjectWrittenIn is [newOriginatedConnectionSubject] for
 // a connection whose origin's site records which authoring document it was
 // written in; document is empty where it records none.
 func newOriginatedConnectionSubjectWrittenIn(
-	document, sourceFile, node, kind, attachment, socket, alias, target string,
-	segments ...string,
+	document, sourceFile string, coordinates originatedConnectionCoordinates, segments []string,
 ) OriginatedConnectionSubject {
 	return originatedConnectionSubject{
-		provenance: newProvenanceIn(document, sourceFile, segments...),
-		node:       node,
-		kind:       kind,
-		attachment: attachment,
-		socket:     socket,
-		alias:      alias,
-		target:     target,
+		provenance:                      newProvenance(sourceFile, segments...).writtenIn(document),
+		originatedConnectionCoordinates: coordinates,
 	}
 }
 
@@ -644,6 +686,10 @@ type NodeAttachmentSubject interface {
 
 type nodeAttachmentSubject struct {
 	provenance
+	nodeAttachmentCoordinates
+}
+
+type nodeAttachmentCoordinates struct {
 	node       string
 	attachment string
 }
@@ -654,18 +700,21 @@ func (s nodeAttachmentSubject) NodeID() string { return s.node }
 
 func (s nodeAttachmentSubject) AttachmentName() string { return s.attachment }
 
-func newNodeAttachmentSubject(sourceFile, node, attachment string, segments ...string) NodeAttachmentSubject {
-	return newNodeAttachmentSubjectWrittenIn("", sourceFile, node, attachment, segments...)
+func newNodeAttachmentSubject(
+	sourceFile string, coordinates nodeAttachmentCoordinates, segments []string,
+) NodeAttachmentSubject {
+	return newNodeAttachmentSubjectWrittenIn("", sourceFile, coordinates, segments)
 }
 
 // newNodeAttachmentSubjectWrittenIn is [newNodeAttachmentSubject] for an
 // attachment whose site records which authoring document it was written in —
 // the block the attachment was written in, a connection entry included.
-func newNodeAttachmentSubjectWrittenIn(document, sourceFile, node, attachment string, segments ...string) NodeAttachmentSubject {
+func newNodeAttachmentSubjectWrittenIn(
+	document, sourceFile string, coordinates nodeAttachmentCoordinates, segments []string,
+) NodeAttachmentSubject {
 	return nodeAttachmentSubject{
-		provenance: newProvenanceIn(document, sourceFile, segments...),
-		node:       node,
-		attachment: attachment,
+		provenance:                newProvenance(sourceFile, segments...).writtenIn(document),
+		nodeAttachmentCoordinates: coordinates,
 	}
 }
 
@@ -703,6 +752,10 @@ type SubsystemAttachmentSubject interface {
 
 type subsystemAttachmentSubject struct {
 	provenance
+	subsystemAttachmentCoordinates
+}
+
+type subsystemAttachmentCoordinates struct {
 	subsystem  string
 	attachment string
 }
@@ -714,13 +767,11 @@ func (s subsystemAttachmentSubject) SubsystemPath() string { return s.subsystem 
 func (s subsystemAttachmentSubject) AttachmentName() string { return s.attachment }
 
 func newSubsystemAttachmentSubject(
-	sourceFile, subsystem, attachment string,
-	segments ...string,
+	sourceFile string, coordinates subsystemAttachmentCoordinates, segments []string,
 ) SubsystemAttachmentSubject {
 	return subsystemAttachmentSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		subsystem:  subsystem,
-		attachment: attachment,
+		provenance:                     newProvenance(sourceFile, segments...),
+		subsystemAttachmentCoordinates: coordinates,
 	}
 }
 
@@ -797,6 +848,10 @@ type AuthoredAnnotationSubject interface {
 
 type authoredAnnotationSubject struct {
 	provenance
+	authoredAnnotationCoordinates
+}
+
+type authoredAnnotationCoordinates struct {
 	document  string
 	scope     string
 	component string
@@ -806,7 +861,9 @@ type authoredAnnotationSubject struct {
 
 func (authoredAnnotationSubject) authoredAnnotation() {}
 
-func (s authoredAnnotationSubject) AuthoringDocumentKind() string { return s.document }
+func (s authoredAnnotationSubject) AuthoringDocumentKind() string {
+	return s.authoredAnnotationCoordinates.document
+}
 
 func (s authoredAnnotationSubject) AnnotationScopePath() string { return s.scope }
 
@@ -817,16 +874,11 @@ func (s authoredAnnotationSubject) AnnotationKey() string { return s.key }
 func (s authoredAnnotationSubject) AnnotationSubkey() string { return s.subkey }
 
 func newAuthoredAnnotationSubject(
-	sourceFile, document, scope, component, key, subkey string,
-	segments ...string,
+	sourceFile string, coordinates authoredAnnotationCoordinates, segments []string,
 ) AuthoredAnnotationSubject {
 	return authoredAnnotationSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		document:   document,
-		scope:      scope,
-		component:  component,
-		key:        key,
-		subkey:     subkey,
+		provenance:                    newProvenance(sourceFile, segments...),
+		authoredAnnotationCoordinates: coordinates,
 	}
 }
 
@@ -896,6 +948,10 @@ type BoundaryPlacementSubject interface {
 
 type boundaryPlacementSubject struct {
 	provenance
+	boundaryPlacementCoordinates
+}
+
+type boundaryPlacementCoordinates struct {
 	document  string
 	boundary  string
 	reference string
@@ -904,7 +960,9 @@ type boundaryPlacementSubject struct {
 
 func (boundaryPlacementSubject) boundaryPlacement() {}
 
-func (s boundaryPlacementSubject) AuthoringDocumentKind() string { return s.document }
+func (s boundaryPlacementSubject) AuthoringDocumentKind() string {
+	return s.boundaryPlacementCoordinates.document
+}
 
 func (s boundaryPlacementSubject) BoundaryPath() string { return s.boundary }
 
@@ -913,15 +971,11 @@ func (s boundaryPlacementSubject) PlacementReference() string { return s.referen
 func (s boundaryPlacementSubject) PlacementAxis() string { return s.axis }
 
 func newBoundaryPlacementSubject(
-	sourceFile, document, boundary, reference, axis string,
-	segments ...string,
+	sourceFile string, coordinates boundaryPlacementCoordinates, segments []string,
 ) BoundaryPlacementSubject {
 	return boundaryPlacementSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		document:   document,
-		boundary:   boundary,
-		reference:  reference,
-		axis:       axis,
+		provenance:                   newProvenance(sourceFile, segments...),
+		boundaryPlacementCoordinates: coordinates,
 	}
 }
 
@@ -982,6 +1036,10 @@ type ReleaseEdgeConfigurationSubject interface {
 
 type releaseEdgeConfigurationSubject struct {
 	provenance
+	releaseEdgeConfigurationCoordinates
+}
+
+type releaseEdgeConfigurationCoordinates struct {
 	document string
 	boundary string
 	node     string
@@ -991,7 +1049,9 @@ type releaseEdgeConfigurationSubject struct {
 
 func (releaseEdgeConfigurationSubject) releaseEdgeConfiguration() {}
 
-func (s releaseEdgeConfigurationSubject) AuthoringDocumentKind() string { return s.document }
+func (s releaseEdgeConfigurationSubject) AuthoringDocumentKind() string {
+	return s.releaseEdgeConfigurationCoordinates.document
+}
 
 func (s releaseEdgeConfigurationSubject) BoundaryPath() string { return s.boundary }
 
@@ -1002,16 +1062,11 @@ func (s releaseEdgeConfigurationSubject) SocketName() string { return s.socket }
 func (s releaseEdgeConfigurationSubject) AliasName() string { return s.alias }
 
 func newReleaseEdgeConfigurationSubject(
-	sourceFile, document, boundary, node, socket, alias string,
-	segments ...string,
+	sourceFile string, coordinates releaseEdgeConfigurationCoordinates, segments []string,
 ) ReleaseEdgeConfigurationSubject {
 	return releaseEdgeConfigurationSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		document:   document,
-		boundary:   boundary,
-		node:       node,
-		socket:     socket,
-		alias:      alias,
+		provenance:                          newProvenance(sourceFile, segments...),
+		releaseEdgeConfigurationCoordinates: coordinates,
 	}
 }
 
@@ -1047,6 +1102,10 @@ type NodeAttachmentSocketSubject interface {
 
 type nodeAttachmentSocketSubject struct {
 	provenance
+	nodeAttachmentSocketCoordinates
+}
+
+type nodeAttachmentSocketCoordinates struct {
 	node       string
 	attachment string
 	socket     string
@@ -1061,24 +1120,20 @@ func (s nodeAttachmentSocketSubject) AttachmentName() string { return s.attachme
 func (s nodeAttachmentSocketSubject) SocketName() string { return s.socket }
 
 func newNodeAttachmentSocketSubject(
-	sourceFile, node, attachment, socket string,
-	segments ...string,
+	sourceFile string, coordinates nodeAttachmentSocketCoordinates, segments []string,
 ) NodeAttachmentSocketSubject {
-	return newNodeAttachmentSocketSubjectWrittenIn("", sourceFile, node, attachment, socket, segments...)
+	return newNodeAttachmentSocketSubjectWrittenIn("", sourceFile, coordinates, segments)
 }
 
 // newNodeAttachmentSocketSubjectWrittenIn is [newNodeAttachmentSocketSubject] for
 // a socket whose attachment's site records which authoring document it was
 // written in.
 func newNodeAttachmentSocketSubjectWrittenIn(
-	document, sourceFile, node, attachment, socket string,
-	segments ...string,
+	document, sourceFile string, coordinates nodeAttachmentSocketCoordinates, segments []string,
 ) NodeAttachmentSocketSubject {
 	return nodeAttachmentSocketSubject{
-		provenance: newProvenanceIn(document, sourceFile, segments...),
-		node:       node,
-		attachment: attachment,
-		socket:     socket,
+		provenance:                      newProvenance(sourceFile, segments...).writtenIn(document),
+		nodeAttachmentSocketCoordinates: coordinates,
 	}
 }
 
@@ -1103,6 +1158,10 @@ type NodeSlotSubject interface {
 
 type nodeSlotSubject struct {
 	provenance
+	nodeSlotCoordinates
+}
+
+type nodeSlotCoordinates struct {
 	node string
 	slot string
 }
@@ -1113,17 +1172,20 @@ func (s nodeSlotSubject) NodeID() string { return s.node }
 
 func (s nodeSlotSubject) SlotName() string { return s.slot }
 
-func newNodeSlotSubject(sourceFile, node, slot string, segments ...string) NodeSlotSubject {
-	return newNodeSlotSubjectWrittenIn("", sourceFile, node, slot, segments...)
+func newNodeSlotSubject(
+	sourceFile string, coordinates nodeSlotCoordinates, segments []string,
+) NodeSlotSubject {
+	return newNodeSlotSubjectWrittenIn("", sourceFile, coordinates, segments)
 }
 
 // newNodeSlotSubjectWrittenIn is [newNodeSlotSubject] for a slot whose fill's
 // site records which authoring document it was written in.
-func newNodeSlotSubjectWrittenIn(document, sourceFile, node, slot string, segments ...string) NodeSlotSubject {
+func newNodeSlotSubjectWrittenIn(
+	document, sourceFile string, coordinates nodeSlotCoordinates, segments []string,
+) NodeSlotSubject {
 	return nodeSlotSubject{
-		provenance: newProvenanceIn(document, sourceFile, segments...),
-		node:       node,
-		slot:       slot,
+		provenance:          newProvenance(sourceFile, segments...).writtenIn(document),
+		nodeSlotCoordinates: coordinates,
 	}
 }
 
@@ -1144,6 +1206,10 @@ type NodeMechanismSubject interface {
 
 type nodeMechanismSubject struct {
 	provenance
+	nodeMechanismCoordinates
+}
+
+type nodeMechanismCoordinates struct {
 	node      string
 	mechanism string
 }
@@ -1154,11 +1220,12 @@ func (s nodeMechanismSubject) NodeID() string { return s.node }
 
 func (s nodeMechanismSubject) MechanismName() string { return s.mechanism }
 
-func newNodeMechanismSubject(sourceFile, node, mechanism string, segments ...string) NodeMechanismSubject {
+func newNodeMechanismSubject(
+	sourceFile string, coordinates nodeMechanismCoordinates, segments []string,
+) NodeMechanismSubject {
 	return nodeMechanismSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		mechanism:  mechanism,
+		provenance:               newProvenance(sourceFile, segments...),
+		nodeMechanismCoordinates: coordinates,
 	}
 }
 
@@ -1182,6 +1249,10 @@ type NodeMechanismDeliveryKeySubject interface {
 
 type nodeMechanismDeliveryKeySubject struct {
 	provenance
+	nodeMechanismDeliveryKeyCoordinates
+}
+
+type nodeMechanismDeliveryKeyCoordinates struct {
 	node      string
 	mechanism string
 	key       string
@@ -1196,14 +1267,11 @@ func (s nodeMechanismDeliveryKeySubject) MechanismName() string { return s.mecha
 func (s nodeMechanismDeliveryKeySubject) DeliveryKey() string { return s.key }
 
 func newNodeMechanismDeliveryKeySubject(
-	sourceFile, node, mechanism, key string,
-	segments ...string,
+	sourceFile string, coordinates nodeMechanismDeliveryKeyCoordinates, segments []string,
 ) NodeMechanismDeliveryKeySubject {
 	return nodeMechanismDeliveryKeySubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		mechanism:  mechanism,
-		key:        key,
+		provenance:                          newProvenance(sourceFile, segments...),
+		nodeMechanismDeliveryKeyCoordinates: coordinates,
 	}
 }
 
@@ -1248,6 +1316,10 @@ type InjectDeliverySubject interface {
 
 type injectDeliverySubject struct {
 	provenance
+	injectDeliveryCoordinates
+}
+
+type injectDeliveryCoordinates struct {
 	document  string
 	block     string
 	mechanism string
@@ -1255,7 +1327,9 @@ type injectDeliverySubject struct {
 
 func (injectDeliverySubject) injectDelivery() {}
 
-func (s injectDeliverySubject) AuthoringDocumentKind() string { return s.document }
+func (s injectDeliverySubject) AuthoringDocumentKind() string {
+	return s.injectDeliveryCoordinates.document
+}
 
 func (s injectDeliverySubject) InjectBlockPath() string { return s.block }
 
@@ -1266,14 +1340,11 @@ func (s injectDeliverySubject) MechanismName() string { return s.mechanism }
 // wrote it in. The kind has no second constructor: its document is always
 // known, because the block's identity includes it.
 func newInjectDeliverySubject(
-	sourceFile, document, block, mechanism string,
-	segments ...string,
+	sourceFile string, coordinates injectDeliveryCoordinates, segments []string,
 ) InjectDeliverySubject {
 	return injectDeliverySubject{
-		provenance: newProvenanceIn(document, sourceFile, segments...),
-		document:   document,
-		block:      block,
-		mechanism:  mechanism,
+		provenance:                newProvenance(sourceFile, segments...).writtenIn(coordinates.document),
+		injectDeliveryCoordinates: coordinates,
 	}
 }
 
@@ -1297,6 +1368,10 @@ type NodePillarLeafSubject interface {
 
 type nodePillarLeafSubject struct {
 	provenance
+	nodePillarLeafCoordinates
+}
+
+type nodePillarLeafCoordinates struct {
 	node   string
 	pillar string
 	leaf   string
@@ -1311,14 +1386,11 @@ func (s nodePillarLeafSubject) PillarName() string { return s.pillar }
 func (s nodePillarLeafSubject) LeafName() string { return s.leaf }
 
 func newNodePillarLeafSubject(
-	sourceFile, node, pillar, leaf string,
-	segments ...string,
+	sourceFile string, coordinates nodePillarLeafCoordinates, segments []string,
 ) NodePillarLeafSubject {
 	return nodePillarLeafSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		pillar:     pillar,
-		leaf:       leaf,
+		provenance:                newProvenance(sourceFile, segments...),
+		nodePillarLeafCoordinates: coordinates,
 	}
 }
 
@@ -1339,6 +1411,10 @@ type NodeParameterSubject interface {
 
 type nodeParameterSubject struct {
 	provenance
+	nodeParameterCoordinates
+}
+
+type nodeParameterCoordinates struct {
 	node      string
 	parameter string
 }
@@ -1349,11 +1425,12 @@ func (s nodeParameterSubject) NodeID() string { return s.node }
 
 func (s nodeParameterSubject) ParameterName() string { return s.parameter }
 
-func newNodeParameterSubject(sourceFile, node, parameter string, segments ...string) NodeParameterSubject {
+func newNodeParameterSubject(
+	sourceFile string, coordinates nodeParameterCoordinates, segments []string,
+) NodeParameterSubject {
 	return nodeParameterSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		parameter:  parameter,
+		provenance:               newProvenance(sourceFile, segments...),
+		nodeParameterCoordinates: coordinates,
 	}
 }
 
@@ -1383,6 +1460,10 @@ type NodeAttachmentPillarLeafSubject interface {
 
 type nodeAttachmentPillarLeafSubject struct {
 	provenance
+	nodeAttachmentPillarLeafCoordinates
+}
+
+type nodeAttachmentPillarLeafCoordinates struct {
 	node       string
 	attachment string
 	pillar     string
@@ -1400,15 +1481,11 @@ func (s nodeAttachmentPillarLeafSubject) PillarName() string { return s.pillar }
 func (s nodeAttachmentPillarLeafSubject) LeafName() string { return s.leaf }
 
 func newNodeAttachmentPillarLeafSubject(
-	sourceFile, node, attachment, pillar, leaf string,
-	segments ...string,
+	sourceFile string, coordinates nodeAttachmentPillarLeafCoordinates, segments []string,
 ) NodeAttachmentPillarLeafSubject {
 	return nodeAttachmentPillarLeafSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		attachment: attachment,
-		pillar:     pillar,
-		leaf:       leaf,
+		provenance:                          newProvenance(sourceFile, segments...),
+		nodeAttachmentPillarLeafCoordinates: coordinates,
 	}
 }
 
@@ -1434,6 +1511,10 @@ type NodeLocalsKeySubject interface {
 
 type nodeLocalsKeySubject struct {
 	provenance
+	nodeLocalsKeyCoordinates
+}
+
+type nodeLocalsKeyCoordinates struct {
 	node string
 	key  string
 }
@@ -1444,11 +1525,12 @@ func (s nodeLocalsKeySubject) NodeID() string { return s.node }
 
 func (s nodeLocalsKeySubject) LocalsKey() string { return s.key }
 
-func newNodeLocalsKeySubject(sourceFile, node, key string, segments ...string) NodeLocalsKeySubject {
+func newNodeLocalsKeySubject(
+	sourceFile string, coordinates nodeLocalsKeyCoordinates, segments []string,
+) NodeLocalsKeySubject {
 	return nodeLocalsKeySubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		key:        key,
+		provenance:               newProvenance(sourceFile, segments...),
+		nodeLocalsKeyCoordinates: coordinates,
 	}
 }
 
@@ -1485,6 +1567,10 @@ type NodeAttachmentLocalsKeySubject interface {
 
 type nodeAttachmentLocalsKeySubject struct {
 	provenance
+	nodeAttachmentLocalsKeyCoordinates
+}
+
+type nodeAttachmentLocalsKeyCoordinates struct {
 	node       string
 	attachment string
 	key        string
@@ -1499,14 +1585,11 @@ func (s nodeAttachmentLocalsKeySubject) AttachmentName() string { return s.attac
 func (s nodeAttachmentLocalsKeySubject) LocalsKey() string { return s.key }
 
 func newNodeAttachmentLocalsKeySubject(
-	sourceFile, node, attachment, key string,
-	segments ...string,
+	sourceFile string, coordinates nodeAttachmentLocalsKeyCoordinates, segments []string,
 ) NodeAttachmentLocalsKeySubject {
 	return nodeAttachmentLocalsKeySubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		attachment: attachment,
-		key:        key,
+		provenance:                         newProvenance(sourceFile, segments...),
+		nodeAttachmentLocalsKeyCoordinates: coordinates,
 	}
 }
 
@@ -1545,6 +1628,10 @@ type BoundaryAttachmentLocalsKeySubject interface {
 
 type boundaryAttachmentLocalsKeySubject struct {
 	provenance
+	boundaryAttachmentLocalsKeyCoordinates
+}
+
+type boundaryAttachmentLocalsKeyCoordinates struct {
 	boundary   string
 	attachment string
 	key        string
@@ -1559,14 +1646,11 @@ func (s boundaryAttachmentLocalsKeySubject) AttachmentName() string { return s.a
 func (s boundaryAttachmentLocalsKeySubject) LocalsKey() string { return s.key }
 
 func newBoundaryAttachmentLocalsKeySubject(
-	sourceFile, boundary, attachment, key string,
-	segments ...string,
+	sourceFile string, coordinates boundaryAttachmentLocalsKeyCoordinates, segments []string,
 ) BoundaryAttachmentLocalsKeySubject {
 	return boundaryAttachmentLocalsKeySubject{
-		provenance: newProvenance(sourceFile, segments...),
-		boundary:   boundary,
-		attachment: attachment,
-		key:        key,
+		provenance:                             newProvenance(sourceFile, segments...),
+		boundaryAttachmentLocalsKeyCoordinates: coordinates,
 	}
 }
 
@@ -1606,6 +1690,10 @@ type NodeTemplateFieldSubject interface {
 
 type nodeTemplateFieldSubject struct {
 	provenance
+	nodeTemplateFieldCoordinates
+}
+
+type nodeTemplateFieldCoordinates struct {
 	node  string
 	field string
 }
@@ -1617,13 +1705,11 @@ func (s nodeTemplateFieldSubject) NodeID() string { return s.node }
 func (s nodeTemplateFieldSubject) TemplateField() string { return s.field }
 
 func newNodeTemplateFieldSubject(
-	sourceFile, node, field string,
-	segments ...string,
+	sourceFile string, coordinates nodeTemplateFieldCoordinates, segments []string,
 ) NodeTemplateFieldSubject {
 	return nodeTemplateFieldSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		field:      field,
+		provenance:                   newProvenance(sourceFile, segments...),
+		nodeTemplateFieldCoordinates: coordinates,
 	}
 }
 
@@ -1669,6 +1755,10 @@ type NodeAttachmentTemplateFieldSubject interface {
 
 type nodeAttachmentTemplateFieldSubject struct {
 	provenance
+	nodeAttachmentTemplateFieldCoordinates
+}
+
+type nodeAttachmentTemplateFieldCoordinates struct {
 	node       string
 	attachment string
 	field      string
@@ -1683,14 +1773,11 @@ func (s nodeAttachmentTemplateFieldSubject) AttachmentName() string { return s.a
 func (s nodeAttachmentTemplateFieldSubject) TemplateField() string { return s.field }
 
 func newNodeAttachmentTemplateFieldSubject(
-	sourceFile, node, attachment, field string,
-	segments ...string,
+	sourceFile string, coordinates nodeAttachmentTemplateFieldCoordinates, segments []string,
 ) NodeAttachmentTemplateFieldSubject {
 	return nodeAttachmentTemplateFieldSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		attachment: attachment,
-		field:      field,
+		provenance:                             newProvenance(sourceFile, segments...),
+		nodeAttachmentTemplateFieldCoordinates: coordinates,
 	}
 }
 
@@ -1742,6 +1829,10 @@ type BoundaryAttachmentTemplateFieldSubject interface {
 
 type boundaryAttachmentTemplateFieldSubject struct {
 	provenance
+	boundaryAttachmentTemplateFieldCoordinates
+}
+
+type boundaryAttachmentTemplateFieldCoordinates struct {
 	boundary   string
 	attachment string
 	field      string
@@ -1756,14 +1847,11 @@ func (s boundaryAttachmentTemplateFieldSubject) AttachmentName() string { return
 func (s boundaryAttachmentTemplateFieldSubject) TemplateField() string { return s.field }
 
 func newBoundaryAttachmentTemplateFieldSubject(
-	sourceFile, boundary, attachment, field string,
-	segments ...string,
+	sourceFile string, coordinates boundaryAttachmentTemplateFieldCoordinates, segments []string,
 ) BoundaryAttachmentTemplateFieldSubject {
 	return boundaryAttachmentTemplateFieldSubject{
 		provenance: newProvenance(sourceFile, segments...),
-		boundary:   boundary,
-		attachment: attachment,
-		field:      field,
+		boundaryAttachmentTemplateFieldCoordinates: coordinates,
 	}
 }
 
@@ -1813,6 +1901,10 @@ type BoundaryPathTemplateFieldSubject interface {
 
 type boundaryPathTemplateFieldSubject struct {
 	provenance
+	boundaryPathTemplateFieldCoordinates
+}
+
+type boundaryPathTemplateFieldCoordinates struct {
 	boundary string
 	field    string
 }
@@ -1824,13 +1916,11 @@ func (s boundaryPathTemplateFieldSubject) BoundaryPath() string { return s.bound
 func (s boundaryPathTemplateFieldSubject) PathTemplateField() string { return s.field }
 
 func newBoundaryPathTemplateFieldSubject(
-	sourceFile, boundary, field string,
-	segments ...string,
+	sourceFile string, coordinates boundaryPathTemplateFieldCoordinates, segments []string,
 ) BoundaryPathTemplateFieldSubject {
 	return boundaryPathTemplateFieldSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		boundary:   boundary,
-		field:      field,
+		provenance:                           newProvenance(sourceFile, segments...),
+		boundaryPathTemplateFieldCoordinates: coordinates,
 	}
 }
 
@@ -1854,6 +1944,10 @@ type NodeProvidesKeySubject interface {
 
 type nodeProvidesKeySubject struct {
 	provenance
+	nodeProvidesKeyCoordinates
+}
+
+type nodeProvidesKeyCoordinates struct {
 	node string
 	key  string
 }
@@ -1864,11 +1958,12 @@ func (s nodeProvidesKeySubject) NodeID() string { return s.node }
 
 func (s nodeProvidesKeySubject) ProvidesKey() string { return s.key }
 
-func newNodeProvidesKeySubject(sourceFile, node, key string, segments ...string) NodeProvidesKeySubject {
+func newNodeProvidesKeySubject(
+	sourceFile string, coordinates nodeProvidesKeyCoordinates, segments []string,
+) NodeProvidesKeySubject {
 	return nodeProvidesKeySubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		key:        key,
+		provenance:                 newProvenance(sourceFile, segments...),
+		nodeProvidesKeyCoordinates: coordinates,
 	}
 }
 
@@ -1891,6 +1986,10 @@ type NodePipelineStepSubject interface {
 
 type nodePipelineStepSubject struct {
 	provenance
+	nodePipelineStepCoordinates
+}
+
+type nodePipelineStepCoordinates struct {
 	node   string
 	stepID string
 }
@@ -1901,11 +2000,12 @@ func (s nodePipelineStepSubject) NodeID() string { return s.node }
 
 func (s nodePipelineStepSubject) StepID() string { return s.stepID }
 
-func newNodePipelineStepSubject(sourceFile, node, step string, segments ...string) NodePipelineStepSubject {
+func newNodePipelineStepSubject(
+	sourceFile string, coordinates nodePipelineStepCoordinates, segments []string,
+) NodePipelineStepSubject {
 	return nodePipelineStepSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		stepID:     step,
+		provenance:                  newProvenance(sourceFile, segments...),
+		nodePipelineStepCoordinates: coordinates,
 	}
 }
 
@@ -1941,6 +2041,10 @@ type NodeAttachmentPipelineStepSubject interface {
 
 type nodeAttachmentPipelineStepSubject struct {
 	provenance
+	nodeAttachmentPipelineStepCoordinates
+}
+
+type nodeAttachmentPipelineStepCoordinates struct {
 	node       string
 	attachment string
 	stepID     string
@@ -1955,14 +2059,11 @@ func (s nodeAttachmentPipelineStepSubject) AttachmentName() string { return s.at
 func (s nodeAttachmentPipelineStepSubject) StepID() string { return s.stepID }
 
 func newNodeAttachmentPipelineStepSubject(
-	sourceFile, node, attachment, step string,
-	segments ...string,
+	sourceFile string, coordinates nodeAttachmentPipelineStepCoordinates, segments []string,
 ) NodeAttachmentPipelineStepSubject {
 	return nodeAttachmentPipelineStepSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		attachment: attachment,
-		stepID:     step,
+		provenance:                            newProvenance(sourceFile, segments...),
+		nodeAttachmentPipelineStepCoordinates: coordinates,
 	}
 }
 
@@ -1999,6 +2100,10 @@ type NodePathSubject interface {
 
 type nodePathSubject struct {
 	provenance
+	nodePathCoordinates
+}
+
+type nodePathCoordinates struct {
 	node string
 	path string
 }
@@ -2009,11 +2114,12 @@ func (s nodePathSubject) NodeID() string { return s.node }
 
 func (s nodePathSubject) EmittedPath() string { return s.path }
 
-func newNodePathSubject(sourceFile, node, path string, segments ...string) NodePathSubject {
+func newNodePathSubject(
+	sourceFile string, coordinates nodePathCoordinates, segments []string,
+) NodePathSubject {
 	return nodePathSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		path:       path,
+		provenance:          newProvenance(sourceFile, segments...),
+		nodePathCoordinates: coordinates,
 	}
 }
 
@@ -2055,6 +2161,10 @@ type NodeAttachmentPathSubject interface {
 
 type nodeAttachmentPathSubject struct {
 	provenance
+	nodeAttachmentPathCoordinates
+}
+
+type nodeAttachmentPathCoordinates struct {
 	node       string
 	attachment string
 	path       string
@@ -2069,14 +2179,11 @@ func (s nodeAttachmentPathSubject) AttachmentName() string { return s.attachment
 func (s nodeAttachmentPathSubject) EmittedPath() string { return s.path }
 
 func newNodeAttachmentPathSubject(
-	sourceFile, node, attachment, path string,
-	segments ...string,
+	sourceFile string, coordinates nodeAttachmentPathCoordinates, segments []string,
 ) NodeAttachmentPathSubject {
 	return nodeAttachmentPathSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		attachment: attachment,
-		path:       path,
+		provenance:                    newProvenance(sourceFile, segments...),
+		nodeAttachmentPathCoordinates: coordinates,
 	}
 }
 
@@ -2118,6 +2225,10 @@ type BoundaryAttachmentPathSubject interface {
 
 type boundaryAttachmentPathSubject struct {
 	provenance
+	boundaryAttachmentPathCoordinates
+}
+
+type boundaryAttachmentPathCoordinates struct {
 	boundary   string
 	attachment string
 	path       string
@@ -2132,14 +2243,11 @@ func (s boundaryAttachmentPathSubject) AttachmentName() string { return s.attach
 func (s boundaryAttachmentPathSubject) EmittedPath() string { return s.path }
 
 func newBoundaryAttachmentPathSubject(
-	sourceFile, boundary, attachment, path string,
-	segments ...string,
+	sourceFile string, coordinates boundaryAttachmentPathCoordinates, segments []string,
 ) BoundaryAttachmentPathSubject {
 	return boundaryAttachmentPathSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		boundary:   boundary,
-		attachment: attachment,
-		path:       path,
+		provenance:                        newProvenance(sourceFile, segments...),
+		boundaryAttachmentPathCoordinates: coordinates,
 	}
 }
 
@@ -2178,6 +2286,10 @@ type AssemblyPathProviderSubject interface {
 
 type assemblyPathProviderSubject struct {
 	provenance
+	assemblyPathProviderCoordinates
+}
+
+type assemblyPathProviderCoordinates struct {
 	assemblyPath string
 	provider     string
 }
@@ -2189,12 +2301,11 @@ func (s assemblyPathProviderSubject) AssemblyPath() string { return s.assemblyPa
 func (s assemblyPathProviderSubject) ProviderName() string { return s.provider }
 
 func newAssemblyPathProviderSubject(
-	sourceFile, assemblyPath, provider string,
+	sourceFile string, coordinates assemblyPathProviderCoordinates,
 ) AssemblyPathProviderSubject {
 	return assemblyPathProviderSubject{
-		provenance:   newProvenance(sourceFile),
-		assemblyPath: assemblyPath,
-		provider:     provider,
+		provenance:                      newProvenance(sourceFile),
+		assemblyPathProviderCoordinates: coordinates,
 	}
 }
 
@@ -2227,6 +2338,10 @@ type BoundaryAttachmentSubject interface {
 
 type boundaryAttachmentSubject struct {
 	provenance
+	boundaryAttachmentCoordinates
+}
+
+type boundaryAttachmentCoordinates struct {
 	boundary   string
 	attachment string
 }
@@ -2238,13 +2353,11 @@ func (s boundaryAttachmentSubject) BoundaryPath() string { return s.boundary }
 func (s boundaryAttachmentSubject) AttachmentName() string { return s.attachment }
 
 func newBoundaryAttachmentSubject(
-	sourceFile, boundary, attachment string,
-	segments ...string,
+	sourceFile string, coordinates boundaryAttachmentCoordinates, segments []string,
 ) BoundaryAttachmentSubject {
 	return boundaryAttachmentSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		boundary:   boundary,
-		attachment: attachment,
+		provenance:                    newProvenance(sourceFile, segments...),
+		boundaryAttachmentCoordinates: coordinates,
 	}
 }
 
@@ -2284,6 +2397,10 @@ type BoundaryAttachmentPipelineStepSubject interface {
 
 type boundaryAttachmentPipelineStepSubject struct {
 	provenance
+	boundaryAttachmentPipelineStepCoordinates
+}
+
+type boundaryAttachmentPipelineStepCoordinates struct {
 	boundary   string
 	attachment string
 	stepID     string
@@ -2298,14 +2415,11 @@ func (s boundaryAttachmentPipelineStepSubject) AttachmentName() string { return 
 func (s boundaryAttachmentPipelineStepSubject) StepID() string { return s.stepID }
 
 func newBoundaryAttachmentPipelineStepSubject(
-	sourceFile, boundary, attachment, step string,
-	segments ...string,
+	sourceFile string, coordinates boundaryAttachmentPipelineStepCoordinates, segments []string,
 ) BoundaryAttachmentPipelineStepSubject {
 	return boundaryAttachmentPipelineStepSubject{
 		provenance: newProvenance(sourceFile, segments...),
-		boundary:   boundary,
-		attachment: attachment,
-		stepID:     step,
+		boundaryAttachmentPipelineStepCoordinates: coordinates,
 	}
 }
 
@@ -2335,6 +2449,10 @@ type NodeArtifactSubject interface {
 
 type nodeArtifactSubject struct {
 	provenance
+	nodeArtifactCoordinates
+}
+
+type nodeArtifactCoordinates struct {
 	node     string
 	artifact string
 }
@@ -2345,11 +2463,12 @@ func (s nodeArtifactSubject) NodeID() string { return s.node }
 
 func (s nodeArtifactSubject) ArtifactName() string { return s.artifact }
 
-func newNodeArtifactSubject(sourceFile, node, artifact string, segments ...string) NodeArtifactSubject {
+func newNodeArtifactSubject(
+	sourceFile string, coordinates nodeArtifactCoordinates, segments []string,
+) NodeArtifactSubject {
 	return nodeArtifactSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		artifact:   artifact,
+		provenance:              newProvenance(sourceFile, segments...),
+		nodeArtifactCoordinates: coordinates,
 	}
 }
 
@@ -2401,6 +2520,10 @@ type NodeArtifactsEntrySubject interface {
 
 type nodeArtifactsEntrySubject struct {
 	provenance
+	nodeArtifactsEntryCoordinates
+}
+
+type nodeArtifactsEntryCoordinates struct {
 	node  string
 	entry string
 }
@@ -2412,12 +2535,11 @@ func (s nodeArtifactsEntrySubject) NodeID() string { return s.node }
 func (s nodeArtifactsEntrySubject) ArtifactsEntryKey() string { return s.entry }
 
 func newNodeArtifactsEntrySubject(
-	sourceFile, node, entry string, segments ...string,
+	sourceFile string, coordinates nodeArtifactsEntryCoordinates, segments []string,
 ) NodeArtifactsEntrySubject {
 	return nodeArtifactsEntrySubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		entry:      entry,
+		provenance:                    newProvenance(sourceFile, segments...),
+		nodeArtifactsEntryCoordinates: coordinates,
 	}
 }
 
@@ -2466,6 +2588,10 @@ type NodeRecipeImportFieldSubject interface {
 
 type nodeRecipeImportFieldSubject struct {
 	provenance
+	nodeRecipeImportFieldCoordinates
+}
+
+type nodeRecipeImportFieldCoordinates struct {
 	node  string
 	field string
 }
@@ -2477,12 +2603,11 @@ func (s nodeRecipeImportFieldSubject) NodeID() string { return s.node }
 func (s nodeRecipeImportFieldSubject) RecipeImportField() string { return s.field }
 
 func newNodeRecipeImportFieldSubject(
-	sourceFile, node, field string, segments ...string,
+	sourceFile string, coordinates nodeRecipeImportFieldCoordinates, segments []string,
 ) NodeRecipeImportFieldSubject {
 	return nodeRecipeImportFieldSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		field:      field,
+		provenance:                       newProvenance(sourceFile, segments...),
+		nodeRecipeImportFieldCoordinates: coordinates,
 	}
 }
 
@@ -2518,6 +2643,10 @@ type NodeRecipeBoundaryBlockSubject interface {
 
 type nodeRecipeBoundaryBlockSubject struct {
 	provenance
+	nodeRecipeBoundaryBlockCoordinates
+}
+
+type nodeRecipeBoundaryBlockCoordinates struct {
 	node  string
 	block string
 }
@@ -2529,12 +2658,11 @@ func (s nodeRecipeBoundaryBlockSubject) NodeID() string { return s.node }
 func (s nodeRecipeBoundaryBlockSubject) RecipeBoundaryBlock() string { return s.block }
 
 func newNodeRecipeBoundaryBlockSubject(
-	sourceFile, node, block string, segments ...string,
+	sourceFile string, coordinates nodeRecipeBoundaryBlockCoordinates, segments []string,
 ) NodeRecipeBoundaryBlockSubject {
 	return nodeRecipeBoundaryBlockSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		block:      block,
+		provenance:                         newProvenance(sourceFile, segments...),
+		nodeRecipeBoundaryBlockCoordinates: coordinates,
 	}
 }
 
@@ -2571,6 +2699,10 @@ type NodeAttachmentArtifactSubject interface {
 
 type nodeAttachmentArtifactSubject struct {
 	provenance
+	nodeAttachmentArtifactCoordinates
+}
+
+type nodeAttachmentArtifactCoordinates struct {
 	node       string
 	attachment string
 	artifact   string
@@ -2585,14 +2717,11 @@ func (s nodeAttachmentArtifactSubject) AttachmentName() string { return s.attach
 func (s nodeAttachmentArtifactSubject) ArtifactName() string { return s.artifact }
 
 func newNodeAttachmentArtifactSubject(
-	sourceFile, node, attachment, artifact string,
-	segments ...string,
+	sourceFile string, coordinates nodeAttachmentArtifactCoordinates, segments []string,
 ) NodeAttachmentArtifactSubject {
 	return nodeAttachmentArtifactSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		node:       node,
-		attachment: attachment,
-		artifact:   artifact,
+		provenance:                        newProvenance(sourceFile, segments...),
+		nodeAttachmentArtifactCoordinates: coordinates,
 	}
 }
 
@@ -2634,6 +2763,10 @@ type BoundaryAttachmentArtifactSubject interface {
 
 type boundaryAttachmentArtifactSubject struct {
 	provenance
+	boundaryAttachmentArtifactCoordinates
+}
+
+type boundaryAttachmentArtifactCoordinates struct {
 	boundary   string
 	attachment string
 	artifact   string
@@ -2648,14 +2781,11 @@ func (s boundaryAttachmentArtifactSubject) AttachmentName() string { return s.at
 func (s boundaryAttachmentArtifactSubject) ArtifactName() string { return s.artifact }
 
 func newBoundaryAttachmentArtifactSubject(
-	sourceFile, boundary, attachment, artifact string,
-	segments ...string,
+	sourceFile string, coordinates boundaryAttachmentArtifactCoordinates, segments []string,
 ) BoundaryAttachmentArtifactSubject {
 	return boundaryAttachmentArtifactSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		boundary:   boundary,
-		attachment: attachment,
-		artifact:   artifact,
+		provenance:                            newProvenance(sourceFile, segments...),
+		boundaryAttachmentArtifactCoordinates: coordinates,
 	}
 }
 
@@ -2692,6 +2822,10 @@ type ModuleSubject interface {
 
 type moduleSubject struct {
 	provenance
+	moduleCoordinates
+}
+
+type moduleCoordinates struct {
 	modulePath string
 }
 
@@ -2699,10 +2833,10 @@ func (moduleSubject) module() {}
 
 func (s moduleSubject) ModulePath() string { return s.modulePath }
 
-func newModuleSubject(sourceFile, module string, segments ...string) ModuleSubject {
+func newModuleSubject(sourceFile string, coordinates moduleCoordinates, segments []string) ModuleSubject {
 	return moduleSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		modulePath: module,
+		provenance:        newProvenance(sourceFile, segments...),
+		moduleCoordinates: coordinates,
 	}
 }
 
@@ -2761,6 +2895,10 @@ type BoundaryComponentReferenceSubject interface {
 
 type boundaryComponentReferenceSubject struct {
 	provenance
+	boundaryComponentReferenceCoordinates
+}
+
+type boundaryComponentReferenceCoordinates struct {
 	reference string
 }
 
@@ -2769,11 +2907,10 @@ func (boundaryComponentReferenceSubject) boundaryComponentReference() {}
 func (s boundaryComponentReferenceSubject) ComponentReference() string { return s.reference }
 
 func newBoundaryComponentReferenceSubject(
-	sourceFile, reference string,
-	segments ...string,
+	sourceFile string, coordinates boundaryComponentReferenceCoordinates, segments []string,
 ) BoundaryComponentReferenceSubject {
 	return boundaryComponentReferenceSubject{
-		provenance: newProvenance(sourceFile, segments...),
-		reference:  reference,
+		provenance:                            newProvenance(sourceFile, segments...),
+		boundaryComponentReferenceCoordinates: coordinates,
 	}
 }

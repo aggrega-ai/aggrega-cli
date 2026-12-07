@@ -106,12 +106,11 @@ func newProvenance(sourceFile string, segments ...string) provenance {
 	}
 }
 
-// newProvenanceIn is [newProvenance] for a subject whose site says which
-// authoring document it was written in. It delegates the attribution rather
-// than assembling it again, so the file and the locator still have one home and
-// the document is the only thing added.
-func newProvenanceIn(document, sourceFile string, segments ...string) provenance {
-	p := newProvenance(sourceFile, segments...)
+// writtenIn is p for a subject whose site says which authoring document it was
+// written in. It adds the document to an attribution [newProvenance] assembled
+// rather than assembling one again, so the file and the locator still have one
+// home and the document is the only thing added.
+func (p provenance) writtenIn(document string) provenance {
 	p.document = document
 	return p
 }

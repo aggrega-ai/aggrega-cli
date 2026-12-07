@@ -514,8 +514,8 @@ func RunOnNodeSockets[V View](
 		out := make([]NodeSocketSubject, 0, len(names))
 		for _, socket := range names {
 			out = append(out, newNodeSocketSubject(
-				node.SourceFile, node.ID, socket,
-				componentInnerSegments(node, authoredKeyUses, socket)...,
+				node.SourceFile, nodeSocketCoordinates{node: node.ID, socket: socket},
+				componentInnerSegments(node, authoredKeyUses, socket),
 			))
 		}
 		return out
@@ -560,7 +560,9 @@ func RunOnEdges[V View](
 		file, document, segments := connectionSite(
 			edge.Node, edge.Origin, edge.Socket, edge.Alias, edge.SynthesizedAlias)
 		subject := newEdgeSubjectWrittenIn(
-			document, file, edge.Node.ID, edge.Socket, edge.Alias, segments...,
+			document, file,
+			edgeCoordinates{node: edge.Node.ID, socket: edge.Socket, alias: edge.Alias},
+			segments,
 		)
 		out = append(out, check.Run(view, subject)...)
 	}
@@ -698,10 +700,16 @@ func RunOnOriginatedConnections[V View](
 			connection.Socket, connection.Alias, connection.SynthesizedAlias,
 		)
 		subject := newOriginatedConnectionSubjectWrittenIn(
-			document, file, connection.Node.ID,
-			connection.Origin.Kind, connection.Origin.Attachment,
-			connection.Socket, connection.Alias, connection.Target,
-			segments...,
+			document, file,
+			originatedConnectionCoordinates{
+				node:       connection.Node.ID,
+				kind:       connection.Origin.Kind,
+				attachment: connection.Origin.Attachment,
+				socket:     connection.Socket,
+				alias:      connection.Alias,
+				target:     connection.Target,
+			},
+			segments,
 		)
 		out = append(out, check.Run(view, subject)...)
 	}
@@ -776,13 +784,15 @@ func RunOnNodeAttachments[V View](
 		for _, attachment := range names {
 			if site, written := recordedAttachmentSite(sites, node.ID, attachment); written {
 				out = append(out, newNodeAttachmentSubjectWrittenIn(
-					site.Document, site.SourceFile, node.ID, attachment, attachmentSiteSegments(site)...,
+					site.Document, site.SourceFile,
+					nodeAttachmentCoordinates{node: node.ID, attachment: attachment},
+					attachmentSiteSegments(site),
 				))
 				continue
 			}
 			out = append(out, newNodeAttachmentSubject(
-				node.SourceFile, node.ID, attachment,
-				componentInnerSegments(node, authoredKeyFeatures, attachment)...,
+				node.SourceFile, nodeAttachmentCoordinates{node: node.ID, attachment: attachment},
+				componentInnerSegments(node, authoredKeyFeatures, attachment),
 			))
 		}
 		return out
@@ -832,16 +842,22 @@ func RunOnNodeAttachmentSockets[V View](
 			for _, socket := range sockets.AttachmentSockets(node.ID, attachment) {
 				if written {
 					out = append(out, newNodeAttachmentSocketSubjectWrittenIn(
-						site.Document, site.SourceFile, node.ID, attachment, socket,
-						attachmentSiteSegments(site, authoredKeyUses, socket)...,
+						site.Document, site.SourceFile,
+						nodeAttachmentSocketCoordinates{
+							node:       node.ID,
+							attachment: attachment,
+							socket:     socket,
+						},
+						attachmentSiteSegments(site, authoredKeyUses, socket),
 					))
 					continue
 				}
 				out = append(out, newNodeAttachmentSocketSubject(
-					node.SourceFile, node.ID, attachment, socket,
+					node.SourceFile,
+					nodeAttachmentSocketCoordinates{node: node.ID, attachment: attachment, socket: socket},
 					componentInnerSegments(
 						node, authoredKeyFeatures, attachment, authoredKeyUses, socket,
-					)...,
+					),
 				))
 			}
 		}
@@ -888,19 +904,21 @@ func RunOnNodeSlots[V View](
 		for _, slot := range names {
 			if site, written := recordedAttachmentSite(sites, node.ID, slot); written {
 				out = append(out, newNodeSlotSubjectWrittenIn(
-					site.Document, site.SourceFile, node.ID, slot, attachmentSiteSegments(site)...,
+					site.Document, site.SourceFile,
+					nodeSlotCoordinates{node: node.ID, slot: slot},
+					attachmentSiteSegments(site),
 				))
 				continue
 			}
 			if slices.Contains(carried, slot) {
 				out = append(out, newNodeSlotSubject(
-					node.SourceFile, node.ID, slot,
-					componentInnerSegments(node, authoredKeyFeatures, slot)...,
+					node.SourceFile, nodeSlotCoordinates{node: node.ID, slot: slot},
+					componentInnerSegments(node, authoredKeyFeatures, slot),
 				))
 				continue
 			}
 			out = append(out, newNodeSlotSubject(
-				node.SourceFile, node.ID, slot, componentInnerSegments(node)...,
+				node.SourceFile, nodeSlotCoordinates{node: node.ID, slot: slot}, componentInnerSegments(node),
 			))
 		}
 		return out
@@ -923,8 +941,8 @@ func RunOnNodeMechanisms[V View](
 		out := make([]NodeMechanismSubject, 0, len(names))
 		for _, mechanism := range names {
 			out = append(out, newNodeMechanismSubject(
-				node.SourceFile, node.ID, mechanism,
-				componentInnerSegments(node, authoredKeyInject, mechanism)...,
+				node.SourceFile, nodeMechanismCoordinates{node: node.ID, mechanism: mechanism},
+				componentInnerSegments(node, authoredKeyInject, mechanism),
 			))
 		}
 		return out
@@ -963,10 +981,11 @@ func RunOnNodeMechanismDeliveryKeys[V View](
 		for _, mechanism := range mechanisms.Mechanisms(node.ID) {
 			for _, key := range keys.DeliveryKeys(node.ID, mechanism) {
 				out = append(out, newNodeMechanismDeliveryKeySubject(
-					node.SourceFile, node.ID, mechanism, key,
+					node.SourceFile,
+					nodeMechanismDeliveryKeyCoordinates{node: node.ID, mechanism: mechanism, key: key},
 					componentInnerSegments(
 						node, authoredKeyInject, mechanism, key,
-					)...,
+					),
 				))
 			}
 		}
@@ -998,10 +1017,10 @@ func RunOnNodePillarLeaves[V View](
 		for _, pillar := range pillars.NodePillars(node.ID) {
 			for _, leaf := range leaves.NodePillarLeaves(node.ID, pillar) {
 				out = append(out, newNodePillarLeafSubject(
-					node.SourceFile, node.ID, pillar, leaf,
+					node.SourceFile, nodePillarLeafCoordinates{node: node.ID, pillar: pillar, leaf: leaf},
 					componentInnerSegments(
 						node, authoredKeyValues, pillar, leaf,
-					)...,
+					),
 				))
 			}
 		}
@@ -1037,8 +1056,8 @@ func RunOnNodeParameters[V View](
 		out := make([]NodeParameterSubject, 0, len(names))
 		for _, name := range names {
 			out = append(out, newNodeParameterSubject(
-				node.SourceFile, node.ID, name,
-				documentSpecSegments(authoredKeyParameters, name)...,
+				node.SourceFile, nodeParameterCoordinates{node: node.ID, parameter: name},
+				documentSpecSegments(authoredKeyParameters, name),
 			))
 		}
 		return out
@@ -1167,8 +1186,14 @@ func RunOnNodeAttachmentPillarLeaves[V View](
 						segments = authoredSiteSegments(nesting, leaf.Site, tail...)
 					}
 					out = append(out, newNodeAttachmentPillarLeafSubject(
-						pillar.SourceFile, node.ID, attachment, pillar.Value, leaf.Value,
-						segments...,
+						pillar.SourceFile,
+						nodeAttachmentPillarLeafCoordinates{
+							node:       node.ID,
+							attachment: attachment,
+							pillar:     pillar.Value,
+							leaf:       leaf.Value,
+						},
+						segments,
 					))
 				}
 			}
@@ -1214,8 +1239,8 @@ func RunOnNodeLocalsKeys[V View](
 		out := make([]NodeLocalsKeySubject, 0, len(entries))
 		for _, entry := range entries {
 			out = append(out, newNodeLocalsKeySubject(
-				entry.SourceFile, node.ID, entry.Value,
-				documentSpecSegments(authoredKeyLocals, entry.Value)...,
+				entry.SourceFile, nodeLocalsKeyCoordinates{node: node.ID, key: entry.Value},
+				documentSpecSegments(authoredKeyLocals, entry.Value),
 			))
 		}
 		return out
@@ -1255,8 +1280,13 @@ func RunOnNodeAttachmentLocalsKeys[V View](
 		for _, attachment := range attachments.Attachments(node.ID) {
 			for _, entry := range locals.AttachmentLocalsKeys(node.ID, attachment) {
 				out = append(out, newNodeAttachmentLocalsKeySubject(
-					entry.SourceFile, node.ID, attachment, entry.Value,
-					documentSpecSegments(authoredKeyLocals, entry.Value)...,
+					entry.SourceFile,
+					nodeAttachmentLocalsKeyCoordinates{
+						node:       node.ID,
+						attachment: attachment,
+						key:        entry.Value,
+					},
+					documentSpecSegments(authoredKeyLocals, entry.Value),
 				))
 			}
 		}
@@ -1292,8 +1322,13 @@ func RunOnBoundaryAttachmentLocalsKeys[V View](
 			for _, attachment := range attachments.BoundaryAttachments(boundary.Value) {
 				for _, entry := range locals.BoundaryAttachmentLocalsKeys(boundary.Value, attachment) {
 					out = append(out, newBoundaryAttachmentLocalsKeySubject(
-						entry.SourceFile, boundary.Value, attachment, entry.Value,
-						documentSpecSegments(authoredKeyLocals, entry.Value)...,
+						entry.SourceFile,
+						boundaryAttachmentLocalsKeyCoordinates{
+							boundary:   boundary.Value,
+							attachment: attachment,
+							key:        entry.Value,
+						},
+						documentSpecSegments(authoredKeyLocals, entry.Value),
 					))
 				}
 			}
@@ -1349,8 +1384,8 @@ func RunOnNodeTemplateFields[V View](
 		out := make([]NodeTemplateFieldSubject, 0, len(entries))
 		for _, entry := range entries {
 			out = append(out, newNodeTemplateFieldSubject(
-				entry.SourceFile, node.ID, entry.Value,
-				authoredFieldSegments(entry.AuthoredKeys)...,
+				entry.SourceFile, nodeTemplateFieldCoordinates{node: node.ID, field: entry.Value},
+				authoredFieldSegments(entry.AuthoredKeys),
 			))
 		}
 		return out
@@ -1392,8 +1427,13 @@ func RunOnNodeAttachmentTemplateFields[V View](
 		for _, attachment := range attachments.Attachments(node.ID) {
 			for _, entry := range fields.AttachmentTemplateFields(node.ID, attachment) {
 				out = append(out, newNodeAttachmentTemplateFieldSubject(
-					entry.SourceFile, node.ID, attachment, entry.Value,
-					authoredFieldSegments(entry.AuthoredKeys)...,
+					entry.SourceFile,
+					nodeAttachmentTemplateFieldCoordinates{
+						node:       node.ID,
+						attachment: attachment,
+						field:      entry.Value,
+					},
+					authoredFieldSegments(entry.AuthoredKeys),
 				))
 			}
 		}
@@ -1440,8 +1480,13 @@ func RunOnBoundaryAttachmentTemplateFields[V View](
 			for _, attachment := range attachments.BoundaryAttachments(boundary.Value) {
 				for _, entry := range fields.BoundaryAttachmentTemplateFields(boundary.Value, attachment) {
 					out = append(out, newBoundaryAttachmentTemplateFieldSubject(
-						entry.SourceFile, boundary.Value, attachment, entry.Value,
-						authoredFieldSegments(entry.AuthoredKeys)...,
+						entry.SourceFile,
+						boundaryAttachmentTemplateFieldCoordinates{
+							boundary:   boundary.Value,
+							attachment: attachment,
+							field:      entry.Value,
+						},
+						authoredFieldSegments(entry.AuthoredKeys),
 					))
 				}
 			}
@@ -1490,8 +1535,9 @@ func RunOnBoundaryPathTemplateFields[V View](
 			out := make([]BoundaryPathTemplateFieldSubject, 0, len(names))
 			for _, field := range names {
 				out = append(out, newBoundaryPathTemplateFieldSubject(
-					boundary.SourceFile, boundary.Value, field,
-					nestedScopeSegments(boundaryNesting, boundary.Value, field)...,
+					boundary.SourceFile,
+					boundaryPathTemplateFieldCoordinates{boundary: boundary.Value, field: field},
+					nestedScopeSegments(boundaryNesting, boundary.Value, field),
 				))
 			}
 			return out
@@ -1517,8 +1563,8 @@ func RunOnNodeProvidesKeys[V View](
 		out := make([]NodeProvidesKeySubject, 0, len(entries))
 		for _, entry := range entries {
 			out = append(out, newNodeProvidesKeySubject(
-				entry.SourceFile, node.ID, entry.Value,
-				documentSpecSegments(authoredKeyProvides, entry.Value)...,
+				entry.SourceFile, nodeProvidesKeyCoordinates{node: node.ID, key: entry.Value},
+				documentSpecSegments(authoredKeyProvides, entry.Value),
 			))
 		}
 		return out
@@ -1544,8 +1590,8 @@ func RunOnNodePipelineSteps[V View](
 		out := make([]NodePipelineStepSubject, 0, len(entries))
 		for _, entry := range entries {
 			out = append(out, newNodePipelineStepSubject(
-				entry.SourceFile, node.ID, entry.Value,
-				documentSpecSegments(authoredKeyPipeline, entry.Value)...,
+				entry.SourceFile, nodePipelineStepCoordinates{node: node.ID, stepID: entry.Value},
+				documentSpecSegments(authoredKeyPipeline, entry.Value),
 			))
 		}
 		return out
@@ -1581,8 +1627,13 @@ func RunOnNodeAttachmentPipelineSteps[V View](
 		for _, attachment := range attachments.Attachments(node.ID) {
 			for _, entry := range steps.AttachmentPipelineSteps(node.ID, attachment) {
 				out = append(out, newNodeAttachmentPipelineStepSubject(
-					entry.SourceFile, node.ID, attachment, entry.Value,
-					documentSpecSegments(authoredKeyPipeline, entry.Value)...,
+					entry.SourceFile,
+					nodeAttachmentPipelineStepCoordinates{
+						node:       node.ID,
+						attachment: attachment,
+						stepID:     entry.Value,
+					},
+					documentSpecSegments(authoredKeyPipeline, entry.Value),
 				))
 			}
 		}
@@ -1621,8 +1672,13 @@ func RunOnBoundaryAttachmentPipelineSteps[V View](
 			for _, attachment := range attachments.BoundaryAttachments(boundary.Value) {
 				for _, entry := range steps.BoundaryAttachmentPipelineSteps(boundary.Value, attachment) {
 					out = append(out, newBoundaryAttachmentPipelineStepSubject(
-						entry.SourceFile, boundary.Value, attachment, entry.Value,
-						documentSpecSegments(authoredKeyPipeline, entry.Value)...,
+						entry.SourceFile,
+						boundaryAttachmentPipelineStepCoordinates{
+							boundary:   boundary.Value,
+							attachment: attachment,
+							stepID:     entry.Value,
+						},
+						documentSpecSegments(authoredKeyPipeline, entry.Value),
 					))
 				}
 			}
@@ -1671,8 +1727,8 @@ func RunOnNodeArtifactsEntries[V View](
 		out := make([]NodeArtifactsEntrySubject, 0, len(declared))
 		for _, entry := range declared {
 			out = append(out, newNodeArtifactsEntrySubject(
-				entry.SourceFile, node.ID, entry.Value,
-				documentSpecSegments(authoredKeyArtifacts, entry.Value)...,
+				entry.SourceFile, nodeArtifactsEntryCoordinates{node: node.ID, entry: entry.Value},
+				documentSpecSegments(authoredKeyArtifacts, entry.Value),
 			))
 		}
 		return out
@@ -1714,8 +1770,8 @@ func RunOnNodeRecipeImportFields[V View](
 		out := make([]NodeRecipeImportFieldSubject, 0, len(declared))
 		for _, field := range declared {
 			out = append(out, newNodeRecipeImportFieldSubject(
-				field.SourceFile, node.ID, field.Value,
-				documentSpecSegments(field.Value)...,
+				field.SourceFile, nodeRecipeImportFieldCoordinates{node: node.ID, field: field.Value},
+				documentSpecSegments(field.Value),
 			))
 		}
 		return out
@@ -1744,8 +1800,8 @@ func RunOnNodeRecipeBoundaryBlocks[V View](
 		out := make([]NodeRecipeBoundaryBlockSubject, 0, len(declared))
 		for _, block := range declared {
 			out = append(out, newNodeRecipeBoundaryBlockSubject(
-				block.SourceFile, node.ID, block.Value,
-				documentSpecSegments(block.Value)...,
+				block.SourceFile, nodeRecipeBoundaryBlockCoordinates{node: node.ID, block: block.Value},
+				documentSpecSegments(block.Value),
 			))
 		}
 		return out
@@ -1787,8 +1843,8 @@ func RunOnNodeArtifacts[V View](
 		out := make([]NodeArtifactSubject, 0, len(entries))
 		for _, entry := range entries {
 			out = append(out, newNodeArtifactSubject(
-				entry.SourceFile, node.ID, entry.Value,
-				documentSpecSegments(authoredKeyArtifacts, entry.Value)...,
+				entry.SourceFile, nodeArtifactCoordinates{node: node.ID, artifact: entry.Value},
+				documentSpecSegments(authoredKeyArtifacts, entry.Value),
 			))
 		}
 		return out
@@ -1830,8 +1886,13 @@ func RunOnNodeAttachmentArtifacts[V View](
 		for _, attachment := range attachments.Attachments(node.ID) {
 			for _, entry := range artifacts.AttachmentArtifacts(node.ID, attachment) {
 				out = append(out, newNodeAttachmentArtifactSubject(
-					entry.SourceFile, node.ID, attachment, entry.Value,
-					documentSpecSegments(authoredKeyArtifacts, entry.Value)...,
+					entry.SourceFile,
+					nodeAttachmentArtifactCoordinates{
+						node:       node.ID,
+						attachment: attachment,
+						artifact:   entry.Value,
+					},
+					documentSpecSegments(authoredKeyArtifacts, entry.Value),
 				))
 			}
 		}
@@ -1874,8 +1935,13 @@ func RunOnBoundaryAttachmentArtifacts[V View](
 			for _, attachment := range attachments.BoundaryAttachments(boundary.Value) {
 				for _, entry := range artifacts.BoundaryAttachmentArtifacts(boundary.Value, attachment) {
 					out = append(out, newBoundaryAttachmentArtifactSubject(
-						entry.SourceFile, boundary.Value, attachment, entry.Value,
-						documentSpecSegments(authoredKeyArtifacts, entry.Value)...,
+						entry.SourceFile,
+						boundaryAttachmentArtifactCoordinates{
+							boundary:   boundary.Value,
+							attachment: attachment,
+							artifact:   entry.Value,
+						},
+						documentSpecSegments(authoredKeyArtifacts, entry.Value),
 					))
 				}
 			}
@@ -1918,7 +1984,11 @@ func RunOnNodeEmittedPaths[V View](
 		names := paths.NodeEmittedPaths(node.ID)
 		out := make([]NodePathSubject, 0, len(names))
 		for _, name := range names {
-			out = append(out, newNodePathSubject(node.SourceFile, node.ID, name, segments...))
+			out = append(out, newNodePathSubject(
+				node.SourceFile,
+				nodePathCoordinates{node: node.ID, path: name},
+				segments,
+			))
 		}
 		return out
 	})
@@ -1963,7 +2033,9 @@ func RunOnNodeAttachmentEmittedPaths[V View](
 		for _, attachment := range attachments.Attachments(node.ID) {
 			for _, entry := range paths.NodeAttachmentEmittedPaths(node.ID, attachment) {
 				out = append(out, newNodeAttachmentPathSubject(
-					entry.SourceFile, node.ID, attachment, entry.Value,
+					entry.SourceFile,
+					nodeAttachmentPathCoordinates{node: node.ID, attachment: attachment, path: entry.Value},
+					nil,
 				))
 			}
 		}
@@ -2001,7 +2073,13 @@ func RunOnBoundaryAttachmentEmittedPaths[V View](
 			for _, attachment := range attachments.BoundaryAttachments(boundary.Value) {
 				for _, entry := range paths.BoundaryAttachmentEmittedPaths(boundary.Value, attachment) {
 					out = append(out, newBoundaryAttachmentPathSubject(
-						entry.SourceFile, boundary.Value, attachment, entry.Value,
+						entry.SourceFile,
+						boundaryAttachmentPathCoordinates{
+							boundary:   boundary.Value,
+							attachment: attachment,
+							path:       entry.Value,
+						},
+						nil,
 					))
 				}
 			}
@@ -2033,7 +2111,8 @@ func RunOnAssemblyPathProviders[V View](
 			out := make([]AssemblyPathProviderSubject, 0, len(names))
 			for _, provider := range names {
 				out = append(out, newAssemblyPathProviderSubject(
-					path.SourceFile, path.Value, provider,
+					path.SourceFile,
+					assemblyPathProviderCoordinates{assemblyPath: path.Value, provider: provider},
 				))
 			}
 			return out
@@ -2061,10 +2140,11 @@ func RunOnBoundaryAttachments[V View](
 			out := make([]BoundaryAttachmentSubject, 0, len(names))
 			for _, attachment := range names {
 				out = append(out, newBoundaryAttachmentSubject(
-					boundary.SourceFile, boundary.Value, attachment,
+					boundary.SourceFile,
+					boundaryAttachmentCoordinates{boundary: boundary.Value, attachment: attachment},
 					nestedScopeSegments(
 						boundaryNesting, boundary.Value, authoredKeyFeatures, attachment,
-					)...,
+					),
 				))
 			}
 			return out
@@ -2096,8 +2176,8 @@ func RunOnModules[V View](
 	return runOverAuthoredScopes(cancelled, modules.Modules(), view, check.Run,
 		func(module AuthoredCoordinate) []ModuleSubject {
 			return []ModuleSubject{newModuleSubject(
-				module.SourceFile, module.Value,
-				moduleAuthoredSegments(module.Value)...,
+				module.SourceFile, moduleCoordinates{modulePath: module.Value},
+				moduleAuthoredSegments(module.Value),
 			)}
 		})
 }
@@ -2137,8 +2217,8 @@ func RunOnBoundaryComponentReferences[V View](
 			return nil, err
 		}
 		out = append(out, check.Run(view, newBoundaryComponentReferenceSubject(
-			reference.SourceFile, reference.ID,
-			authoredSiteSegments(boundaryNesting, reference.Site, reference.RoutedKeys...)...,
+			reference.SourceFile, boundaryComponentReferenceCoordinates{reference: reference.ID},
+			authoredSiteSegments(boundaryNesting, reference.Site, reference.RoutedKeys...),
 		))...)
 	}
 	return out, nil
@@ -2191,10 +2271,11 @@ func RunOnSubsystemAttachments[V View](
 			out := make([]SubsystemAttachmentSubject, 0, len(names))
 			for _, attachment := range names {
 				out = append(out, newSubsystemAttachmentSubject(
-					subsystem.SourceFile, subsystem.Value, attachment,
+					subsystem.SourceFile,
+					subsystemAttachmentCoordinates{subsystem: subsystem.Value, attachment: attachment},
 					nestedScopeSegments(
 						subsystemNesting, subsystem.Value, authoredKeyFeatures, attachment,
-					)...,
+					),
 				))
 			}
 			return out
@@ -2246,10 +2327,15 @@ func RunOnAuthoredAnnotations[V View](
 			return nil, err
 		}
 		subject := newAuthoredAnnotationSubject(
-			entry.SourceFile, entry.Document,
-			entry.Site.ScopePath, entry.Component,
-			entry.Key, entry.Subkey,
-			annotationEntrySegments(entry.Document, entry.Site, entry.RoutedKeys, entry.Key)...,
+			entry.SourceFile,
+			authoredAnnotationCoordinates{
+				document:  entry.Document,
+				scope:     entry.Site.ScopePath,
+				component: entry.Component,
+				key:       entry.Key,
+				subkey:    entry.Subkey,
+			},
+			annotationEntrySegments(entry.Document, entry.Site, entry.RoutedKeys, entry.Key),
 		)
 		out = append(out, check.Run(view, subject)...)
 	}
@@ -2306,11 +2392,13 @@ func RunOnBoundaryPlacements[V View](
 		}
 		out = append(out, check.Run(view, newBoundaryPlacementSubject(
 			entry.SourceFile,
-			entry.Placement.Document,
-			entry.Placement.BoundaryPath,
-			entry.Placement.Reference,
-			entry.Placement.Axis,
-			segments...,
+			boundaryPlacementCoordinates{
+				document:  entry.Placement.Document,
+				boundary:  entry.Placement.BoundaryPath,
+				reference: entry.Placement.Reference,
+				axis:      entry.Placement.Axis,
+			},
+			segments,
 		))...)
 	}
 	return out, nil
@@ -2360,12 +2448,14 @@ func RunOnReleaseEdgeConfigurations[V View](
 		}
 		out = append(out, check.Run(view, newReleaseEdgeConfigurationSubject(
 			entry.SourceFile,
-			entry.Configuration.Document,
-			entry.Configuration.BoundaryPath,
-			entry.Configuration.Node,
-			entry.Configuration.Socket,
-			entry.Configuration.Alias,
-			releaseEdgeConfigurationSegments(entry)...,
+			releaseEdgeConfigurationCoordinates{
+				document: entry.Configuration.Document,
+				boundary: entry.Configuration.BoundaryPath,
+				node:     entry.Configuration.Node,
+				socket:   entry.Configuration.Socket,
+				alias:    entry.Configuration.Alias,
+			},
+			releaseEdgeConfigurationSegments(entry),
 		))...)
 	}
 	return out, nil
@@ -2420,10 +2510,12 @@ func RunOnInjectDeliveries[V View](
 		}
 		out = append(out, check.Run(view, newInjectDeliverySubject(
 			delivery.SourceFile,
-			delivery.Document,
-			delivery.Block,
-			delivery.Mechanism,
-			segments...,
+			injectDeliveryCoordinates{
+				document:  delivery.Document,
+				block:     delivery.Block,
+				mechanism: delivery.Mechanism,
+			},
+			segments,
 		))...)
 	}
 	return out, nil
@@ -2443,7 +2535,7 @@ func RunOnInjectDeliveries[V View](
 // mechanical form of not inventing a locator.
 func releaseEdgeConfigurationSegments(entry ReleaseEdgeConfigurationInstance, tail ...string) []string {
 	return connectionEntrySegments(entry.Configuration.Document, entry.Site, entry.ComponentKeys,
-		entry.Configuration.Socket, entry.Configuration.Alias, tail...)
+		entry.Configuration.Socket, entry.Configuration.Alias, tail)
 }
 
 // connectionEntrySegments returns the segments naming one connection entry in
@@ -2462,7 +2554,7 @@ func connectionEntrySegments(
 	site AuthoredSite,
 	componentKeys []string,
 	socket, alias string,
-	tail ...string,
+	tail []string,
 ) []string {
 	nesting, named := originNesting(document)
 	if !named {
@@ -2491,7 +2583,7 @@ func connectionEntrySegments(
 // mechanical form of not inventing a locator.
 func ConnectionAttachmentContainerSegments(site AttachmentSite) []string {
 	return connectionEntrySegments(site.Document, site.Site, site.ComponentKeys,
-		site.Socket, site.Alias, authoredKeyFeatures)
+		site.Socket, site.Alias, []string{authoredKeyFeatures})
 }
 
 // ConnectionEntrySegments returns the segments naming the connection entry a site
@@ -2508,7 +2600,7 @@ func ConnectionAttachmentContainerSegments(site AttachmentSite) []string {
 // A site whose document this rule cannot name yields no segments, which is the
 // mechanical form of not inventing a locator.
 func ConnectionEntrySegments(site AttachmentSite) []string {
-	return connectionEntrySegments(site.Document, site.Site, site.ComponentKeys, site.Socket, site.Alias)
+	return connectionEntrySegments(site.Document, site.Site, site.ComponentKeys, site.Socket, site.Alias, nil)
 }
 
 // attachmentSiteSegments returns the segments naming one attachment at the block

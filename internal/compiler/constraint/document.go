@@ -108,8 +108,8 @@ func RunOnDocumentParameters[V View](
 	var out []Objection
 	for _, parameter := range parameters {
 		subject := newDocumentParameterSubject(
-			sourceFile, parameter,
-			documentSpecSegments(authoredKeyParameters, parameter)...,
+			sourceFile, documentParameterCoordinates{parameter: parameter},
+			documentSpecSegments(authoredKeyParameters, parameter),
 		)
 		out = append(out, check.Run(view, subject)...)
 	}
@@ -157,8 +157,8 @@ func RunOnDocumentAssertions[V View](
 	var out []Objection
 	for _, assertion := range assertions {
 		subject := newDocumentAssertionSubject(
-			sourceFile, assertion,
-			documentSpecSegments(authoredKeyAssertions, assertion)...,
+			sourceFile, documentAssertionCoordinates{assertion: assertion},
+			documentSpecSegments(authoredKeyAssertions, assertion),
 		)
 		out = append(out, check.Run(view, subject)...)
 	}
@@ -203,8 +203,8 @@ func RunOnDocumentSchemaPillars[V View](
 	var out []Objection
 	for _, key := range keys {
 		subject := newDocumentSchemaPillarSubject(
-			sourceFile, key,
-			documentSpecSegments(authoredKeySchema, key)...,
+			sourceFile, documentSchemaPillarCoordinates{key: key},
+			documentSpecSegments(authoredKeySchema, key),
 		)
 		out = append(out, check.Run(view, subject)...)
 	}
@@ -266,8 +266,8 @@ func RunOnDocumentOutputLabels[V View](
 	var out []Objection
 	for _, key := range keys {
 		subject := newDocumentOutputLabelSubject(
-			sourceFile, block, key,
-			documentSpecSegments(block, key)...,
+			sourceFile, documentOutputLabelCoordinates{block: block, key: key},
+			documentSpecSegments(block, key),
 		)
 		out = append(out, check.Run(view, subject)...)
 	}
@@ -304,8 +304,8 @@ func RunOnDocumentRecipeSourceField[V View](
 	check Check[V, DocumentRecipeSourceFieldSubject],
 ) []Objection {
 	subject := newDocumentRecipeSourceFieldSubject(
-		sourceFile, authoredKeySource,
-		documentSpecSegments(authoredKeySource)...,
+		sourceFile, documentRecipeSourceFieldCoordinates{field: authoredKeySource},
+		documentSpecSegments(authoredKeySource),
 	)
 	return check.Run(view, subject)
 }
@@ -352,10 +352,10 @@ func RunOnDocumentAnnotationBindings[V View](
 	var out []Objection
 	for _, binding := range bindings {
 		subject := newDocumentAnnotationBindingSubject(
-			sourceFile, binding,
+			sourceFile, documentAnnotationBindingCoordinates{binding: binding},
 			documentSpecSegments(
 				authoredKeyMappings, authoredKeyFeatures, authoredKeyAnnotations, binding,
-			)...,
+			),
 		)
 		out = append(out, check.Run(view, subject)...)
 	}
@@ -407,8 +407,8 @@ func RunOnDocumentMappingEntries[V View](
 	var out []Objection
 	for _, entry := range entries {
 		subject := newDocumentMappingEntrySubject(
-			sourceFile, entry.Tier, entry.Axis, entry.Key,
-			MappingEntrySegments(entry)...,
+			sourceFile, documentMappingEntryCoordinates{tier: entry.Tier, axis: entry.Axis, key: entry.Key},
+			MappingEntrySegments(entry),
 		)
 		out = append(out, check.Run(view, subject)...)
 	}

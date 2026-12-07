@@ -2195,7 +2195,11 @@ func coordinateFlowCases() []coordinateFlowCase {
 			kind: SubjectDocumentAssertion,
 			seam: seamConstructor,
 			read: func(_ traversalFixture) []string {
-				s := newDocumentAssertionSubject(documentFile, "port-set", "spec", "assertions", "port-set")
+				s := newDocumentAssertionSubject(
+					documentFile,
+					documentAssertionCoordinates{assertion: "port-set"},
+					[]string{"spec", "assertions", "port-set"},
+				)
 				return []string{s.SourceFile() + "|" + s.AssertionName()}
 			},
 			want: []string{documentFile + "|port-set"},

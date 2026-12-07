@@ -178,7 +178,7 @@ func newComponentNodeSubject(
 	synthesizedSubsystem bool,
 ) NodeSubject {
 	return newNodeSubject(
-		sourceFile, node,
-		componentAuthoredSegments(componentName, subsystemPath, synthesizedSubsystem)...,
+		sourceFile, nodeCoordinates{nodeID: node},
+		componentAuthoredSegments(componentName, subsystemPath, synthesizedSubsystem),
 	)
 }

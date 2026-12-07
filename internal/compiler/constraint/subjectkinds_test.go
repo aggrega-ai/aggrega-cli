@@ -235,21 +235,169 @@ func TestEveryDerivedSubjectKindHasASealedSubjectTypeAndEveryPullKindATraversal(
 		len(SubjectKinds), len(expected), len(markerOwners), pull, traversed)
 }
 
+// TestSubjectConstructorsAreNotShiftable holds the shape every constructor in
+// this package declares its parameters in.
+//
+// # The hazard
+//
+// A run of string parameters followed by a variadic of strings is a signature a
+// call site cannot be checked against. Add one more string to the run and every
+// existing call still compiles: the first argument meant for the variadic fills
+// the new parameter and each argument after it lands one place along. A subject
+// built that way carries a coordinate set wrong in several places at once, and
+// neither the compiler nor vet says anything.
+//
+// # The criterion
+//
+// No function or method this package's non-test sources declare takes two or
+// more consecutive string parameters immediately followed by a final variadic
+// string parameter. A constructor takes its coordinates as one struct written
+// with keyed fields, and the segments it assembles as a slice, so a coordinate
+// added to the kind is a field the call sites name and a parameter added to the
+// constructor is a call that no longer compiles.
+//
+// It reads the signature shape and not the names, so a constructor under any
+// name, and any other function in the package, is held to it.
+//
+// # What it cannot see
+//
+// A single string parameter before a variadic of strings passes, because the
+// run that makes a shift possible begins at two: the moment a second one is added
+// beside it, this assertion fails at the declaration. Two adjacent parameters of
+// one type with no variadic after them can still be swapped at a call site; a
+// parameter added there breaks every call instead of shifting it.
+func TestSubjectConstructorsAreNotShiftable(t *testing.T) {
+	t.Parallel()
+
+	// Calibration in both directions on the exact surface class: the detector has
+	// to fire on a run written grouped and written one name per field, and stay
+	// silent on a single string, on a run fenced from the variadic by another
+	// type, and on segments taken as a slice, or a clean verdict would say only
+	// that it never matches anything.
+	const calibration = `package p
+
+func grouped(a, b string, rest ...string) {}
+
+func separate(a string, b string, rest ...string) {}
+
+func single(a string, rest ...string) {}
+
+func fenced(a, b string, c int, rest ...string) {}
+
+func sliced(a, b string, rest []string) {}
+`
+	probe, err := parser.ParseFile(token.NewFileSet(), "calibration.go", calibration, 0)
+	if err != nil {
+		t.Fatalf("parse the calibration source: %v", err)
+	}
+	shiftable := map[string]bool{
+		"grouped": true, "separate": true, "single": false, "fenced": false, "sliced": false,
+	}
+	calibrated := 0
+	for _, decl := range probe.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok {
+			continue
+		}
+		want, known := shiftable[fn.Name.Name]
+		if !known {
+			t.Fatalf("the calibration source declares %s, which has no expected verdict", fn.Name.Name)
+		}
+		calibrated++
+		if fired := stringRunBeforeStringVariadic(fn) >= 2; fired != want {
+			t.Fatalf("the detector reports fired=%v on the calibration function %s; want %v — it is not a "+
+				"working instrument and its verdict on this package means nothing", fired, fn.Name.Name, want)
+		}
+	}
+	if calibrated != len(shiftable) {
+		t.Fatalf("the calibration source yielded %d function(s) against %d expected verdicts, so a direction "+
+			"went unexercised", calibrated, len(shiftable))
+	}
+
+	fset, files := packageNonTestFiles(t)
+	inspected := 0
+	var findings []string
+	for _, file := range files {
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			inspected++
+			if run := stringRunBeforeStringVariadic(fn); run >= 2 {
+				findings = append(findings, fmt.Sprintf("%s (%d string parameters before ...string) at %s",
+					fn.Name.Name, run, fset.Position(fn.Pos())))
+			}
+		}
+	}
+	if inspected == 0 {
+		t.Fatalf("no function declaration was inspected, so a clean result certifies nothing")
+	}
+	if len(findings) > 0 {
+		sort.Strings(findings)
+		t.Errorf("%d function(s) take a run of string parameters followed by a variadic of strings:\n  %s\n"+
+			"INVARIANT: adding a parameter to a constructor either breaks every call that does not supply it "+
+			"or is a field every call names; it never moves an argument meant for one parameter into another.\n"+
+			"CONSEQUENCE: a string added to such a run takes the first variadic argument, every argument "+
+			"after it lands one place along, and every call still compiles — a subject whose coordinates "+
+			"and locator are wrong together, with nothing to say so.\n"+
+			"Take the coordinates as one struct with keyed fields and the segments as a []string.",
+			len(findings), strings.Join(findings, "\n  "))
+	}
+	t.Logf("signature shape: %d function declaration(s) inspected, %d shiftable", inspected, len(findings))
+}
+
+// stringRunBeforeStringVariadic returns how many string parameters immediately
+// precede fn's final parameter when that parameter is a variadic of strings, and
+// zero otherwise. Each name in a grouped declaration counts separately, and the
+// run stops at the first parameter of any other type.
+func stringRunBeforeStringVariadic(fn *ast.FuncDecl) int {
+	if fn.Type.Params == nil || len(fn.Type.Params.List) == 0 {
+		return 0
+	}
+	fields := fn.Type.Params.List
+	variadic, ok := fields[len(fields)-1].Type.(*ast.Ellipsis)
+	if !ok || !isStringIdent(variadic.Elt) {
+		return 0
+	}
+	run := 0
+	for i := len(fields) - 2; i >= 0; i-- {
+		if !isStringIdent(fields[i].Type) {
+			break
+		}
+		if len(fields[i].Names) == 0 {
+			run++
+			continue
+		}
+		run += len(fields[i].Names)
+	}
+	return run
+}
+
+func isStringIdent(expr ast.Expr) bool {
+	id, ok := expr.(*ast.Ident)
+	return ok && id.Name == "string"
+}
+
 // The coordinate-supply assertion, and what it deliberately does not claim.
 //
 // A kind exposes an exported accessor per coordinate it carries, and the value
 // each returns arrives where the framework's traversal constructs the instance.
-// Those are two declarations in two places — an interface and a constructor — so
-// they can disagree, and the disagreement is silent in the direction that costs
-// most: an accessor with no parameter to fill it returns the zero value on every
-// invocation, and every fact is keyed, so the check reads facts for the empty
-// instance and decides on evidence belonging to nothing.
+// Those are two declarations in two places — an interface and the coordinates a
+// constructor takes — so they can disagree, and the disagreement is silent in the
+// direction that costs most: an accessor with no field to fill it returns the zero
+// value on every invocation, and every fact is keyed, so the check reads facts for
+// the empty instance and decides on evidence belonging to nothing.
 //
 // # The criterion
 //
-// For each derived kind, the constructor named new<KindTypeName> takes exactly
-// one non-variadic parameter per exported accessor the kind's interface declares,
-// plus one for the source file.
+// For each derived kind, the constructor named new<KindTypeName> takes the kind's
+// coordinates as a parameter whose type is a struct this package declares, and
+// that struct declares exactly one field per exported accessor the kind's
+// interface declares. A kind declaring no accessor of its own takes no such
+// parameter. The coordinates arrive as one struct a call site fills by field name
+// rather than as positional parameters, for the reason
+// [TestSubjectConstructorsAreNotShiftable] states.
 //
 // The right-hand side is the accessor count and deliberately NOT the coordinate
 // count the generated set carries, because a coordinate need not map to one
@@ -260,7 +408,7 @@ func TestEveryDerivedSubjectKindHasASealedSubjectTypeAndEveryPullKindATraversal(
 //
 // # What it cannot see
 //
-// It reads a parameter count, so a constructor accepting a coordinate and storing
+// It reads declared fields, so a constructor accepting the coordinates and storing
 // nothing satisfies it. That a coordinate reaches the check is proved
 // behaviourally, per kind, by the traversal tests.
 //
@@ -285,12 +433,45 @@ func TestEveryCoordinateAccessorHasAConstructorParameterToFillIt(t *testing.T) {
 
 	declared := packageInterfaceDecls(t)
 	funcs := packageFuncDeclsByName(t)
+	structs := packageStructDecls(t)
 
 	// Calibration in both directions the instrument can be wrong: a lookup finding
 	// nothing would report every kind as missing a constructor, one matching
 	// anything would report every kind as supplied, and a counter reading a grouped
-	// parameter declaration as one parameter would report the shipped kinds as
-	// under-supplied.
+	// field declaration as one field, or counting a parameter that is not a
+	// struct, would misreport the shipped kinds.
+	const calibration = `package p
+
+type coordinates struct {
+	a, b string
+	c    string
+}
+
+func newGrouped(sourceFile string, at coordinates, segments []string) {}
+
+func newBare(sourceFile string) {}
+`
+	probe, err := parser.ParseFile(token.NewFileSet(), "calibration.go", calibration, 0)
+	if err != nil {
+		t.Fatalf("parse the calibration source: %v", err)
+	}
+	probeFuncs := map[string]*ast.FuncDecl{}
+	for _, decl := range probe.Decls {
+		if fn, ok := decl.(*ast.FuncDecl); ok {
+			probeFuncs[fn.Name.Name] = fn
+		}
+	}
+	probeStructs := structDecls([]*ast.File{probe})
+	for name, want := range map[string]int{"newGrouped": 3, "newBare": 0} {
+		if probeFuncs[name] == nil {
+			t.Fatalf("the calibration source declares no %s", name)
+		}
+		if got := coordinateFields(probeFuncs[name], probeStructs); got != want {
+			t.Fatalf("the field count reads the calibration constructor %s as taking %d coordinate "+
+				"field(s); want %d — it is not a working instrument and its verdict on the kinds means "+
+				"nothing", name, got, want)
+		}
+	}
 	known := funcs["newNodeSocketSubject"]
 	if known == nil {
 		t.Fatalf("the declaration lookup does not see newNodeSocketSubject, which is declared, so it is "+
@@ -301,10 +482,9 @@ func TestEveryCoordinateAccessorHasAConstructorParameterToFillIt(t *testing.T) {
 		t.Fatalf("the declaration lookup claims to see newNoSuchDerivedKindSubject, which is declared " +
 			"nowhere, so it would report every kind as supplied")
 	}
-	if got, want := nonVariadicParams(known), 3; got != want {
-		t.Fatalf("the parameter count reads newNodeSocketSubject as taking %d non-variadic parameter(s); "+
-			"want %d — that constructor declares them in one group, which is the form the count has to read",
-			got, want)
+	if coordinateFields(known, structs) == 0 {
+		t.Fatalf("the field count reads newNodeSocketSubject, whose kind declares two accessors, as " +
+			"taking no coordinate field, so the struct lookup does not see this package's declarations")
 	}
 
 	paired, accessorTotal := 0, 0
@@ -322,15 +502,16 @@ func TestEveryCoordinateAccessorHasAConstructorParameterToFillIt(t *testing.T) {
 		paired++
 		accessorTotal += len(accessors)
 
-		if got, want := nonVariadicParams(ctor)-1, len(accessors); got != want {
+		if got, want := coordinateFields(ctor, structs), len(accessors); got != want {
 			sort.Strings(accessors)
-			t.Errorf("new%s takes %d coordinate parameter(s) against %d coordinate accessor(s) on %s (%s).\n"+
+			t.Errorf("new%s takes %d coordinate field(s) against %d coordinate accessor(s) on %s (%s).\n"+
 				"INVARIANT: a coordinate a kind exposes is supplied where the framework's traversal "+
-				"constructs the instance, so an accessor and a constructor parameter exist in pairs.\n"+
-				"CONSEQUENCE: an accessor with no parameter to fill it returns the zero value on every "+
+				"constructs the instance, so an accessor and a field of the constructor's coordinates "+
+				"exist in pairs.\n"+
+				"CONSEQUENCE: an accessor with no field to fill it returns the zero value on every "+
 				"invocation, and a check reads every fact keyed by that coordinate for the empty instance "+
 				"— a rule evaluated against the wrong thing, or against nothing, while reading as a rule "+
-				"that ran and found nothing. A parameter with no accessor is the mirror: a coordinate the "+
+				"that ran and found nothing. A field with no accessor is the mirror: a coordinate the "+
 				"traversal supplies and no check can name.",
 				name, got, want, name, strings.Join(accessors, ", "))
 		}
@@ -339,9 +520,9 @@ func TestEveryCoordinateAccessorHasAConstructorParameterToFillIt(t *testing.T) {
 	// The census reports what was compared and claims no residual, because the one
 	// this line used to name — kinds exposing no accessor at all — is now gated by
 	// [TestEveryDeclaredCoordinateHasAnAccessor]. What this assertion still cannot
-	// see is stated in its own documentation above: it reads a parameter count, so a
-	// constructor taking a coordinate and storing nothing satisfies it.
-	t.Logf("coordinate pairing: %d kind(s) compared, %d accessor(s) each paired with a constructor parameter",
+	// see is stated in its own documentation above: it reads declared fields, so a
+	// constructor taking the coordinates and storing nothing satisfies it.
+	t.Logf("coordinate pairing: %d kind(s) compared, %d accessor(s) each paired with a coordinate field",
 		paired, accessorTotal)
 }
 
@@ -980,23 +1161,50 @@ func packageFuncDeclsByName(t *testing.T) map[string]*ast.FuncDecl {
 	return out
 }
 
-// nonVariadicParams counts the parameters a function takes before its variadic
-// one, counting each name in a grouped declaration separately: "sourceFile,
-// boundary string" is two parameters and not one.
-func nonVariadicParams(fn *ast.FuncDecl) int {
+// packageStructDecls returns every struct type this package declares in its
+// non-test sources, keyed by name.
+func packageStructDecls(t *testing.T) map[string]*ast.StructType {
+	t.Helper()
+
+	_, files := packageNonTestFiles(t)
+	return structDecls(files)
+}
+
+// structDecls returns every struct type the files declare, keyed by name.
+func structDecls(files []*ast.File) map[string]*ast.StructType {
+	out := map[string]*ast.StructType{}
+	for _, file := range files {
+		for name, spec := range localTypeDecls(file) {
+			if st, ok := spec.Type.(*ast.StructType); ok {
+				out[name] = st
+			}
+		}
+	}
+	return out
+}
+
+// coordinateFields counts the fields of every parameter fn takes whose type is
+// one of the given structs, counting each name in a grouped declaration
+// separately: "node, socket string" is two fields and not one.
+func coordinateFields(fn *ast.FuncDecl, structs map[string]*ast.StructType) int {
 	if fn.Type.Params == nil {
 		return 0
 	}
 	count := 0
-	for _, field := range fn.Type.Params.List {
-		if _, variadic := field.Type.(*ast.Ellipsis); variadic {
+	for _, param := range fn.Type.Params.List {
+		id, ok := param.Type.(*ast.Ident)
+		if !ok || structs[id.Name] == nil {
 			continue
 		}
-		if len(field.Names) == 0 {
-			count++
-			continue
+		fields := 0
+		for _, field := range structs[id.Name].Fields.List {
+			if len(field.Names) == 0 {
+				fields++
+				continue
+			}
+			fields += len(field.Names)
 		}
-		count += len(field.Names)
+		count += fields * max(1, len(param.Names))
 	}
 	return count
 }
@@ -1043,13 +1251,21 @@ var subjectKindBindings = map[SubjectKind]struct {
 	SubjectDocumentParameter: {
 		iface: reflect.TypeOf((*DocumentParameterSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newDocumentParameterSubject(f, "db_size", "spec", "parameters", "db_size")
+			return newDocumentParameterSubject(
+				f,
+				documentParameterCoordinates{parameter: "db_size"},
+				[]string{"spec", "parameters", "db_size"},
+			)
 		},
 	},
 	SubjectDocumentAssertion: {
 		iface: reflect.TypeOf((*DocumentAssertionSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newDocumentAssertionSubject(f, "port-set", "spec", "assertions", "port-set")
+			return newDocumentAssertionSubject(
+				f,
+				documentAssertionCoordinates{assertion: "port-set"},
+				[]string{"spec", "assertions", "port-set"},
+			)
 		},
 	},
 	SubjectDocumentSchemaPillar: {
@@ -1059,14 +1275,21 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// pillar would read as though the coordinate carried a verdict on the key,
 		// which is the one thing this kind is defined not to do.
 		make: func(f string) Subject {
-			return newDocumentSchemaPillarSubject(f, "values", "spec", "schema", "values")
+			return newDocumentSchemaPillarSubject(
+				f,
+				documentSchemaPillarCoordinates{key: "values"},
+				[]string{"spec", "schema", "values"},
+			)
 		},
 	},
 	SubjectDocumentAnnotationBinding: {
 		iface: reflect.TypeOf((*DocumentAnnotationBindingSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newDocumentAnnotationBindingSubject(f, "feature.example/rewrite-host",
-				"spec", "mappings", "features", "annotations", "feature.example/rewrite-host")
+			return newDocumentAnnotationBindingSubject(
+				f,
+				documentAnnotationBindingCoordinates{binding: "feature.example/rewrite-host"},
+				[]string{"spec", "mappings", "features", "annotations", "feature.example/rewrite-host"},
+			)
 		},
 	},
 	SubjectDocumentOutputLabel: {
@@ -1078,8 +1301,11 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// carries the dialect's separator, so its own segment would be dropped and
 		// the constructor's deepest argument would go unexercised.
 		make: func(f string) Subject {
-			return newDocumentOutputLabelSubject(f, OutputLabelBlockPromoted, "hosting",
-				"spec", OutputLabelBlockPromoted, "hosting")
+			return newDocumentOutputLabelSubject(
+				f,
+				documentOutputLabelCoordinates{block: OutputLabelBlockPromoted, key: "hosting"},
+				[]string{"spec", OutputLabelBlockPromoted, "hosting"},
+			)
 		},
 	},
 	SubjectDocumentRecipeSourceField: {
@@ -1088,7 +1314,11 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// no dialect separator and the locator assembles in full — which is what
 		// reaches the constructor's deepest argument.
 		make: func(f string) Subject {
-			return newDocumentRecipeSourceFieldSubject(f, "source", "spec", "source")
+			return newDocumentRecipeSourceFieldSubject(
+				f,
+				documentRecipeSourceFieldCoordinates{field: "source"},
+				[]string{"spec", "source"},
+			)
 		},
 	},
 	SubjectDocumentMappingEntry: {
@@ -1098,159 +1328,273 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// for the wrong tier or the wrong axis would still produce a locator of
 		// the right depth.
 		make: func(f string) Subject {
-			return newDocumentMappingEntrySubject(f,
-				MappingTierFeatures, MappingAxisName, "logs",
-				"spec", "mappings", "features", "name", "logs")
+			return newDocumentMappingEntrySubject(
+				f,
+				documentMappingEntryCoordinates{
+					tier: MappingTierFeatures,
+					axis: MappingAxisName,
+					key:  "logs",
+				},
+				[]string{"spec", "mappings", "features", "name", "logs"},
+			)
 		},
 	},
 	SubjectNode: {
 		iface: reflect.TypeOf((*NodeSubject)(nil)).Elem(),
-		make:  func(f string) Subject { return newNodeSubject(f, "web", "spec", "components", "web") },
+		make: func(f string) Subject {
+			return newNodeSubject(
+				f,
+				nodeCoordinates{nodeID: "web"},
+				[]string{"spec", "components", "web"},
+			)
+		},
 	},
 	SubjectNodeSocket: {
 		iface: reflect.TypeOf((*NodeSocketSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeSocketSubject(f, "web", "databases", "spec", "components", "web", "uses", "databases")
+			return newNodeSocketSubject(
+				f,
+				nodeSocketCoordinates{node: "web", socket: "databases"},
+				[]string{"spec", "components", "web", "uses", "databases"},
+			)
 		},
 	},
 	SubjectEdge: {
 		iface: reflect.TypeOf((*EdgeSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newEdgeSubject(f, "web", "databases", "primary",
-				"spec", "components", "web", "uses", "databases", "primary")
+			return newEdgeSubject(
+				f,
+				edgeCoordinates{node: "web", socket: "databases", alias: "primary"},
+				[]string{"spec", "components", "web", "uses", "databases", "primary"},
+			)
 		},
 	},
 	SubjectOriginatedConnection: {
 		iface: reflect.TypeOf((*OriginatedConnectionSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newOriginatedConnectionSubject(f, "web", OriginAttachment, "tls", "databases", "primary", "db",
-				"spec", "components", "web", "features", "tls", "uses", "databases", "primary")
+			return newOriginatedConnectionSubject(
+				f,
+				originatedConnectionCoordinates{
+					node:       "web",
+					kind:       OriginAttachment,
+					attachment: "tls",
+					socket:     "databases",
+					alias:      "primary",
+					target:     "db",
+				},
+				[]string{"spec", "components", "web", "features", "tls", "uses", "databases", "primary"},
+			)
 		},
 	},
 	SubjectNodeAttachment: {
 		iface: reflect.TypeOf((*NodeAttachmentSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeAttachmentSubject(f, "web", "tls", "spec", "components", "web", "features", "tls")
+			return newNodeAttachmentSubject(
+				f,
+				nodeAttachmentCoordinates{node: "web", attachment: "tls"},
+				[]string{"spec", "components", "web", "features", "tls"},
+			)
 		},
 	},
 	SubjectNodeAttachmentSocket: {
 		iface: reflect.TypeOf((*NodeAttachmentSocketSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeAttachmentSocketSubject(f, "web", "tls", "issuer",
-				"spec", "components", "web", "features", "tls", "uses", "issuer")
+			return newNodeAttachmentSocketSubject(
+				f,
+				nodeAttachmentSocketCoordinates{node: "web", attachment: "tls", socket: "issuer"},
+				[]string{"spec", "components", "web", "features", "tls", "uses", "issuer"},
+			)
 		},
 	},
 	SubjectNodeSlot: {
 		iface: reflect.TypeOf((*NodeSlotSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeSlotSubject(f, "web", "sidecar", "spec", "components", "web", "features", "sidecar")
+			return newNodeSlotSubject(
+				f,
+				nodeSlotCoordinates{node: "web", slot: "sidecar"},
+				[]string{"spec", "components", "web", "features", "sidecar"},
+			)
 		},
 	},
 	SubjectNodeMechanism: {
 		iface: reflect.TypeOf((*NodeMechanismSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeMechanismSubject(f, "web", "env", "spec", "components", "web", "inject", "env")
+			return newNodeMechanismSubject(
+				f,
+				nodeMechanismCoordinates{node: "web", mechanism: "env"},
+				[]string{"spec", "components", "web", "inject", "env"},
+			)
 		},
 	},
 	SubjectNodeMechanismDeliveryKey: {
 		iface: reflect.TypeOf((*NodeMechanismDeliveryKeySubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeMechanismDeliveryKeySubject(f, "web", "env", "DB_HOST",
-				"spec", "components", "web", "inject", "env", "DB_HOST")
+			return newNodeMechanismDeliveryKeySubject(
+				f,
+				nodeMechanismDeliveryKeyCoordinates{node: "web", mechanism: "env", key: "DB_HOST"},
+				[]string{"spec", "components", "web", "inject", "env", "DB_HOST"},
+			)
 		},
 	},
 	SubjectNodePillarLeaf: {
 		iface: reflect.TypeOf((*NodePillarLeafSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodePillarLeafSubject(f, "web", "app", "replicas",
-				"spec", "components", "web", "values", "app", "replicas")
+			return newNodePillarLeafSubject(
+				f,
+				nodePillarLeafCoordinates{node: "web", pillar: "app", leaf: "replicas"},
+				[]string{"spec", "components", "web", "values", "app", "replicas"},
+			)
 		},
 	},
 	SubjectNodeParameter: {
 		iface: reflect.TypeOf((*NodeParameterSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeParameterSubject(f, "web", "db_size", "spec", "components", "web", "parameters", "db_size")
+			return newNodeParameterSubject(
+				f,
+				nodeParameterCoordinates{node: "web", parameter: "db_size"},
+				[]string{"spec", "components", "web", "parameters", "db_size"},
+			)
 		},
 	},
 	SubjectNodeAttachmentPillarLeaf: {
 		iface: reflect.TypeOf((*NodeAttachmentPillarLeafSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeAttachmentPillarLeafSubject(f, "web", "tls", "app", "issuer",
-				"spec", "components", "web", "features", "tls", "values", "app", "issuer")
+			return newNodeAttachmentPillarLeafSubject(
+				f,
+				nodeAttachmentPillarLeafCoordinates{
+					node:       "web",
+					attachment: "tls",
+					pillar:     "app",
+					leaf:       "issuer",
+				},
+				[]string{"spec", "components", "web", "features", "tls", "values", "app", "issuer"},
+			)
 		},
 	},
 	SubjectNodeLocalsKey: {
 		iface: reflect.TypeOf((*NodeLocalsKeySubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeLocalsKeySubject(f, "web", "fullname", "spec", "locals", "fullname")
+			return newNodeLocalsKeySubject(
+				f,
+				nodeLocalsKeyCoordinates{node: "web", key: "fullname"},
+				[]string{"spec", "locals", "fullname"},
+			)
 		},
 	},
 	SubjectNodeAttachmentLocalsKey: {
 		iface: reflect.TypeOf((*NodeAttachmentLocalsKeySubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeAttachmentLocalsKeySubject(f, "web", "tls", "fullname",
-				"spec", "locals", "fullname")
+			return newNodeAttachmentLocalsKeySubject(
+				f,
+				nodeAttachmentLocalsKeyCoordinates{node: "web", attachment: "tls", key: "fullname"},
+				[]string{"spec", "locals", "fullname"},
+			)
 		},
 	},
 	SubjectBoundaryAttachmentLocalsKey: {
 		iface: reflect.TypeOf((*BoundaryAttachmentLocalsKeySubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newBoundaryAttachmentLocalsKeySubject(f, "prod", "shared-db", "endpoint",
-				"spec", "locals", "endpoint")
+			return newBoundaryAttachmentLocalsKeySubject(
+				f,
+				boundaryAttachmentLocalsKeyCoordinates{
+					boundary:   "prod",
+					attachment: "shared-db",
+					key:        "endpoint",
+				},
+				[]string{"spec", "locals", "endpoint"},
+			)
 		},
 	},
 	SubjectNodeTemplateField: {
 		iface: reflect.TypeOf((*NodeTemplateFieldSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeTemplateFieldSubject(f, "web", "artifacts[cm.yaml]",
-				"spec", "artifacts", "cm.yaml")
+			return newNodeTemplateFieldSubject(
+				f,
+				nodeTemplateFieldCoordinates{node: "web", field: "artifacts[cm.yaml]"},
+				[]string{"spec", "artifacts", "cm.yaml"},
+			)
 		},
 	},
 	SubjectNodeAttachmentTemplateField: {
 		iface: reflect.TypeOf((*NodeAttachmentTemplateFieldSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeAttachmentTemplateFieldSubject(f, "web", "tls", "pipeline[stamp].when",
-				"spec", "pipeline", "stamp", "when")
+			return newNodeAttachmentTemplateFieldSubject(
+				f,
+				nodeAttachmentTemplateFieldCoordinates{
+					node:       "web",
+					attachment: "tls",
+					field:      "pipeline[stamp].when",
+				},
+				[]string{"spec", "pipeline", "stamp", "when"},
+			)
 		},
 	},
 	SubjectBoundaryAttachmentTemplateField: {
 		iface: reflect.TypeOf((*BoundaryAttachmentTemplateFieldSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newBoundaryAttachmentTemplateFieldSubject(f, "prod", "shared-db", "provides[dsn]",
-				"spec", "provides", "dsn")
+			return newBoundaryAttachmentTemplateFieldSubject(
+				f,
+				boundaryAttachmentTemplateFieldCoordinates{
+					boundary:   "prod",
+					attachment: "shared-db",
+					field:      "provides[dsn]",
+				},
+				[]string{"spec", "provides", "dsn"},
+			)
 		},
 	},
 	SubjectBoundaryPathTemplateField: {
 		iface: reflect.TypeOf((*BoundaryPathTemplateFieldSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newBoundaryPathTemplateFieldSubject(f, "prod/edge", "directory",
-				"spec", "boundaries", "prod", "boundaries", "edge", "directory")
+			return newBoundaryPathTemplateFieldSubject(
+				f,
+				boundaryPathTemplateFieldCoordinates{boundary: "prod/edge", field: "directory"},
+				[]string{"spec", "boundaries", "prod", "boundaries", "edge", "directory"},
+			)
 		},
 	},
 	SubjectNodeProvidesKey: {
 		iface: reflect.TypeOf((*NodeProvidesKeySubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeProvidesKeySubject(f, "web", "host", "spec", "provides", "host")
+			return newNodeProvidesKeySubject(
+				f,
+				nodeProvidesKeyCoordinates{node: "web", key: "host"},
+				[]string{"spec", "provides", "host"},
+			)
 		},
 	},
 	SubjectNodePipelineStep: {
 		iface: reflect.TypeOf((*NodePipelineStepSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodePipelineStepSubject(f, "web", "render", "spec", "pipeline", "render")
+			return newNodePipelineStepSubject(
+				f,
+				nodePipelineStepCoordinates{node: "web", stepID: "render"},
+				[]string{"spec", "pipeline", "render"},
+			)
 		},
 	},
 	SubjectNodeAttachmentPipelineStep: {
 		iface: reflect.TypeOf((*NodeAttachmentPipelineStepSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeAttachmentPipelineStepSubject(f, "web", "tls", "stamp",
-				"spec", "pipeline", "stamp")
+			return newNodeAttachmentPipelineStepSubject(
+				f,
+				nodeAttachmentPipelineStepCoordinates{node: "web", attachment: "tls", stepID: "stamp"},
+				[]string{"spec", "pipeline", "stamp"},
+			)
 		},
 	},
 	SubjectBoundaryAttachmentPipelineStep: {
 		iface: reflect.TypeOf((*BoundaryAttachmentPipelineStepSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newBoundaryAttachmentPipelineStepSubject(f, "prod", "shared-db", "annotate",
-				"spec", "pipeline", "annotate")
+			return newBoundaryAttachmentPipelineStepSubject(
+				f,
+				boundaryAttachmentPipelineStepCoordinates{
+					boundary:   "prod",
+					attachment: "shared-db",
+					stepID:     "annotate",
+				},
+				[]string{"spec", "pipeline", "annotate"},
+			)
 		},
 	},
 	SubjectAssemblyPathProvider: {
@@ -1259,7 +1603,10 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// here: an assembly path is evaluated output and a provider is selected,
 		// so a traversal has nothing authored to contribute.
 		make: func(f string) Subject {
-			return newAssemblyPathProviderSubject(f, "dist/shared/merged", "helm")
+			return newAssemblyPathProviderSubject(
+				f,
+				assemblyPathProviderCoordinates{assemblyPath: "dist/shared/merged", provider: "helm"},
+			)
 		},
 	},
 	SubjectNodePath: {
@@ -1269,13 +1616,21 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// document holds, so it contributes no segment — which is why the segments
 		// here stop at the component rather than naming the file.
 		make: func(f string) Subject {
-			return newNodePathSubject(f, "web", "deployment.yaml", "spec", "components", "web")
+			return newNodePathSubject(
+				f,
+				nodePathCoordinates{node: "web", path: "deployment.yaml"},
+				[]string{"spec", "components", "web"},
+			)
 		},
 	},
 	SubjectNodeArtifact: {
 		iface: reflect.TypeOf((*NodeArtifactSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeArtifactSubject(f, "web", "values-yaml", "spec", "artifacts", "values-yaml")
+			return newNodeArtifactSubject(
+				f,
+				nodeArtifactCoordinates{node: "web", artifact: "values-yaml"},
+				[]string{"spec", "artifacts", "values-yaml"},
+			)
 		},
 	},
 	SubjectNodeArtifactsEntry: {
@@ -1286,7 +1641,11 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// assembly at the block and leave the constructor's deepest argument
 		// unexercised, which is the one thing a binding is here to reach.
 		make: func(f string) Subject {
-			return newNodeArtifactsEntrySubject(f, "web", "values-yaml", "spec", "artifacts", "values-yaml")
+			return newNodeArtifactsEntrySubject(
+				f,
+				nodeArtifactsEntryCoordinates{node: "web", entry: "values-yaml"},
+				[]string{"spec", "artifacts", "values-yaml"},
+			)
 		},
 	},
 	SubjectNodeRecipeImportField: {
@@ -1295,7 +1654,11 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// key, so the value carries no dialect separator and the locator assembles
 		// in full — which is what reaches the constructor's deepest argument.
 		make: func(f string) Subject {
-			return newNodeRecipeImportFieldSubject(f, "web", "valuesMapping", "spec", "valuesMapping")
+			return newNodeRecipeImportFieldSubject(
+				f,
+				nodeRecipeImportFieldCoordinates{node: "web", field: "valuesMapping"},
+				[]string{"spec", "valuesMapping"},
+			)
 		},
 	},
 	SubjectNodeRecipeBoundaryBlock: {
@@ -1304,21 +1667,35 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// no dialect separator and the locator assembles in full — which is what
 		// reaches the constructor's deepest argument.
 		make: func(f string) Subject {
-			return newNodeRecipeBoundaryBlockSubject(f, "web", "boundary", "spec", "boundary")
+			return newNodeRecipeBoundaryBlockSubject(
+				f,
+				nodeRecipeBoundaryBlockCoordinates{node: "web", block: "boundary"},
+				[]string{"spec", "boundary"},
+			)
 		},
 	},
 	SubjectNodeAttachmentArtifact: {
 		iface: reflect.TypeOf((*NodeAttachmentArtifactSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newNodeAttachmentArtifactSubject(f, "web", "tls", "values.yaml",
-				"spec", "artifacts", "values.yaml")
+			return newNodeAttachmentArtifactSubject(
+				f,
+				nodeAttachmentArtifactCoordinates{node: "web", attachment: "tls", artifact: "values.yaml"},
+				[]string{"spec", "artifacts", "values.yaml"},
+			)
 		},
 	},
 	SubjectBoundaryAttachmentArtifact: {
 		iface: reflect.TypeOf((*BoundaryAttachmentArtifactSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newBoundaryAttachmentArtifactSubject(f, "prod", "shared-db", "dashboard.json",
-				"spec", "artifacts", "dashboard.json")
+			return newBoundaryAttachmentArtifactSubject(
+				f,
+				boundaryAttachmentArtifactCoordinates{
+					boundary:   "prod",
+					attachment: "shared-db",
+					artifact:   "dashboard.json",
+				},
+				[]string{"spec", "artifacts", "dashboard.json"},
+			)
 		},
 	},
 	SubjectNodeAttachmentPath: {
@@ -1330,27 +1707,45 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// either. Both remain coordinates, which is what tells this render's
 		// emission from the host node's own.
 		make: func(f string) Subject {
-			return newNodeAttachmentPathSubject(f, "web", "tls", "deployment.yaml")
+			return newNodeAttachmentPathSubject(
+				f,
+				nodeAttachmentPathCoordinates{node: "web", attachment: "tls", path: "deployment.yaml"},
+				nil,
+			)
 		},
 	},
 	SubjectBoundaryAttachmentPath: {
 		iface: reflect.TypeOf((*BoundaryAttachmentPathSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newBoundaryAttachmentPathSubject(f, "prod", "shared-db", "statefulset.yaml")
+			return newBoundaryAttachmentPathSubject(
+				f,
+				boundaryAttachmentPathCoordinates{
+					boundary:   "prod",
+					attachment: "shared-db",
+					path:       "statefulset.yaml",
+				},
+				nil,
+			)
 		},
 	},
 	SubjectBoundaryAttachment: {
 		iface: reflect.TypeOf((*BoundaryAttachmentSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newBoundaryAttachmentSubject(f, "prod", "shared-db",
-				"spec", "boundaries", "prod", "features", "shared-db")
+			return newBoundaryAttachmentSubject(
+				f,
+				boundaryAttachmentCoordinates{boundary: "prod", attachment: "shared-db"},
+				[]string{"spec", "boundaries", "prod", "features", "shared-db"},
+			)
 		},
 	},
 	SubjectSubsystemAttachment: {
 		iface: reflect.TypeOf((*SubsystemAttachmentSubject)(nil)).Elem(),
 		make: func(f string) Subject {
-			return newSubsystemAttachmentSubject(f, "billing.payments", "tls",
-				"spec", "subsystems", "billing", "subsystems", "payments", "features", "tls")
+			return newSubsystemAttachmentSubject(
+				f,
+				subsystemAttachmentCoordinates{subsystem: "billing.payments", attachment: "tls"},
+				[]string{"spec", "subsystems", "billing", "subsystems", "payments", "features", "tls"},
+			)
 		},
 	},
 	SubjectAuthoredAnnotation: {
@@ -1361,10 +1756,20 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// the annotation key, which the dialect drops because it carries a period —
 		// so the locator names the block that holds it.
 		make: func(f string) Subject {
-			return newAuthoredAnnotationSubject(f, AuthoringDocumentRelease, "prod/eu", "api",
-				"feature.myco/db-pool", "pool_size",
-				"spec", "boundaries", "prod", "boundaries", "eu",
-				"components", "api", "annotations", "feature.myco/db-pool")
+			return newAuthoredAnnotationSubject(
+				f,
+				authoredAnnotationCoordinates{
+					document:  AuthoringDocumentRelease,
+					scope:     "prod/eu",
+					component: "api",
+					key:       "feature.myco/db-pool",
+					subkey:    "pool_size",
+				},
+				[]string{
+					"spec", "boundaries", "prod", "boundaries", "eu",
+					"components", "api", "annotations", "feature.myco/db-pool",
+				},
+			)
 		},
 	},
 	SubjectModule: {
@@ -1373,7 +1778,11 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// from the two scope axes above: a module's levels live one per document,
 		// so the locator names only the level the declaring file spells.
 		make: func(f string) Subject {
-			return newModuleSubject(f, "data.inner", "spec", "aggregates", "inner")
+			return newModuleSubject(
+				f,
+				moduleCoordinates{modulePath: "data.inner"},
+				[]string{"spec", "aggregates", "inner"},
+			)
 		},
 	},
 	SubjectBoundaryPlacement: {
@@ -1388,10 +1797,19 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// dialect's separator stops it, so the constructor's deepest arguments
 		// would go unexercised.
 		make: func(f string) Subject {
-			return newBoundaryPlacementSubject(f, AuthoringDocumentRelease, "prod/edge",
-				"data.store", PlacementRoutedComponent,
-				"spec", "boundaries", "prod", "boundaries", "edge",
-				"aggregates", "data", "components", "store")
+			return newBoundaryPlacementSubject(
+				f,
+				boundaryPlacementCoordinates{
+					document:  AuthoringDocumentRelease,
+					boundary:  "prod/edge",
+					reference: "data.store",
+					axis:      PlacementRoutedComponent,
+				},
+				[]string{
+					"spec", "boundaries", "prod", "boundaries", "edge",
+					"aggregates", "data", "components", "store",
+				},
+			)
 		},
 	},
 	SubjectReleaseEdgeConfiguration: {
@@ -1405,11 +1823,21 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// depth — a segment carrying the dialect's separator stops it, so the
 		// constructor's deepest arguments would go unexercised.
 		make: func(f string) Subject {
-			return newReleaseEdgeConfigurationSubject(f, AuthoringDocumentRelease, "prod/edge",
-				"data.store", "database", "primary",
-				"spec", "boundaries", "prod", "boundaries", "edge",
-				"aggregates", "data", "components", "store",
-				"uses", "database", "primary")
+			return newReleaseEdgeConfigurationSubject(
+				f,
+				releaseEdgeConfigurationCoordinates{
+					document: AuthoringDocumentRelease,
+					boundary: "prod/edge",
+					node:     "data.store",
+					socket:   "database",
+					alias:    "primary",
+				},
+				[]string{
+					"spec", "boundaries", "prod", "boundaries", "edge",
+					"aggregates", "data", "components", "store",
+					"uses", "database", "primary",
+				},
+			)
 		},
 	},
 	SubjectInjectDelivery: {
@@ -1421,12 +1849,19 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// attachment, the connection and the mechanism follow. Every segment is
 		// separator-free, which is what exercises the assembly to that depth.
 		make: func(f string) Subject {
-			return newInjectDeliverySubject(f, AuthoringDocumentRelease,
-				"prod/edge\x00\x00aggregates\x00data\x00components\x00store\x00metrics\x00backend\x00primary",
-				"env",
-				"spec", "boundaries", "prod", "boundaries", "edge",
-				"aggregates", "data", "components", "store",
-				"features", "metrics", "uses", "backend", "primary", "inject", "env")
+			return newInjectDeliverySubject(
+				f,
+				injectDeliveryCoordinates{
+					document:  AuthoringDocumentRelease,
+					block:     "prod/edge\x00\x00aggregates\x00data\x00components\x00store\x00metrics\x00backend\x00primary",
+					mechanism: "env",
+				},
+				[]string{
+					"spec", "boundaries", "prod", "boundaries", "edge",
+					"aggregates", "data", "components", "store",
+					"features", "metrics", "uses", "backend", "primary", "inject", "env",
+				},
+			)
 		},
 	},
 	SubjectBoundaryComponentReference: {
@@ -1436,8 +1871,11 @@ var subjectKindBindings = map[SubjectKind]struct {
 		// component's local name inside the routing entry, and the id it addresses
 		// is that name under the routed module's own prefix.
 		make: func(f string) Subject {
-			return newBoundaryComponentReferenceSubject(f, "data.reader",
-				"spec", "boundaries", "prod", "aggregates", "data", "components", "reader")
+			return newBoundaryComponentReferenceSubject(
+				f,
+				boundaryComponentReferenceCoordinates{reference: "data.reader"},
+				[]string{"spec", "boundaries", "prod", "aggregates", "data", "components", "reader"},
+			)
 		},
 	},
 }
