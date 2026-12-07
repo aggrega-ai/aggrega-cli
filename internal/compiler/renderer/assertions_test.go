@@ -4,13 +4,24 @@
 package renderer
 
 import (
+	"bytes"
+	"cmp"
 	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/aggrega-ai/aggrega-cli/internal/gotmpl"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
+	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
@@ -245,57 +256,141 @@ func sortedMapKeys(m map[string]any) []string {
 	return out
 }
 
-// The assertion bodies shipped in the catalog today, verbatim — each is authored as
-// a folded scalar, so its source lines arrive joined by one space. They are exercised
-// here rather than inferred from the context type: an assertion surface whose
-// authored references stop resolving is a build that fails on content nobody
-// touched.
-func shippedCatalogAssertions() map[string]string {
-	return map[string]string{
-		"kafka_operator_prerequisite": "{{- if not .infra.control_plane_present -}} " +
-			`{{- fail "the Strimzi Cluster Operator must be installed in the target cluster before this realization emits its Kafka custom resource; once the operator is present, affirm the prerequisite by setting infra.control_plane_present to true in the Release" -}}` +
-			" {{- end -}}",
-		"kserve_control_plane_prerequisite": "{{- if not .infra.control_plane_present -}} " +
-			`{{- fail "the KServe control plane must be installed in the target cluster before this realization emits its InferenceService; once KServe is present, affirm the prerequisite by setting infra.control_plane_present to true in the Release" -}}` +
-			" {{- end -}}",
-		"kubeai_control_plane_prerequisite": "{{- if not .infra.control_plane_present -}} " +
-			`{{- fail "the KubeAI control plane must be installed in the target cluster before this realization emits its Model custom resource; once KubeAI is present, affirm the prerequisite by setting infra.control_plane_present to true in the Release" -}}` +
-			" {{- end -}}",
-	}
+// shippedAssertionBody is one assertion body the catalog ships, with the entity
+// file that declares it.
+type shippedAssertionBody struct {
+	name, body, file string
 }
 
+// controlPlanePrerequisite is the shape of a prerequisite assertion that reads
+// one affirmation, infra.control_plane_present, and fails with its own sentence
+// when it is not set. Bodies of this shape take the affirmed, denied and absent
+// matrix; every other body reads something else and takes the reference check.
+var controlPlanePrerequisite = regexp.MustCompile(
+	`^\{\{- if not \.infra\.control_plane_present -\}\} \{\{- fail ".*" -\}\} \{\{- end -\}\}$`)
+
+// shippedCatalogAssertions reads every assertion body the catalog declares, in
+// any Component, Feature, Recipe or FeatureRecipe, from the entity files
+// themselves, so a body added to the catalog is exercised without this test
+// changing. Identical bodies under one name are exercised once.
+//
+// The catalog lives outside this module's root, and Go's test cache does not
+// re-check a file outside the module root: a cached pass would stand over a
+// catalog this run never read. The test therefore asserts, in
+// TestEvaluateAssertion_ShippedCatalogBodiesEvaluate, that it derived bodies of
+// both shapes from the files it read, and it is run with -count=1.
+func shippedCatalogAssertions(t *testing.T) []shippedAssertionBody {
+	t.Helper()
+	root := wasmtest.SiblingPath(t, "aggrega-hub", "aggrega-catalog")
+	type entity struct {
+		Spec struct {
+			Assertions map[string]string `yaml:"assertions"`
+		} `yaml:"spec"`
+	}
+	seen := map[string]bool{}
+	var out []shippedAssertionBody
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || filepath.Ext(path) != ".yaml" {
+			return nil
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if !bytes.Contains(raw, []byte("assertions:")) {
+			return nil
+		}
+		dec := yaml.NewDecoder(bytes.NewReader(raw))
+		for {
+			var e entity
+			if err := dec.Decode(&e); err != nil {
+				if errors.Is(err, io.EOF) {
+					return nil
+				}
+				return fmt.Errorf("%s: %w", path, err)
+			}
+			for name, body := range e.Spec.Assertions {
+				key := name + "\x00" + body
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				rel, _ := filepath.Rel(root, path)
+				out = append(out, shippedAssertionBody{name: name, body: body, file: rel})
+			}
+		}
+	})
+	if err != nil {
+		t.Fatalf("reading the catalog's assertion bodies: %v", err)
+	}
+	slices.SortFunc(out, func(a, b shippedAssertionBody) int {
+		return cmp.Or(cmp.Compare(a.name, b.name), cmp.Compare(a.file, b.file))
+	})
+	return out
+}
+
+// An assertion surface whose authored references stop resolving is a build that
+// fails on content nobody touched, so every body the catalog ships is evaluated
+// here rather than inferred from the context type.
 func TestEvaluateAssertion_ShippedCatalogBodiesEvaluate(t *testing.T) {
 	t.Parallel()
-	names := make([]string, 0, 3)
-	for name := range shippedCatalogAssertions() {
-		names = append(names, name)
+	bodies := shippedCatalogAssertions(t)
+	prerequisites := 0
+	for _, b := range bodies {
+		if controlPlanePrerequisite.MatchString(strings.Join(strings.Fields(b.body), " ")) {
+			prerequisites++
+		}
 	}
-	slices.Sort(names)
-	if len(names) != 3 {
-		t.Fatalf("expected 3 shipped bodies, have %d", len(names))
+	if prerequisites == 0 || prerequisites == len(bodies) {
+		t.Fatalf("derived %d bodies, %d of the prerequisite shape: the catalog read lost one shape", len(bodies), prerequisites)
 	}
-	for _, name := range names {
-		body := shippedCatalogAssertions()[name]
-		t.Run(name, func(t *testing.T) {
+	if prerequisites <= 3 {
+		t.Fatalf("derived only %d prerequisite bodies", prerequisites)
+	}
+	for _, b := range bodies {
+		t.Run(b.name+"@"+b.file, func(t *testing.T) {
+			if !controlPlanePrerequisite.MatchString(strings.Join(strings.Fields(b.body), " ")) {
+				// A body reading anything else is evaluated against empty roots: it
+				// passes, fails on its own condition, or halts on a key the empty
+				// roots do not hold, and never on a parse failure or a refused reference.
+				empty := AssertionContext{
+					Values: map[string]any{}, Infra: map[string]any{}, Uses: map[string]any{},
+					Features: map[string]any{}, Metadata: map[string]any{},
+					Provides: map[string]any{}, Locals: map[string]any{},
+					Recipe: &AssertionRecipeContext{Metadata: map[string]any{}, Source: map[string]any{}},
+				}
+				err := EvaluateAssertion(b.name, b.body, empty, redact.Keys{})
+				if err == nil {
+					return
+				}
+				// An execution stop carries the engine's "executing" position, whether it
+				// is a missing key or a fail call; a parse failure never reaches one.
+				if errors.Is(err, ErrTemplateUnknownRoot()) || !strings.Contains(err.Error(), "executing") {
+					t.Errorf("the body must evaluate, not be refused: %v", err)
+				}
+				return
+			}
 			// Prerequisite affirmed: the assertion passes.
-			if err := EvaluateAssertion(name, body, AssertionContext{Infra: map[string]any{"control_plane_present": true}}, redact.Keys{}); err != nil {
+			if err := EvaluateAssertion(b.name, b.body, AssertionContext{Infra: map[string]any{"control_plane_present": true}}, redact.Keys{}); err != nil {
 				t.Errorf("affirmed prerequisite must pass: %v", err)
 			}
 			// Prerequisite denied: the assertion halts with its authored message.
-			err := EvaluateAssertion(name, body, AssertionContext{Infra: map[string]any{"control_plane_present": false}}, redact.Keys{})
+			err := EvaluateAssertion(b.name, b.body, AssertionContext{Infra: map[string]any{"control_plane_present": false}}, redact.Keys{})
 			if !errors.Is(err, ErrAssertionFailed()) {
 				t.Errorf("denied prerequisite must report ErrAssertionFailed: %v", err)
 			}
 			// Key absent entirely: infra is an open map, so the halt comes from the
 			// surface's missing-key policy rather than from a reference refusal.
-			err = EvaluateAssertion(name, body, AssertionContext{Infra: map[string]any{}}, redact.Keys{})
+			err = EvaluateAssertion(b.name, b.body, AssertionContext{Infra: map[string]any{}}, redact.Keys{})
 			if err == nil {
-				t.Error("an absent prerequisite key must halt under missingkey=error")
+				t.Fatal("an absent prerequisite key must halt under missingkey=error")
 			}
 			if !strings.Contains(err.Error(), "control_plane_present") {
 				t.Errorf("the halt must name the absent key: %v", err)
 			}
-			t.Logf("absent-key halt: %v", err)
 		})
 	}
 }
