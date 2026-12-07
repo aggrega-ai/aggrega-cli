@@ -1,0 +1,18 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: fullstack-app-annotation-values-binding-contested
+  version: "1.0.0"
+spec:
+  subsystems:
+    data:
+      features:
+        db-pool:
+          type: feature.myco/db-pool
+          values:
+            db_name: "explicitly-authored-db"
+      components:
+        dbclient:
+          type: core/compute/web-ui
+          annotations:
+            db-pool: "annotation-supplied-db"

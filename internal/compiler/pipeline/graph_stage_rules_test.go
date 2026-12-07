@@ -20,27 +20,22 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 )
 
-// The workspace the advisory proof compiles. It is a different one from the
-// composed fixture above because no committed workspace produces the finding
-// that rule reports: the shape needs an annotation contribution and an explicit
-// one contesting one leaf, and the fixture below is the one carrying the
-// annotation binding that makes such a contest expressible.
+// The workspace the advisory proof compiles: the fullstack-app workspace with an
+// Aggregate that authors one leaf both as an annotation contribution and as an
+// explicit value, which is the shape the rule reports.
 const (
-	overrideAggregatePath = "../../../internal/compiler/testdata/fullstack-app/aggregates/annotation-values-binding-annotation.yaml"
-	overrideReleasePath   = "../../../internal/compiler/testdata/fullstack-app/releases/annotation-values-binding-annotation.yaml"
+	overrideAggregatePath = "../../../internal/compiler/testdata/fullstack-app/aggregates/annotation-values-binding-contested.yaml"
+	overrideReleasePath   = "../../../internal/compiler/testdata/fullstack-app/releases/annotation-values-binding-contested.yaml"
 	overrideManifestPath  = "../../../internal/compiler/testdata/fullstack-app/manifests/annotation-values-binding.yaml"
 )
 
-// The workspace the slot proof compiles. It is a third one because the slot axis
-// enumerates what a component TYPE declares, and the composed workspace above
-// happens to use component types that declare no attachment slot at all — so the
-// axis answers nothing there, truthfully, and an assertion over it would pass on
-// an axis that never worked.
+// The workspace the slot proof compiles: a module-composed one whose contributed
+// component type declares attachment slots.
 const (
-	slotAggregatePath = "../../../internal/compiler/testdata/feature-matrix/aggregate.yaml"
-	slotReleasePath   = "../../../internal/compiler/testdata/feature-matrix/releases/helm-synthesized.yaml"
-	slotManifestPath  = "../../../internal/compiler/testdata/feature-matrix/releases/manifest-helm-synthesized.yaml"
-	slotCatalogPath   = "../../../internal/compiler/testdata/feature-matrix/catalog"
+	slotAggregatePath = "../../../internal/compiler/testdata/subagg-coverage/aggregate-ok.yaml"
+	slotReleasePath   = "../../../internal/compiler/testdata/subagg-coverage/release-ok.yaml"
+	slotManifestPath  = "../../../internal/compiler/testdata/subagg-coverage/manifest.yaml"
+	slotCatalogPath   = "../../../internal/compiler/testdata/subagg-coverage/catalog"
 )
 
 // workspaceFixture names the four documents a compilation is driven from.
@@ -235,15 +230,15 @@ func TestGraphStageEnumerationAnswersTheAxesTheDeclaredRulesWalk(t *testing.T) {
 	}
 }
 
-// TestGraphStageEnumerationWalksTheSlotsAComponentTypeDeclares proves the slot
-// axis over a workspace whose component types declare slots.
+// TestSlotAxisAnswersOverAModuleContributedNode proves the slot axis over a
+// workspace that composes a module and whose contributed component type declares
+// slots.
 //
-// It is a separate workspace deliberately. The axis is the set a component TYPE
-// declares rather than the set a node ended up bound to, which is exactly what
-// lets a rule be asked about a slot nothing binds — and no assertion over a
-// workspace whose types declare no slot can tell a working axis from one that
-// answers nothing.
-func TestGraphStageEnumerationWalksTheSlotsAComponentTypeDeclares(t *testing.T) {
+// The axis is the set a component TYPE declares rather than the set a node ended
+// up bound to, which is exactly what lets a rule be asked about a slot nothing
+// binds — and no assertion over a workspace whose types declare no slot can tell
+// a working axis from one that answers nothing.
+func TestSlotAxisAnswersOverAModuleContributedNode(t *testing.T) {
 	fixture := workspaceFixture{
 		aggregatePath: slotAggregatePath,
 		releasePath:   slotReleasePath,
@@ -261,6 +256,11 @@ func TestGraphStageEnumerationWalksTheSlotsAComponentTypeDeclares(t *testing.T) 
 	}
 	if len(declared) == 0 {
 		t.Fatal("no attachment slot was enumerated; every slot-keyed rule ran zero times over a workspace whose component types declare slots")
+	}
+
+	const contributed, slot = "data.consumer", "root_password"
+	if !slices.Contains(declared[contributed], slot) {
+		t.Fatalf("the module-contributed node %q enumerates slots %v, want %q among them", contributed, declared[contributed], slot)
 	}
 
 	// A slot the type declares is enumerated whether or not anything binds it,
@@ -421,40 +421,6 @@ func TestEachAttachmentPillarNamesItsOwnAuthoringDocument(t *testing.T) {
 	}
 }
 
-// contestOneLeafBetweenAnAnnotationAndAnExplicitValue rewrites the fixture so an
-// annotation contributes an attachment to the component while an explicit block
-// at the scope above contests one of its leaves.
-//
-// The contest has to be authored this way round. An explicit contribution that
-// lands first suppresses the annotation silently and records nothing, by design,
-// so the reverse authoring produces no finding at all — the shape below is the
-// one the rule exists to report. The rewrite is in memory: the fixture on disk
-// is shared with other proofs and must keep producing exactly what they expect.
-func contestOneLeafBetweenAnAnnotationAndAnExplicitValue(t *testing.T, aggregate []byte) []byte {
-	t.Helper()
-	const authored = "    data:\n" +
-		"      annotations:\n" +
-		"        db-pool: \"values-only-db\"\n" +
-		"      components:\n" +
-		"        dbclient:\n" +
-		"          type: core/compute/web-ui\n"
-	const contested = "    data:\n" +
-		"      features:\n" +
-		"        db-pool:\n" +
-		"          type: feature.myco/db-pool\n" +
-		"          values:\n" +
-		"            db_name: \"explicitly-authored-db\"\n" +
-		"      components:\n" +
-		"        dbclient:\n" +
-		"          type: core/compute/web-ui\n" +
-		"          annotations:\n" +
-		"            db-pool: \"annotation-supplied-db\"\n"
-	if !bytes.Contains(aggregate, []byte(authored)) {
-		t.Fatalf("fixture no longer carries the scope-level %q annotation; the rewrite would be silently inert", "db-pool")
-	}
-	return bytes.Replace(aggregate, []byte(authored), []byte(contested), 1)
-}
-
 // compileContestedOverride compiles the contested workspace through the real
 // pre-render pipeline and hands back what it produced.
 func compileContestedOverride(t *testing.T) *stepsOneToFourOutput {
@@ -465,11 +431,11 @@ func compileContestedOverride(t *testing.T) *stepsOneToFourOutput {
 		manifestPath:  overrideManifestPath,
 		catalogPath:   invocationCatalogPath,
 	}
-	out, _ := compileWorkspace(t, fixture, contestOneLeafBetweenAnAnnotationAndAnExplicitValue(t, bytesOf(t, overrideAggregatePath)))
+	out, _ := compileWorkspace(t, fixture, bytesOf(t, overrideAggregatePath))
 	return out
 }
 
-// TestAnnotationOverrideAdvisoryRaisesOverAContestedWorkspace drives the declared
+// TestAnnotationOverrideAdvisoryRaisesOverACommittedContestedWorkspace drives the declared
 // rule over one real compilation of one workspace, which is what this proof adds
 // to the rule's own unit proof: that one builds the axis and the per-leaf
 // provenance by hand, so it cannot say whether the compilation presents the rule
@@ -478,7 +444,7 @@ func compileContestedOverride(t *testing.T) *stepsOneToFourOutput {
 // The first assertion is that the rule RAISED. It is written first and as a
 // Fatalf because a rule that never fires reads exactly like a rule that ran and
 // approved, and every assertion below it would pass over an empty slice.
-func TestAnnotationOverrideAdvisoryRaisesOverAContestedWorkspace(t *testing.T) {
+func TestAnnotationOverrideAdvisoryRaisesOverACommittedContestedWorkspace(t *testing.T) {
 	out := compileContestedOverride(t)
 
 	registered := analyzer.ErrOverriddenAnnotation().Error()
@@ -491,6 +457,10 @@ func TestAnnotationOverrideAdvisoryRaisesOverAContestedWorkspace(t *testing.T) {
 	if len(raised) == 0 {
 		t.Fatalf("the contested workspace produced no finding carrying the text registered "+
 			"against the rule; it reported %v", out.Analysis.Warnings)
+	}
+
+	if len(raised) != 1 {
+		t.Fatalf("the contested workspace holds one contested leaf; the rule raised %d finding(s): %v", len(raised), raised)
 	}
 
 	// What the author has to act on: which annotation was displaced, and where
