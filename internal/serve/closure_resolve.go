@@ -277,12 +277,24 @@ func (s *Server) skipContext(view *catalog.LazyLookup, msg string) string {
 // text, with the files the view skipped for declaring a kind no catalog holds
 // named ahead of the other skips where one declares the name the reference err
 // failed on — the account a terminal gives the same failure, folded onto the
-// one line an envelope message carries. A failure carrying no reference is
-// annotated exactly as skipContext annotates it.
+// one line an envelope message carries. Where exactly one refused document
+// declares the identity that reference names, the message leads with that
+// refusal instead, as the terminal's account does, and lists the other refusals
+// after it; where none or several do, the failure leads and every refusal is
+// listed. A failure carrying no reference is annotated exactly as skipContext
+// annotates it.
 func (s *Server) skipContextFor(view *catalog.LazyLookup, err error) string {
+	skipped := view.SkippedEntities()
+	refusal, reference, promoted := compilerops.RefusalExplainingFailure(err, skipped)
 	msg := err.Error()
-	if line := compilerops.MisdeclaredFailureLine(err, view.SkippedEntities(), s.reportedPath); line != "" {
+	if promoted {
+		msg = compilerops.RefusedReferenceLine(s.reportedPath(refusal.Path), refusal.Err, reference)
+	}
+	if line := compilerops.MisdeclaredFailureLine(err, skipped, s.reportedPath); line != "" {
 		msg += "; " + line
+	}
+	if promoted {
+		return s.skipContextBesides(view, msg, refusal.Path)
 	}
 	return s.skipContext(view, msg)
 }

@@ -465,6 +465,23 @@ func namesAnUnresolvedEntity(err error) bool {
 	return stderrors.Is(err, closure.ErrUnresolvableURI())
 }
 
+// RefusalExplainingFailure reports the one refused catalog file that explains the
+// failure err, with the reference err failed on, and whether exactly one does.
+// It is the answer the multi-line account leads with, for a surface composing a
+// message of its own: a failure carrying no reference, and one that several
+// refused files declare, report false.
+func RefusalExplainingFailure(err error, skipped []catalog.SkippedEntity) (refusal catalog.SkippedEntity, reference string, ok bool) {
+	ref, found := referenceOf(err)
+	if !found {
+		return catalog.SkippedEntity{}, "", false
+	}
+	refusal, ok = refusalExplaining(err, skipped)
+	if !ok {
+		return catalog.SkippedEntity{}, "", false
+	}
+	return refusal, ref.URI, true
+}
+
 // refusalExplaining reports the one refused catalog file that explains err, and
 // whether exactly one does.
 //
