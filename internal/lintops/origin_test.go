@@ -74,7 +74,7 @@ func TestFindingsNameTheirAttachment(t *testing.T) {
 	}
 
 	var human bytes.Buffer
-	if err := reportFindings(downgradeToWarning(aggregated), "Component", "entity.yaml", &human); err != nil {
+	if _, err := reportFindings(downgradeToWarning(aggregated), "Component", "entity.yaml", &human); err != nil {
 		t.Fatalf("report: %v", err)
 	}
 	rows := strings.Split(strings.TrimSpace(human.String()), "\n")

@@ -102,6 +102,10 @@ policy flags from .aggrega-config.yaml's lint.publishing_discipline block
 can be overridden per invocation via the --allow-*/--no-allow-* flag pairs,
 in all three shapes.
 
+For one entity, lint prints "lint passed: <name>" on standard output only
+when it reported no finding; beside any finding it prints no such line.
+Findings never change the exit status unless --pre-publish makes them halt.
+
 All three shapes accept -o json, which replaces the human report on standard
 output with one structured document: every finding with its severity, the rule
 that produced it, its short code (the code printed at the head of its row in
@@ -110,8 +114,11 @@ file it concerns, plus counts by severity. A finding from a rule Aggrega does
 not declare, one a linter of your own adds, carries no short code, as its row
 prints none. A finding carries a line and column only when the rule that
 produced it located the issue that precisely; otherwise the file alone locates
-it. The message is the rule's own text, carried through unchanged, so the
-structured and human renderings never word a finding differently. The exit
+it. When the workspace attaches more than one linter, a finding also carries
+the plugin URI of the attachment that produced it, in the human row and under
+origin in the structured report. The message is the rule's own text, carried
+through unchanged, so the structured and human renderings never word a finding
+differently. The exit
 status is the same under either format.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

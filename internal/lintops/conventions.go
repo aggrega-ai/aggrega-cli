@@ -537,7 +537,7 @@ func reportAdvisories(findings []attributedDiagnostic, kind, path string, diagOu
 		return 0, nil
 	}
 	fmt.Fprintf(diagOut, "%s:\n", path)
-	if err := reportFindings(aggregated, kind, path, diagOut); err != nil {
+	if _, err := reportFindings(aggregated, kind, path, diagOut); err != nil {
 		return 0, err
 	}
 	return len(aggregated), nil

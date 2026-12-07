@@ -414,8 +414,9 @@ func RunEntity(ctx context.Context, cfg Config) error {
 				// The findings are reported first and the refusal joined after
 				// them, so the bump refusal reads as the verdict over the
 				// findings rather than as one more of them.
+				_, reported := reportFindings(aggregated, header.Kind, cfg.EntityPath, cfg.DiagOut)
 				return stderrors.Join(
-					reportFindings(aggregated, header.Kind, cfg.EntityPath, cfg.DiagOut),
+					reported,
 					bumpRefusal(header, previousVersion, proposedBump, verdict, cfg.EntityPath),
 				)
 			}
@@ -428,10 +429,15 @@ func RunEntity(ctx context.Context, cfg Config) error {
 
 	cfg.Collect.addAttributed(aggregated, cfg.EntityPath)
 	cfg.Collect.Entities(1)
-	if err := reportFindings(aggregated, header.Kind, cfg.EntityPath, cfg.DiagOut); err != nil {
+	advisories, err := reportFindings(aggregated, header.Kind, cfg.EntityPath, cfg.DiagOut)
+	if err != nil {
 		return err
 	}
-	fmt.Fprintf(cfg.Out, "lint passed: %s\n", header.Metadata.Name)
+	// The success line is the verdict "nothing to report", so it is never printed
+	// beside a finding the run has just written.
+	if advisories == 0 {
+		fmt.Fprintf(cfg.Out, "lint passed: %s\n", header.Metadata.Name)
+	}
 	return nil
 }
 
@@ -1183,8 +1189,8 @@ func downgradeFirstPublicationToWarning(findings []attributedDiagnostic) []attri
 	return out
 }
 
-// reportFindings writes the run's advisory findings to diagOut and returns its
-// halting findings as the run's error, one raised condition per finding, or nil
+// reportFindings writes the run's advisory findings to diagOut, returns how many
+// it wrote, and returns its halting findings as the run's error, one raised condition per finding, or nil
 // when nothing halted.
 //
 // # The two severities reach a reader by two different routes, deliberately
@@ -1211,16 +1217,18 @@ func downgradeFirstPublicationToWarning(findings []attributedDiagnostic) []attri
 //
 // entityPath locates every finding from this run, and a finding that located
 // itself more precisely carries its own line, column and authored key on top.
-func reportFindings(findings []attributedDiagnostic, entityKind, entityPath string, diagOut io.Writer) error {
+func reportFindings(findings []attributedDiagnostic, entityKind, entityPath string, diagOut io.Writer) (int, error) {
 	var halts []error
+	advisories := 0
 	for _, f := range attributedFindingsFrom(findings, entityPath) {
 		if f.Severity != abi.SeverityHalt {
 			fmt.Fprintln(diagOut, advisoryLine(f))
+			advisories++
 			continue
 		}
 		halts = append(halts, raiseFinding(f, entityKind))
 	}
-	return stderrors.Join(halts...)
+	return advisories, stderrors.Join(halts...)
 }
 
 // advisoryLine renders one non-halting finding as a report row: the severity it
