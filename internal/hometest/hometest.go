@@ -40,19 +40,30 @@
 // $NETRC at a path inside the throwaway where no file exists leaves the suite
 // with no credentials.
 //
-// $HOME itself is deliberately left untouched, and that is a decision rather
-// than an omission. Each home above is reached through its own variable, which
-// wins over the $HOME fallback in the resolution rule this mirrors, so
-// redirecting the variables covers every read the redirect exists to cover.
-// $HOME is also where the Go toolchain keeps its build cache, and a suite that
-// builds a binary in a subprocess inherits the redirected value — so moving
-// $HOME would silently turn a warm toolchain cache cold on every run, buying no
-// isolation for a large and recurring cost.
+// The cache home. The per-user cache root is $XDG_CACHE_HOME when that is set,
+// otherwise $HOME/.cache, and a suite that exercises the cache would write its
+// test sibling directory beside the developer's real caches. Pointing
+// $XDG_CACHE_HOME at a subdirectory of the throwaway confines those writes. The
+// Go toolchain resolves its build cache from $GOCACHE, else
+// $XDG_CACHE_HOME/go-build, else $HOME/.cache/go-build, so a bare redirect would
+// turn a warm toolchain cache cold for every subprocess build the suite starts.
+// RunHermetic therefore pins $GOCACHE to the location it resolves to before the
+// redirect, when the variable is unset, and only then moves $XDG_CACHE_HOME.
+//
+// $HOME itself is deliberately left untouched in RunHermetic, and that is a
+// decision rather than an omission. Each home above is reached through its own
+// variable, which wins over the $HOME fallback in the resolution rule this
+// mirrors, so redirecting the variables covers every read the redirect exists
+// to cover. $HOME is also where the Go module cache lives (beneath $HOME/go),
+// and a suite that builds a binary in a subprocess inherits the redirected
+// value — so moving $HOME would silently turn a warm toolchain cache cold on
+// every run, buying no isolation for a large and recurring cost.
 package hometest
 
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -78,12 +89,28 @@ const (
 	// envNetrc is the variable naming the netrc file source fetches read their
 	// credentials from. The redirect points it at a file that does not exist.
 	envNetrc = "NETRC"
+
+	// envCacheHome is the variable carrying the redirected per-user cache root.
+	envCacheHome = "XDG_CACHE_HOME"
+
+	// envToolchainCache is the variable that fixes the Go build cache location.
+	// RunHermetic pins it before moving envCacheHome so the redirect leaves the
+	// toolchain's cache where it was.
+	envToolchainCache = "GOCACHE"
 )
+
+// throwawayRoot is the directory RunHermetic created to hold this binary's
+// redirected homes. It is recorded so the assertion below can check containment
+// against the redirect's own answer rather than re-deriving where a throwaway
+// ought to live — a second derivation could agree with this one today and
+// disagree after either side moves. Empty when the redirect has not run.
+var throwawayRoot string
 
 // RunHermetic isolates the per-user homes for a whole test binary and runs its
 // suite. It creates one throwaway directory, points the configuration home and
-// the credential home at separate subdirectories of it, clears the
-// configuration-override variable, runs m.Run, removes the throwaway, and
+// the credential home and the cache home at separate subdirectories of it
+// (first pinning the Go build cache, so the cache redirect does not cool it),
+// clears the configuration-override variable, runs m.Run, removes the throwaway, and
 // returns the suite's exit code so a caller can propagate it. Drive it from
 // TestMain:
 //
@@ -98,13 +125,6 @@ const (
 // resolves a workspace or a credential store reads the developer's real
 // environment no matter what this does — such an initializer has to become lazy
 // instead.
-// throwawayRoot is the directory RunHermetic created to hold this binary's
-// redirected homes. It is recorded so the assertion below can check containment
-// against the redirect's own answer rather than re-deriving where a throwaway
-// ought to live — a second derivation could agree with this one today and
-// disagree after either side moves. Empty when the redirect has not run.
-var throwawayRoot string
-
 func RunHermetic(m *testing.M) int {
 	dir, err := os.MkdirTemp("", "aggrega-home-*")
 	if err != nil {
@@ -114,6 +134,11 @@ func RunHermetic(m *testing.M) int {
 	defer os.RemoveAll(dir)
 	throwawayRoot = dir
 
+	if err := pinToolchainCache(); err != nil {
+		fmt.Fprintf(os.Stderr, "hometest: pin %s: %v\n", envToolchainCache, err)
+		return 1
+	}
+
 	for _, redirect := range []struct {
 		name string
 		path string
@@ -121,6 +146,7 @@ func RunHermetic(m *testing.M) int {
 		{envConfigHome, filepath.Join(dir, "config")},
 		{envWindowsConfigHome, filepath.Join(dir, "config")},
 		{envCredentialHome, filepath.Join(dir, "credentials")},
+		{envCacheHome, filepath.Join(dir, "cache")},
 	} {
 		if err := os.MkdirAll(redirect.path, 0o700); err != nil {
 			fmt.Fprintf(os.Stderr, "hometest: create %s: %v\n", redirect.name, err)
@@ -143,6 +169,26 @@ func RunHermetic(m *testing.M) int {
 	return m.Run()
 }
 
+// pinToolchainCache fixes $GOCACHE to the Go build cache location the toolchain
+// reports now, when the variable is unset, so a later move of the cache root
+// leaves the build cache in place. The location is the toolchain's own answer
+// (go env GOCACHE) rather than a restatement of its rule here. When the
+// toolchain cannot be asked, nothing is pinned: a suite that builds in a
+// subprocess then needs the toolchain and finds it as it would anyway.
+func pinToolchainCache() error {
+	if os.Getenv(envToolchainCache) != "" {
+		return nil
+	}
+	out, err := exec.Command("go", "env", envToolchainCache).Output()
+	if err != nil {
+		return nil
+	}
+	if cache := strings.TrimSpace(string(out)); filepath.IsAbs(cache) {
+		return os.Setenv(envToolchainCache, cache)
+	}
+	return nil
+}
+
 // Isolate points the same homes at fresh directories for the duration of one
 // test, and restores the surrounding values when it ends. It is the per-test
 // form of the redirect above, for a case that constructs a whole command tree or
@@ -163,6 +209,7 @@ func Isolate(t *testing.T) {
 	t.Setenv(envCredentialHome, filepath.Join(home, "credentials"))
 	t.Setenv(envConfigOverride, "")
 	t.Setenv(envNetrc, filepath.Join(home, "credentials", "netrc"))
+	t.Setenv(envCacheHome, filepath.Join(home, "cache"))
 }
 
 // ConfigHome returns the redirected configuration home, so a test can plant a
@@ -205,6 +252,7 @@ func AssertRedirected(t *testing.T) {
 		{envWindowsConfigHome, os.Getenv(envWindowsConfigHome)},
 		{envCredentialHome, CredentialHome()},
 		{envNetrc, os.Getenv(envNetrc)},
+		{envCacheHome, os.Getenv(envCacheHome)},
 	} {
 		if redirect.path == "" {
 			t.Errorf("$%s is empty; the redirect did not run", redirect.name)
