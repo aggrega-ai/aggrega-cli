@@ -255,3 +255,35 @@ func TestLibraryAxesCarryTheManifestDigest(t *testing.T) {
 		}
 	}
 }
+
+// TestPluginsAxisCarriesThePluginHintPerReference pins the shape the Plugins axis
+// has: no stated Kind, and the plugin hint on every reference the walk builds,
+// because a plugin artifact's registry location needs its plugin type and name
+// scope, which a stated axis kind would drop.
+func TestPluginsAxisCarriesThePluginHintPerReference(t *testing.T) {
+	cl := Closure{Plugins: []ResolvedRef{
+		{URI: "oci://reg.example/plugin/provider/helm", KindHint: KindPlugin},
+		{URI: "oci://reg.example/plugin/provider/kubernetes", KindHint: KindPlugin},
+	}}
+	var found bool
+	for _, axis := range cl.VerifiableAxes() {
+		if axis.Axis != "Plugins" {
+			continue
+		}
+		found = true
+		if axis.Kind != "" {
+			t.Errorf("Plugins axis states kind %q; its references carry the hint instead", axis.Kind)
+		}
+		if len(axis.Refs) != 2 {
+			t.Fatalf("Plugins axis projected %d references, want 2", len(axis.Refs))
+		}
+		for _, ref := range axis.Refs {
+			if ref.KindHint != KindPlugin {
+				t.Errorf("reference %q carries hint %q, want %q", ref.URI, ref.KindHint, KindPlugin)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("no Plugins axis returned")
+	}
+}

@@ -223,6 +223,11 @@ var axesWithoutVerifiableRefs = map[string]string{
 // The library sections are read from the declared axis set rather than listed
 // here, so the two enumerations cannot disagree: an axis added to that set is
 // verifiable by construction instead of needing to be remembered here as well.
+//
+// The Plugins axis states no Kind and carries KindPlugin as the hint on each
+// reference, the same shape as the Entities axis: a plugin artifact is located
+// under its plugin type and name, so the registry location is bound per reference
+// from the hint and its scope, and a stated axis kind would bind it without one.
 func (c Closure) VerifiableAxes() []VerifiableAxis {
 	axes := make([]VerifiableAxis, 0, len(libraryAxes)+2)
 	axes = append(axes, VerifiableAxis{Axis: EntitiesAxis, Refs: refsOf(c.Entities)})
