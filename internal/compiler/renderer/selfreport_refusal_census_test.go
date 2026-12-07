@@ -4,6 +4,7 @@
 package renderer
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -50,16 +51,17 @@ func TestEveryRuleInvocationReadsThePluginSelfReportRecordFirst(t *testing.T) {
 // first, by one of the ways a returned expression could look acceptable: the halt
 // before the refusal, the halt alone, a halt laundered through a variable named
 // err, an internal-error halt in a function the census does not list, and a halt
-// returned from inside a function literal. The final row is the accepted shape and
-// must raise nothing.
+// returned from inside a function literal. The last two rows are accepted and must
+// raise nothing: the accepted shape, and an internal-error halt at a listed site.
 func TestSelfReportCensusRejectsEveryEscape(t *testing.T) {
 	const head = "package p\n"
 	rows := []struct {
 		name string
+		file string
 		src  string
 		want []string
 	}{
-		{"the halt before the refusal", head + `
+		{"the halt before the refusal", "", head + `
 func runA(view any) error {
 	raised, err := constraint.RunOnNodes(nil, nil, view, nil)
 	if err != nil {
@@ -67,7 +69,7 @@ func runA(view any) error {
 	}
 	return cmp.Or(halt(raised), selfReportRefusalOf(view))
 }`, []string{"runA"}},
-		{"the halt alone", head + `
+		{"the halt alone", "", head + `
 func runB(view any) error {
 	raised, err := constraint.RunOnNodes(nil, nil, view, nil)
 	if err != nil {
@@ -75,7 +77,7 @@ func runB(view any) error {
 	}
 	return halt(raised)
 }`, []string{"runB"}},
-		{"a halt laundered through err", head + `
+		{"a halt laundered through err", "", head + `
 func runD(view any) error {
 	raised, err := constraint.RunOnNodes(nil, nil, view, nil)
 	if err != nil {
@@ -84,16 +86,16 @@ func runD(view any) error {
 	err = halt(raised)
 	return err
 }`, []string{"runD"}},
-		{"an internal error in an unlisted function", head + `
+		{"an internal error in an unlisted function", "", head + `
 func runE(view any) error {
 	raised, err := constraint.RunOnNodes(nil, nil, view, nil)
 	if err != nil {
 		return err
 	}
 	_ = raised
-	return cerrors.Unidentified(0, loc, "x", nil, nil)
+	return compilerFaultHalt(loc, "x")
 }`, []string{"runE"}},
-		{"a halt returned from a function literal", head + `
+		{"a halt returned from a function literal", "", head + `
 func runF(view any) error {
 	raised, err := constraint.RunOnNodes(nil, nil, view, nil)
 	if err != nil {
@@ -102,7 +104,7 @@ func runF(view any) error {
 	finish := func() error { return halt(raised) }
 	return cmp.Or(selfReportRefusalOf(view), finish())
 }`, []string{"runF"}},
-		{"the accepted shape", head + `
+		{"the accepted shape", "", head + `
 func runC(view any) error {
 	raised, err := constraint.RunOnNodes(nil, nil, view, nil)
 	if err != nil {
@@ -110,10 +112,20 @@ func runC(view any) error {
 	}
 	return cmp.Or(selfReportRefusalOf(view), halt(raised))
 }`, nil},
+		{"an internal error at a listed site", "emitted_stage_rules.go", head + `
+func runAttachmentEmissionCollisionRule(view any) error {
+	raised, err := constraint.RunOnNodes(nil, nil, view, nil)
+	if err != nil {
+		return err
+	}
+	_ = raised
+	return compilerFaultHalt(loc, "x")
+}`, nil},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
-			got := selfReportCensusOffenders(t, "planted.go", []byte(row.src))
+			file := cmp.Or(row.file, "planted.go")
+			got := selfReportCensusOffenders(t, file, []byte(row.src))
 			var names []string
 			for _, g := range got {
 				for _, fn := range []string{"runA", "runB", "runC", "runD", "runE", "runF"} {
@@ -130,7 +142,7 @@ func runC(view any) error {
 }
 
 // internalErrorSites lists, by file and function, the runners whose final return is
-// the compiler's own internal-error halt for a render that reached the rule with
+// the compiler's own internal-error halt, compilerFaultHalt, for a render that reached the rule with
 // no identity to ask it under. No rule ran on that path, so no rule raised
 // anything for a refusal to outrank. A function absent from this list returning
 // such an error is named by the census.
@@ -253,11 +265,9 @@ func isRefusalCall(call *ast.CallExpr) bool {
 	return ok && id.Name == "selfReportRefusalOf"
 }
 
+// isInternalErrorCall reports whether call is compilerFaultHalt, the package's one
+// home for the compiler's own internal-error halt.
 func isInternalErrorCall(call *ast.CallExpr) bool {
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok {
-		return false
-	}
-	pkg, ok := sel.X.(*ast.Ident)
-	return ok && pkg.Name == "cerrors" && sel.Sel.Name == "Unidentified"
+	id, ok := call.Fun.(*ast.Ident)
+	return ok && id.Name == "compilerFaultHalt"
 }
