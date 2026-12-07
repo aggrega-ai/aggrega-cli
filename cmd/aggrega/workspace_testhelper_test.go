@@ -4,6 +4,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -114,9 +115,8 @@ func resolveTempWorkspace(t *testing.T, opts tempWorkspaceOptions) *workspacecon
 	// declared nothing at all — which is the shape this helper exists to
 	// replace — so the check belongs here, where a misspelling fails loudly
 	// instead of degrading in silence.
-	if got := rw.Root(); got != absRoot {
-		t.Fatalf("declared workspace root %s, resolved %s (a config at the declared root needs a `workspace:` block to anchor it)",
-			absRoot, got)
+	if fault := workspaceAnchorFault(rw, absRoot); fault != "" {
+		t.Fatal(fault)
 	}
 	if !authored {
 		want := make([]string, 0, len(opts.CatalogDirs))
@@ -138,6 +138,25 @@ func resolveTempWorkspace(t *testing.T, opts tempWorkspaceOptions) *workspacecon
 		}
 	}
 	return rw
+}
+
+// workspaceAnchorFault describes how rw fails to be anchored at absRoot, or
+// returns "" when something anchored it there: a `.aggrega-config.yaml` carrying
+// a `workspace:` block, or one of the heuristic markers (an Aggregate, Release
+// or Manifest file, or a `.aggrega` directory). The root alone cannot tell
+// anchored from unanchored: when nothing anchors the root, resolution falls back
+// to the start directory, which is the declared root too. The marker is what
+// records that the fallback was taken.
+func workspaceAnchorFault(rw *workspaceconfig.ResolvedWorkspace, absRoot string) string {
+	if got := rw.Root(); got != absRoot {
+		return fmt.Sprintf("declared workspace root %s, resolved %s (a config at the declared root needs a `workspace:` block to anchor it)",
+			absRoot, got)
+	}
+	if rw.Marker() == workspaceconfig.MarkerCWD {
+		return fmt.Sprintf("workspace root %s was not anchored: no `workspace:` block in %s and no other marker, so the start directory was used (add the block to the config at that root)",
+			absRoot, workspaceconfig.ConfigFilename)
+	}
+	return ""
 }
 
 // resolveTempWorkspaceAgainst resolves an isolated workspace against look,
