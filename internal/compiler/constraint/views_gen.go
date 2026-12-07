@@ -2903,6 +2903,10 @@ type NormalizedView interface {
 	// surface from the component's own sockets, which is why the fact is keyed
 	// per attachment as well as per node.
 	//
+	// It returns the names the dependency block declares whether or not the
+	// key carries a connection: an entry with no connection is a name here
+	// too. Whether a socket is populated is asked of the connection facts.
+	//
 	// Subject coordinates: a check reading this fact is invoked once per
 	// (node, attachment, socket). These are not the accessor's parameters,
 	// which are node, attachment: the arguments the accessor is handed in
@@ -3520,6 +3524,10 @@ type NormalizedView interface {
 	// where the type alone would leave them looking for which attachment meant
 	// it.
 	//
+	// It returns the sockets the Feature declares whether or not the key
+	// carries a connection on any attachment of it. Whether a socket is
+	// populated is asked of the connection facts.
+	//
 	// Subject coordinates: a check reading this fact is invoked once per
 	// (node, attachment). These are not the accessor's parameters, which are
 	// featureType: the arguments the accessor is handed in order to answer for
@@ -4053,6 +4061,10 @@ type NormalizedView interface {
 	// scope wires, which is keyed by that scope: this one is written against a
 	// named component, so the two are asked a different number of times and a
 	// rule over either names a different authored site.
+	//
+	// It returns the names the Release's block declares whether or not the key
+	// carries a connection. Whether a socket is populated is asked of the
+	// connection facts.
 	//
 	// Where several scopes of the Release write against one component, this
 	// answers from exactly one of those entries, and which one is settled

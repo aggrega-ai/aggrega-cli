@@ -2485,7 +2485,11 @@ var facts = []factDecl{
 			"attachment's own dependency block wires, in author order.\n" +
 			"\nThese name sockets on the attached Feature, a separate " +
 			"declaration surface from the component's own sockets, which is why " +
-			"the fact is keyed per attachment as well as per node.",
+			"the fact is keyed per attachment as well as per node.\n" +
+			"\nIt returns the names the dependency block declares whether or " +
+			"not the key carries a connection: an entry with no connection is a " +
+			"name here too. Whether a socket is populated is asked of the " +
+			"connection facts.",
 	},
 	{
 		Name:        "subsystem-attachment-declaration",
@@ -3062,7 +3066,10 @@ var facts = []factDecl{
 			"rather than storage. What makes the keying right is the finding: a " +
 			"rule refusing a socket name has to name the attachment that wrote " +
 			"it, which is what an author can act on, where the type alone would " +
-			"leave them looking for which attachment meant it.",
+			"leave them looking for which attachment meant it.\n" +
+			"\nIt returns the sockets the Feature declares whether or not the " +
+			"key carries a connection on any attachment of it. Whether a socket " +
+			"is populated is asked of the connection facts.",
 	},
 	{
 		Name:        "declared-slot-names",
@@ -3542,7 +3549,10 @@ var facts = []factDecl{
 			"separate fact from the sockets an attachment written at a scope " +
 			"wires, which is keyed by that scope: this one is written against a " +
 			"named component, so the two are asked a different number of times " +
-			"and a rule over either names a different authored site." +
+			"and a rule over either names a different authored site.\n" +
+			"\nIt returns the names the Release's block declares whether or " +
+			"not the key carries a connection. Whether a socket is populated " +
+			"is asked of the connection facts." +
 			perComponentBoundaryFold,
 	},
 	{

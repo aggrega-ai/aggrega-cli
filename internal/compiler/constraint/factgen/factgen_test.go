@@ -281,6 +281,28 @@ const authoredSlotSourceField = "types.AttachmentSlot"
 // dependency socket as an entity declares it.
 const authoredSocketSourceField = "types.UsesSchemaEntry"
 
+// authoredAttachmentSourceField is the third declaration held in lockstep: one
+// attachment instance as an entity declares it.
+const authoredAttachmentSourceField = "types.FeatureInstance"
+
+// attachmentInstanceFieldsWithoutFacts records, per authored field of an
+// attachment instance, why no fact carrying that field's prefix reads it. Both
+// are read whole through the fact that returns the instance's attachment block,
+// whose source field names the block on the component rather than a field of the
+// instance, so the pairing cannot see the coverage.
+var attachmentInstanceFieldsWithoutFacts = map[string]string{
+	"Description": "prose addressed to whoever reads the attachment. It is read " +
+		"only as part of the whole attachment block that authored-attachment-block " +
+		"returns, whose source field names the block on the component rather than " +
+		"a field of the instance, and no rule over the instance's shape has an " +
+		"input here beyond that whole-block read",
+	"Values": "the attachment's configuration, opaque to the compiler. It is read " +
+		"only as part of the whole attachment block that authored-attachment-block " +
+		"returns, whose source field names the block on the component rather than " +
+		"a field of the instance, and no fact reads its content because no rule " +
+		"over the instance's shape decides from it",
+}
+
 // attachmentSlotFieldsWithoutFacts records, per authored field of the slot
 // declaration, why no fact reads it. An entry is a claim that no rule over the
 // slot's shape has an input there, and the pairing below refuses one that has
@@ -327,6 +349,50 @@ var authoredSourceFieldsHeldInLockstep = []struct {
 		decl:        reflect.TypeOf(types.UsesSchemaEntry{}),
 		without:     nil,
 	},
+	{
+		sourceField: authoredAttachmentSourceField,
+		decl:        reflect.TypeOf(types.FeatureInstance{}),
+		without:     attachmentInstanceFieldsWithoutFacts,
+	},
+}
+
+// nameSetPopulationBoundPhrase is the sentence the docs of the attachment
+// surface's name-set facts share: the names are the keys a dependency block
+// declares, and whether a key carries connections is asked elsewhere.
+const nameSetPopulationBoundPhrase = "whether or not the key carries a connection"
+
+// TestNameSetFactsStateThePopulationBound holds the docs of the attachment
+// name-set facts to the sentence that keeps a reader from taking a name for a
+// connected socket.
+func TestNameSetFactsStateThePopulationBound(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{
+		"attachment-authored-uses-socket-names",
+		"attachment-declared-socket-names",
+		"release-attachment-authored-uses-socket-names",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var doc string
+			var found bool
+			for _, f := range facts {
+				if f.Name == name {
+					doc, found = f.Doc, true
+				}
+			}
+			if !found {
+				t.Fatalf("no fact named %q is registered, so this check reads nothing", name)
+			}
+			if !strings.Contains(doc, nameSetPopulationBoundPhrase) {
+				t.Errorf("the doc of %s does not say it returns names %q", name, nameSetPopulationBoundPhrase)
+			}
+			if !strings.Contains(doc, "connection facts") {
+				t.Errorf("the doc of %s does not send population to the connection facts", name)
+			}
+		})
+	}
 }
 
 // slotFieldFindings is what the pairing reports over one declaration: authored
