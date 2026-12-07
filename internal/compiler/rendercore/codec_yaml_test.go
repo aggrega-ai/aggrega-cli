@@ -234,3 +234,48 @@ func TestStockCodec_NonSurgicalOpSurfaces(t *testing.T) {
 		t.Errorf("expected a nonSurgicalOpError; got %v", rerr)
 	}
 }
+
+// TestCrossStackReferenceIsIndentedLikeItsSiblings proves a structured value
+// replacing a scalar in a multi-line JSON template is laid out like the
+// template around it: the key's line indent, one indent step per nesting level,
+// a space after each colon, identical bytes on a second run. A single-line
+// template keeps the compact form.
+func TestCrossStackReferenceIsIndentedLikeItsSiblings(t *testing.T) {
+	t.Parallel()
+	codec := newStockYAMLCodec(2)
+	const body = "{\n" +
+		"  \"Outputs\": {\n" +
+		"    \"Host\": {\n" +
+		"      \"Value\": {\n" +
+		"        \"Fn::GetAtt\": [\n" +
+		"          \"Db\",\n" +
+		"          \"Endpoint.Address\"\n" +
+		"        ]\n" +
+		"      }\n" +
+		"    },\n" +
+		"    \"Other\": {\n" +
+		"      \"Value\": \"placeholder\"\n" +
+		"    }\n" +
+		"  }\n" +
+		"}\n"
+	ops := []frp.JSONPatchOp{{Key: "t.json", Op: "replace", Path: "/Outputs/Other/Value", Value: map[string]any{"Fn::ImportValue": "stack-db-host"}}}
+
+	out := string(reassembleOne(t, codec, "t.json", []byte(body), ops))
+	want := "    \"Other\": {\n" +
+		"      \"Value\": {\n" +
+		"        \"Fn::ImportValue\": \"stack-db-host\"\n" +
+		"      }\n" +
+		"    }\n"
+	if !strings.Contains(out, want) {
+		t.Errorf("structured replacement is not indented like its siblings: want %q in:\n%s", want, out)
+	}
+	if again := string(reassembleOne(t, codec, "t.json", []byte(body), ops)); again != out {
+		t.Errorf("second run differs:\n%s\nvs\n%s", out, again)
+	}
+
+	const compact = `{"Outputs":{"Other":{"Value":"placeholder"}}}` + "\n"
+	got := string(reassembleOne(t, codec, "t.json", []byte(compact), ops))
+	if wantCompact := `{"Outputs":{"Other":{"Value":{"Fn::ImportValue":"stack-db-host"}}}}` + "\n"; got != wantCompact {
+		t.Errorf("single-line template changed layout: got %q want %q", got, wantCompact)
+	}
+}

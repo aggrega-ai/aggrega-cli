@@ -130,7 +130,8 @@ func firstStructured(units []frp.Unit) (int, bool) {
 // a new JSON-quoted member into a non-empty flow mapping — on its own indented
 // line for a pretty body, inline after `, ` for a compact body — leaving the
 // existing members verbatim. The scalar-to-object cases replace a scalar with
-// inline compact JSON. The remove case asserts the flow-member-removal halt,
+// JSON laid out like its siblings in a pretty body, inline and compact in a
+// compact one. The remove case asserts the flow-member-removal halt,
 // and the native-HCL case asserts an opaque body is not a patch target.
 func jsonFlowCorpus() []codecconformance.Case {
 	const tfName = "main.tf.json"
@@ -199,7 +200,7 @@ func jsonFlowCorpus() []codecconformance.Case {
 			Filename:  tfName,
 			Input:     pretty,
 			Ops:       []frp.JSONPatchOp{{Op: "replace", Path: "/resource/aws_db_instance/main/instance_class", Value: map[string]any{"Ref": "InstanceClass"}}},
-			WantBytes: sub(pretty, `"db.t3.micro"`, `{"Ref":"InstanceClass"}`),
+			WantBytes: sub(pretty, `"db.t3.micro"`, "{\n          \"Ref\": \"InstanceClass\"\n        }"),
 		},
 		{
 			Name:      "tfjson-compact-scalar-to-object-replace",
@@ -216,7 +217,7 @@ func jsonFlowCorpus() []codecconformance.Case {
 			Filename:  flatName,
 			Input:     flat,
 			Ops:       []frp.JSONPatchOp{{Op: "replace", Path: "/db_name", Value: map[string]any{"Fn::ImportValue": "db-name-export"}}},
-			WantBytes: sub(flat, `"appdb"`, `{"Fn::ImportValue":"db-name-export"}`),
+			WantBytes: sub(flat, `"appdb"`, "{\n    \"Fn::ImportValue\": \"db-name-export\"\n  }"),
 		},
 		{
 			Name:      "flat-flow-add-into-non-empty",

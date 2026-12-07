@@ -253,9 +253,9 @@ func (e *nonSurgicalOpError) Error() string {
 // target must be a scalar (replacing a mapping or sequence value is not
 // surgically supported). A scalar replacement preserves the original scalar's
 // style when the new value is a scalar of the same style family; a structured
-// replacement (a map or slice) is encoded as compact JSON and spliced inline
-// over the scalar's span — the correct shape for a structured value that
-// occupies an inline (flow) value position, and a valid-YAML superset.
+// replacement (a map or slice) is encoded as JSON and spliced over the
+// scalar's span: laid out like its siblings in a multi-line flow mapping,
+// compact and inline everywhere else — a valid-YAML superset.
 func planReplace(body []byte, doc *yaml.Node, tokens []string, value any, offs []int, bo func(int, int) int, indent int) (byteEdit, error) {
 	keyNode, valNode, parent, err := navigate(doc, tokens)
 	if err != nil {
@@ -272,10 +272,19 @@ func planReplace(body []byte, doc *yaml.Node, tokens []string, value any, offs [
 	span := spanOfNode(body, valNode, containerIndent(keyNode, parent), flow, offs, bo)
 	start, end := span.Start, span.End
 	if !isScalarValue(value) {
-		// The replacement is structured (a map or slice). An inline compact-JSON
-		// object/array is the correct shape for a value in an inline position;
-		// splice it over the scalar's span without breaking across lines.
-		repl, jerr := encodeCompactJSON(value)
+		// The replacement is structured (a map or slice). In a multi-line flow
+		// mapping (a pretty-printed JSON document) the member's key opens its own
+		// line, so the value is laid out as its siblings are: nested lines at the
+		// key's indent plus one step. Anywhere else (a single-line collection, a
+		// block mapping, a sequence element) it is inline compact JSON spliced
+		// over the scalar's span without breaking across lines.
+		var repl []byte
+		var jerr error
+		if lead, ok := ownLineKeyIndent(body, keyNode, parent, bo); ok && flow {
+			repl, jerr = jsonEncodeFragment(value, lead, strings.Repeat(" ", ClampYAMLIndent(indent)))
+		} else {
+			repl, jerr = encodeCompactJSON(value)
+		}
 		if jerr != nil {
 			return byteEdit{}, jerr
 		}
@@ -286,6 +295,28 @@ func planReplace(body []byte, doc *yaml.Node, tokens []string, value any, offs [
 		return byteEdit{}, err
 	}
 	return byteEdit{Start: start, End: end, Replacement: repl}, nil
+}
+
+// ownLineKeyIndent returns the leading whitespace of the line a mapping
+// member's key opens, and true when nothing but that whitespace precedes the
+// key on its line. A key that shares its line with other content (a
+// single-line JSON object) reports false.
+func ownLineKeyIndent(body []byte, key, parent *yaml.Node, bo func(int, int) int) (string, bool) {
+	if key == nil || parent == nil || parent.Kind != yaml.MappingNode {
+		return "", false
+	}
+	lineStart := bo(key.Line, 1)
+	keyAt := bo(key.Line, key.Column)
+	if lineStart < 0 || keyAt > len(body) || keyAt < lineStart {
+		return "", false
+	}
+	lead := body[lineStart:keyAt]
+	for _, b := range lead {
+		if b != ' ' && b != '\t' {
+			return "", false
+		}
+	}
+	return string(lead), true
 }
 
 // planAdd inserts a new mapping member. The parent (all but the last token)
