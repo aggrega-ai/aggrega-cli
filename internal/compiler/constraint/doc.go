@@ -73,7 +73,9 @@
 // why Objection is a struct rather than an interface. As an interface the
 // embedding route would compose into a complete forgery, with a fabricated
 // sentinel and fabricated provenance; as a struct it composes into nothing
-// that reads as raised.
+// that reads as raised. TestSubjectSealIsBoundedNotAbsolute pins this route:
+// a program embedding Subject compiles, and the objection it hands back
+// carries no sentinel.
 //
 // So the property the framework rests on is precisely this: an objection that
 // carries a sentinel can only have come from a subject this package supplied,
