@@ -115,7 +115,7 @@ var errCapabilityOnCrossCuttingSocket = cerrors.Register("capability-on-cross-cu
 })
 
 // ErrInertFieldOnProviderSocket reports that a provider-socket binding sets a
-// field that has no referent on that socket — `function` or `with`. Errors
+// field that has no referent on that socket — `function`, `with` or `role`. Errors
 // satisfying errors.Is(err, ErrInertFieldOnProviderSocket()) carry the offending
 // capability and name the inert field. A provider drives a fixed set of
 // phase-keyed exports rather than one selectable entry, so `function` names
@@ -133,6 +133,24 @@ var errInertFieldOnProviderSocket = cerrors.Register("inert-field-on-provider-so
 		"cascade composes, refusing a field that names nothing on the provider socket. Resolution " +
 		"finishes before a build starts, so no declared stage of a compilation holds the composed " +
 		"bindings it reads."),
+})
+
+// ErrInertFieldOnImporterSocket reports that an importer-socket attachment sets
+// a field that has no referent on that socket — `role`. Errors satisfying
+// errors.Is(err, ErrInertFieldOnImporterSocket()) name the offending field and
+// the importer the entry attaches. The governance attachment role is read on a
+// `governance` entry only, so on an importer entry it names nothing; it is
+// rejected at authoring rather than silently dropped, so the author learns the
+// field is inert instead of quietly seeing it ignored.
+func ErrInertFieldOnImporterSocket() error { return errInertFieldOnImporterSocket }
+
+var errInertFieldOnImporterSocket = cerrors.Register("inert-field-on-importer-socket", cerrors.Meta{
+	ShortCode: "E0391",
+	Message:   "an importer socket attachment sets a field with no referent on that socket",
+	RulePlace: cerrors.RuleNoStageReaches("Workspace-configuration layer resolution evaluates the rule, over the importer attachments the " +
+		"cascade composes, refusing a field that names nothing on the importer socket. Resolution " +
+		"finishes before a build starts, so no declared stage of a compilation holds the composed " +
+		"attachments it reads."),
 })
 
 // ErrColonInProviderBindingCapability reports that a provider-socket binding

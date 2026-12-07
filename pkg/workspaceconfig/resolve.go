@@ -533,6 +533,13 @@ func resolve(start, flagRoot string, lookup func(string) string, platform machin
 		return nil, err
 	}
 
+	// The importer socket reads no role either: the governance role is read on a
+	// governance entry only. Reject it on the composed list, where the append
+	// companions have already joined the base.
+	if err := checkInertImporterFields(merged.Plugins.Importer, attachmentsFrom.importer.composed()); err != nil {
+		return nil, err
+	}
+
 	// A binding is consulted under the bare capability a Recipe asks for, and a
 	// Recipe's reference is split at its last colon, so a capability carrying one
 	// is a binding nothing can reach. Refuse it on the composed list, where the
@@ -954,7 +961,7 @@ func checkCrossCuttingSocketAttach(plugins PluginsConfig, origins *attachmentOri
 
 // checkInertProviderFields returns a wrapped ErrInertFieldOnProviderSocket when
 // a provider-socket binding sets a field that has no referent on that socket:
-// `function` or `with`. This enforces a general inert-by-design stance — a
+// `function`, `with` or `role`. This enforces a general inert-by-design stance — a
 // PluginRef field with no referent on a socket is rejected at authoring rather
 // than silently dropped, so the operator learns the field is inert instead of
 // quietly seeing it ignored.
@@ -990,6 +997,31 @@ func checkInertProviderFields(providers []PluginRef, written []attachmentEntry) 
 		}
 		if ref.With != nil {
 			return locateEntry(fmt.Errorf("workspaceconfig: the provider socket binding for capability %q sets `with:`, but provider render configuration belongs in the Recipe, not the workspace provider binding; remove it: %w", ref.Capability, ErrInertFieldOnProviderSocket()), written, len(providers), i)
+		}
+		if ref.Role != "" {
+			return locateEntry(fmt.Errorf("the provider socket binding for capability %q sets `role:`, but the governance attachment role is read on a `governance` entry only, so `role:` names nothing on a provider binding; remove it: %w", ref.Capability, ErrInertFieldOnProviderSocket()), written, len(providers), i)
+		}
+	}
+	return nil
+}
+
+// checkInertImporterFields returns a wrapped ErrInertFieldOnImporterSocket when
+// an entry of the composed importer list sets `role`. The governance attachment
+// role is read on a `governance` entry only, so on an importer entry it names
+// nothing; it is rejected at authoring rather than silently dropped. The list is
+// walked in list order, so the error names the first offending entry
+// deterministically for a given composed config. The check keys only on field
+// presence; it never resolves, loads, or describes the referenced plugin.
+//
+// written is where each entry of importers was written, entry for entry; a nil
+// written, or one of a different length, leaves the refusal unannotated.
+func checkInertImporterFields(importers []PluginRef, written []attachmentEntry) error {
+	if len(written) != len(importers) {
+		written = nil
+	}
+	for i, ref := range importers {
+		if ref.Role != "" {
+			return locateEntry(fmt.Errorf("the importer socket attachment for %q sets `role:`, but the governance attachment role is read on a `governance` entry only, so `role:` names nothing on an importer entry; remove it: %w", ref.URI, ErrInertFieldOnImporterSocket()), written, len(importers), i)
 		}
 	}
 	return nil
