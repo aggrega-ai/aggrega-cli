@@ -47,13 +47,7 @@ import (
 // failure for an artifacts entry from its own raise path and the two have to say
 // the same thing.
 func importLoadError(path string, cause error, surface string) error {
-	condition := resolver.ErrYAMLLoad()
-	return cerrors.Wrap(
-		condition,
-		cerrors.CatalogError,
-		cerrors.SourceLocation{File: path},
-		cerrors.ComposeMessage(condition, []string{surface, cause.Error()}, types.ImportFragmentAdvice),
-	)
+	return resolver.FileImportLoadError(path, surface, cause)
 }
 
 // resolveValuesMappingText resolves a ValuesMapping struct to a Go template

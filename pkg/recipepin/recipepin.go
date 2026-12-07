@@ -24,7 +24,6 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/digest"
-	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -137,16 +136,8 @@ func PinnedArtifactEntries(r *types.Recipe) types.OrderedMap[types.ArtifactEntry
 // sentence has one home rather than a copy here, so the two paths cannot come to
 // say different things about one mistake.
 func artifactImportLoadError(path string, cause error, entityKind, entityName, artifactName string) error {
-	condition := resolver.ErrYAMLLoad()
-	return cerrors.Wrap(
-		condition,
-		cerrors.CatalogError,
-		cerrors.SourceLocation{File: path},
-		cerrors.ComposeMessage(condition, []string{
-			fmt.Sprintf("%s %q artifact %q file import", entityKind, entityName, artifactName),
-			cause.Error(),
-		}, types.ImportFragmentAdvice),
-	)
+	return resolver.FileImportLoadError(path,
+		fmt.Sprintf("%s %q artifact %q file import", entityKind, entityName, artifactName), cause)
 }
 
 // MatchSourcePin returns the recorded source pin for the identity
