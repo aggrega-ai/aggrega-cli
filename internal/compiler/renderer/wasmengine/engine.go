@@ -162,7 +162,18 @@ func (e *Engine) Contract() renderer.ProviderContract {
 // classification reads the guest's own claim.
 func (e *Engine) BoundaryAssembly() string {
 	desc, err := e.describe()
-	if err != nil || desc.Contract == nil {
+	if err != nil {
+		return ""
+	}
+	return declaredBoundaryAssembly(desc)
+}
+
+// declaredBoundaryAssembly is the boundary assembly desc declares, or the empty
+// string when it declares none: the one reading of that claim, whether the
+// descriptor came from a capability query or from a crossing holding its
+// caller's context.
+func declaredBoundaryAssembly(desc *wasm.PluginDescriptor) string {
+	if desc.Contract == nil {
 		return ""
 	}
 	return desc.Contract.BoundaryAssembly
@@ -243,10 +254,19 @@ func (e *Engine) NestSegment() string {
 //
 // The load is memoized, so it happens at most once per Engine: whichever caller
 // reaches it first drives it, and every later query reads the cached descriptor.
-// A render, a validation, a codec crossing and a link crossing all hold the
-// run's context and call the Context form, so on a real build the load runs
-// under the run's own context and a stop reaches it. This form drives the load
-// only when a capability query is the first thing to ask.
+// A build first reaches the provider of each node its Recipes bind through the
+// rendered-name crossing, which runs ahead of the render's other passes and holds
+// the run's context (or, earlier still, through the warm a build that reports
+// plugin compilation runs before rendering, which holds it too). A render, a
+// validation, a codec crossing, a link crossing and a boundary assembly hold it
+// as well and call the Context form. For those providers the load runs under the
+// run's own context and a stop reaches it.
+//
+// A capability query describes through this form, without its caller's context.
+// A provider that only a FeatureRecipe binds is neither warmed nor asked for a
+// rendered name, so a capability query can be the first thing to reach it; a stop
+// arriving while that describe runs is then not seen until the guest returns or
+// its per-call time ceiling ends the call.
 func (e *Engine) describe() (*wasm.PluginDescriptor, error) {
 	return e.describeContext(context.Background())
 }

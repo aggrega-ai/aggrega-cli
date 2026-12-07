@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer/wasmengine"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 )
@@ -84,5 +85,43 @@ func TestAStoppedCrossingLeavesTheNextOneAWorkingInstance(t *testing.T) {
 	if _, err := engine.SynthesizeWorkload(context.Background(), nil, minimalSynthWorkload(), synthNodeCtx("node")); err != nil {
 		t.Errorf("a live crossing after a stopped one failed (%v): the engine kept the instance the "+
 			"stopped crossing's runtime had closed", err)
+	}
+}
+
+// TestAStoppedAssemblyDescribesNothing holds a boundary assembly to its caller's
+// context when it is the first to ask for the guest's self-report: an assembly
+// whose caller has already stopped describes nothing, where a live one describes
+// the guest once.
+//
+// The live control comes first and is fatal: it shows the count moves at all, so
+// the stopped arm's zero is the stop's doing rather than a counter that never
+// fires.
+//
+// A planted defect makes this fail: read the boundary assembly the assembly
+// branches on through the capability query, which describes without the caller's
+// context, and the stopped assembly describes the guest to completion anyway.
+func TestAStoppedAssemblyDescribesNothing(t *testing.T) {
+	var describes int64
+	loader := wasm.NewCachingLoader(nil)
+	loader.OnDescribe = func(string) { atomic.AddInt64(&describes, 1) }
+	uri := embeddedGuestURI(t, "helm-chart")
+	boundary := renderer.BoundaryInfo{BoundaryPath: "platform"}
+
+	live := wasmengine.NewAssembler(embeddedGuestLookup, uri, loader)
+	_, _ = live.AssembleBoundary(context.Background(), boundary)
+	if got := atomic.LoadInt64(&describes); got != 1 {
+		t.Fatalf("a live assembly described the guest %d times; want 1, or the stopped arm "+
+			"below measures nothing", got)
+	}
+
+	stopped, stop := context.WithCancel(context.Background())
+	stop()
+	// A fresh engine, because the descriptor is memoized per engine.
+	if _, err := wasmengine.NewAssembler(embeddedGuestLookup, uri, loader).AssembleBoundary(stopped, boundary); err == nil {
+		t.Fatal("an assembly whose caller had already stopped completed")
+	}
+	if got := atomic.LoadInt64(&describes) - 1; got != 0 {
+		t.Errorf("an assembly whose caller had already stopped described the guest %d times; want "+
+			"0: the self-report it branches on was read under a context its caller could not end", got)
 	}
 }

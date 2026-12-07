@@ -181,7 +181,13 @@ func (e *AssemblerEngine) AssembleBoundary(ctx context.Context, info renderer.Bo
 	// fields. The host performs the pristine Chart.yaml read here (the guest
 	// has no filesystem) via the generic projectSubCharts core step so the guest
 	// assembles from pure data alone; the adapter never touches the filesystem.
-	if e.BoundaryAssembly() == wasm.BoundaryAssemblyNest {
+	// The self-report is read under this assembly's own context, so a stop
+	// reaches the describe when the assembly is the first to ask for it.
+	desc, err := e.describeContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if declaredBoundaryAssembly(desc) == wasm.BoundaryAssemblyNest {
 		projs, err := projectSubCharts(info.SubCharts)
 		if err != nil {
 			return nil, err
