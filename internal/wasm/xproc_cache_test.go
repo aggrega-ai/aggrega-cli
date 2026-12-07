@@ -113,6 +113,71 @@ func evictInstalledEntries(dir string) {
 	}
 }
 
+// leafState is what a compiled-module cache entry holds that a recompile
+// changes: its size and the time it was written.
+type leafState struct {
+	size    int64
+	modTime time.Time
+}
+
+// snapshotLeaves records every compiled-module cache entry beneath dir, keyed by
+// path. It is the observable the reuse tests assert on: wazero exposes no hit or
+// miss counter, but a process that reuses an entry leaves it untouched, and one
+// that compiles writes it afresh.
+func snapshotLeaves(t *testing.T, label, dir string) map[string]leafState {
+	t.Helper()
+	leaves, err := wasm.CollectCompileCacheLeaves(dir)
+	if err != nil {
+		t.Fatalf("%s: enumerate cache: %v", label, err)
+	}
+	snap := make(map[string]leafState, len(leaves))
+	for _, l := range leaves {
+		snap[l.Path] = leafState{size: l.Size, modTime: l.ModTime}
+	}
+	return snap
+}
+
+// sameLeaves reports whether two snapshots hold the same entries with the same
+// size and write time.
+func sameLeaves(a, b map[string]leafState) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for p, x := range a {
+		y, ok := b[p]
+		if !ok || x.size != y.size || !x.modTime.Equal(y.modTime) {
+			return false
+		}
+	}
+	return true
+}
+
+// requireLeavesUnchanged fails unless the cache holds at least one entry and
+// every entry is as it was in before: the process between the two snapshots
+// reused the cache and compiled nothing.
+func requireLeavesUnchanged(t *testing.T, label string, before, after map[string]leafState) {
+	t.Helper()
+	if len(before) == 0 {
+		t.Fatalf("%s: the cache holds no entries, so this test would prove nothing about reuse", label)
+	}
+	if !sameLeaves(before, after) {
+		t.Fatalf("%s: the process rewrote the cache instead of reusing it\n before: %v\n  after: %v", label, before, after)
+	}
+}
+
+// requireLeavesRewritten fails unless the cache holds at least one entry after
+// the process and the set differs from before in a path or an entry's write
+// time: the process compiled and installed what was missing.
+func requireLeavesRewritten(t *testing.T, label string, before, after map[string]leafState) {
+	t.Helper()
+	if len(after) == 0 {
+		t.Fatalf("%s: the process left the cache empty", label)
+	}
+	if sameLeaves(before, after) {
+		t.Fatalf("%s: the process left the cache untouched although entries were missing", label)
+	}
+}
+
 func parseWorkerOutput(combined string) ([]byte, bool) {
 	for _, line := range strings.Split(combined, "\n") {
 		idx := strings.Index(line, xprocOutMarker)
@@ -236,14 +301,14 @@ func TestCrossProcessDiskCacheConcurrency(t *testing.T) {
 }
 
 // TestCrossProcessDiskCacheReuse proves a warm shared on-disk cache is reused
-// across processes rather than recompiled: a second process against a populated
-// directory completes markedly faster than the cold first process and yields
-// byte-identical output. wazero exposes no hit/miss counter, so wall time is the
-// observable proxy for a cache hit; the ratio is logged and a conservative floor
-// is asserted so the reuse is demonstrable, not merely assumed.
+// across processes rather than recompiled: after a cold process populated the
+// directory, a second process leaves every cache entry as it was (same paths,
+// sizes and write times) and yields byte-identical output. wazero exposes no
+// hit/miss counter, so what the directory holds is the observable; the
+// durations are logged for information only.
 func TestCrossProcessDiskCacheReuse(t *testing.T) {
 	if testing.Short() {
-		t.Skip("cross-process cache reuse timing skipped in -short")
+		t.Skip("cross-process cache reuse skipped in -short")
 	}
 	guest := ensureFixtureBuilt(t, "policy-go.wasm")
 	cacheDir := t.TempDir()
@@ -251,22 +316,49 @@ func TestCrossProcessDiskCacheReuse(t *testing.T) {
 	start := time.Now()
 	cold := runWorker(t, cacheDir, guest)
 	coldDur := time.Since(start)
+	afterCold := snapshotLeaves(t, "cold", cacheDir)
 
 	start = time.Now()
 	warm := runWorker(t, cacheDir, guest)
 	warmDur := time.Since(start)
+	afterWarm := snapshotLeaves(t, "warm", cacheDir)
 
 	if string(cold) != string(warm) {
 		t.Fatalf("warm output differs from cold\n cold: %s\n warm: %s", cold, warm)
 	}
-	t.Logf("cross-process compile cost: cold=%s warm=%s speedup=%.2fx", coldDur, warmDur, float64(coldDur)/float64(warmDur))
+	t.Logf("cross-process run time (information only): cold=%s warm=%s", coldDur, warmDur)
 
-	// The cold process pays guest compilation; the warm process must not. Process
-	// spawn + WASI bootstrap dominate the warm run, so assert only a conservative
-	// floor rather than a tight bound.
-	if warmDur >= coldDur {
-		t.Fatalf("warm run (%s) not faster than cold run (%s): shared disk cache was not reused across processes", warmDur, coldDur)
+	requireLeavesUnchanged(t, "warm run", afterCold, afterWarm)
+}
+
+// TestCrossProcessWarmRunWritesNoCacheEntry proves, by the cache directory's
+// contents, that a warm process compiles nothing and that the same observation
+// detects a recompile: the entries a cold process installed are untouched by a
+// warm one, and once they are removed the next process writes them again.
+func TestCrossProcessWarmRunWritesNoCacheEntry(t *testing.T) {
+	if testing.Short() {
+		t.Skip("cross-process cache provenance skipped in -short")
 	}
+	guest := ensureFixtureBuilt(t, "policy-go.wasm")
+	cacheDir := t.TempDir()
+
+	want := runWorker(t, cacheDir, guest)
+	afterCold := snapshotLeaves(t, "cold", cacheDir)
+
+	if got := runWorker(t, cacheDir, guest); string(got) != string(want) {
+		t.Fatalf("warm output differs from cold\n cold: %s\n warm: %s", want, got)
+	}
+	requireLeavesUnchanged(t, "warm run", afterCold, snapshotLeaves(t, "warm", cacheDir))
+
+	evictInstalledEntries(cacheDir)
+	evicted := snapshotLeaves(t, "after eviction", cacheDir)
+	if len(evicted) != 0 {
+		t.Fatalf("eviction left %d entrie(s) behind", len(evicted))
+	}
+	if got := runWorker(t, cacheDir, guest); string(got) != string(want) {
+		t.Fatalf("output differs after the entries were removed\n want: %s\n  got: %s", want, got)
+	}
+	requireLeavesRewritten(t, "run after eviction", afterCold, snapshotLeaves(t, "recompiled", cacheDir))
 }
 
 // TestCrossProcessReuseSurvivesCappedReclaim is the guard on the property a size
@@ -289,11 +381,13 @@ func TestCrossProcessDiskCacheReuse(t *testing.T) {
 // incomplete, which is the state a naive reader would mishandle.
 func TestCrossProcessReuseSurvivesCappedReclaim(t *testing.T) {
 	if testing.Short() {
-		t.Skip("cross-process reuse-after-reclaim timing skipped in -short")
+		t.Skip("cross-process reuse-after-reclaim skipped in -short")
 	}
 	guest := ensureFixtureBuilt(t, "policy-go.wasm")
 	cacheDir := t.TempDir()
 
+	// Durations are logged for information only; the assertions read the cache
+	// directory.
 	timeWorker := func(label string) ([]byte, time.Duration) {
 		t.Helper()
 		start := time.Now()
@@ -322,11 +416,9 @@ func TestCrossProcessReuseSurvivesCappedReclaim(t *testing.T) {
 	}
 
 	want, coldDur := timeWorker("cold")
+	afterCold := snapshotLeaves(t, "cold", cacheDir)
 	_, warmDur := timeWorker("warm")
-	if warmDur >= coldDur {
-		t.Fatalf("the baseline is not established: warm (%s) was not faster than cold (%s), "+
-			"so a later warm run proves nothing about reuse", warmDur, coldDur)
-	}
+	requireLeavesUnchanged(t, "the baseline is not established: the warm run", afterCold, snapshotLeaves(t, "warm", cacheDir))
 
 	total, leaves := cacheTotal("populated")
 	t.Logf("populated cache: %d entrie(s), %d bytes; cold=%s warm=%s", len(leaves), total, coldDur, warmDur)
@@ -342,13 +434,11 @@ func TestCrossProcessReuseSurvivesCappedReclaim(t *testing.T) {
 		t.Fatalf("a cap at the cache total removed %d entrie(s); it must remove nothing: %+v",
 			len(noop.Removed), noop.Removed)
 	}
-	got, afterNoopDur := timeWorker("warm after a no-op cap")
+	got, _ := timeWorker("warm after a no-op cap")
 	if string(got) != string(want) {
 		t.Fatalf("output changed after a no-op cap\n want: %s\n  got: %s", want, got)
 	}
-	if afterNoopDur >= coldDur {
-		t.Fatalf("a no-op cap cost the cache its warmth: %s, not faster than cold %s", afterNoopDur, coldDur)
-	}
+	requireLeavesUnchanged(t, "a no-op cap cost the cache its warmth: the warm run", afterCold, snapshotLeaves(t, "after a no-op cap", cacheDir))
 
 	// Now a cap that genuinely removes something: exactly the oldest entry. The
 	// next process must succeed — a removed entry is a miss that recompiles — and
@@ -370,18 +460,19 @@ func TestCrossProcessReuseSurvivesCappedReclaim(t *testing.T) {
 		t.Fatalf("after the partial pass the cache holds %d bytes, above the %d-byte cap",
 			partial.Remaining, total-oldest.Size)
 	}
+	afterPartialReclaim := snapshotLeaves(t, "after a partial reclaim", cacheDir)
 	got, repopDur := timeWorker("first process after a partial reclaim")
 	if string(got) != string(want) {
 		t.Fatalf("output changed after a partial reclaim\n want: %s\n  got: %s", want, got)
 	}
+	repopulated := snapshotLeaves(t, "after repopulating", cacheDir)
+	requireLeavesRewritten(t, "the first process after a partial reclaim", afterPartialReclaim, repopulated)
 	got, warmAfterPartialDur := timeWorker("warm after a partial reclaim")
 	if string(got) != string(want) {
 		t.Fatalf("output changed on the warm run after a partial reclaim\n want: %s\n  got: %s", want, got)
 	}
-	if warmAfterPartialDur >= coldDur {
-		t.Fatalf("cross-process reuse did not recover after a partial reclaim: warm %s, not faster than cold %s",
-			warmAfterPartialDur, coldDur)
-	}
+	requireLeavesUnchanged(t, "cross-process reuse did not recover after a partial reclaim: the warm run",
+		repopulated, snapshotLeaves(t, "warm after a partial reclaim", cacheDir))
 	t.Logf("partial reclaim removed %d entrie(s), %d bytes; repopulate=%s warm-after=%s",
 		len(partial.Removed), partial.Reclaimed, repopDur, warmAfterPartialDur)
 
@@ -394,18 +485,18 @@ func TestCrossProcessReuseSurvivesCappedReclaim(t *testing.T) {
 	if full.Remaining > 1 {
 		t.Fatalf("a 1-byte cap left %d bytes behind", full.Remaining)
 	}
+	afterFullReclaim := snapshotLeaves(t, "after a full reclaim", cacheDir)
 	got, afterWipeDur := timeWorker("first process after every entry was removed")
 	if string(got) != string(want) {
 		t.Fatalf("output changed after every entry was removed\n want: %s\n  got: %s", want, got)
 	}
+	repopulated = snapshotLeaves(t, "after repopulating", cacheDir)
+	requireLeavesRewritten(t, "the cache did not repopulate after a full reclaim: the first process", afterFullReclaim, repopulated)
 	got, warmAfterWipeDur := timeWorker("warm after every entry was removed")
 	if string(got) != string(want) {
 		t.Fatalf("output changed on the warm run after every entry was removed\n want: %s\n  got: %s", want, got)
 	}
-	if warmAfterWipeDur >= afterWipeDur {
-		t.Fatalf("the cache did not repopulate after a full reclaim: warm %s, not faster than the repopulating run %s",
-			warmAfterWipeDur, afterWipeDur)
-	}
+	requireLeavesUnchanged(t, "the warm run after a full reclaim", repopulated, snapshotLeaves(t, "warm after a full reclaim", cacheDir))
 	t.Logf("full reclaim removed %d entrie(s), %d bytes; repopulate=%s warm-after=%s",
 		len(full.Removed), full.Reclaimed, afterWipeDur, warmAfterWipeDur)
 }
