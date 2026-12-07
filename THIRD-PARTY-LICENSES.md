@@ -67,7 +67,7 @@ best-effort. For Rust crates it is read verbatim from the crate's `Cargo.toml`
 | Ecosystem | Third-party dependencies |
 | --- | --- |
 | Go | 167 |
-| Rust | 219 |
+| Rust | 220 |
 | TypeScript | 0 |
 
 Distinct licenses: 12 (see `LICENSES/`).
@@ -414,7 +414,8 @@ Distinct licenses: 12 (see `LICENSES/`).
 | `serde_derive` | `1.0.229` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `serde_json` | `1.0.149` | rust | linter/publishing | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `serde_json` | `1.0.151` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `serde_yaml` | `0.9.34+deprecated` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
+| `serde_yaml` | `0.9.34+deprecated` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
+| `serde_yaml_ng` | `0.10.0` | rust | governance/rego, governance/cel | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `shlex` | `2.0.1` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `simd-adler32` | `0.3.10` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `siphasher` | `1.0.3` | rust | governance/rego | `MIT/Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |

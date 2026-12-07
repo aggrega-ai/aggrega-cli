@@ -5,7 +5,7 @@ DocumentName: aggrega-cli-third-party
 DocumentNamespace: https://aggrega.ai/spdx/aggrega-cli-third-party
 Creator: Tool: gen-third-party-licenses.sh
 Created: 1970-01-01T00:00:00Z
-DocumentComment: <text>Third-party dependencies compiled into the shipped Aggrega CLI (the Go host binary and the WebAssembly plugins it embeds: provider/helm, provider/compose, provider/helm-chart, provider/terraform, provider/cloudformation, provider/arm, linter/publishing, parser/hcl, parser/toml, parser/yaml, parser/json, parser/jsonc, governance/label-injector, governance/selector-tagger, governance/rego, governance/cel). Generated deterministically; the creation timestamp is fixed so re-runs are byte-identical. License bodies are in the sibling LICENSES/ directory. Inputs digest: sha256:21f62c35fbad3bb477eff0cfcfaa2217be4a6a32ee9401909cca2b8c68c2a5b3.</text>
+DocumentComment: <text>Third-party dependencies compiled into the shipped Aggrega CLI (the Go host binary and the WebAssembly plugins it embeds: provider/helm, provider/compose, provider/helm-chart, provider/terraform, provider/cloudformation, provider/arm, linter/publishing, parser/hcl, parser/toml, parser/yaml, parser/json, parser/jsonc, governance/label-injector, governance/selector-tagger, governance/rego, governance/cel). Generated deterministically; the creation timestamp is fixed so re-runs are byte-identical. License bodies are in the sibling LICENSES/ directory. Inputs digest: sha256:3a34a3391c4260ed0f0f0f73b11c231847c10ec38adf1f5d4cc7213aed124e7d.</text>
 
 PackageName: Go standard library
 SPDXID: SPDXRef-Package-go-Go-standard-library-go1.26.11
@@ -3818,6 +3818,18 @@ PackageLicenseConcluded: MIT OR Apache-2.0
 PackageLicenseDeclared: MIT OR Apache-2.0
 PackageCopyrightText: NOASSERTION
 ExternalRef: PACKAGE-MANAGER purl pkg:cargo/serde_yaml@0.9.34+deprecated
+PackageComment: <text>Compiled into: governance/rego</text>
+FilesAnalyzed: false
+
+PackageName: serde_yaml_ng
+SPDXID: SPDXRef-Package-rust-serde-yaml-ng-0.10.0
+PackageVersion: 0.10.0
+PackageDownloadLocation: https://static.crates.io/crates/serde_yaml_ng/serde_yaml_ng-0.10.0.crate
+PackageLicenseConcluded: MIT
+PackageLicenseDeclared: MIT
+PackageCopyrightText: <text>Copyright 2024 Antoine Catton
+Copyright 2016-2024 David Tolnay</text>
+ExternalRef: PACKAGE-MANAGER purl pkg:cargo/serde_yaml_ng@0.10.0
 PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
@@ -4813,6 +4825,7 @@ Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-derive-1.0.2
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-json-1.0.149
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-json-1.0.151
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-yaml-0.9.34-deprecated
+Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-yaml-ng-0.10.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-shlex-2.0.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-simd-adler32-0.3.10
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-siphasher-1.0.3
