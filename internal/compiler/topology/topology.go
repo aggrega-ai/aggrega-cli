@@ -987,12 +987,12 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 		// document is loaded — so this is the earliest point holding its
 		// evidence.
 		//
-		// It is asked after the rules above rather than before, and the order is
-		// a decision rather than an accident. An entry on a component nothing
-		// answers to is a fault those rules name at the component's own key,
-		// which is where an author fixes it; asking this one first would report
-		// the same document at the entry instead and leave the component's own
-		// fault unstated.
+		// It is asked after the rules above because its evidence is complete only
+		// here, and the placement groups halt the build before it is asked. An
+		// entry on a component the composition does not hold is passed over by
+		// this rule, which finds no consuming type for it, so the boundary-resolution
+		// rule names that component at its own key whichever of the two is asked
+		// first.
 		configErrs, err := guardReleaseEdgeConfiguration(ctx.Err, cfg, stageView)
 		if err != nil {
 			return nil, err
