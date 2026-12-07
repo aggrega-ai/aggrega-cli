@@ -211,7 +211,7 @@ func newValidateCmd() *cobra.Command {
 // rather than prints, so the content is carried here and reading the repeat
 // would print every notice twice.
 func validatePluginBinary(ctx context.Context, pluginPath, declaredType, entityPath string, out io.Writer) error {
-	res, err := validateops.ValidatePluginBinary(ctx, pluginPath, declaredType, entityPath, wasm.DescribeMaxMemoryPages)
+	res, err := validateops.ValidatePluginBinary(ctx, pluginPath, declaredType, entityPath, wasm.DescribeMaxMemoryPages, validateops.CommandLinePluginTypeSupply)
 	for _, line := range res.Diagnostics {
 		fmt.Fprintln(out, line)
 	}

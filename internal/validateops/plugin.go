@@ -38,6 +38,36 @@ type PluginBinaryResult struct {
 	Notices      []string
 }
 
+// PluginTypeSupply names, in one caller's vocabulary, the two inputs that end the
+// binary-only scope's missing-type refusal: the plugin type, and a Plugin entity
+// to take the type from. An empty field falls back to wording that names no flag,
+// so a caller with no command line is never told to type one.
+type PluginTypeSupply struct {
+	// Type is the instruction to supply the plugin type.
+	Type string
+	// Entity is the instruction to supply a Plugin entity.
+	Entity string
+}
+
+// CommandLinePluginTypeSupply is the supply of the command line: the flag that
+// carries the type and the argument that carries the entity.
+var CommandLinePluginTypeSupply = PluginTypeSupply{
+	Type:   "pass --type <plugin-type>",
+	Entity: "add a Plugin entity argument",
+}
+
+// missingTypeSentence composes the missing-type refusal from the supply.
+func (s PluginTypeSupply) missingTypeSentence() string {
+	typ, entity := s.Type, s.Entity
+	if typ == "" {
+		typ = "supply the plugin type"
+	}
+	if entity == "" {
+		entity = "supply a Plugin entity"
+	}
+	return "binary-only plugin validation needs a declared type; " + typ + ", or " + entity + " to take the type from the entity"
+}
+
 // ValidatePluginBinary runs the plugin scope: it validates a raw .wasm against
 // its own describe() self-report and, when a Plugin entity path is supplied,
 // additionally cross-checks the binary against the entity's declared surface.
@@ -56,12 +86,13 @@ type PluginBinaryResult struct {
 //     disagrees halts, since a Plugin carries a single declared type.
 //
 // maxMemoryPages is the memory cap applied when the entity declares none (or in
-// binary-only mode), supplied by the caller.
+// binary-only mode), supplied by the caller. supply words the remedy of the
+// missing-type refusal in the caller's own vocabulary.
 //
 // ctx is the caller's own, carried to the guest validation below. A guest call
 // whose context ends unwinds rather than being noticed only once the guest next
 // returns, so ending the caller's run ends the load and the describe it drives.
-func ValidatePluginBinary(ctx context.Context, pluginPath, declaredType, entityPath string, maxMemoryPages uint32) (PluginBinaryResult, error) {
+func ValidatePluginBinary(ctx context.Context, pluginPath, declaredType, entityPath string, maxMemoryPages uint32, supply PluginTypeSupply) (PluginBinaryResult, error) {
 	var res PluginBinaryResult
 	wasmBytes, err := os.ReadFile(pluginPath)
 	if err != nil {
@@ -72,8 +103,7 @@ func ValidatePluginBinary(ctx context.Context, pluginPath, declaredType, entityP
 		res.Binary = true
 		if declaredType == "" {
 			return res, cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
-				"binary-only plugin validation needs a declared type; pass --type <plugin-type>, or add a Plugin entity argument to take the type from the entity",
-				nil, nil)
+				supply.missingTypeSentence(), nil, nil)
 		}
 		res.PluginPath = pluginPath
 		res.DeclaredType = declaredType

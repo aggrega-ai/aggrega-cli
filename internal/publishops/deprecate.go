@@ -213,14 +213,15 @@ func deprecateSingle(ctx context.Context, cfg DeprecateConfig, out io.Writer, no
 		IssuedOn:    now().UTC().Format(time.RFC3339),
 	}
 
-	target, subjectRef, err := deprecateTargetFor(cfg, cfg.Reference)
+	// Build the signer BEFORE the marker is attached so a keyless flow with no
+	// usable token, or a missing key, refuses the deprecation before writing. It
+	// also comes before the target, as the batch form resolves its credential
+	// first, so both forms refuse for the same cause in the same workspace.
+	signer, err := resolveSigner(cfg.signerRequest(), cfg.Reference, nil)
 	if err != nil {
 		return DeprecateResult{}, err
 	}
-
-	// Build the signer BEFORE the marker is attached so a keyless flow with no
-	// usable token, or a missing key, refuses the deprecation before writing.
-	signer, err := resolveSigner(cfg.signerRequest(), cfg.Reference, nil)
+	target, subjectRef, err := deprecateTargetFor(cfg, cfg.Reference)
 	if err != nil {
 		return DeprecateResult{}, err
 	}

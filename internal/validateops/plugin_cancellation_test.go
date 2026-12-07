@@ -58,7 +58,7 @@ func TestAPluginValidationWhoseContextHasAlreadyEndedLoadsNoGuest(t *testing.T) 
 	// The live control first, so a fixture that does not validate at all is
 	// reported as that rather than as a passing cancellation proof.
 	if _, err := ValidatePluginBinary(context.Background(), pluginPath, declaredType,
-		"", wasm.DescribeMaxMemoryPages); err != nil {
+		"", wasm.DescribeMaxMemoryPages, PluginTypeSupply{}); err != nil {
 		t.Fatalf("the live control did not validate the fixture (%v), so the withdrawn arm below "+
 			"would pass for the wrong reason", err)
 	}
@@ -66,7 +66,7 @@ func TestAPluginValidationWhoseContextHasAlreadyEndedLoadsNoGuest(t *testing.T) 
 	withdrawn, stop := context.WithCancel(context.Background())
 	stop()
 
-	_, err := ValidatePluginBinary(withdrawn, pluginPath, declaredType, "", wasm.DescribeMaxMemoryPages)
+	_, err := ValidatePluginBinary(withdrawn, pluginPath, declaredType, "", wasm.DescribeMaxMemoryPages, PluginTypeSupply{})
 	if err == nil {
 		t.Fatal("a plugin validation whose caller had already withdrawn reported the binary valid; " +
 			"the withdrawal never reached the guest load")

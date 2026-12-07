@@ -532,7 +532,7 @@ func validatePluginScope(ctx context.Context, s *server, a validateArgs, plugin,
 		}
 	}
 
-	res, verr := validateops.ValidatePluginBinary(ctx, pluginPath, pluginType, entityPath, pluginValidateMaxMemoryPages)
+	res, verr := validateops.ValidatePluginBinary(ctx, pluginPath, pluginType, entityPath, pluginValidateMaxMemoryPages, validateops.PluginTypeSupply{Type: "pass the type argument", Entity: "pass the entity argument"})
 
 	var diags []string
 	if verr != nil {

@@ -39,7 +39,7 @@ func TestPreambleRefusalNamesTheKindAsWritten(t *testing.T) {
 			return err
 		}},
 		{"a plugin binary against its entity", func() error {
-			_, err := ValidatePluginBinary(context.Background(), wasmPath, "", entity, 0)
+			_, err := ValidatePluginBinary(context.Background(), wasmPath, "", entity, 0, PluginTypeSupply{})
 			return err
 		}},
 	}

@@ -186,7 +186,7 @@ func TestValidateToolPluginScopeCoreParity(t *testing.T) {
 		}
 		payload := unmarshalValidatePayload(t, res)
 
-		_, coreErr := validateops.ValidatePluginBinary(context.Background(), pluginPath, "parser", "", pluginValidateMaxMemoryPages)
+		_, coreErr := validateops.ValidatePluginBinary(context.Background(), pluginPath, "parser", "", pluginValidateMaxMemoryPages, validateops.PluginTypeSupply{})
 		if coreErr != nil {
 			t.Fatalf("core rejected a matching declared type: %v", coreErr)
 		}
@@ -200,7 +200,7 @@ func TestValidateToolPluginScopeCoreParity(t *testing.T) {
 		})
 		payload := unmarshalValidatePayload(t, res)
 
-		_, coreErr := validateops.ValidatePluginBinary(context.Background(), pluginPath, "provider", "", pluginValidateMaxMemoryPages)
+		_, coreErr := validateops.ValidatePluginBinary(context.Background(), pluginPath, "provider", "", pluginValidateMaxMemoryPages, validateops.PluginTypeSupply{})
 		if coreErr == nil {
 			t.Fatalf("expected the core to reject a type disagreeing with the binary's self-report")
 		}
