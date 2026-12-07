@@ -311,8 +311,13 @@ func validateStageHostPowers(ss []stageDecl) error {
 // here. Do not remove this on the reasoning that the compiler covers it; it was
 // checked, and it does not.
 func validateFacts() error {
-	stageOf := make(map[string]string, len(facts))
-	for _, f := range facts {
+	return validateFactDecls(facts)
+}
+
+// validateFactDecls is validateFacts over an explicit declaration list.
+func validateFactDecls(decls []factDecl) error {
+	stageOf := make(map[string]string, len(decls))
+	for _, f := range decls {
 		if prior, seen := stageOf[f.Name]; seen && prior != f.Stage {
 			return fmt.Errorf(
 				"fact %q is declared at two stages, %q and %q; a fact has exactly one earliest stage "+
@@ -321,7 +326,7 @@ func validateFacts() error {
 		}
 		stageOf[f.Name] = f.Stage
 	}
-	for _, f := range facts {
+	for _, f := range decls {
 		switch {
 		case f.Name == "":
 			return fmt.Errorf("a fact is declared with no name")
@@ -342,7 +347,42 @@ func validateFacts() error {
 			}
 		}
 	}
+	if missing := factsMissingPolarityClause(decls); len(missing) != 0 {
+		return fmt.Errorf("fact %q is sourced from the over-collecting template walk and its "+
+			"documentation lacks the clause %q; the walk reads more than a template consumes, so an "+
+			"admitting or refusing rule must be told not to read the fact", missing[0], polarityClausePhrase)
+	}
 	return nil
+}
+
+// polarityClausePhrase is the sentence a fact over the over-collecting template walk
+// carries, which forbids an admitting or refusing rule from reading the fact.
+const polarityClausePhrase = "must not read this fact"
+
+// overCollectingWalkNames are the accessors that run the over-collecting template
+// walk: the walk itself and the renderer wrapper that runs it over a Recipe. Only
+// values-mapping-template-refs is sourced from the walk today; a fact reaching it
+// through another wrapper is not selected until that wrapper is listed here.
+var overCollectingWalkNames = []string{"CollectTemplateFieldAccesses", "RecipeTemplateReads"}
+
+// factsMissingPolarityClause returns the name of each fact whose SourceField names an
+// over-collecting walk accessor and whose Doc lacks the polarity clause, in
+// declaration order. It is the one home of the rule; validateFacts enforces it.
+func factsMissingPolarityClause(decls []factDecl) []string {
+	var missing []string
+	for _, f := range decls {
+		walks := false
+		for _, name := range overCollectingWalkNames {
+			if strings.Contains(f.SourceField, name) {
+				walks = true
+				break
+			}
+		}
+		if walks && !strings.Contains(f.Doc, polarityClausePhrase) {
+			missing = append(missing, f.Name)
+		}
+	}
+	return missing
 }
 
 // accessorName derives a fact's Go method name from its single name.

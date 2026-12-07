@@ -4756,9 +4756,9 @@ type GraphView interface {
 	// dependency edge is asked once per key the component delivers, and has to
 	// name the socket the second delivery came through. Keyed by the edge
 	// instead, that rule would walk the mechanisms and keys of the whole graph
-	// from one edge's coordinate and intersect them there, an axis the edge
-	// subject does not name, so that axis needs its own subject kind. A
-	// predicate may still loop over the members of its own instance.
+	// from one edge's coordinate and intersect them there, reaching outside
+	// its own instance, so that walk needs its own subject kind. A predicate
+	// may still loop over the members of its own instance.
 	//
 	// The keys are the ones an edge DELIVERS and not the ones its author
 	// wrote, and the two differ. A delivery whose payload cannot be carried as

@@ -768,6 +768,31 @@ func TestOverCollectingWalkFactsCarryThePolarityClause(t *testing.T) {
 		t.Errorf("a walk-sourced fact that carries the clause was named: %v", got)
 	}
 
+	planted := factDecl{
+		Name:        "planted-walk-without-clause",
+		Stage:       "s",
+		SourceField: "gotmpl.CollectTemplateFieldAccesses(x)",
+		Returns:     "[]string",
+		Doc:         "PlantedWalkWithoutClause does this.",
+	}
+	err := validateFactDecls([]factDecl{planted})
+	if err == nil || !strings.Contains(err.Error(), planted.Name) {
+		t.Errorf("validateFactDecls over a walk-sourced fact without the clause: got %v, want an error naming %s", err, planted.Name)
+	}
+	planted.Doc += "\n\nIt " + polarityClausePhrase + "."
+	if err := validateFactDecls([]factDecl{planted}); err != nil {
+		t.Errorf("validateFactDecls over a walk-sourced fact with the clause: %v", err)
+	}
+
+	wrapped := factDecl{
+		Name:        "planted-wrapper",
+		SourceField: "renderer.RecipeTemplateReads(recipe)",
+		Doc:         "PlantedWrapper does this.",
+	}
+	if got := factsMissingPolarityClause([]factDecl{wrapped}); !reflect.DeepEqual(got, []string{wrapped.Name}) {
+		t.Errorf("a wrapper-sourced fact without the clause: got %v, want [%s]", got, wrapped.Name)
+	}
+
 	other := factDecl{
 		Name:        "planted-other-source",
 		SourceField: "types.RecipeSpec.Source",
@@ -776,27 +801,4 @@ func TestOverCollectingWalkFactsCarryThePolarityClause(t *testing.T) {
 	if got := factsMissingPolarityClause([]factDecl{other}); len(got) != 0 {
 		t.Errorf("a fact that names no walk was named: %v", got)
 	}
-}
-
-// polarityClausePhrase is the sentence the over-collecting walk's facts carry, which
-// forbids an admitting or refusing rule from reading the fact.
-const polarityClausePhrase = "must not read this fact"
-
-// overCollectingWalkName is the accessor whose reads a fact over-collects.
-const overCollectingWalkName = "CollectTemplateFieldAccesses"
-
-// factsMissingPolarityClause returns the name of each fact whose SourceField names the
-// over-collecting walk and whose Doc lacks the polarity clause, in declaration order.
-// It is the one home of the rule; the registry assertion calls it.
-func factsMissingPolarityClause(decls []factDecl) []string {
-	var missing []string
-	for _, f := range decls {
-		if !strings.Contains(f.SourceField, overCollectingWalkName) {
-			continue
-		}
-		if !strings.Contains(f.Doc, polarityClausePhrase) {
-			missing = append(missing, f.Name)
-		}
-	}
-	return missing
 }
