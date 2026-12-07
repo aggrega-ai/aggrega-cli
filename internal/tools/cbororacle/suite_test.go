@@ -233,6 +233,9 @@ func TestSuite_CBORVectors(t *testing.T) {
 	// against an encoder this schema did not generate.
 	vec[abi.LinterInput](t, "LinterInputRelease", false)
 	vec[abi.LinterOutput](t, "LinterOutput", false)
+	// A diagnostic message of 404 UTF-8 bytes, 201 characters and 202 UTF-16 units, so the
+	// reference encoder's text head is the two-byte form only when it counts UTF-8 bytes.
+	vec[abi.LinterOutput](t, "LinterOutputLongText", false)
 	vec[abi.IRGraph](t, "IRGraph", false)
 	vec[abi.PolicyInput](t, "PolicyInput", false)
 	vec[abi.PolicyOutput](t, "PolicyOutput", false)
