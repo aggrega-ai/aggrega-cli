@@ -82,6 +82,32 @@ func TestScanKeepsAShippedProviderThatDeclaresNothing(t *testing.T) {
 	}
 }
 
+// TestScanRefusesAShippedProviderWithNoClaim holds the shipped set to making a
+// claim. A provider that lists no key and does not say it reads none has said
+// nothing, which the page would print as the same row as a provider that reads
+// nothing.
+func TestScanRefusesAShippedProviderWithNoClaim(t *testing.T) {
+	module := t.TempDir()
+	catalog := t.TempDir()
+	writeTree(t, module, map[string]string{
+		"internal/wasm/embedded/embedded-plugins.tsv": "provider\talpha\t./plugins/alpha-provider\tgo\n",
+	})
+	writeTree(t, catalog, map[string]string{
+		"plugin-overlays/provider/alpha.yaml": "apiVersion: aggrega.ai/v1beta1\nkind: Plugin\nmetadata:\n  name: alpha\nspec:\n  runtime:\n    timeoutMs: 1000\n",
+		"aggrega-catalog/plugin/provider/alpha/1.0.0/plugin.yaml": "apiVersion: aggrega.ai/v1beta1\nkind: Plugin\nmetadata:\n  name: alpha\n" +
+			"spec:\n  provider:\n    contract:\n      inputKinds:\n        sourced: true\n",
+	})
+	_, err := scan(module, catalog)
+	if err == nil {
+		t.Fatal("expected an error for a shipped provider declaring no annotation claim")
+	}
+	for _, want := range []string{`"alpha"`, "wellKnownAnnotations", "readsNoWellKnownAnnotations: true"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error does not name %s: %v", want, err)
+		}
+	}
+}
+
 // TestScanRefusesAShippedProviderWithNoPublishedEntity covers the case that
 // would otherwise publish a full row set claiming the provider renders nothing.
 // An extraction that cannot find the published claim has lost track of the
@@ -93,7 +119,7 @@ func TestScanRefusesAShippedProviderWithNoPublishedEntity(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(catalog, "plugin-overlays", "provider", "alpha.yaml"),
-		[]byte("apiVersion: aggrega.ai/v1beta1\nkind: Plugin\nmetadata:\n  name: alpha\n"), 0o644); err != nil {
+		[]byte("apiVersion: aggrega.ai/v1beta1\nkind: Plugin\nmetadata:\n  name: alpha\nspec:\n  provider:\n    readsNoWellKnownAnnotations: true\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	_, err := scan(fixtureModule, catalog)
@@ -304,6 +330,8 @@ func TestScanRefusesAShippedDeclarationWithNoScope(t *testing.T) {
 		body := "apiVersion: aggrega.ai/v1beta1\nkind: Plugin\nmetadata:\n  name: " + name + "\n"
 		if name == "alpha" {
 			body += "spec:\n  provider:\n    wellKnownAnnotations:\n      - key: aggrega.ai/unscoped\n        purpose: No scope declared.\n"
+		} else {
+			body += "spec:\n  provider:\n    readsNoWellKnownAnnotations: true\n"
 		}
 		if err := os.WriteFile(filepath.Join(overlay, name+".yaml"), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
@@ -376,7 +404,8 @@ func TestScanPrefersThePublishedEntity(t *testing.T) {
 			"spec:\n  provider:\n    contract:\n      inputKinds:\n        sourced: true\n",
 	})
 	writeTree(t, catalog, map[string]string{
-		"plugin-overlays/provider/x.yaml": "apiVersion: aggrega.ai/v1beta1\nkind: Plugin\nmetadata:\n  name: x\n",
+		"plugin-overlays/provider/x.yaml": "apiVersion: aggrega.ai/v1beta1\nkind: Plugin\nmetadata:\n  name: x\n" +
+			"spec:\n  provider:\n    readsNoWellKnownAnnotations: true\n",
 		"aggrega-catalog/plugin/provider/x/1.0.0/plugin.yaml": "apiVersion: aggrega.ai/v1beta1\nkind: Plugin\nmetadata:\n  name: x\n" +
 			"spec:\n  provider:\n    contract:\n      inputKinds:\n        synthesized: true\n",
 	})
@@ -403,7 +432,8 @@ func TestScanRefusesAProviderWithNeitherEntity(t *testing.T) {
 		"internal/wasm/embedded/embedded-plugins.tsv": "provider\tx\t./plugins/x-provider\tgo\n",
 	})
 	writeTree(t, catalog, map[string]string{
-		"plugin-overlays/provider/x.yaml": "apiVersion: aggrega.ai/v1beta1\nkind: Plugin\nmetadata:\n  name: x\n",
+		"plugin-overlays/provider/x.yaml": "apiVersion: aggrega.ai/v1beta1\nkind: Plugin\nmetadata:\n  name: x\n" +
+			"spec:\n  provider:\n    readsNoWellKnownAnnotations: true\n",
 	})
 
 	_, err := scan(module, catalog)

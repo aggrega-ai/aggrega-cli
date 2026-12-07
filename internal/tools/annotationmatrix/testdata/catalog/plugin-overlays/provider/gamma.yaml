@@ -5,3 +5,5 @@ metadata:
 spec:
   runtime:
     timeoutMs: 1000
+  provider:
+    readsNoWellKnownAnnotations: true

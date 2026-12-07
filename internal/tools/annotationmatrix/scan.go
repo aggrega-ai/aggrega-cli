@@ -85,6 +85,9 @@ func scan(moduleRoot, catalogRoot string) ([]provider, error) {
 			return nil, fmt.Errorf("provider %q overlay: %w", name, err)
 		}
 		p.Annotations = overlay.Spec.Provider.WellKnownAnnotations
+		if err := requireClaim(p, overlay.Spec.Provider.ReadsNoWellKnownAnnotations); err != nil {
+			return nil, err
+		}
 		if err := requireScopes(p); err != nil {
 			return nil, err
 		}
@@ -102,6 +105,22 @@ func scan(moduleRoot, catalogRoot string) ([]provider, error) {
 		out = append(out, p)
 	}
 	return out, nil
+}
+
+// requireClaim refuses a shipped provider whose overlay makes no annotation
+// claim at all: it lists no key under wellKnownAnnotations and does not state
+// readsNoWellKnownAnnotations: true.
+//
+// Like requireScopes, this holds only the providers the compiler ships. On the
+// authored surface silence is legal, and a provider published by anyone else is
+// not held to this check. In what we ship, silence would print as the same row
+// as a provider that reads nothing, so the overlay must either list its keys or
+// say that it reads none.
+func requireClaim(p provider, readsNone bool) error {
+	if len(p.Annotations) == 0 && !readsNone {
+		return fmt.Errorf("provider %q declares no well-known annotation claim; a shipped provider lists its keys under wellKnownAnnotations or states readsNoWellKnownAnnotations: true", p.Name)
+	}
+	return nil
 }
 
 // requireScopes refuses a shipped provider that declares a key without saying
