@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/pluginops"
-	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 )
 
@@ -315,7 +314,7 @@ func pluginEntry(group string, p pluginops.ListedPlugin, withholdHostLocations b
 	}
 	entry.Capabilities = append(entry.Capabilities, p.Descriptor.Capabilities...)
 	if p.Descriptor.Contract != nil {
-		entry.InputKinds = append(entry.InputKinds, pluginInputKinds(p.Descriptor.Contract.InputKinds)...)
+		entry.InputKinds = append(entry.InputKinds, pluginops.InputKindsList(p.Descriptor.Contract.InputKinds)...)
 		entry.Boundary = p.Descriptor.Contract.BoundaryAssembly
 	}
 	for _, e := range p.Descriptor.Exports {
@@ -365,22 +364,6 @@ func referenceNamesAHostLocation(uri string) bool {
 // this server did not write. Keyed on the field it cannot leak, and what it
 // costs a remote caller is the reason a plugin is unusable rather than the fact
 // of it: Resolved and Readiness are reported whole either way.
-
-// pluginInputKinds renders a provider's input-kind claim in a fixed order, or
-// nothing when it claims none.
-func pluginInputKinds(k wasm.InputKinds) []string {
-	var out []string
-	if k.Sourced {
-		out = append(out, "sourced")
-	}
-	if k.Synthesized {
-		out = append(out, "synthesized")
-	}
-	if k.ArtifactsStandalone {
-		out = append(out, "artifacts-standalone")
-	}
-	return out
-}
 
 // renderPluginListText renders the readable reading: a heading carrying the
 // total, the breakdown of what that total is made of, then one line per plugin

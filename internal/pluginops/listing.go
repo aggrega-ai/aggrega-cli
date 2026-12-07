@@ -7,8 +7,35 @@ import (
 	"context"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
+
+// standaloneArtifactsListed is the value `plugin list` carries in its JSON
+// inputKinds for the standalone-artifacts kind. It is the word that output
+// shipped with, and stays as it is for the readers of that JSON; the other two
+// kinds read the shared input-kind table.
+const standaloneArtifactsListed = "artifacts-standalone"
+
+// InputKindsList renders a provider's input-kind claim as `plugin list` reports
+// it, in source, workload, artifacts order, or nil when it claims none. The
+// command-line listing and the MCP listing both call it, so the two surfaces
+// carry one value for one descriptor.
+func InputKindsList(k wasm.InputKinds) []string {
+	var parts []string
+	if k.Sourced {
+		word, _ := types.InputKindWord(types.WellKnownAnnotationScopeSourced)
+		parts = append(parts, word)
+	}
+	if k.Synthesized {
+		word, _ := types.InputKindWord(types.WellKnownAnnotationScopeSynthesized)
+		parts = append(parts, word)
+	}
+	if k.ArtifactsStandalone {
+		parts = append(parts, standaloneArtifactsListed)
+	}
+	return parts
+}
 
 // The shape a plugin enumeration is reported in, and the seam a surface that
 // cannot assemble one reaches it through.

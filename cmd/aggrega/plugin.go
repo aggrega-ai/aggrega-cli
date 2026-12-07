@@ -656,7 +656,7 @@ func pluginEntryToDoc(e pluginops.ListedPlugin) pluginEntryDoc {
 	}
 	d.Capabilities = e.Descriptor.Capabilities
 	if e.Descriptor.Contract != nil {
-		d.InputKinds = inputKindsList(e.Descriptor.Contract.InputKinds)
+		d.InputKinds = pluginops.InputKindsList(e.Descriptor.Contract.InputKinds)
 		d.Boundary = e.Descriptor.Contract.BoundaryAssembly
 	}
 	d.Exports = exportNames(e.Descriptor.Exports)
@@ -678,22 +678,6 @@ func formatProvenance(m wasm.PluginDescriptorMeta) string {
 	default:
 		return ""
 	}
-}
-
-// inputKindsList renders the plugin's input-kind claim in a fixed order, or nil
-// when it claims none.
-func inputKindsList(k wasm.InputKinds) []string {
-	var parts []string
-	if k.Sourced {
-		parts = append(parts, "sourced")
-	}
-	if k.Synthesized {
-		parts = append(parts, "synthesized")
-	}
-	if k.ArtifactsStandalone {
-		parts = append(parts, "artifacts-standalone")
-	}
-	return parts
 }
 
 // exportNames returns the plugin's export names in their declared order.
