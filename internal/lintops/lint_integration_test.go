@@ -407,8 +407,8 @@ func TestMultiRuleCrossTalk(t *testing.T) {
 
 // dispatchAllAndCollectRuleIDs runs every rule in the default
 // rule slice against the fixture and returns the set of rule_ids
-// that produced at least one finding. Mirrors RunEntity's per-rule
-// iteration without needing to intercept stderr.
+// that produced at least one finding. It builds each rule's input through the
+// same function RunEntity does, without needing to intercept stderr.
 func dispatchAllAndCollectRuleIDs(t *testing.T, pluginPath string, yamlBytes []byte, entityPath string) map[string]bool {
 	t.Helper()
 	proposedJSON, header, err := yamlToLinterJSON(yamlBytes)
@@ -423,19 +423,15 @@ func dispatchAllAndCollectRuleIDs(t *testing.T, pluginPath string, yamlBytes []b
 	}
 
 	fired := map[string]bool{}
-	for _, ruleID := range defaultRuleIDs(false) {
-		input := validator.LinterInput{
-			RuleID:     ruleID,
-			EntityKind: header.Kind,
-			Proposed:   proposedJSON,
-			Policies:   policies,
-		}
-		switch ruleID {
-		case "category-matches-directory":
-			input.SourcePath = entityPath
-		case "provides-declared-by-component":
-			input.ImplementedComponent = implementedComponentFixture(t)
-		}
+	inputs := buildRuleInputs(ruleInputSources{
+		Kind:                 header.Kind,
+		Proposed:             proposedJSON,
+		ImplementedComponent: implementedComponentFixture(t),
+		Policies:             policies,
+		EntityPath:           entityPath,
+	})
+	for _, input := range inputs {
+		ruleID := input.RuleID
 		findings, err := validator.DispatchPublishingLinter(context.Background(), wasm.PluginSpec{Name: "publishing-linter", Bytes: pluginBytes}, "", input)
 		if err != nil {
 			t.Fatalf("dispatch %s: %v", ruleID, err)

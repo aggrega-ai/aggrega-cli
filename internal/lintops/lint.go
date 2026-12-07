@@ -33,7 +33,6 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
-	"github.com/aggrega-ai/aggrega-cli/pkg/validator/envelope"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -1047,13 +1046,25 @@ func buildRuleInputs(src ruleInputSources) []validator.LinterInput {
 		case ruleID(errSchemaEvolution):
 			input.Previous = src.Previous
 		case ruleID(errCategoryMatchesDirectory), ruleID(errNameMatchesDirectory):
-			input.SourcePath = src.EntityPath
+			input.SourcePath = filepath.ToSlash(absoluteSourcePath(src.EntityPath))
 		case ruleID(errProvidesDeclaredByComponent):
 			input.ImplementedComponent = src.ImplementedComponent
 		}
 		inputs = append(inputs, input)
 	}
 	return inputs
+}
+
+// absoluteSourcePath returns path made absolute, so a rule reading source_path
+// is told the same location whichever way the caller spelled it: relative to the
+// working directory, as the command line takes it, or already absolute, as the
+// server and the assistant tools pass it. A path that cannot be made absolute is
+// returned as given.
+func absoluteSourcePath(path string) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		return abs
+	}
+	return path
 }
 
 // implementedComponentJSON resolves the Component a linted Recipe names in
@@ -1110,19 +1121,18 @@ func aggregateFindings(perRule [][]abi.Diagnostic) []abi.Diagnostic {
 	return all
 }
 
-// envelopeSchemaAdvisory runs the envelope validation the single-entity validate
-// scope runs over the document and returns its refusal as one advisory finding,
-// or nothing when the document passes or is of a kind that scope does not
-// validate. The refusal's text is the validation's own, so lint and validate
-// word the same failure alike.
+// envelopeSchemaAdvisory runs the envelope stage the single-entity validate scope
+// runs over the document and returns its refusal as one advisory finding, or
+// nothing when the document passes or is of a kind that scope does not validate.
+// The stage is validate's own, so lint and validate word the same failure alike,
+// and the finding carries the short code of the condition the refusal reports.
 func envelopeSchemaAdvisory(kind string, data []byte, path string) []abi.Diagnostic {
-	if !slices.Contains(validateops.SingleEntityKinds(), kind) {
+	refusal := validateops.EnvelopeStage(kind, data, path)
+	if refusal == nil {
 		return nil
 	}
-	if _, err := envelope.ValidateBytes(envelope.Kind(kind), data, path); err != nil {
-		return []abi.Diagnostic{{Severity: abi.SeverityWarn, Message: cerrors.CauseChain(err)}}
-	}
-	return nil
+	code, _ := cerrors.ShortCodeOf(refusal)
+	return []abi.Diagnostic{{Severity: abi.SeverityWarn, Message: cerrors.CauseChain(refusal), Code: code}}
 }
 
 // downgradeToWarning re-severitizes every halting finding to the advisory

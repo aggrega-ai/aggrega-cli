@@ -65,8 +65,10 @@ func newLintCmd() *cobra.Command {
 alignment, annotation prefixes, and the rest of the publishing-linter
 discipline. It does not check correctness (pillars, resolution, render):
 that is aggrega validate. The one correctness check it carries is for one
-entity: a document that fails its kind's schema is reported as an advisory
-finding, since that needs no render.
+entity of kind Component, Feature, Recipe, FeatureRecipe, Workload or Plugin:
+a document that fails its kind's schema is reported as an advisory finding,
+which carries no rule id, since that needs no render. Any other kind gets no
+such finding.
 
 Three invocation shapes, mirroring validate:
 

@@ -194,12 +194,8 @@ func ValidateEntityContent(ctx context.Context, wsRoot, cacheDir string, dirs, n
 	// Tier 1a: envelope schema gate — the exact per-entity JSON-Schema check the
 	// catalog loader runs at each parse boundary. A violation halts loudly here,
 	// after the placeholder reading below has had its say about the same bytes.
-	_, verr := envelope.ValidateBytes(kind, data, path)
-	if perr := placeholderRefusal(kind, data, path, verr); perr != nil {
-		return res, perr
-	}
-	if verr != nil {
-		return res, fmt.Errorf("%s: %w", envelopeStageLabel(verr), verr)
+	if refusal := EnvelopeStage(string(kind), data, path); refusal != nil {
+		return res, refusal
 	}
 	res.Diagnostics = append(res.Diagnostics, "Schema: valid")
 
@@ -221,6 +217,29 @@ func ValidateEntityContent(ctx context.Context, wsRoot, cacheDir string, dirs, n
 	}
 	res.Valid = true
 	return res, nil
+}
+
+// EnvelopeStage runs the envelope stage the single-entity scope applies first to a
+// document of the given kind and returns its refusal, or nil when the document
+// passes or is of a kind the scope does not validate.
+//
+// The refusal is the one the scope reports: a value the document leaves empty is
+// named as a placeholder still owed, and any other violation is labelled with the
+// stage that raised it and carries the condition the gate reported, so a surface
+// reading the condition through the error chain finds the one validate reports.
+func EnvelopeStage(kind string, data []byte, path string) error {
+	k, ok := knownEntityKind(kind)
+	if !ok {
+		return nil
+	}
+	_, verr := envelope.ValidateBytes(k, data, path)
+	if perr := placeholderRefusal(k, data, path, verr); perr != nil {
+		return perr
+	}
+	if verr != nil {
+		return fmt.Errorf("%s: %w", envelopeStageLabel(verr), verr)
+	}
+	return nil
 }
 
 // envelopeStageLabel names the stage a refusal by the document-envelope gate is

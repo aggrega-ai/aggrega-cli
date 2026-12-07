@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
+	"github.com/aggrega-ai/aggrega-cli/internal/validateops"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 // TestLintReportsEnvelopeSchemaFailure lints a Recipe that omits its required
@@ -49,7 +51,7 @@ func TestLintReportsEnvelopeSchemaFailure(t *testing.T) {
 			}
 			var schemaFindings []Finding
 			for _, f := range collect.Report().Findings {
-				if strings.Contains(f.Message, "implements") && f.RuleID == "" {
+				if f.RuleID == "" && f.Code != "" {
 					schemaFindings = append(schemaFindings, f)
 				}
 			}
@@ -64,6 +66,13 @@ func TestLintReportsEnvelopeSchemaFailure(t *testing.T) {
 			}
 			if got := schemaFindings[0].Severity; got != abi.SeverityWarn {
 				t.Errorf("severity = %q, want the advisory severity %q", got, abi.SeverityWarn)
+			}
+			refusal := validateops.EnvelopeStage("Recipe", []byte(row.body), path)
+			if want, _ := cerrors.ShortCodeOf(refusal); schemaFindings[0].Code != want || want == "" {
+				t.Errorf("finding code = %q, want the condition validate reports (%q)", schemaFindings[0].Code, want)
+			}
+			if schemaFindings[0].Message != cerrors.CauseChain(refusal) {
+				t.Errorf("lint words the failure %q, validate words it %q", schemaFindings[0].Message, cerrors.CauseChain(refusal))
 			}
 			if !strings.Contains(diag.String(), "implements") {
 				t.Errorf("the report on DiagOut does not name the failure: %q", diag.String())
