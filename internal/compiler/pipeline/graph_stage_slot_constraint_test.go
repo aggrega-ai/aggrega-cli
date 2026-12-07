@@ -528,19 +528,22 @@ func TestTheSlotFillRuleReportsAConstraintItCannotEvaluate(t *testing.T) {
 		declaration  string
 		wantCaptions []string
 		wantAdvice   string
+		wantDetails  int
 	}{
 		{
 			name:         "a constraint the matcher rejects names the reason it could not be evaluated",
 			declaration:  `"!"`,
 			wantCaptions: []string{"", "declared on slot", "which could not be evaluated:"},
 			wantAdvice:   "Correct the selector on the slot's declaration in the component's catalog entity.",
+			wantDetails:  3,
 		},
 		{
 			name:         "a constraint the matcher evaluates and finds unsatisfied names the fill that failed it",
 			declaration:  offendedSlotConstraint,
-			wantCaptions: []string{"", "declared on slot", "not satisfied by the labels of the Feature filling it,"},
+			wantCaptions: []string{"", "declared on slot", "not satisfied by the labels of the Feature filling it,", "whose labels are"},
 			wantAdvice: "Add the labels the slot's selector requires to the Feature's labels, " +
 				"or fill the slot with a Feature that already carries them.",
+			wantDetails: 4,
 		},
 	}
 
@@ -562,12 +565,12 @@ func TestTheSlotFillRuleReportsAConstraintItCannotEvaluate(t *testing.T) {
 				t.Fatalf("objections = %d, want one per offending fill", len(objections))
 			}
 			// A content check and no longer the switch. Both arms carry the
-			// constraint, the slot it is declared on, and one value naming what went
-			// wrong with it, so this number is the same on both sides of the
-			// discrimination and cannot perform it.
+			// constraint, the slot it is declared on, and the value naming what went
+			// wrong with it; the unsatisfied arm adds the labels the fill carries,
+			// which the unreadable arm has no label set to compare.
 			detail := objections[0].Detail()
-			if len(detail) != 3 {
-				t.Fatalf("detail = %v, want the constraint, the slot and the value naming what went wrong", detail)
+			if len(detail) != leg.wantDetails {
+				t.Fatalf("detail = %v, want %d values: the constraint, the slot, the value naming what went wrong, and for an unsatisfied constraint the fill's labels", detail, leg.wantDetails)
 			}
 			if detail[len(detail)-1] == "" {
 				t.Errorf("the value this arm's own caption names is empty: %v", detail)

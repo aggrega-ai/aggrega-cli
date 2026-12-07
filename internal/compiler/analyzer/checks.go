@@ -5,6 +5,7 @@ package analyzer
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/pkg/labels"
@@ -133,8 +134,23 @@ var EdgeTargetSatisfiesSocketSelector = constraint.Check[
 			constraint.Uncaptioned(labelConstraint),
 			constraint.Captioned(captionDeclaredOnSocket, s.SocketName()),
 			constraint.Captioned("not satisfied by the labels of", target),
+			labelSetDetail(v.NodeLabels(target)),
 		)}
 	},
+}
+
+// labelSetDetail is the detail value the selector rules share for the evidence
+// an unsatisfied selector turns on: the label set the match failed against. It is
+// one value, each label spelled key=value and joined in the order the author wrote
+// them, so the author reads what the selector was matched against beside the
+// selector. A label set with no labels reads as an empty value rather than a
+// missing one.
+func labelSetDetail(labels types.OrderedMap[string]) constraint.DetailValue {
+	pairs := make([]string, 0, labels.Len())
+	for key, value := range labels.All() {
+		pairs = append(pairs, key+"="+value)
+	}
+	return constraint.Captioned("whose labels are", strings.Join(pairs, ", "))
 }
 
 // AttachmentSatisfiesFeatureApplicability reports each attachment whose node
@@ -190,6 +206,7 @@ var AttachmentSatisfiesFeatureApplicability = constraint.Check[
 			constraint.Uncaptioned(appliesTo),
 			constraint.Captioned("declared by Feature", featureType),
 			constraint.Captioned("not satisfied by the labels of", s.NodeID()),
+			labelSetDetail(labels),
 		)}
 	},
 }
@@ -332,7 +349,9 @@ func slotSelectorObjections(
 		ErrSlotSelectorUnsatisfied(),
 		"Add the labels the slot's selector requires to the Feature's labels, "+
 			"or fill the slot with a Feature that already carries them.",
-		append(detail, constraint.Captioned("not satisfied by the labels of the Feature filling it,", fillType))...,
+		append(detail,
+			constraint.Captioned("not satisfied by the labels of the Feature filling it,", fillType),
+			labelSetDetail(fillLabels))...,
 	)}
 }
 
