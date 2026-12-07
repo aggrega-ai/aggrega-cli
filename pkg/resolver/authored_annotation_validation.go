@@ -22,13 +22,14 @@ import (
 // where they run follows from the facts they read, and the provenance their
 // findings carry is supplied by the framework rather than assembled here.
 //
-// It is asked BEFORE annotation expansion, and that position is load-bearing
-// rather than incidental. Expansion consumes the entry: a value the target
-// Feature refuses would be written into the synthetic attachment's pillar and
-// reported downstream against a block no author wrote, and a value routed to the
-// other side's pillar would simply be dropped, leaving an author who wrote
-// something with no sign that nothing was done with it. Asking first keeps each
-// finding on the line the author typed.
+// It is asked after the rule over the Manifest's bindings and before the stages
+// that read what expansion wrote. Expansion consumes the entry: a value the
+// target Feature refuses would be written into the synthetic attachment's pillar
+// and reported downstream against a block no author wrote, and a value routed to
+// the other side's pillar would simply be dropped, leaving an author who wrote
+// something with no sign that nothing was done with it. Asking this rule is what
+// keeps each finding on the line the author typed; whether it runs just before or
+// just after expansion itself does not change what is reported.
 //
 // It runs the rules once per authoring document rather than once over both, and
 // the split is attribution rather than scope. A finding is reported against the

@@ -34,13 +34,14 @@ import (
 // the rule cannot be asked before one exists — which is exactly the claim the
 // stage it is placed at denies.
 //
-// It is asked here, before annotation expansion, and that position is load-bearing
-// rather than incidental. Expansion consumes the binding, so a binding naming a
-// Feature the catalog lacks reaches recipe selection and is reported there as a
-// missing recipe mapping, and a binding routing to an undeclared path is reported
-// against the annotation the operator wrote rather than against the binding that
-// is wrong. Both send a reader to the wrong document. Asking the rule first is
-// what keeps the diagnostic on the binding.
+// It is asked before the rules over what an author wrote in an annotation and
+// before recipe selection, and that position is load-bearing rather than
+// incidental. A binding naming a Feature the catalog lacks, left unasked, reaches
+// recipe selection and is reported there as a missing recipe mapping; a binding
+// routing to an undeclared path, left unasked, is reported against the annotation
+// the operator wrote rather than against the binding that is wrong. Both send a
+// reader to the wrong document. Annotation expansion alone reports neither, so
+// its position relative to this rule does not change what the author reads.
 //
 // It reports EVERY offending binding, and every offending route within one,
 // rather than the first — a contract of this rule rather than a property of how
