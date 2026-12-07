@@ -120,6 +120,16 @@ type validateCatalogPass struct {
 	Notices             []string  `json:"notices,omitempty"`
 }
 
+// entityKindsProse names the kinds the entity scope accepts, read from the one
+// statement of that set, as a list ending in "or".
+func entityKindsProse() string {
+	kinds := validateops.SingleEntityKinds()
+	if len(kinds) < 2 {
+		return strings.Join(kinds, "")
+	}
+	return strings.Join(kinds[:len(kinds)-1], ", ") + ", or " + kinds[len(kinds)-1]
+}
+
 var validateToolSpec = toolSpec{
 	kinds:   []string{"component", "feature", "featurerecipe", "plugin", "recipe", "release", "workload"},
 	summary: "Checks correctness across a workspace, a Release, or one entity.",
@@ -129,8 +139,8 @@ var validateToolSpec = toolSpec{
 		"closure-scoped extends and schema-pillar gates, the resolve/topology/IR pipeline, the Recipe and FeatureRecipe " +
 		"assertions evaluated against the Release's values as a build evaluates them before it renders, and the " +
 		"resolution-completeness checks. `entity` <path> checks one catalog entity file: a value its kind requires that the file " +
-		"leaves empty is reported first, every one at once, as a placeholder still owed with what it takes; then every " +
-		"kind is schema-checked, a Component or Feature has its pillar structure checked, a Workload, FeatureRecipe or " +
+		"leaves empty is reported first, every one at once, as a placeholder still owed with what it takes; then each " +
+		"kind it accepts is schema-checked, a Component or Feature has its pillar structure checked, a Workload, FeatureRecipe or " +
 		"Plugin has its shape checked, and a Recipe is driven through the real compilation pipeline around a " +
 		"synthesized Aggregate, Manifest and Release so you see the isolated render summary. That synthesized build " +
 		"wires no connection and attaches no Feature, so a Recipe whose render stops while its templates read anything " +
@@ -142,7 +152,7 @@ var validateToolSpec = toolSpec{
 		"Release must satisfy it before a build can pass: the synthesized Release sets none of a real Release's values, so " +
 		"the check cannot tell an assertion waiting on one from one that is broken, and a build still halts on it. " +
 		"Any other kind is refused, " +
-		"naming the kinds `entity` accepts and the scope that checks it instead. `entity` with `release` runs those same " +
+		"and the refusal names the kinds `entity` accepts and the scope that checks the refused kind instead. `entity` with `release` runs those same " +
 		"checks in that Release's terms: the entity's references — the Component a Recipe implements, a library a pillar " +
 		"refers to — resolve through the catalog directories the workspace configuration gives that Release rather than " +
 		"the workspace's own, and no closure is validated. `plugin` <path> validates a raw .wasm against its describe() self-report — pass " +
@@ -155,7 +165,9 @@ var validateToolSpec = toolSpec{
 		"dispatches to the same core the CLI validates with and returns whether the target is valid plus each " +
 		"diagnostic verbatim. The selectors are mutually exclusive: `type` needs `plugin`; `plugin` excludes `release`; " +
 		"`catalog` takes no other selector; and exactly one scope must be chosen, `entity` with `release` " +
-		"being the entity scope. For a diagnostic you do not understand, pass its text to explain-error. " +
+		"being the entity scope. A negative verdict is a successful call, so the error flag stays unset in the " +
+		"release, entity, plugin and catalog scopes, with `valid` false carrying the verdict; the flag is set only " +
+		"when the call itself is refused. For a diagnostic you do not understand, pass its text to explain-error. " +
 		"`response_format` chooses detailed or concise (release scope, with no `entity`).",
 	workspaceSelectionNote: "Optional `workspace_root` and `catalog_dirs` override workspace and catalog discovery.",
 	listenerNote: "You did not start this server, so a diagnostic naming a place on its host names it relative to " +
@@ -173,7 +185,7 @@ var validateToolSpec = toolSpec{
     "entity": {
       "type": "string",
       "minLength": 1,
-      "description": "Path to a single catalog entity file (Component, Feature, Recipe, FeatureRecipe, Workload, or Plugin) to schema- and shape-check. With release, it is checked in that Release's terms. When combined with plugin, this is instead the Plugin entity cross-checked against the binary."
+      "description": "Path to a single catalog entity file (` + entityKindsProse() + `) to schema- and shape-check. With release, it is checked in that Release's terms. When combined with plugin, this is instead the Plugin entity cross-checked against the binary."
     },
     "plugin": {
       "type": "string",

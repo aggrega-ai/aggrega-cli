@@ -222,3 +222,50 @@ func TestValidateToolScopeGuards(t *testing.T) {
 		})
 	}
 }
+
+// TestEntityValidateInvalidEntityErrorFlag pins the decided rule for a negative
+// verdict: the validate tool's error flag stays unset, `valid:false` carries the
+// verdict, and the tool description says so for every scope that returns one.
+func TestEntityValidateInvalidEntityErrorFlag(t *testing.T) {
+	s := newTestServer(t)
+	root, catalogDir, _ := fullstackWorkspace(t)
+
+	res := callTool(t, s, "validate", validateArgs{
+		Entity:        filepath.Join(root, "release.yaml"),
+		WorkspaceRoot: root,
+		CatalogDirs:   []string{catalogDir},
+	})
+	if res.IsError {
+		t.Fatalf("an invalid entity set the error flag: %s", res.Content[0].Text)
+	}
+	if payload := unmarshalValidatePayload(t, res); payload.Valid {
+		t.Fatalf("expected valid:false for an invalid entity, got %+v", payload)
+	}
+
+	plugin := callTool(t, s, "validate", validateArgs{
+		Plugin: wasmtest.EnsureFixtureBuilt(t, "parse-go.wasm"),
+		Type:   "provider",
+	})
+	if plugin.IsError {
+		t.Fatalf("an invalid plugin set the error flag: %s", plugin.Content[0].Text)
+	}
+	if payload := unmarshalValidatePayload(t, plugin); payload.Valid {
+		t.Fatalf("expected valid:false for a mismatched plugin, got %+v", payload)
+	}
+
+	const marker = "error flag stays unset"
+	desc := validateToolSpec.description
+	at := strings.Index(desc, marker)
+	if at < 0 {
+		t.Fatalf("the validate tool description does not state the error-flag rule (%q)", marker)
+	}
+	sentence := desc[at:]
+	if end := strings.Index(sentence, ". "); end >= 0 {
+		sentence = sentence[:end]
+	}
+	for _, scope := range []string{validateScopeRelease, validateScopeEntity, validateScopePlugin, validateScopeCatalog} {
+		if !strings.Contains(sentence, scope) {
+			t.Errorf("the error-flag sentence does not name the %s scope: %q", scope, sentence)
+		}
+	}
+}

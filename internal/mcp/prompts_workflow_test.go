@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/validateops"
 )
 
 // workflowPromptExpectation is one workflow prompt's observable contract: the
@@ -423,6 +425,37 @@ func TestMigratePromptNamesTheImportToolBeforeTheHandPath(t *testing.T) {
 	for _, denied := range []string{"the part no tool does", "no tool on this surface", "rather than among these tools", "not a score", "no score"} {
 		if strings.Contains(body, denied) {
 			t.Errorf("the body still says %q", denied)
+		}
+	}
+}
+
+// TestValidateTextsDoNotClaimEveryKindIsChecked proves the workflow prompt and
+// the validate tool's descriptions narrow the entity scope to the kinds it
+// accepts, and that the entity selector's own description names the accepted
+// kinds as validateops reports them rather than from a hand copy.
+func TestValidateTextsDoNotClaimEveryKindIsChecked(t *testing.T) {
+	texts := map[string]string{
+		"workflow prompt":        constructAggregateBody,
+		"validate tool":          validateToolSpec.description,
+		"validate entity schema": validateToolSpec.inputSchema,
+	}
+	for name, text := range texts {
+		lower := strings.ToLower(text)
+		if strings.Contains(lower, "every kind") {
+			t.Errorf("%s still claims every kind is checked", name)
+		}
+	}
+	for _, name := range []string{"workflow prompt", "validate tool"} {
+		if !strings.Contains(strings.ToLower(texts[name]), "each kind it accepts") {
+			t.Errorf("%s does not narrow the check to each kind the entity scope accepts", name)
+		}
+		if !strings.Contains(texts[name], "refus") {
+			t.Errorf("%s does not point to the refusal that names the accepted kinds", name)
+		}
+	}
+	for _, kind := range validateops.SingleEntityKinds() {
+		if !strings.Contains(texts["validate entity schema"], kind) {
+			t.Errorf("entity selector description omits accepted kind %q", kind)
 		}
 	}
 }
