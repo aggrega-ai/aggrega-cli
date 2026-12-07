@@ -90,3 +90,39 @@ func TestInitContainerRestartPolicyOverrideIsReported(t *testing.T) {
 		})
 	}
 }
+
+// TestHyphenatedVolumeKeyDerivesItsNamedVolume builds a Workload whose volume
+// key carries a hyphen through the compose synthesis and asserts the named
+// volume the fragment declares and the source the mount reads. The derived
+// name is written out: the node, a doubled hyphen, then the key with its own
+// hyphen escaped, so a node and key that both carry hyphens cannot be re-split
+// into a different pair.
+func TestHyphenatedVolumeKeyDerivesItsNamedVolume(t *testing.T) {
+	t.Parallel()
+	w := &types.Workload{APIVersion: "aggrega.ai/v1beta1", Kind: "Workload"}
+	c := types.ContainerSpec{Image: "app:1.0"}
+	c.Ports.Set("web", types.PortSpec{Port: 8080})
+	c.VolumeMounts = []types.VolumeMount{{Name: "model-cache", Path: "/data"}}
+	w.Containers.Set("main", c)
+	w.Volumes.Set("model-cache", types.VolumeSpec{Persistent: &types.PersistentVolume{Size: "1Gi"}})
+	svc := types.ServiceSpec{Type: "ClusterIP"}
+	svc.Ports.Set("web", 8080)
+	w.Services.Set("api", svc)
+
+	files, _, err := SynthesizeWorkloadCore(w, nodeCtxFor("tgi"))
+	if err != nil {
+		t.Fatalf("synth: %v", err)
+	}
+	var frag ComposeFile
+	if err := yaml.Unmarshal(files[0].Body, &frag); err != nil {
+		t.Fatalf("parse fragment: %v", err)
+	}
+	const want = "tgi--model-cache"
+	if _, ok := frag.Volumes[want]; !ok || len(frag.Volumes) != 1 {
+		t.Errorf("declared volumes = %v, want exactly %q", frag.Volumes, want)
+	}
+	mounts := frag.Services["tgi"].Volumes
+	if len(mounts) != 1 || mounts[0].Source != want || mounts[0].Target != "/data" {
+		t.Errorf("main service mounts = %+v, want one from %q to /data", mounts, want)
+	}
+}
