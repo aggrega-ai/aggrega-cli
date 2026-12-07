@@ -7,32 +7,41 @@ package serve
 // read as stronger than it is.
 //
 // The build preview renders under the posture of a surface that emits an
-// artifact, so every gate is on and a drifted lockfile halts it. No fixture in
-// this package carries a lockfile that matches its own closure: each writes a
-// minimal one and relies on the graph inspection tolerating the divergence. A
-// lockfile derived here from the closure the preview just computed would agree
-// with the implementation by construction and could no longer witness anything.
+// artifact, so every gate is on and a drifted lockfile halts it. Most fixtures
+// here write a minimal lockfile that does not match their own closure and rely
+// on the graph inspection tolerating the divergence. A lockfile derived here
+// from the closure the preview just computed would agree with the
+// implementation by construction and could no longer witness anything.
 //
-// The dependency resolution that would produce a matching one is reachable from
-// this package, but not from this request: the preview refuses to perform it,
-// which is asserted in build_auto_pull_test.go alongside the build that does.
+// The dependency resolution that produces a matching one is reachable from this
+// package, but not from this request: the preview refuses to perform it, which
+// is asserted in build_auto_pull_test.go alongside the build that does. One test
+// here sends that resolution as a request of its own first, as an editor does,
+// so the preview and the build it is compared with render against a lockfile
+// neither of them wrote: that is how the directory the preview names is held to
+// the directory the build writes.
 //
-// So the assertions here are about the REFUSING path and the pure conversions,
-// and the discriminating one is that this method refuses precisely where the
-// graph inspection draws. The rendering half is covered where it belongs: the
-// shared computation's own tests run it in this exact posture over a fixture
-// workspace, produce artifacts and assert that not one byte of the workspace
-// moved.
+// So the other assertions here are about the REFUSING path and the pure
+// conversions, and the discriminating one is that this method refuses precisely
+// where the graph inspection draws. The rendering half is covered where it
+// belongs: the shared computation's own tests run it in this exact posture over
+// a fixture workspace, produce artifacts and assert that not one byte of the
+// workspace moved.
 
 import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/artifactout"
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
 )
 
@@ -292,5 +301,109 @@ func TestBuildPreviewRefusesAReleaseOutsideTheWorkspace(t *testing.T) {
 				t.Errorf("the refusal does not name the fault %q: %s", tc.fault, resp.Error.Message)
 			}
 		})
+	}
+}
+
+// TestBuildPreviewReportsTheOutputDirectoryABuildWouldUse holds the preview to
+// the build's own answer about where the artifacts go: one workspace is
+// previewed and then built, and the two answers must name one directory under
+// one key, so a reader joining that directory with a name the preview lists
+// reaches the file the build wrote.
+//
+// The Release's boundary directory is itself named after the output directory,
+// so every name the preview lists begins with that name too and the build
+// writes beneath it twice over. A reader holding the names alone cannot tell
+// which of the two the names already carry, which is the case the directory on
+// the preview's answer settles.
+//
+// The preview writes nothing, so the directory it names is not there until the
+// build creates it, and the workspace is byte-for-byte what the resolution left;
+// both are held before the build runs.
+func TestBuildPreviewReportsTheOutputDirectoryABuildWouldUse(t *testing.T) {
+	t.Parallel()
+	root := releaseCatalogWorkspace(t, "")
+	const release = "release-shared.yaml"
+	releasePath := filepath.Join(root, release)
+	authored, err := os.ReadFile(releasePath)
+	if err != nil {
+		t.Fatalf("read the fixture Release: %v", err)
+	}
+	moved := strings.Replace(string(authored), "directory: ./app",
+		"directory: ./"+artifactout.DefaultOutputDir+"/app", 1)
+	if moved == string(authored) {
+		t.Fatalf("precondition: %s declares no boundary directory ./app to move beneath %s/",
+			release, artifactout.DefaultOutputDir)
+	}
+	if err := os.WriteFile(releasePath, []byte(moved), 0o644); err != nil {
+		t.Fatalf("write the fixture Release: %v", err)
+	}
+
+	sess := newTestSession(t, root, bytes.NewReader(nil), &bytes.Buffer{})
+	srv, err := sess.workspaceFor(root)
+	if err != nil {
+		t.Fatalf("open the workspace at %s: %v", root, err)
+	}
+	answer := func(id int, method string, params any) jsonRPCResponse {
+		t.Helper()
+		var in, out bytes.Buffer
+		in.Write(framedRequest(id, method, params))
+		resp, _ := runOneRequestPastPushes(t, srv, &in, &out)
+		if resp.Error != nil {
+			t.Fatalf("%s for %s was refused: %d %s", method, release, resp.Error.Code, resp.Error.Message)
+		}
+		return resp
+	}
+	// Both answers are read by their wire keys into one shape, so the two are
+	// held to one spelling rather than each to a Go field of its own.
+	type placedFiles struct {
+		OutputDirectory *string  `json:"outputDirectory"`
+		Files           []string `json:"files"`
+	}
+	read := func(resp jsonRPCResponse, method string) placedFiles {
+		t.Helper()
+		var got placedFiles
+		if err := json.Unmarshal(resp.Result, &got); err != nil {
+			t.Fatalf("decode the %s answer: %v (body %s)", method, err, resp.Result)
+		}
+		return got
+	}
+
+	answer(1, "aggrega/resolveDependencies", resolveDependenciesParams{Release: release})
+	before := treeSnapshot(t, root)
+	preview := read(answer(2, "aggrega/buildPreview", buildPreviewParams{Release: release}), "aggrega/buildPreview")
+	if preview.OutputDirectory == nil {
+		t.Fatalf("the preview answer carries no outputDirectory, so a reader holding its names cannot "+
+			"tell where a build puts them: files %v", preview.Files)
+	}
+	if _, err := os.Stat(*preview.OutputDirectory); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the directory the preview names is there before any build ran (stat: %v); the preview "+
+			"writes nothing, so it names the directory without creating it", err)
+	}
+	if after := treeSnapshot(t, root); !maps.Equal(before, after) {
+		t.Errorf("the preview changed the workspace; it writes nothing\nbefore: %v\nafter:  %v", before, after)
+	}
+
+	built := read(answer(3, "aggrega/build", buildParams{Release: release}), "aggrega/build")
+	if built.OutputDirectory == nil {
+		t.Fatalf("the build answer carries no outputDirectory: files %v", built.Files)
+	}
+	if *preview.OutputDirectory != *built.OutputDirectory {
+		t.Errorf("the preview names the output directory %q and the build of the same Release wrote to %q",
+			*preview.OutputDirectory, *built.OutputDirectory)
+	}
+	if len(preview.Files) == 0 || !slices.Equal(preview.Files, built.Files) {
+		t.Fatalf("precondition: the preview lists %v and the build wrote %v; the names must agree, and "+
+			"there must be one, for a join to be checked", preview.Files, built.Files)
+	}
+	for _, name := range preview.Files {
+		if !strings.HasPrefix(name, artifactout.DefaultOutputDir+"/") {
+			t.Fatalf("precondition: %q does not begin with the boundary directory %s/, so the two "+
+				"spellings this test separates do not arise", name, artifactout.DefaultOutputDir)
+		}
+		path := filepath.Join(*preview.OutputDirectory, filepath.FromSlash(name))
+		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+			t.Errorf("the preview's directory joined with %q names %s, which the build did not write (stat: %v)",
+				name, path, err)
+		}
 	}
 }

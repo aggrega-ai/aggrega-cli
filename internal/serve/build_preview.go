@@ -40,20 +40,28 @@ type buildPreviewParams struct {
 
 // buildPreviewResult is the response shape for `aggrega/buildPreview`.
 //
+// OutputDirectory is the directory a build of this Release would write the
+// artifacts into, under the key and in the spelling the build's own answer
+// carries it, because both are composed by buildOutputRoot. It is the directory
+// of a build whose request names no outputParent, since this request takes
+// none. Composing it creates nothing: the directory is named, not made, and need
+// not exist yet.
+//
 // Files are the output-relative names of the artifacts a build of this Release
 // would emit, sorted, so a caller reporting them reports the same sequence on
 // every run of the same input rather than a set reshuffled by map iteration.
-// They are names rather than paths: this request writes nothing, so it has no
-// output root to resolve them against and reporting one would name a location
-// nothing put a file at.
+// Each is relative to OutputDirectory, as on the build's answer, so a caller
+// comparing a preview with a build joins the two and reads one path for one
+// file rather than a name on one side and a path on the other.
 //
 // Notices carry the advisories that reach no document position. The findings
 // that DO carry one travel on aggrega/publishDiagnostics instead, under the
 // build layer's source, so a client puts them on its problems surface beside the
 // findings the same layer raises while a graph is inspected.
 type buildPreviewResult struct {
-	Files   []string      `json:"files"`
-	Notices []buildNotice `json:"notices,omitempty"`
+	OutputDirectory string        `json:"outputDirectory"`
+	Files           []string      `json:"files"`
+	Notices         []buildNotice `json:"notices,omitempty"`
 }
 
 // dispatchBuildPreview unmarshals params and answers the request.
@@ -75,16 +83,17 @@ func (s *Server) dispatchBuildPreview(ctx context.Context, req *jsonRPCRequest) 
 	return s.writeResult(ctx, req.ID, result)
 }
 
-// handleBuildPreview reports what a build of params.Release would write, without
-// writing any of it. The one write it makes is the governance payloads, and only
-// when the request names a directory for them.
+// handleBuildPreview reports what a build of params.Release would write, and
+// where, without writing any of it. The one write it makes is the governance
+// payloads, and only when the request names a directory for them.
 //
 // The render is the shared artifact-posture one — see
 // [Server.artifactPostureRender] for the gates it runs, the seam it renders
 // through and where its positioned findings go. What this method adds is the
-// deliberate omission: the artifact set it was handed is reported by name and
-// then dropped. That is the whole difference between this request and the build
-// beside it, which is what makes a reader's choice between them meaningful.
+// deliberate omission: the artifact set it was handed is reported by name,
+// beside the directory a build would write it into, and then dropped. That is
+// the whole difference between this request and the build beside it, which is
+// what makes a reader's choice between them meaningful.
 //
 // # Why the dependency fill is refused rather than ignored
 //
@@ -153,10 +162,17 @@ func (s *Server) handleBuildPreview(ctx context.Context, params buildPreviewPara
 	if writeErr != nil {
 		return buildPreviewResult{}, writeErr
 	}
+	// The directory is the one the build beside this method composes for a
+	// request naming no outputParent; composing it creates nothing.
+	outRoot, destErr := s.buildOutputRoot("")
+	if destErr != nil {
+		return buildPreviewResult{}, destErr
+	}
 	// The envelope above answered every refusal, so the finished payload is what
 	// names the artifact set this method reports and then drops.
 	return buildPreviewResult{
-		Files:   renderedArtifactNames(preview.PipelineOutcome().Completed()),
-		Notices: slices.Concat(buildNotices(preview), policyNotices),
+		OutputDirectory: outRoot,
+		Files:           renderedArtifactNames(preview.PipelineOutcome().Completed()),
+		Notices:         slices.Concat(buildNotices(preview), policyNotices),
 	}, nil
 }
