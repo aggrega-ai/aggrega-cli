@@ -537,7 +537,9 @@ func checkNumericConstraints(path string, pc types.ParameterContract, v any) []*
 // When the contract declares ValuesType, unknown keys are no longer
 // violations — they are the typed-value-map's open extension surface.
 // The closed-object unknown-key rejection is silenced; every key not in
-// Properties is validated against the ValuesType sub-contract instead.
+// Properties is validated against the ValuesType sub-contract instead,
+// which is either a typed contract or a bare type name standing for one
+// (see [valuesTypeDeclaration]).
 // If both Properties and ValuesType are declared, Properties takes
 // precedence for named keys (matching JSON Schema's
 // `properties + additionalProperties: <schema>` semantic at the
@@ -605,7 +607,7 @@ func checkObjectConstraints(path string, pc types.ParameterContract, v any) []*R
 	// ValuesType pass: validate every key NOT in Properties against the
 	// ValuesType sub-contract (Properties takes precedence for named keys).
 	if pc.ValuesType != nil {
-		valuesPC, derr := types.DecodeParameterContract(pc.ValuesType)
+		valuesPC, derr := types.DecodeParameterContract(valuesTypeDeclaration(pc.ValuesType))
 		if derr != nil {
 			errs = append(errs, &ResolverError{
 				Entity:  "Aggregate",
@@ -625,6 +627,19 @@ func checkObjectConstraints(path string, pc types.ParameterContract, v any) []*R
 	}
 
 	return errs
+}
+
+// valuesTypeDeclaration returns the nested declaration a `valuesType` key
+// holds. A bare type name stands for the contract the compact form states for it
+// ([compactform.ValuesTypeSchema]), the one a schema pillar compiles, so
+// `valuesType: string` holds each value exactly as `valuesType: { type: string }`
+// does. Any other value is the declaration as written, decoded as every nested
+// contract is.
+func valuesTypeDeclaration(raw any) any {
+	if name, ok := raw.(string); ok {
+		return compactform.ValuesTypeSchema(name)
+	}
+	return raw
 }
 
 // checkArrayConstraints validates a Release-supplied array against the

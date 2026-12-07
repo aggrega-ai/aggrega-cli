@@ -99,7 +99,7 @@ func appendParameterShapeRefusals(verrs []*ResolverError, path string, entry any
 		verrs = appendParameterShapeRefusals(verrs, path+".items", pc.Items)
 	}
 	if pc.ValuesType != nil {
-		verrs = appendParameterShapeRefusals(verrs, path+".valuesType", pc.ValuesType)
+		verrs = appendParameterShapeRefusals(verrs, path+".valuesType", valuesTypeDeclaration(pc.ValuesType))
 	}
 	return verrs
 }

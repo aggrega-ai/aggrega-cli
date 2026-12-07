@@ -5,10 +5,15 @@ package resolver
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
+	"go.yaml.in/yaml/v3"
+
+	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -605,4 +610,171 @@ func TestValidateParametersAgainstContract_ValuesType_OpenObject_NoUnknownKeyRej
 	if len(errs) != 0 {
 		t.Errorf("expected no unknown-key rejection; got %d errors: %v", len(errs), errs)
 	}
+}
+
+// TestParameterValuesTypeAcceptsTheBareFormAndTheTypedForm loads one Aggregate
+// parameter contract per spelling of a typed-value map's value contract — the
+// bare type name a schema: pillar takes, and the typed contract — and holds the
+// same Release values against each. Both spellings must give the same
+// validator: a map whose values all have the named type passes, and a value of
+// another type is refused with the same finding at the same field.
+func TestParameterValuesTypeAcceptsTheBareFormAndTheTypedForm(t *testing.T) {
+	t.Parallel()
+	spellings := []struct{ name, body string }{
+		{"bare type name", "    labels:\n      type: object\n      valuesType: string\n"},
+		{"typed contract", "    labels:\n      type: object\n      valuesType: { type: string }\n"},
+	}
+	conforming := map[string]any{"labels": map[string]any{"a": "x", "b": "y"}}
+	violating := map[string]any{"labels": map[string]any{"a": "x", "b": 5}}
+
+	findings := make([]*ResolverError, len(spellings))
+	for i, s := range spellings {
+		contract, err := LoadAggregateParameterContract(writeContractAggregate(t, s.body))
+		if err != nil {
+			t.Fatalf("%s: the contract load refused the declaration: %v", s.name, err)
+		}
+		if errs := ValidateParametersAgainstContract(contract, conforming, "aggregate.yaml"); len(errs) != 0 {
+			t.Errorf("%s: a map of strings was refused: %v", s.name, errs)
+		}
+		errs := ValidateParametersAgainstContract(contract, violating, "aggregate.yaml")
+		if len(errs) != 1 {
+			t.Fatalf("%s: want exactly one finding, for the number under labels.b; got %d: %v", s.name, len(errs), errs)
+		}
+		if !errors.Is(errs[0], ErrParameterContractViolation()) {
+			t.Errorf("%s: want the parameter-contract condition; got %v", s.name, errs[0])
+		}
+		if errs[0].Field != ".spec.parameters.labels.b" {
+			t.Errorf("%s: Field = %q; want %q", s.name, errs[0].Field, ".spec.parameters.labels.b")
+		}
+		findings[i] = errs[0]
+	}
+	if findings[0].Message != findings[1].Message {
+		t.Errorf("the two spellings report different findings:\n  bare:  %s\n  typed: %s",
+			findings[0].Message, findings[1].Message)
+	}
+}
+
+// TestParameterValuesTypeReadsTheContractThePillarCompiles compiles a schema:
+// pillar declaring `valuesType: <name>` and takes the value contract the compact
+// form compiles it to. A parameter slot declaring the same bare name must hold
+// Release values exactly as a slot declaring that compiled contract does, so the
+// bare name means on a parameter slot what it means in a pillar. A name no type
+// check knows is included: neither surface refuses a type name, and both read it
+// alike.
+func TestParameterValuesTypeReadsTheContractThePillarCompiles(t *testing.T) {
+	t.Parallel()
+	values := map[string]any{"labels": map[string]any{"a": "x", "b": 5, "c": true, "d": 1.5}}
+	wantFindings := map[string]int{"string": 3, "integer": 3, "boolean": 3, "notatype": 0}
+
+	for _, name := range []string{"string", "integer", "boolean", "notatype"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var pillar yaml.Node
+			if err := yaml.Unmarshal([]byte("labels: { type: object, valuesType: "+name+" }"), &pillar); err != nil {
+				t.Fatal(err)
+			}
+			compiled, err := compactform.Compile(&pillar)
+			if err != nil {
+				t.Fatalf("the pillar does not compile: %v", err)
+			}
+			labels, _ := compiled["properties"].(compactform.Schema)["labels"].(compactform.Schema)
+			valueContract, ok := labels["additionalProperties"].(compactform.Schema)
+			if !ok {
+				t.Fatalf("the pillar compiles no value contract for labels; got %#v", labels)
+			}
+
+			compiledForm := describeFindings(ValidateParametersAgainstContract(buildContract(t,
+				"labels", map[string]any{"type": "object", "valuesType": map[string]any(valueContract)},
+			), values, "aggregate.yaml"))
+			bareForm := describeFindings(ValidateParametersAgainstContract(buildContract(t,
+				"labels", map[string]any{"type": "object", "valuesType": name},
+			), values, "aggregate.yaml"))
+
+			if len(compiledForm) != wantFindings[name] {
+				t.Fatalf("the compiled contract gives %d findings; want %d: %v", len(compiledForm), wantFindings[name], compiledForm)
+			}
+			if !slices.Equal(bareForm, compiledForm) {
+				t.Errorf("the bare name and the contract the pillar compiles disagree:\n  bare:     %v\n  compiled: %v",
+					bareForm, compiledForm)
+			}
+		})
+	}
+}
+
+// TestParameterValuesTypeKeepsRefusingWhatIsNeitherATypeNameNorAContract pins
+// what stays refused on a parameter slot: a valuesType value that is neither a
+// type name nor a contract, and a bare type name under items: or as a
+// properties: entry, which take a contract on a schema: pillar too. Each row
+// carries one fault and asserts the decode refusal at the declaration that
+// carried it, a field no type mismatch would report.
+func TestParameterValuesTypeKeepsRefusingWhatIsNeitherATypeNameNorAContract(t *testing.T) {
+	t.Parallel()
+	rows := []struct {
+		name      string
+		entry     map[string]any
+		value     any
+		wantField string
+	}{
+		{
+			name:      "valuesType given a number",
+			entry:     map[string]any{"type": "object", "valuesType": 5},
+			value:     map[string]any{"a": "x"},
+			wantField: ".spec.parameters.slot",
+		},
+		{
+			name:      "valuesType given a list",
+			entry:     map[string]any{"type": "object", "valuesType": []any{"string"}},
+			value:     map[string]any{"a": "x"},
+			wantField: ".spec.parameters.slot",
+		},
+		{
+			name:      "items given a bare type name",
+			entry:     map[string]any{"type": "array", "items": "string"},
+			value:     []any{"x"},
+			wantField: ".spec.parameters.slot",
+		},
+		{
+			name:      "properties entry given a bare type name",
+			entry:     map[string]any{"type": "object", "properties": map[string]any{"host": "string"}},
+			value:     map[string]any{"host": "x"},
+			wantField: ".spec.parameters.slot.host",
+		},
+	}
+	for _, r := range rows {
+		t.Run(r.name, func(t *testing.T) {
+			t.Parallel()
+			var errs []*ResolverError
+			func() {
+				defer func() {
+					if p := recover(); p != nil {
+						t.Fatalf("validation panicked: %v", p)
+					}
+				}()
+				errs = ValidateParametersAgainstContract(buildContract(t, "slot", r.entry),
+					map[string]any{"slot": r.value}, "aggregate.yaml")
+			}()
+			if len(errs) != 1 {
+				t.Fatalf("want exactly one finding; got %d: %v", len(errs), errs)
+			}
+			if !errors.Is(errs[0], ErrParameterContractViolation()) {
+				t.Errorf("want the parameter-contract condition; got %v", errs[0])
+			}
+			if errs[0].Field != r.wantField {
+				t.Errorf("Field = %q; want %q", errs[0].Field, r.wantField)
+			}
+		})
+	}
+}
+
+// describeFindings renders each finding as its field, condition and message,
+// ordered by field: the typed-value-map pass visits a map's keys in no fixed
+// order, so two runs are compared as sets.
+func describeFindings(errs []*ResolverError) []string {
+	out := make([]string, 0, len(errs))
+	for _, e := range errs {
+		out = append(out, fmt.Sprintf("%s [contract violation: %t] %s",
+			e.Field, errors.Is(e, ErrParameterContractViolation()), e.Message))
+	}
+	slices.Sort(out)
+	return out
 }

@@ -106,7 +106,7 @@ func emitCompactConstraint(node *yaml.Node, path string, ctx *compileCtx) (Schem
 			}
 			out[jk] = decodeScalar(v)
 		case "valuesType":
-			// `valuesType: X` -> additionalProperties: { type: X }
+			// `valuesType: X` -> additionalProperties: ValuesTypeSchema(X)
 			if v == nil || v.Kind != yaml.ScalarNode {
 				return nil, &CompileError{
 					Path:    path,
@@ -116,7 +116,7 @@ func emitCompactConstraint(node *yaml.Node, path string, ctx *compileCtx) (Schem
 					Err:     ErrConstraintTypeMismatch(),
 				}
 			}
-			out["additionalProperties"] = Schema{"type": v.Value}
+			out["additionalProperties"] = ValuesTypeSchema(v.Value)
 		case "validate":
 			// validate: <go template> -> x-aggrega-validate carries body
 			out["x-aggrega-validate"] = decodeScalar(v)
@@ -353,6 +353,19 @@ func MinMaxKeyword(typ string, isMin bool) (string, bool) {
 		return "maxItems", true
 	}
 	return "", false
+}
+
+// ValuesTypeSchema returns the contract a bare `valuesType` type name stands
+// for: `valuesType: X` holds every value of the map to `{ type: X }`.
+//
+// It is the one statement of what the bare name means. A schema pillar compiles
+// it to the map's additionalProperties, and an Aggregate parameter slot, whose
+// contract is checked against a supplied value directly, holds each value of
+// the map to the same contract, so `valuesType: string` means one thing on
+// every surface that takes it. The name is passed through as written: no type
+// name is refused here.
+func ValuesTypeSchema(name string) Schema {
+	return Schema{"type": name}
 }
 
 // minMaxKeyForType resolves the JSON Schema keyword to emit for a
