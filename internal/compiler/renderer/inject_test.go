@@ -6,6 +6,8 @@ package renderer
 import (
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/redact"
+
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -356,5 +358,42 @@ func TestRehydrateInjectFromProvides_NoCustomMechanismLeavesAdditionalEmpty(t *t
 	}
 	if inject.TemplateUntaggedKeys() != nil {
 		t.Error("TemplateUntaggedKeys() non-nil, want nil so no template key is added")
+	}
+}
+
+// TestEdgeCustomMechanismWithNoResolvedKeysHasTheRuledShape pins the shape a
+// custom mechanism an edge names has in the template pipe when none of its keys
+// resolve: present and empty, as the author named it, the way env, file and arg
+// are always present. A template reading it gets an empty map, not the
+// missing-key refusal.
+func TestEdgeCustomMechanismWithNoResolvedKeysHasTheRuledShape(t *testing.T) {
+	t.Parallel()
+
+	inject := emptyPipe()
+	edgeInject := types.OrderedMap[types.OrderedMap[string]]{}
+	edgeInject.Set("ssm_param", omStrInject("DB_ARN", "not_provided"))
+	edgeInject.Set("env", omStrInject("DB_URL", "also_not_provided"))
+	edges := []types.IREdge{{Source: "api", Target: "db", Inject: edgeInject}}
+
+	RehydrateInjectFromProvides(&inject, edges, "api",
+		NodeProvides{"db": omStrInject("arn", "arn:aws:rds:eu-west-1:db-main")}, nil, RecipeLookup{}, nil)
+
+	held, ok := inject.Additional.Get("ssm_param")
+	if !ok {
+		t.Fatalf("Additional has no ssm_param entry; keys = %v", inject.Additional.Keys())
+	}
+	if held.Len() != 0 {
+		t.Fatalf("Additional[ssm_param] = %v, want empty", held.Keys())
+	}
+
+	data := map[string]any{"context": map[string]any{"inject": inject}}
+	for _, mech := range []string{"ssm_param", "env"} {
+		got, err := EvalTemplate("shape", "{{ len .context.inject."+mech+" }}", data, redact.Keys{})
+		if err != nil {
+			t.Fatalf("a template reading .context.inject.%s: %v", mech, err)
+		}
+		if got != "0" {
+			t.Errorf("len of .context.inject.%s = %q, want 0 (present and empty)", mech, got)
+		}
 	}
 }

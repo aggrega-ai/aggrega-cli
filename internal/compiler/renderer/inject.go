@@ -164,7 +164,10 @@ func deliveryMappingMechanisms(mapping types.OrderedMap[types.OrderedMap[string]
 // name yet — and it shares its storage with the entry in the pipe rather than
 // copying it, so a write to it is not wholly the pipe's until keep stores it back.
 // A caller that writes calls keep; a caller that only reads, or finds nothing to
-// change, does not, and the pipe is left exactly as it was.
+// change, does not, and the pipe is left exactly as it was. The edge delivery
+// calls keep for every custom mechanism the edge names, so one whose keys all
+// resolve to nothing is present and empty in the pipe, the way env, file and arg
+// are always present; a template reading it gets an empty map.
 func injectPipeMechanism(inject *types.InjectPipe, mechanism string) (dest *types.OrderedMap[string], keep func()) {
 	switch mechanism {
 	case "env":
