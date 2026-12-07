@@ -473,3 +473,156 @@ func sortedStages(set map[string]bool, c chain) []string {
 	}
 	return out
 }
+
+// TestCallerCoverageNamesTheInvokedChecksNoSurfaceReaches asserts the page names,
+// per check, the invoked rules no surface reaches. One rule is invoked through a
+// method on a receiver the call read follows no call into; the other through a
+// plain function an entry calls. Only the first is unreached, and the page names
+// it under its own heading.
+func TestCallerCoverageNamesTheInvokedChecksNoSurfaceReaches(t *testing.T) {
+	t.Parallel()
+
+	const src = `package p
+
+import "x/constraint"
+
+func Entry() { plainRule() }
+
+func plainRule() { constraint.RunOnNodes(nil, nil, nil, ReachedRule) }
+
+func (r *runner) Run() { constraint.RunOnNodes(nil, nil, nil, MethodRule) }
+
+func Wire(r *runner) { Entry(); r.Run() }
+`
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "d/f.go", src, 0)
+	if err != nil {
+		t.Fatalf("parse the fixture: %v", err)
+	}
+	graph := &callState{Nodes: map[string]*funcNode{}}
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Body == nil {
+			continue
+		}
+		node := &funcNode{Dir: "d", Name: declaredName(fn), Exported: fn.Name.IsExported()}
+		node.Key = "d::" + node.Name
+		collectCalls(fn.Body, "d", nil, parameterNames(fn), map[string]bool{"RunOnNodes": true}, node)
+		graph.Nodes[node.Key] = node
+		graph.Order = append(graph.Order, node.Key)
+	}
+
+	var sites []stageSite
+	indexOf := map[string]int{}
+	invoked := map[string]bool{}
+	for _, key := range graph.Order {
+		for _, tr := range graph.Nodes[key].Traversals {
+			indexOf[key+"\x00"+tr.Check] = len(sites)
+			sites = append(sites, stageSite{Func: key, Check: tr.Check, Stage: "s"})
+			invoked[tr.Check] = true
+		}
+	}
+	full := reachFixedPoint(graph, sites, indexOf, false)
+
+	reached, unreached := unreachedChecks([]bitset{full["d::Entry"]}, sites, invoked)
+	cov := &callerCoverage{InvokedChecks: len(invoked), ReachedChecks: reached, UnreachedChecks: unreached}
+	var page strings.Builder
+	writeUnreachedChecks(&page, cov)
+	out := page.String()
+
+	_, after, ok := strings.Cut(out, "## Invoked checks no surface reaches")
+	if !ok {
+		t.Fatalf("the page has no unreached heading:\n%s", out)
+	}
+	if !strings.Contains(after, "`MethodRule`") {
+		t.Errorf("the check invoked through a method is not named as unreached:\n%s", out)
+	}
+	if strings.Contains(after, "ReachedRule") {
+		t.Errorf("the check a plain function reaches is listed as unreached:\n%s", out)
+	}
+	if err := accountForCoverage(cov.InvokedChecks, cov.ReachedChecks, cov.UnreachedChecks); err != nil {
+		t.Errorf("a read whose figures add up was refused: %v", err)
+	}
+}
+
+// TestCallerCoverageRefusesACollapsedRead asserts the accounting guard halts
+// generation on a read whose two counts disagree and on one in which no surface
+// reaches any invoked check, instead of printing a clean page.
+func TestCallerCoverageRefusesACollapsedRead(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		invoked, reached int
+		unreached        []string
+	}{
+		"a check accounted for nowhere": {invoked: 3, reached: 1, unreached: []string{"A"}},
+		"no surface reaches a check":    {invoked: 2, reached: 0, unreached: []string{"A", "B"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			err := accountForCoverage(tc.invoked, tc.reached, tc.unreached)
+			if err == nil || !strings.Contains(err.Error(), "coverage collapsed") {
+				t.Errorf("got %v, want a coverage-collapsed refusal", err)
+			}
+		})
+	}
+}
+
+// TestTheRealTreeStatesItsUnreachedChecks asserts the page over the real tree
+// carries the unreached heading, and that what it lists agrees with the read's own
+// counts: every invoked check is either reached or named. An empty list is stated
+// as such rather than omitted, so a zero is a statement about the tree.
+func TestTheRealTreeStatesItsUnreachedChecks(t *testing.T) {
+	t.Parallel()
+
+	c, err := deriveChain()
+	if err != nil {
+		t.Fatalf("derive the stage chain: %v", err)
+	}
+	cov, err := readCallerCoverage(c)
+	if err != nil {
+		t.Fatalf("the caller read did not complete: %v", err)
+	}
+	if cov.ReachedChecks+len(cov.UnreachedChecks) != cov.InvokedChecks {
+		t.Errorf("%d reached and %d unreached do not account for %d invoked checks",
+			cov.ReachedChecks, len(cov.UnreachedChecks), cov.InvokedChecks)
+	}
+	var page strings.Builder
+	if err := writeCallerCoverageSection(&page, c); err != nil {
+		t.Fatalf("render the section: %v", err)
+	}
+	_, after, ok := strings.Cut(page.String(), "## Invoked checks no surface reaches")
+	if !ok {
+		t.Fatal("the section emits no unreached heading")
+	}
+	for _, name := range cov.UnreachedChecks {
+		if !strings.Contains(after, "`"+name+"`") {
+			t.Errorf("the page does not name the unreached check %q", name)
+		}
+	}
+
+	var empty strings.Builder
+	writeUnreachedChecks(&empty, &callerCoverage{InvokedChecks: 4, ReachedChecks: 4})
+	if !strings.Contains(empty.String(), "## Invoked checks no surface reaches") ||
+		!strings.Contains(empty.String(), "None:") {
+		t.Errorf("an empty list is not stated as empty:\n%s", empty.String())
+	}
+}
+
+// TestInvocationPageStatesTheConditionalInvocationBound asserts the invocation
+// section names a condition at the call site as outside what the read sees.
+func TestInvocationPageStatesTheConditionalInvocationBound(t *testing.T) {
+	t.Parallel()
+
+	c, err := deriveChain()
+	if err != nil {
+		t.Fatalf("derive the stage chain: %v", err)
+	}
+	var page strings.Builder
+	if err := writeInvocationSection(&page, c); err != nil {
+		t.Fatalf("render the section: %v", err)
+	}
+	if !strings.Contains(page.String(), "never the condition around it") {
+		t.Errorf("the invocation bounds do not name a condition at the call site as unseen:\n%s", page.String())
+	}
+}

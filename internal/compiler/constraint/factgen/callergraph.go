@@ -52,9 +52,9 @@ import (
 // What cannot be resolved is a call through a value the read cannot name that way:
 // a method on a receiver, a function held in a field, one supplied as a parameter,
 // or one reached through an interface. Such an edge is recorded as unresolved and
-// followed nowhere. The consequence is stated wherever a reach derived from this
-// read is reported: a reach is a lower bound on what an entry can touch, never an
-// upper one.
+// followed nowhere. A reach derived from this read is a lower bound on what an
+// entry can touch, never an upper one; the caller-coverage page states the wiring
+// rule that follows from it once, and lists the invoked checks it leaves unreached.
 
 // callEdge is one call a function makes.
 type callEdge struct {

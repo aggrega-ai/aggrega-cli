@@ -100,6 +100,9 @@ type callerRow struct {
 	// EntryPackage is the directory declaring the entry.
 	EntryPackage string
 
+	// entryKey is the entry's declaration key, which indexes its reach.
+	entryKey string
+
 	// Stages are the stages reachable from the entry, in chain order.
 	Stages []string
 
@@ -140,6 +143,15 @@ type callerCoverage struct {
 	// declaration, which is why a reach is a lower bound. Carried so the bound is
 	// reportable as a figure rather than only as a sentence.
 	UnresolvedCalls int
+
+	// ReachedChecks is how many of InvokedChecks some surface's entry reaches.
+	ReachedChecks int
+
+	// UnreachedChecks names, sorted, each invoked check no surface's entry
+	// reaches: a rule whose traversal call sits where this read follows no call
+	// into it, such as inside a method on a receiver. Empty when every invoked
+	// check is reached.
+	UnreachedChecks []string
 }
 
 // readCallerCoverage derives the caller coverage once per process.
@@ -298,6 +310,7 @@ func deriveCallerCoverage(c chain) (*callerCoverage, error) {
 				Func:         node.Name,
 				Entry:        target.Name,
 				EntryPackage: target.Dir,
+				entryKey:     e.Target,
 			}
 			fullSet, firmSet := full[e.Target], firm[e.Target]
 			row.Stages = stagesOf(fullSet, cov.Sites, c)
@@ -335,6 +348,14 @@ func deriveCallerCoverage(c chain) (*callerCoverage, error) {
 		deduped = append(deduped, r)
 	}
 	cov.Rows = deduped
+	var surfaceReaches []bitset
+	for _, r := range cov.Rows {
+		surfaceReaches = append(surfaceReaches, full[r.entryKey])
+	}
+	cov.ReachedChecks, cov.UnreachedChecks = unreachedChecks(surfaceReaches, cov.Sites, invoked)
+	if err := accountForCoverage(cov.InvokedChecks, cov.ReachedChecks, cov.UnreachedChecks); err != nil {
+		return nil, err
+	}
 	if len(cov.Rows) == 0 {
 		return nil, fmt.Errorf(
 			"the caller read found no production call into %s from outside it, so a report that no "+
@@ -447,6 +468,75 @@ func countInvoked(set bitset, sites []stageSite, invoked map[string]bool) int {
 		}
 	}
 	return len(seen)
+}
+
+// unreachedChecks splits the invoked checks that have a stage site into those some
+// surface's entry reaches and those none does, the latter sorted by name.
+func unreachedChecks(reaches []bitset, sites []stageSite, invoked map[string]bool) (int, []string) {
+	reachedSet := map[string]bool{}
+	invokedSet := map[string]bool{}
+	for i, s := range sites {
+		if !invoked[s.Check] {
+			continue
+		}
+		invokedSet[s.Check] = true
+		for _, r := range reaches {
+			if r.has(i) {
+				reachedSet[s.Check] = true
+				break
+			}
+		}
+	}
+	var unreached []string
+	for name := range invokedSet {
+		if !reachedSet[name] {
+			unreached = append(unreached, name)
+		}
+	}
+	sort.Strings(unreached)
+	return len(reachedSet), unreached
+}
+
+// accountForCoverage refuses a read whose figures do not add up or whose coverage
+// has collapsed, rather than printing a page that reads clean.
+//
+// Every invoked check is either reached by some surface or named as unreached, so
+// a difference means the read lost a check between its two counts. A read in
+// which no surface reaches any invoked check has measured its own derivation, not
+// the tree.
+func accountForCoverage(invokedChecks, reached int, unreached []string) error {
+	if reached+len(unreached) != invokedChecks {
+		return fmt.Errorf(
+			"the caller read's coverage collapsed: %d invoked check(s), of which %d are reached "+
+				"by a surface and %d are named as unreached, so a check is accounted for nowhere",
+			invokedChecks, reached, len(unreached))
+	}
+	if invokedChecks > 0 && reached == 0 {
+		return fmt.Errorf(
+			"the caller read's coverage collapsed: none of the %d invoked check(s) is reached by "+
+				"any surface, so the read has measured its own derivation of the entries rather "+
+				"than the tree", invokedChecks)
+	}
+	return nil
+}
+
+// writeUnreachedChecks states which invoked checks no surface reaches, and states
+// an empty list rather than omitting it, so a zero is a statement about the tree.
+func writeUnreachedChecks(b *strings.Builder, cov *callerCoverage) {
+	b.WriteString("## Invoked checks no surface reaches\n\n")
+	if len(cov.UnreachedChecks) == 0 {
+		fmt.Fprintf(b, "None: each of the **%d** invoked checks the read found a rule site for is\n"+
+			"reachable from the entry of at least one surface above.\n\n", cov.InvokedChecks)
+		return
+	}
+	fmt.Fprintf(b, "**%d** of the **%d** invoked checks are reachable from no surface above. Each\n"+
+		"is invoked, but its rule site sits where this read follows no call into it, so the\n"+
+		"read can say neither that a surface reaches it nor that none does:\n\n",
+		len(cov.UnreachedChecks), cov.InvokedChecks)
+	for _, name := range cov.UnreachedChecks {
+		fmt.Fprintf(b, "- `%s`\n", name)
+	}
+	b.WriteString("\n")
 }
 
 // reachFixedPoint is, per function, the stage sites reachable from it.
@@ -739,6 +829,12 @@ func writeCallerCoverageSection(b *strings.Builder, c chain) error {
 	b.WriteString("here: it moves with every file added anywhere in the module, and a drift-gated\n")
 	b.WriteString("page that churns on unrelated edits trains its readers to regenerate without\n")
 	b.WriteString("reading.\n\n")
+	b.WriteString("**The wiring rule.** A check is attributed to a surface only when its rule site\n")
+	b.WriteString("is reachable from a compiler entry through the calls above. A rule whose\n")
+	b.WriteString("traversal call sits in a method on a receiver, behind a function held in a\n")
+	b.WriteString("field, or behind a helper reached through a parameter or an interface is\n")
+	b.WriteString("invoked yet unattributed, and is named in the list below; wire a new check\n")
+	b.WriteString("through a plain function an entry calls to have its reach read here.\n\n")
 	b.WriteString("**A stage a value decides is reported as such, naming the value**, because a row\n")
 	b.WriteString("claiming it plainly would assert a depth the code does not fix. **And a surface\n")
 	b.WriteString("that reaches no stage is a row reading so, never an omission** — an omitted\n")
@@ -757,6 +853,8 @@ func writeCallerCoverageSection(b *strings.Builder, c chain) error {
 	b.WriteString("file, no function invoking a rule, no single pipeline package, no entry, or no\n")
 	b.WriteString("surface halts generation rather than rendering a clean result. So a zero above\n")
 	b.WriteString("is a statement about the tree and not about the instrument.\n\n")
+
+	writeUnreachedChecks(b, cov)
 
 	return nil
 }
