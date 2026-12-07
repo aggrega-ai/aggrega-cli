@@ -119,7 +119,7 @@ func EvaluateAssertion(name, body string, ctx AssertionContext, withheld redact.
 			// carries the name it was handed. A wrap here quoting that name again
 			// would state it twice on one line.
 			if stage == stageParse {
-				return fmt.Errorf("parse: %w", err)
+				return err
 			}
 			if _, coded := cerrors.ShortCodeOf(err); !coded {
 				err = &assertionTextStop{err: err}
