@@ -405,13 +405,17 @@ func TestOneAliasNamesOneConnectionOfAComponent(t *testing.T) {
 			app:  "uses:\n  models:\n    local:\n      target: db\n    other:\n      target: db2\n",
 		},
 		{
-			name:              "one attachment name at two scopes: refused at the block the composition records, for both",
+			name:              "one attachment name at two scopes: refused at the later connection's own block, naming the earlier's",
 			app:               "features:\n" + indented(attachment("marker", "models", "local", "db"), 2),
 			subsystemFeatures: attachment("marker", "models", "local", "db2"),
-			refusedAt:         ".spec.subsystems.core.components.app.features.marker.uses.models.local",
-			category:          cerrors.DeveloperError,
+			// The subsystem's attachment draws the later connection, so the finding sits in the
+			// subsystem block the author wrote it in; the earlier connection, drawn by the
+			// component's own attachment, is the one named at the component's entry.
+			refusedAt: ".spec.subsystems.core.features.marker.uses.models.local",
+			category:  cerrors.DeveloperError,
 			names: []string{
-				`at ".spec.subsystems.core.components.app.features.marker.uses.models.local", the connection already`,
+				`at ".spec.subsystems.core.features.marker.uses.models.local", the connection already`,
+				`at ".spec.subsystems.core.components.app.features.marker.uses.models.local")`,
 				`with target "db"`, `with target "db2"`,
 			},
 			absent: []string{listPosition},
