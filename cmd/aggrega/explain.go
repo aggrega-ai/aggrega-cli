@@ -50,8 +50,8 @@ func newExplainCmd() *cobra.Command {
 			"  aggrega explain recipe-values-mapping-requires-source\n\n" +
 			"Every condition is declared inside this binary, so the identifiers and the " +
 			"sentence are reported without a network or a cache. The published reference " +
-			"supplies the walk-through of the authoring fix for every condition, and nothing " +
-			"else is resolved against it. It is read from the " +
+			"supplies the walk-through of the authoring fix for every condition, and it also resolves " +
+			"a code this binary does not declare, such as one a provider guest declares. It is read from the " +
 			"documentation bundle published for this version of aggrega on the default registry — or, " +
 			"where none is published for it, the newest one published for an earlier version — kept in " +
 			"the cache every project on this machine shares, acquired on " +

@@ -651,3 +651,18 @@ func TestExplainWritesNothingToTheWorkspace(t *testing.T) {
 		}
 	}
 }
+
+// TestExplainHelpStatesPublishedReferenceLookup proves the long help says the
+// published reference also resolves a code this binary does not declare, which
+// explainops.Compose does, rather than claiming it resolves nothing else.
+func TestExplainHelpStatesPublishedReferenceLookup(t *testing.T) {
+	t.Parallel()
+	long := strings.Join(strings.Fields(newExplainCmd().Long), " ")
+	const want = "and it also resolves a code this binary does not declare, such as one a provider guest declares."
+	if !strings.Contains(long, want) {
+		t.Errorf("explain help does not state the published-reference lookup %q:\n%s", want, long)
+	}
+	if strings.Contains(long, "nothing else is resolved against it") {
+		t.Errorf("explain help still says nothing else is resolved against the published reference:\n%s", long)
+	}
+}

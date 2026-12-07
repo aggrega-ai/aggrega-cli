@@ -29,6 +29,17 @@ type signFlags struct {
 // operation rather than with this command.
 type signConfig = publishops.SignConfig
 
+// signingURLFallback describes where a keyless endpoint comes from when its
+// flag is omitted: the workspace signing configuration, the registry's block
+// first and then the top-level block, and the public-good instance when neither
+// sets it. push, sign and deprecate share it so the three help texts cannot
+// drift apart.
+func signingURLFallback(service string) string {
+	return "When omitted, the workspace signing configuration supplies it, from the block of the registry " +
+		"the reference names and then the top-level signing block; the public-good " + service +
+		" instance is used when neither sets it."
+}
+
 func newSignCmd() *cobra.Command {
 	opts := &signFlags{}
 	c := &cobra.Command{
@@ -75,8 +86,8 @@ func newSignCmd() *cobra.Command {
 		},
 	}
 	c.Flags().StringVar(&opts.keyPath, "key", "", "Path to a held ECDSA P-256 private key PEM for offline keyed signing. When omitted, keyless signing is used.")
-	c.Flags().StringVar(&opts.fulcio, "fulcio-url", "", "Fulcio certificate-authority URL for keyless signing. When omitted, the public-good Fulcio instance is used.")
-	c.Flags().StringVar(&opts.rekor, "rekor-url", "", "Rekor transparency-log URL for keyless signing. When omitted, the public-good Rekor instance is used.")
+	c.Flags().StringVar(&opts.fulcio, "fulcio-url", "", "Fulcio certificate-authority URL for keyless signing. "+signingURLFallback("Fulcio"))
+	c.Flags().StringVar(&opts.rekor, "rekor-url", "", "Rekor transparency-log URL for keyless signing. "+signingURLFallback("Rekor"))
 	c.Flags().StringVar(&opts.timestamp, "timestamp-url", "", "Optional RFC3161 timestamp-authority URL for keyless signing.")
 	c.Flags().StringVar(&opts.idToken, "identity-token", "", "OIDC identity token for keyless signing. Optional at an interactive terminal (a browser flow acquires one) and on GitHub Actions (the workflow OIDC token is minted automatically); required for other non-interactive/CI use, where it may instead be exported as AGGREGA_IDENTITY_TOKEN or SIGSTORE_ID_TOKEN.")
 	c.Flags().IntVar(&opts.jobs, "jobs", 1, "Number of references signed at once. Each is still signed exactly as it would be alone, and the output keeps the order the references were given. At least 1.")

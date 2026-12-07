@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"oras.land/oras-go/v2/content/memory"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
@@ -349,5 +350,34 @@ func TestSignKeylessRejectionContinuesAndReports(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), refs[0]) {
 		t.Errorf("error summary %q does not name the failed reference %q", err.Error(), refs[0])
+	}
+}
+
+// TestFulcioRekorHelpNamesTheConfigurationRung proves the --fulcio-url and
+// --rekor-url help of every command that takes them names the workspace signing
+// configuration as the rung consulted before the public-good instance.
+func TestFulcioRekorHelpNamesTheConfigurationRung(t *testing.T) {
+	t.Parallel()
+	commands := []struct {
+		name string
+		cmd  func() *cobra.Command
+	}{
+		{"sign", newSignCmd},
+		{"push", newPushCmd},
+		{"deprecate", newDeprecateCmd},
+	}
+	for _, c := range commands {
+		for _, flag := range []string{"fulcio-url", "rekor-url"} {
+			f := c.cmd().Flags().Lookup(flag)
+			if f == nil {
+				t.Fatalf("%s has no --%s flag", c.name, flag)
+			}
+			if !strings.Contains(f.Usage, "signing configuration") {
+				t.Errorf("%s --%s help does not name the workspace signing configuration: %q", c.name, flag, f.Usage)
+			}
+			if strings.Contains(f.Usage, "When omitted, the public-good") {
+				t.Errorf("%s --%s help still says the public-good instance is used when omitted: %q", c.name, flag, f.Usage)
+			}
+		}
 	}
 }

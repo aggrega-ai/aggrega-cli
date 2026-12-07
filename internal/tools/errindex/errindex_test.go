@@ -2970,3 +2970,26 @@ func TestFatalHaltPageEveryEntryDeclaresCoverage(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// TestGapsWarningNamesACommandThatRuns proves the summary shortfall line names
+// the invocation that lists the gaps, in the form the tool documents, rather
+// than a bare flag the drift script cannot forward.
+func TestGapsWarningNamesACommandThatRuns(t *testing.T) {
+	t.Parallel()
+	ids := fixtureIdentities(t)
+	root := haltsPageIn(t, "# Halts\n\n### Entry\n\n<!-- covers: pkg/other.ErrPlain -->\n")
+	covered, err := resolveIn(t, ids, root)
+	if err != nil {
+		t.Fatalf("resolveCoverage: %v", err)
+	}
+	var b strings.Builder
+	reportGaps(&b, ids, covered, false)
+	s := b.String()
+	const want = "to list them, run: go run ./internal/tools/errindex -out ../aggrega-docs -gaps)"
+	if !strings.Contains(s, want) {
+		t.Errorf("shortfall line does not name the runnable command %q:\n%s", want, s)
+	}
+	if strings.Contains(s, "re-run with -gaps") {
+		t.Errorf("shortfall line still names a bare flag:\n%s", s)
+	}
+}

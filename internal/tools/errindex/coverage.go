@@ -384,7 +384,7 @@ func reportGaps(w io.Writer, ids []Identity, covered map[string]bool, list bool)
 		return 0, origins
 	}
 	if !list {
-		fmt.Fprintf(w, "WARN: %d of %d declared halting conditions have no entry on %s (re-run with -gaps to list them)\n",
+		fmt.Fprintf(w, "WARN: %d of %d declared halting conditions have no entry on %s (to list them, run: go run ./internal/tools/errindex -out ../aggrega-docs -gaps)\n",
 			len(gaps), origins, haltsRelPath)
 		return len(gaps), origins
 	}
