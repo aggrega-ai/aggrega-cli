@@ -431,6 +431,10 @@ func TestAnEntryPresentCarryingSomethingElseIsRefused(t *testing.T) {
 // schema and carries one fault, a `$import` key in the parameters map, which no
 // schema rejects; only the document-stage rule does. The same edit over the
 // document without that key succeeds, so the refusal is the rule's.
+//
+// The criterion is the refusal and the untouched document, not the rule's
+// finding as a structured value: Apply flattens the validation error into the
+// refusal's text, so a caller cannot read the finding back from the error.
 func TestEditorBufferReachesADocumentStageRule(t *testing.T) {
 	const head = `apiVersion: aggrega.ai/v1beta1
 kind: Aggregate

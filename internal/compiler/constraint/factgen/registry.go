@@ -32,9 +32,11 @@ var stages = []stageDecl{
 		// for a file in the workspace, and the envelope validation, which an
 		// editor runs over a buffer never written — so this production reaches
 		// for nothing itself. The buffer reaches the document-stage rules the
-		// envelope validation holds; no editor path builds a view for any other
-		// document-stage rule. That is the same property the stage's push
-		// traversal rests on.
+		// envelope validation holds, and the language server's validation of an
+		// unsaved buffer reaches the document-stage rules Recipe validation runs
+		// over a Recipe document view; no editor path builds a view for the
+		// document-stage rules beyond those. That is the same property the stage's
+		// push traversal rests on.
 		HostPowers: noHostPowers,
 	},
 	{
