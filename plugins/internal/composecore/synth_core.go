@@ -131,6 +131,10 @@ func SynthesizeWorkloadCore(
 	// FeatureRecipe-synthesized workload — so an FR's service/volumes are named
 	// after the feature instance, not the host component whose NodeID the FR node
 	// carries.
+	//
+	// The service name carries the Compose Specification's service-name pattern
+	// and the specification states no length limit for it, so the guest declares
+	// no name bound for this target.
 	componentID := rendercore.ProvenanceComponentID(nodeCtx)
 	mainServiceName := componentID
 	mainContainerName, hasMain := pickMainContainerName(w)

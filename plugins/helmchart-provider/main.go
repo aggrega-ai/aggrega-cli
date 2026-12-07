@@ -210,6 +210,9 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 // is deliberately not read here: a chart an attachment's author supplied names
 // its resources after the release name, so deriving that from the contributor
 // identity instead would rename resources already deployed.
+//
+// The identity names the chart and nothing else: this guest stamps no label, and
+// the host splices the provenance labels onto artifact entries afterwards.
 func renderSourcedFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNodeOutput, error) {
 	proj, err := packSourcedChart(in.SourceListing)
 	if err != nil {
