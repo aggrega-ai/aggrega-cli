@@ -255,7 +255,11 @@ func ValidatePillarConformanceAt(
 
 // CompileComponentSchema compiles a Component type's declared schema for
 // conformance validation. Returns (nil, false) when the catalog has no such
-// component, the component declares no schema, or compilation fails. Uncached —
+// component, the component declares no schema, or the declared schema does not
+// compile. The bool form does not say which of the three holds: the classifying
+// form [CompileComponentContract] keeps them apart. A schema that does not
+// compile is reported at catalog load, with its cause, by the pillar pass
+// validateSchemaPillarsPass in pkg/catalog, not by this function. Uncached —
 // callers that validate many instances of the same type should memoise.
 //
 // A Component's authored schema is the only schema there is to compile, on an
@@ -287,9 +291,11 @@ func CompileComponentContract(catalog CatalogLookup, compType string) (compactfo
 //
 // It is the Feature-side counterpart of the component compile above and sits
 // beside it so the two cannot come to disagree about how a contract is reached.
-// The classifying form below is where the three outcomes are kept apart; this is
-// the reading for a caller that only needs to know whether there is a resolved
-// contract.
+// The classifying form compileFeatureSchema below is where the three outcomes
+// are kept apart; this is the reading for a caller that only needs to know
+// whether there is a resolved contract. A contract that does not resolve is
+// reported at catalog load, with its cause, by the pillar pass
+// validateSchemaPillarsPass in pkg/catalog, not by this function.
 func CompileFeatureSchema(catalog CatalogLookup, featureType string) (compactform.Schema, bool) {
 	compiled, declared, err := compileFeatureSchema(catalog, featureType)
 	if !declared || err != nil {
