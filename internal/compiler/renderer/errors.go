@@ -276,10 +276,10 @@ var errWorkloadImportShape = cerrors.Register("workload-import-shape", cerrors.M
 //
 // A workload reference naming a library nothing publishes is refused as the
 // Release's dependencies are resolved, under the condition raised for a reference
-// the catalog holds no entity for — and that resolution precedes the render on
-// every surface that renders at all. So a rule declared over the authored reference
-// could not be invoked ahead of the resolution that already refuses it, and the
-// declaration would read as enforcement while nothing could reach it.
+// the catalog holds no entity for. That holds on the surfaces that resolve
+// dependencies before they render. A render that skips resolution reaches this
+// condition at the arms named below, so no rule over the authored reference is
+// declared here.
 //
 // The arms that raise this condition stay where they are: they are the refusal for
 // the workload a FeatureRecipe carries, for a reference lifted out of a library
