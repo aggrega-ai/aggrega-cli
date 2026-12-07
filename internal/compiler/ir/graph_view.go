@@ -242,12 +242,12 @@ func (v *graphView) PerLeafAttachmentProvenance(
 		AnnotationKey:    prov.AnnotationKey,
 		AnnotationSource: prov.AnnotationSource,
 	}
-	// The displacement is carried as a reference to the provenance that lost,
-	// so its presence IS the answer to whether anything was displaced.
+	// The override is carried as a reference to the provenance that lost, so its
+	// presence IS the answer to whether an annotation was overridden.
 	if prov.OverriddenAnnotation != nil {
-		out.DisplacesAnnotation = true
-		out.DisplacedAnnotationKey = prov.OverriddenAnnotation.AnnotationKey
-		out.DisplacedAnnotationSource = prov.OverriddenAnnotation.AnnotationSource
+		out.OverridesAnnotation = true
+		out.OverriddenAnnotationKey = prov.OverriddenAnnotation.AnnotationKey
+		out.OverriddenAnnotationSource = prov.OverriddenAnnotation.AnnotationSource
 	}
 	return out
 }

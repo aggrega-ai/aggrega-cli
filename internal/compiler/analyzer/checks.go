@@ -903,7 +903,7 @@ func contributionPlace(place constraint.AttachmentContribution) []constraint.Det
 // per-leaf provenance record is the only evidence that a suppression happened,
 // and it does not exist earlier.
 //
-// It fires wherever an explicit value displaced an annotation-supplied one,
+// It fires wherever an explicit value overrode an annotation-supplied one,
 // whether or not the two would have produced different output. The per-leaf
 // merge overwrites the suppressed value, so no comparison is available to make
 // and the provenance record is the whole of the actionable signal.
@@ -950,9 +950,9 @@ func contributionPlace(place constraint.AttachmentContribution) []constraint.Det
 // carries, so a reader scanning for the short coordinates would have to read past
 // it; and set before them, its caption reads as though the coordinates were where
 // the annotation was declared, which is the one thing they are not. It is not the
-// component key by another name either — it names where the DISPLACED annotation
+// component key by another name either — it names where the OVERRIDDEN annotation
 // was written, which is the scope it was inherited from whenever it was not
-// written on the component that displaced it.
+// written on the component that overrode it.
 var OverriddenAnnotationAdvisory = constraint.Check[
 	constraint.GraphView,
 	constraint.NodeAttachmentPillarLeafSubject,
@@ -966,10 +966,10 @@ var OverriddenAnnotationAdvisory = constraint.Check[
 		leaf := v.PerLeafAttachmentProvenance(
 			s.NodeID(), s.AttachmentName(), s.PillarName(), s.LeafName(),
 		)
-		if !leaf.DisplacesAnnotation {
+		if !leaf.OverridesAnnotation {
 			return nil
 		}
-		detail := []constraint.DetailValue{constraint.Uncaptioned(leaf.DisplacedAnnotationKey)}
+		detail := []constraint.DetailValue{constraint.Uncaptioned(leaf.OverriddenAnnotationKey)}
 		if component := v.PerLeafAttachmentAuthoredComponent(
 			s.NodeID(), s.AttachmentName(), s.PillarName(), s.LeafName(),
 		); component != "" {
@@ -979,7 +979,7 @@ var OverriddenAnnotationAdvisory = constraint.Check[
 			constraint.Captioned("attachment", s.AttachmentName()),
 			constraint.Captioned("pillar", s.PillarName()),
 			constraint.Captioned("key", s.LeafName()),
-			constraint.Captioned("annotation declared at", leaf.DisplacedAnnotationSource),
+			constraint.Captioned("annotation declared at", leaf.OverriddenAnnotationSource),
 		)
 		return []constraint.Objection{s.RaiseWith(ErrOverriddenAnnotation(), detail...)}
 	},

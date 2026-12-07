@@ -26,12 +26,12 @@ type HeldBackNote struct {
 // LeafProvenance is where one leaf of an attachment's configuration came
 // from: whether the author wrote it explicitly or an annotation supplied
 // it, which annotation, and — when an explicit value took precedence
-// over an annotation-supplied one — which annotation it displaced.
+// over an annotation-supplied one — which annotation it overrode.
 //
 // It is one fact rather than several because the question a check asks is
 // a single one with several coordinates: an explicit value silently
-// displacing an annotation is only visible from the displaced side and the
-// displacing side together.
+// overriding an annotation is only visible from the overridden side and
+// the overriding side together.
 type LeafProvenance struct {
 	// Origin is how the leaf's value arrived: authored explicitly, or supplied
 	// by an annotation.
@@ -44,17 +44,17 @@ type LeafProvenance struct {
 	// AnnotationSource names where that annotation was declared.
 	AnnotationSource string
 
-	// DisplacesAnnotation reports whether an explicit value took precedence
+	// OverridesAnnotation reports whether an explicit value took precedence
 	// over an annotation-supplied one.
-	DisplacesAnnotation bool
+	OverridesAnnotation bool
 
-	// DisplacedAnnotationKey is the annotation the explicit value displaced,
-	// empty when none was displaced.
-	DisplacedAnnotationKey string
+	// OverriddenAnnotationKey is the annotation the explicit value overrode,
+	// empty when none was overridden.
+	OverriddenAnnotationKey string
 
-	// DisplacedAnnotationSource names where the displaced annotation was
+	// OverriddenAnnotationSource names where the overridden annotation was
 	// declared.
-	DisplacedAnnotationSource string
+	OverriddenAnnotationSource string
 }
 
 // AttachmentDeclaration is what one Feature attachment declares: the
@@ -4607,10 +4607,10 @@ type GraphView interface {
 	//
 	// It is a separate fact from the leaf's provenance rather than a field on
 	// it. The provenance record answers where a value came from, and it is one
-	// fact because the displaced side and the displacing side are only visible
-	// together. Where the entry sits in its document is a different question,
-	// asked by a reader who already has the answer to the first and needs
-	// somewhere to send an author.
+	// fact because the overridden side and the overriding side are only
+	// visible together. Where the entry sits in its document is a different
+	// question, asked by a reader who already has the answer to the first and
+	// needs somewhere to send an author.
 	//
 	// The spelling is the document's own and never one naming rule applied to
 	// every surface. A Release addresses a component a composition contributed

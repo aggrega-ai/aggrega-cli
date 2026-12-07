@@ -237,17 +237,17 @@ var records = []recordDecl{
 			"came from: whether the author wrote it explicitly or an annotation " +
 			"supplied it, which annotation, and — when an explicit value took " +
 			"precedence over an annotation-supplied one — which annotation it " +
-			"displaced.\n\nIt is one fact rather than several because the " +
+			"overrode.\n\nIt is one fact rather than several because the " +
 			"question a check asks is a single one with several coordinates: an " +
-			"explicit value silently displacing an annotation is only visible " +
-			"from the displaced side and the displacing side together.",
+			"explicit value silently overriding an annotation is only visible " +
+			"from the overridden side and the overriding side together.",
 		Fields: []recordField{
 			{Name: "Origin", Type: "string", Doc: "Origin is how the leaf's value arrived: authored explicitly, or supplied by an annotation."},
 			{Name: "AnnotationKey", Type: "string", Doc: "AnnotationKey is the annotation that supplied the value, empty when the author wrote it explicitly."},
 			{Name: "AnnotationSource", Type: "string", Doc: "AnnotationSource names where that annotation was declared."},
-			{Name: "DisplacesAnnotation", Type: "bool", Doc: "DisplacesAnnotation reports whether an explicit value took precedence over an annotation-supplied one."},
-			{Name: "DisplacedAnnotationKey", Type: "string", Doc: "DisplacedAnnotationKey is the annotation the explicit value displaced, empty when none was displaced."},
-			{Name: "DisplacedAnnotationSource", Type: "string", Doc: "DisplacedAnnotationSource names where the displaced annotation was declared."},
+			{Name: "OverridesAnnotation", Type: "bool", Doc: "OverridesAnnotation reports whether an explicit value took precedence over an annotation-supplied one."},
+			{Name: "OverriddenAnnotationKey", Type: "string", Doc: "OverriddenAnnotationKey is the annotation the explicit value overrode, empty when none was overridden."},
+			{Name: "OverriddenAnnotationSource", Type: "string", Doc: "OverriddenAnnotationSource names where the overridden annotation was declared."},
 		},
 	},
 	{
@@ -4767,7 +4767,7 @@ var facts = []factDecl{
 			"instead of the one place it was written.\n\nIt is a separate fact " +
 			"from the leaf's provenance rather than a field on it. The " +
 			"provenance record answers where a value came from, and it is one " +
-			"fact because the displaced side and the displacing side are only " +
+			"fact because the overridden side and the overriding side are only " +
 			"visible together. Where the entry sits in its document is a " +
 			"different question, asked by a reader who already has the answer " +
 			"to the first and needs somewhere to send an author.\n\nThe " +

@@ -31,10 +31,10 @@ import (
 // carrying the annotation that lost.
 func suppressedAt(key, source string) constraint.LeafProvenance {
 	return constraint.LeafProvenance{
-		Origin:                    "explicit",
-		DisplacesAnnotation:       true,
-		DisplacedAnnotationKey:    key,
-		DisplacedAnnotationSource: source,
+		Origin:                     "explicit",
+		OverridesAnnotation:        true,
+		OverriddenAnnotationKey:    key,
+		OverriddenAnnotationSource: source,
 	}
 }
 
