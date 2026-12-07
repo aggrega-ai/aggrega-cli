@@ -3270,20 +3270,11 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 			// Cascaded assembly-name lookup: a provider whose assembler declares
 			// an assembly-name annotation cascades the first resolved value from
 			// its contributing boundaries into the assembler as
-			// BoundaryInfo.ChartName. Empty when no cascade value resolves or the
-			// provider declares no such annotation (assembler falls back to
-			// path-derived naming).
-			chartName := ""
-			if annotationKey, _ := assemblyNameAnnotationOf(groupAssemblerEngine(pd)); annotationKey != "" && input.ResolveResult != nil {
-				for _, bp := range pd.contributingBoundaries {
-					if ann, ok := input.ResolveResult.BoundaryAnnotations[bp]; ok {
-						if v, ok := ann.Get(annotationKey); ok && v != "" {
-							chartName = v
-							break
-						}
-					}
-				}
-			}
+			// BoundaryInfo.ChartName. The election record holds what each boundary
+			// resolved, so the name is read from it. Empty when no cascade value
+			// resolves or the provider declares no such annotation (assembler falls
+			// back to path-derived naming).
+			chartName := result.elections.firstName(key)
 			// Where this group's contributors sit is read from the elected provider's
 			// own self-description rather than from the reply below, and the reading is
 			// the same one the render already made for the attachment position: both are

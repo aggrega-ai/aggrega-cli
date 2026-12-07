@@ -190,6 +190,21 @@ func (e *assemblyElections) assemblyNames(
 	return e.byGroup[dispatchKey{Path: assemblyPath, Provider: provider}].names
 }
 
+// firstName returns the first non-empty value the group's contributing
+// boundaries resolved for its name annotation, in the order the group first heard
+// each of them. It is empty when the group's elected engine names its assembly
+// from no annotation, when no boundary resolved one, and for a group nothing was
+// recorded for.
+func (e *assemblyElections) firstName(key dispatchKey) string {
+	names := e.byGroup[key].names
+	for _, boundary := range names.Keys() {
+		if name, _ := names.Get(boundary); name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
 // groupDeclaredAssembly returns the assembly the provider elected to assemble one
 // dispatch group claims, empty when it claims none.
 //
