@@ -228,6 +228,24 @@ func TestHostGuestWireParity_AnnotationTransform(t *testing.T) {
 	}
 }
 
+// TestHostWire_EmptyRequiredListsAreEmptyLists asserts that the compiler, handing
+// a plugin an input whose required lists hold nothing, writes each as an empty
+// list — the committed bytes every binding decodes — and never as a null, which a
+// decoder reading the field as a list cannot take.
+func TestHostWire_EmptyRequiredListsAreEmptyLists(t *testing.T) {
+	t.Parallel()
+
+	got, err := pipeline.AnnotationTransformInput{}.EncodeCBOR()
+	if err != nil {
+		t.Fatalf("compiler-side encode: %v", err)
+	}
+	want := sharedVector(t, "EmptyRequiredListsAnnotationTransformInput.cbor.hex")
+	if hex.EncodeToString(got) != string(want) {
+		t.Errorf("the compiler writes an input holding no target and no binding key as %x, want the committed %s",
+			got, want)
+	}
+}
+
 // TestHostGuestWireParity_Linter pins the linter payload's byte identity across
 // the boundary, in the direction each half runs in a build.
 //

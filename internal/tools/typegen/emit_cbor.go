@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -16,8 +17,9 @@ import (
 // appendCBOR / decodeCBOR they drive, and DecodeCBORStrict, a second decode
 // entry point that refuses a top-level key the shape does not declare rather
 // than skipping it, and a required key the map does not carry rather than
-// defaulting it. It reuses the shared front-end (resolveCodecFields); only the
-// emission half is new.
+// defaulting it. In the plugin binding the decode itself also refuses a map, at
+// any level, that leaves out a key its shape requires. It reuses the shared
+// front-end (resolveCodecFields); only the emission half is new.
 //
 // The canonical rules, one rule-set across Go/Rust/TS:
 //
@@ -52,14 +54,15 @@ import (
 // DecodeCBOR/decodeCBOR, and the strict entry point DecodeCBORStrict — for one
 // def struct type. The encode side emits fields in canonical key order fixed at
 // generation time; the decode side switches on the wire key, so it is
-// order-independent.
-func emitCBORCodec(b *strings.Builder, typeName string, n schemaNode, vocab map[string]string, defTypes map[string]bool, opaqueHostTypes map[string]string) {
+// order-independent. binding says the codec is the plugin binding's, whose
+// decode refuses an absent required key; see emitCBORDecode.
+func emitCBORCodec(b *strings.Builder, typeName string, n schemaNode, vocab map[string]string, defTypes map[string]bool, opaqueHostTypes map[string]string, binding bool) {
 	fields := applyOpaqueHostTypes(resolveCodecFields(typeName, n, vocab), typeName, opaqueHostTypes)
 	sorted := append([]codecField(nil), fields...)
 	sort.SliceStable(sorted, func(i, j int) bool { return cborKeyLess(sorted[i].key, sorted[j].key) })
 	emitCBOREncode(b, typeName, sorted, defTypes)
-	emitCBORDecode(b, typeName, fields, defTypes)
-	emitCBORDecodeStrict(b, typeName, fields)
+	emitCBORDecode(b, typeName, fields, defTypes, binding)
+	emitCBORDecodeStrict(b, typeName, fields, binding)
 }
 
 // applyOpaqueHostTypes stamps each field the target declared a host type for with
@@ -553,23 +556,63 @@ func cborFieldUsesErr(goType string, defTypes map[string]bool) bool {
 // emitCBORDecode writes DecodeCBOR (the []byte entry point) and the decodeCBOR
 // worker that reads a definite-length CBOR map, dispatching each key to its
 // field decode and skipping unknown keys.
-func emitCBORDecode(b *strings.Builder, typeName string, fields []codecField, defTypes map[string]bool) {
+//
+// In the plugin binding (binding true) the worker also refuses a map that leaves
+// out a key the shape requires, naming the first such key in declared order. The
+// refusal sits in the worker, so it holds at every level a payload nests: each
+// nested value decodes through its own type's worker. It is the contract the
+// Rust and TypeScript bindings keep — a guest decodes an input the host wrote
+// with a generated encoder, which writes every required key whatever its value,
+// so an absent one is a fault in transit or on the far side, and defaulting it
+// would hand the guest an empty value it cannot tell from a real one. A required
+// key counts as carried whatever its value, an empty list included.
+//
+// A compiler codec keeps the lenient worker: the host reads a guest's output
+// through the strict entry point, whose key check covers the top level.
+func emitCBORDecode(b *strings.Builder, typeName string, fields []codecField, defTypes map[string]bool, binding bool) {
+	var required []string
+	if binding {
+		for _, f := range fields {
+			if f.required {
+				required = append(required, f.key)
+			}
+		}
+	}
 	fmt.Fprintf(b, "// DecodeCBOR decodes %s from canonical CBOR, dispatch-free. Unknown keys\n", typeName)
-	fmt.Fprintf(b, "// are skipped.\n")
+	if binding {
+		fmt.Fprintf(b, "// are skipped; a map that leaves out a key its shape requires is refused,\n")
+		fmt.Fprintf(b, "// naming the key, at this level and at every level the value nests.\n")
+	} else {
+		fmt.Fprintf(b, "// are skipped.\n")
+	}
 	fmt.Fprintf(b, "func (t *%s) DecodeCBOR(data []byte) error {\n\tdec := &cborDec{data: data}\n\treturn t.decodeCBOR(dec)\n}\n\n", typeName)
 
 	fmt.Fprintf(b, "func (t *%s) decodeCBOR(dec *cborDec) error {\n", typeName)
 	b.WriteString("\tn, err := dec.readMapHeader()\n\tif err != nil {\n\t\treturn err\n\t}\n")
+	if len(required) > 0 {
+		fmt.Fprintf(b, "\tvar carried [%d]bool\n", len(required))
+	}
 	b.WriteString("\tfor i := 0; i < n; i++ {\n")
 	b.WriteString("\t\tkey, err := dec.readTextString()\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n")
 	b.WriteString("\t\tswitch key {\n")
 	for _, f := range fields {
 		fmt.Fprintf(b, "\t\tcase %q:\n", f.key)
+		if i := slices.Index(required, f.key); i >= 0 {
+			fmt.Fprintf(b, "\t\t\tcarried[%d] = true\n", i)
+		}
 		emitCBORDecodeField(b, f, "\t\t\t", defTypes)
 	}
 	b.WriteString("\t\tdefault:\n\t\t\tif err := dec.skip(); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n")
 	b.WriteString("\t\t}\n")
 	b.WriteString("\t}\n")
+	if len(required) > 0 {
+		quoted := make([]string, len(required))
+		for i, k := range required {
+			quoted[i] = fmt.Sprintf("%q", k)
+		}
+		fmt.Fprintf(b, "\tfor i, k := range [...]string{%s} {\n", strings.Join(quoted, ", "))
+		fmt.Fprintf(b, "\t\tif !carried[i] {\n\t\t\treturn fmt.Errorf(%q, k)\n\t\t}\n\t}\n", missingRequiredFieldFormat)
+	}
 	b.WriteString("\treturn nil\n}\n\n")
 }
 
@@ -601,15 +644,27 @@ func emitCBORDecode(b *strings.Builder, typeName string, fields []codecField, de
 // The Go backend only. The case it serves is a socket OUTPUT read at a boundary
 // whose entry function is configurable per attachment, and only the host reads
 // one: a guest decodes an input the host itself produced, which no configuration
-// can misdirect. So the Rust and TypeScript backends carry no equivalent.
-func emitCBORDecodeStrict(b *strings.Builder, typeName string, fields []codecField) {
+// can misdirect. So the Rust and TypeScript backends carry no equivalent. Their
+// decoders refuse an absent required key on their own, as the plugin binding's
+// worker does (see emitCBORDecode), so in the binding the entry point's own
+// addition is the refusal of an undeclared key, and its doc says so.
+func emitCBORDecodeStrict(b *strings.Builder, typeName string, fields []codecField, binding bool) {
 	fmt.Fprintf(b, "// DecodeCBORStrict decodes %s exactly as DecodeCBOR does, except\n", typeName)
-	fmt.Fprintf(b, "// that a top-level key this shape does not declare is refused rather than\n")
-	fmt.Fprintf(b, "// skipped, and so is a map missing a key the shape requires, each naming the\n")
-	fmt.Fprintf(b, "// key. It is the entry point for a payload whose identity is carried by the\n")
-	fmt.Fprintf(b, "// keys it holds, where skipping an unknown key or defaulting an absent one\n")
-	fmt.Fprintf(b, "// would yield an empty value indistinguishable from a real one. The check\n")
-	fmt.Fprintf(b, "// reads the map's own keys and does not descend.\n")
+	if binding {
+		fmt.Fprintf(b, "// that a top-level key this shape does not declare is refused rather than\n")
+		fmt.Fprintf(b, "// skipped, naming the key. It is the entry point for a payload whose identity\n")
+		fmt.Fprintf(b, "// is carried by the keys it holds, where skipping an unknown key would yield\n")
+		fmt.Fprintf(b, "// an empty value indistinguishable from a real one. The check reads the map's\n")
+		fmt.Fprintf(b, "// own keys and does not descend; a key the shape requires is refused at every\n")
+		fmt.Fprintf(b, "// level by the decode itself, in the same words.\n")
+	} else {
+		fmt.Fprintf(b, "// that a top-level key this shape does not declare is refused rather than\n")
+		fmt.Fprintf(b, "// skipped, and so is a map missing a key the shape requires, each naming the\n")
+		fmt.Fprintf(b, "// key. It is the entry point for a payload whose identity is carried by the\n")
+		fmt.Fprintf(b, "// keys it holds, where skipping an unknown key or defaulting an absent one\n")
+		fmt.Fprintf(b, "// would yield an empty value indistinguishable from a real one. The check\n")
+		fmt.Fprintf(b, "// reads the map's own keys and does not descend.\n")
+	}
 	fmt.Fprintf(b, "func (t *%s) DecodeCBORStrict(data []byte) error {\n", typeName)
 	fmt.Fprintf(b, "\tif err := checkCBORKeySet(data, %s); err != nil {\n\t\treturn err\n\t}\n", keySetArgs(fields))
 	b.WriteString("\treturn t.DecodeCBOR(data)\n")
@@ -778,6 +833,12 @@ func emitCBORDecodeOpaqueAny(b *strings.Builder, dst, indent string) {
 	fmt.Fprintf(b, "%s\td2.UseNumber()\n", indent)
 	fmt.Fprintf(b, "%s\tif err := d2.Decode(&%s); err != nil {\n%s\t\treturn err\n%s\t}\n%s}\n", indent, dst, indent, indent, indent)
 }
+
+// missingRequiredFieldFormat is the refusal of a payload that leaves out a key its
+// shape requires, formatted with the key. Every Go emission of that refusal writes
+// it from here — the binary and text strict entry points' key checks and the
+// plugin binding's decode — so the three refuse one payload in one sentence.
+const missingRequiredFieldFormat = "abi: missing required field %q"
 
 // emitCBORHelpers writes the shared CBOR read/write helpers, the float16
 // conversions, and the top-level key check the strict decode entry point calls.
@@ -1229,7 +1290,7 @@ func checkCBORKeySet(data []byte, declared, required []string) error {
 	}
 	for j, r := range required {
 		if !carried[j] {
-			return fmt.Errorf("abi: missing required field %q", r)
+			return fmt.Errorf("` + missingRequiredFieldFormat + `", r)
 		}
 	}
 	return nil

@@ -666,6 +666,15 @@ func (t codecTarget) emitsDef(name string) bool {
 	return true
 }
 
+// isPluginBinding reports whether a Go codec target is emitted into the plugin
+// binding — the package a plugin kit hands its author, whose decoders a guest
+// reads its input with — rather than into one of the compiler's own packages.
+// The binding's import path is the known import named "abi", and no compiler
+// package carries that name.
+func (t codecTarget) isPluginBinding() bool {
+	return t.pkg == "abi"
+}
+
 // emitsCBOR reports whether a codec target carries the canonical-CBOR codec
 // alongside JSON — EncodeCBOR/DecodeCBOR/DecodeCBORStrict plus a
 // `cbor:"<key>[,omitempty]"` struct tag in Go, and the hand-written CBOR
@@ -2900,7 +2909,7 @@ func emitCodecHelpers(b *strings.Builder) {
 	b.WriteString("\tif err := expectDelim(dec, '}'); err != nil {\n\t\treturn err\n\t}\n")
 	b.WriteString("\tfor i, r := range required {\n")
 	b.WriteString("\t\tif !carried[i] {\n")
-	b.WriteString("\t\t\treturn fmt.Errorf(\"abi: missing required field %q\", r)\n")
+	fmt.Fprintf(b, "\t\t\treturn fmt.Errorf(%q, r)\n", missingRequiredFieldFormat)
 	b.WriteString("\t\t}\n")
 	b.WriteString("\t}\n")
 	b.WriteString("\treturn nil\n")
@@ -3564,7 +3573,7 @@ func generateDefsGo(t codecTarget) ([]byte, error) {
 			if !t.emitsDef(d.name) {
 				continue
 			}
-			emitCBORCodec(&body, d.name, d.node, t.vocabulary, defTypes, t.opaqueHostTypes)
+			emitCBORCodec(&body, d.name, d.node, t.vocabulary, defTypes, t.opaqueHostTypes, t.isPluginBinding())
 		}
 	}
 	// The JSON helpers serve the JSON codec, so they follow it out of a codecOnly

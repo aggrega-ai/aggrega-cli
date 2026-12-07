@@ -171,26 +171,37 @@ func TestDecodeGuestOutputCBORRefusesUndeclaredField(t *testing.T) {
 // so only the socket boundary halts on one.
 //
 // It also states the hazard the strict reader exists for as an assertion rather
-// than as prose: the lenient reader accepts a verdict envelope as a
-// label-transform output and yields no patches, which is indistinguishable from a
-// plugin that legitimately asked for no change.
+// than as prose: a label-transform output carrying the patch list its shape
+// requires beside a verdict envelope's results is read leniently as an empty patch
+// list, which is indistinguishable from a plugin that legitimately asked for no
+// change. A verdict envelope alone no longer gets that far, even leniently: the
+// plugin binding's decode refuses an output that leaves out a key its shape
+// requires, and naming the missing patch list is that refusal.
 func TestDecodeCBORStaysLenient(t *testing.T) {
 	t.Parallel()
+
+	// A two-entry map, in canonical key order: "patches" holding an empty array,
+	// then "results" holding an empty array.
+	mixed := append(append(append([]byte{0xa2, 0x67}, "patches"...), 0x80, 0x67), append([]byte("results"), 0x80)...)
+	var lenient abi.MutatorOutput
+	if err := lenient.DecodeCBOR(mixed); err != nil {
+		t.Fatalf("the standard decode entry point must skip an undeclared field, not refuse it: %v", err)
+	}
+	if len(lenient.Patches) != 0 {
+		t.Errorf("the lenient read yielded %d patch(es); the point of the strict reader is that this is empty and looks legitimate", len(lenient.Patches))
+	}
+	var strict abi.MutatorOutput
+	if err := strict.DecodeCBORStrict(mixed); err == nil {
+		t.Fatalf("the strict decode entry point must refuse an undeclared field, got nil")
+	}
 
 	verdictEnvelope, err := abi.PolicyOutput{Results: []abi.Diagnostic{}}.EncodeCBOR()
 	if err != nil {
 		t.Fatalf("encoding a verdict envelope: %v", err)
 	}
-
-	var lenient abi.MutatorOutput
-	if err := lenient.DecodeCBOR(verdictEnvelope); err != nil {
-		t.Fatalf("the standard decode entry point must skip an undeclared field, not refuse it: %v", err)
-	}
-	if lenient.Patches != nil {
-		t.Errorf("the lenient read yielded %d patch(es); the point of the strict reader is that this is empty and looks legitimate", len(lenient.Patches))
-	}
-	var strict abi.MutatorOutput
-	if err := strict.DecodeCBORStrict(verdictEnvelope); err == nil {
-		t.Fatalf("the strict decode entry point must refuse an undeclared field, got nil")
+	var bare abi.MutatorOutput
+	if err := bare.DecodeCBOR(verdictEnvelope); err == nil || !strings.Contains(err.Error(), strconv.Quote("patches")) {
+		t.Errorf("the binding's lenient read must refuse a verdict envelope, which leaves out the patch list a "+
+			"label-transform output requires, naming it; got %v", err)
 	}
 }

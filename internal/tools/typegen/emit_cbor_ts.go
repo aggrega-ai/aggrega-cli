@@ -102,6 +102,9 @@ func emitTSCBOR(b *strings.Builder, typeName string, n schemaNode, vocab map[str
 	fmt.Fprintf(b, "  return decodeCBOR%sFrom(dec);\n", typeName)
 	b.WriteString("}\n\n")
 
+	// A map that leaves out a key the shape requires is refused once the map is
+	// read, naming the key. Each nested value decodes through its own type's
+	// reader, so the refusal holds at every level the payload nests.
 	fmt.Fprintf(b, "export function decodeCBOR%sFrom(dec: CborDec): %s {\n", typeName, typeName)
 	b.WriteString("  const o: any = {};\n")
 	b.WriteString("  const n = dec.readMapHeader();\n")
@@ -114,6 +117,9 @@ func emitTSCBOR(b *strings.Builder, typeName string, n schemaNode, vocab map[str
 	b.WriteString("      default: dec.skip();\n")
 	b.WriteString("    }\n")
 	b.WriteString("  }\n")
+	if req := tsRequiredKeys(fields); req != "" {
+		fmt.Fprintf(b, "  requireKeys(o, %s);\n", req)
+	}
 	fmt.Fprintf(b, "  return o as %s;\n", typeName)
 	b.WriteString("}\n\n")
 }
@@ -283,9 +289,10 @@ func tsCBORExternalImports(t codecTarget, structSrc string) string {
 
 // generateTSCBORHelpers produces the cbor_gen.ts helpers module: the shared CBOR
 // read/write machinery, the runtime key sort, the entry reader for an
-// order-preserving map's array form and its repeated-key refusal, the float16
-// conversions, a dependency-free base64 codec, and UTF-8 helpers. Emitted once
-// per package; the per-type codecs import it.
+// order-preserving map's array form and its repeated-key refusal, the refusal of
+// an object missing a required key that both encodings' decoders throw, the
+// float16 conversions, a dependency-free base64 codec, and UTF-8 helpers.
+// Emitted once per package; the per-type codecs import it.
 func generateTSCBORHelpers(t codecTarget) ([]byte, error) {
 	return []byte(schemaFreeGenHeader + tsCBORHelpersSrc), nil
 }
@@ -499,6 +506,20 @@ export function sortKeys(keys: string[]): void {
 // repeats a key, naming the key.
 export function duplicateKeyError(k: string): Error {
   return new Error("cbor: duplicate key " + JSON.stringify(k));
+}
+
+// requireKeys refuses a decoded object that leaves out a key its shape requires,
+// naming the first such key in the order given. A key counts as carried whatever
+// its value, so an empty list or a null passes; a value that is not an object
+// carries none. Both encodings' decoders call it, so a payload missing a key is
+// refused in one sentence whichever encoding carried it, the sentence the Go
+// binding refuses it with.
+export function requireKeys(o: unknown, keys: readonly string[]): void {
+  for (const k of keys) {
+    if (o === null || typeof o !== "object" || !Object.prototype.hasOwnProperty.call(o, k)) {
+      throw new Error("abi: missing required field " + JSON.stringify(k));
+    }
+  }
 }
 
 function b64Val(c: number): number {

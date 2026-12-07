@@ -400,6 +400,8 @@ func TestSuite_CBORVectors(t *testing.T) {
 	// carried without an oracle anchor.
 	vec[abi.RenderPolicyInput](t, "RenderPolicyInput", false)
 	vec[abi.AnnotationTransformInput](t, "AnnotationTransformInput", false)
+	// Both required lists empty: an empty required list is an empty CBOR array.
+	vec[abi.AnnotationTransformInput](t, "EmptyRequiredListsAnnotationTransformInput", false)
 	vec[abi.AnnotationTransformOutput](t, "AnnotationTransformOutput", false)
 	vec[abi.MutatorInput](t, "MutatorInputSources", false)
 
