@@ -4,6 +4,7 @@
 package cfncore
 
 import (
+	"github.com/aggrega-ai/aggrega-cli/internal/alphanumeric"
 	"github.com/aggrega-ai/aggrega-cli/pkg/namesegment"
 )
 
@@ -26,13 +27,7 @@ const exportNamePrefix = "aggrega"
 // The alphabet is stated here rather than taken from the encoding, because it is
 // a property of what a CloudFormation export name and stack name accept and not
 // of the encoding: a name derived for some other target admits its own set.
-var exportNameEncoding = namesegment.NewEncoding('-', isExportNameRune)
-
-// isExportNameRune reports whether a character is carried through the encoding as
-// itself: an ASCII letter or digit.
-func isExportNameRune(r rune) bool {
-	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
-}
+var exportNameEncoding = namesegment.NewEncoding('-', alphanumeric.IsRune)
 
 // ExportName builds the deterministic CloudFormation export name for one
 // cross-stack value, as the fixed prefix and four caller-supplied segments
