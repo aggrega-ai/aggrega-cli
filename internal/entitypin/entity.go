@@ -168,9 +168,9 @@ func Hold(ctx context.Context, opts Options, remedy recipepin.Remedy) error {
 // forWriting is whether the caller will write or report the plan, which is what
 // holds the entity to a directory of its own before anything is resolved.
 func planNamed(ctx context.Context, opts Options, forWriting bool) (Result, Plan, error) {
-	rw := opts.Workspace
-	if rw == nil {
-		return Result{}, Plan{}, fmt.Errorf("internal: no resolved workspace supplied — the caller must resolve one and pass it in")
+	rw, err := workspaceconfig.RequireResolved(opts.Workspace)
+	if err != nil {
+		return Result{}, Plan{}, err
 	}
 	if strings.TrimSpace(opts.EntityPath) == "" {
 		return Result{}, Plan{}, fmt.Errorf("an entity document to pin is required")

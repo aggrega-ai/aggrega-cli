@@ -237,7 +237,7 @@ func validatePluginBinary(ctx context.Context, pluginPath, declaredType, entityP
 // "warning:" as the render's own advisories are, and the exit code is the core's
 // verdict without it. Nothing here decides which findings are warnings.
 func dispatchValidate(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, path, release string, catalogFlagDirs []string, suppressUnsupportedFieldWarnings bool, out io.Writer) error {
-	rw, err := workspaceOrResolve(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return err
 	}

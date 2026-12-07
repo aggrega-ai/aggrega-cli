@@ -175,7 +175,7 @@ type editDocumentConfig struct {
 // surface and a session perform one edit rather than each performing its own.
 // Nothing here decides where an entry goes or whether the result is admissible.
 func editDocumentRun(ctx context.Context, cfg editDocumentConfig) error {
-	rw, err := workspaceOrResolve(cfg.ws)
+	rw, err := workspaceconfig.RequireResolved(cfg.ws)
 	if err != nil {
 		return err
 	}

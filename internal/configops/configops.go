@@ -37,23 +37,3 @@
 // surface serializes them, so neither reads the other's presentation, and the
 // operation itself has no opinion about which surface asked.
 package configops
-
-import (
-	"fmt"
-
-	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
-)
-
-// workspaceOrRefuse returns the resolved workspace the caller threaded in.
-//
-// A nil workspace is a wiring error — the call was reached without any caller
-// having resolved one — so it is reported rather than repaired. Resolving here
-// from the current directory would make the result depend on a directory no
-// caller named, which is exactly the dependency routing every surface through one
-// resolution point exists to remove.
-func workspaceOrRefuse(rw *workspaceconfig.ResolvedWorkspace) (*workspaceconfig.ResolvedWorkspace, error) {
-	if rw == nil {
-		return nil, fmt.Errorf("internal: no resolved workspace supplied — the caller must resolve one and pass it in")
-	}
-	return rw, nil
-}

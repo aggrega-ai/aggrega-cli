@@ -86,7 +86,7 @@ func (r CaptureResult) Captured() bool {
 // side effect of asking what to freeze into one.
 func Capture(rw *workspaceconfig.ResolvedWorkspace, opts CaptureOptions) (CaptureResult, error) {
 	var res CaptureResult
-	rw, err := workspaceOrRefuse(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return res, err
 	}

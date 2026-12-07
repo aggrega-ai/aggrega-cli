@@ -25,9 +25,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
-	"strings"
 
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/plugins/parsercore"
 )
 
@@ -218,7 +218,7 @@ type patchOp struct {
 func labelPatch(nodeID, key, value string) (json.RawMessage, error) {
 	op := patchOp{
 		Op:    "add",
-		Path:  "/nodes/" + escapePointerToken(nodeID) + "/labels/" + escapePointerToken(key),
+		Path:  "/nodes/" + jsonpointer.Escape(nodeID) + "/labels/" + jsonpointer.Escape(key),
 		Value: value,
 	}
 	b, err := json.Marshal([]patchOp{op})
@@ -226,18 +226,6 @@ func labelPatch(nodeID, key, value string) (json.RawMessage, error) {
 		return nil, err
 	}
 	return json.RawMessage(b), nil
-}
-
-// escapePointerToken escapes a JSON Pointer reference token per RFC 6901: "~"
-// becomes "~0" and "/" becomes "~1". The order matters — "~" is escaped first so
-// a "/" rewritten to "~1" is not re-escaped.
-//
-// This code is built into a Wasm guest, which cannot call the host's escape, so it carries its own copy; the
-// shared vector in internal/pointerescapetest pins its result.
-func escapePointerToken(tok string) string {
-	tok = strings.ReplaceAll(tok, "~", "~0")
-	tok = strings.ReplaceAll(tok, "/", "~1")
-	return tok
 }
 
 // sortedNodeIDs returns the node IDs in sorted order, so the emitted patch list

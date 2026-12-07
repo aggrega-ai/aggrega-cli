@@ -125,19 +125,6 @@ func firstNonEmpty(vals ...string) string {
 	return ""
 }
 
-// requireWorkspace returns the workspace a caller threaded in from its own
-// resolution chokepoint. A nil workspace is a wiring error — the call was reached
-// without any caller having resolved one — so it is reported rather than
-// repaired. Resolving here from the current directory would make the result
-// depend on a directory no caller named, which is exactly the dependency routing
-// every surface through one resolution point exists to remove.
-func requireWorkspace(ws *workspaceconfig.ResolvedWorkspace) (*workspaceconfig.ResolvedWorkspace, error) {
-	if ws == nil {
-		return nil, fmt.Errorf("internal: no resolved workspace supplied — the caller must resolve one and pass it in")
-	}
-	return ws, nil
-}
-
 // egressClient derives the network-egress HTTP client for a resolved workspace
 // configuration, refusing when the workspace is offline. The offline decision
 // lives once at the gate; each caller reacts to the refusal in its own

@@ -71,7 +71,7 @@ var describeInstallable = func(ctx context.Context, src resolvedInstallable) (wa
 // of whose commands can never install is rejected without asking, and the config
 // is written only after confirmation.
 func pluginInstallRun(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, ref string, global, workspace, acceptCaps, assumeYes bool, in io.Reader, out io.Writer) error {
-	rw, err := workspaceOrResolve(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return err
 	}
@@ -256,8 +256,8 @@ func productionInstallPluginFetch(ctx context.Context, rw *workspaceconfig.Resol
 	}
 	// Where the fetched blobs are cached is settled before the fetch, so a machine
 	// with no cache location for them refuses without reaching the registry.
-	if rw == nil {
-		return resolvedInstallable{}, fmt.Errorf("internal: no resolved workspace supplied to cache %q under", ref)
+	if _, err := workspaceconfig.RequireResolved(rw); err != nil {
+		return resolvedInstallable{}, err
 	}
 	root, cacheDir, err := rw.CommandExtensionCache()
 	if err != nil {

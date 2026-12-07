@@ -375,7 +375,7 @@ type batchSigner struct {
 func (b *batchSigner) signRef(ctx context.Context, out io.Writer, ref string) (string, bool, error) {
 	target := b.cfg.Target
 	if target == nil {
-		rw, werr := requireWorkspace(b.cfg.Workspace)
+		rw, werr := workspaceconfig.RequireResolved(b.cfg.Workspace)
 		if werr != nil {
 			return "", false, fmt.Errorf("%s: %w", ref, werr)
 		}
@@ -448,7 +448,7 @@ func (b *batchSigner) signRef(ctx context.Context, out io.Writer, ref string) (s
 // holds for the registry ref names. An error means the answer is not known, and it
 // names the reference and that nothing was signed.
 func (b *batchSigner) existingSignature(ctx context.Context, target oras.ReadOnlyTarget, ref, subjectRef, digest string) (*pullverify.Result, error) {
-	rw, err := requireWorkspace(b.cfg.Workspace)
+	rw, err := workspaceconfig.RequireResolved(b.cfg.Workspace)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", ref, err)
 	}

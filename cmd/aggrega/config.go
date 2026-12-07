@@ -205,7 +205,7 @@ type configShowConfig struct {
 // (--global / --workspace), the per-value provenance view (--origin), or the
 // default cascade-plus-effective view.
 func configShowRun(cfg configShowConfig) error {
-	rw, err := workspaceOrResolve(cfg.ws)
+	rw, err := workspaceconfig.RequireResolved(cfg.ws)
 	if err != nil {
 		return err
 	}
@@ -450,7 +450,7 @@ type configInitConfig struct {
 // trust policy comes from — lives in internal/configops, so this surface and the
 // daemon perform one seeding rather than each performing its own.
 func configInitRun(ctx context.Context, cfg configInitConfig) error {
-	rw, err := workspaceOrResolve(cfg.ws)
+	rw, err := workspaceconfig.RequireResolved(cfg.ws)
 	if err != nil {
 		return err
 	}
@@ -572,7 +572,7 @@ type configCaptureConfig struct {
 // internal/configops, so this surface and the daemon freeze one subset rather
 // than each deciding its own.
 func configCaptureRun(cfg configCaptureConfig) error {
-	rw, err := workspaceOrResolve(cfg.ws)
+	rw, err := workspaceconfig.RequireResolved(cfg.ws)
 	if err != nil {
 		return err
 	}

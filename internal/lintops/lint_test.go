@@ -573,16 +573,13 @@ func TestLintMissingEntityPath(t *testing.T) {
 }
 
 // resolveTempWorkspace resolves an isolated workspace rooted at a fresh temp
-// directory that carries a `workspace: {}` marker, and returns it for tests that
-// would otherwise pass a nil workspace to a core helper.
+// directory that carries a `workspace: {}` marker, and returns it for the tests
+// that hand one to a lint operation.
 //
-// A nil workspace routes through the resolve-from-current-directory fallback,
-// which walks the current directory upward looking for the nearest config that
-// anchors a root. Seeding `workspace: {}` at the temp directory and resolving
-// from there anchors the root at the temp directory on the very first step of
-// discovery, so resolution never climbs to any ancestor. The result is hermetic
-// against whatever configuration happens to sit above the checkout. It must not
-// be "simplified" back to nil — the isolation is the point.
+// Seeding `workspace: {}` at the temp directory and resolving from there anchors
+// the root at the temp directory on the very first step of discovery, so
+// resolution never climbs to any ancestor. The result is hermetic against
+// whatever configuration happens to sit above the checkout.
 func resolveTempWorkspace(t *testing.T) *workspaceconfig.ResolvedWorkspace {
 	t.Helper()
 	dir := t.TempDir()
@@ -594,4 +591,30 @@ func resolveTempWorkspace(t *testing.T) *workspaceconfig.ResolvedWorkspace {
 		t.Fatalf("Resolve: %v", err)
 	}
 	return rw
+}
+
+// TestLintOpsRefusesANilWorkspace runs each lint operation with no workspace from
+// a directory that is itself a valid workspace. The operations take the workspace
+// a caller resolved; a nil is refused rather than resolved from the directory the
+// process happens to sit in.
+func TestLintOpsRefusesANilWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, workspaceconfig.ConfigFilename), []byte("workspace: {}\n"), 0o644); err != nil {
+		t.Fatalf("seed config: %v", err)
+	}
+	t.Chdir(dir)
+	var out, diag bytes.Buffer
+	const want = "no resolved workspace supplied"
+
+	check := func(name string, err error) {
+		t.Helper()
+		if err == nil {
+			t.Errorf("%s with no workspace: got nil error, want a refusal", name)
+		} else if !strings.Contains(err.Error(), want) {
+			t.Errorf("%s refusal = %q; want it to contain %q", name, err, want)
+		}
+	}
+	check("RunEntity", RunEntity(t.Context(), Config{EntityPath: filepath.Join(dir, "x.yaml"), Out: &out, DiagOut: &diag}))
+	check("RunCatalogWide", RunCatalogWide(t.Context(), nil, nil, nil, &out, &diag, nil))
+	check("RunRelease", RunRelease(t.Context(), nil, filepath.Join(dir, "r.yaml"), nil, nil, &out, &diag, nil))
 }

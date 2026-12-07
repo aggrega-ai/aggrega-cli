@@ -250,7 +250,7 @@ func registryUpdateStepLabels(hosts []string) []string {
 // several registries leaves the outcome spread across the stream — and leaves
 // parts of it out of the stream altogether.
 func registryUpdateRun(ctx context.Context, cfg registryUpdateConfig) error {
-	rw, err := workspaceOrResolve(cfg.ws)
+	rw, err := workspaceconfig.RequireResolved(cfg.ws)
 	if err != nil {
 		return err
 	}

@@ -68,7 +68,7 @@ func runProviderBindingHelper(target string, candidates []types.Plugin, rw *work
 	// destination is still resolved off the resolution rather than assembled from
 	// a root, so the binding lands in the config file this run read and the site
 	// stays correct if the operation's default file ever changes.
-	rw, err = workspaceOrResolve(rw)
+	rw, err = workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return fmt.Errorf("provider binding helper: %w", err)
 	}

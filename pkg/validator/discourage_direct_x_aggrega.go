@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 )
 
 // XAggregaFinding is one x-aggrega-* extension keyword authored inline in a
@@ -78,7 +80,7 @@ func walkForXAggregaExtensions(n *yaml.Node, pointer, entityName string, finding
 			keyNode := n.Content[i]
 			valNode := n.Content[i+1]
 			if keyNode.Kind == yaml.ScalarNode {
-				childPointer := pointer + "/" + escapePointerSegment(keyNode.Value)
+				childPointer := pointer + "/" + jsonpointer.Escape(keyNode.Value)
 				if strings.HasPrefix(keyNode.Value, "x-aggrega-") {
 					*findings = append(*findings, XAggregaFinding{
 						Entity:      entityName,
@@ -91,18 +93,6 @@ func walkForXAggregaExtensions(n *yaml.Node, pointer, entityName string, finding
 			}
 		}
 	}
-}
-
-// escapePointerSegment applies RFC 6901 token escaping: `~` -> `~0`,
-// `/` -> `~1`. JSON Schema keyword names don't carry either
-// character, but authored property keys could.
-//
-// This package keeps its own copy of the escape rather than importing one: the module has no shared pointer
-// helper, and the shared vector in internal/pointerescapetest, not a common function, keeps every copy equal.
-func escapePointerSegment(s string) string {
-	s = strings.ReplaceAll(s, "~", "~0")
-	s = strings.ReplaceAll(s, "/", "~1")
-	return s
 }
 
 // recommendedAuthoringPath returns the user-facing recommendation

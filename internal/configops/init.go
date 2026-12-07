@@ -136,7 +136,7 @@ type InitResult struct {
 // because the registry advertises none.
 func Init(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, opts InitOptions) (InitResult, error) {
 	var res InitResult
-	rw, err := workspaceOrRefuse(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return res, err
 	}

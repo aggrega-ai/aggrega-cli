@@ -175,7 +175,7 @@ func loginRun(ctx context.Context, cfg loginConfig) error {
 	cred := auth.Credential{Username: username, Password: password}
 
 	if !cfg.SkipVerify {
-		rw, werr := workspaceOrResolve(cfg.ws)
+		rw, werr := workspaceconfig.RequireResolved(cfg.ws)
 		if werr != nil {
 			return fmt.Errorf("aggrega login: %w", werr)
 		}

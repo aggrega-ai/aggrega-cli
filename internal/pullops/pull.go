@@ -352,19 +352,6 @@ type Result struct {
 	DryRunFiles []dryrunreport.File
 }
 
-// requireWorkspace returns the workspace a caller threaded in from its own
-// resolution chokepoint. A nil workspace is a wiring error — the call was reached
-// without any caller having resolved one — so it is reported rather than
-// repaired. Resolving here from the current directory would make the result
-// depend on a directory no caller named, which is exactly the dependency routing
-// every surface through one resolution point exists to remove.
-func requireWorkspace(ws *workspaceconfig.ResolvedWorkspace) (*workspaceconfig.ResolvedWorkspace, error) {
-	if ws == nil {
-		return nil, fmt.Errorf("internal: no resolved workspace supplied — the caller must resolve one and pass it in")
-	}
-	return ws, nil
-}
-
 // annotate carries, on a resolution or validation failure, the catalog files the
 // tolerant load refused and the workspace's account of where it reads local
 // entities for the Release (workspaceconfig.ResolvedWorkspace.LocalCatalogAdviceNote),
@@ -581,7 +568,7 @@ func Run(ctx context.Context, cfg Config) (Result, error) {
 	report := cfg.Report
 	releaseDir := filepath.Dir(cfg.ReleasePath)
 
-	rw, err := requireWorkspace(cfg.Workspace)
+	rw, err := workspaceconfig.RequireResolved(cfg.Workspace)
 	if err != nil {
 		return Result{}, err
 	}

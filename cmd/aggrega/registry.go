@@ -137,7 +137,7 @@ type registryListConfig struct {
 // rendering is decided here: the table shows no credential state, so the default
 // invocation passes no resolver and opens no credential store at all.
 func registryListRun(ctx context.Context, cfg registryListConfig) error {
-	rw, err := workspaceOrResolve(cfg.ws)
+	rw, err := workspaceconfig.RequireResolved(cfg.ws)
 	if err != nil {
 		return err
 	}
@@ -271,7 +271,7 @@ type registryRemoveConfig struct {
 // the confirmation line is decided here, and it names the file so a person
 // reading it can see whether the change was machine-wide or this project's.
 func registryRemoveRun(cfg registryRemoveConfig) error {
-	rw, err := workspaceOrResolve(cfg.ws)
+	rw, err := workspaceconfig.RequireResolved(cfg.ws)
 	if err != nil {
 		return err
 	}
@@ -450,7 +450,7 @@ type registryAddConfig struct {
 // outcome is reported where it happened, before any later refusal, so a person
 // watching sees the same sequence they always did.
 func registryAddRun(ctx context.Context, cfg registryAddConfig) error {
-	rw, err := workspaceOrResolve(cfg.ws)
+	rw, err := workspaceconfig.RequireResolved(cfg.ws)
 	if err != nil {
 		return err
 	}

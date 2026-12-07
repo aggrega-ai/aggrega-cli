@@ -409,7 +409,7 @@ func promptDeprecationContent(in io.Reader, out io.Writer, severity, reason, rep
 func deprecateTargetFor(cfg DeprecateConfig, reference string) (oras.Target, string, error) {
 	target := cfg.Target
 	if target == nil {
-		rw, cerr := requireWorkspace(cfg.Workspace)
+		rw, cerr := workspaceconfig.RequireResolved(cfg.Workspace)
 		if cerr != nil {
 			return nil, "", cerr
 		}

@@ -59,7 +59,7 @@ func Remove(rw *workspaceconfig.ResolvedWorkspace, opts RemoveOptions) (RemoveRe
 	const command = "aggrega plugin remove"
 
 	var res RemoveResult
-	rw, err := workspaceOrRefuse(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return res, err
 	}

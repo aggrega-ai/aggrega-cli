@@ -212,7 +212,7 @@ func resolveImplementsFeature(ctx context.Context, rw *workspaceconfig.ResolvedW
 // the configured cache directory so the walk steps over cached entities from
 // whichever directory the command is invoked.
 func loadCatalogLookup(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, catalogDirs []string) (resolver.CatalogLookup, error) {
-	rw, err := workspaceOrResolve(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return resolver.CatalogLookup{}, err
 	}

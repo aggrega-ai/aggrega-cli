@@ -568,7 +568,7 @@ func Push(ctx context.Context, cfg PushConfig) (PushResult, error) {
 	advisories = opprogress.Beside(ctx, advisories)
 	cfg.Out = out
 
-	rw, err := requireWorkspace(cfg.Workspace)
+	rw, err := workspaceconfig.RequireResolved(cfg.Workspace)
 	if err != nil {
 		return PushResult{}, err
 	}

@@ -83,7 +83,7 @@ func resolveCredential(req SignerRequest, references []string, refusal error) (*
 	if len(references) == 0 {
 		return nil, fmt.Errorf("internal: no reference to resolve a signing credential for")
 	}
-	rw, err := requireWorkspace(req.Workspace)
+	rw, err := workspaceconfig.RequireResolved(req.Workspace)
 	if err != nil {
 		return nil, err
 	}

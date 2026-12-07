@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/plugins/internal/schemadraft"
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/aggrega"
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/importer"
@@ -491,7 +492,7 @@ func (l *lifter) definitionName(ref string, path []string) string {
 			describePath(path), ref)
 		return ""
 	}
-	return unescapePointer(name)
+	return jsonpointer.Unescape(name)
 }
 
 // definition returns the schema of the definition name, which ref refers to.
@@ -526,7 +527,7 @@ func (l *lifter) pointers(raw json.RawMessage, key string) [][]string {
 		}
 		segments := strings.Split(rest, "/")
 		for i, s := range segments {
-			segments[i] = unescapePointer(s)
+			segments[i] = jsonpointer.Unescape(s)
 		}
 		out = append(out, segments)
 	}
@@ -565,14 +566,6 @@ func (l *lifter) number(raw json.RawMessage, path []string, member string) *json
 
 // pointerKey is the flags key of the property whose pointer segments are ptr.
 func pointerKey(ptr []string) string { return strings.Join(ptr, "\x00") }
-
-// unescapePointer reads one JSON pointer segment.
-//
-// This code is built into a Wasm guest, which cannot call the host's escape, so it carries its own copy; the
-// shared vector in internal/pointerescapetest pins its result.
-func unescapePointer(s string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(s, "~1", "/"), "~0", "~")
-}
 
 // describePath names the property at path for a message: the schema's
 // properties at the top level.

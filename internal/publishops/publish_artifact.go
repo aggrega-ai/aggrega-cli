@@ -146,7 +146,7 @@ func PushArtifact(ctx context.Context, cfg PushArtifactConfig) (PushArtifactResu
 	// it waits on the registry for, so its lines go where they land clear of them.
 	out = opprogress.Beside(ctx, out)
 
-	rw, err := requireWorkspace(cfg.Workspace)
+	rw, err := workspaceconfig.RequireResolved(cfg.Workspace)
 	if err != nil {
 		return PushArtifactResult{}, err
 	}

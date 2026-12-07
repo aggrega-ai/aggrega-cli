@@ -44,7 +44,7 @@ import (
 // ctx is the caller's, carried into every pass, so a reader who stops the run
 // stops the reads the passes make.
 func validateCatalogWideFromWorkspace(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, catalogFlagDirs []string) error {
-	rw, err := workspaceOrResolve(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return fmt.Errorf("load workspace config: %w", err)
 	}
@@ -231,7 +231,7 @@ func renderCatalogWide(res validateops.CatalogResult, loadErr error, diagOut, ou
 // resolution and the validation that dispatches the operator-attached guests —
 // so a reader who stops the run stops the work rather than only the reply.
 func validateRelease(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, releasePath string, catalogFlagDirs []string, verbosity string, irGraph, unredacted bool, diagOut, out io.Writer) error {
-	rw, err := workspaceOrResolve(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return err
 	}

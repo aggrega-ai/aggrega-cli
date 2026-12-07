@@ -252,7 +252,7 @@ func Add(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, opts AddOpt
 	const command = "aggrega plugin add"
 
 	var res AddResult
-	rw, err := workspaceOrRefuse(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return res, err
 	}

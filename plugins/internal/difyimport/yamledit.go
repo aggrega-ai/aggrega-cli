@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-pdk/go/pkg/importer"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 )
 
 // This file writes values empty in a Dify DSL's own bytes, for the kit's
@@ -66,16 +68,13 @@ func emptyInSource(source []byte, credentials []importer.Credential) ([]byte, er
 }
 
 // pointerTokens splits a JSON Pointer into its unescaped reference tokens.
-//
-// This code is built into a Wasm guest, which cannot call the host's escape, so it carries its own copy; the
-// shared vector in internal/pointerescapetest pins its result.
 func pointerTokens(pointer string) ([]string, error) {
 	if !strings.HasPrefix(pointer, "/") {
 		return nil, fmt.Errorf("%q is not a JSON Pointer to a member", pointer)
 	}
 	parts := strings.Split(pointer[1:], "/")
 	for i, p := range parts {
-		parts[i] = strings.NewReplacer("~1", "/", "~0", "~").Replace(p)
+		parts[i] = jsonpointer.Unescape(p)
 	}
 	return parts, nil
 }

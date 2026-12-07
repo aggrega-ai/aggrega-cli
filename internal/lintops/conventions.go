@@ -67,7 +67,7 @@ import (
 // walk and the per-entity loop observe it, so a stop is honoured whichever of
 // the two the pass is in.
 func RunCatalogWide(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, passes []workspaceconfig.CatalogPass, policyResolve func(flagBase string, wsValue bool) bool, out, diagOut io.Writer, collect *FindingCollector) error {
-	rw, err := workspaceOrResolve(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return fmt.Errorf("load workspace config: %w", err)
 	}
@@ -234,7 +234,7 @@ type releaseRun struct {
 
 // runRelease is RunRelease over an explicit releaseRun.
 func runRelease(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, releasePath string, catalogFlagDirs []string, out, diagOut io.Writer, collect *FindingCollector, run releaseRun) error {
-	rw, err := workspaceOrResolve(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return err
 	}

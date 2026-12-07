@@ -441,7 +441,7 @@ func Run(ctx context.Context, cfg Config) (res Result, err error) {
 	// accessors relative to it so the IR's per-node SourceFile records stay
 	// byte-identical across developer machines whose workspaces live at
 	// different absolute paths.
-	rw, err := requireWorkspace(cfg.Workspace)
+	rw, err := workspaceconfig.RequireResolved(cfg.Workspace)
 	if err != nil {
 		return Result{}, err
 	}
@@ -926,19 +926,6 @@ func WritePolicyInputs(wsRoot, dir string, collected *pipeline.PolicyInputs) ([]
 		lines = append(lines, fmt.Sprintf("policy input: no file for %s: %s", gap.Role, gap.Reason))
 	}
 	return lines, nil
-}
-
-// requireWorkspace returns the workspace a caller threaded in from its own
-// resolution chokepoint. A nil workspace is a wiring error — the call was
-// reached without any caller having resolved one — so it is reported rather than
-// repaired. Resolving here from the current directory would make the result
-// depend on a directory no caller named, which is exactly the dependency routing
-// every surface through one resolution point exists to remove.
-func requireWorkspace(ws *workspaceconfig.ResolvedWorkspace) (*workspaceconfig.ResolvedWorkspace, error) {
-	if ws == nil {
-		return nil, fmt.Errorf("internal: no resolved workspace supplied — the caller must resolve one and pass it in")
-	}
-	return ws, nil
 }
 
 // previewPhase maps a stage of the shared preview sequence onto this layer's

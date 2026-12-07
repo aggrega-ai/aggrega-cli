@@ -52,7 +52,7 @@ const (
 // matches what the Release resolves to refuses the listing with the drift halt a
 // build prints, and nothing is listed.
 func renderReleaseClosure(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, releasePath string, catalogDirs []string, opts inspectOptions) error {
-	rw, err := workspaceOrResolve(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return err
 	}

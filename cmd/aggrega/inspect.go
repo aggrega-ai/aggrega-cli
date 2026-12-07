@@ -321,7 +321,7 @@ func dispatchInspect(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace,
 // Under --output yaml nothing follows the document, so a consumer parsing it
 // receives the document and nothing else.
 func inspectPublishedEntity(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, reference string, catalogDirs []string, opts inspectOptions) error {
-	rw, err := workspaceOrResolve(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return err
 	}
@@ -555,7 +555,7 @@ func inspectCatalogEntity(ctx context.Context, rw *workspaceconfig.ResolvedWorks
 	// written against: with it, the walk steps over cached library.yaml files rather
 	// than showing them as authored Tier-1 catalog no matter which directory
 	// inspect is invoked from.
-	rw, err := workspaceOrResolve(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return err
 	}
@@ -933,7 +933,7 @@ func renderReleaseFile(ctx context.Context, rw *workspaceconfig.ResolvedWorkspac
 	// consistently across machines. The root Aggregate node's own source path
 	// comes from the AggregatePath label passed to the resolve funnel below,
 	// not from wsRoot.
-	rw, err := workspaceOrResolve(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return err
 	}

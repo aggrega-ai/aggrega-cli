@@ -52,9 +52,8 @@ type Config struct {
 	PolicyResolver func(flagBase string, wsValue bool) bool
 	FetchTarget    oras.ReadOnlyTarget
 
-	// Workspace is the resolved workspace the caller threads in. Nil only when a
-	// test invokes RunEntity directly; workspaceOrResolve then resolves from the
-	// working directory.
+	// Workspace is the resolved workspace the caller threads in. A nil is
+	// refused, never resolved from the working directory.
 	Workspace *workspaceconfig.ResolvedWorkspace
 
 	// DiagOut is the sink for lint's diagnostic output (the first-publication
@@ -91,17 +90,6 @@ type Config struct {
 	// make of an empty document, rather than a silent re-read: the two cases are
 	// different questions and reading the file back would answer the wrong one.
 	ProposedBytes []byte
-}
-
-// workspaceOrResolve returns ws when set — the production path, where a caller
-// threads in the context-resolved workspace. When ws is nil it resolves from
-// the current directory; that path is reachable only from tests that invoke the
-// operation helpers directly.
-func workspaceOrResolve(ws *workspaceconfig.ResolvedWorkspace) (*workspaceconfig.ResolvedWorkspace, error) {
-	if ws != nil {
-		return ws, nil
-	}
-	return workspaceconfig.Resolve("", "")
 }
 
 // stopped reports that the caller no longer wants the run, as an error that
@@ -249,7 +237,7 @@ func RunEntity(ctx context.Context, cfg Config) error {
 	if cfg.EntityPath == "" {
 		return fmt.Errorf("aggrega lint: entity path required (pass as positional arg or via --entity)")
 	}
-	rw, err := workspaceOrResolve(cfg.Workspace)
+	rw, err := workspaceconfig.RequireResolved(cfg.Workspace)
 	if err != nil {
 		return err
 	}

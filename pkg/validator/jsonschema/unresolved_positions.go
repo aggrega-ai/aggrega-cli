@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/google/jsonschema-go/jsonschema"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 )
 
 // propertiesSegment is the pointer step from a schema node to one of its
@@ -36,9 +38,9 @@ func keywordPointer(pointer, keyword string) string {
 // schema-document pointer.
 //
 // The member is escaped, because a name may carry either of the two characters
-// that mean something inside a pointer segment; see escapePointerSegment.
+// that mean something inside a pointer segment; see [jsonpointer.Escape].
 func memberPointer(pointer, keyword, member string) string {
-	return keywordPointer(pointer, keyword) + "/" + escapePointerSegment(member)
+	return keywordPointer(pointer, keyword) + "/" + jsonpointer.Escape(member)
 }
 
 // The walk checks every position on its own: it resolves the position's schema

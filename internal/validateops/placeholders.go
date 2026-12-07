@@ -14,6 +14,7 @@ import (
 	schemas "github.com/aggrega-ai/aggrega-schemas"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/pkg/entitykind"
 	aggerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator/envelope"
@@ -632,7 +633,7 @@ func (r *placeholderReader) follow(schema map[string]any) (map[string]any, bool)
 		if !ok {
 			return nil, true
 		}
-		target = m[strings.ReplaceAll(strings.ReplaceAll(part, "~1", "/"), "~0", "~")]
+		target = m[jsonpointer.Unescape(part)]
 	}
 	next, _ := target.(map[string]any)
 	return next, true

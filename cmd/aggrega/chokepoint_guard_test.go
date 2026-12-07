@@ -24,12 +24,12 @@ import (
 //  2. Every command config carrying a workspace field — and every relocated
 //     operations-layer Config — sets that field where production code builds it.
 //     Production must pass the context-resolved workspace. A caller that leaves
-//     the field unset reaches workspaceOrResolve with a nil, which refuses; what
+//     the field unset reaches workspaceconfig.RequireResolved with a nil, which refuses; what
 //     this check adds is the site — it names the offending literal at parse time,
 //     rather than leaving a command to fail at run time with nothing to point at.
 //  3. No production call hands a literal nil to a helper that threads its
-//     workspace parameter into workspaceOrResolve. Checking only the
-//     workspaceOrResolve call itself misses this: the commands that take the
+//     workspace parameter into workspaceconfig.RequireResolved. Checking only the
+//     RequireResolved call itself misses this: the commands that take the
 //     workspace as a parameter pass a named value at that call, so a nil
 //     introduced one hop earlier is invisible there.
 //
@@ -39,7 +39,7 @@ import (
 // workspace field would be silently uncovered on the day it is added, which is
 // precisely when the check is worth having. The config set is every struct type
 // whose name ends in "Config" and which declares a `ws` field; the helper set is
-// every function that passes one of its own parameters into workspaceOrResolve,
+// every function that passes one of its own parameters into workspaceconfig.RequireResolved,
 // closed over functions forwarding a parameter into one of those.
 //
 // Test files are exempt: a nil workspace refuses at run time, so a test that
@@ -56,8 +56,8 @@ var opsLayerConfigPackages = map[string]bool{
 func TestWorkspaceResolutionChokepointGuard(t *testing.T) {
 	dirs := []string{".", filepath.Join("..", "..", "internal", "serve")}
 
-	// Pre-pass over the CLI package: workspaceOrResolve and the command config
-	// types are unexported members of it, so nothing outside it can name them.
+	// Pre-pass over the CLI package: the command config types are unexported
+	// members of it, so nothing outside it can name them.
 	cliFset := token.NewFileSet()
 	cliFiles := map[string]*ast.File{}
 	matches, err := filepath.Glob("*.go")
@@ -81,7 +81,7 @@ func TestWorkspaceResolutionChokepointGuard(t *testing.T) {
 	}
 	threaded := workspaceThreadingHelpers(cliFiles)
 	if len(threaded) == 0 {
-		t.Fatal("derived no helper threading a workspace parameter into workspaceOrResolve — the derivation is broken, not the source")
+		t.Fatal("derived no helper threading a workspace parameter into workspaceconfig.RequireResolved — the derivation is broken, not the source")
 	}
 
 	for _, dir := range dirs {
@@ -106,24 +106,22 @@ func TestWorkspaceResolutionChokepointGuard(t *testing.T) {
 							t.Errorf("%s: os.Getwd() outside the workspaceconfig.Resolve chokepoint — route workspace-root discovery through Resolve", fset.Position(v.Pos()))
 						}
 					}
-					id, ok := v.Fun.(*ast.Ident)
-					if !ok {
+					// A literal nil at the chokepoint's own call site.
+					if isRequireResolvedCall(v) {
+						if arg, ok := v.Args[0].(*ast.Ident); ok && arg.Name == "nil" {
+							t.Errorf("%s: workspaceconfig.RequireResolved(nil) in production — pass the context-resolved workspace (workspaceFromContext); a nil is refused there", fset.Position(v.Pos()))
+						}
 						return true
 					}
-					// A literal nil at the chokepoint's own call site.
-					if id.Name == "workspaceOrResolve" {
-						if len(v.Args) == 1 {
-							if arg, ok := v.Args[0].(*ast.Ident); ok && arg.Name == "nil" {
-								t.Errorf("%s: workspaceOrResolve(nil) in production — pass the context-resolved workspace (workspaceFromContext); a nil is refused there", fset.Position(v.Pos()))
-							}
-						}
+					id, ok := v.Fun.(*ast.Ident)
+					if !ok {
 						return true
 					}
 					// A literal nil one hop earlier, at a helper that threads its
 					// workspace parameter into the chokepoint.
 					if idx, isThreaded := threaded[id.Name]; isThreaded && idx < len(v.Args) {
 						if arg, ok := v.Args[idx].(*ast.Ident); ok && arg.Name == "nil" {
-							t.Errorf("%s: %s(nil, …) in production — pass the context-resolved workspace (workspaceFromContext); that parameter reaches workspaceOrResolve, which refuses a nil", fset.Position(v.Pos()), id.Name)
+							t.Errorf("%s: %s(nil, …) in production — pass the context-resolved workspace (workspaceFromContext); that parameter reaches workspaceconfig.RequireResolved, which refuses a nil", fset.Position(v.Pos()), id.Name)
 						}
 					}
 				case *ast.CompositeLit:
@@ -207,9 +205,9 @@ func workspaceBearingConfigTypes(files map[string]*ast.File) map[string]bool {
 }
 
 // workspaceThreadingHelpers returns every function that can carry a caller's nil
-// through to workspaceOrResolve, mapped to the index of the parameter that gets
+// through to workspaceconfig.RequireResolved, mapped to the index of the parameter that gets
 // there. A function qualifies directly when it passes one of its own parameters
-// into workspaceOrResolve, and transitively when it forwards one of its own
+// into workspaceconfig.RequireResolved, and transitively when it forwards one of its own
 // parameters into that position of a function already known to qualify. The
 // transitive closure is what makes the check survive a new wrapper: the dispatch
 // helpers are layered, so a caller is frequently two hops from the chokepoint
@@ -232,15 +230,10 @@ func workspaceThreadingHelpers(files map[string]*ast.File) map[string]int {
 					if !ok {
 						return true
 					}
-					id, ok := ce.Fun.(*ast.Ident)
-					if !ok {
-						return true
-					}
 					target := -1
-					switch {
-					case id.Name == "workspaceOrResolve" && len(ce.Args) == 1:
+					if isRequireResolvedCall(ce) {
 						target = 0
-					default:
+					} else if id, ok := ce.Fun.(*ast.Ident); ok {
 						if idx, isThreaded := threaded[id.Name]; isThreaded && idx < len(ce.Args) {
 							target = idx
 						}
@@ -266,6 +259,19 @@ func workspaceThreadingHelpers(files map[string]*ast.File) map[string]int {
 			return threaded
 		}
 	}
+}
+
+// isRequireResolvedCall reports whether ce is a one-argument call of
+// workspaceconfig.RequireResolved, the single function that refuses a nil
+// workspace. It matches the selector, not a bare identifier: a check on the bare
+// name would see no call at all and pass vacuously.
+func isRequireResolvedCall(ce *ast.CallExpr) bool {
+	sel, ok := ce.Fun.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "RequireResolved" || len(ce.Args) != 1 {
+		return false
+	}
+	pkg, ok := sel.X.(*ast.Ident)
+	return ok && pkg.Name == "workspaceconfig"
 }
 
 // parameterIndex maps each named parameter of fd to its position in the flattened

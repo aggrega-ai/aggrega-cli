@@ -107,7 +107,7 @@ func renderAggregateFile(ctx context.Context, rw *workspaceconfig.ResolvedWorksp
 // required-features lookups are accurate; an unavailable catalog aborts the
 // inspection (A5).
 func aggregateTopologyInputs(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, catalogDirs []string) (resolver.CatalogLookup, topology.SubAggregateLoader, string, error) {
-	rw, err := workspaceOrResolve(rw)
+	rw, err := workspaceconfig.RequireResolved(rw)
 	if err != nil {
 		return resolver.CatalogLookup{}, nil, "", err
 	}

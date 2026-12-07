@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator/stringformat"
 )
 
@@ -151,7 +152,7 @@ func subSchemas(s *jsonschema.Schema) []subSchema {
 				if children[name] == nil {
 					continue
 				}
-				sub := subSchema{segment: keyword + "/" + escapePointerSegment(name), schema: children[name]}
+				sub := subSchema{segment: keyword + "/" + jsonpointer.Escape(name), schema: children[name]}
 				if keyword == "$defs" || keyword == "definitions" {
 					sub.definition = name
 				}
@@ -176,15 +177,6 @@ func schemaKeyword(field reflect.StructField) string {
 		return "dependencies"
 	}
 	return field.Name
-}
-
-// escapePointerSegment escapes the two characters that mean something inside a
-// pointer segment, escape character first.
-//
-// This package keeps its own copy of the escape rather than importing one: the module has no shared pointer
-// helper, and the shared vector in internal/pointerescapetest, not a common function, keeps every copy equal.
-func escapePointerSegment(name string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(name, "~", "~0"), "/", "~1")
 }
 
 // formatFinding checks value against a position's format and returns the finding
