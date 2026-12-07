@@ -53,8 +53,8 @@ func PluginEntityInputs(entity types.Plugin) *wasm.EntityInputs {
 // the neutral command shape the mirror comparison reads, preserving declared
 // order. An entity that records no commands field yields an empty slice, which
 // the comparison treats as equal to a plugin that describes no commands. It is
-// the single home of this projection: the publish-side cross-check and the
-// record alignment in internal/pluginops both call it.
+// the single home of this projection: PluginEntityInputs and the record
+// alignment in internal/pluginops both call it.
 func EntityCommandMirror(entity types.Plugin) []wasm.PluginCLICommand {
 	mirror := make([]wasm.PluginCLICommand, len(entity.Spec.Commands))
 	for i, c := range entity.Spec.Commands {
