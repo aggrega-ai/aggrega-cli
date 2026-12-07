@@ -247,10 +247,14 @@ func TestGovernanceSensitiveByValueAuthoredLeafDenyE2E(t *testing.T) {
 	}
 	msg := err.Error()
 	t.Logf("authored-leaf verdict halt:\n%s", msg)
-	for _, want := range []string{`attachment "credentials"`, `payload leaf "` + governanceFactsDeclaredLeaf + `"`} {
-		if !strings.Contains(msg, want) {
-			t.Errorf("authored-leaf halt does not report %q, so the per-leaf marking did not reach the guest:\n%v", want, msg)
-		}
+	// The whole verdict, not a fragment of it: the marked leaves arrive as one
+	// array in the wire's order, and the message renders that array. The
+	// declared leaf is the only one marked, and the unmarked locator this same
+	// attachment authors a value at stays out of it.
+	wantVerdict := `governance rule: node "app" attachment "credentials" carries declared-sensitive material by value ` +
+		`at payload leaves ["` + governanceFactsDeclaredLeaf + `"] [label ` + governanceFactsAuthorLabel + `=quarterly]`
+	if !strings.Contains(msg, wantVerdict) {
+		t.Errorf("authored-leaf halt does not carry the verdict\n want: %s\n got:  %v", wantVerdict, msg)
 	}
 	if strings.Contains(msg, governanceFactsUndeclaredLeaf) {
 		t.Errorf("authored-leaf halt names %q, a leaf this attachment authors a value at but the Feature declares "+
@@ -263,6 +267,35 @@ func TestGovernanceSensitiveByValueAuthoredLeafDenyE2E(t *testing.T) {
 	}
 	if !strings.Contains(msg, governanceFactsAuthorLabel+"=quarterly") {
 		t.Errorf("authored-leaf halt did not echo the author-declared label %q:\n%v", governanceFactsAuthorLabel, msg)
+	}
+}
+
+// TestGovernanceSensitiveByValueNamesEveryMarkedLeafE2E proves the verdict
+// carries the full width of the marking, in the order the payload authors it.
+// The fixture's Feature declares both leaves sensitive, so a verdict that
+// reported only the first marked leaf would show one leaf here and a different
+// one when the two authored lines swap places. Each order has its own exact
+// expectation: the register keeps the wire's order and never sorts it.
+func TestGovernanceSensitiveByValueNamesEveryMarkedLeafE2E(t *testing.T) {
+	for _, tc := range []struct {
+		variant string
+		leaves  string
+	}{
+		{"over-marked", `["` + governanceFactsUndeclaredLeaf + `","` + governanceFactsDeclaredLeaf + `"]`},
+		{"over-marked-reversed", `["` + governanceFactsDeclaredLeaf + `","` + governanceFactsUndeclaredLeaf + `"]`},
+	} {
+		t.Run(tc.variant, func(t *testing.T) {
+			inputs, buildLookup, recipeLookup, subAgg := governanceFactsInputs(t, tc.variant, "no-sensitive-by-value", analyzer.SeverityHalt)
+			_, err := runPipelineCompleted(context.Background(), inputs, buildLookup, recipeLookup, subAgg, pipeline.Options{})
+			if err == nil {
+				t.Fatalf("expected a halt, got nil")
+			}
+			want := `governance rule: node "app" attachment "credentials" carries declared-sensitive material by value ` +
+				`at payload leaves ` + tc.leaves + ` [label ` + governanceFactsAuthorLabel + `=quarterly]`
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("verdict does not name every marked leaf in author order\n want: %s\n got:  %v", want, err)
+			}
+		})
 	}
 }
 

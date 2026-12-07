@@ -1,0 +1,14 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: governance-wire-over-marked-reversed-release
+  environment: local
+  version: "1.0.0"
+spec:
+  aggregate: governance-wire-over-marked-reversed
+  manifest: governance-wire-manifest
+  boundaries:
+    cluster:
+      directory: ./dist/cluster
+      components:
+        app: {}

@@ -1,0 +1,29 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: governance-wire-over-marked
+  version: "1.0.0"
+spec:
+  components:
+    app:
+      type: gov/app
+      values:
+        appName: demo
+      features:
+        credentials:
+          # A Feature declaring BOTH of these leaves sensitive, so the
+          # attachment's payload marks both. The two lines below are the whole
+          # difference from the sibling over-marked variant: their order is the
+          # order the verdict must report the leaves in.
+          type: feature.gov/db-credential-wide
+          values:
+            secretName: db-creds
+            literalPassword: by-value-plaintext
+          inject:
+            env:
+              - in: DATABASE_PASSWORD
+                from: name
+        metrics:
+          type: feature.gov/telemetry
+          values:
+            endpoint: "http://collector:4318"
