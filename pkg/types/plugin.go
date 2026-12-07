@@ -404,8 +404,8 @@ type PluginCommandFlag struct {
 // behaviors, authored on the entity's provider block as the contract the host
 // cross-checks against the plugin's own describe() self-report at publish and at
 // load: the input kinds it renders, how it assembles a dispatch group's per-node
-// output, and the Go-template delimiter pair it applies to imported artifact
-// files. It describes the provider as a whole, not any one export.
+// output, and the Go-template delimiter pair it applies to artifact bodies,
+// inline or imported from a file. It describes the provider as a whole, not any one export.
 //
 // It is an alias of the generated PluginSpecProviderContract, so the name and
 // the type identity both survive while the shape is single-sourced at the
@@ -467,8 +467,8 @@ func (c ProviderContract) IsZero() bool {
 type PluginInputKinds = PluginSpecProviderContractInputKinds
 
 // PluginArtifactDelimiters is a plugin's authored Go-template delimiter pair
-// for imported artifact files, declared when it differs from the default
-// "{{"/"}}" pair.
+// for artifact bodies, written inline or imported from a file, declared when it
+// differs from the default "{{"/"}}" pair.
 type PluginArtifactDelimiters struct {
 	// Left is the opening delimiter.
 	Left string `json:"left" yaml:"left"`

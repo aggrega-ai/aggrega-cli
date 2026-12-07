@@ -47,7 +47,8 @@ type provider struct {
 	// p.Sourced.
 	types.PluginInputKinds
 	// DelimLeft and DelimRight are the template delimiter pair the guest applies
-	// to imported artifact files, empty when it takes the default pair.
+	// to artifact bodies, inline or imported from a file, empty when it takes
+	// the default pair.
 	DelimLeft  string
 	DelimRight string
 	// Omits is the guest's claim that it honours omit entries, false where its

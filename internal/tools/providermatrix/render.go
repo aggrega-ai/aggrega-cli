@@ -72,7 +72,7 @@ func mark(supported bool) string {
 
 // alongsideCell renders the alongside-artifacts claim, naming the delimiter pair
 // where the provider declares one of its own. The pair is what an author types
-// in an imported artifact file, so it belongs in the cell; a provider taking the
+// in an artifact body, inline or imported, so it belongs in the cell; a provider taking the
 // default pair adds nothing, and the cell stays a bare mark.
 func alongsideCell(p provider) string {
 	if !p.AcceptsAlongsideArtifacts() {

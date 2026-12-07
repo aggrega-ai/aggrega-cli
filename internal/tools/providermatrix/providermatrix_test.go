@@ -278,8 +278,8 @@ func TestOnlyTheTerraformGuestClaimsBoundaryArtifacts(t *testing.T) {
 }
 
 // TestRenderRegionNamesADeclaredDelimiterPair pins the one cell that carries
-// more than a mark. The pair is what an author types in an imported artifact
-// file, so losing it from the cell would drop the only actionable detail the
+// more than a mark. The pair is what an author types in an artifact body,
+// inline or imported, so losing it from the cell would drop the only actionable detail the
 // declaration carries for that provider.
 func TestRenderRegionNamesADeclaredDelimiterPair(t *testing.T) {
 	region, err := renderRegion([]provider{
