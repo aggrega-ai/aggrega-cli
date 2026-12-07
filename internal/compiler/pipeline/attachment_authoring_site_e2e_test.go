@@ -119,6 +119,17 @@ spec:
     values:
       note: { type: string }
 `,
+	"features/site-annotated-level.yaml": `apiVersion: aggrega.ai/v1beta1
+kind: Feature
+metadata:
+  name: feature.site/annotated-level
+  version: "1.0.0"
+spec:
+  schema:
+    infra:
+      level: { type: string, required: true }
+      note: { type: string }
+`,
 	"features/site-needs-level.yaml": `apiVersion: aggrega.ai/v1beta1
 kind: Feature
 metadata:
@@ -539,6 +550,15 @@ spec:
   capability: compose
   implements: feature.site/workers-only
 `,
+	"feature-recipes/site-annotated-level-compose.yaml": `apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: site-annotated-level-compose
+  version: "1.0.0"
+spec:
+  capability: compose
+  implements: feature.site/annotated-level
+`,
 }
 
 // annotationSiteManifest is the authoring-site Manifest with an annotation
@@ -547,7 +567,13 @@ spec:
 const annotationSiteManifest = authoringSiteManifest + `    features:
       type:
         feature.site/workers-only: site-workers-only-compose:1.0.0
+        feature.site/annotated-level: site-annotated-level-compose:1.0.0
       annotations:
+        feature.site/annotated-level:
+          feature: feature.site/annotated-level
+          maps:
+            infra:
+              - note
         feature.site/workers-only:
           feature: feature.site/workers-only
           maps:
@@ -657,5 +683,33 @@ func TestAnnotationAddedFeatureOnRoutedModuleIsPositionedAtTheAnnotation(t *test
 				}
 			}
 		})
+	}
+}
+
+// TestPillarConformanceLocatorNeverNamesAPostCascadeId proves the finding about
+// the configuration of a Feature a Release annotation added — one required value
+// left unwritten — is positioned at the annotation entry the operator wrote, in
+// the Release, and never at an attachment path through the node identifier the
+// cascade gave the component, which no author wrote.
+func TestPillarConformanceLocatorNeverNamesAPostCascadeId(t *testing.T) {
+	t.Parallel()
+
+	boundary := "      annotations:\n        feature.site/annotated-level:\n          note: n\n" +
+		"      aggregates:\n        mod: {}\n"
+	got := conformanceFindings(t, annotationSiteWorkspace(t, boundary))
+	if len(got) == 0 {
+		t.Fatal("the run carries no conformance finding")
+	}
+	for _, finding := range got {
+		t.Logf("finding: %+v", finding)
+		want := conformanceFinding{
+			entity:   "Release authoring-sites-release",
+			field:    ".spec.boundaries.cluster.annotations",
+			file:     "release.yaml",
+			category: cerrors.OpsError,
+		}
+		if finding != want {
+			t.Errorf("the finding = %+v; want %+v", finding, want)
+		}
 	}
 }

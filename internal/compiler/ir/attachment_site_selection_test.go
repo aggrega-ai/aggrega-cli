@@ -51,8 +51,8 @@ func annotationPlace(recorded bool) attachmentPlace {
 // the operator's and on each side the component's own block before a scope's,
 // the innermost of one scope chain. Per pillar: the pillar author's narrowest
 // block, and where that author wrote none, the attachment's own position. A place
-// annotation-driven expansion produced positions the attachment as a whole only
-// where no block did and its annotation entry was recorded, and never a pillar.
+// annotation-driven expansion produced positions the attachment, as a whole or
+// for a pillar, only where no block did and its annotation entry was recorded.
 func TestAnAttachmentWrittenInSeveralBlocksIsPositionedByOneRule(t *testing.T) {
 	t.Parallel()
 
@@ -150,6 +150,8 @@ func TestAnAttachmentWrittenInSeveralBlocksIsPositionedByOneRule(t *testing.T) {
 			name:   "only an annotation produced it, at the entry recorded for it",
 			places: []attachmentPlace{annotationPlace(true)},
 			whole:  chosen{constraint.ContributionAnnotation, "", true},
+			values: chosen{constraint.ContributionAnnotation, "", true},
+			infra:  chosen{constraint.ContributionAnnotation, "", true},
 		},
 		{
 			name: "an annotation named its type and the Release's entry only sized it",

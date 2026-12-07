@@ -889,10 +889,9 @@ func collectNodeFeatures(
 // document's entity and file — so an attachment the Release wrote is reported at
 // the Release's block and filed under the operator, and a surface placing the
 // finding inside an open document places it in the one the author wrote. An
-// attachment the rule records no site for — one annotation-driven expansion
-// produced — is measured at the component's own block under the entity the
-// caller names, and so is every attachment when siteOf is nil, which is what a
-// caller holding no authoring documents can name.
+// attachment the rule records no site for is measured at the component's own
+// block under the entity the caller names, and so is every attachment when siteOf
+// is nil, which is what a caller holding no authoring documents can name.
 func validateNodeAttachments(
 	nodeID string,
 	feats types.OrderedMap[types.IRFeatureEntry],
@@ -910,9 +909,11 @@ func validateNodeAttachments(
 		for _, pillar := range []string{pillarValues, pillarInfra} {
 			pillarEntity, prefix := entity, fmt.Sprintf(".spec.components.%s.features.%s", nodeID, name)
 			file := ""
+			onAnnotation := false
 			if siteOf != nil {
 				if writtenBy, site, recorded := siteOf(name, pillar); recorded {
 					pillarEntity, prefix, file = writtenBy, site.Locator(), site.SourceFile
+					onAnnotation = site.OnAnnotation()
 				}
 			}
 			payload := entry.Values
@@ -923,6 +924,11 @@ func validateNodeAttachments(
 				compiled, pillar, payload, parameters, pillarEntity, prefix, "the Feature schema")
 			for _, f := range found {
 				f.File = file
+				if onAnnotation {
+					// An annotation entry holds no block for the leaf to sit
+					// under, so the finding names the entry itself.
+					f.Field = prefix
+				}
 			}
 			errs = append(errs, found...)
 		}
@@ -991,14 +997,32 @@ func pillarDocument(pillar string) string {
 // an Aggregate path that does not exist.
 //
 // A place annotation-driven expansion produced names the annotation entry rather
-// than a block. It can position the attachment as a whole, last in
-// [positioningOrder], and never a pillar: a pillar's position is the block its
-// leaves are written under, and an annotation holds no such block. An
+// than a block. It positions the attachment as a whole last in
+// [positioningOrder]. A pillar's position is the block its leaves are written
+// under and an annotation holds no such block, so a pillar is positioned at the
+// annotation entry only where no block any author wrote positions it: the entry
+// is then the one edit that changes the attachment's configuration. An
 // attachment nothing positions reports none.
 func positionedPlace(places []attachmentPlace, pillar string) (attachmentPlace, bool) {
+	if pillar != "" {
+		var blocks []attachmentPlace
+		for _, p := range places {
+			if !p.site.OnAnnotation() {
+				blocks = append(blocks, p)
+			}
+		}
+		if p, found := positionedAmong(blocks, pillar); found {
+			return p, true
+		}
+	}
+	return positionedAmong(places, pillar)
+}
+
+// positionedAmong is [positionedPlace] over the given places alone.
+func positionedAmong(places []attachmentPlace, pillar string) (attachmentPlace, bool) {
 	var written []attachmentPlace
 	for _, p := range places {
-		if p.site.Document == "" || (pillar != "" && p.site.OnAnnotation()) {
+		if p.site.Document == "" {
 			continue
 		}
 		written = append(written, p)
