@@ -224,6 +224,14 @@ func TestBuildResolvesRemotePinnedWorkloadLibrary(t *testing.T) {
 	if again := readDistTree(t, filepath.Join(root, "dist")); again != remote {
 		t.Errorf("rebuild not byte-identical:\nfirst:\n%s\nsecond:\n%s", remote, again)
 	}
+	// A file at the output root, outside the boundaries subtree the build clears
+	// itself, stands for output an earlier build left behind; the inline build must
+	// be measured without it. Observed on this fixture: the boundary declared as
+	// ./dist/main is emitted under dist/dist/main/, so the path segment appears twice.
+	const strayMarker = "STRAY-FIRST-BUILD-MARKER"
+	if err := os.WriteFile(filepath.Join(root, "dist", "stray.txt"), []byte(strayMarker), 0o644); err != nil {
+		t.Fatalf("plant stray output: %v", err)
+	}
 
 	// Byte-identity vs inline: rewrite the recipe to carry the identical
 	// workload body inline, re-pull to a fresh lockfile (no workload library in
@@ -236,10 +244,15 @@ func TestBuildResolvesRemotePinnedWorkloadLibrary(t *testing.T) {
 	if err := pullRun(context.Background(), pullConfig{ws: resolveTempWorkspace(t, tempWorkspaceOptions{Root: root}), ReleasePath: releasePath, CatalogDirs: []string{catalogDir}}); err != nil {
 		t.Fatalf("inline pullRun: %v", err)
 	}
+	clearDist(t, filepath.Join(root, "dist"))
 	if err := dispatchBuildInRoot(t, resolveTempWorkspace(t, tempWorkspaceOptions{Root: root}), releasePath, []string{catalogDir}, false, os.Stderr, os.Stdout); err != nil {
 		t.Fatalf("inline dispatchBuild: %v", err)
 	}
-	if inline := readDistTree(t, filepath.Join(root, "dist")); inline != remote {
+	inline := readDistTree(t, filepath.Join(root, "dist"))
+	if strings.Contains(inline, strayMarker) {
+		t.Fatal("the inline build's tree carries a file the first build wrote; the output directory must be cleared before the build")
+	}
+	if inline != remote {
 		t.Errorf("remote-imported workload render is NOT byte-identical to inline:\nremote:\n%s\ninline:\n%s", remote, inline)
 	}
 }
