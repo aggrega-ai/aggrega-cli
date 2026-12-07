@@ -1671,10 +1671,7 @@ type NodeAttachmentEmittedPathEnumerator interface {
 	// attachment carries on a node emitted, deduplicated, in name order.
 	//
 	// The order is fixed here rather than left to the implementation, for the
-	// reason [NodeEmittedPathEnumerator] fixes its own: the order in which a
-	// render's passes place files is not a property of the input, so a name two
-	// passes both emitted would otherwise appear at whichever position the first
-	// pass to reach it happened to run at.
+	// reason [NodeEmittedPathEnumerator.NodeEmittedPaths] states once for both axes.
 	//
 	// Each name carries its own file, and that is the difference from the
 	// node-rooted axis rather than an inconsistency with it. The blocks that met on
