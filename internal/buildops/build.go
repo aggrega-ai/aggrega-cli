@@ -1049,7 +1049,7 @@ func ensureLockfile(ctx context.Context, cfg Config, wsCfg workspaceconfig.Confi
 		// have performed — and comes back so the build can present it.
 		filled, err := cfg.Pull(ctx, run.Upgrade, run.Detail, render, diagOut, out)
 		if err != nil {
-			return false, nil, fmt.Errorf("auto-pull: %w", err)
+			return false, nil, autoPullFailure(err)
 		}
 		return false, filled, nil
 	}
@@ -1081,4 +1081,23 @@ func ensureLockfile(ctx context.Context, cfg Config, wsCfg workspaceconfig.Confi
 // for it.
 func fillRuns(wsCfg workspaceconfig.Config, run RunOptions) bool {
 	return !run.DryRun && wsCfg.FillsLockfile(run.AutoPull)
+}
+
+// stoppedBeforeLockfile is the fact a withdrawn fill leaves: the lockfile the
+// fill composes was not written. It is the sentence the pull operation itself
+// uses for the same withdrawal, so a build and a pull say it in the same terms.
+const stoppedBeforeLockfile = "stopped before the lockfile was written"
+
+// autoPullFailure words the failure of the build's automatic fill. A withdrawal
+// reads as a stopped build that wrote no lockfile, with the cancellation still
+// the wrapped cause; a fill that already said so is returned as it is, so the
+// sentence is not said twice; any other failure keeps the fill's name.
+func autoPullFailure(err error) error {
+	if !stderrors.Is(err, context.Canceled) {
+		return fmt.Errorf("auto-pull: %w", err)
+	}
+	if strings.Contains(err.Error(), stoppedBeforeLockfile) {
+		return err
+	}
+	return fmt.Errorf("aggrega build: %s: %w", stoppedBeforeLockfile, err)
 }
