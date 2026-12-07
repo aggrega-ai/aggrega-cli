@@ -15,6 +15,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/apiversion"
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredshape"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
 	"github.com/aggrega-ai/aggrega-cli/internal/sourceref"
@@ -522,12 +523,20 @@ func withCachedLibraryRemedy(err error, wsRoot, cacheDir string, dirs, named []s
 // complement documented on validator.ValidateWorkload: constraints that hold
 // over the decoded value, which is a different instance from the document a
 // field's elided zero value no longer appears in.
+//
+// It then runs rendercore.ValidateWorkloadForm, the one home of the form
+// companion rules (a reference needs an endpoint, a schedule needs the scheduled
+// form, and the reverse of each), so a lone Workload is refused here for the
+// same faults the provider guests refuse it for at build.
 func validateWorkloadEntity(res *EntityResult, path string, data []byte) error {
 	var wl types.Workload
 	if err := yaml.Unmarshal(data, &wl); err != nil {
 		return fmt.Errorf("parse Workload at %q: %w", path, err)
 	}
 	if err := validator.ValidateWorkload(&wl, path, "", ""); err != nil {
+		return fmt.Errorf("shape: %w", err)
+	}
+	if err := rendercore.ValidateWorkloadForm(&wl, path); err != nil {
 		return fmt.Errorf("shape: %w", err)
 	}
 	res.Diagnostics = append(res.Diagnostics, "Shape:  valid")

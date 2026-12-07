@@ -21,5 +21,6 @@ var errSuspendRequiresScheduledForm = cerrors.Register("suspend-requires-schedul
 		"workload the host handed it: suspend holds a recurring schedule, and only the scheduled shape " +
 		"carries one. Which workload shapes a target accepts is the provider's to know and differs " +
 		"between them, so no single rule in the dispatch could be right for every one, and no view of a " +
-		"compilation reaches the guest that decides it."),
+		"compilation reaches the guest that decides it." +
+		" A check of one Workload document renders no node and has no guest to ask, so it calls this same rule over the document itself."),
 })

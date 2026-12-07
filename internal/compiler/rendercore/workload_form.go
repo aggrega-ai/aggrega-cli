@@ -40,7 +40,8 @@ var errPersistentTemplateRequiresStatefulForm = cerrors.Register("persistent-tem
 		"workload the host handed it: a per-replica claim template is coherent only on the shape that " +
 		"gives each replica a stable identity. Which workload shapes a target accepts is the provider's " +
 		"to know and differs between them, so no single rule in the dispatch could be right for every " +
-		"one, and no view of a compilation reaches the guest that decides it."),
+		"one, and no view of a compilation reaches the guest that decides it." +
+		" A check of one Workload document renders no node and has no guest to ask, so it calls this same rule over the document itself."),
 })
 
 // ErrScheduledFormRequiresSchedule is the companion constraint that a
@@ -58,7 +59,8 @@ var errScheduledFormRequiresSchedule = cerrors.Register("scheduled-form-requires
 		"workload the host handed it: a scheduled workload maps to a recurring resource, and with no " +
 		"schedule there is no recurrence to emit. Which workload shapes a target accepts is the " +
 		"provider's to know and differs between them, so no single rule in the dispatch could be right " +
-		"for every one, and no view of a compilation reaches the guest that decides it."),
+		"for every one, and no view of a compilation reaches the guest that decides it." +
+		" A check of one Workload document renders no node and has no guest to ask, so it calls this same rule over the document itself."),
 })
 
 // ErrScheduleRequiresScheduledForm is the reverse companion constraint: a
@@ -75,7 +77,8 @@ var errScheduleRequiresScheduledForm = cerrors.Register("schedule-requires-sched
 		"workload the host handed it: a schedule has no recurring resource to attach to unless the " +
 		"workload carries the scheduled shape. Which workload shapes a target accepts is the provider's " +
 		"to know and differs between them, so no single rule in the dispatch could be right for every " +
-		"one, and no view of a compilation reaches the guest that decides it."),
+		"one, and no view of a compilation reaches the guest that decides it." +
+		" A check of one Workload document renders no node and has no guest to ask, so it calls this same rule over the document itself."),
 })
 
 // ErrReferenceFormRequiresEndpoint is the companion constraint that a
@@ -92,7 +95,8 @@ var errReferenceFormRequiresEndpoint = cerrors.Register("reference-form-requires
 		"workload the host handed it: a reference is an external endpoint pointer carrying no compute, " +
 		"so with no endpoint there is nothing for it to point at. Which workload shapes a target accepts " +
 		"is the provider's to know and differs between them, so no single rule in the dispatch could be " +
-		"right for every one, and no view of a compilation reaches the guest that decides it."),
+		"right for every one, and no view of a compilation reaches the guest that decides it." +
+		" A check of one Workload document renders no node and has no guest to ask, so it calls this same rule over the document itself."),
 })
 
 // ErrEndpointRequiresReferenceForm is the reverse companion constraint: an
@@ -109,7 +113,8 @@ var errEndpointRequiresReferenceForm = cerrors.Register("endpoint-requires-refer
 		"workload the host handed it: an endpoint is meaningful only on the shape that carries no compute " +
 		"of its own. Which workload shapes a target accepts is the provider's to know and differs between " +
 		"them, so no single rule in the dispatch could be right for every one, and no view of a " +
-		"compilation reaches the guest that decides it."),
+		"compilation reaches the guest that decides it." +
+		" A check of one Workload document renders no node and has no guest to ask, so it calls this same rule over the document itself."),
 })
 
 // ErrInvalidCronSchedule is emitted when a schedule fails the structural cron
@@ -127,7 +132,8 @@ var errInvalidCronSchedule = cerrors.Register("invalid-cron-schedule", cerrors.M
 		"crontab expression before the guest can emit a recurring resource from it. Which schedule forms " +
 		"a target accepts is the provider's to know and differs between them, so no single rule in the " +
 		"dispatch could be right for every one, and no view of a compilation reaches the guest that " +
-		"decides it."),
+		"decides it." +
+		" A check of one Workload document renders no node and has no guest to ask, so it calls this same rule over the document itself."),
 })
 
 // NormalizeWorkloadForm maps an empty form to the stateless default and
