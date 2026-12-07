@@ -102,6 +102,17 @@ spec:
 			},
 		},
 		{
+			name: "a bare type name under valuesType reaches the plugin as the declaration it stands for",
+			doc: `kind: Aggregate
+spec:
+  parameters:
+    labels:
+      type: object
+      valuesType: string
+`,
+			kept: []string{`"labels":{"type":"object","valuesType":{"type":"string"}}`},
+		},
+		{
 			name: "every key of the declaration vocabulary but the default is kept, at every level",
 			doc: `kind: Aggregate
 spec:

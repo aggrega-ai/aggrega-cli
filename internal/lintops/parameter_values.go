@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
 	"github.com/aggrega-ai/aggrega-cli/pkg/entitykind"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -82,12 +83,15 @@ var declarationKeys = decodedKeys(reflect.TypeFor[types.ParameterContract]())
 // The declaration keys the conversion treats by name. declarationValueKey holds a
 // value and is withheld; declarationFieldsKey holds a mapping of named nested
 // declarations; each of nestedDeclarationKeys holds one nested declaration.
+// declarationValuesTypeKey also takes a bare type name, which stands for the
+// declaration the compact form gives it.
 const (
-	declarationValueKey  = "default"
-	declarationFieldsKey = "properties"
+	declarationValueKey      = "default"
+	declarationFieldsKey     = "properties"
+	declarationValuesTypeKey = "valuesType"
 )
 
-var nestedDeclarationKeys = []string{"items", "valuesType"}
+var nestedDeclarationKeys = []string{"items", declarationValuesTypeKey}
 
 // decodedKeys returns the mapping keys the YAML decoder reads into the fields of
 // struct type t: the name each exported field's tag gives it. A field the decoder
@@ -158,6 +162,9 @@ func withOnlyContract(d any) bool {
 		} else {
 			delete(declaration, declarationFieldsKey)
 		}
+	}
+	if name, ok := declaration[declarationValuesTypeKey].(string); ok {
+		declaration[declarationValuesTypeKey] = compactform.ValuesTypeSchema(name)
 	}
 	for _, key := range nestedDeclarationKeys {
 		if nested, present := declaration[key]; present && !withOnlyContract(nested) {
