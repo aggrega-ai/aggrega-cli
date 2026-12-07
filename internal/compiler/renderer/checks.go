@@ -2375,6 +2375,10 @@ var LocalsEntryReadsOnlyDeclaredSiblings = constraint.Check[
 // an attachment binds on a node whose template reads a sibling the same block
 // declares BELOW it.
 //
+// It speaks for an attachment that generates per component, whose block is
+// reported once for each component carrying it. A boundary-scope attachment's
+// block is reported once by the boundary-rooted pair below, so this pair skips it.
+//
 // It is the node-carried attachment's form of the rule the node's own Recipe block
 // carries, and the contract it enforces is the same one: the block resolves in
 // author order, an entry reads only a sibling defined above it, and the block is
@@ -2409,6 +2413,9 @@ var AttachmentLocalsEntryReadsNoLaterSibling = constraint.Check[
 		v constraint.DescribedView,
 		s constraint.NodeAttachmentLocalsKeySubject,
 	) []constraint.Objection {
+		if v.AttachmentExecutionScope(s.NodeID(), s.AttachmentName()) == executionScopeBoundary {
+			return nil
+		}
 		declared := v.AttachmentDeclaredLocalsKeys(s.NodeID(), s.AttachmentName())
 		ref := localsReferenceFault(declared, s.LocalsKey(),
 			v.AttachmentAuthoredLocals(s.NodeID(), s.AttachmentName(), s.LocalsKey()))
@@ -2431,6 +2438,9 @@ var AttachmentLocalsEntryReadsNoLaterSibling = constraint.Check[
 // FeatureRecipe an attachment binds on a node whose template reads a key the block
 // does not declare at all.
 //
+// Like the ordering rule above, it speaks only for an attachment that generates
+// per component; the boundary-rooted pair reports a boundary-scope block once.
+//
 // It is a separate identity from the ordering rule above for the reason the node's
 // own pair are separate: this is a NAMING fault the author corrects by fixing the
 // key, and no reordering makes it readable. The two share their whole body and
@@ -2449,6 +2459,9 @@ var AttachmentLocalsEntryReadsOnlyDeclaredSiblings = constraint.Check[
 		v constraint.DescribedView,
 		s constraint.NodeAttachmentLocalsKeySubject,
 	) []constraint.Objection {
+		if v.AttachmentExecutionScope(s.NodeID(), s.AttachmentName()) == executionScopeBoundary {
+			return nil
+		}
 		declared := v.AttachmentDeclaredLocalsKeys(s.NodeID(), s.AttachmentName())
 		ref := localsReferenceFault(declared, s.LocalsKey(),
 			v.AttachmentAuthoredLocals(s.NodeID(), s.AttachmentName(), s.LocalsKey()))

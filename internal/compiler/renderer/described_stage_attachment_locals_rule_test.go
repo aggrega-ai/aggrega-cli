@@ -66,16 +66,19 @@ func boundaryScopeLocalsFR(name string, locals ...string) *types.FeatureRecipe {
 // the wrong axis produces a visible cross-contamination — a boundary rule firing
 // over the node-carried block, or the reverse — instead of silently finding
 // nothing.
+//
+// Each node name in extraNodes joins the one node, carrying the same attachment.
 func attachmentLocalsWorld(
-	nodeFR *types.FeatureRecipe, boundaryFR *types.FeatureRecipe,
+	nodeFR *types.FeatureRecipe, boundaryFR *types.FeatureRecipe, extraNodes ...string,
 ) (*types.IRGraph, *resolver.ResolveResult, RecipeLookup) {
 	nodes := types.OrderedMap[types.IRNode]{}
-	nodes.Set(attachmentLocalsNode, types.IRNode{})
-
-	attachments := types.OrderedMap[types.IRFeatureEntry]{}
-	attachments.Set(attachmentLocalsInstance, types.IRFeatureEntry{Type: attachmentLocalsType})
 	perNode := types.OrderedMap[types.OrderedMap[types.IRFeatureEntry]]{}
-	perNode.Set(attachmentLocalsNode, attachments)
+	for _, id := range append([]string{attachmentLocalsNode}, extraNodes...) {
+		nodes.Set(id, types.IRNode{})
+		attachments := types.OrderedMap[types.IRFeatureEntry]{}
+		attachments.Set(attachmentLocalsInstance, types.IRFeatureEntry{Type: attachmentLocalsType})
+		perNode.Set(id, attachments)
+	}
 
 	boundaryAttachments := types.OrderedMap[types.IRBoundaryFeature]{}
 	boundaryAttachments.Set(boundaryLocalsInstance, types.IRBoundaryFeature{Type: boundaryLocalsType})
@@ -122,7 +125,16 @@ func declaredAttachmentLocalsHalt(
 	t *testing.T, nodeFR *types.FeatureRecipe, boundaryFR *types.FeatureRecipe,
 ) error {
 	t.Helper()
-	graph, resolved, lookup := attachmentLocalsWorld(nodeFR, boundaryFR)
+	return declaredAttachmentLocalsHaltOver(t, nodeFR, boundaryFR)
+}
+
+// declaredAttachmentLocalsHaltOver is declaredAttachmentLocalsHalt over a world
+// that also holds the named further nodes, each carrying the node attachment.
+func declaredAttachmentLocalsHaltOver(
+	t *testing.T, nodeFR *types.FeatureRecipe, boundaryFR *types.FeatureRecipe, extraNodes ...string,
+) error {
+	t.Helper()
+	graph, resolved, lookup := attachmentLocalsWorld(nodeFR, boundaryFR, extraNodes...)
 	recipes := map[string]*types.Recipe{}
 
 	view := newDescribedView(
@@ -136,7 +148,7 @@ func declaredAttachmentLocalsHalt(
 	axes := newDescribedStageCoordinates(
 		graph,
 		localsAxis{
-			nodes:       []string{attachmentLocalsNode},
+			nodes:       append([]string{attachmentLocalsNode}, extraNodes...),
 			attachments: []string{attachmentLocalsInstance},
 		},
 		recipes, lookup, resolved,
@@ -532,4 +544,37 @@ func TestTheAttachmentLocalsRulesReadTheFactsTheRenderSupplies(t *testing.T) {
 	}
 
 	_ = constraint.DescribedView(view)
+}
+
+// TestABoundaryScopeLocalsFaultIsReportedOnceWhateverTheBoundaryHolds proves one
+// fault in a boundary-scope FeatureRecipe is one diagnostic however many
+// components the boundary holds. The world holds three nodes, each carrying the
+// attachment the boundary also declares; the node-rooted rules leave that block to
+// the boundary-rooted ones, which report it once.
+func TestABoundaryScopeLocalsFaultIsReportedOnceWhateverTheBoundaryHolds(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name   string
+		locals []string
+		want   error
+	}{
+		{"a forward reference", []string{"endpoint", "{{ .locals.host }}:5432", "host", "db"}, ErrLocalsForwardReference()},
+		{"a key the block never declares", []string{"host", "db", "endpoint", "{{ .locals.hosts }}:5432"}, ErrLocalsUnknownReference()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			fr := boundaryScopeLocalsFR(boundaryLocalsRecipeName, tc.locals...)
+			halt := declaredAttachmentLocalsHaltOver(t, fr, fr, "worker", "batch")
+			if halt == nil {
+				t.Fatalf("the rules admitted a block carrying a planted %v", tc.want)
+			}
+			if !errors.Is(halt, tc.want) {
+				t.Fatalf("the halt does not carry %v: %v", tc.want, halt)
+			}
+			if leaves := haltLeafMessages(halt); len(leaves) != 1 {
+				t.Fatalf("one fault in a boundary-scope block produced %d diagnostic(s), want 1:\n%v", len(leaves), leaves)
+			}
+		})
+	}
 }
