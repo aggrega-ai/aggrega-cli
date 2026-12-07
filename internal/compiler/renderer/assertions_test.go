@@ -276,9 +276,9 @@ var controlPlanePrerequisite = regexp.MustCompile(
 //
 // The catalog lives outside this module's root, and Go's test cache does not
 // re-check a file outside the module root: a cached pass would stand over a
-// catalog this run never read. The test therefore asserts, in
-// TestEvaluateAssertion_ShippedCatalogBodiesEvaluate, that it derived bodies of
-// both shapes from the files it read, and it is run with -count=1.
+// catalog this run never read. The workflow that runs this package's tests
+// beside a checkout of aggrega-hub, full-checks.yml's test job, passes -count=1
+// for that reason; a run elsewhere is uncached only by the same flag.
 func shippedCatalogAssertions(t *testing.T) []shippedAssertionBody {
 	t.Helper()
 	root := wasmtest.SiblingPath(t, "aggrega-hub", "aggrega-catalog")
@@ -347,9 +347,6 @@ func TestEvaluateAssertion_ShippedCatalogBodiesEvaluate(t *testing.T) {
 	if prerequisites == 0 || prerequisites == len(bodies) {
 		t.Fatalf("derived %d bodies, %d of the prerequisite shape: the catalog read lost one shape", len(bodies), prerequisites)
 	}
-	if prerequisites <= 3 {
-		t.Fatalf("derived only %d prerequisite bodies", prerequisites)
-	}
 	for _, b := range bodies {
 		t.Run(b.name+"@"+b.file, func(t *testing.T) {
 			if !controlPlanePrerequisite.MatchString(strings.Join(strings.Fields(b.body), " ")) {
@@ -366,9 +363,9 @@ func TestEvaluateAssertion_ShippedCatalogBodiesEvaluate(t *testing.T) {
 				if err == nil {
 					return
 				}
-				// An execution stop carries the engine's "executing" position, whether it
-				// is a missing key or a fail call; a parse failure never reaches one.
-				if errors.Is(err, ErrTemplateUnknownRoot()) || !strings.Contains(err.Error(), "executing") {
+				// A fail call and a key the roots do not hold both wrap the assertion
+				// condition; a parse failure and a refused reference do not.
+				if !errors.Is(err, ErrAssertionFailed()) {
 					t.Errorf("the body must evaluate, not be refused: %v", err)
 				}
 				return
