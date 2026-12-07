@@ -701,10 +701,8 @@ func convertInjectBlock(inject *types.InjectBlock) types.OrderedMap[types.Ordere
 			result.Set(mech, m)
 		}
 	}
-	convert("env", inject.Env)
-	convert("file", inject.File)
-	convert("arg", inject.Arg)
-	for mech, payload := range inject.Additional.All() {
+	payloads := resolver.InjectMechanismPayloads(inject)
+	for mech, payload := range payloads.All() {
 		convert(mech, payload)
 	}
 	return result

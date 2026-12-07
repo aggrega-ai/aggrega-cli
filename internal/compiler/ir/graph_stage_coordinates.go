@@ -9,23 +9,6 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
-// The delivery mechanisms an injection block names as its own fields, as against
-// the further mechanisms an author may add. The distinction is the authored
-// shape's and is why a payload lookup needs both halves: these three are read
-// from the fields that carry them and any other from the block's remaining
-// entries.
-//
-// The name set itself is not restated by the axis that enumerates it — that
-// delegates to the one reading of which mechanisms a block declares — so a
-// mechanism added to the authored shape appears on the axis whether or not the
-// lookup below is extended. What would then be missing is its payload, which the
-// parity assertion over the earlier stage's own key reading is what catches.
-const (
-	injectMechanismEnv  = "env"
-	injectMechanismFile = "file"
-	injectMechanismArg  = "arg"
-)
-
 // GraphStageCoordinates supplies the instance sets the framework's traversals
 // walk for the rules declared over the finalised graph.
 //
@@ -455,31 +438,6 @@ func (c *GraphStageCoordinates) selfInject(node string) *types.InjectBlock {
 	return n.SelfInject
 }
 
-// injectMechanismPayload returns what an injection block carries under one
-// mechanism name, nil when it carries nothing there.
-//
-// The three mechanisms the block names as fields are read from those fields and
-// every other from the block's remaining entries, which is the same division the
-// authored shape makes.
-func injectMechanismPayload(inject *types.InjectBlock, mechanism string) any {
-	if inject == nil {
-		return nil
-	}
-	switch mechanism {
-	case injectMechanismEnv:
-		return inject.Env
-	case injectMechanismFile:
-		return inject.File
-	case injectMechanismArg:
-		return inject.Arg
-	}
-	payload, held := inject.Additional.Get(mechanism)
-	if !held {
-		return nil
-	}
-	return payload
-}
-
 // injectDeliveryKeys returns the identifiers one mechanism of an injection block
 // delivers into, in the order the author wrote them.
 //
@@ -489,7 +447,7 @@ func injectMechanismPayload(inject *types.InjectBlock, mechanism string) any {
 // empty coordinate no fact could answer for, and a mechanism that is not a list
 // contributes none.
 func injectDeliveryKeys(inject *types.InjectBlock, mechanism string) []string {
-	payload, ok := injectMechanismPayload(inject, mechanism).([]any)
+	payload, ok := resolver.InjectMechanismPayload(inject, mechanism).([]any)
 	if !ok {
 		return nil
 	}

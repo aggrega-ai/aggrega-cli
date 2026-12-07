@@ -951,7 +951,7 @@ func (v *normalizedView) AuthoredInjectProvidesReference(
 	if inject == nil {
 		return "", false
 	}
-	for _, entry := range decodeFromEntries(injectMechanismPayload(inject, mechanism)) {
+	for _, entry := range decodeFromEntries(InjectMechanismPayload(inject, mechanism)) {
 		if entry.deliveryKey == deliveryKey {
 			return entry.providesKey, true
 		}
@@ -1641,14 +1641,14 @@ func authoredNodeText(node *yaml.Node) []byte {
 	return out
 }
 
-// injectMechanismPayload returns one mechanism's authored payload from an
-// injection block.
+// InjectMechanismPayload returns one mechanism's authored payload from an
+// injection block, nil when the block dictates nothing under that name.
 //
 // It selects from the block's own enumeration rather than testing the mechanism
 // name against the three the block names as fields. A second such test would be
 // a second statement of which names those are, free to disagree with the first
 // the moment either moved.
-func injectMechanismPayload(inject *types.InjectBlock, mechanism string) any {
+func InjectMechanismPayload(inject *types.InjectBlock, mechanism string) any {
 	payloads := InjectMechanismPayloads(inject)
 	payload, _ := payloads.Get(mechanism)
 	return payload
@@ -1663,7 +1663,7 @@ func injectMechanismPayload(inject *types.InjectBlock, mechanism string) any {
 // order the list carries, which is the order this reading exists to report.
 func injectDeliveryKeys(inject *types.InjectBlock, mechanism string) []string {
 	collected := map[string][]string{}
-	appendInjectDeliveryKeys(collected, mechanism, injectMechanismPayload(inject, mechanism))
+	appendInjectDeliveryKeys(collected, mechanism, InjectMechanismPayload(inject, mechanism))
 	return collected[mechanism]
 }
 

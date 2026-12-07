@@ -15,7 +15,7 @@ import (
 // TestEveryCoreInjectMechanismIsHandledByIRInjectSites is the ir half of the
 // renderer's TestEveryCoreInjectMechanismIsHandledByEachSite. It walks the same
 // declared core mechanism set over the two ir functions that read an injection
-// block by mechanism name, convertInjectBlock and injectMechanismPayload. Both
+// block by mechanism name, convertInjectBlock and resolver.InjectMechanismPayload. Both
 // are unexported, so the renderer's test cannot drive them; this one lives in
 // the package that owns them. A block dictating only one core mechanism must
 // come back under that name, and the payload must come from its typed field,
@@ -56,8 +56,8 @@ func TestEveryCoreInjectMechanismIsHandledByIRInjectSites(t *testing.T) {
 
 			// injectMechanismPayload returns the typed field's payload, and the
 			// block's Additional map stays empty.
-			if got := injectMechanismPayload(block, name); !reflect.DeepEqual(got, payload) {
-				t.Fatalf("injectMechanismPayload(%q) = %v, want the field's payload %v", name, got, payload)
+			if got := resolver.InjectMechanismPayload(block, name); !reflect.DeepEqual(got, payload) {
+				t.Fatalf("InjectMechanismPayload(%q) = %v, want the field's payload %v", name, got, payload)
 			}
 			if block.Additional.Len() != 0 {
 				t.Fatalf("core mechanism %q was stored in Additional", name)
