@@ -762,7 +762,7 @@ func resolveBindingTarget(binding types.AnnotationBinding, value string) (string
 // that declares it rather than materialised as a second entry on the boundary's
 // own component axis.
 func writeComponent(release *types.Release, boundaryPath, compName string, comp types.BoundaryComponent) {
-	segments := splitBoundaryPath(boundaryPath)
+	segments := SplitBoundaryPath(boundaryPath)
 	if len(segments) == 0 {
 		return
 	}
@@ -788,7 +788,7 @@ func writeComponent(release *types.Release, boundaryPath, compName string, comp 
 
 // joinBoundaryPath composes the slash-separated path of a boundary from its
 // parent's path and its own name: "aws-prod" at the top level,
-// "aws-prod/eks-main" one level in. It is the inverse of [splitBoundaryPath] and
+// "aws-prod/eks-main" one level in. It is the inverse of [SplitBoundaryPath] and
 // the spelling [BoundaryInfra.BoundaryPath] carries.
 //
 // The synthesized flag is accepted so the function is usable directly as an
@@ -807,7 +807,11 @@ func joinBoundaryPath(parentPath, name string, _ bool) string {
 	return parentPath + "/" + name
 }
 
-func splitBoundaryPath(path string) []string {
+// SplitBoundaryPath splits a slash-separated boundary path into its boundary
+// names, outermost first; an empty path has none. It is the inverse of the
+// joiner that composes the path, so a reader walking a Release's boundary names
+// down from the top takes its segments here rather than choosing a separator.
+func SplitBoundaryPath(path string) []string {
 	if path == "" {
 		return nil
 	}

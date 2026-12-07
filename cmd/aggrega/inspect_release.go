@@ -131,14 +131,14 @@ func renderReleaseBoundaryHeader(opts inspectOptions, boundaryPath string, rel *
 }
 
 // lookupBoundary walks the authored Release boundary tree to the boundary named
-// by a dotted boundary path, returning the Boundary and whether it was found.
+// by a slash-joined boundary path, returning the Boundary and whether it was found.
 // The path segments index nested Boundaries maps; an empty path or a synthesized
 // default boundary that has no authored counterpart returns found=false.
 func lookupBoundary(rel *types.Release, boundaryPath string) (types.Boundary, bool) {
 	if rel == nil || boundaryPath == "" {
 		return types.Boundary{}, false
 	}
-	segments := strings.Split(boundaryPath, ".")
+	segments := resolver.SplitBoundaryPath(boundaryPath)
 	current := rel.Spec.Boundaries
 	var b types.Boundary
 	for i, seg := range segments {

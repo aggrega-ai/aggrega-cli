@@ -969,14 +969,14 @@ func TestSplitBoundaryPath_SlashSeparatedTokens(t *testing.T) {
 		{"/leading", []string{"", "leading"}},
 	}
 	for _, c := range cases {
-		got := splitBoundaryPath(c.path)
+		got := SplitBoundaryPath(c.path)
 		if len(got) != len(c.want) {
-			t.Errorf("splitBoundaryPath(%q) length = %d; want %d (got %v)", c.path, len(got), len(c.want), got)
+			t.Errorf("SplitBoundaryPath(%q) length = %d; want %d (got %v)", c.path, len(got), len(c.want), got)
 			continue
 		}
 		for i := range got {
 			if got[i] != c.want[i] {
-				t.Errorf("splitBoundaryPath(%q)[%d] = %q; want %q", c.path, i, got[i], c.want[i])
+				t.Errorf("SplitBoundaryPath(%q)[%d] = %q; want %q", c.path, i, got[i], c.want[i])
 			}
 		}
 	}
@@ -997,7 +997,7 @@ func FuzzSplitBoundaryPath(f *testing.F) {
 	f.Add("/leading")
 	f.Add("//double//")
 	f.Fuzz(func(t *testing.T, path string) {
-		tokens := splitBoundaryPath(path)
+		tokens := SplitBoundaryPath(path)
 		// Empty path → nil tokens contract; assert directly.
 		if path == "" {
 			if tokens != nil {
