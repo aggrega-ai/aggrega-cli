@@ -369,7 +369,10 @@ func crossCheckProviderContract(entityIdentity string, want, got ProviderContrac
 // that names the first bool field to differ as input_kinds.<json name>, or nil
 // when every field agrees. Reading the fields reflectively means a kind added to
 // [InputKinds] is compared without an edit here. want and got must be the same
-// struct type; a field that is not a bool is not an input kind and is skipped.
+// struct type, and every field of it must be a bool that encodes under its own
+// json name: a field of another type, an embedded struct or a field the json
+// encoding omits is refused, because the comparison could not read it and a
+// disagreement on it would pass unchecked.
 //
 // Other readers key on a single kind on purpose, each for what that kind alone
 // decides: the plugin command's listing, the annotation-support check, the
@@ -382,9 +385,15 @@ func crossCheckInputKinds(entityIdentity string, want, got any) error {
 	}
 	t := w.Type()
 	for i := 0; i < t.NumField(); i++ {
-		if t.Field(i).Type.Kind() != reflect.Bool {
-			continue
+		field := t.Field(i)
+		tag := field.Tag.Get("json")
+		if field.Type.Kind() != reflect.Bool || field.Anonymous || tag == "-" {
+			return fmt.Errorf(
+				"entity %q: input kinds field %s of %s is not a bool carried under its json name, so it cannot be compared: %w",
+				entityIdentity, field.Name, t, ErrWasmContractMismatch())
 		}
+	}
+	for i := 0; i < t.NumField(); i++ {
 		if w.Field(i).Bool() == g.Field(i).Bool() {
 			continue
 		}

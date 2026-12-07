@@ -489,6 +489,40 @@ func TestInputKindsCrossCheckCoversEveryField(t *testing.T) {
 	}
 }
 
+// TestInputKindsCrossCheckRefusesAFieldItCannotRead holds a struct whose field is
+// not a bool, is embedded, or is omitted from the json encoding to a refusal, so
+// a later input kind of another shape cannot pass the comparison unchecked.
+func TestInputKindsCrossCheckRefusesAFieldItCannotRead(t *testing.T) {
+	type inner struct {
+		X bool `json:"x"`
+	}
+	cases := map[string]any{
+		"non-bool field": struct {
+			A bool   `json:"a"`
+			N string `json:"n"`
+		}{},
+		"embedded struct": struct {
+			A bool `json:"a"`
+			inner
+		}{},
+		"json dash": struct {
+			A bool `json:"a"`
+			H bool `json:"-"`
+		}{},
+	}
+	for name, v := range cases {
+		t.Run(name, func(t *testing.T) {
+			err := crossCheckInputKinds("catalog/p", v, v)
+			if err == nil {
+				t.Fatal("an unreadable field passed the cross-check")
+			}
+			if !errors.Is(err, ErrWasmContractMismatch()) {
+				t.Errorf("error does not wrap ErrWasmContractMismatch: %v", err)
+			}
+		})
+	}
+}
+
 // TestCrossCheckNamesTheDisagreeingInputKind keeps the load-time diagnostic for
 // each declared input kind in its json-name form.
 func TestCrossCheckNamesTheDisagreeingInputKind(t *testing.T) {
