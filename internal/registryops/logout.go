@@ -78,6 +78,11 @@ func Logout(ctx context.Context, opts LogoutOptions) (LogoutResult, error) {
 		}
 		store = s
 	}
+	// The plaintext credential store ignores its context, so the withdrawal is
+	// checked here, immediately before the write, rather than left to it.
+	if err := stopped(ctx); err != nil {
+		return res, err
+	}
 	if err := store.Delete(ctx, opts.Registry); err != nil {
 		return res, fmt.Errorf("aggrega logout: remove credential for %s: %w", opts.Registry, err)
 	}
