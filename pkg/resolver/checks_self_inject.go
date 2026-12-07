@@ -97,7 +97,7 @@ var selfInjectBlockAllowed = constraint.Check[
 		if len(v.DeclaredInjectMechanismNames(componentType)) > 0 {
 			return nil
 		}
-		return []constraint.Objection{s.RaiseAt(ErrSelfInjectForbidden(), "inject", componentType)}
+		return []constraint.Objection{s.RaiseAt(ErrSelfInjectForbidden(), constraint.AuthoredKeyInject, componentType)}
 	},
 }
 

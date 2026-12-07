@@ -164,6 +164,11 @@ const (
 	MappingAxisName = authoredKeyName
 )
 
+// AuthoredKeyInject is the authored key of a component's own injection block.
+// A rule that positions a finding at that block takes the key from here, so the
+// word the rule names and the segment the finding is positioned at are one value.
+const AuthoredKeyInject = authoredKeyInject
+
 // The two blocks a Recipe declares output-label keys in. A rule reading
 // [DocumentOutputLabelSubject.OutputLabelBlock] compares against these rather
 // than against a literal of its own, and a caller presenting a block names one
