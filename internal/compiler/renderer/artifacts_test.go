@@ -654,7 +654,7 @@ spec:
 	}
 }
 
-// ----- placer: Q1a malformed metadata.labels rejected with CATALOG_ERROR -----
+// ----- placer: malformed metadata.labels rejected with CATALOG_ERROR -----
 
 func TestSpliceArtifactProvenance_RejectsMalformedMetadataLabels(t *testing.T) {
 	t.Parallel()
