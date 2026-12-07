@@ -46,6 +46,16 @@ func attachmentLocalsFR(name string, locals ...string) *types.FeatureRecipe {
 	return fr
 }
 
+// boundaryScopeLocalsFR is the FeatureRecipe a boundary-scope attachment binds: the
+// same locals block, declaring the execution scope the boundary-rooted rules speak
+// for. A FeatureRecipe stating no scope generates per component, and those rules
+// leave its block to the node-rooted ones.
+func boundaryScopeLocalsFR(name string, locals ...string) *types.FeatureRecipe {
+	fr := attachmentLocalsFR(name, locals...)
+	fr.Spec.ExecutionScope = executionScopeBoundary
+	return fr
+}
+
 // attachmentLocalsWorld builds the render products the described stage's locals
 // rules read: a graph carrying one node with one attachment and one boundary
 // carrying one boundary-scope attachment, the Release document the boundary
@@ -304,7 +314,7 @@ func TestTheBoundaryAttachmentLocalsRulesAreReachedAndTheirObjectionsHalt(t *tes
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			boundaryFR := attachmentLocalsFR(boundaryLocalsRecipeName, tc.locals...)
+			boundaryFR := boundaryScopeLocalsFR(boundaryLocalsRecipeName, tc.locals...)
 			// The node-carried attachment carries a legal block, so anything raised
 			// here is the boundary axis's own finding.
 			nodeFR := attachmentLocalsFR(attachmentLocalsRecipeName, legalAttachmentLocals()...)
@@ -328,7 +338,7 @@ func TestTheBoundaryAttachmentLocalsRulesAreReachedAndTheirObjectionsHalt(t *tes
 
 	t.Run("a legal block is admitted", func(t *testing.T) {
 		t.Parallel()
-		boundaryFR := attachmentLocalsFR(boundaryLocalsRecipeName, "host", "db", "endpoint", "{{ .locals.host }}:5432")
+		boundaryFR := boundaryScopeLocalsFR(boundaryLocalsRecipeName, "host", "db", "endpoint", "{{ .locals.host }}:5432")
 		nodeFR := attachmentLocalsFR(attachmentLocalsRecipeName, legalAttachmentLocals()...)
 		if halt := declaredAttachmentLocalsHalt(t, nodeFR, boundaryFR); halt != nil {
 			t.Fatalf("the rules refused a block whose only reference reads a sibling above it: %v", halt)
@@ -408,7 +418,7 @@ func TestTheAttachmentLocalsOwnersAreSeparateAxes(t *testing.T) {
 	// The fault on the node-carried block only.
 	nodeOnly := declaredAttachmentLocalsHalt(t,
 		attachmentLocalsFR(attachmentLocalsRecipeName, offending...),
-		attachmentLocalsFR(boundaryLocalsRecipeName, legal...),
+		boundaryScopeLocalsFR(boundaryLocalsRecipeName, legal...),
 	)
 	if nodeOnly == nil || !errors.Is(nodeOnly, ErrLocalsForwardReference()) {
 		t.Fatalf("the node-carried fault was not reported: %v", nodeOnly)
@@ -420,7 +430,7 @@ func TestTheAttachmentLocalsOwnersAreSeparateAxes(t *testing.T) {
 	// The fault on the boundary-rooted block only.
 	boundaryOnly := declaredAttachmentLocalsHalt(t,
 		attachmentLocalsFR(attachmentLocalsRecipeName, legal...),
-		attachmentLocalsFR(boundaryLocalsRecipeName, offending...),
+		boundaryScopeLocalsFR(boundaryLocalsRecipeName, offending...),
 	)
 	if boundaryOnly == nil || !errors.Is(boundaryOnly, ErrLocalsForwardReference()) {
 		t.Fatalf("the boundary-rooted fault was not reported: %v", boundaryOnly)
@@ -434,7 +444,7 @@ func TestTheAttachmentLocalsOwnersAreSeparateAxes(t *testing.T) {
 	// is the breadth the declaration adds.
 	both := declaredAttachmentLocalsHalt(t,
 		attachmentLocalsFR(attachmentLocalsRecipeName, offending...),
-		attachmentLocalsFR(boundaryLocalsRecipeName, offending...),
+		boundaryScopeLocalsFR(boundaryLocalsRecipeName, offending...),
 	)
 	if both == nil {
 		t.Fatal("two planted faults produced no halt at all")
@@ -465,7 +475,7 @@ func TestTheAttachmentLocalsRulesReadTheFactsTheRenderSupplies(t *testing.T) {
 	t.Parallel()
 
 	nodeFR := attachmentLocalsFR(attachmentLocalsRecipeName, "base", "svc", "derived", "{{ .locals.base }}")
-	boundaryFR := attachmentLocalsFR(boundaryLocalsRecipeName, "host", "db")
+	boundaryFR := boundaryScopeLocalsFR(boundaryLocalsRecipeName, "host", "db")
 	graph, _, lookup := attachmentLocalsWorld(nodeFR, boundaryFR)
 
 	view := newDescribedView(
