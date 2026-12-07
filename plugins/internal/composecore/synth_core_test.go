@@ -94,9 +94,9 @@ func TestInitContainerRestartPolicyOverrideIsReported(t *testing.T) {
 // TestHyphenatedVolumeKeyDerivesItsNamedVolume builds a Workload whose volume
 // key carries a hyphen through the compose synthesis and asserts the named
 // volume the fragment declares and the source the mount reads. The derived
-// name is written out: the node, a doubled hyphen, then the key with its own
-// hyphen escaped, so a node and key that both carry hyphens cannot be re-split
-// into a different pair.
+// name is written out: the node, the doubled-hyphen separator, then the key as
+// authored. The key's single hyphen is kept because a letter follows it, and
+// the separator is never a single hyphen.
 func TestHyphenatedVolumeKeyDerivesItsNamedVolume(t *testing.T) {
 	t.Parallel()
 	w := &types.Workload{APIVersion: "aggrega.ai/v1beta1", Kind: "Workload"}
