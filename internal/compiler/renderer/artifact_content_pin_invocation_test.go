@@ -304,5 +304,6 @@ func pinPinnedInput(t *testing.T, pins recipepin.Lookup) renderer.RendererInput 
 	// and a fixture that supplied it any other way would be proving a route the
 	// product does not take.
 	input.RecordedPins = pins
+	input = renderer.WithGraphEnumerationForTest(input)
 	return input
 }

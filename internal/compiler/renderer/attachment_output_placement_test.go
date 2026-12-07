@@ -59,6 +59,7 @@ func placementHostedInput(hosts []string, instance, featureType string) renderer
 	input.Graph.Spec.FeatureValuesMapping = fvm
 	input.FeatureOrder = order
 	input.GraphView = placementGraphFacts{}
+	input = renderer.WithGraphEnumerationForTest(input)
 	return input
 }
 
@@ -132,6 +133,7 @@ func placementTwoAttachmentsOnOneHostInput(host string, instanceTypes [][2]strin
 	input.Graph.Spec.FeatureValuesMapping = fvm
 	input.FeatureOrder = ir.FeatureOrder{host: order}
 	input.GraphView = placementGraphFacts{}
+	input = renderer.WithGraphEnumerationForTest(input)
 	return input
 }
 

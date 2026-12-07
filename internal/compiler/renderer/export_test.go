@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -174,3 +176,42 @@ func runCrossBoundaryLinkPass(
 	}
 	return warnings, filesByPath, err
 }
+
+// WithGraphEnumerationForTest returns input carrying an enumeration of its
+// graph's component instances beside the presentation it already carries.
+//
+// A render handed a presentation needs the enumeration beside it, or it is
+// refused. The node axis is the build's own: each instance is described by the
+// one constructor the build's enumeration describes it with, so a rule asked of
+// each node is positioned and keyed exactly as in a build. The attachment and
+// connection axes answer empty, because a fixture's presentation answers only the
+// facts its own proof reads, and a rule asked about an attachment would read
+// facts the fixture never modelled. A proof about a rule over attachments or
+// connections supplies its own enumeration.
+//
+// An input carrying no graph or no presentation is returned unchanged, so a
+// render handed neither stays a render handed neither.
+func WithGraphEnumerationForTest(input RendererInput) RendererInput {
+	if input.Graph == nil || input.GraphView == nil {
+		return input
+	}
+	var nodes []constraint.NodeInstance
+	for id, node := range input.Graph.Spec.Nodes.All() {
+		nodes = append(nodes, ir.NodeInstanceOf(id, node))
+	}
+	input.GraphCoordinates = componentEnumeration{nodes: nodes}
+	return input
+}
+
+// componentEnumeration is the enumeration [WithGraphEnumerationForTest] supplies:
+// the graph's component instances, in the order the graph holds them, and no
+// attachment or connection.
+type componentEnumeration struct {
+	nodes []constraint.NodeInstance
+}
+
+func (e componentEnumeration) Nodes() []constraint.NodeInstance { return e.nodes }
+
+func (componentEnumeration) Attachments(string) []string { return nil }
+
+func (componentEnumeration) Edges() []constraint.EdgeInstance { return nil }

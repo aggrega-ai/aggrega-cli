@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 // selfReportRefusalReporter is a presentation that records the plugin
@@ -129,13 +130,33 @@ type describedStageAxes interface {
 // a configuration that today renders. The rules are therefore not invoked when
 // the render was given no resolution, which is the same short-circuit the
 // executor takes for the same reason.
+//
+// # A presentation without its enumeration
+//
+// The two absences are different questions, and every invocation over this
+// stage keeps them apart alike. An absent presentation is a render whose caller
+// supplied no presentation of the finalised graph, and no rule over this stage
+// is asked anything there. An absent enumeration beneath a present presentation
+// is not an outcome but a broken arrangement: both are built from the same
+// finalised graph at one site, and a rule invoked over no subject reports
+// exactly what a rule that ran and approved reports. So it halts through
+// [incompleteInputsHalt] rather than returning nothing, before any fact is read,
+// and ahead of the plugin-resolution short-circuit above, which is about what a
+// complete input asks rather than whether the input is complete.
 func runDescribedStageRules(
 	ctx context.Context,
 	view constraint.DescribedView,
 	coordinates describedStageAxes,
 	pluginResolutionWired bool,
 ) error {
-	if view == nil || coordinates == nil || !pluginResolutionWired {
+	if view == nil {
+		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the pipeline steps could not be checked against what their plugins declare")
+	}
+	if !pluginResolutionWired {
 		return nil
 	}
 
@@ -303,8 +324,12 @@ func runBoundaryScopeAttachmentRule(
 	view constraint.DescribedView,
 	coordinates boundaryScopeAttachmentAxes,
 ) error {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the attachments that generate once for a boundary could not be checked for a boundary declaring them")
 	}
 	raised, err := constraint.RunOnNodeAttachments(
 		ctx.Err, coordinates, coordinates, view,
@@ -371,8 +396,12 @@ func runAuthoredProvidesRule(
 	view constraint.DescribedView,
 	coordinates authoredProvidesAxes,
 ) error {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the provides entries could not be checked for reaching outside the data they are evaluated against")
 	}
 	raised, err := constraint.RunOnNodeProvidesKeys(
 		ctx.Err, coordinates, coordinates, view, ProvidesTemplateSelfContained,
@@ -465,8 +494,12 @@ func runRenderedNameRule(
 	view constraint.DescribedView,
 	coordinates renderedNameAxes,
 ) error {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the templates could not be checked for reading a name the provider does not report")
 	}
 	raised, err := constraint.RunOnNodeProvidesKeys(
 		ctx.Err, coordinates, coordinates, view, ProvidesTemplateRenderedNameAvailable,
@@ -553,8 +586,12 @@ func runCallerRenderFactsRule(
 	view constraint.DescribedView,
 	coordinates connectionRenderFactsAxes,
 ) error {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the attachment templates and pipeline steps could not be checked for reading their callers' render facts")
 	}
 	raised, err := constraint.RunOnNodeAttachmentTemplateFields(
 		ctx.Err, coordinates, coordinates, coordinates, view,
@@ -601,8 +638,13 @@ func runTargetRenderFactsRule(
 	view constraint.DescribedView,
 	coordinates connectionRenderFactsAxes,
 ) error {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the attachment templates and pipeline steps could not be checked for reading the render facts "+
+				"of the components their host is wired to")
 	}
 	raised, err := constraint.RunOnNodeAttachmentTemplateFields(
 		ctx.Err, coordinates, coordinates, coordinates, view,
@@ -711,8 +753,12 @@ func runArtifactsEntryImportRule(
 	view constraint.DescribedView,
 	coordinates artifactsEntryImportAxes,
 ) error {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the artifacts entries could not be checked for a library import the compiler cannot resolve")
 	}
 
 	raised, err := constraint.RunOnNodeArtifactsEntries(
@@ -831,8 +877,12 @@ func runValuesMappingImportRule(
 	view constraint.DescribedView,
 	coordinates recipeImportFieldAxes,
 ) error {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the values-mapping imports could not be checked for an import the compiler cannot resolve")
 	}
 
 	raised, err := constraint.RunOnNodeRecipeImportFields(
@@ -915,8 +965,12 @@ func runWorkloadImportRule(
 	view constraint.DescribedView,
 	coordinates recipeImportFieldAxes,
 ) error {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the workload imports could not be checked for an import the compiler cannot resolve")
 	}
 
 	raised, err := constraint.RunOnNodeRecipeImportFields(
@@ -1009,8 +1063,12 @@ func runAuthoredLocalsRule(
 	view constraint.DescribedView,
 	coordinates authoredLocalsAxes,
 ) error {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the locals entries could not be checked for reading a sibling they cannot")
 	}
 	// Each rule is named at its own call site rather than iterated over as a list.
 	// That is not style: the derivation that reports which declared rules a build
@@ -1152,8 +1210,12 @@ func runAuthoredTemplateFieldRule(
 	view constraint.DescribedView,
 	coordinates authoredTemplateFieldAxes,
 ) error {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the template fields could not be checked for reaching outside the context they are evaluated against")
 	}
 	raised, err := constraint.RunOnBoundaryAttachmentTemplateFields(
 		ctx.Err, coordinates, coordinates, coordinates, view,
@@ -1246,8 +1308,12 @@ func runAuthoredPathTemplateRule(
 	view constraint.DescribedView,
 	coordinates authoredPathTemplateAxes,
 ) error {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the path templates could not be checked for reaching outside the context they are evaluated against")
 	}
 	raised, err := constraint.RunOnBoundaryPathTemplateFields(
 		ctx.Err, coordinates, coordinates, view,
@@ -1320,8 +1386,12 @@ func runOmitsProviderRule(
 	view constraint.DescribedView,
 	coordinates omitsProviderAxes,
 ) error {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the documents declaring omits could not be checked against the provider that renders them")
 	}
 	raised, err := constraint.RunOnNodes(
 		ctx.Err, coordinates, view, OmitsProviderHonoursTheEntries,
@@ -1380,8 +1450,12 @@ func runBoundaryArtifactsProviderRule(
 	view constraint.DescribedView,
 	coordinates boundaryArtifactsProviderAxes,
 ) error {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the Recipes declaring boundary artifacts could not be checked against the provider that renders them")
 	}
 	raised, err := constraint.RunOnNodeRecipeBoundaryBlocks(
 		ctx.Err, coordinates, coordinates, view, BoundaryArtifactsProviderAcceptsTheFiles,
@@ -1442,8 +1516,12 @@ func runCrossBoundaryLinkProviderRule(
 	view constraint.DescribedView,
 	coordinates crossBoundaryLinkAxis,
 ) ([]Diagnostic, error) {
-	if view == nil || coordinates == nil {
+	if view == nil {
 		return nil, nil
+	}
+	if coordinates == nil {
+		return nil, incompleteInputsHalt(cerrors.SourceLocation{},
+			"the connections could not be checked for ends that render through two providers")
 	}
 	raised, err := constraint.RunOnEdges(
 		ctx.Err, coordinates, view, CrossBoundaryLinkEndsShareOneProvider,

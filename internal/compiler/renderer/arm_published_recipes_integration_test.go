@@ -590,7 +590,7 @@ func renderArmPublished(t *testing.T, c armPublishedCase) (map[string]renderer.A
 	if c.password {
 		lookup.FeatureRecipe = armPublishedPassword(t, cmp.Or(c.passwordSlot, "password"), &input)
 	}
-	result, err := renderer.RenderAll(context.Background(), input, lookup, wasmEngineFactory(t))
+	result, err := renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, wasmEngineFactory(t))
 	if err != nil {
 		return nil, err
 	}
@@ -859,7 +859,7 @@ func renderTerraformRedis(t *testing.T, version, node string) (map[string]render
 		},
 		FeatureRecipe: func(_, _ string) (*types.FeatureRecipe, bool) { return nil, false },
 	}
-	result, err := renderer.RenderAll(context.Background(), input, lookup, wasmEngineFactory(t))
+	result, err := renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, wasmEngineFactory(t))
 	if err != nil {
 		return nil, err
 	}

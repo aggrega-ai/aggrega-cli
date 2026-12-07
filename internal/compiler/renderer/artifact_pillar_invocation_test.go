@@ -41,6 +41,7 @@ func invocationInput(t *testing.T) renderer.RendererInput {
 	t.Helper()
 	input := monitoringFeatureInput(t)
 	input.GraphView = invocationGraphFacts{}
+	input = renderer.WithGraphEnumerationForTest(input)
 	return input
 }
 

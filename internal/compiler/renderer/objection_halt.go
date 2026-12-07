@@ -167,3 +167,31 @@ func objectionsAsAdvisories(objections []constraint.Objection) []Diagnostic {
 	}
 	return out
 }
+
+// incompleteInputsHalt is the halt a check returns when it is reached holding a
+// presentation but not an input the rules over that presentation need: the
+// enumeration of the subjects they are invoked once per, the retention the
+// presentation answers from, or the node the walk is at.
+//
+// It halts rather than returning nothing because the two are indistinguishable
+// to every reader downstream: a rule left uninvoked reports exactly what a rule
+// that ran and approved reports. Every input it names is installed beside the
+// presentation by the one site inside this package that builds a render's
+// products, so the halt is reachable only by assembling a render's input
+// directly; it is what makes that arrangement an enforced guarantee rather than
+// one a later change could quietly undo.
+//
+// unchecked says what could not be checked and opens the message, and at
+// positions it. The rest of the wording is this function's, so every check
+// refusing the condition reads alike: the fault is the compiler's rather than
+// the author's. The halt carries the catalog category because every category
+// attributes a fault to a document or a producer and none of them says the
+// compiler reached a check without its inputs, so the wording carries the
+// attribution the category cannot. It names no registered condition, because a
+// fault in the compiler has no authoring surface to send a reader to.
+func incompleteInputsHalt(at cerrors.SourceLocation, unchecked string) error {
+	return cerrors.Unidentified(cerrors.CatalogError, at,
+		unchecked+" — internal error: the check's inputs were incomplete. This is a fault in the "+
+			"compiler rather than in the catalog, so there is nothing to correct in any document",
+		nil, nil)
+}

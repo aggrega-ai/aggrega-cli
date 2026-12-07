@@ -569,3 +569,301 @@ func TestEveryPresentationEmbeddingDescribedViewReportsSelfReportRefusals(t *tes
 		})
 	}
 }
+
+// enumeratesNoComponent is the enumeration of a finalised graph holding nothing:
+// every axis is present and answers empty. The described stage's own coordinates
+// are derived over it, so a runner handed them is handed a present enumeration
+// that names no subject.
+type enumeratesNoComponent struct{}
+
+func (enumeratesNoComponent) Nodes() []constraint.NodeInstance { return nil }
+func (enumeratesNoComponent) Attachments(string) []string      { return nil }
+func (enumeratesNoComponent) Edges() []constraint.EdgeInstance { return nil }
+
+var _ GraphCoordinates = enumeratesNoComponent{}
+
+// presentationWithoutEnumeration is one invocation of rules over a presentation,
+// run twice: once handed the presentation and no enumeration, and once handed the
+// presentation and a present enumeration naming no subject.
+type presentationWithoutEnumeration struct {
+	name    string
+	absent  func() error
+	present func() error
+}
+
+// presentationsWithoutEnumerations is every invocation of rules over a
+// presentation whose enumeration travels beside it, at every stage: the described
+// stage's runners, the inject readings asked of each node inside the walk, and the
+// grouping and assembled-output readings.
+func presentationsWithoutEnumerations() []presentationWithoutEnumeration {
+	ctx := context.Background()
+	answered := func(context.Context, types.PipelineStep) (wasm.PluginDescriptor, error) {
+		return wasm.PluginDescriptor{Capabilities: []string{"helm"}}, nil
+	}
+	view := func() constraint.DescribedView { return unaskedPluginView(answered) }
+	axes := func() *describedStageCoordinates {
+		return newDescribedStageCoordinates(&types.IRGraph{}, enumeratesNoComponent{}, nil, RecipeLookup{}, nil)
+	}
+	// Each described runner below branches on the coordinates rather than passing
+	// them through: a nil pointer reaching an interface parameter would arrive as a
+	// present value, so the absent arm passes the untyped nil the parameter means.
+	described := func(name string, run func(constraint.DescribedView, *describedStageCoordinates) error) presentationWithoutEnumeration {
+		return presentationWithoutEnumeration{
+			name:    name,
+			absent:  func() error { return run(view(), nil) },
+			present: func() error { return run(view(), axes()) },
+		}
+	}
+	// The inject readings asked of each node take the enumeration and the node it
+	// describes, so each is asked twice: without the enumeration, and with one that
+	// does not describe the node the walk is at.
+	hydrated := func(
+		name string,
+		run func(constraint.Cancellation, constraint.HydratedView, constraint.AttachmentEnumerator, constraint.NodeInstance) error,
+	) []presentationWithoutEnumeration {
+		node := constraint.NodeInstance{ID: "svc", AuthoredName: "svc", SourceFile: "aggregate.yaml"}
+		present := func() error { return run(nil, hydratedOver(view()), enumeratesNoComponent{}, node) }
+		return []presentationWithoutEnumeration{
+			{name: name, present: present,
+				absent: func() error { return run(nil, hydratedOver(view()), nil, node) }},
+			{name: name + " over a node the enumeration does not describe", present: present,
+				absent: func() error {
+					return run(nil, hydratedOver(view()), enumeratesNoComponent{}, constraint.NodeInstance{})
+				}},
+		}
+	}
+
+	rows := []presentationWithoutEnumeration{
+		described("runDescribedStageRules", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runDescribedStageRules(ctx, v, nil, true)
+			}
+			return runDescribedStageRules(ctx, v, c, true)
+		}),
+		described("runBoundaryScopeAttachmentRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runBoundaryScopeAttachmentRule(ctx, v, nil)
+			}
+			return runBoundaryScopeAttachmentRule(ctx, v, c)
+		}),
+		described("runAuthoredProvidesRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runAuthoredProvidesRule(ctx, v, nil)
+			}
+			return runAuthoredProvidesRule(ctx, v, c)
+		}),
+		described("runRenderedNameRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runRenderedNameRule(ctx, v, nil)
+			}
+			return runRenderedNameRule(ctx, v, c)
+		}),
+		described("runCallerRenderFactsRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runCallerRenderFactsRule(ctx, v, nil)
+			}
+			return runCallerRenderFactsRule(ctx, v, c)
+		}),
+		described("runTargetRenderFactsRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runTargetRenderFactsRule(ctx, v, nil)
+			}
+			return runTargetRenderFactsRule(ctx, v, c)
+		}),
+		described("runArtifactsEntryImportRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runArtifactsEntryImportRule(ctx, v, nil)
+			}
+			return runArtifactsEntryImportRule(ctx, v, c)
+		}),
+		described("runValuesMappingImportRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runValuesMappingImportRule(ctx, v, nil)
+			}
+			return runValuesMappingImportRule(ctx, v, c)
+		}),
+		described("runWorkloadImportRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runWorkloadImportRule(ctx, v, nil)
+			}
+			return runWorkloadImportRule(ctx, v, c)
+		}),
+		described("runAuthoredLocalsRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runAuthoredLocalsRule(ctx, v, nil)
+			}
+			return runAuthoredLocalsRule(ctx, v, c)
+		}),
+		described("runAuthoredTemplateFieldRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runAuthoredTemplateFieldRule(ctx, v, nil)
+			}
+			return runAuthoredTemplateFieldRule(ctx, v, c)
+		}),
+		described("runAuthoredPathTemplateRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runAuthoredPathTemplateRule(ctx, v, nil)
+			}
+			return runAuthoredPathTemplateRule(ctx, v, c)
+		}),
+		described("runOmitsProviderRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runOmitsProviderRule(ctx, v, nil)
+			}
+			return runOmitsProviderRule(ctx, v, c)
+		}),
+		described("runBoundaryArtifactsProviderRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runBoundaryArtifactsProviderRule(ctx, v, nil)
+			}
+			return runBoundaryArtifactsProviderRule(ctx, v, c)
+		}),
+		described("runCrossBoundaryLinkProviderRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				_, err := runCrossBoundaryLinkProviderRule(ctx, v, nil)
+				return err
+			}
+			_, err := runCrossBoundaryLinkProviderRule(ctx, v, c)
+			return err
+		}),
+		{
+			name: "runDispatchedStageRules without its group axes",
+			absent: func() error {
+				return runDispatchedStageRules(ctx, dispatchedOver(view()), nil, enumeratesNoLaterSubject{})
+			},
+			present: func() error {
+				return runDispatchedStageRules(ctx, dispatchedOver(view()), enumeratesNoLaterSubject{}, enumeratesNoLaterSubject{})
+			},
+		},
+		{
+			name: "runDispatchedStageRules without its boundary attachments",
+			absent: func() error {
+				return runDispatchedStageRules(ctx, dispatchedOver(view()), enumeratesNoLaterSubject{}, nil)
+			},
+			present: func() error {
+				return runDispatchedStageRules(ctx, dispatchedOver(view()), enumeratesNoLaterSubject{}, enumeratesNoLaterSubject{})
+			},
+		},
+		{
+			name: "runRenderedStageRules",
+			absent: func() error {
+				return runRenderedStageRules(ctx, true, renderedOver(view()), nil)
+			},
+			present: func() error {
+				return runRenderedStageRules(ctx, true, renderedOver(view()), enumeratesNoLaterSubject{})
+			},
+		},
+	}
+	rows = append(rows, hydrated("runNodeInjectDeliveryRule", runNodeInjectDeliveryRule)...)
+	rows = append(rows, hydrated("runInjectMappingMechanismRule", runInjectMappingMechanismRule)...)
+	rows = append(rows, hydrated("runNodeInjectMappingDeliveryRule", runNodeInjectMappingDeliveryRule)...)
+	rows = append(rows, hydrated("runInjectMappingUndeliveredKeyRule", runInjectMappingUndeliveredKeyRule)...)
+	return rows
+}
+
+// TestDescribedStageRunnersRefuseAPresentationWithoutItsEnumeration holds every
+// invocation of rules over a presentation to the one arrangement that would let
+// it answer with silence: the presentation present and the enumeration of the
+// subjects its rules are invoked once per absent.
+//
+// A rule invoked over no subject reports exactly what a rule that ran and
+// approved reports, so each invocation must halt there, with the compiler's own
+// internal-error halt: a catalog-category diagnostic naming no registered
+// condition, because no rule ran and nothing an author wrote is at fault. The
+// control hands the same invocation a present enumeration naming no subject and
+// expects nothing back, so the halt is the absent enumeration's and not the
+// presentation's.
+func TestDescribedStageRunnersRefuseAPresentationWithoutItsEnumeration(t *testing.T) {
+	t.Parallel()
+
+	for _, row := range presentationsWithoutEnumerations() {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+
+			if err := withoutPanic(t, row.present); err != nil {
+				t.Fatalf("%s halted over a present enumeration naming no subject, so a halt below is "+
+					"not attributable to the absent one: %v", row.name, err)
+			}
+			err := withoutPanic(t, row.absent)
+			if err == nil {
+				t.Fatalf("%s answered a presentation without its enumeration with silence", row.name)
+			}
+			var diag *cerrors.CompilerError
+			if !errors.As(err, &diag) {
+				t.Fatalf("%s refused with %T, not a categorised diagnostic: %v", row.name, err, err)
+			}
+			if diag.Category() != cerrors.CatalogError {
+				t.Errorf("%s refused under %q, want %q", row.name, diag.Category(), cerrors.CatalogError)
+			}
+			if code, coded := cerrors.CodeOf(err); coded {
+				t.Errorf("%s refused under the registered condition %s, which a rule raises; no rule ran", row.name, code)
+			}
+		})
+	}
+}
+
+// TestARenderHandedAPresentationWithoutItsEnumerationIsRefusedBeforeAnythingRuns
+// holds the render itself to the same arrangement, where the presentation is the
+// caller's: a render handed the presentation of the finalised graph without the
+// enumeration of that graph halts before any provider is asked anything. The
+// control is the same input with the enumeration, which renders; the
+// counter-control hands neither, which also renders, because a render presenting
+// nothing is asked none of the rules declared over a presentation.
+func TestARenderHandedAPresentationWithoutItsEnumerationIsRefusedBeforeAnythingRuns(t *testing.T) {
+	t.Parallel()
+
+	render := func(input RendererInput) (int, error) {
+		asked := 0
+		factory := collisionFactory(false)
+		_, err := RenderAll(context.Background(), input, collisionLookup(collideNothing),
+			func(capability string) (Provider, error) {
+				asked++
+				return factory(capability)
+			})
+		return asked, err
+	}
+
+	if asked, err := render(collisionInput()); err != nil {
+		t.Fatalf("the control render did not complete, so the refusal below is not attributable: %+v", err)
+	} else if asked == 0 {
+		t.Fatal("the control render asked no provider anything, so 'before anything runs' below proves nothing")
+	}
+
+	neither := collisionInput()
+	neither.GraphView, neither.GraphCoordinates = nil, nil
+	if _, err := render(neither); err != nil {
+		t.Fatalf("a render handed neither a presentation nor an enumeration was refused: %+v", err)
+	}
+
+	withoutEnumeration := collisionInput()
+	withoutEnumeration.GraphCoordinates = nil
+	asked, err := render(withoutEnumeration)
+	if err == nil {
+		t.Fatal("a render handed a presentation without its enumeration completed")
+	}
+	if asked != 0 {
+		t.Errorf("the render asked a provider %d time(s) before refusing its input", asked)
+	}
+	var diag *cerrors.CompilerError
+	if !errors.As(err, &diag) {
+		t.Fatalf("the render refused with %T, not a categorised diagnostic: %v", err, err)
+	}
+	if diag.Category() != cerrors.CatalogError {
+		t.Errorf("the render refused under %q, want %q", diag.Category(), cerrors.CatalogError)
+	}
+	if code, coded := cerrors.CodeOf(err); coded {
+		t.Errorf("the render refused under the registered condition %s, which a rule raises; no rule ran", code)
+	}
+}
+
+// withoutPanic runs one invocation and fails the test, rather than the binary,
+// when it panics.
+func withoutPanic(t *testing.T, run func() error) (err error) {
+	t.Helper()
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("the invocation panicked: %v", r)
+		}
+	}()
+	return run()
+}

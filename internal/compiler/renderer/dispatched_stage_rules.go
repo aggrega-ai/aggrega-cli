@@ -75,6 +75,12 @@ type dispatchedStageAttachmentAxes interface {
 // self-report the presentation could not obtain is named in place of a halt a
 // reading raised from the zero value it was answered with instead.
 //
+// An absent presentation is a render whose caller supplied none, and nothing is
+// asked there. An absent axis beneath a present presentation is a broken
+// arrangement rather than an outcome, for the reason the described stage's
+// invocation gives, so it halts through [incompleteInputsHalt] before any fact
+// is read.
+//
 // The cancellation signal is the caller's own, so a walk over a large grouping
 // stops within one boundary of the caller asking it to.
 func runDispatchedStageRules(
@@ -83,8 +89,13 @@ func runDispatchedStageRules(
 	coordinates dispatchedStageAxes,
 	attachments dispatchedStageAttachmentAxes,
 ) error {
-	if view == nil || coordinates == nil || attachments == nil {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil || attachments == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the grouping of the rendered nodes could not be checked for where each group assembles and "+
+				"what assembles it")
 	}
 	raised, err := constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,

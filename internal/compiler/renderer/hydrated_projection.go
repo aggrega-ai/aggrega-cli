@@ -720,9 +720,8 @@ type attachmentOwnerInputs struct {
 // The condition is unreachable while the retention and the presentation are
 // installed together at the one site that builds an owner; the halt is what makes
 // that an enforced guarantee rather than an arrangement a later change could
-// quietly undo. Its wording says the fault is the compiler's rather than the
-// author's, because the halt carries a catalog category and no category attributes
-// a fault to the compiler reaching a check without its inputs.
+// quietly undo. It is [incompleteInputsHalt], whose wording says the fault is the
+// compiler's rather than the author's.
 func (i attachmentOwnerInputs) readableFacts(
 	findingFile, outputName string,
 ) (constraint.HydratedView, error) {
@@ -747,10 +746,7 @@ func (i attachmentOwnerInputs) readableHydratedFacts(
 		return nil, nil
 	}
 	if i.into == nil {
-		return nil, cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},
-			unchecked+" — internal error: the check's inputs were incomplete. This is a fault in "+
-				"the compiler rather than in the FeatureRecipe, so there is nothing to correct in "+
-				"the catalog", nil, nil)
+		return nil, incompleteInputsHalt(cerrors.SourceLocation{File: findingFile}, unchecked)
 	}
 	return i.facts, nil
 }
@@ -785,11 +781,9 @@ func (i attachmentOwnerInputs) readableEmittedFacts(
 				"FeatureRecipe, so there is nothing to correct in the catalog", nil, nil)
 	}
 	if i.emittedInto == nil {
-		return nil, cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},
+		return nil, incompleteInputsHalt(cerrors.SourceLocation{File: findingFile},
 			"the files this FeatureRecipe emitted could not be checked for two of its blocks "+
-				"meeting on one output name — internal error: the check's inputs were incomplete. "+
-				"This is a fault in the compiler rather than in the FeatureRecipe, so there is "+
-				"nothing to correct in the catalog", nil, nil)
+				"meeting on one output name")
 	}
 	return i.emittedFacts, nil
 }

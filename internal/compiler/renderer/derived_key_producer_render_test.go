@@ -135,7 +135,7 @@ func runTwoBoundaryFeatureRender(
 	}
 
 	factory := func(string) (renderer.Provider, error) { return hostLabelEngine{declare: declare}, nil }
-	return renderer.RenderAll(context.Background(), input, lookup, factory)
+	return renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, factory)
 }
 
 func sortedKeysOf[V any](m map[string]V) []string {
@@ -431,5 +431,5 @@ func runHostLabelRenderDeclaring(
 	}
 
 	factory := func(string) (renderer.Provider, error) { return hostLabelEngine{declare: declare}, nil }
-	return renderer.RenderAll(context.Background(), input, lookup, factory)
+	return renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, factory)
 }

@@ -992,6 +992,21 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		return nil, err
 	}
 
+	// A presentation of the finalised graph handed without the enumeration of the
+	// same graph is refused here, before anything runs. The rules declared over
+	// what this render's plugins report, and the ones asked of each node inside the
+	// walk, are invoked once per subject that enumeration names, so a render holding
+	// the one without the other would ask them about nothing — and a rule invoked
+	// over no subject reports exactly what a rule that ran and approved reports. The
+	// build supplies both from one site. A caller assembling a render's input
+	// directly supplies both or neither, and one supplying neither is asked none of
+	// those rules, as the two fields state.
+	if input.GraphView != nil && input.GraphCoordinates == nil {
+		return nil, incompleteInputsHalt(cerrors.SourceLocation{},
+			"the components, attachments and boundaries of this render could not be checked "+
+				"against the rules declared over them")
+	}
+
 	// Install this render's step-plugin retention before anything runs a
 	// pipeline. The input travels by value, so every copy downstream carries the
 	// same set and a plugin named at several sites is described once. It starts
@@ -1050,7 +1065,10 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	// The enumeration is checked for absence here rather than inside: an absent
 	// one held behind the axis interface is a present value that answers nothing,
 	// and a rule invoked zero times reports exactly what a rule that ran and
-	// approved reports.
+	// approved reports. It is absent here only for a render whose caller supplied
+	// no presentation either, because a presentation without its enumeration was
+	// refused at the top of the render, and such a render is asked none of these
+	// rules.
 	if describedAxes := newDescribedStageCoordinates(
 		graph, input.GraphCoordinates, nodeRecipes, recipeLookup, input.ResolveResult,
 	); describedAxes != nil {
@@ -1485,8 +1503,10 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	// its authored name and the subsystem path it was reached through are what a
 	// finding's position is assembled from — and the enumeration answers with a
 	// slice, so indexing it here is what keeps the walk from scanning it per node.
-	// An absent enumeration leaves the map empty, and a rule handed a zero
-	// instance is not invoked; that is checked where the rule is asked.
+	// An absent enumeration leaves the map empty, which only a render whose caller
+	// supplied no presentation either reaches. Where a presentation is present, a
+	// rule handed a zero instance halts rather than passing; that is checked where
+	// the rule is asked.
 	nodeInstances := map[string]constraint.NodeInstance{}
 	if input.GraphCoordinates != nil {
 		for _, instance := range input.GraphCoordinates.Nodes() {
@@ -3155,7 +3175,9 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	// The enumeration is checked for absence here rather than inside: an absent one
 	// held behind the axis interface is a present value that answers nothing, and a
 	// rule invoked zero times reports exactly what a rule that ran and approved
-	// reports.
+	// reports. It is absent only for a render that grouped nothing, which leaves no
+	// group for a rule to be asked about: an empty subject set rather than a missing
+	// enumeration.
 	// One enumeration over the grouping serves both stages keyed by it: the rules
 	// declared over how the nodes were grouped, here, and the rules declared over
 	// what those groups assembled, further down. Its two axes are the grouping's
@@ -3501,7 +3523,8 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	// The enumeration is checked for absence here rather than inside: an absent one
 	// held behind the axis interface is a present value that answers nothing, and a
 	// rule invoked zero times reports exactly what a rule that ran and approved
-	// reports.
+	// reports. It is absent only for a render that grouped nothing, as at the stage
+	// before this one.
 	if groupAxes != nil {
 		if err := runRenderedStageRules(
 			ctx, input.GraphView != nil, result.RenderedView, groupAxes,

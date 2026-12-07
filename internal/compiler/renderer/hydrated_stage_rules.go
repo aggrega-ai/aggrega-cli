@@ -139,12 +139,9 @@ var (
 // site; the halt is what makes that an enforced guarantee rather than an
 // arrangement a later change could quietly undo.
 //
-// Its wording says the fault is the compiler's rather than the author's, and that
-// there is nothing to correct in the catalog. That is deliberate: the halt carries
-// a catalog category because every category attributes a fault to a document or a
-// producer and none of them says the compiler reached a check without its inputs —
-// so the wording carries the attribution the category cannot, and an author meeting
-// it is not sent looking through a Recipe that is not at fault.
+// The halt is [incompleteInputsHalt], whose wording says the fault is the
+// compiler's rather than the author's, so an author meeting it is not sent looking
+// through a Recipe that is not at fault.
 func runArtifactPillarRule(
 	cancelled constraint.Cancellation,
 	state *PhaseBState,
@@ -155,10 +152,8 @@ func runArtifactPillarRule(
 	}
 	findingFile := artifactFindingFile(state)
 	if state.hydrated == nil {
-		return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},
-			fmt.Sprintf("artifact %q could not be checked against the pillars its Recipe declares — "+
-				"internal error: the check's inputs were incomplete. This is a fault in the compiler "+
-				"rather than in the Recipe, so there is nothing to correct in the catalog", outputName), nil, nil)
+		return incompleteInputsHalt(cerrors.SourceLocation{File: findingFile},
+			fmt.Sprintf("artifact %q could not be checked against the pillars its Recipe declares", outputName))
 	}
 
 	subject := oneRecordedArtifact{
@@ -442,11 +437,9 @@ func runArtifactContentPinRule(
 	}
 	findingFile := artifactFindingFile(state)
 	if state.hydrated == nil {
-		return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},
+		return incompleteInputsHalt(cerrors.SourceLocation{File: findingFile},
 			fmt.Sprintf("artifact %q could not be checked against the content digest recorded for it "+
-				"beside its Recipe — internal error: the check's inputs were incomplete. This is a fault in "+
-				"the compiler rather than in the Recipe, so there is nothing to correct in the "+
-				"catalog", outputName), nil, nil)
+				"beside its Recipe", outputName))
 	}
 
 	subject := oneRecordedArtifact{
@@ -661,17 +654,18 @@ var (
 // output was always going to be discarded, and a node whose render fails for an
 // unrelated reason would report that failure instead of this one.
 //
-// # The two absent inputs are different questions
+// # The absent inputs are different questions
 //
-// An absent presentation, an absent enumeration, or a node the enumeration does
-// not describe all leave the rule uninvoked, and that is the honest outcome
-// rather than a silent skip: the presentation and the enumeration are installed
-// together, unconditionally, by the one assembler inside this package, and the
-// enumeration describes every node the walk visits — so all three states are
-// reachable only by assembling a render's input directly. A caller that does so is
-// asking for a render rather than for a build, and a rule invoked over coordinates
-// the facts were not keyed by, or positioned from an instance carrying no
-// provenance, would be worse than one not invoked.
+// An absent presentation is a render whose caller supplied no presentation of the
+// finalised graph, and the rule is asked nothing there. An absent enumeration, or
+// a node the enumeration does not describe, beneath a present presentation is a
+// broken arrangement rather than an outcome: the presentation and the enumeration
+// are installed together, unconditionally, by the one assembler inside this
+// package, and the enumeration describes every node the walk visits. A rule
+// invoked over coordinates the facts were not keyed by, or positioned from an
+// instance carrying no provenance, would be worse than one not invoked, and one
+// not invoked reports exactly what one that ran and approved reports — so it halts
+// through [incompleteInputsHalt] instead of doing either.
 //
 // The cancellation signal is the caller's own, so a walk over a large attachment
 // set stops within one subject of the caller asking it to.
@@ -681,8 +675,13 @@ func runNodeInjectDeliveryRule(
 	coordinates constraint.AttachmentEnumerator,
 	node constraint.NodeInstance,
 ) error {
-	if view == nil || coordinates == nil || node.ID == "" {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil || node.ID == "" {
+		return incompleteInputsHalt(cerrors.SourceLocation{Instance: node.ID},
+			"the attachments on this component could not be checked for a key another inject source "+
+				"already delivered or a key their FeatureRecipe does not publish")
 	}
 	subject := oneNodesAttachments{node: node, attachments: coordinates}
 	held, err := constraint.RunOnNodeAttachments(
@@ -746,16 +745,12 @@ func runNodeInjectDeliveryRule(
 // against, so a reading gathered after the node walk would refuse the same inputs
 // after every other node had rendered.
 //
-// # The two absent inputs are different questions
+// # The absent inputs are different questions
 //
-// An absent presentation, an absent enumeration, or a node the enumeration does
-// not describe all leave the rule uninvoked, which is the honest outcome rather
-// than a silent skip: the presentation and the enumeration are installed together,
-// unconditionally, by the one assembler inside this package, and the enumeration
-// describes every node the walk visits — so all three states are reachable only by
-// assembling a render's input directly. A rule invoked over coordinates the facts
-// were not keyed by, or positioned from an instance carrying no provenance, would
-// be worse than one not invoked.
+// They are the questions [runNodeInjectDeliveryRule] keeps apart, answered the
+// same way: an absent presentation leaves the rule unasked, and an absent
+// enumeration or a node it does not describe beneath a present presentation
+// halts.
 //
 // The cancellation signal is the caller's own, so a walk over a large attachment
 // set stops within one subject of the caller asking it to.
@@ -765,8 +760,13 @@ func runInjectMappingMechanismRule(
 	coordinates constraint.AttachmentEnumerator,
 	node constraint.NodeInstance,
 ) error {
-	if view == nil || coordinates == nil || node.ID == "" {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil || node.ID == "" {
+		return incompleteInputsHalt(cerrors.SourceLocation{Instance: node.ID},
+			"the attachments on this component could not be checked for an injectMapping leaving a "+
+				"declared inject mechanism unmapped")
 	}
 	subject := oneNodesAttachments{node: node, attachments: coordinates}
 	raised, err := constraint.RunOnNodeAttachments(
@@ -792,7 +792,7 @@ func runInjectMappingMechanismRule(
 // carrying such a fault and an undelivered key reports the fault it reported
 // before this rule existed.
 //
-// Its absent inputs leave it uninvoked, as the mechanism reading's do, for the
+// Its absent inputs are answered as the mechanism reading answers its own, for the
 // reason given there.
 func runInjectMappingUndeliveredKeyRule(
 	cancelled constraint.Cancellation,
@@ -800,8 +800,13 @@ func runInjectMappingUndeliveredKeyRule(
 	coordinates constraint.AttachmentEnumerator,
 	node constraint.NodeInstance,
 ) error {
-	if view == nil || coordinates == nil || node.ID == "" {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil || node.ID == "" {
+		return incompleteInputsHalt(cerrors.SourceLocation{Instance: node.ID},
+			"the attachments on this component could not be checked for an injectMapping writing a key "+
+				"no delivery mechanism reads")
 	}
 	subject := oneNodesAttachments{node: node, attachments: coordinates}
 	raised, err := constraint.RunOnNodeAttachments(
@@ -837,8 +842,8 @@ func runInjectMappingUndeliveredKeyRule(
 // report one shared space from its two routes, and the attachments whose keys
 // meet are their authors' to change.
 //
-// The two absent inputs are the different questions the sibling readings above
-// keep apart, and each leaves the rule uninvoked for the reason they give. The
+// The absent inputs are the different questions the sibling readings above keep
+// apart, and each is answered as they answer it, for the reason they give. The
 // cancellation signal is the caller's own.
 func runNodeInjectMappingDeliveryRule(
 	cancelled constraint.Cancellation,
@@ -846,8 +851,13 @@ func runNodeInjectMappingDeliveryRule(
 	coordinates constraint.AttachmentEnumerator,
 	node constraint.NodeInstance,
 ) error {
-	if view == nil || coordinates == nil || node.ID == "" {
+	if view == nil {
 		return nil
+	}
+	if coordinates == nil || node.ID == "" {
+		return incompleteInputsHalt(cerrors.SourceLocation{Instance: node.ID},
+			"the attachments on this component could not be checked for a delivery key another "+
+				"attachment already delivered")
 	}
 	subject := oneNodesAttachments{node: node, attachments: coordinates}
 	raised, err := constraint.RunOnNodeAttachments(
@@ -1004,13 +1014,9 @@ var (
 // it is a broken arrangement inside this package: the retention and the step
 // descriptor memo are installed unconditionally at one site, so a chain that
 // stops between the caller's presentation and this one means one of them went
-// missing. It halts rather than returning nothing, because the two are
-// indistinguishable to any reader downstream and silence is indistinguishable
-// from approval. The wording says the fault is the compiler's rather than the
-// author's, because every category attributes a fault to a document or a producer
-// and none of them says a check was reached without its inputs — so the wording
-// carries the attribution the category cannot, and an author meeting it is not
-// sent looking through a catalog that is not at fault.
+// missing. It halts through [incompleteInputsHalt] rather than returning nothing,
+// because the two are indistinguishable to any reader downstream and silence is
+// indistinguishable from approval.
 func runProvidesContractRule(
 	cancelled constraint.Cancellation,
 	callerPresentationSupplied bool,
@@ -1021,11 +1027,9 @@ func runProvidesContractRule(
 		if !callerPresentationSupplied {
 			return nil
 		}
-		return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{},
+		return incompleteInputsHalt(cerrors.SourceLocation{},
 			"the output contract each component type declares could not be checked against what its "+
-				"Recipe publishes — internal error: the check's inputs were incomplete. This is a fault "+
-				"in the compiler rather than in the catalog, so there is nothing to correct in the "+
-				"Component or the Recipe", nil, nil)
+				"Recipe publishes")
 	}
 	raised, err := constraint.RunOnNodeProvidesKeys(
 		cancelled, axes, axes, view, RecipePublishesEveryDeclaredProvidesKey,

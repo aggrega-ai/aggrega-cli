@@ -100,10 +100,10 @@ type renderedStageAxes interface {
 // A presentation absent BENEATH a present caller presentation is not an outcome, it
 // is a chain that broke inside this package: the attribution, the presentation and
 // the enumeration are completed together, unconditionally, at one site. It halts
-// rather than returning nothing, because the two are indistinguishable to any reader
-// downstream and silence is indistinguishable from approval. Its wording says the
-// fault is the compiler's rather than the author's, because no category attributes a
-// fault to the compiler reaching a check without its inputs.
+// through [incompleteInputsHalt] rather than returning nothing, because the two are
+// indistinguishable to any reader downstream and silence is indistinguishable from
+// approval. An enumeration absent beneath a present presentation is the same broken
+// chain and halts the same way, whoever supplied the presentation.
 //
 // The cancellation signal is the caller's own, so a long walk over a large
 // output stops within one group of the caller asking it to.
@@ -113,18 +113,17 @@ func runRenderedStageRules(
 	view constraint.RenderedView,
 	coordinates renderedStageAxes,
 ) error {
-	if coordinates == nil {
-		return nil
-	}
 	if view == nil {
 		if !callerPresentationSupplied {
 			return nil
 		}
-		return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{},
-			"the assembled output could not be checked for two contributors writing one output "+
-				"path — internal error: the check's inputs were incomplete. This is a fault in the "+
-				"compiler rather than in the catalog, so there is nothing to correct in any document",
-			nil, nil)
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the assembled output could not be checked for two contributors writing one output path")
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the assembled output could not be checked for two contributors writing one output path "+
+				"or a cross-boundary link placeholder left unresolved")
 	}
 	collided, err := constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,

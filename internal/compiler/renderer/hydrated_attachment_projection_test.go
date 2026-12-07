@@ -287,7 +287,7 @@ func ownerInput() RendererInput {
 	boundaries := types.OrderedMap[types.Boundary]{}
 	boundaries.Set(ownerBoundaryPath, boundary)
 
-	return RendererInput{
+	return WithGraphEnumerationForTest(RendererInput{
 		GraphView: ownerGraphFacts{},
 		Graph: &types.IRGraph{
 			Metadata: types.IRMetadata{AggregateName: "owner-app"},
@@ -313,7 +313,7 @@ func ownerInput() RendererInput {
 				ownerNode: {BoundaryPath: ownerBoundaryPath, Directory: "dist/cluster"},
 			},
 		},
-	}
+	})
 }
 
 // ownerRender runs the fixture build and fails the test if it did not complete,

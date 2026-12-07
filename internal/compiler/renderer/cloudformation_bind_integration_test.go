@@ -96,7 +96,7 @@ func renderCfnBind(t *testing.T, mapping string) (map[string]any, error) {
 	row.ReferencedBy[0].RequestedRef = cfnBindRef
 	input.GraphView = derivedKeyGraphFacts{}
 
-	result, err := renderer.RenderAll(context.Background(), input, cfnBindRecipeLookup(mapping), wasmEngineFactory(t))
+	result, err := renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), cfnBindRecipeLookup(mapping), wasmEngineFactory(t))
 	if err != nil {
 		return nil, err
 	}
@@ -228,7 +228,7 @@ func renderCfnCrossRef(t *testing.T, mapping string) ([]byte, error) {
 		FeatureRecipe: sourced.FeatureRecipe,
 	}
 
-	result, err := renderer.RenderAll(context.Background(), input, lookup, wasmEngineFactory(t))
+	result, err := renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, wasmEngineFactory(t))
 	if err != nil {
 		return nil, err
 	}

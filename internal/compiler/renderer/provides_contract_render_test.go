@@ -108,6 +108,7 @@ provides:
 		},
 		FeatureRecipe: base.FeatureRecipe,
 	}
+	input = renderer.WithGraphEnumerationForTest(input)
 	return input, lookup
 }
 

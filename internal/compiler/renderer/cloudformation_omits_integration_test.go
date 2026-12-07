@@ -127,7 +127,7 @@ func renderCfnOmits(t *testing.T, templates map[string]string, omits []types.Omi
 		input.Graph.Spec.ValuesMapping.Set("logs", json.RawMessage(`{}`))
 	}
 
-	result, err := renderer.RenderAll(context.Background(), input, cfnOmitsRecipeLookup(omits, alongside), wasmEngineFactory(t))
+	result, err := renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), cfnOmitsRecipeLookup(omits, alongside), wasmEngineFactory(t))
 	if err != nil {
 		return nil, err
 	}

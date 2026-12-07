@@ -96,7 +96,7 @@ func (p describedProvidesKeys) ProvidesKeys(node string) []constraint.AuthoredCo
 
 // renderCompiledFixture renders the compiled fixture and returns the render's
 // own result, so a caller reads the presentation the render published rather
-// than one assembled beside it.
+// than one assembled beside it. A render that halts fails the test.
 func renderCompiledFixture(
 	t *testing.T,
 	out *stepsOneToFourOutput,
@@ -104,17 +104,38 @@ func renderCompiledFixture(
 	recipeLookup renderer.RecipeLookup,
 ) *renderer.RenderResult {
 	t.Helper()
-	res, err := renderer.RenderAll(context.Background(), renderer.RendererInput{
-		Graph:         out.IRGraph,
-		GraphView:     out.GraphView,
-		FeatureOrder:  out.FeatureOrder,
-		ResolveResult: out.ResolveResult,
-		CatalogLookup: catalogLookup,
-	}, recipeLookup, describedRenderFactory)
+	res, err := renderEnumeratedFixture(t, out, catalogLookup, recipeLookup)
 	if err != nil {
 		t.Fatalf("render: %+v", err)
 	}
 	return res
+}
+
+// enumeratedRenderInput is the render input the build assembles from the compiled
+// fixture: the finalised graph, its presentation, and the enumeration of the same
+// graph, which travel together because a render handed the presentation without
+// the enumeration is refused.
+//
+// Every proof in this package that renders the compiled fixture builds its input
+// here, so each one renders under the production wiring and none can drop the
+// enumeration on its own.
+func enumeratedRenderInput(
+	t *testing.T,
+	out *stepsOneToFourOutput,
+	catalogLookup resolver.CatalogLookup,
+) renderer.RendererInput {
+	t.Helper()
+	if out.GraphCoordinates == nil {
+		t.Fatal("the compilation produced no enumeration of the finalised graph; no rule over the view can be invoked")
+	}
+	return renderer.RendererInput{
+		Graph:            out.IRGraph,
+		GraphView:        out.GraphView,
+		GraphCoordinates: out.GraphCoordinates,
+		FeatureOrder:     out.FeatureOrder,
+		ResolveResult:    out.ResolveResult,
+		CatalogLookup:    catalogLookup,
+	}
 }
 
 // fixtureRecipeLookup is the recipe binding the fixture's own manifest produces.
@@ -357,13 +378,8 @@ func TestGraphStageCoordinatesSupplyTheNodeAxis(t *testing.T) {
 }
 
 // renderEnumeratedFixture renders the compiled fixture with the enumeration the
-// compilation produced wired in, which is what the build itself does.
-//
-// It is separate from the helper beside it because the two answer different
-// questions. That one presents a render given no enumeration, which is the shape
-// most of this package's proofs need; this one is the production wiring, and it is
-// the only shape under which the rules declared over the presentation are invoked
-// at all.
+// compilation produced wired in, which is what the build itself does, and returns
+// the render's halt to the caller rather than failing on it.
 func renderEnumeratedFixture(
 	t *testing.T,
 	out *stepsOneToFourOutput,
@@ -371,17 +387,8 @@ func renderEnumeratedFixture(
 	recipeLookup renderer.RecipeLookup,
 ) (*renderer.RenderResult, error) {
 	t.Helper()
-	if out.GraphCoordinates == nil {
-		t.Fatal("the compilation produced no enumeration of the finalised graph; no rule over the view can be invoked")
-	}
-	return renderer.RenderAll(context.Background(), renderer.RendererInput{
-		Graph:            out.IRGraph,
-		GraphView:        out.GraphView,
-		GraphCoordinates: out.GraphCoordinates,
-		FeatureOrder:     out.FeatureOrder,
-		ResolveResult:    out.ResolveResult,
-		CatalogLookup:    catalogLookup,
-	}, recipeLookup, describedRenderFactory)
+	return renderer.RenderAll(context.Background(), enumeratedRenderInput(t, out, catalogLookup),
+		recipeLookup, describedRenderFactory)
 }
 
 // withExtraProvidesEntry binds every node to its own Recipe with one further

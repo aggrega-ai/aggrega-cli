@@ -221,7 +221,7 @@ func runHostLabelRender(attachments map[string]string, frSpec types.FeatureRecip
 	}
 
 	factory := func(string) (renderer.Provider, error) { return hostLabelEngine{}, nil }
-	return renderer.RenderAll(context.Background(), input, lookup, factory)
+	return renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, factory)
 }
 
 func sortedAttachmentNodes(m map[string]string) []string {
@@ -536,7 +536,7 @@ func runHostBoundaryFeatureRender(instances []string, declare map[string]map[str
 	}
 
 	factory := func(string) (renderer.Provider, error) { return hostLabelEngine{declare: declare}, nil }
-	return renderer.RenderAll(context.Background(), input, lookup, factory)
+	return renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, factory)
 }
 
 // TestRenderAll_TwoBoundaryFeaturesOnceFoldingNowSeparate is the direct proof of

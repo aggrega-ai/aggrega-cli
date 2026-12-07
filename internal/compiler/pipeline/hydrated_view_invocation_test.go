@@ -121,13 +121,8 @@ func renderCompiledFixtureHydrated(
 	recipeLookup renderer.RecipeLookup,
 ) *renderer.RenderResult {
 	t.Helper()
-	res, err := renderer.RenderAll(context.Background(), renderer.RendererInput{
-		Graph:         out.IRGraph,
-		GraphView:     out.GraphView,
-		FeatureOrder:  out.FeatureOrder,
-		ResolveResult: out.ResolveResult,
-		CatalogLookup: catalogLookup,
-	}, recipeLookup, hydratedRenderFactory)
+	res, err := renderer.RenderAll(context.Background(), enumeratedRenderInput(t, out, catalogLookup),
+		recipeLookup, hydratedRenderFactory)
 	if err != nil {
 		t.Fatalf("render: %+v", err)
 	}
@@ -386,13 +381,8 @@ func TestHydratedPresentationAnswersFromTheCompiledBuild(t *testing.T) {
 		entries.Set("offending.yaml", types.ArtifactEntry{Inline: "chart: {{ .source.chart }}\n"})
 		doctored := replaceArtifacts(recipeLookup, node, entries)
 
-		_, err := renderer.RenderAll(context.Background(), renderer.RendererInput{
-			Graph:         out.IRGraph,
-			GraphView:     out.GraphView,
-			FeatureOrder:  out.FeatureOrder,
-			ResolveResult: out.ResolveResult,
-			CatalogLookup: catalogLookup,
-		}, doctored, hydratedRenderFactory)
+		_, err := renderer.RenderAll(context.Background(), enumeratedRenderInput(t, out, catalogLookup),
+			doctored, hydratedRenderFactory)
 		if err == nil {
 			t.Fatal("the render admitted a template naming an absent pillar; the comparison above would be vacuous")
 		}

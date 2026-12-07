@@ -195,20 +195,18 @@ func workloadFieldCoordinate(sourceFile string) constraint.TemplateFieldCoordina
 //
 // An absent retention beneath a present presentation is not an outcome but a broken
 // arrangement: the presentation would answer every container's names as empty, and
-// the rule would admit every Workload it was asked about. It halts rather than
-// returning nothing, because silence is indistinguishable from approval, and its
-// wording says the fault is the compiler's rather than the Recipe's.
+// the rule would admit every Workload it was asked about. It halts through
+// [incompleteInputsHalt] rather than returning nothing, because silence is
+// indistinguishable from approval.
 func runWorkloadEnvironmentRule(cancelled constraint.Cancellation, state *PhaseBState) error {
 	if state == nil || state.hydratedFacts == nil || state.ParsedWorkload == nil {
 		return nil
 	}
 	findingFile := artifactFindingFile(state)
 	if state.hydrated == nil {
-		return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: findingFile},
+		return incompleteInputsHalt(cerrors.SourceLocation{File: findingFile},
 			"the Workload this Recipe renders could not be checked for an environment variable named twice "+
-				"in one container — internal error: the check's inputs were incomplete. This is a fault in "+
-				"the compiler rather than in the Recipe, so there is nothing to correct in the catalog",
-			nil, nil)
+				"in one container")
 	}
 
 	subject := oneRenderedWorkload{nodeID: state.NodeID, sourceFile: findingFile}

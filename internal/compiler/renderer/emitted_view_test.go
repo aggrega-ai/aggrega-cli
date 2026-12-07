@@ -190,6 +190,7 @@ func mixedOriginCorpus(t *testing.T) (RendererInput, RecipeLookup, EngineFactory
 	// later ones and every assertion below would be unreachable for a reason
 	// unrelated to what this file covers.
 	input.GraphView = emittedGraphFacts{}
+	input = WithGraphEnumerationForTest(input)
 	return input, lookup, factory
 }
 

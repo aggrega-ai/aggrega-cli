@@ -235,7 +235,7 @@ func renderArmSourced(t *testing.T, c armSourcedCase) (map[string]renderer.Assem
 		input.CatalogLookup.Component = component
 	}
 
-	result, err := renderer.RenderAll(context.Background(), input, lookup, wasmEngineFactory(t))
+	result, err := renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, wasmEngineFactory(t))
 	if err != nil {
 		return nil, err
 	}

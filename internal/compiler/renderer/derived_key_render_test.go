@@ -160,7 +160,7 @@ func runDeclaringRender(instances []string, engine renderer.Provider) (*renderer
 		FeatureRecipe: func(_, _ string) (*types.FeatureRecipe, bool) { return nil, false },
 	}
 	factory := func(_ string) (renderer.Provider, error) { return engine, nil }
-	return renderer.RenderAll(context.Background(), input, lookup, factory)
+	return renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, factory)
 }
 
 // TestRenderAll_TwoGuestsDeclaringOneNameHalt is the end-to-end proof in the

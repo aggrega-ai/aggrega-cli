@@ -115,7 +115,7 @@ func runCollisionRender(instances []string, engine renderer.Provider) (*renderer
 		FeatureRecipe: func(_, _ string) (*types.FeatureRecipe, bool) { return nil, false },
 	}
 	factory := func(_ string) (renderer.Provider, error) { return engine, nil }
-	return renderer.RenderAll(context.Background(), input, lookup, factory)
+	return renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, factory)
 }
 
 // collisionFindings returns each finding a halt carries, one per offending

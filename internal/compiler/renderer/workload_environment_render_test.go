@@ -116,7 +116,7 @@ func renderRecipeEnvPair(t *testing.T, pair bool) error {
 			return nil, false
 		},
 	}
-	_, err := renderer.RenderAll(context.Background(), input, lookup, testHelmFactory(t))
+	_, err := renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, testHelmFactory(t))
 	return err
 }
 
@@ -187,7 +187,7 @@ func renderFeatureRecipeEnvPair(t *testing.T, pair bool) error {
 			return nil, false
 		},
 	}
-	_, err := renderer.RenderAll(context.Background(), input, lookup, testHelmFactory(t))
+	_, err := renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, testHelmFactory(t))
 	return err
 }
 

@@ -139,13 +139,11 @@ var (
 //
 // A presentation absent BENEATH a present caller presentation is not an outcome, it
 // is a chain that broke inside this package: the retention, the presentation and the
-// enumeration are installed together, unconditionally, at one site. It halts rather
-// than returning nothing, because the two are indistinguishable to any reader
-// downstream and silence is indistinguishable from approval — and for a rule that
-// refuses input today, passing it over would turn a build that halts into one that
-// renders. Its wording says the fault is the compiler's rather than the author's,
-// because the halt carries a catalog category and no category attributes a fault to
-// the compiler reaching a check without its inputs.
+// enumeration are installed together, unconditionally, at one site. It halts through
+// [incompleteInputsHalt] rather than returning nothing, because the two are
+// indistinguishable to any reader downstream and silence is indistinguishable from
+// approval — and for a rule that refuses input today, passing it over would turn a
+// build that halts into one that renders.
 //
 // 🔴 The REACH of this rule does not depend on the build's node enumeration, and
 // that is a deliberate difference from the sibling readings at the stage before
@@ -177,11 +175,9 @@ func runNodeEmissionCollisionRule(
 		if !callerPresentationSupplied {
 			return nil
 		}
-		return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{Instance: node.ID},
+		return incompleteInputsHalt(cerrors.SourceLocation{Instance: node.ID},
 			"the files this node's own render emitted could not be checked for two of its blocks "+
-				"meeting on one output name — internal error: the check's inputs were incomplete. "+
-				"This is a fault in the compiler rather than in the catalog, so there is nothing to "+
-				"correct in the Recipe", nil, nil)
+				"meeting on one output name")
 	}
 	subject := oneEmittingNode{node: node, paths: paths}
 	raised, err := constraint.RunOnNodeEmittedPaths(

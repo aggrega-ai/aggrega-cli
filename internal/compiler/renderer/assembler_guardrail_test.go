@@ -130,7 +130,7 @@ func TestRenderAll_AssemblerProviderMissingAssembleBoundary_Halts(t *testing.T) 
 
 	factory := func(string) (renderer.Provider, error) { return wrapper, nil }
 
-	_, err := renderer.RenderAll(context.Background(), input, lookup, factory)
+	_, err := renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, factory)
 	if err == nil {
 		t.Fatal("RenderAll succeeded; expected a loud halt for a provider that cannot assemble its dispatch group")
 	}

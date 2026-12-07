@@ -149,7 +149,7 @@ func runNamingCase(t *testing.T, c namingCase) error {
 	engine := namingAssemblerEngine{annotation: c.annotation, mustAgree: c.mustAgree}
 	factory := func(string) (renderer.Provider, error) { return engine, nil }
 
-	_, err := renderer.RenderAll(context.Background(), input, lookup, factory)
+	_, err := renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, factory)
 	return err
 }
 

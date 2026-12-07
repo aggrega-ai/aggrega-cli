@@ -23,9 +23,9 @@ import (
 // The connection axis is named here rather than accepted only where it is used,
 // which is what makes a rule over connections structurally un-skippable for a
 // caller that supplies coordinates at all: such a caller either satisfies the
-// whole set or does not compile. A caller supplying no coordinates leaves every
-// rule over them uninvoked, which is a different exposure and is stated at the
-// field this value travels on.
+// whole set or does not compile. A caller supplying no coordinates is a different
+// exposure, and what the render does with it is stated at the field this value
+// travels on.
 type GraphCoordinates interface {
 	constraint.NodeEnumerator
 	constraint.AttachmentEnumerator
@@ -91,7 +91,9 @@ type describedStageCoordinates struct {
 // enumeration built from nothing would present every rule an empty subject set,
 // and a rule invoked zero times reports exactly what a rule invoked and
 // satisfied reports — so a caller checks for nil rather than being handed a
-// value that answers emptily.
+// value that answers emptily. The render refuses an input carrying a
+// presentation without the enumeration before it gets here, so nil reaches the
+// caller only for a render presenting nothing.
 func newDescribedStageCoordinates(
 	graph *types.IRGraph,
 	graphCoordinates GraphCoordinates,

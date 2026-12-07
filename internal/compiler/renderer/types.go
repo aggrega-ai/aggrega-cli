@@ -136,7 +136,8 @@ type RendererInput struct {
 	//
 	// nil leaves this render unable to present the plugin-report stage at all,
 	// which is the honest outcome: a presentation missing the stage it extends
-	// would answer every earlier fact from nothing.
+	// would answer every earlier fact from nothing. Supplied, it needs
+	// GraphCoordinates beside it, as that field states.
 	GraphView constraint.GraphView
 
 	// GraphCoordinates is the node, attachment and connection enumeration the
@@ -145,12 +146,17 @@ type RendererInput struct {
 	// declared over this render's own products to be invoked over the same
 	// coordinates every earlier rule was invoked over.
 	//
-	// nil leaves those rules uninvoked, which is the honest outcome: an
+	// The two travel together. A render handed GraphView without this is refused
+	// as a fault in the compiler before anything runs: the rules over the
+	// presentation would be invoked over no subject, and a rule invoked zero
+	// times reports exactly what a rule that ran and approved reports. An
 	// enumeration assembled here instead would present a rule coordinates the
-	// facts were not keyed by. A caller that assembles a render's input directly
-	// and omits this therefore gets no reading from those rules — which is worth
-	// stating rather than leaving to be discovered, because a rule invoked zero
-	// times reports exactly what a rule that ran and approved reports.
+	// facts were not keyed by, so the render does not fill the gap.
+	//
+	// A render handed neither presents nothing and is asked none of the rules
+	// declared over a presentation. That is a real bound, stated rather than left
+	// to be discovered: a caller that assembles a render's input directly and
+	// supplies neither gets no reading from those rules. The build supplies both.
 	GraphCoordinates GraphCoordinates
 
 	// stepDescriptors retains each pipeline-step plugin's describe() self-report

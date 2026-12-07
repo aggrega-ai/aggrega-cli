@@ -102,7 +102,7 @@ func renderBoundaryArtifacts(t *testing.T, components []boundaryArtifactsCompone
 			return r, ok
 		},
 	}
-	return renderer.RenderAll(context.Background(), input, lookup, wasmEngineFactory(t))
+	return renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, wasmEngineFactory(t))
 }
 
 // TestBoundaryArtifactsAreWrittenOnceInTheDispatchGroupsOwnDirectory places two

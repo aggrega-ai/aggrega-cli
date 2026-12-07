@@ -589,7 +589,7 @@ func boundaryFRCollisionHaltText(t *testing.T) string {
 		},
 	}
 
-	res, err := renderer.RenderAll(context.Background(), input, lookup, wasmEngineFactory(t))
+	res, err := renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, wasmEngineFactory(t))
 	if err == nil {
 		t.Fatalf("expected a halt; emitted: %v", sortedEmittedPaths(res.Files))
 	}
