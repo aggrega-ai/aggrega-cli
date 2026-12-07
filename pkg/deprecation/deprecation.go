@@ -44,6 +44,12 @@ const (
 	SeverityRetracted Severity = "retracted"
 )
 
+// HaltThresholdNone is the halt threshold a configuration layer writes to
+// switch off a threshold an outer layer set: it ranks no severity, so no
+// recorded marker halts. It is a value of the threshold, never of a recorded
+// marker's severity, and Validate does not accept it there.
+const HaltThresholdNone Severity = "none"
+
 // StatedAs returns the phrase a notice uses to state an artifact's recorded
 // severity to a reader.
 //

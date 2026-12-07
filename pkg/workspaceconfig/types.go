@@ -666,7 +666,9 @@ func pinsSources(setting bool, requested *bool) bool {
 // build, and it is UNSET by default: an unset threshold halts on
 // nothing, because a recorded marker is registry state applied after
 // the pin was taken, so a build that succeeded once keeps
-// succeeding, loudly advised. YAMLIndent sets the indentation width
+// succeeding, loudly advised. The value "none" switches the halt off: a
+// layer that writes it overrides a threshold an outer layer set, where
+// leaving the key out inherits it. YAMLIndent sets the indentation width
 // of every rendered YAML artifact (default 2, range [2,9]).
 type BuildConfig struct {
 	AuthoringRelease         string `yaml:"authoring_release"`

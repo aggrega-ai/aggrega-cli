@@ -94,3 +94,16 @@ func TestHaltForCarriesTheWholeSentenceAndItsSentinel(t *testing.T) {
 		t.Errorf("the halt must wrap exactly its sentinel; unwrapped to: %v", u)
 	}
 }
+
+// TestHaltForIsSilentWhenTheThresholdIsSwitchedOff holds that the explicit
+// "none" threshold, which a lower configuration layer writes over an inherited
+// threshold, halts on nothing at any recorded severity.
+func TestHaltForIsSilentWhenTheThresholdIsSwitchedOff(t *testing.T) {
+	for _, recorded := range []deprecation.Severity{
+		deprecation.SeverityWarning, deprecation.SeverityError, deprecation.SeverityRetracted,
+	} {
+		if err := deprecation.HaltFor("api is deprecated", recorded, deprecation.HaltThresholdNone); err != nil {
+			t.Errorf("a switched-off threshold must halt on nothing; %s produced: %v", recorded, err)
+		}
+	}
+}

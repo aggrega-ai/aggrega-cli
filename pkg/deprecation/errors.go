@@ -39,8 +39,9 @@ var errDeprecatedEntity = cerrors.Register("deprecated-entity", cerrors.Meta{
 // would come to stop a build the other let through under the same configuration,
 // with the workspace's configured policy silently not applying on one of them.
 //
-// An unset threshold is tested for explicitly rather than left to rank below every
-// severity: MeetsThreshold's unranked arm exists for a malformed value, and
+// An unset threshold, and the explicit HaltThresholdNone a layer writes to switch an
+// inherited one off, halt on nothing. Both are tested for by name rather than left to
+// rank below every severity: MeetsThreshold's unranked arm exists for a malformed value, and
 // resting the shipped default on it would let a later change in how an
 // unrecognised severity ranks silently invert the default from advising to
 // halting.
@@ -50,7 +51,7 @@ var errDeprecatedEntity = cerrors.Register("deprecated-entity", cerrors.Meta{
 // wrapped errors alone — dropping the format string's own content, which is where
 // the reference, the severity, the message and the observation moment all live.
 func HaltFor(notice string, recorded, threshold Severity) error {
-	if threshold == "" || !MeetsThreshold(recorded, threshold) {
+	if threshold == "" || threshold == HaltThresholdNone || !MeetsThreshold(recorded, threshold) {
 		return nil
 	}
 	return fmt.Errorf("%w: %s: halt_on_deprecated_severity is %q", ErrDeprecatedEntity(), notice, threshold)

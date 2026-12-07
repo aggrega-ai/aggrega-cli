@@ -250,3 +250,25 @@ func TestBuildEmitsNothingWhenNoRecordedMarkerApplies(t *testing.T) {
 		t.Errorf("no recorded marker must emit nothing, got:\n%s", got)
 	}
 }
+
+// TestBuildSwitchedOffHaltThresholdAdvisesEverySeverity holds that a threshold
+// switched off by name behaves like an unset one at the gate: every recorded
+// severity is reported and the build completes.
+func TestBuildSwitchedOffHaltThresholdAdvisesEverySeverity(t *testing.T) {
+	lf := lockfileWithThreeRecordedSeverities("2026-07-01T09:30:00Z")
+
+	var out bytes.Buffer
+	cfg := workspaceconfig.BuildConfig{HaltOnDeprecatedSeverity: string(deprecation.HaltThresholdNone)}
+	if err := enforceLockfileDeprecation(lf, cfg, &out); err != nil {
+		t.Fatalf("a switched-off threshold must halt on nothing; got: %v", err)
+	}
+	for _, want := range []string{
+		"components/a is deprecated (warning)",
+		"components/b is deprecated (error)",
+		"components/c is retracted",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the notice must cover every severity; missing %q:\n%s", want, out.String())
+		}
+	}
+}
