@@ -163,6 +163,15 @@ func transcriptsIn(docsRoot string) ([]transcript, error) {
 // second notion would agree today and diverge on the first message whose
 // typography moved.
 //
+// What this asserts, and all it asserts: some declared condition's registered
+// message, in full and in order, appears in the block. The registered message is
+// the condition's one static sentence; what a raise appends after it — the
+// document, the authored key, the offending value, the advice — is occurrence
+// text no registry holds, so the words a block carries beyond the sentence are
+// not compared to anything. A tail that drifts from what the compiler prints
+// therefore passes. That bound is stated here, and the enforcement claim reaches
+// the sentence and no further.
+//
 // One registered message is enough. A transcript frequently reproduces a whole
 // report — a heading line, the findings collected beneath it, and the framing a
 // category adds — and requiring every line of it to resolve would refuse the

@@ -2396,6 +2396,34 @@ func TestReportTranscripts_HoldsAReproductionToWhatTheModuleRegisters(t *testing
 	}
 }
 
+// TestReportTranscripts_RefusesAReproductionWhoseRegisteredSentenceDrifted pins
+// that the registered sentence is compared whole: a block carrying all but the
+// sentence's last word is refused, and the same block carrying the sentence plus
+// occurrence text after it is held. Text after the sentence is not compared (see
+// [attributed]), so the second row states that bound rather than a guarantee.
+func TestReportTranscripts_RefusesAReproductionWhoseRegisteredSentenceDrifted(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		block  string
+		faults int
+	}{
+		{"the whole sentence", "LINT: a plain condition", 0},
+		{"the sentence with occurrence text after it", "LINT: a plain condition (at .spec.x, \"k\")", 0},
+		{"the sentence with its last word changed", "LINT: a plain situation", 1},
+		{"the sentence with its last word cut", "LINT: a plain", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ts := transcriptsFor(t, map[string]string{"warnings.md": "# W\n\n```text\n" + tc.block + "\n```\n"})
+			var b strings.Builder
+			if faults, _ := reportTranscripts(&b, fixtureIdentities(t), ts, true); faults != tc.faults {
+				t.Errorf("faults = %d, want %d\n%s", faults, tc.faults, b.String())
+			}
+		})
+	}
+}
+
 // TestTranscriptsIn_WalksPastASampleWithoutLosingTheFenceState pins the state
 // machine. A fence carrying source in another language is walked past, but its
 // fence is still tracked — an unbalanced walk would read the prose between two
