@@ -47,7 +47,7 @@ func renderComponentFile(_ context.Context, _ *workspaceconfig.ResolvedWorkspace
 //   - levelDefault: header, description, schema body, and the usesSchema
 //     sockets (selector).
 //   - levelDetail: adds inject mechanisms, the declared presence mandates,
-//     featuresSchema, and metadata labels.
+//     featuresSchema, the assertion names in author order, and metadata labels.
 //
 // identifier and description are the caller's rather than derived here, which is
 // this renderer's standing contract for identity and now covers the description
@@ -104,6 +104,7 @@ func renderComponentStructured(comp types.Component, identifier, description str
 				fmt.Fprintf(opts.out, "  %s%s\n", slot, req)
 			}
 		}
+		renderAssertionKeys(opts, comp.Spec.Assertions)
 		if comp.Metadata.Labels.Len() > 0 {
 			fmt.Fprintln(opts.out, "Labels:")
 			for k, v := range comp.Metadata.Labels.All() {
