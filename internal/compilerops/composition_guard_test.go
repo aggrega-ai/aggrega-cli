@@ -4,47 +4,61 @@
 package compilerops
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
 
-// compositionCallForms are the two accessors that, between them, ARE the
-// governance attachment list a build dispatches: the transform half reconstructed
-// from the lockfile, and the verdict half read live. Each is searched in its call
-// form — dot-prefixed, or package-qualified — so the declarations themselves are
-// not matches.
-var compositionCallForms = []string{
-	".VerdictGovernanceRefs(",
-	"lockfile.MutatorAttachments(",
-}
-
-// compositionHome is the one file allowed to call them: the shared composition
-// every build surface routes through.
+// compositionHome is the file every build surface routes the whole composition
+// through.
 const compositionHome = "internal/compilerops/verdict_trust.go"
 
-// TestGovernanceCompositionHasOneHome is the guard that keeps the composition
-// single-sourced, and it guards against a failure that is silent by construction.
-//
-// A surface that composes the attachment list itself acquires no recorded digests
-// with it: the digests arrive as a map, an unsupplied map is an empty one, and an
-// empty one means "nothing is recorded" rather than "nobody supplied this". So a
-// second composition site runs every configured gate while holding none of them to
-// the identity that was reviewed, and nothing fails, nothing warns, and the build's
-// output is byte-identical to a build that held them. Proving that today's two
-// surfaces both carry the supply would say nothing about a third added later, which
-// is why this guards the CALL rather than the surfaces.
-//
-// The census is calibrated by requiring the known home to be found: a walk that
-// returned nothing at all — a moved module root, a changed accessor name — would
-// otherwise report a clean single-sourcing over a corpus it never read.
-func TestGovernanceCompositionHasOneHome(t *testing.T) {
-	moduleRoot := moduleRootFromTestDir(t)
+// compositionForm is one accessor of the governance attachment list, searched in
+// its call form — dot-prefixed, or package-qualified — so the declarations
+// themselves are not matches, with the files permitted to call it and why.
+type compositionForm struct {
+	call string
+	// homes maps each permitted file to the reason it may call the form.
+	homes map[string]string
+}
 
-	found := map[string]int{}
-	err := filepath.WalkDir(moduleRoot, func(path string, d fs.DirEntry, err error) error {
+// compositionForms are the accessors that, between them, ARE the governance
+// attachment list a build dispatches: the verdict half read live, the transform
+// half reconstructed from the lockfile, and the transform half's reference form.
+var compositionForms = []compositionForm{
+	{
+		call:  ".VerdictGovernanceRefs(",
+		homes: map[string]string{compositionHome: "the shared composition every build surface routes through"},
+	},
+	{
+		call:  "lockfile.MutatorAttachments(",
+		homes: map[string]string{compositionHome: "the shared composition every build surface routes through"},
+	},
+	{
+		call: "lockfile.MutatorAttachmentRefs(",
+		homes: map[string]string{
+			"internal/pullops/pull.go": "the graph-entry pass composes only the transform half from the record " +
+				"and acquires no verdict digests, because it dispatches no verdict role",
+		},
+	},
+}
+
+// censusComposition walks the Go sources under root (test files, testdata and
+// vendored trees excluded) and reports every composition call outside its form's
+// permitted files, plus every permitted file in which its form is not found, so a
+// renamed accessor or a moved root cannot pass over a corpus never read.
+func censusComposition(root string) ([]string, error) {
+	// found[form index][file] = call count
+	found := make([]map[string]int, len(compositionForms))
+	for i := range found {
+		found[i] = map[string]int{}
+	}
+	var order []string
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -62,32 +76,130 @@ func TestGovernanceCompositionHasOneHome(t *testing.T) {
 		if readErr != nil {
 			return readErr
 		}
-		rel, relErr := filepath.Rel(moduleRoot, path)
+		rel, relErr := filepath.Rel(root, path)
 		if relErr != nil {
 			return relErr
 		}
-		for _, form := range compositionCallForms {
-			if n := strings.Count(string(body), form); n > 0 {
-				found[filepath.ToSlash(rel)] += n
+		rel = filepath.ToSlash(rel)
+		for i, form := range compositionForms {
+			if n := strings.Count(string(body), form.call); n > 0 {
+				found[i][rel] += n
+				order = append(order, rel+"\x00"+form.call)
 			}
 		}
 		return nil
 	})
 	if err != nil {
-		t.Fatalf("walk module: %v", err)
+		return nil, err
 	}
 
-	if found[compositionHome] == 0 {
-		t.Fatalf("the census found no call in %s, so it read a corpus that cannot contain the composition; "+
-			"the guard would report single-sourcing it never measured (found: %+v)", compositionHome, found)
-	}
-	for file, n := range found {
-		if file == compositionHome {
-			continue
+	var problems []string
+	// order follows the walk (lexical), so the report is deterministic.
+	for _, entry := range order {
+		rel, call, _ := strings.Cut(entry, "\x00")
+		for i, form := range compositionForms {
+			if form.call != call {
+				continue
+			}
+			if _, ok := form.homes[rel]; ok {
+				continue
+			}
+			problems = append(problems, fmt.Sprintf("%s composes the governance attachment list itself through %s (%d call(s)); "+
+				"a surface that composes it acquires no recorded verdict-plugin digests with it, and the omission is silent — "+
+				"route it through %s instead, or name it as a permitted home of that form with its reason",
+				rel, call, found[i][rel], compositionHome))
 		}
-		t.Errorf("%s composes the governance attachment list itself (%d call(s)); "+
-			"a surface that composes it acquires no recorded verdict-plugin digests with it, and the omission is silent — "+
-			"route it through %s instead", file, n, compositionHome)
+	}
+	for i, form := range compositionForms {
+		for _, home := range sortedKeys(form.homes) {
+			if found[i][home] == 0 {
+				problems = append(problems, fmt.Sprintf("the census found no %s in %s, which is listed as its home, so it read a corpus "+
+					"that cannot contain the composition; the guard would report single-sourcing it never measured", form.call, home))
+			}
+		}
+	}
+	return problems, nil
+}
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// TestGovernanceCompositionHasOneHome is the guard that keeps the composition
+// single-sourced, and it guards against a failure that is silent by construction.
+//
+// A surface that composes the attachment list itself acquires no recorded digests
+// with it: the digests arrive as a map, an unsupplied map is an empty one, and an
+// empty one means "nothing is recorded" rather than "nobody supplied this". So a
+// second composition site runs every configured gate while holding none of them to
+// the identity that was reviewed, and nothing fails, nothing warns, and the build's
+// output is byte-identical to a build that held them. Proving that today's two
+// surfaces both carry the supply would say nothing about a third added later, which
+// is why this guards the CALL rather than the surfaces.
+//
+// The census is calibrated by requiring every permitted home to be found.
+func TestGovernanceCompositionHasOneHome(t *testing.T) {
+	problems, err := censusComposition(moduleRootFromTestDir(t))
+	if err != nil {
+		t.Fatalf("walk module: %v", err)
+	}
+	for _, p := range problems {
+		t.Error(p)
+	}
+}
+
+// TestGovernanceCompositionCensusRefusesAnUnlistedCaller plants a source file that
+// calls the transform half's reference form outside its permitted file, in a
+// module of its own, and requires the census to name it and to report the missing
+// homes of a tree that holds none.
+func TestGovernanceCompositionCensusRefusesAnUnlistedCaller(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, body string) {
+		t.Helper()
+		path := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("internal/compilerops/verdict_trust.go", "package x\nvar _ = lockfile.MutatorAttachments(lf)\nvar _ = cfg.Plugins.VerdictGovernanceRefs()\n")
+	write("internal/pullops/pull.go", "package x\nvar _ = lockfile.MutatorAttachmentRefs(a)\n")
+	problems, err := censusComposition(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 0 {
+		t.Fatalf("a tree holding only the permitted homes must be clean, got %v", problems)
+	}
+
+	write("internal/other/planted.go", "package x\nvar _ = lockfile.MutatorAttachmentRefs(a)\n")
+	problems, err = censusComposition(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 1 || !strings.HasPrefix(problems[0], "internal/other/planted.go composes") ||
+		!strings.Contains(problems[0], "lockfile.MutatorAttachmentRefs(") {
+		t.Fatalf("the planted caller must be the one problem reported, got %v", problems)
+	}
+
+	empty := t.TempDir()
+	problems, err = censusComposition(empty)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantMissing := 0
+	for _, form := range compositionForms {
+		wantMissing += len(form.homes)
+	}
+	if len(problems) != wantMissing {
+		t.Fatalf("an empty corpus must report every listed home as not found, got %v", problems)
 	}
 }
 
