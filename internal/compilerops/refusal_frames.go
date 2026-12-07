@@ -75,7 +75,9 @@ const (
 // 🔴 The claimed set is the command line's detection branches, one for one: the
 // decoration and each structured domain type that rendering converts before it
 // prints. A branch added there without a kind added here is a branch a walk is
-// free to step over, so the two are changed together.
+// free to step over, so the two are changed together. The set is the renderer's
+// detection branches and no list of it is kept in prose; a test reads the
+// branches and checks each one is classified here.
 func ClassifyFrame(err error) FrameKind {
 	if _, ok := JoinedErrors(err); ok {
 		return FrameMulti
