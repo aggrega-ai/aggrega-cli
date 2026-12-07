@@ -781,7 +781,7 @@ func (s *assembledSpace) insert(nodeID string, e stackEntry) error {
 	if existing, taken := s.entries[e.key]; taken && !sameBody(existing, e.value) {
 		return cerrors.Wrap(plugincondition.ErrPluginOutputNameCollision(),
 			cerrors.TranslationError, cerrors.SourceLocation{},
-			fmt.Sprintf("cloudformation-provider: in key space %q node %q contributes the name %q, which node %q already contributed with different content; change what one of them is named so each name addresses one thing", s.name, nodeID, e.key, s.byNode[e.key]))
+			fmt.Sprintf("cloudformation-provider: in key space %q component %q contributes the name %q, which component %q already contributed with different content; change what one of them is named so each name addresses one thing", s.name, nodeID, e.key, s.byNode[e.key]))
 	}
 	s.entries[e.key] = e.value
 	s.byNode[e.key] = nodeID

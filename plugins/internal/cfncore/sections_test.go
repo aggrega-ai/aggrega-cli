@@ -412,3 +412,27 @@ func TestSectionNoticesSourcedSkipsNonTemplateContent(t *testing.T) {
 		t.Errorf("a template file's Description raised %+v, want one notice naming %q", diags, sectionDescription)
 	}
 }
+
+// TestAssembledSpaceRefusalNamesComponents holds the duplicate-name refusal to the
+// author's own noun: two contributors that give one name different content are
+// both named as components, and the word node, which is internal to the assembler,
+// does not reach the message.
+func TestAssembledSpaceRefusalNamesComponents(t *testing.T) {
+	space := newAssembledSpace("Resources")
+	if err := space.insert("alpha", stackEntry{key: "Dup", value: map[string]any{"Type": "A"}}); err != nil {
+		t.Fatalf("first contribution refused: %v", err)
+	}
+	err := space.insert("beta", stackEntry{key: "Dup", value: map[string]any{"Type": "B"}})
+	if err == nil {
+		t.Fatal("a name taken with different content was accepted")
+	}
+	msg := err.Error()
+	for _, want := range []string{`component "beta"`, `component "alpha"`, `"Dup"`} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("refusal %q does not contain %s", msg, want)
+		}
+	}
+	if strings.Contains(msg, "node") {
+		t.Errorf("refusal %q still says node", msg)
+	}
+}
