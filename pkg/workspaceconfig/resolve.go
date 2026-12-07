@@ -914,7 +914,7 @@ func checkUniqueProviderTargets(providers []PluginRef, written []attachmentEntry
 	seen := make(map[string]struct{}, len(providers))
 	for i, ref := range providers {
 		if _, dup := seen[ref.Capability]; dup {
-			return locateEntry(fmt.Errorf("workspaceconfig: capability %q is bound to more than one provider plugin; keep exactly one plugins.providers entry per capability: %w", ref.Capability, ErrDuplicateProviderTarget()), written, len(providers), i)
+			return locateEntry(fmt.Errorf("capability %q is bound to more than one provider plugin; keep exactly one plugins.providers entry per capability: %w", ref.Capability, ErrDuplicateProviderTarget()), written, len(providers), i)
 		}
 		seen[ref.Capability] = struct{}{}
 	}
@@ -952,7 +952,7 @@ func checkCrossCuttingSocketAttach(plugins PluginsConfig, origins *attachmentOri
 	for _, socket := range sockets {
 		for i, ref := range socket.refs {
 			if ref.Capability != "" {
-				return locateEntry(fmt.Errorf("workspaceconfig: the %s socket is bound by capability %q, but the cross-cutting sockets attach by uri: their plugin serves no capability, so a capability lookup matches nothing; attach it with `uri:` instead: %w", socket.name, ref.Capability, ErrCapabilityOnCrossCuttingSocket()), socket.written, len(socket.refs), i)
+				return locateEntry(fmt.Errorf("the %s socket is bound by capability %q, but the cross-cutting sockets attach by uri: their plugin serves no capability, so a capability lookup matches nothing; attach it with `uri:` instead: %w", socket.name, ref.Capability, ErrCapabilityOnCrossCuttingSocket()), socket.written, len(socket.refs), i)
 			}
 		}
 	}
@@ -993,10 +993,10 @@ func checkCrossCuttingSocketAttach(plugins PluginsConfig, origins *attachmentOri
 func checkInertProviderFields(providers []PluginRef, written []attachmentEntry) error {
 	for i, ref := range providers {
 		if ref.Function != "" {
-			return locateEntry(fmt.Errorf("workspaceconfig: the provider socket binding for capability %q sets `function:`, but a provider drives a fixed set of phase-keyed exports rather than one selectable entry, so `function:` names nothing there; remove it: %w", ref.Capability, ErrInertFieldOnProviderSocket()), written, len(providers), i)
+			return locateEntry(fmt.Errorf("the provider socket binding for capability %q sets `function:`, but a provider drives a fixed set of phase-keyed exports rather than one selectable entry, so `function:` names nothing there; remove it: %w", ref.Capability, ErrInertFieldOnProviderSocket()), written, len(providers), i)
 		}
 		if ref.With != nil {
-			return locateEntry(fmt.Errorf("workspaceconfig: the provider socket binding for capability %q sets `with:`, but provider render configuration belongs in the Recipe, not the workspace provider binding; remove it: %w", ref.Capability, ErrInertFieldOnProviderSocket()), written, len(providers), i)
+			return locateEntry(fmt.Errorf("the provider socket binding for capability %q sets `with:`, but provider render configuration belongs in the Recipe, not the workspace provider binding; remove it: %w", ref.Capability, ErrInertFieldOnProviderSocket()), written, len(providers), i)
 		}
 		if ref.Role != "" {
 			return locateEntry(fmt.Errorf("the provider socket binding for capability %q sets `role:`, but the governance attachment role is read on a `governance` entry only, so `role:` names nothing on a provider binding; remove it: %w", ref.Capability, ErrInertFieldOnProviderSocket()), written, len(providers), i)
@@ -1073,10 +1073,10 @@ func checkGovernanceRoles(governance []PluginRef, written []attachmentEntry) err
 			names[i] = string(r)
 		}
 		if ref.Role == "" {
-			return locateEntry(fmt.Errorf("workspaceconfig: governance attachment %q declares no role; set `role:` to one of %s: %w",
+			return locateEntry(fmt.Errorf("governance attachment %q declares no role; set `role:` to one of %s: %w",
 				ref.URI, strings.Join(names, ", "), ErrGovernanceRoleInvalid()), written, len(governance), i)
 		}
-		return locateEntry(fmt.Errorf("workspaceconfig: governance attachment %q declares unknown role %q; use one of %s: %w",
+		return locateEntry(fmt.Errorf("governance attachment %q declares unknown role %q; use one of %s: %w",
 			ref.URI, ref.Role, strings.Join(names, ", "), ErrGovernanceRoleInvalid()), written, len(governance), i)
 	}
 	return nil
