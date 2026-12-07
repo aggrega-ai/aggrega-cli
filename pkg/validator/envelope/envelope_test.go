@@ -388,3 +388,59 @@ func TestEnvelope_FeatureRecipeWorkloadLibraryImport(t *testing.T) {
 		}
 	})
 }
+
+// TestEnvelopeWrapsDoNotRepeatTheEnvelopeWord pins that a halt of the
+// findingless kind names the envelope once, in the registered sentence it
+// opens with, and that the detail after it begins at the operation that failed.
+func TestEnvelopeWrapsDoNotRepeatTheEnvelopeWord(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		kind Kind
+		doc  string
+		want string
+	}{
+		{
+			name: "parse failure",
+			kind: KindComponent,
+			doc:  "apiVersion: aggrega.ai/v1beta1\nkind: Component\nmetadata:\n\t- mixed tabs and spaces",
+			want: ": parse subject.yaml: ",
+		},
+		{
+			name: "anchor cycle",
+			kind: KindComponent,
+			doc:  "apiVersion: aggrega.ai/v1beta1\nkind: Component\nmetadata: &a\n  loop: *a\n",
+			want: ": parse subject.yaml: anchor &a",
+		},
+		{
+			name: "no embedded schema",
+			kind: Kind("KindWithNoEmbeddedSchema"),
+			doc:  "apiVersion: aggrega.ai/v1beta1\nkind: Component\n",
+			want: ": no embedded schema for kind",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := ValidateBytes(tc.kind, []byte(tc.doc), "subject.yaml")
+			if err == nil {
+				t.Fatalf("expected an error")
+			}
+			if !errors.Is(err, ErrEntityEnvelope()) {
+				t.Errorf("error must still match ErrEntityEnvelope; got %v", err)
+			}
+			text := err.Error()
+			sentence := ErrEntityEnvelope().Error()
+			if got := strings.Count(text, sentence); got != 1 {
+				t.Errorf("registered sentence appears %d times, want once: %s", got, text)
+			}
+			if strings.Contains(text, "envelope: ") {
+				t.Errorf("text repeats the envelope word after the sentence: %s", text)
+			}
+			if !strings.Contains(text, sentence+tc.want) {
+				t.Errorf("text must read %q after the sentence: %s", tc.want, text)
+			}
+		})
+	}
+}

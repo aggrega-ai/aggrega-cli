@@ -177,11 +177,11 @@ func compiledValidator(key compiledKey) (jsonvalidator.Validator, error) {
 	kind := key.kind
 	raw, ok := schemaSource[kind]
 	if !ok {
-		return nil, fmt.Errorf("envelope: no embedded schema for kind %q", kind)
+		return nil, fmt.Errorf("no embedded schema for kind %q", kind)
 	}
 	s := &libschema.Schema{}
 	if err := json.Unmarshal([]byte(raw), s); err != nil {
-		return nil, fmt.Errorf("envelope: decode embedded %s schema: %w", kind, err)
+		return nil, fmt.Errorf("decode embedded %s schema: %w", kind, err)
 	}
 	// A published document schema that declares a value sensitive means the value
 	// is secret — a private key picked by mistake where a public key belongs, say —
@@ -194,7 +194,7 @@ func compiledValidator(key compiledKey) (jsonvalidator.Validator, error) {
 	}
 	v, err := jsonvalidator.New(s, opts...)
 	if err != nil {
-		return nil, fmt.Errorf("envelope: compile embedded %s schema: %w", kind, err)
+		return nil, fmt.Errorf("compile embedded %s schema: %w", kind, err)
 	}
 	compiled[key] = v
 	return v, nil
@@ -573,7 +573,7 @@ func validateInstance(key compiledKey, instance any) ([]jsonvalidator.Finding, e
 	}
 	report, err := v.Validate(instance, nil)
 	if err != nil {
-		return nil, fmt.Errorf("envelope: validate %s instance: %w", kind, err)
+		return nil, fmt.Errorf("validate %s instance: %w", kind, err)
 	}
 	return report.Findings, nil
 }
@@ -607,10 +607,10 @@ func validateInstance(key compiledKey, instance any) ([]jsonvalidator.Finding, e
 func ParseDecodable(data []byte, path string) (*yaml.Node, error) {
 	var node yaml.Node
 	if err := yaml.Unmarshal(data, &node); err != nil {
-		return nil, fmt.Errorf("envelope: parse %s: %w", path, err)
+		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
 	if anchor, found := anchorcycle.Find(&node); found {
-		return nil, fmt.Errorf("envelope: parse %s: %s", path, anchorcycle.Explain(anchor))
+		return nil, fmt.Errorf("parse %s: %s", path, anchorcycle.Explain(anchor))
 	}
 	scalariseMappingKeys(&node)
 	return &node, nil

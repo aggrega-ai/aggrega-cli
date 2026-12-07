@@ -197,7 +197,7 @@ spec:
 			release:     "release.yaml",
 			condition:   envelope.ErrEntityEnvelope(),
 			wantPrefix:  "load release ",
-			wantMessage: "document envelope validation failed: envelope: parse",
+			wantMessage: "document envelope validation failed: parse",
 			why:         "the Release itself failed to load, so no stage names a key and there is no parsed document to walk",
 		},
 		{

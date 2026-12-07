@@ -67,7 +67,7 @@ spec:
 			name:                "parse failure",
 			kind:                KindComponent,
 			doc:                 []byte("apiVersion: aggrega.ai/v1beta1\nkind: Component\nmetadata:\n\t- mixed tabs and spaces"),
-			wantMessageFragment: "envelope: parse",
+			wantMessageFragment: ": parse subject.yaml",
 		},
 		{
 			name:                "empty document",
