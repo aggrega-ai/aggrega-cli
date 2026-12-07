@@ -157,9 +157,9 @@ func pipeDeliveries(inject types.InjectPipe) []constraint.InjectDelivery {
 			})
 		}
 	}
-	record("env", inject.Env)
-	record("file", inject.File)
-	record("arg", inject.Arg)
+	for _, mechanism := range typedInjectMechanisms {
+		record(mechanism, *pipeCoreField(&inject, mechanism))
+	}
 	for mechanism, keys := range inject.Additional.All() {
 		record(mechanism, keys)
 	}

@@ -7,6 +7,31 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
+// coreInjectMechanisms is the one declaration of the core delivery mechanisms,
+// in the order they populate: each name beside the reader of the block field that
+// carries its payload. Every enumeration of the core set reads it.
+var coreInjectMechanisms = [...]struct {
+	name    string
+	payload func(*types.InjectBlock) any
+}{
+	{"env", func(b *types.InjectBlock) any { return b.Env }},
+	{"file", func(b *types.InjectBlock) any { return b.File }},
+	{"arg", func(b *types.InjectBlock) any { return b.Arg }},
+}
+
+// CoreInjectMechanismNames returns the names of the core delivery mechanisms an
+// inject block carries in fields of its own, in the order they populate. It is
+// the one statement of that set, whether or not a given block dictates any of
+// them; a caller that distinguishes core from custom mechanisms reads it rather
+// than spelling the names. The slice is a fresh copy.
+func CoreInjectMechanismNames() []string {
+	names := make([]string, len(coreInjectMechanisms))
+	for i, core := range coreInjectMechanisms {
+		names[i] = core.name
+	}
+	return names
+}
+
 // InjectMechanismNames returns the delivery-mechanism names an inject block
 // dictates. Core mechanisms (env, file, arg) populate first in their struct-field
 // order when their sub-field is non-nil; custom mechanisms from Additional follow
@@ -56,14 +81,10 @@ func InjectMechanismPayloads(inject *types.InjectBlock) types.OrderedMap[any] {
 	if inject == nil {
 		return out
 	}
-	if inject.Env != nil {
-		out.Set("env", inject.Env)
-	}
-	if inject.File != nil {
-		out.Set("file", inject.File)
-	}
-	if inject.Arg != nil {
-		out.Set("arg", inject.Arg)
+	for _, core := range coreInjectMechanisms {
+		if payload := core.payload(inject); payload != nil {
+			out.Set(core.name, payload)
+		}
 	}
 	for k, v := range inject.Additional.All() {
 		out.Set(k, v)

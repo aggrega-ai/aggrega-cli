@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -122,8 +123,24 @@ func RehydrateInjectFromProvides(
 }
 
 // typedInjectMechanisms are the mechanisms the pipe carries in fields of its own,
-// in the order deliveryMappingMechanisms yields them. Every other mechanism name is custom.
-var typedInjectMechanisms = [...]string{"env", "file", "arg"}
+// in the order deliveryMappingMechanisms yields them: the core set resolver
+// declares. Every other mechanism name is custom.
+var typedInjectMechanisms = resolver.CoreInjectMechanismNames()
+
+// pipeCoreField returns the pipe field that holds a core mechanism's delivery map,
+// or nil for a name outside the core set. It is the pipe's reader for the set
+// resolver.CoreInjectMechanismNames declares.
+func pipeCoreField(inject *types.InjectPipe, mechanism string) *types.OrderedMap[string] {
+	switch mechanism {
+	case "env":
+		return &inject.Env
+	case "file":
+		return &inject.File
+	case "arg":
+		return &inject.Arg
+	}
+	return nil
+}
 
 // deliveryMappingMechanisms yields each mechanism a resolved delivery mapping
 // names — a uses edge's or an attachment's, keyed by mechanism to the local key and
@@ -169,13 +186,8 @@ func deliveryMappingMechanisms(mapping types.OrderedMap[types.OrderedMap[string]
 // resolve to nothing is present and empty in the pipe, the way env, file and arg
 // are always present; a template reading it gets an empty map.
 func injectPipeMechanism(inject *types.InjectPipe, mechanism string) (dest *types.OrderedMap[string], keep func()) {
-	switch mechanism {
-	case "env":
-		return &inject.Env, func() {}
-	case "file":
-		return &inject.File, func() {}
-	case "arg":
-		return &inject.Arg, func() {}
+	if field := pipeCoreField(inject, mechanism); field != nil {
+		return field, func() {}
 	}
 	held, ok := inject.Additional.Get(mechanism)
 	if !ok {

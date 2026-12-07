@@ -10,6 +10,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -106,18 +107,13 @@ func selfInjectMechanisms(block *types.InjectBlock) iter.Seq2[string, any] {
 		if block == nil {
 			return
 		}
-		for _, typed := range []struct {
-			name string
-			raw  any
-		}{
-			{"env", block.Env},
-			{"file", block.File},
-			{"arg", block.Arg},
-		} {
-			if typed.raw == nil {
+		dictated := resolver.InjectMechanismPayloads(block)
+		for _, mech := range typedInjectMechanisms {
+			raw, ok := dictated.Get(mech)
+			if !ok {
 				continue
 			}
-			if !yield(typed.name, typed.raw) {
+			if !yield(mech, raw) {
 				return
 			}
 		}
