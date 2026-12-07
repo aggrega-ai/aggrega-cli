@@ -356,8 +356,10 @@ func FoldProvenanceSet(labels, annotations map[string]string) map[string]string 
 // Kubernetes label and annotation surfaces use — so the formatter re-lists no
 // key literals of its own. Only `aggrega.ai/*` keys are kept: the
 // Kubernetes-runtime-specific keys those builders also produce carry no meaning
-// in a Terraform config and the fold drops them, and the prefix leaves out the
-// recipe's author-owned output labels. The retained set is the
+// in a Terraform config and the fold drops them. Every output label a Recipe
+// declares, literal or promoted, reaches the fold and is left out, because none
+// carries the `aggrega.ai/` prefix: the comment is the build identity, not a
+// label surface. The retained set is the
 // cross-provider identity: provider, provider-version, component-id,
 // compiler-version, aggregate-name, environment, boundary-path, recipe-uri, and
 // sync-wave, each present only when its source value is set. The two halves are

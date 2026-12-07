@@ -185,3 +185,28 @@ func TestProvenanceBuilders_AreAPureFunctionOfTheirInput(t *testing.T) {
 		}
 	}
 }
+
+// TestTerraformProvenanceCommentAndAuthoredOutputLabels pins that the comment
+// is the compiler-owned build identity only: a label a Recipe author declares
+// as an output label, scoped under a domain such as `team.aggrega.ai/`, is left
+// out, while the identity keys stay.
+func TestTerraformProvenanceCommentAndAuthoredOutputLabels(t *testing.T) {
+	t.Parallel()
+	ctx := NodeRenderContext{
+		NodeID:       "api",
+		ProviderName: "terraform",
+		OutputLabels: map[string]string{
+			"team.aggrega.ai/owner": "payments",
+			"cost-center":           "42",
+		},
+	}
+	comment := string(FormatTerraformProvenanceComment(ctx, ""))
+	for _, absent := range []string{"team.aggrega.ai/owner", "payments", "cost-center"} {
+		if strings.Contains(comment, absent) {
+			t.Errorf("provenance comment carries author-owned output label text %q:\n%s", absent, comment)
+		}
+	}
+	if want := "# aggrega.ai/provider: terraform\n"; !strings.Contains(comment, want) {
+		t.Errorf("provenance comment lacks identity line %q:\n%s", want, comment)
+	}
+}
