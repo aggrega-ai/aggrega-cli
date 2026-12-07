@@ -124,10 +124,11 @@ spec:
 	}
 
 	// A schema-valid Plugin declaring a provider type, so the cross-check
-	// against a disagreeing --type is the halt that fires. Its presence is
-	// asserted here rather than left to the command, because a missing file
-	// halts on the read instead — with no category — and that row would then
-	// fail naming the wrong cause.
+	// against a disagreeing --type is the halt that fires. The entity is a
+	// self-contained fixture with fixed contents, not a copy kept in step with
+	// the catalog's helm Plugin. Its presence is asserted here rather than left
+	// to the command, because a missing file halts on the read instead, with no
+	// category, and that row would then fail naming the wrong cause.
 	pluginEntity := filepath.Join("testdata", "validate", "catalog", "plugin", "provider", "helm", "0.4.0-30-g031f5f7", "plugin.yaml")
 	if _, err := os.Stat(pluginEntity); err != nil {
 		t.Fatalf("the Plugin fixture this table needs is not at %s: %v", pluginEntity, err)
