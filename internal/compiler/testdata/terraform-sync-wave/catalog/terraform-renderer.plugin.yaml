@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Plugin
+metadata:
+  name: terraform
+  version: 0.0.0-test
+  pluginType: provider
+spec:
+  abiVersion: v1beta1
+  runtime:
+    maxMemoryPages: 4096
+    # Generous per-call cap: the guest's runtime initialization is seconds-scale
+    # where the host runs the Wasm engine without native code generation, so a
+    # legitimate render never false-times-out.
+    timeoutMs: 300000
+    hostFunctions:
+      - aggrega_pack_source
+  # The plugin vendors each sourced module into a directory of its own and
+  # writes the boundary's root configuration, one module block per component.
+  # The version is a test version, so the fixture needs no edit when a release
+  # tag changes: its guest still resolves from the binary's embed tier.
+  exports:
+    - name: render_node
+    - name: validate_node_input
+    - name: assemble_boundary
+  provider:
+    capabilities:
+      - terraform
+    readsNoWellKnownAnnotations: true
+    contract:
+      inputKinds:
+        sourced: true
+        artifactsStandalone: true
+      boundaryAssembly: nest
+      reusableInstance: true
+      boundaryArtifacts: true
+      nestSegment: modules
+      sourceIgnore:
+        patterns:
+          - .git/
+          - .hg/
+          - .svn/
+          - .bzr/
+          - .terraform/
+        files:
+          - .terraformignore

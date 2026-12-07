@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: terraform-sync-wave
+  version: "1.0.0"
+spec:
+  components:
+    network:
+      type: example/tfwave/network
+    store:
+      type: example/tfwave/store

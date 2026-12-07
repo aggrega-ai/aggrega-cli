@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: terraform-sync-wave-release
+  environment: production
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate.yaml
+  manifest: ./manifest.yaml
+  # Two boundaries sharing one directory, so both modules are declared in one root configuration.
+  boundaries:
+    foundation:
+      directory: ./dist/stack
+      syncWave: -1
+      components:
+        network: {}
+    data:
+      directory: ./dist/stack
+      syncWave: 4
+      components:
+        store: {}

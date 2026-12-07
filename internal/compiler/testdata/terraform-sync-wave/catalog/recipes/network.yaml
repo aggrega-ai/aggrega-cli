@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: tfwave-network
+  version: 1.0.0
+  description: The network as a module kept beside the Recipe.
+spec:
+  capability: terraform
+  implements: example/tfwave/network:1.0.0
+  source: ./modules/network
