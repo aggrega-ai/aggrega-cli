@@ -177,3 +177,27 @@ func TestEvalPathTemplate_BoundaryWalkEmptyFieldsRenderRatherThanHalt(t *testing
 		}
 	}
 }
+
+// A path template whose text does not parse has one reader, the evaluation: it
+// halts there on the parse failure, and the rules declared over path templates
+// report nothing for it, because the text makes no reference for them to refuse.
+func TestUnparsablePathTemplateHaltsAtEvaluation(t *testing.T) {
+	t.Parallel()
+	const text = `{{ .boundary_name`
+	for _, field := range []string{pathTemplateDirectoryField, pathTemplateSubDirectoryField} {
+		_, err := EvalPathTemplate("t", field, "web", text, pathTemplateFixture())
+		if err == nil {
+			t.Fatalf("%s: evaluation must halt on text that does not parse", field)
+		}
+		if errors.Is(err, ErrPathTemplateInvalidField()) {
+			t.Errorf("%s: a parse failure is not a refused reference: %v", field, err)
+		}
+		ref := classifyPathTemplate(field, text)
+		if ref.Fault == pathTemplateInvalidField || ref.Fault == pathTemplateUnknownKey {
+			t.Errorf("%s: the rules over path templates must report nothing for unparsable text, got fault %d", field, ref.Fault)
+		}
+		if ref.Violation != nil {
+			t.Errorf("%s: unparsable text carries no refused reference", field)
+		}
+	}
+}

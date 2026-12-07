@@ -839,12 +839,6 @@ const (
 	// pathTemplateAdmitted is a template the surface admits every reference of.
 	pathTemplateAdmitted pathTemplateFault = iota
 
-	// pathTemplateUnparsed is text that is not a template at all. It is a failure
-	// to READ the field rather than a verdict on what it says, which is why it is
-	// a class of its own: naming a refused reference for one would describe the
-	// author's mistake wrongly.
-	pathTemplateUnparsed
-
 	// pathTemplateInvalidField is a template naming a variable this surface does
 	// not admit at the root: one the context type does not define at all, or
 	// .component_id in a `directory:` template, where a single component's id
@@ -857,13 +851,11 @@ const (
 	pathTemplateUnknownKey
 )
 
-// pathTemplateRef is one field's classification: the fault it carries, the
-// refused reference where there is one, and the parse failure where the text
-// could not be read at all.
+// pathTemplateRef is one field's classification: the fault it carries and the
+// refused reference where there is one.
 type pathTemplateRef struct {
 	Fault     pathTemplateFault
 	Violation *templateScopeViolation
-	ParseErr  error
 }
 
 // pathTemplateFaultOf is the ONE mapping from a refused path-template reference
@@ -898,7 +890,9 @@ func pathTemplateFaultOf(v *templateScopeViolation) pathTemplateFault {
 func classifyPathTemplate(field, text string) pathTemplateRef {
 	tree, err := gotmpl.ParseTree(text, "{{", "}}")
 	if err != nil {
-		return pathTemplateRef{Fault: pathTemplateUnparsed, ParseErr: err}
+		// Text that is not a template makes no reference to refuse. The evaluation
+		// halts on it with the parse failure, so the classification admits it.
+		return pathTemplateRef{Fault: pathTemplateAdmitted}
 	}
 	v := pathTemplateScopeFor(field).check(tree)
 	if v == nil {
