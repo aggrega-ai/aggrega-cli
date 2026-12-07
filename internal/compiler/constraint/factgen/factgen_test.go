@@ -968,3 +968,39 @@ func TestNameSetFactsAreKeyedByOneRule(t *testing.T) {
 			"entity-assertion-name-set is.", bad)
 	}
 }
+
+// TestSharedStageSourceFieldSubjectIsReportedNotRefused pins that two facts
+// sharing a stage, a source field and a subject are a review prompt and not a
+// refusal: the registry still validates, every target still generates, and the
+// placement table's share section names both facts.
+//
+// It runs sequentially because it swaps the package-level registry for a copy
+// holding the sharing pair, and restores it before returning.
+func TestSharedStageSourceFieldSubjectIsReportedNotRefused(t *testing.T) {
+	original := facts
+	defer func() { facts = original }()
+
+	probe := original[0]
+	probe.Name += "-share-probe"
+	facts = append(append([]factDecl(nil), original...), probe)
+
+	if err := validateFacts(); err != nil {
+		t.Fatalf("a registry holding two facts that share a (stage, source field, subject) triple was refused: %v", err)
+	}
+	for base := range targets {
+		if _, err := generateFor(base); err != nil {
+			t.Errorf("generating %s was refused over a shared triple: %v", base, err)
+		}
+	}
+
+	table, err := generateFor("constraint-placement-table.md")
+	if err != nil {
+		t.Fatalf("generate the placement table: %v", err)
+	}
+	section := string(table)[strings.Index(string(table), "## Facts sharing a (stage, source field, subject) tuple"):]
+	for _, name := range []string{original[0].Name, probe.Name} {
+		if !strings.Contains(section, "`"+name+"`") {
+			t.Errorf("the placement table's share section does not name %q, so the share is not reported", name)
+		}
+	}
+}

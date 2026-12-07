@@ -178,6 +178,13 @@ type factDecl struct {
 	// two facts sharing a stage, a source field and a subject are the
 	// mechanically flaggable shape of same-semantics-under-a-different-name
 	// duplication.
+	//
+	// That shape is a review prompt and is never refused: generation prints
+	// every shared (stage, SourceField, subject) triple in its run report and in
+	// the placement table, and still succeeds, because facts answering
+	// different questions over one source field legitimately share a triple.
+	// TestSharedStageSourceFieldSubjectIsReportedNotRefused holds that
+	// behaviour.
 	SourceField string
 
 	// DocumentKind names the authored document kind that carries this fact —
