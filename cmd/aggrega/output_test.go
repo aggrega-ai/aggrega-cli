@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -161,5 +162,40 @@ func TestWriteStructuredWrapsMarshalFailure(t *testing.T) {
 	}
 	if buf.Len() != 0 {
 		t.Errorf("expected nothing written on a marshal failure; got %q", buf.String())
+	}
+}
+
+// TestUnknownEnumRejectionsShareOnePhrasing pins that --color, inspect --output and the --output of
+// the commands that use parseFormat refuse an unknown value in the same words, and that the accepted
+// set each one names is the set its help lists, in help order.
+func TestUnknownEnumRejectionsShareOnePhrasing(t *testing.T) {
+	t.Parallel()
+
+	_, colorErr := parseColorMode("x")
+	_, outputErr := parseOutputFormat("x")
+	_, formatErr := parseFormat("lint", "x", "text", "json")
+	cases := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"--color", colorErr, "auto, always, never"},
+		{"inspect --output", outputErr, "text, yaml"},
+		{"parseFormat", formatErr, "text, json"},
+	}
+	head := regexp.MustCompile(`unknown --(color|output) value "x"; expected one of (.+)$`)
+	for _, c := range cases {
+		if c.err == nil {
+			t.Errorf("%s: expected an error for value %q", c.name, "x")
+			continue
+		}
+		m := head.FindStringSubmatch(c.err.Error())
+		if m == nil {
+			t.Errorf("%s: error %q does not carry the shared phrasing", c.name, c.err.Error())
+			continue
+		}
+		if m[2] != c.want {
+			t.Errorf("%s: accepted set %q; want %q in help order", c.name, m[2], c.want)
+		}
 	}
 }

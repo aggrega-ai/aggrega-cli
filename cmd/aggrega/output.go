@@ -54,6 +54,12 @@ func parseFormat(cmdName, got string, allowed ...string) (string, error) {
 			return got, nil
 		}
 	}
-	return "", fmt.Errorf("aggrega %s: unknown --output value %q; expected one of %s",
-		cmdName, got, strings.Join(allowed, ", "))
+	return "", fmt.Errorf("aggrega %s: %w", cmdName, unknownFlagValueError("output", got, allowed))
+}
+
+// unknownFlagValueError is the one refusal for an enumerated flag whose value is not a member.
+// Every enumerated flag that validates after parsing builds its refusal here, so the head and the
+// accepted set read the same on each command. allowed is given in help order.
+func unknownFlagValueError(flag, got string, allowed []string) error {
+	return fmt.Errorf("unknown --%s value %q; expected one of %s", flag, got, strings.Join(allowed, ", "))
 }

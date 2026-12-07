@@ -4,7 +4,6 @@
 package main
 
 import (
-	"fmt"
 	"io"
 )
 
@@ -127,7 +126,7 @@ func parseColorMode(s string) (colorMode, error) {
 	case "never":
 		return colorNever, nil
 	default:
-		return colorAuto, fmt.Errorf("invalid --color value %q; expected one of auto, always, never", s)
+		return colorAuto, unknownFlagValueError("color", s, []string{"auto", "always", "never"})
 	}
 }
 
@@ -138,7 +137,8 @@ func parseColorMode(s string) (colorMode, error) {
 // value and hands it back for the caller to switch on, whereas inspect's formats
 // are a typed enum threaded through the whole inspect option set, so routing
 // through it would validate and then switch a second time on the same string.
-// The two are a near-duplicate on purpose, not an oversight.
+// The two are a near-duplicate on purpose, not an oversight. Both build the refusal through
+// unknownFlagValueError, so the words of the refusal are shared even though the switch is not.
 func parseOutputFormat(s string) (outputFormat, error) {
 	switch s {
 	case "text":
@@ -146,7 +146,7 @@ func parseOutputFormat(s string) (outputFormat, error) {
 	case "yaml":
 		return outputYAML, nil
 	default:
-		return outputText, fmt.Errorf("invalid --output value %q; expected one of text, yaml", s)
+		return outputText, unknownFlagValueError("output", s, []string{"text", "yaml"})
 	}
 }
 
