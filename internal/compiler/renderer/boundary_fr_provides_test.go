@@ -262,3 +262,26 @@ func TestBoundaryScopeProvidesMatchComponentPathOverTheSameTemplate(t *testing.T
 		}
 	})
 }
+
+// TestBoundaryScopeFRProvidesEvaluationExcludesScopeRoots pins that a boundary-scope
+// provides is evaluated against the scope its locals read: a template reading a
+// pillar that is zero at boundary scope halts, naming the root, with the provides
+// evaluation condition.
+func TestBoundaryScopeFRProvidesEvaluationExcludesScopeRoots(t *testing.T) {
+	t.Parallel()
+	for _, root := range []string{"workload", "context", "attachment_name"} {
+		t.Run(root, func(t *testing.T) {
+			t.Parallel()
+			_, err := boundaryProvidesFor(t, "{{ ."+root+".x }}")
+			if err == nil {
+				t.Fatalf("a provides reading .%s must halt, got none", root)
+			}
+			if !errors.Is(err, ErrProvidesEvaluation()) {
+				t.Errorf("error does not carry ErrProvidesEvaluation: %v", err)
+			}
+			if !errors.Is(err, ErrTemplateUnknownRoot()) {
+				t.Errorf("error does not carry ErrTemplateUnknownRoot: %v", err)
+			}
+		})
+	}
+}
