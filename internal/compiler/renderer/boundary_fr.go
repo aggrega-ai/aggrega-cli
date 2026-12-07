@@ -861,6 +861,15 @@ func buildBoundaryFRRenderCtx(boundaryPath string, parameters map[string]any, bo
 	return buildGuestContext(boundaryPath, buckets, 0, placement, parameters)
 }
 
+// atBoundary renders the " (boundary <path>)" tail of a boundary-context
+// fault, and nothing for the empty path so no bare "" reaches a reader.
+func atBoundary(path string) string {
+	if path == "" {
+		return ""
+	}
+	return fmt.Sprintf(" (boundary %q)", path)
+}
+
 // buildBoundaryFRTemplateContext assembles the FR-scoped TemplateContext for a
 // boundary-scope FeatureRecipe instance: the boundary pillars (.boundary) plus
 // the boundary attachment's .infra, with .values empty per the Release
@@ -883,15 +892,16 @@ func buildBoundaryFRTemplateContext(
 ) (*types.TemplateContext, error) {
 	boundaryCtx, err := buildBoundaryContext(allProvides, key.BoundaryPath, graph, release, boundaryAnnotations, assemblyPaths, ownAssemblyPath)
 	if err != nil {
-		return nil, cerrors.Wrap(err, cerrors.OpsError, cerrors.SourceLocation{File: key.BoundaryPath}, fmt.Sprintf("boundary-scope FR %q: build context for boundary %q", frInstance, key.BoundaryPath))
+		return nil, cerrors.Unidentified("", cerrors.SourceLocation{File: key.BoundaryPath},
+			"internal error while building a boundary render context for a boundary-scope attachment"+atBoundary(key.BoundaryPath),
+			nil, err)
 	}
 	feat, found := lookupBoundaryFeatureAttachment(graph.Spec.BoundaryFeatures, key.BoundaryPath, frInstance)
 	if !found {
 		// The boundary doesn't carry the attachment directly. Defensive: the
 		// cascade resolution that reaches this FR-instance is upstream.
-		return nil, cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{File: key.BoundaryPath},
-			fmt.Sprintf("boundary-scope FR %q: no BoundaryFeature attachment found at boundary %q", frInstance, key.BoundaryPath),
-			nil, nil)
+		return nil, compilerFaultHalt(cerrors.SourceLocation{File: key.BoundaryPath},
+			"internal error while building a boundary render context: the boundary-scope attachment is not declared"+atBoundary(key.BoundaryPath))
 	}
 	frCtx := &types.TemplateContext{
 		Values:   types.OrderedMap[any]{},
@@ -1132,7 +1142,8 @@ func buildBoundaryContext(
 	}
 	parts := strings.Split(boundaryPath, "/")
 	if _, ok := findBoundaryAtPath(release.Spec.Boundaries, parts); !ok {
-		return nil, cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{File: boundaryPath}, fmt.Sprintf("boundary %q is not declared in the Release", boundaryPath), nil, nil)
+		return nil, compilerFaultHalt(cerrors.SourceLocation{File: boundaryPath},
+			"internal error while building a boundary render context: the boundary is not declared in the Release"+atBoundary(boundaryPath))
 	}
 
 	bc := &types.BoundaryContext{
