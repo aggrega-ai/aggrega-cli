@@ -1696,17 +1696,16 @@ func RunTier4Pipeline(
 	//
 	// Single-violation case: extract the embedded *ResolverError directly
 	// and wrap as a one-element slice. Multi-violation case: pull the
-	// preserved Violations slice from MultiResolverError. The two
-	// extractions are mutually exclusive — MultiResolverError contains
-	// ResolverErrors and the multi check runs first; the single check
-	// never matches inside a multi.
+	// preserved Violations of every MultiResolverError the halt carries, in
+	// group order, so a halt that joined several groups publishes all of
+	// them. The two extractions are mutually exclusive — MultiResolverError
+	// contains ResolverErrors and the group check runs first; the single
+	// check never matches inside a group.
 	if err != nil {
-		var multi *resolver.MultiResolverError
 		var single *resolver.ResolverError
-		switch {
-		case stderrors.As(err, &multi):
-			out.ResolveDiagnostics = multi.Violations
-		case stderrors.As(err, &single):
+		if groups := resolver.GroupViolations(err); groups != nil {
+			out.ResolveDiagnostics = groups
+		} else if stderrors.As(err, &single) {
 			out.ResolveDiagnostics = []*resolver.ResolverError{single}
 		}
 	}

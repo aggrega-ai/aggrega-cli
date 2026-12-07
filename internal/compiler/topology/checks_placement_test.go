@@ -1155,20 +1155,132 @@ spec:
 	}
 }
 
-// TestPlacementIsReportedBeforeResolution proves a document carrying both
-// directions of the placement relation halts under the placement rule, which is
-// the identity it halted under before the resolution rule existed.
-//
-// The ordering is a decision rather than an accident, and it is pinned here
-// because nothing else would notice it moving. Such a document is repaired at the
-// placement end, and reporting placement first leaves every document that already
-// halted halting under the identity it always did — so the resolution rule adds
-// refusals without re-identifying any.
-func TestPlacementIsReportedBeforeResolution(t *testing.T) {
+// placementGroups returns, in the order they are carried, the groups a halt
+// holds: the halt itself when it is one group, or each group of a joined halt.
+func placementGroups(t *testing.T, err error) []*resolver.MultiResolverError {
+	t.Helper()
+	var groups []*resolver.MultiResolverError
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		for _, inner := range joined.Unwrap() {
+			var multi *resolver.MultiResolverError
+			if !errors.As(inner, &multi) {
+				t.Fatalf("every member of a joined halt must be a group; got %T", inner)
+			}
+			groups = append(groups, multi)
+		}
+		return groups
+	}
+	var multi *resolver.MultiResolverError
+	if !errors.As(err, &multi) {
+		t.Fatalf("the halt must be a group; got %T", err)
+	}
+	return []*resolver.MultiResolverError{multi}
+}
+
+// TestPlacementClassesAreReportedTogether proves a document carrying a fault of
+// each placement class is told about every class in one build, each as its own
+// group, in the fixed order sub-module, component, reference.
+func TestPlacementClassesAreReportedTogether(t *testing.T) {
 	t.Parallel()
 
-	// The subsystem-qualified entry is both faults at once: it addresses nothing,
-	// and the component it was meant to place is left in no boundary.
+	// The module is placed by no boundary, the component the Aggregate holds is
+	// placed by none either, and the one entry the Release wrote addresses
+	// nothing.
+	const root = `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: demo
+spec:
+  aggregates:
+    mod:
+      type: ./mod.yaml
+  components:
+    reader:
+      type: app/db:1.0.0
+`
+	const module = `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: mod
+spec:
+  components:
+    store:
+      type: app/db:1.0.0
+`
+	const release = `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: demo-prod
+spec:
+  boundaries:
+    prod:
+      directory: ./out
+      components:
+        ghost: {}
+`
+	err := buildWith(t, root, release, module)
+	for _, sentinel := range []error{
+		ErrUnplacedSubModule(), ErrUnplacedComponent(), ErrUnresolvedBoundaryComponent(),
+	} {
+		if !errors.Is(err, sentinel) {
+			t.Fatalf("every placement class must be reported; missing %v in %v", sentinel, err)
+		}
+	}
+	groups := placementGroups(t, err)
+	wantOrder := []string{"sub-module placement", "component placement", "boundary component resolution"}
+	if len(groups) != len(wantOrder) {
+		t.Fatalf("want %d groups, got %d", len(wantOrder), len(groups))
+	}
+	for i, want := range wantOrder {
+		if groups[i].Entity != want {
+			t.Fatalf("group %d must be %q; got %q", i, want, groups[i].Entity)
+		}
+		if groups[i].Error() == "" {
+			t.Fatalf("group %q must render a header", want)
+		}
+	}
+}
+
+// TestPlacementHaltOfOneClassIsTheGroupItself proves a document faulting in one
+// class halts as that class's group alone, not wrapped in a join.
+func TestPlacementHaltOfOneClassIsTheGroupItself(t *testing.T) {
+	t.Parallel()
+	const root = `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: demo
+spec:
+  components:
+    reader:
+      type: app/db:1.0.0
+`
+	const release = `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: demo-prod
+spec:
+  boundaries:
+    prod:
+      directory: ./out
+      components: {}
+`
+	err := buildWith(t, root, release, "")
+	multi, ok := err.(*resolver.MultiResolverError)
+	if !ok {
+		t.Fatalf("a single-class halt must be the group itself; got %T", err)
+	}
+	if multi.Entity != "component placement" {
+		t.Fatalf("got group %q", multi.Entity)
+	}
+}
+
+// TestPlacementIsReportedWithResolution proves a document carrying both
+// directions of the placement relation is told about both: the subsystem-qualified
+// entry addresses nothing, and the component it was meant to place is left in no
+// boundary.
+func TestPlacementIsReportedWithResolution(t *testing.T) {
+	t.Parallel()
+
 	const rootWithSubsystem = `apiVersion: aggrega.ai/v1beta1
 kind: Aggregate
 metadata:
@@ -1194,10 +1306,10 @@ spec:
 
 	err := buildWith(t, rootWithSubsystem, boundaryNamingASubsystemQualifiedId, "")
 	if !errors.Is(err, ErrUnplacedComponent()) {
-		t.Fatalf("a document carrying both faults must halt under the placement rule; got %v", err)
+		t.Fatalf("a document carrying both faults must report the placement rule; got %v", err)
 	}
-	if errors.Is(err, ErrUnresolvedBoundaryComponent()) {
-		t.Fatalf("the placement halt must not also carry the resolution rule; got %v", err)
+	if !errors.Is(err, ErrUnresolvedBoundaryComponent()) {
+		t.Fatalf("a document carrying both faults must report the resolution rule; got %v", err)
 	}
 }
 

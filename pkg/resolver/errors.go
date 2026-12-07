@@ -1097,6 +1097,33 @@ func (e *MultiResolverError) Unwrap() []error {
 	return out
 }
 
+// GroupViolations returns the violations of every [MultiResolverError] in err's
+// chain, in the order the groups are carried: a halt that joined several groups
+// (one per condition a stage checked together) yields each group's findings in
+// turn, where errors.As alone would reach only the first group.
+//
+// A group is taken whole and not descended into, so a finding is returned once
+// however the group is built. It returns nil when the chain holds no group.
+func GroupViolations(err error) []*ResolverError {
+	var out []*ResolverError
+	var walk func(error)
+	walk = func(e error) {
+		switch wrapped := e.(type) {
+		case nil:
+		case *MultiResolverError:
+			out = append(out, wrapped.Violations...)
+		case interface{ Unwrap() []error }:
+			for _, inner := range wrapped.Unwrap() {
+				walk(inner)
+			}
+		case interface{ Unwrap() error }:
+			walk(wrapped.Unwrap())
+		}
+	}
+	walk(err)
+	return out
+}
+
 // ToCompilerError converts the structured ResolverError into a
 // *cerrors.CompilerError carrying the appropriate Category. The category
 // comes from [ResolverError.category], which reads the Entity prefix through

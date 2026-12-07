@@ -5,6 +5,7 @@ package topology
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
@@ -896,12 +897,19 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 			}
 		}
 
-		// The placement rule, asked of every sub-module the composition brought
+		// The three placement rules are asked together and their groups returned
+		// together, so a document faulting in more than one class is told about
+		// every class in one build. They read the same flattened composition and
+		// the placement written onto it, and none reads another's findings, so
+		// each can be asked whether or not another objected.
+		//
+		// The sub-module rule asks of every sub-module the composition brought
 		// in. It is expressed as a declared check rather than as a guard written
 		// here, so where it runs follows from the facts it reads instead of from
 		// this call site: the facts are complete at this stage and nowhere
 		// earlier, because a module's node set exists only once the composition
 		// is flattened and a node's placement is written after that.
+		var placementGroups []error
 		placementErrs, err := guardSubModulePlacement(ctx.Err, cfg, stageView)
 		if err != nil {
 			return nil, err
@@ -912,18 +920,17 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 			// The group is therefore a condition and declares that condition's
 			// identity, which is what lets its header open with the registered
 			// sentence instead of a count.
-			return result, &resolver.MultiResolverError{
+			placementGroups = append(placementGroups, &resolver.MultiResolverError{
 				Entity:     "sub-module placement",
 				Summary:    fmt.Sprintf("%d sub-module placement violation(s)", len(placementErrs)),
 				Sentinel:   ErrUnplacedSubModule(),
 				Violations: placementErrs,
-			}
+			})
 		}
 
 		// The same rule one coordinate in, asked of every component the
-		// composition holds. It reads the placement written above, so this is the
-		// earliest point at which it can be asked of a routed component at all;
-		// and it is asked over the whole node set rather than the
+		// composition holds. It reads the placement written onto the flattened
+		// node set, and it is asked over the whole node set rather than the
 		// module-contributed part, which is why it is not folded into the
 		// sub-aggregate guard above.
 		componentErrs, err := guardComponentPlacement(ctx.Err, cfg, stageView)
@@ -933,26 +940,19 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 		if len(componentErrs) > 0 {
 			// A condition for its neighbour's reason: one rule, one sentence
 			// stating every finding's fault, the fix carried by each finding.
-			return result, &resolver.MultiResolverError{
+			placementGroups = append(placementGroups, &resolver.MultiResolverError{
 				Entity:     "component placement",
 				Summary:    fmt.Sprintf("%d component placement violation(s)", len(componentErrs)),
 				Sentinel:   ErrUnplacedComponent(),
 				Violations: componentErrs,
-			}
+			})
 		}
 
 		// The same relation read from its other end, asked of every component
 		// entry the Release wrote: those two ask whether anything placed a
 		// component, this asks whether anything answers to an entry. It reads the
-		// flattened node set, so it could not be asked before the composition was
-		// flattened either.
-		//
-		// It is asked after them rather than before, and the order is a decision
-		// rather than an accident. A document carrying both faults is one an
-		// author fixes at the placement end, so reporting placement first leaves
-		// every such document halting exactly as it did before this rule existed;
-		// asking this one first would re-identify those halts without changing
-		// which documents halt.
+		// flattened node set, so it could not be asked before the composition
+		// was flattened either.
 		referenceErrs, err := guardBoundaryComponentResolution(ctx.Err, cfg, stageView)
 		if err != nil {
 			return nil, err
@@ -961,13 +961,23 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 			// A condition for the same reason as the two above: one rule, one
 			// sentence stating the fault of every entry it reported, and the fix
 			// carried by each entry.
-			return result, &resolver.MultiResolverError{
+			placementGroups = append(placementGroups, &resolver.MultiResolverError{
 				Entity: "boundary component resolution",
 				Summary: fmt.Sprintf(
 					"%d unresolved boundary component reference(s)", len(referenceErrs)),
 				Sentinel:   ErrUnresolvedBoundaryComponent(),
 				Violations: referenceErrs,
-			}
+			})
+		}
+		// The groups are carried in the order above. A document faulting in one
+		// class halts as that class's group itself, so it is returned unwrapped
+		// and reads exactly as it did when the rules halted one at a time.
+		switch len(placementGroups) {
+		case 0:
+		case 1:
+			return result, placementGroups[0]
+		default:
+			return result, errors.Join(placementGroups...)
 		}
 
 		// The reach rule, asked of every entry the Release's per-edge `uses`
