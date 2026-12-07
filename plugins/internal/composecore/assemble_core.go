@@ -126,6 +126,8 @@ const AssembledOutputFile = "docker-compose.yaml"
 // fragments of one node are told apart in the halt. It is empty for services,
 // which a node contributes as a whole.
 type sectionContrib struct {
+	// boundary is the assembly path the author wrote for the boundary being
+	// assembled, as the halt prints it; it is not the derived network name.
 	boundary string
 	nodeID   string
 	fragment string
@@ -255,7 +257,7 @@ func AssembleBoundaryCore(
 		networkName := networkNameByNode[nid]
 		merged.Networks[networkName] = Network{}
 
-		party := sectionContrib{boundary: networkName, nodeID: nid}
+		party := sectionContrib{boundary: boundaryPath, nodeID: nid}
 
 		// The body-carrying sections — volumes, configs, models and the
 		// top-level extension members — union with every FRAGMENT a
@@ -269,7 +271,7 @@ func AssembleBoundaryCore(
 		// entry both of them described.
 		nodeServices := map[string]Service{}
 		for _, f := range fragments {
-			fragmentParty := sectionContrib{boundary: networkName, nodeID: nid, fragment: f.name}
+			fragmentParty := sectionContrib{boundary: boundaryPath, nodeID: nid, fragment: f.name}
 			for k, v := range f.file.Volumes {
 				if err := recordSectionBody(contribsByVolume, "volume", k, v, fragmentParty, yamlIndent); err != nil {
 					return nil, nil, err
@@ -804,7 +806,7 @@ func checkBodyCollisions(entryNoun string, contribsByName map[string][]bodyContr
 	return reportNameCollisions(collisionClass{
 		headline:  fmt.Sprintf("conflicting %s declarations across contributors", entryNoun),
 		entryNoun: entryNoun,
-		remedy:    fmt.Sprintf("two contributors declaring one %s name must declare it identically, or one of them must declare a different name", entryNoun),
+		remedy:    fmt.Sprintf("contributors declaring one %s name must declare it identically, or declare different names", entryNoun),
 	}, colliding)
 }
 

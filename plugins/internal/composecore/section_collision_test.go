@@ -360,3 +360,101 @@ func TestComposeAssemble_ServiceCollisionRefusesIdenticalBodies(t *testing.T) {
 		t.Errorf("service collision message changed:\n want: %s\n  got: %s", want, err.Error())
 	}
 }
+
+// TestCollisionHaltNamesTheAuthoredBoundaryPath holds that a collision halt names
+// the boundary by the assembly path the author wrote, not by the network name
+// derived from it. The fixture path has separators, whose derived spelling
+// differs from the path, so a halt printing the derived name is told apart.
+func TestCollisionHaltNamesTheAuthoredBoundaryPath(t *testing.T) {
+	t.Parallel()
+	const boundaryPath = "dist/cluster/compose"
+
+	service := func(node string) renderer.EmittedFile {
+		return renderer.EmittedFile{
+			Name: node + ".compose-fragment.yaml", Origin: renderer.EmitOriginWorkload,
+			Body: []byte("services:\n  web:\n    image: app:1.0\n"), Intermediate: true,
+		}
+	}
+	volume := func(name, driver string) renderer.EmittedFile {
+		return renderer.EmittedFile{
+			Name: name, Origin: renderer.EmitOriginArtifactsInline,
+			Body: []byte("volumes:\n  shared:\n    driver: " + driver + "\n"), Intermediate: true,
+		}
+	}
+	own := renderer.EmittedFile{
+		Name: "alpha.compose-fragment.yaml", Origin: renderer.EmitOriginSource,
+		Body: []byte("services:\n  alpha:\n    image: app:1.0\n"), Intermediate: true,
+	}
+
+	for _, tc := range []struct {
+		name   string
+		files  map[string][]renderer.EmittedFile
+		nodes  []string
+		wantIn string
+	}{
+		{
+			"service-name collision",
+			map[string][]renderer.EmittedFile{"alpha": {service("alpha")}, "zeta": {service("zeta")}},
+			[]string{"alpha", "zeta"},
+			`service "web" contributed by [boundary="dist/cluster/compose" node="alpha", boundary="dist/cluster/compose" node="zeta"]`,
+		},
+		{
+			"volume conflict",
+			map[string][]renderer.EmittedFile{"alpha": {own, volume("a.yaml", "local"), volume("b.yaml", "nfs")}},
+			[]string{"alpha"},
+			`boundary="dist/cluster/compose" node="alpha" fragment="a.yaml"`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			args := map[string]map[string]string{}
+			for _, n := range tc.nodes {
+				args[n] = map[string]string{}
+			}
+			_, _, err := AssembleBoundaryCore(tc.files, args, nil, nil, boundaryPath, 2)
+			if err == nil {
+				t.Fatal("assemble accepted a collision; want a halt")
+			}
+			if !strings.Contains(err.Error(), tc.wantIn) {
+				t.Errorf("halt does not name the authored boundary path:\n want: %s\n  got: %s", tc.wantIn, err.Error())
+			}
+			if strings.Contains(err.Error(), "-zs") {
+				t.Errorf("halt carries the encoded network name: %s", err.Error())
+			}
+		})
+	}
+}
+
+// TestComposeCollisionRemedyHoldsForThreeContributors holds that the remedy of a
+// body-section conflict stays true when three contributors disagree about one
+// name: it claims no pair, and every contributor is named.
+func TestComposeCollisionRemedyHoldsForThreeContributors(t *testing.T) {
+	t.Parallel()
+	fragment := func(driver string) renderer.EmittedFile {
+		return renderer.EmittedFile{
+			Name: "frag.yaml", Origin: renderer.EmitOriginArtifactsInline,
+			Body: []byte("volumes:\n  shared:\n    driver: " + driver + "\n"), Intermediate: true,
+		}
+	}
+	_, _, err := AssembleBoundaryCore(
+		map[string][]renderer.EmittedFile{
+			"alpha": {fragment("local")}, "beta": {fragment("nfs")}, "gamma": {fragment("tmpfs")},
+		},
+		map[string]map[string]string{"alpha": {}, "beta": {}, "gamma": {}},
+		nil, nil, "default", 2,
+	)
+	if err == nil {
+		t.Fatal("assemble accepted three contributors disagreeing about one volume; want a halt")
+	}
+	msg := err.Error()
+	for _, node := range []string{`node="alpha"`, `node="beta"`, `node="gamma"`} {
+		if !strings.Contains(msg, node) {
+			t.Errorf("halt does not name %s: %s", node, msg)
+		}
+	}
+	for _, pair := range []string{"one of them", "both", "two contributors"} {
+		if strings.Contains(msg, pair) {
+			t.Errorf("halt makes a pair claim (%q) for three contributors: %s", pair, msg)
+		}
+	}
+}

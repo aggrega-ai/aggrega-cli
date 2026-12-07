@@ -193,7 +193,7 @@ func TestComposeAssemble_ConflictingModelsHalt(t *testing.T) {
 		`conflicting model declarations across contributors: ` +
 		`model "llm" contributed by [boundary="default" node="alpha" fragment="alpha.compose-fragment.yaml", ` +
 		`boundary="default" node="zeta" fragment="zeta.compose-fragment.yaml"]; ` +
-		`two contributors declaring one model name must declare it identically, or one of them must declare a different name`
+		`contributors declaring one model name must declare it identically, or declare different names`
 	if err.Error() != want {
 		t.Errorf("model conflict message:\n want: %s\n  got: %s", want, err.Error())
 	}
