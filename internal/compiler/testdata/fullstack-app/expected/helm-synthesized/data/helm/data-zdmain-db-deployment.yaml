@@ -9,7 +9,7 @@ metadata:
     aggrega.ai/component-id: data-zdmain-db
     aggrega.ai/environment: production
     aggrega.ai/provider: helm
-    aggrega.ai/provider-version: 1.0.0
+    aggrega.ai/provider-version: {{guest-version:provider/helm}}
     app: data-zdmain-db
     app.kubernetes.io/name: data-zdmain-db
   annotations:
@@ -29,7 +29,7 @@ spec:
         aggrega.ai/component-id: data-zdmain-db
         aggrega.ai/environment: production
         aggrega.ai/provider: helm
-        aggrega.ai/provider-version: 1.0.0
+        aggrega.ai/provider-version: {{guest-version:provider/helm}}
         app: data-zdmain-db
         app.kubernetes.io/name: data-zdmain-db
     spec:

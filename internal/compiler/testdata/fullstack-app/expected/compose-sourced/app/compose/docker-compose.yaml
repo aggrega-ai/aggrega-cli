@@ -10,7 +10,7 @@ services:
       aggrega.ai/component-id: api
       aggrega.ai/environment: production
       aggrega.ai/provider: compose
-      aggrega.ai/provider-version: 1.0.0
+      aggrega.ai/provider-version: {{guest-version:provider/compose}}
       aggrega.ai/recipe-uri: compose-api-sourced:1.0.0
     networks:
       - dist-zsapp-zscompose
@@ -28,7 +28,7 @@ services:
       aggrega.ai/component-id: db
       aggrega.ai/environment: production
       aggrega.ai/provider: compose
-      aggrega.ai/provider-version: 1.0.0
+      aggrega.ai/provider-version: {{guest-version:provider/compose}}
       aggrega.ai/recipe-uri: compose-db-sourced:1.0.0
     networks:
       - dist-zsapp-zscompose

@@ -114,7 +114,7 @@ func armAdvisoryBySourceRef(advisories []renderer.Diagnostic, sourceRef string) 
 func armCompareGolden(t *testing.T, path string, got []byte) {
 	t.Helper()
 	if os.Getenv("AGGREGA_UPDATE_GOLDENS") == "1" {
-		if err := os.WriteFile(path, got, 0o644); err != nil {
+		if err := os.WriteFile(path, pipelinetest.PlaceholderGuestVersion(t, path, got), 0o644); err != nil {
 			t.Fatalf("writing the golden %s: %v", path, err)
 		}
 		t.Logf("AGGREGA_UPDATE_GOLDENS=1: wrote %s", path)
@@ -127,6 +127,7 @@ func armCompareGolden(t *testing.T, path string, got []byte) {
 	if len(want) == 0 {
 		t.Fatalf("the golden %s is empty, so a comparison against it certifies nothing", path)
 	}
+	want = pipelinetest.ExpandGuestVersion(t, path, want)
 	if !bytes.Equal(got, want) {
 		t.Errorf("the emitted template differs from the golden %s\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
 	}

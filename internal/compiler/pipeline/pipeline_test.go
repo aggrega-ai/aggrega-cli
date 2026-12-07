@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline/pipelinetest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
@@ -108,7 +109,7 @@ func TestRunPipelineProducesExpectedArtifactsFromInMemoryInputs(t *testing.T) {
 			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 				t.Fatalf("mkdir golden %s: %v", p, err)
 			}
-			if err := os.WriteFile(p, body, 0o644); err != nil {
+			if err := os.WriteFile(p, pipelinetest.PlaceholderGuestVersion(t, p, body), 0o644); err != nil {
 				t.Fatalf("write golden %s: %v", p, err)
 			}
 		}
@@ -129,7 +130,7 @@ func TestRunPipelineProducesExpectedArtifactsFromInMemoryInputs(t *testing.T) {
 			return rerr
 		}
 		key, _ := filepath.Rel(goldenFullstackDir, p)
-		wantPaths[filepath.ToSlash(key)] = body
+		wantPaths[filepath.ToSlash(key)] = pipelinetest.ExpandGuestVersion(t, p, body)
 		return nil
 	})
 	if walkErr != nil {

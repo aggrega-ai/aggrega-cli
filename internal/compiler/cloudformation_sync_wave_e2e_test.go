@@ -150,10 +150,16 @@ func TestCloudFormationSyncWave_DeclaredWaveOrdersProvisioning(t *testing.T) {
 // empty sets would pass and certify nothing.
 func TestCloudFormationSyncWave_NoDeclaredWaveIsByteIdentical(t *testing.T) {
 	t.Parallel()
+	_, plain := cfnSyncWaveBuild(t, "testdata/cloudformation-sync-wave/release-no-wave.yaml")
+	armCompareGolden(t, cfnSyncWaveGolden, plain)
+	if os.Getenv("AGGREGA_UPDATE_GOLDENS") == "1" {
+		return
+	}
 	golden, err := os.ReadFile(cfnSyncWaveGolden)
 	if err != nil {
 		t.Fatalf("reading the golden: %v", err)
 	}
+	golden = pipelinetest.ExpandGuestVersion(t, cfnSyncWaveGolden, golden)
 	if len(golden) == 0 {
 		t.Fatal("the golden is empty, so a comparison against it certifies nothing")
 	}
@@ -167,11 +173,6 @@ func TestCloudFormationSyncWave_NoDeclaredWaveIsByteIdentical(t *testing.T) {
 	}
 	if !strings.Contains(string(waved), `"DependsOn"`) {
 		t.Fatalf("the wave-declaring build emitted no DependsOn at all\n--- stack ---\n%s", waved)
-	}
-
-	_, plain := cfnSyncWaveBuild(t, "testdata/cloudformation-sync-wave/release-no-wave.yaml")
-	if string(plain) != string(golden) {
-		t.Errorf("a build declaring no wave changed the assembled stack\n--- got ---\n%s\n--- want ---\n%s", plain, golden)
 	}
 
 	// And the one DependsOn the fixture authors itself survives untouched, in the

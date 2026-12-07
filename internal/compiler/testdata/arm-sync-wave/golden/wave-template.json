@@ -18,7 +18,7 @@
           "aggrega.ai/component-id": "app",
           "aggrega.ai/environment": "production",
           "aggrega.ai/provider": "arm",
-          "aggrega.ai/provider-version": "0.0.0-test",
+          "aggrega.ai/provider-version": "{{guest-version:provider/arm}}",
           "aggrega.ai/recipe-uri": "arm-wave:1.0.0",
           "aggrega.ai/sync-wave": "5"
         }
@@ -41,7 +41,7 @@
           "aggrega.ai/component-id": "app",
           "aggrega.ai/environment": "production",
           "aggrega.ai/provider": "arm",
-          "aggrega.ai/provider-version": "0.0.0-test",
+          "aggrega.ai/provider-version": "{{guest-version:provider/arm}}",
           "aggrega.ai/recipe-uri": "arm-wave:1.0.0",
           "aggrega.ai/sync-wave": "5"
         }
@@ -62,7 +62,7 @@
           "aggrega.ai/component-id": "network",
           "aggrega.ai/environment": "production",
           "aggrega.ai/provider": "arm",
-          "aggrega.ai/provider-version": "0.0.0-test",
+          "aggrega.ai/provider-version": "{{guest-version:provider/arm}}",
           "aggrega.ai/recipe-uri": "arm-wave:1.0.0",
           "aggrega.ai/sync-wave": "-1"
         }
@@ -81,7 +81,7 @@
           "aggrega.ai/component-id": "network",
           "aggrega.ai/environment": "production",
           "aggrega.ai/provider": "arm",
-          "aggrega.ai/provider-version": "0.0.0-test",
+          "aggrega.ai/provider-version": "{{guest-version:provider/arm}}",
           "aggrega.ai/recipe-uri": "arm-wave:1.0.0",
           "aggrega.ai/sync-wave": "-1"
         }
@@ -104,7 +104,7 @@
           "aggrega.ai/component-id": "store",
           "aggrega.ai/environment": "production",
           "aggrega.ai/provider": "arm",
-          "aggrega.ai/provider-version": "0.0.0-test",
+          "aggrega.ai/provider-version": "{{guest-version:provider/arm}}",
           "aggrega.ai/recipe-uri": "arm-wave:1.0.0"
         }
       },
@@ -126,7 +126,7 @@
           "aggrega.ai/component-id": "store",
           "aggrega.ai/environment": "production",
           "aggrega.ai/provider": "arm",
-          "aggrega.ai/provider-version": "0.0.0-test",
+          "aggrega.ai/provider-version": "{{guest-version:provider/arm}}",
           "aggrega.ai/recipe-uri": "arm-wave:1.0.0"
         }
       },

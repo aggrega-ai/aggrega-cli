@@ -10,7 +10,7 @@
           "aggrega.ai/component-id": "app",
           "aggrega.ai/environment": "production",
           "aggrega.ai/provider": "cloudformation",
-          "aggrega.ai/provider-version": "0.0.0-test",
+          "aggrega.ai/provider-version": "{{guest-version:provider/cloudformation}}",
           "aggrega.ai/recipe-uri": "app-recipe:1.0.0"
         }
       },
@@ -32,7 +32,7 @@
           "aggrega.ai/component-id": "network",
           "aggrega.ai/environment": "production",
           "aggrega.ai/provider": "cloudformation",
-          "aggrega.ai/provider-version": "0.0.0-test",
+          "aggrega.ai/provider-version": "{{guest-version:provider/cloudformation}}",
           "aggrega.ai/recipe-uri": "network-recipe:1.0.0"
         }
       },
@@ -53,7 +53,7 @@
           "aggrega.ai/component-id": "network",
           "aggrega.ai/environment": "production",
           "aggrega.ai/provider": "cloudformation",
-          "aggrega.ai/provider-version": "0.0.0-test",
+          "aggrega.ai/provider-version": "{{guest-version:provider/cloudformation}}",
           "aggrega.ai/recipe-uri": "network-recipe:1.0.0"
         }
       },
@@ -71,7 +71,7 @@
           "aggrega.ai/component-id": "store",
           "aggrega.ai/environment": "production",
           "aggrega.ai/provider": "cloudformation",
-          "aggrega.ai/provider-version": "0.0.0-test",
+          "aggrega.ai/provider-version": "{{guest-version:provider/cloudformation}}",
           "aggrega.ai/recipe-uri": "store-recipe:1.0.0"
         }
       },
@@ -87,7 +87,7 @@
           "aggrega.ai/component-id": "store",
           "aggrega.ai/environment": "production",
           "aggrega.ai/provider": "cloudformation",
-          "aggrega.ai/provider-version": "0.0.0-test",
+          "aggrega.ai/provider-version": "{{guest-version:provider/cloudformation}}",
           "aggrega.ai/recipe-uri": "store-recipe:1.0.0"
         }
       },

@@ -403,7 +403,9 @@ func assertSourcedUmbrellaProof(t *testing.T, res *fullstackAppResult) {
 //
 // Set AGGREGA_UPDATE_GOLDENS=1 to (re)write the goldens under expectedDir
 // from the actual file set; the assertions then pass trivially. Use only
-// when intentionally regenerating goldens after inspection.
+// when intentionally regenerating goldens after inspection. The provider-version
+// label is stored as a placeholder for the embedded guest's own version, so a
+// golden never pins one build's stamp (see pipelinetest.ExpandGuestVersion).
 func assertDistMatches(t *testing.T, actual map[string][]byte, expectedDir, stripPrefix string) {
 	t.Helper()
 
@@ -420,7 +422,7 @@ func assertDistMatches(t *testing.T, actual map[string][]byte, expectedDir, stri
 			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 				t.Fatalf("mkdir %s: %v", filepath.Dir(full), err)
 			}
-			if err := os.WriteFile(full, body, 0o644); err != nil {
+			if err := os.WriteFile(full, pipelinetest.PlaceholderGuestVersion(t, full, body), 0o644); err != nil {
 				t.Fatalf("write %s: %v", full, err)
 			}
 		}
@@ -444,7 +446,7 @@ func assertDistMatches(t *testing.T, actual map[string][]byte, expectedDir, stri
 		if err != nil {
 			return err
 		}
-		expected[filepath.ToSlash(rel)] = body
+		expected[filepath.ToSlash(rel)] = pipelinetest.ExpandGuestVersion(t, path, body)
 		return nil
 	})
 	if err != nil {
