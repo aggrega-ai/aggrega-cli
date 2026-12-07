@@ -11,33 +11,6 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// componentDocumentView presents one authored Component to a check as named
-// facts: the assertion names the entity declares across the chain it extends,
-// the keys of its authored schema block, the shape of its extends chain, and the
-// label selectors its own document declares.
-//
-// It answers about the one document it was built for, which is the framework's
-// contract rather than a simplification of it. The subject a check over a
-// document is invoked with stands for the one document being presented rather
-// than a member of a document set, because entity documents are validated one at
-// a time as they are read. So the document argument each accessor takes names the
-// document this value was built for, and asking about another is a mistake rather
-// than a lookup that misses.
-//
-// It holds the answers rather than the Component, and that is the shape rather
-// than a convenience. A view presents facts already produced; holding the
-// entities would leave every accessor free to read a field no fact declares,
-// which is exactly the reach a view exists to close.
-//
-// It satisfies the whole document-stage view, which declares facts a Component
-// cannot carry: an Aggregate's text and parameter contract, a Manifest's
-// annotation bindings, a Recipe's overlay and source pointer. The embedded base
-// supplies those and refuses each at the point a check reads it, naming the
-// document kind that does carry it. What holds this type to the facts a Component
-// itself carries is the obligation asserted at the bottom of this file: a
-// Component fact added to the registry stops this type compiling, and a fact
-// carried by any other kind does not reach it.
-//
 // componentPresentation names which of a Component's document-stage facts the
 // view offers: the form a componentDocumentView was built in, to answer those
 // facts.
@@ -67,6 +40,32 @@ const (
 	componentMapsOfNames componentPresentation = "the keys the Component's own document writes into its maps of names, which the document envelope's gate presents"
 )
 
+// componentDocumentView presents one authored Component to a check as named
+// facts: the assertion names the entity declares across the chain it extends,
+// the keys of its authored schema block, the shape of its extends chain, and the
+// label selectors its own document declares.
+//
+// It answers about the one document it was built for, which is the framework's
+// contract rather than a simplification of it. The subject a check over a
+// document is invoked with stands for the one document being presented rather
+// than a member of a document set, because entity documents are validated one at
+// a time as they are read. So the document argument each accessor takes names the
+// document this value was built for, and asking about another is a mistake rather
+// than a lookup that misses.
+//
+// It holds the answers rather than the Component, and that is the shape rather
+// than a convenience. A view presents facts already produced; holding the
+// entities would leave every accessor free to read a field no fact declares,
+// which is exactly the reach a view exists to close.
+//
+// It satisfies the whole document-stage view, which declares facts a Component
+// cannot carry: an Aggregate's text and parameter contract, a Manifest's
+// annotation bindings, a Recipe's overlay and source pointer. The embedded base
+// supplies those and refuses each at the point a check reads it, naming the
+// document kind that does carry it. What holds this type to the facts a Component
+// itself carries is the obligation asserted at the bottom of this file: a
+// Component fact added to the registry stops this type compiling, and a fact
+// carried by any other kind does not reach it.
 type componentDocumentView struct {
 	// ComponentDocumentBase supplies the document-stage facts a Component does
 	// not carry, and declares nothing for the ones it does — so this type writes
