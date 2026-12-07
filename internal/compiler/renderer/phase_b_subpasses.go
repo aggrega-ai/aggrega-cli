@@ -369,6 +369,20 @@ func phaseB3(ctx context.Context, tmplCtx *types.TemplateContext, state *PhaseBS
 		state.PhaseReached = 3
 		return nil
 	}
+	// A build supplies the presentation every artifact entry is read through: the
+	// node's own for a node's render, the owner for an attachment's or a
+	// boundary-scope FeatureRecipe's. A state that was handed the graph's
+	// presentation and still holds neither is a chain that broke inside this
+	// package, and the walk would then read no pillar and ship a reference to an
+	// undeclared one as a placeholder, which reads exactly like a walk that ran and
+	// approved. A render whose input was assembled without that presentation is
+	// asking for a render rather than a build and is not refused.
+	if state.callerPresentationSupplied && state.hydratedFacts == nil && state.attachmentHydrated == nil {
+		return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: artifactFindingFile(state)},
+			"the artifacts could not be checked against the pillars the Recipe declares — internal error: "+
+				"the render published no view over its mid-render state. This is a fault in the compiler "+
+				"rather than in the Recipe, so there is nothing to correct in the catalog", nil, nil)
+	}
 	emitter, ok := engine.(ArtifactsEmitter)
 	if !ok {
 		return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: state.RecipePath},

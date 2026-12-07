@@ -84,6 +84,10 @@ type ArtifactsEmitter interface {
 // ErrArtifactOutputCollision — a residual class rather than the common one, since
 // the naming above makes the key set the name set.
 //
+// The caller supplies one of the two presentations the pillar rules read through
+// (the node's own, or an attachment owner); an input assembled without the graph's
+// presentation reads no pillar, and this walk is not exported past the module.
+//
 // cancelled is the caller's own cancellation signal, read by the traversal that
 // asks the rule declared over this stage's facts about each entry, so a walk over
 // a Recipe declaring many artifacts stops when the caller asks it to rather than
