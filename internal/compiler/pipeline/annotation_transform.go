@@ -129,8 +129,9 @@ func annotationTransformInput(release *types.Release, bindingKeys []string, ref 
 // annotationSettings projects the attachment's free-form settings into the
 // JSON the socket hands the plugin, or nil when the attachment declares none. The
 // document is the decoded object re-encoded, so its keys arrive sorted rather
-// than in the order the author wrote them. The host acts on none of its content; the dispatch checks the attachment's
-// settings against the settings schema the plugin declares.
+// than in the order the author wrote them. The host acts on none of its
+// content; the dispatch checks the attachment's settings against the settings
+// schema the plugin declares.
 func annotationSettings(ref workspaceconfig.PluginRef) json.RawMessage {
 	settings := attachmentSettings(ref)
 	if len(settings) == 0 {
