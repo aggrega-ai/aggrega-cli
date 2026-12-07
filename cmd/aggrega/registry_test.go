@@ -7,8 +7,10 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/registryops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -144,5 +146,53 @@ func TestRegistryAddRejectsMalformedIdentity(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("malformed --identity should be rejected")
+	}
+}
+
+// trustFieldsTheSummaryIgnores returns the registryops.Trust fields whose change, made alone from a
+// base posture, leaves the summary's text unchanged. A field the summary does not read shows up here.
+// A field of a kind this helper does not mutate is reported too, so a new kind cannot pass silently.
+func trustFieldsTheSummaryIgnores(summary func(registryops.Trust) string) []string {
+	base := registryops.Trust{Anchor: "keyless", KeylessIdentities: 1}
+	baseText := summary(base)
+	typ := reflect.TypeOf(base)
+	var ignored []string
+	for i := 0; i < typ.NumField(); i++ {
+		changed := base
+		field := reflect.ValueOf(&changed).Elem().Field(i)
+		switch field.Kind() {
+		case reflect.Bool:
+			field.SetBool(!field.Bool())
+		case reflect.String:
+			if field.String() == "keyed" {
+				field.SetString("")
+			} else {
+				field.SetString("keyed")
+			}
+		case reflect.Int:
+			field.SetInt(field.Int() + 1)
+		default:
+			ignored = append(ignored, typ.Field(i).Name+" (kind "+field.Kind().String()+" not mutated)")
+			continue
+		}
+		if summary(changed) == baseText {
+			ignored = append(ignored, typ.Field(i).Name)
+		}
+	}
+	return ignored
+}
+
+// TestRegistryTrustSummaryReadsEveryTrustField pins that the trust sentence reads every field of the
+// shared posture. The checker is first proved on a summary that reads nothing, which must report every
+// field, so an empty result for the real summary means the checker ran.
+func TestRegistryTrustSummaryReadsEveryTrustField(t *testing.T) {
+	t.Parallel()
+
+	readsNothing := func(registryops.Trust) string { return "" }
+	if got := trustFieldsTheSummaryIgnores(readsNothing); len(got) != reflect.TypeOf(registryops.Trust{}).NumField() {
+		t.Fatalf("checker on a summary that reads nothing reported %v; want every field", got)
+	}
+	if got := trustFieldsTheSummaryIgnores(registryTrustSummary); len(got) > 0 {
+		t.Errorf("registryTrustSummary does not read %v; the trust sentence must read every Trust field", got)
 	}
 }
