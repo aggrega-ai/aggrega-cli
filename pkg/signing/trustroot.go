@@ -30,20 +30,20 @@ func TrustedMaterialFromRootPath(path string) (root.TrustedMaterial, error) {
 	return tr, nil
 }
 
-// VerifyKeylessLive verifies a keyless bundle against the REAL public-good
-// Sigstore trust root, fetched and cached via TUF from the embedded
-// anchor. It is the only verification path that depends on live
-// infrastructure: the TUF fetch of the operational trust root is a network
-// operation.
+// VerifyKeylessLive verifies a keyless bundle against the real public-good
+// Sigstore trust root, fetched and cached via TUF from the embedded anchor.
+// It is the entry the live end-to-end test (cmd/aggrega, build tag live_e2e)
+// uses to reach that root from another package.
 //
-// LIVE-ONLY: this contacts the public-good TUF repository to obtain the
-// operational trust root, then verifies against it. The verification LOGIC
-// is identical to VerifyKeylessBundle — the difference is solely the trust
-// ANCHOR (the real fetched root rather than a pinned file or an in-memory
-// test root). No offline unit test exercises this path; its correctness
-// against the real Sigstore is provable only against live TUF/Fulcio/Rekor.
-// Offline callers pin a trust root via TrustedMaterialFromRootPath and use
-// VerifyKeylessBundle instead.
+// Pull-time verification does not call it: it runs VerifyKeylessBundle
+// through pkg/pullverify against the root it resolves for the registry, and
+// a build never verifies signatures. The verification logic is the same as
+// VerifyKeylessBundle; only the trust anchor differs, here the live root
+// instead of a pinned file or an in-memory test root. Because the TUF fetch is
+// a network operation, no offline unit test exercises this path; its
+// correctness against the real Sigstore is provable only against live
+// TUF, Fulcio and Rekor. Offline callers pin a trust root via
+// TrustedMaterialFromRootPath and use VerifyKeylessBundle instead.
 //
 // The live root is fetched through the network-egress gate, so an offline
 // resolved configuration refuses with ErrOfflineEgress before any dial rather

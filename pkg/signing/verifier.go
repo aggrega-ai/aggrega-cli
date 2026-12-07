@@ -157,9 +157,10 @@ const logTimestampType = "Tlog"
 // the identities, and the signed artifact must equal artifactDigest.
 //
 // trustedMaterial is the trust anchor: in production it is built from the
-// real public-good Sigstore trust root (see VerifyKeylessLive) or from a
-// pinned trust-root bundle (see TrustedMaterialFromRootPath); in tests it
-// is an in-memory virtual Sigstore. The verification LOGIC is identical
+// real public-good Sigstore trust root (pkg/egress/livetrust; see
+// VerifyKeylessLive for the live-only entry) or from a pinned trust-root
+// bundle (see TrustedMaterialFromRootPath); in tests it is an in-memory
+// virtual Sigstore. The verification LOGIC is identical
 // across anchors — only the anchor differs.
 //
 // On success it returns the certificate identity that actually matched —
