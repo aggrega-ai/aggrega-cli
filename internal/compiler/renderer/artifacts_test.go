@@ -459,7 +459,7 @@ data:
 
 // TestBuildArtifactsProjection_NilWorkloadDescentStillHalts holds the one property
 // of this state that the walk itself owns: a template descending through a pillar
-// the Recipe does not declare halts with a CATALOG_ERROR rather than emitting a
+// the Recipe does not declare halts, naming the descent through it, rather than emitting a
 // file built from a value nobody authored.
 //
 // It formerly also asserted that the halt names the failing expression and hints
@@ -483,14 +483,9 @@ spec:
 `})
 
 	proj, err := buildArtifactsProjection(nil, tmplCtx, state, nodeCtx, "{{", "}}")
-	if err == nil {
-		t.Fatalf("expected CATALOG_ERROR for a .workload descent with no workload declared; "+
-			"the walk projected %d entry/entries instead", len(proj.Entries))
-	}
-	msg := err.Error()
-	if !strings.Contains(msg, "CATALOG_ERROR") {
-		t.Errorf("expected CATALOG_ERROR prefix, got %q", msg)
-	}
+	// The cause is the evaluation reading through the absent pillar, not any other
+	// way a template can fail while it runs.
+	requireHaltCause(t, err, "nil pointer evaluating interface {}.containers")
 	if len(proj.Entries) != 0 {
 		t.Errorf("the halting walk still projected %d entry/entries; want none — a file built from "+
 			"an undeclared pillar must not reach a guest", len(proj.Entries))
