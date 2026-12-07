@@ -54,3 +54,23 @@ func TestIsolateRedirectsTheCacheHome(t *testing.T) {
 func TestAssertRedirectedCoversTheCacheHome(t *testing.T) {
 	AssertRedirected(t)
 }
+
+func TestWithinAgreesWithPathscope(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		path, dir string
+		want      bool
+	}{
+		{"the directory itself", "/w/a", "/w/a", true},
+		{"a descendant", "/w/a/b", "/w/a", true},
+		{"a sibling whose name extends the directory's", "/w/ab", "/w/a", false},
+		{"a trailing separator on the directory", "/w/a/b", "/w/a/", true},
+		{"a relative path is never inside an absolute directory", "b", "/w/a", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := within(tc.path, tc.dir); got != tc.want {
+				t.Errorf("within(%q, %q) = %v, want %v", tc.path, tc.dir, got, tc.want)
+			}
+		})
+	}
+}

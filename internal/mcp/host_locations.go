@@ -284,7 +284,10 @@ func endsALocation(r rune) bool {
 
 // underAHeldLocation reports whether spelled is one of the held locations or lies
 // under one of them, judged at a separator boundary so that a sibling whose name
-// merely extends a held location's is not taken for it.
+// merely extends a held location's is not taken for it. It is a lexical prefix
+// test on a raw spelling, deliberately not pathscope.Relative: a spelling that
+// climbs ("/w/a/../x") still counts as held here, and reportedLocation judges the
+// climb next.
 func underAHeldLocation(spelled string, held []string) bool {
 	for _, loc := range held {
 		if spelled == loc || strings.HasPrefix(spelled, loc+string(filepath.Separator)) {

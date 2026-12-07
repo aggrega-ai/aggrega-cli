@@ -143,6 +143,7 @@ func (r *ResolvedWorkspace) reportedReleaseName(release string) string {
 	if err != nil {
 		return release
 	}
+	// A ".." escape test that accepts the root itself, which pathscope.Relative refuses.
 	if rel, rerr := filepath.Rel(r.root, abs); rerr == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return filepath.ToSlash(rel)
 	}

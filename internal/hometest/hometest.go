@@ -67,6 +67,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/aggrega-ai/aggrega-cli/pkg/pathscope"
 )
 
 const (
@@ -271,9 +273,18 @@ func AssertRedirected(t *testing.T) {
 	}
 }
 
-// within reports whether path is dir itself or sits beneath it. The separator is
-// appended before the prefix test so a sibling whose name merely starts with
-// dir's does not read as a descendant.
+// within reports whether path is dir itself or sits beneath it. The descendant
+// test is pathscope's, so a sibling whose name merely starts with dir's, or a dir
+// with a trailing separator, is judged as the production code judges it; the
+// equal-path case stays here because pathscope.Relative refuses the root itself.
+// A relative path is never inside an absolute dir.
 func within(path, dir string) bool {
-	return path == dir || strings.HasPrefix(path, dir+string(os.PathSeparator))
+	if path == dir {
+		return true
+	}
+	if !filepath.IsAbs(path) {
+		return false
+	}
+	_, ok := pathscope.Relative(dir, path)
+	return ok
 }

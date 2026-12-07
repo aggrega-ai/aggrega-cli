@@ -499,3 +499,20 @@ func TestCatalogLoadFailureIsAnExplainedError(t *testing.T) {
 		t.Errorf("the refusal does not close with the pointer %q:\n%s", pointer, text)
 	}
 }
+
+func TestUnderAHeldLocationIsALexicalPrefixTest(t *testing.T) {
+	held := []string{"/w/a"}
+	for _, tc := range []struct {
+		spelled string
+		want    bool
+	}{
+		{"/w/a", true},
+		{"/w/a/b", true},
+		{"/w/ab", false},
+		{"/w/a/../x", true},
+	} {
+		if got := underAHeldLocation(tc.spelled, held); got != tc.want {
+			t.Errorf("underAHeldLocation(%q, %v) = %v, want %v", tc.spelled, held, got, tc.want)
+		}
+	}
+}

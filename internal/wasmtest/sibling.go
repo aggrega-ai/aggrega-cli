@@ -58,6 +58,7 @@ func siblingOf(moduleRoot, p string) (repo, elem string, ok bool) {
 	if err != nil {
 		return "", "", false
 	}
+	// A ".." escape test that accepts the root itself, which pathscope.Relative refuses.
 	rel, err := filepath.Rel(filepath.Dir(moduleRoot), abs)
 	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", "", false

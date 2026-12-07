@@ -3793,6 +3793,7 @@ func insideModule(dir string) bool {
 	if err != nil {
 		return false
 	}
+	// A ".." escape test that accepts the root itself, which pathscope.Relative refuses.
 	rel, err := filepath.Rel(root, abs)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
