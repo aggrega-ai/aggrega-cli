@@ -12,11 +12,13 @@ import (
 
 // Sentinel errors for errors.Is matching.
 
+// ErrInheritanceMerge is the condition of an extends link naming a parent that
+// nothing provides: an absent catalog entity, or a file that does not resolve.
 func ErrInheritanceMerge() error { return errInheritanceMerge }
 
-var errInheritanceMerge = cerrors.Register("extends-merge-failed", cerrors.Meta{
+var errInheritanceMerge = cerrors.Register("extends-parent-unresolved", cerrors.Meta{
 	ShortCode: "E0205",
-	Message:   "inheritance merge failed",
+	Message:   "extends parent not found",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 

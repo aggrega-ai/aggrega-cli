@@ -595,7 +595,7 @@ func TestDiagnosticCodeOnClosureExtendsFailure(t *testing.T) {
 		"release.yaml", "manifest.yaml", "aggregate.yaml", ".aggrega-config.yaml",
 		"catalog/components/broken-server.yaml",
 	})
-	findCodeOnWire(t, entries, "extends-merge-failed")
+	findCodeOnWire(t, entries, "extends-parent-unresolved")
 }
 
 // TestClosureEnvelopeCarriesTheFailureItRendered pins the envelope field that
