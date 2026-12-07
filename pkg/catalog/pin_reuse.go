@@ -120,7 +120,7 @@ func PinReuseFromLockfile(workspaceRoot, lockfilePath, releasePath string, mode 
 	}
 	if mode.Targeted() {
 		if reuse.Prior == nil {
-			return PinReuse{}, fmt.Errorf("no lockfile to upgrade at %s; run `aggrega pull --release %s` first to create one", lockfilePath, releasePath)
+			return PinReuse{}, fmt.Errorf("no lockfile to upgrade at %s; run `aggrega pull --release %s --upgrade` with no target to re-resolve everything, or `aggrega pull --release %s` first to create one", lockfilePath, releasePath, releasePath)
 		}
 		pins, err := PinsFromLockfile(reuse.Prior)
 		if err != nil {

@@ -1992,7 +1992,7 @@ func cacheVerdictSocketPlugins(ctx context.Context, cfg workspaceconfig.Config, 
 		ref := att.Ref
 		entRes, err := lookup.ResolveCatalogEntity(ctx, ref.URI, closure.KindPlugin)
 		if err != nil {
-			return nil, fmt.Errorf("cache %s socket plugin %q: %w", att.Socket, ref.URI, err)
+			return nil, fmt.Errorf("cache %s verdict plugin %q: %w", att.Socket, ref.URI, err)
 		}
 		if entRes.NotFound {
 			continue
@@ -2005,7 +2005,7 @@ func cacheVerdictSocketPlugins(ctx context.Context, cfg workspaceconfig.Config, 
 		// so the attachment's bare reference is that entity's artifact reference too.
 		artRes, err := closure.ResolvePluginArtifact(ctx, lookup, catalogArtifacts, ref.URI, entRes.ResolutionPath, bare, version)
 		if err != nil {
-			return nil, fmt.Errorf("cache %s socket plugin artifact %q: %w", att.Socket, ref.URI, err)
+			return nil, fmt.Errorf("cache %s verdict plugin artifact %q: %w", att.Socket, ref.URI, err)
 		}
 		// The lookup reads a registry-served plugin's cached .wasm only through a
 		// recorded lockfile pin, which a plugin attached at a verdict role never has,
@@ -2015,12 +2015,12 @@ func cacheVerdictSocketPlugins(ctx context.Context, cfg workspaceconfig.Config, 
 		// cache as a build reads it instead (verifyCachedVerdictSocketPlugin); every
 		// other run halts here, the offline pull among them.
 		if artRes.NotFound && registries != askNoRegistry {
-			return nil, fmt.Errorf("cache %s socket plugin artifact %q: entity resolved but its .wasm did not: %w",
+			return nil, fmt.Errorf("cache %s verdict plugin artifact %q: entity resolved but its .wasm did not: %w",
 				att.Socket, ref.URI, closure.ErrUnresolvableURI())
 		}
 		resolved, err := verifyCachedVerdictSocketPlugin(ctx, cfg, lazyView, ref.URI, artRes, workspaceRoot, cacheDir, targetFor, registries, diagOut)
 		if err != nil {
-			return nil, fmt.Errorf("verify %s socket plugin %q: %w", att.Socket, ref.URI, err)
+			return nil, fmt.Errorf("verify %s verdict plugin %q: %w", att.Socket, ref.URI, err)
 		}
 		if resolved.Coordinate == "" {
 			continue

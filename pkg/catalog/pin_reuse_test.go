@@ -92,7 +92,7 @@ func inlineReuseDecision(lockfilePath, releasePath string, mode catalog.PinReuse
 	var reuse *catalog.ReuseVerification
 	if targeted {
 		if prior == nil {
-			return nil, nil, fmt.Errorf("no lockfile to upgrade at %s; run `aggrega pull --release %s` first to create one", lockfilePath, releasePath)
+			return nil, nil, fmt.Errorf("no lockfile to upgrade at %s; run `aggrega pull --release %s --upgrade` with no target to re-resolve everything, or `aggrega pull --release %s` first to create one", lockfilePath, releasePath, releasePath)
 		}
 		pins, err := catalog.PinsFromLockfile(prior)
 		if err != nil {
@@ -221,7 +221,7 @@ func TestPinReuseFromLockfile_ParityWithIndependentDerivation(t *testing.T) {
 			priorExists:  false,
 			wantTargeted: true,
 			wantErr: func(lockfilePath string) string {
-				return "no lockfile to upgrade at " + lockfilePath + "; run `aggrega pull --release release.yaml` first to create one"
+				return "no lockfile to upgrade at " + lockfilePath + "; run `aggrega pull --release release.yaml --upgrade` with no target to re-resolve everything, or `aggrega pull --release release.yaml` first to create one"
 			},
 		},
 		{
@@ -483,7 +483,7 @@ func TestPinReuseFromLockfile_UnreadablePriorIsAbsent(t *testing.T) {
 	if err == nil {
 		t.Fatal("targeted upgrade over an unparsable prior lockfile: want a halt; got nil")
 	}
-	want := fmt.Sprintf("no lockfile to upgrade at %s; run `aggrega pull --release release.yaml` first to create one", path)
+	want := fmt.Sprintf("no lockfile to upgrade at %s; run `aggrega pull --release release.yaml --upgrade` with no target to re-resolve everything, or `aggrega pull --release release.yaml` first to create one", path)
 	if err.Error() != want {
 		t.Errorf("halt message =\n  %q\nwant\n  %q", err.Error(), want)
 	}
@@ -548,5 +548,24 @@ func TestPinReuseFromLockfile_APriorLeadingOutHalts(t *testing.T) {
 				t.Errorf("prior read = %v, want %v", got.Prior != nil, wantPrior)
 			}
 		})
+	}
+}
+
+// TestTargetedUpgradeWithoutLockfileNamesTheBareForm holds the halt of a targeted
+// upgrade that finds no lockfile to the two things a reader holding only a trust
+// record needs: that the lockfile is what is missing, and that the bare upgrade,
+// which names no target, is the way to re-resolve everything without one.
+func TestTargetedUpgradeWithoutLockfileNamesTheBareForm(t *testing.T) {
+	t.Parallel()
+	_, err := catalog.PinReuseFromLockfile("", filepath.Join(t.TempDir(), "absent.lock"), "release.yaml",
+		catalog.PinReuseMode{Upgrade: true, UpgradeTargets: []string{"core/database"}}, nil, nil)
+	if err == nil {
+		t.Fatal("a targeted upgrade with no lockfile must halt")
+	}
+	got := err.Error()
+	for _, want := range []string{"no lockfile to upgrade at", "aggrega pull --release release.yaml --upgrade"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the halt must contain %q; got %q", want, got)
+		}
 	}
 }
