@@ -211,8 +211,9 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 // its resources after the release name, so deriving that from the contributor
 // identity instead would rename resources already deployed.
 //
-// The identity names the chart and nothing else: this guest stamps no label, and
-// the host splices the provenance labels onto artifact entries afterwards.
+// The identity names the chart and nothing else: this guest derives no label from
+// it. The provenance labels on artifact entries are the ones the host computed,
+// which placeArtifactsFromInput splices in.
 func renderSourcedFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNodeOutput, error) {
 	proj, err := packSourcedChart(in.SourceListing)
 	if err != nil {

@@ -132,9 +132,9 @@ func SynthesizeWorkloadCore(
 	// after the feature instance, not the host component whose NodeID the FR node
 	// carries.
 	//
-	// The service name carries the Compose Specification's service-name pattern
-	// and the specification states no length limit for it, so the guest declares
-	// no name bound for this target.
+	// The main service name is this identity as written. The Compose
+	// Specification states no length limit for a service name, so the guest
+	// declares no name bound for this target.
 	componentID := rendercore.ProvenanceComponentID(nodeCtx)
 	mainServiceName := componentID
 	mainContainerName, hasMain := pickMainContainerName(w)
