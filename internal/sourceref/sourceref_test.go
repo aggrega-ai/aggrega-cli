@@ -30,6 +30,8 @@ func TestIsLocalURLReadsTheReferenceAlone(t *testing.T) {
 		{"a secure web reference", "https://example.test/chart.tgz", false},
 		{"a plain web reference", "http://example.test/chart.tgz", false},
 		{"a repository over secure shell", "git+ssh://example.test/repo", false},
+		{"a repository over https", "git+https://example.test/repo", false},
+		{"a repository over https, dot-git", "git+https://example.test/repo.git", false},
 		{"a repository over its own transport", "git://example.test/repo", false},
 		{"a secure shell reference", "ssh://example.test/repo", false},
 		{"a repository named by suffix", "example.test/repo.git", false},

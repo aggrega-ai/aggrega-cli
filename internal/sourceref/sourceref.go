@@ -248,6 +248,7 @@ func IsLocalURL(ref string) bool {
 		strings.HasPrefix(ref, "https://"),
 		strings.HasPrefix(ref, "http://"),
 		strings.HasPrefix(ref, "git+ssh://"),
+		strings.HasPrefix(ref, "git+https://"),
 		strings.HasPrefix(ref, "git://"),
 		strings.HasPrefix(ref, "ssh://"),
 		strings.HasSuffix(ref, ".git"):
