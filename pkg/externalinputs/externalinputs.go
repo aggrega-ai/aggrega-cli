@@ -389,23 +389,23 @@ func (s *Service) appendProvenance(rawURL, requiredBy string) {
 // bytes. Non-2xx statuses are errors naming the URL and status.
 func (s *Service) httpGet(ctx context.Context, rawURL string) ([]byte, error) {
 	if s.client == nil {
-		return nil, fmt.Errorf("externalinputs: fetch %q: %w", rawURL, egress.OfflineRefusal())
+		return nil, fmt.Errorf("fetch %q: %w", rawURL, egress.OfflineRefusal())
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("externalinputs: build request for %q: %w", rawURL, err)
+		return nil, fmt.Errorf("build request for %q: %w", rawURL, err)
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("externalinputs: fetch %q: %w", rawURL, err)
+		return nil, fmt.Errorf("fetch %q: %w", rawURL, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("externalinputs: fetch %q: HTTP %d", rawURL, resp.StatusCode)
+		return nil, fmt.Errorf("fetch %q: HTTP %d", rawURL, resp.StatusCode)
 	}
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("externalinputs: read %q: %w", rawURL, err)
+		return nil, fmt.Errorf("read %q: %w", rawURL, err)
 	}
 	return b, nil
 }
@@ -415,7 +415,7 @@ func (s *Service) httpGet(ctx context.Context, rawURL string) ([]byte, error) {
 // the payload against the manifest's layer descriptor either way.
 func (s *Service) ociPull(ctx context.Context, repoRef, ref string) (*oci.PullResult, error) {
 	if s.client == nil {
-		return nil, fmt.Errorf("externalinputs: pull %q: %w", repoRef, egress.OfflineRefusal())
+		return nil, fmt.Errorf("pull %q: %w", repoRef, egress.OfflineRefusal())
 	}
 	repo, err := oci.NewRemoteRepository(repoRef, s.client)
 	if err != nil {
