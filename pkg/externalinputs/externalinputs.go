@@ -81,9 +81,6 @@ type Service struct {
 	// records holds every known pin keyed by URL: the pinned view passed at
 	// construction plus acquisitions made through this Service.
 	records map[string]lockfile.ExternalInput
-	// acquired marks the URLs pinned by this Service instance (absent from
-	// the construction-time view); AcquiredRecords reports exactly these.
-	acquired map[string]bool
 }
 
 // StoreRoot returns the root of the external-input subtree of the workspace's
@@ -137,11 +134,10 @@ func NewService(root string, acquire bool, client *http.Client, pinned []lockfil
 		records[rec.URL] = cloneRecord(rec)
 	}
 	return &Service{
-		root:     root,
-		acquire:  acquire,
-		client:   client,
-		records:  records,
-		acquired: map[string]bool{},
+		root:    root,
+		acquire: acquire,
+		client:  client,
+		records: records,
 	}
 }
 
@@ -180,21 +176,6 @@ func (s *Service) Fetch(ctx context.Context, rawURL string, requiredBy string) (
 			rawURL, ErrAcquisitionDisabled())
 	}
 	return s.acquireAndPin(ctx, kind, rawURL, requiredBy)
-}
-
-// AcquiredRecords returns the records for URLs pinned by this Service
-// instance — URLs absent from the pinned view at construction — sorted by URL
-// for deterministic emission. The returned records do not alias the Service's
-// internal state.
-func (s *Service) AcquiredRecords() []lockfile.ExternalInput {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]lockfile.ExternalInput, 0, len(s.acquired))
-	for u := range s.acquired {
-		out = append(out, cloneRecord(s.records[u]))
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].URL < out[j].URL })
-	return out
 }
 
 // Records returns every record the Service holds — the construction-time
@@ -367,7 +348,6 @@ func (s *Service) acquireAndPin(ctx context.Context, kind inputKind, rawURL, req
 		rec.RequiredBy = []string{requiredBy}
 	}
 	s.records[rawURL] = rec
-	s.acquired[rawURL] = true
 	return payload, nil
 }
 
