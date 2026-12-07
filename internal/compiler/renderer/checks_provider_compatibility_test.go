@@ -533,6 +533,12 @@ func TestTheProviderCompatibilityRuleReadsNoUndeclaredFact(t *testing.T) {
 // the report the boundary-rooted rule makes over the same step. The skip is what
 // brings the declared set into line with the single evaluation.
 //
+// A boundary attachment's FeatureRecipe is one document, so a fault in one of its
+// steps is one finding however many components present the step: the reports over
+// those components read alike, at one position, and are accumulated once. What
+// the skip removes is that one finding, which the boundary-rooted rule already
+// makes over the same step.
+//
 // # Why a cross-check green could not stand in for this
 //
 // Two readings asked about fewer things agree about fewer things and raise
@@ -546,7 +552,7 @@ func TestTheProviderCompatibilityRuleReadsNoUndeclaredFact(t *testing.T) {
 // A count over a degenerate corpus proves nothing, so three conditions abort
 // rather than fail: an axis holding one subject cannot show a difference between
 // one report and several; a boundary-declared attachment sitting on one node
-// makes "once per component" and "once" the same number; and a corpus where
+// cannot show its step presented on several components; and a corpus where
 // nothing is refused makes every count zero.
 func TestTheAttachmentRuleIsNotInvokedForABoundaryDeclaredAttachment(t *testing.T) {
 	t.Parallel()
@@ -595,12 +601,13 @@ func TestTheAttachmentRuleIsNotInvokedForABoundaryDeclaredAttachment(t *testing.
 			"the assertion needs both sides populated", len(boundarySubjects), len(ownSubjects))
 	}
 
-	// GUARD 3 — every boundary-declared subject must be refused when it IS asked,
+	// GUARD 3 — the boundary-declared attachment must be refused when it IS asked,
 	// or the absence of a report below says only that nothing was wrong.
 	//
 	// The control reads the same rule with the scope fact answering empty, which is
-	// what a FeatureRecipe stating no scope reports. It must report every one of
-	// them.
+	// what a FeatureRecipe stating no scope reports. It must report the attachment
+	// at least once: its subjects on each component name a step of one document,
+	// so they make one finding rather than one per component.
 	control := stub
 	control.attachExecutionScope = map[string]string{}
 	controlObjections, err := constraint.RunOnNodeAttachmentPipelineSteps(
@@ -611,10 +618,11 @@ func TestTheAttachmentRuleIsNotInvokedForABoundaryDeclaredAttachment(t *testing.
 		t.Fatalf("control traversal: %v", err)
 	}
 	controlReported := reportedAttachments(controlObjections)
-	if got := countReported(controlReported, declaredAtBoundary); got != len(boundarySubjects) {
+	controlBoundaryReports := countReported(controlReported, declaredAtBoundary)
+	if controlBoundaryReports < 1 {
 		t.Fatalf("the control reported the boundary-declared attachment %d time(s) over %d subject(s); "+
-			"without one report per subject there is no duplicate for the skip to remove",
-			got, len(boundarySubjects))
+			"without a report there is nothing for the skip to remove",
+			controlBoundaryReports, len(boundarySubjects))
 	}
 
 	// THE ASSERTION. With the scope fact answering, the rule reports the
@@ -631,11 +639,11 @@ func TestTheAttachmentRuleIsNotInvokedForABoundaryDeclaredAttachment(t *testing.
 		t.Errorf("the rule reported the boundary-declared attachment %d time(s); want 0.\n"+
 			"reported: %v", got, reported)
 	}
-	if len(objections) != len(controlObjections)-len(boundarySubjects) {
+	if len(objections) != len(controlObjections)-controlBoundaryReports {
 		t.Errorf("the rule raised %d objection(s); want %d — the control's %d less the %d "+
-			"boundary-declared subjects the skip removes",
-			len(objections), len(controlObjections)-len(boundarySubjects),
-			len(controlObjections), len(boundarySubjects))
+			"report(s) of the boundary-declared attachment the skip removes",
+			len(objections), len(controlObjections)-controlBoundaryReports,
+			len(controlObjections), controlBoundaryReports)
 	}
 	// The component's own attachment is still reported, so the skip removed the
 	// inherited subjects and nothing else.
