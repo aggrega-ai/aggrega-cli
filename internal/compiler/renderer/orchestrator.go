@@ -2272,7 +2272,7 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		// resolved provider cannot honour is refused before anything is emitted
 		// and before any guest is handed input it cannot render. What the gate
 		// checks is stated on the gate itself rather than restated here.
-		if err := gateInputKind(nodeID, providerName, engine, hasSource, hasWorkload, hasArtifacts); err != nil {
+		if err := gateInputKind(nodeSubject(nodeID), providerName, engine, hasSource, hasWorkload, hasArtifacts); err != nil {
 			return nil, err
 		}
 
@@ -2290,7 +2290,7 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		// each render and their outputs are added together, so a target acting on
 		// an annotation through any one of them acts on it — and a set of one is
 		// the ordinary case, which reads exactly as it always has.
-		warnUnhonorableAnnotations(nodeID, providerRef, providerName,
+		warnUnhonorableAnnotations(nodeSubject(nodeID), providerRef, providerName,
 			declaredNodeInputKinds(hasSource, hasWorkload, hasArtifacts),
 			nodePlatformAnnotations(node), input.CatalogLookup.ProviderPlugin,
 			nodeCtx.UnsupportedFieldSink)
@@ -2323,7 +2323,7 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 			if verr != nil {
 				return nil, cerrors.Wrap(verr, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeID}, fmt.Sprintf("node %q input validation", nodeID))
 			}
-			if err := routeNodeInputDiagnostics(nodeID, providerName, diags, nodeCtx.WarningSink); err != nil {
+			if err := routeNodeInputDiagnostics(nodeSubject(nodeID), providerName, diags, nodeCtx.WarningSink); err != nil {
 				return nil, err
 			}
 		}
@@ -3639,7 +3639,7 @@ func resolveFeatureRecipes(
 // reading the contract calls the guest's describe(), so consulting it here would
 // load a guest for a node that renders nothing — a FeatureRecipe may legitimately
 // declare no input kind, being pure-wiring or inject-only.
-func gateInputKind(nodeID, providerName string, engine Provider, hasSource, hasWorkload, hasArtifacts bool) error {
+func gateInputKind(subject diagnosticSubject, providerName string, engine Provider, hasSource, hasWorkload, hasArtifacts bool) error {
 	declared := declaredNodeInputKinds(hasSource, hasWorkload, hasArtifacts)
 	if len(declared) == 0 {
 		return nil
@@ -3649,7 +3649,7 @@ func gateInputKind(nodeID, providerName string, engine Provider, hasSource, hasW
 		if kind.claimedBy(caps) {
 			continue
 		}
-		return unsupportedInputKindError(nodeID, providerName, kind.Display, caps)
+		return unsupportedInputKindError(subject, providerName, kind.Display, caps)
 	}
 	return nil
 }
@@ -3668,20 +3668,21 @@ func gateInputKind(nodeID, providerName string, engine Provider, hasSource, hasW
 // finding without parsing it back out of a sentence. A guest that set its own
 // location keeps it: it knows where inside the input the fault sits, which this
 // crossing does not.
-func routeNodeInputDiagnostics(nodeID, providerName string, diags []Diagnostic, sink func(Diagnostic)) error {
+func routeNodeInputDiagnostics(subject diagnosticSubject, providerName string, diags []Diagnostic, sink func(Diagnostic)) error {
 	errs, advisories := SplitDiagnostics(diags)
 	for _, a := range advisories {
 		if sink != nil {
 			if a.Location == nil {
-				a.Location = &DiagnosticLocation{Instance: nodeID, Kind: providerName}
+				a.Location = subject.advisoryLocation(providerName)
+				a = subject.attribute(a)
 			}
 			sink(a)
 		}
 	}
 	if len(errs) > 0 {
-		inner := fmt.Errorf("%w: node %q, provider %q: %s",
-			ErrProviderNodeInputInvalid(), nodeID, providerName, strings.Join(errs, "; "))
-		return cerrors.Wrap(inner, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeID}, inner.Error())
+		inner := fmt.Errorf("%w: %s, provider %q: %s",
+			ErrProviderNodeInputInvalid(), subject.phrase(), providerName, strings.Join(errs, "; "))
+		return cerrors.Wrap(inner, cerrors.TranslationError, subject.sourceLocation(), inner.Error())
 	}
 	return nil
 }
@@ -3707,11 +3708,11 @@ func routeNodeInputDiagnostics(nodeID, providerName string, diags []Diagnostic, 
 // price of that: the early detector's boundary prints no head, so the clause is
 // the only statement of the fault a reader gets there and cannot be reduced to
 // occurrence values alone.
-func unsupportedInputKindError(nodeID, providerName, mode string, caps ProviderContract) error {
+func unsupportedInputKindError(subject diagnosticSubject, providerName, mode string, caps ProviderContract) error {
 	return cerrors.Wrap(ErrUnsupportedInputKind(), cerrors.CatalogError,
-		cerrors.SourceLocation{Instance: nodeID},
+		subject.sourceLocation(),
 		cerrors.ComposeMessage(ErrUnsupportedInputKind(),
-			[]string{fmt.Sprintf("node %q", nodeID)},
+			[]string{subject.phrase()},
 			UnsupportedInputKindMessage(providerName, mode, caps)))
 }
 

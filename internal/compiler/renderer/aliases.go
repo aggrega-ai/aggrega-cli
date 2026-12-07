@@ -25,6 +25,10 @@ const UnsupportedFieldCode = rendercore.UnsupportedFieldCode
 // definition in rendercore and it carries the class code by construction.
 var UnhonorableAnnotationDiagnostic = rendercore.UnhonorableAnnotationDiagnostic
 
+// UnhonorableAnnotationDiagnosticFor re-exports the same constructor for a render
+// that is an attachment, so the advisory names which attachment ignored the key.
+var UnhonorableAnnotationDiagnosticFor = rendercore.UnhonorableAnnotationDiagnosticFor
+
 // SensitiveByValueCode re-exports the stable code carried by every
 // sensitive-by-value advisory, so the render orchestration package and its
 // display consumers match the class by the single definition in rendercore.

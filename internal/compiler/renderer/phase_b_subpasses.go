@@ -1108,7 +1108,7 @@ func (p *attachmentPass) render(
 	// node's own. It carries this render's presentation too, so the rule declared
 	// over the owner's facts can be asked inside the walk that records them.
 	frFiles, frComponentID, err := renderFeatureRecipeFiles(ctx, frEngine, fr, &frCtx, frNodeCtx, frValues.Resolved, resolvedSrc, frDocument,
-		input.RecordedPins.For(frDocument), item.Identity,
+		input.RecordedPins.For(frDocument), item.Identity, componentAttachmentSubject(frNodeCtx.NodeID, item.Instance),
 		ownerProductsOf(state).attachmentOnNode(nodeID, item.Instance),
 		featureAttachmentSlots(fr, input), input.WorkloadLibraries, input.ArtifactLibraries,
 		nodeAnnotations, input.CatalogLookup.ProviderPlugin, input.ProviderVersion, frKeys)
@@ -1648,6 +1648,7 @@ func renderFeatureRecipeFiles(
 	documentPath string,
 	recordedPins recipepin.Pins,
 	identity attachmentIdentity,
+	subject diagnosticSubject,
 	hydrated attachmentOwner,
 	slots types.OrderedMap[types.AttachmentSlot],
 	workloadLibs map[string]types.WorkloadLibrary,
@@ -1687,7 +1688,7 @@ func renderFeatureRecipeFiles(
 	hasWorkload := !fr.Spec.Workload.IsEmpty()
 	hasArtifacts := fr.Spec.Artifacts.Len() > 0
 
-	if err := gateInputKind(frNodeCtx.NodeID, ProviderEngineKind(fr.Spec.Capability), frEngine, hasSource, hasWorkload, hasArtifacts); err != nil {
+	if err := gateInputKind(subject, ProviderEngineKind(fr.Spec.Capability), frEngine, hasSource, hasWorkload, hasArtifacts); err != nil {
 		return nil, "", err
 	}
 
@@ -1708,7 +1709,7 @@ func renderFeatureRecipeFiles(
 	// An attachment admitted for its pipeline alone declares no input kind, so the
 	// triple is empty and nothing is emitted for it: it renders no documents of its
 	// own, so there is no output for an annotation to have been dropped from.
-	warnUnhonorableAnnotations(frNodeCtx.NodeID, fr.Spec.Capability, ProviderEngineKind(fr.Spec.Capability),
+	warnUnhonorableAnnotations(subject, fr.Spec.Capability, ProviderEngineKind(fr.Spec.Capability),
 		declaredNodeInputKinds(hasSource, hasWorkload, hasArtifacts),
 		annotations, providerPlugin, frNodeCtx.UnsupportedFieldSink)
 
@@ -1750,9 +1751,9 @@ func renderFeatureRecipeFiles(
 	if validator, ok := frEngine.(NodeInputValidator); ok {
 		diags, verr := validator.ValidateNodeInput(ctx, frValues, frNodeCtx)
 		if verr != nil {
-			return nil, "", cerrors.Wrap(verr, cerrors.TranslationError, cerrors.SourceLocation{Instance: frNodeCtx.NodeID}, "feature recipe input validation")
+			return nil, "", cerrors.Wrap(verr, cerrors.TranslationError, subject.sourceLocation(), "feature recipe input validation")
 		}
-		if err := routeNodeInputDiagnostics(frNodeCtx.NodeID, fr.Spec.Capability, diags, frNodeCtx.WarningSink); err != nil {
+		if err := routeNodeInputDiagnostics(subject, fr.Spec.Capability, diags, frNodeCtx.WarningSink); err != nil {
 			return nil, "", err
 		}
 	}
@@ -1889,7 +1890,7 @@ func renderFeatureRecipeFiles(
 		// host component's.
 		files, err := frEngine.Render(ctx, frValues, synthNodeCtx)
 		if err != nil {
-			return nil, "", cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: frNodeCtx.NodeID}, "feature recipe render")
+			return nil, "", cerrors.Wrap(err, cerrors.TranslationError, subject.sourceLocation(), "feature recipe render")
 		}
 		renderIsIntermediate := RenderIsIntermediate(frEngine)
 		// Accumulate by sorted path for deterministic EmittedFile order, carrying
@@ -1926,7 +1927,7 @@ func renderFeatureRecipeFiles(
 		// reading, and the component render path's own artifacts crossing and the
 		// boundary-scope caller ask it too; each names its own crossing in the
 		// message it adds.
-		return nil, "", cerrors.Wrap(err, renderHaltCategory(err), cerrors.SourceLocation{Instance: frNodeCtx.NodeID}, "feature recipe artifacts")
+		return nil, "", cerrors.Wrap(err, renderHaltCategory(err), subject.sourceLocation(), "feature recipe artifacts")
 	}
 	if err := phaseB4(ctx, frCtx, state, frEngine, synthNodeCtx); err != nil {
 		return nil, "", err

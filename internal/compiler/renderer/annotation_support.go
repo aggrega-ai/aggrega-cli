@@ -155,7 +155,8 @@ func (k nodeInputKind) claimedBy(caps ProviderContract) bool {
 // annotations, or no declared input kind: each of those leaves nothing to compare
 // and nothing honest to report.
 func warnUnhonorableAnnotations(
-	nodeID, providerRef, providerName string,
+	subject diagnosticSubject,
+	providerRef, providerName string,
 	kinds []nodeInputKind,
 	annotations types.OrderedMap[string],
 	providerPlugin func(ref string) (types.Plugin, bool, error),
@@ -182,8 +183,8 @@ func warnUnhonorableAnnotations(
 		if honouredByAnyKind(plugin, key, kinds) {
 			continue
 		}
-		d := UnhonorableAnnotationDiagnostic(providerName, key, displays...)
-		d.Location = &DiagnosticLocation{Instance: nodeID, Kind: providerName}
+		d := UnhonorableAnnotationDiagnosticFor(subject.attachment(), providerName, key, displays...)
+		d.Location = subject.advisoryLocation(providerName)
 		sink(d)
 	}
 }

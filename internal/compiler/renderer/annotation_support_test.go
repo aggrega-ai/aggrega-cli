@@ -57,7 +57,7 @@ func TestWarnUnhonorableAnnotations_AdvisesOnUncoveredKey(t *testing.T) {
 		t.Fatalf("declaredNodeInputKinds(hasSource) = %+v; want the sourced kind alone", kinds)
 	}
 
-	warnUnhonorableAnnotations("api", "helm", "helm", kinds,
+	warnUnhonorableAnnotations(nodeSubject("api"), "helm", "helm", kinds,
 		annotations(t, "aggrega.ai/image-registry", "registry.example.com"), lookup, sink)
 
 	if len(*got) != 1 {
@@ -96,7 +96,7 @@ func TestWarnUnhonorableAnnotations_SubPrefixKeyNeverAdvises(t *testing.T) {
 	sourced := declaredNodeInputKinds(true, false, false)
 
 	sink, got := collect()
-	warnUnhonorableAnnotations("api", "helm", "helm", sourced, annotations(t,
+	warnUnhonorableAnnotations(nodeSubject("api"), "helm", "helm", sourced, annotations(t,
 		"compliance.aggrega.ai/data-class", "restricted",
 		"component.aggrega.ai/type", "service",
 		"acme.aggrega.ai/team", "payments",
@@ -108,7 +108,7 @@ func TestWarnUnhonorableAnnotations_SubPrefixKeyNeverAdvises(t *testing.T) {
 	// Calibration: the instrument fires on the bare-prefix spelling of the same
 	// concept, so the zero above is the prefix rule and not a dead check.
 	calibrationSink, calibration := collect()
-	warnUnhonorableAnnotations("api", "helm", "helm", sourced,
+	warnUnhonorableAnnotations(nodeSubject("api"), "helm", "helm", sourced,
 		annotations(t, "aggrega.ai/data-class", "restricted"), lookup, calibrationSink)
 	if len(*calibration) != 1 {
 		t.Fatalf("calibration: bare-prefix key produced %d advisories, want 1 — the check is inert, so the zero above proves nothing", len(*calibration))
@@ -136,7 +136,7 @@ func TestWarnUnhonorableAnnotations_CoveringClaimsStaySilent(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			sink, got := collect()
-			warnUnhonorableAnnotations("api", "helm-chart", "helm-chart", sourced,
+			warnUnhonorableAnnotations(nodeSubject("api"), "helm-chart", "helm-chart", sourced,
 				annotations(t, tc.entry.Key, "value"), annotationLookup("helm-chart", tc.entry), sink)
 			if len(*got) != 0 {
 				t.Fatalf("a claim covering the key produced %d advisories, want 0: %+v", len(*got), *got)
@@ -155,7 +155,7 @@ func TestWarnUnhonorableAnnotations_PerNodeAndAuthorOrdered(t *testing.T) {
 	sourced := declaredNodeInputKinds(true, false, false)
 
 	sink, got := collect()
-	warnUnhonorableAnnotations("api", "helm-chart", "helm-chart", sourced, annotations(t,
+	warnUnhonorableAnnotations(nodeSubject("api"), "helm-chart", "helm-chart", sourced, annotations(t,
 		"aggrega.ai/service-account", "api-runner",
 		"aggrega.ai/chart-name", "platform",
 		"aggrega.ai/namespace", "prod",
@@ -185,7 +185,7 @@ func TestWarnUnhonorableAnnotations_AbsentClaimStaysSilent(t *testing.T) {
 	authored := annotations(t, "aggrega.ai/namespace", "prod")
 
 	sink, got := collect()
-	warnUnhonorableAnnotations("api", "quiet", "quiet", sourced, authored,
+	warnUnhonorableAnnotations(nodeSubject("api"), "quiet", "quiet", sourced, authored,
 		annotationLookup("quiet"), sink)
 	if len(*got) != 0 {
 		t.Errorf("a provider declaring no support claim advised %d times, want 0: %+v", len(*got), *got)
@@ -193,7 +193,7 @@ func TestWarnUnhonorableAnnotations_AbsentClaimStaysSilent(t *testing.T) {
 
 	// Control: a declared claim that omits the same key does advise.
 	controlSink, control := collect()
-	warnUnhonorableAnnotations("api", "declares", "declares", sourced, authored,
+	warnUnhonorableAnnotations(nodeSubject("api"), "declares", "declares", sourced, authored,
 		annotationLookup("declares", types.WellKnownAnnotation{
 			Key: "aggrega.ai/chart-name", Scope: []string{types.WellKnownAnnotationScopeBoundary}}), controlSink)
 	if len(*control) != 1 {
@@ -226,7 +226,7 @@ func TestWarnUnhonorableAnnotations_DeclaresNoneAdvisesEveryKey(t *testing.T) {
 	)
 
 	sink, got := collect()
-	warnUnhonorableAnnotations("db", "terraform", "terraform", kinds, authored, declaresNone, sink)
+	warnUnhonorableAnnotations(nodeSubject("db"), "terraform", "terraform", kinds, authored, declaresNone, sink)
 	if len(*got) != 2 {
 		t.Fatalf("advisory count = %d, want one per bare-prefix key (2): %+v", len(*got), *got)
 	}
@@ -245,7 +245,7 @@ func TestWarnUnhonorableAnnotations_DeclaresNoneAdvisesEveryKey(t *testing.T) {
 
 	// Control: the same node through a provider declaring nothing stays silent.
 	controlSink, control := collect()
-	warnUnhonorableAnnotations("db", "quiet", "quiet", kinds, authored, annotationLookup("quiet"), controlSink)
+	warnUnhonorableAnnotations(nodeSubject("db"), "quiet", "quiet", kinds, authored, annotationLookup("quiet"), controlSink)
 	if len(*control) != 0 {
 		t.Fatalf("control: a provider declaring nothing advised %d times, want 0: %+v", len(*control), *control)
 	}
@@ -265,22 +265,22 @@ func TestWarnUnhonorableAnnotations_NothingToCompareStaysSilent(t *testing.T) {
 	authored := annotations(t, "aggrega.ai/namespace", "prod")
 
 	// No sink: the call must not panic.
-	warnUnhonorableAnnotations("api", "helm", "helm", sourced, authored, lookup, nil)
+	warnUnhonorableAnnotations(nodeSubject("api"), "helm", "helm", sourced, authored, lookup, nil)
 
 	sink, got := collect()
-	warnUnhonorableAnnotations("api", "helm", "helm", sourced, authored, nil, sink)
+	warnUnhonorableAnnotations(nodeSubject("api"), "helm", "helm", sourced, authored, nil, sink)
 	if len(*got) != 0 {
 		t.Errorf("nil lookup emitted %d advisories, want 0", len(*got))
 	}
 
 	sink, got = collect()
-	warnUnhonorableAnnotations("api", "no-such-provider", "no-such-provider", sourced, authored, lookup, sink)
+	warnUnhonorableAnnotations(nodeSubject("api"), "no-such-provider", "no-such-provider", sourced, authored, lookup, sink)
 	if len(*got) != 0 {
 		t.Errorf("unresolving provider emitted %d advisories, want 0", len(*got))
 	}
 
 	sink, got = collect()
-	warnUnhonorableAnnotations("api", "helm", "helm", sourced, types.OrderedMap[string]{}, lookup, sink)
+	warnUnhonorableAnnotations(nodeSubject("api"), "helm", "helm", sourced, types.OrderedMap[string]{}, lookup, sink)
 	if len(*got) != 0 {
 		t.Errorf("no annotations emitted %d advisories, want 0", len(*got))
 	}
@@ -290,7 +290,7 @@ func TestWarnUnhonorableAnnotations_NothingToCompareStaysSilent(t *testing.T) {
 		t.Fatalf("declaredNodeInputKinds(none) = %+v; a node declaring no input declares no kind", noKinds)
 	}
 	sink, got = collect()
-	warnUnhonorableAnnotations("api", "helm", "helm", noKinds, authored, lookup, sink)
+	warnUnhonorableAnnotations(nodeSubject("api"), "helm", "helm", noKinds, authored, lookup, sink)
 	if len(*got) != 0 {
 		t.Errorf("node declaring no input kind emitted %d advisories, want 0", len(*got))
 	}
@@ -324,7 +324,7 @@ func TestWarnUnhonorableAnnotations_MultiKindNodeAsksAboutEveryDeclaredKind(t *t
 	})
 
 	sink, got := collect()
-	warnUnhonorableAnnotations("api", "helm", "helm", kinds, annotations(t,
+	warnUnhonorableAnnotations(nodeSubject("api"), "helm", "helm", kinds, annotations(t,
 		"aggrega.ai/service-account", "api-runner",
 		"aggrega.ai/cluster-domain", "cluster.local",
 	), lookup, sink)
@@ -357,7 +357,7 @@ func TestWarnUnhonorableAnnotations_SingleKindSentenceIsUnchanged(t *testing.T) 
 		Key: "aggrega.ai/chart-name", Scope: []string{types.WellKnownAnnotationScopeBoundary}})
 
 	sink, got := collect()
-	warnUnhonorableAnnotations("frontend", "helm-chart", "helm-chart",
+	warnUnhonorableAnnotations(nodeSubject("frontend"), "helm-chart", "helm-chart",
 		declaredNodeInputKinds(true, false, false),
 		annotations(t, "aggrega.ai/namespace", "app-zone"), lookup, sink)
 
@@ -536,7 +536,7 @@ func TestGateInputKind_RefusesEveryDeclaredKind(t *testing.T) {
 		{"all three: refused for the workload, reported before artifacts", true, true, true, "synthesized"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := gateInputKind("node-1", "only-sourced", &contractProvider{caps: sourcedOnly},
+			err := gateInputKind(nodeSubject("node-1"), "only-sourced", &contractProvider{caps: sourcedOnly},
 				tc.hasSource, tc.hasWorkload, tc.hasArtifs)
 
 			if tc.wantRefusedKind == "" {
@@ -566,7 +566,7 @@ func TestGateInputKind_RefusesEveryDeclaredKind(t *testing.T) {
 func TestGateInputKind_NoInputKindNeverReadsTheContract(t *testing.T) {
 	engine := &contractProvider{caps: ProviderContract{Sourced: true}}
 
-	if err := gateInputKind("node-1", "p", engine, false, false, false); err != nil {
+	if err := gateInputKind(nodeSubject("node-1"), "p", engine, false, false, false); err != nil {
 		t.Fatalf("a node declaring no input kind must pass: %v", err)
 	}
 	if engine.reads != 0 {
@@ -575,10 +575,66 @@ func TestGateInputKind_NoInputKindNeverReadsTheContract(t *testing.T) {
 
 	// Positive control: a declared kind DOES read the contract, so the zero above
 	// is the early return rather than a counter that never increments.
-	if err := gateInputKind("node-1", "p", engine, true, false, false); err != nil {
+	if err := gateInputKind(nodeSubject("node-1"), "p", engine, true, false, false); err != nil {
 		t.Fatalf("a sourced node against a sourced-claiming provider must pass: %v", err)
 	}
 	if engine.reads != 1 {
 		t.Errorf("positive control: a declared kind must read the contract once; got %d", engine.reads)
+	}
+}
+
+// TestIgnoredAnnotationAdvisoryNamesTheAttachment renders two attachments of one
+// node that both ignore the same annotation key. The two advisories differ in their
+// message by the attachment instance, so a reader can tell which one raised each;
+// the node's own render, which names no attachment, keeps the sentence it always
+// had.
+func TestIgnoredAnnotationAdvisoryNamesTheAttachment(t *testing.T) {
+	t.Parallel()
+	lookup := annotationLookup("helm-chart", types.WellKnownAnnotation{
+		Key: "aggrega.ai/chart-name", Scope: []string{types.WellKnownAnnotationScopeBoundary}})
+	kinds := declaredNodeInputKinds(false, false, true)
+	authored := annotations(t, "aggrega.ai/namespace", "app-zone")
+
+	var messages []string
+	for _, instance := range []string{"first", "second"} {
+		sink, got := collect()
+		warnUnhonorableAnnotations(componentAttachmentSubject("api", instance), "helm-chart", "helm-chart",
+			kinds, authored, lookup, sink)
+		if len(*got) != 1 {
+			t.Fatalf("attachment %q: advisory count = %d, want 1", instance, len(*got))
+		}
+		d := (*got)[0]
+		if !strings.Contains(d.Message, `attachment "`+instance+`"`) {
+			t.Errorf("the advisory does not name attachment %q\ngot: %s", instance, d.Message)
+		}
+		if d.Location == nil || d.Location.Instance != "api" {
+			t.Errorf("the advisory is not located at the node the attachment is on: %+v", d.Location)
+		}
+		messages = append(messages, d.Message)
+	}
+	if messages[0] == messages[1] {
+		t.Errorf("two attachments ignoring one key read as one line: %q", messages[0])
+	}
+
+	sink, got := collect()
+	warnUnhonorableAnnotations(nodeSubject("api"), "helm-chart", "helm-chart", kinds, authored, lookup, sink)
+	const want = `target "helm-chart" does not support annotation aggrega.ai/namespace on artifacts-only input and ignored it`
+	if len(*got) != 1 || (*got)[0].Message != want {
+		t.Errorf("the node's own advisory drifted\n got: %+v\nwant: %s", *got, want)
+	}
+
+	// Two attachments of one instance name at two boundaries differ by the path.
+	var atBoundaries []string
+	for _, path := range []string{"east", "west"} {
+		sink, got := collect()
+		warnUnhonorableAnnotations(boundaryAttachmentSubject(boundaryFRKey{BoundaryPath: path, FRInstance: "bridge"}),
+			"helm-chart", "helm-chart", kinds, authored, lookup, sink)
+		if len(*got) != 1 {
+			t.Fatalf("boundary %q: advisory count = %d, want 1", path, len(*got))
+		}
+		atBoundaries = append(atBoundaries, (*got)[0].Message)
+	}
+	if atBoundaries[0] == atBoundaries[1] || strings.Contains(atBoundaries[0]+atBoundaries[1], "<boundary-fr>") {
+		t.Errorf("boundary-scope advisories are not told apart by their coordinates: %q", atBoundaries)
 	}
 }

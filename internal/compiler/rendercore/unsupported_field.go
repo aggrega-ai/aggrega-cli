@@ -63,13 +63,28 @@ const UnsupportedFieldCode = "unsupported-field"
 // At least one input kind is expected. A render declaring none emits nothing, so
 // there is no annotation support to compare and the raiser emits nothing for it.
 func UnhonorableAnnotationDiagnostic(target, key string, inputKinds ...string) renderctx.Diagnostic {
+	return UnhonorableAnnotationDiagnosticFor("", target, key, inputKinds...)
+}
+
+// UnhonorableAnnotationDiagnosticFor is [UnhonorableAnnotationDiagnostic] for a
+// render that is an attachment. attachment is the attachment as the author wrote
+// it, already phrased for a reader (an instance name, and for one attached to a
+// boundary the boundary path too); the sentence then ends by saying which
+// attachment ignored the key, so two attachments that ignore one key read as two
+// lines. An empty attachment is the node's own render, and the sentence is the one
+// [UnhonorableAnnotationDiagnostic] has always printed.
+func UnhonorableAnnotationDiagnosticFor(attachment, target, key string, inputKinds ...string) renderctx.Diagnostic {
+	message := fmt.Sprintf(
+		"target %q does not support annotation %s on %s input and ignored it",
+		target, key, joinInputKinds(inputKinds))
+	if attachment != "" {
+		message += " for " + attachment
+	}
 	return renderctx.Diagnostic{
 		Severity:  abi.SeverityWarn,
 		Code:      UnsupportedFieldCode,
 		SourceRef: key,
-		Message: fmt.Sprintf(
-			"target %q does not support annotation %s on %s input and ignored it",
-			target, key, joinInputKinds(inputKinds)),
+		Message:   message,
 	}
 }
 

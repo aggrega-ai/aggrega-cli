@@ -604,9 +604,10 @@ func dispatchBoundaryScopeFR(
 	// Build the per-FR NodeRenderContext. Use the boundary's path as the
 	// pseudo-NodeID for the engine — the engine's per-node identity is
 	// the boundary-FR tuple, not a per-component instance. The synthetic
-	// NodeID marker syntax stays for dispatch + trace + error-message
-	// uniqueness. The FeatureRecipe's own Recipe identity is deliberately NOT set
-	// here: renderFeatureRecipeFiles is the one funnel every FeatureRecipe render
+	// NodeID marker syntax stays for dispatch and trace. What a diagnostic
+	// tells an author is the attachment's own coordinates
+	// ([boundaryAttachmentDisplay]), never this marker. The FeatureRecipe's own
+	// Recipe identity is deliberately NOT set here: renderFeatureRecipeFiles is the one funnel every FeatureRecipe render
 	// passes through and establishes it there, so both attachment scopes name the
 	// producing FeatureRecipe from a single site rather than from two that agree.
 	frNodeCtx := nodeCtx
@@ -718,7 +719,7 @@ func dispatchBoundaryScopeFR(
 	resolvedSrc, err := resolveEntitySource(input, evaluatedSource, fr.Spec.Locals, frSourceURI(fr), nil, feat.Infra.TemplateAlphabeticalMapDeep(), frDocument,
 		sourceOrigin{authored: fr.Spec.Source, withheld: withheld})
 	if err != nil {
-		return wrapSourceResolutionError(err, frNodeCtx.NodeID, fmt.Sprintf("boundary-scope FR %q source resolution", frInstance))
+		return wrapSourceResolutionErrorAt(err, boundaryAttachmentSubject(key).sourceLocation(), boundaryAttachmentDisplay(key)+" source resolution")
 	}
 	frNodeCtx.Source = resolvedSrc
 	frNodeCtx.SourceIgnore = localSourceIgnore(input, evaluatedSource, frDocument)
@@ -813,7 +814,7 @@ func dispatchBoundaryScopeFR(
 	// per-component caller reads the ordered IR node — the advisory stream stays
 	// byte-stable across runs of identical input.
 	emitted, _, err := renderFeatureRecipeFiles(ctx, frEngine, fr, frCtx, frNodeCtx, frValues.Resolved, resolvedSrc, frDocument,
-		input.RecordedPins.For(frDocument), attachmentIdentity{},
+		input.RecordedPins.For(frDocument), attachmentIdentity{}, boundaryAttachmentSubject(key),
 		ownerProductsOf(state).attachmentOnBoundary(key.BoundaryPath, frInstance),
 		featureAttachmentSlots(fr, input), input.WorkloadLibraries, input.ArtifactLibraries,
 		boundaryAnnotations[key.BoundaryPath], input.CatalogLookup.ProviderPlugin, input.ProviderVersion, withheld)

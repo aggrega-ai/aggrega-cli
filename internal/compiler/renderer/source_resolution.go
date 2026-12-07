@@ -136,6 +136,12 @@ func frSourceURI(fr *types.FeatureRecipe) string {
 // node loop and the FeatureRecipe render sites so both surface source-fetch failures
 // identically. label is the leading "node %q ... source resolution" message.
 func wrapSourceResolutionError(err error, nodeID, label string) error {
+	return wrapSourceResolutionErrorAt(err, cerrors.SourceLocation{Instance: nodeID}, label)
+}
+
+// wrapSourceResolutionErrorAt is [wrapSourceResolutionError] for a render whose
+// position is not a node: a boundary-scope attachment is located at its boundary.
+func wrapSourceResolutionErrorAt(err error, location cerrors.SourceLocation, label string) error {
 	category := cerrors.TranslationError
 	message := label
 	if sentinel, ok := matchFetchSentinel(err); ok {
@@ -151,7 +157,7 @@ func wrapSourceResolutionError(err error, nodeID, label string) error {
 			}
 		}
 	}
-	return cerrors.Wrap(err, category, cerrors.SourceLocation{Instance: nodeID}, message)
+	return cerrors.Wrap(err, category, location, message)
 }
 
 // offlineBuildRemedy is what a build refused for an offline workspace can do

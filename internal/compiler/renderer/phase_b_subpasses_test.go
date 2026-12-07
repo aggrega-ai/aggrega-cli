@@ -642,7 +642,7 @@ func TestFeatureRecipeInputKindRefusalNamesTheCapabilityWithoutItsPin(t *testing
 
 	_, _, err := renderFeatureRecipeFiles(
 		context.Background(), &contractProvider{caps: ProviderContract{}}, fr, &types.TemplateContext{},
-		NodeRenderContext{NodeID: "web"}, nil, nil, "", recipepin.Pins{}, attachmentIdentity{}, nil,
+		NodeRenderContext{NodeID: "web"}, nil, nil, "", recipepin.Pins{}, attachmentIdentity{}, nodeSubject("web"), nil,
 		types.OrderedMap[types.AttachmentSlot]{}, nil, nil, types.OrderedMap[string]{}, nil, nil, redact.Keys{},
 	)
 	if err == nil {
