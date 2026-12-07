@@ -754,7 +754,7 @@ var CrossBoundaryLinkPlaceholderResolved = constraint.Check[
 	constraint.RenderedView,
 	constraint.AssemblyPathProviderSubject,
 ]{
-	Sentinel: ErrOrphanCrossBoundaryLinkSentinel(),
+	Sentinel: ErrOrphanCrossBoundaryLinkPlaceholder(),
 	Severity: constraint.SeverityFatal,
 	Run: func(
 		v constraint.RenderedView,
@@ -767,7 +767,7 @@ var CrossBoundaryLinkPlaceholderResolved = constraint.Check[
 				continue
 			}
 			out = append(out, s.Raise(
-				ErrOrphanCrossBoundaryLinkSentinel(), s.ProviderName(), path,
+				ErrOrphanCrossBoundaryLinkPlaceholder(), s.ProviderName(), path,
 			))
 		}
 		return out

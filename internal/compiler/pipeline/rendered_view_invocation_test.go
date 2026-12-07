@@ -292,7 +292,7 @@ func TestRenderedPresentationAnswersFromTheCompiledBuild(t *testing.T) {
 			t.Fatalf("rule raised %d objection(s) over %d path(s) carrying an unresolved marker, want %d", len(raised), visited, visited)
 		}
 		for _, o := range raised {
-			if !errors.Is(o.Sentinel(), renderer.ErrOrphanCrossBoundaryLinkSentinel()) {
+			if !errors.Is(o.Sentinel(), renderer.ErrOrphanCrossBoundaryLinkPlaceholder()) {
 				t.Errorf("objection sentinel = %v, want the unresolved cross-boundary marker condition", o.Sentinel())
 			}
 			if detail := o.Detail(); len(detail) != 2 {

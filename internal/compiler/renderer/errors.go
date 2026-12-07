@@ -1076,7 +1076,7 @@ var errRenderNondeterministic = cerrors.Register("render-nondeterministic", cerr
 		"held."),
 })
 
-// ErrOrphanCrossBoundaryLinkSentinel is the Loud Guardrail halt raised when
+// ErrOrphanCrossBoundaryLinkPlaceholder is the Loud Guardrail halt raised when
 // an assembled file retains a cross-boundary link placeholder after the link
 // pass. The host stamps a deterministic placeholder into a consuming node's
 // injected input for a cross-boundary edge, and the consuming provider's link
@@ -1093,10 +1093,10 @@ var errRenderNondeterministic = cerrors.Register("render-nondeterministic", cerr
 // first. Category: TRANSLATION_ERROR, because a placeholder the host stamped and
 // a provider failed to resolve is a fault on the translation side with nothing in
 // any catalog document to correct. Match with
-// errors.Is(err, ErrOrphanCrossBoundaryLinkSentinel()).
-func ErrOrphanCrossBoundaryLinkSentinel() error { return errOrphanCrossBoundaryLinkSentinel }
+// errors.Is(err, ErrOrphanCrossBoundaryLinkPlaceholder()).
+func ErrOrphanCrossBoundaryLinkPlaceholder() error { return errOrphanCrossBoundaryLinkPlaceholder }
 
-var errOrphanCrossBoundaryLinkSentinel = cerrors.Register("orphan-cross-boundary-link-placeholder", cerrors.Meta{
+var errOrphanCrossBoundaryLinkPlaceholder = cerrors.Register("orphan-cross-boundary-link-placeholder", cerrors.Meta{
 	ShortCode: "E0047",
 	Message:   "assembled output retains an unresolved cross-boundary link placeholder",
 	RulePlace: cerrors.RuleOverAuthoredInput(),

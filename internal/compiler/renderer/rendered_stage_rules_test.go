@@ -112,7 +112,7 @@ func TestTheAssembledLinkPlaceholderRuleIsReachedFromTheRenderSite(t *testing.T)
 	if err == nil {
 		t.Fatal("the site admitted assembled output retaining a link placeholder")
 	}
-	if !errors.Is(err, ErrOrphanCrossBoundaryLinkSentinel()) {
+	if !errors.Is(err, ErrOrphanCrossBoundaryLinkPlaceholder()) {
 		t.Errorf("halt condition = %v, want the unresolved-placeholder condition", err)
 	}
 	// The rendered diagnostic: the provider and the path the detail names. It
@@ -365,7 +365,7 @@ func TestTheAssembledLinkPlaceholderWalkStopsOnTheIterationAfterTheSignalTurns(t
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("the stopped walk returned %v, want the caller's own withdrawal", err)
 	}
-	if errors.Is(err, ErrOrphanCrossBoundaryLinkSentinel()) {
+	if errors.Is(err, ErrOrphanCrossBoundaryLinkPlaceholder()) {
 		t.Errorf("the stopped walk returned a rule finding as well as the withdrawal: %v", err)
 	}
 }
