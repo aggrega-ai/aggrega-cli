@@ -148,10 +148,12 @@ var enumSources = map[string]enumSource{
 			"values rather than each re-spelling them.\n" +
 			"\n" +
 			"The feature-recipe-pipeline package consumes this scope vocabulary by\n" +
-			"aliasing these consts, so the Go values are single-sourced. A separate\n" +
-			"schema (the feature-recipe pipeline-step schema) declares the same scope\n" +
-			"enum independently of the Plugin schema; unifying the two schemas is a\n" +
-			"tracked follow-up.",
+			"aliasing these consts, so the Go values are single-sourced. Each schema\n" +
+			"declares its own enum: the Plugin schema and the describe() descriptor\n" +
+			"schema carry operates and scope on an export, and the feature-recipe\n" +
+			"pipeline-step schema carries scope on a patch operation and on a side\n" +
+			"effect. TestScopeAndOperatesEnumsAgreeAcrossSchemas fails when any of\n" +
+			"those enums differs from these consts.",
 	},
 
 	// Host-function error codes — the single source of the machine-matchable

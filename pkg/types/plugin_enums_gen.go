@@ -16,10 +16,12 @@ package types
 // values rather than each re-spelling them.
 //
 // The feature-recipe-pipeline package consumes this scope vocabulary by
-// aliasing these consts, so the Go values are single-sourced. A separate
-// schema (the feature-recipe pipeline-step schema) declares the same scope
-// enum independently of the Plugin schema; unifying the two schemas is a
-// tracked follow-up.
+// aliasing these consts, so the Go values are single-sourced. Each schema
+// declares its own enum: the Plugin schema and the describe() descriptor
+// schema carry operates and scope on an export, and the feature-recipe
+// pipeline-step schema carries scope on a patch operation and on a side
+// effect. TestScopeAndOperatesEnumsAgreeAcrossSchemas fails when any of
+// those enums differs from these consts.
 
 const (
 	OperatesPatch = "patch"
