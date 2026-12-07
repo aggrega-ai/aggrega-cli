@@ -27,14 +27,19 @@
 # rebuild the guests from a clean tree and then regenerate; the release CI does
 # exactly that at the tagged commit.
 #
-# A version directory that already exists is final. Generation runs into a
-# scratch directory first, and each <socket>/<name>/<version> directory it
+# A version directory this run produces is final once it exists. Generation runs
+# into a scratch directory first, and each <socket>/<name>/<version> directory it
 # produced is compared with the one already under the output directory; when an
 # existing one would change, the script names it, exits non-zero and leaves the
 # output directory untouched. An unchanged one is rewritten with the same bytes,
-# and a version with no directory yet is written. There is no override: a
-# changed entity is a new version, so regenerate from guests built at that
-# version, or remove the stale directory deliberately first.
+# and a version with no directory yet is written. A version directory this run
+# does not produce is stale and is removed with its socket directory, as the
+# install step below says. There is no override: a changed entity is a new
+# version, so regenerate from guests built at that version, or remove the stale
+# directory deliberately first.
+#
+# scripts/test-gen-core-plugin-catalog-refusal.sh holds this refusal; it runs by
+# hand (bash scripts/test-gen-core-plugin-catalog-refusal.sh), no gate runs it.
 set -euo pipefail
 cd "$(dirname "$0")/.."          # aggrega-cli
 CLI_ROOT="$(pwd)"
