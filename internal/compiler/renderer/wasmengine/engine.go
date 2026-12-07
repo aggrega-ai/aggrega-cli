@@ -74,7 +74,9 @@ type Engine struct {
 	// once per node. The descriptor is a pure function of the guest bytes, so caching
 	// it cannot alter rendered output. RenderAll drives a single sequential loop, so a
 	// plain field needs no guard. descriptorErr caches a load/describe failure so a
-	// broken guest is reported consistently rather than re-probed per call.
+	// broken guest is reported consistently rather than re-probed per call. A
+	// failure under a context that has ended is the caller's stop rather than the
+	// guest's answer, so it is returned and not cached.
 	descriptor    *wasm.PluginDescriptor
 	descriptorErr error
 	// instance caches a reused plugin instance when the guest's describe()
@@ -89,7 +91,9 @@ type Engine struct {
 	// source root is still set before each crossing (see acquireInstance). The
 	// descriptor is a pure function of the guest bytes, so reuse cannot alter
 	// rendered output. instanceErr caches a load failure so a broken guest is
-	// reported consistently rather than re-probed per crossing.
+	// reported consistently rather than re-probed per crossing. A crossing whose
+	// context ends gives the instance up (see releaseReused), because the runtime
+	// closes an instance whose call context ends.
 	instance    *wasm.Plugin
 	instanceErr error
 }
@@ -269,8 +273,10 @@ func (e *Engine) describeContext(ctx context.Context) (*wasm.PluginDescriptor, e
 	spec.PluginType = wasm.PluginTypeProvider
 	plugin, desc, err := e.loader.LoadAndDescribe(ctx, spec)
 	if err != nil {
-		e.descriptorErr = err
-		return nil, e.descriptorErr
+		if ctx.Err() == nil {
+			e.descriptorErr = err
+		}
+		return nil, err
 	}
 	_ = plugin.Close(ctx)
 	e.descriptor = &desc
@@ -280,8 +286,9 @@ func (e *Engine) describeContext(ctx context.Context) (*wasm.PluginDescriptor, e
 // acquireInstance returns a plugin instance for one crossing plus a release
 // function the caller defers. When the guest's describe() self-report declares
 // reusable_instance, the instance is loaded once and cached on the Engine for
-// the build's remaining crossings and release is a no-op — the shared instance
-// is closed once at build end via Close. Otherwise a fresh instance is loaded
+// the build's remaining crossings and release keeps it — the shared instance is
+// closed once at build end via Close, or by release when the crossing's context
+// ended (see releaseReused). Otherwise a fresh instance is loaded
 // per crossing and release closes it, preserving the isolation default for a
 // guest that makes no reuse claim. The reuse decision reads the guest's own
 // self-report, so a guest opts into reuse rather than the host assuming it. The
@@ -301,7 +308,7 @@ func (e *Engine) acquireInstance(ctx context.Context) (*wasm.Plugin, func(), err
 		return p, func() { _ = p.Close(ctx) }, nil
 	}
 	if e.instance != nil {
-		return e.instance, func() {}, nil
+		return e.instance, e.releaseReused(ctx), nil
 	}
 	if e.instanceErr != nil {
 		return nil, nil, e.instanceErr
@@ -312,7 +319,22 @@ func (e *Engine) acquireInstance(ctx context.Context) (*wasm.Plugin, func(), err
 		return nil, nil, err
 	}
 	e.instance = p
-	return e.instance, func() {}, nil
+	return e.instance, e.releaseReused(ctx), nil
+}
+
+// releaseReused returns the release for one crossing on the reused instance. The
+// runtime closes an instance whose call context ends, so the instance outlives a
+// crossing only while that crossing's context is live: when it has ended, release
+// closes the instance and drops it, and the build's next crossing loads a fresh
+// one rather than calling into a closed module.
+func (e *Engine) releaseReused(ctx context.Context) func() {
+	return func() {
+		if ctx.Err() == nil || e.instance == nil {
+			return
+		}
+		_ = e.instance.Close(ctx)
+		e.instance = nil
+	}
 }
 
 // loadInstance resolves the guest's bytes through the lookup and loads a fresh
