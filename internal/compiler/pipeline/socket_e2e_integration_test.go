@@ -357,7 +357,7 @@ func TestPolicySocketHaltE2E(t *testing.T) {
 }
 
 // TestPolicySocketGuestReportedErrorE2E proves the guest-reported error envelope
-// end-to-end with a real compiled guest. The reference policy fixture's
+// end-to-end with a real compiled guest in each plugin language. The reference policy fixture's
 // report_incomplete export emits a PolicyOutput carrying an error message and no
 // verdicts — the shape a plugin returns when it ran but could not finish
 // evaluating — and the host converges that onto the guest-error taxonomy: the
@@ -371,33 +371,37 @@ func TestPolicySocketHaltE2E(t *testing.T) {
 // not complete reached no verdict, so the verdict sentinel would misreport an
 // incomplete run as a rule that fired.
 func TestPolicySocketGuestReportedErrorE2E(t *testing.T) {
-	ctx := context.Background()
-	inputs, buildLookup, recipeLookup, subAgg := loadFullstackForSockets(t)
-	inputs.WorkspaceConfig.Plugins.Governance = []workspaceconfig.PluginRef{{
-		URI:      "proof://policy",
-		Role:     plugintype.RoleIRVerdict,
-		Function: "report_incomplete",
-	}}
-	inputs.PluginPathLookup = fixtureSocketLookup(t, buildLookup, map[string]string{"proof://policy": "policy-go.wasm"})
+	for _, artifact := range []string{"policy-go.wasm", "policy-rust.wasm", "policy-typescript.wasm"} {
+		t.Run(strings.TrimSuffix(strings.TrimPrefix(artifact, "policy-"), ".wasm"), func(t *testing.T) {
+			ctx := context.Background()
+			inputs, buildLookup, recipeLookup, subAgg := loadFullstackForSockets(t)
+			inputs.WorkspaceConfig.Plugins.Governance = []workspaceconfig.PluginRef{{
+				URI:      "proof://policy",
+				Role:     plugintype.RoleIRVerdict,
+				Function: "report_incomplete",
+			}}
+			inputs.PluginPathLookup = fixtureSocketLookup(t, buildLookup, map[string]string{"proof://policy": artifact})
 
-	_, err := runPipelineCompleted(ctx, inputs, buildLookup, recipeLookup, subAgg, pipeline.Options{})
-	if err == nil {
-		t.Fatalf("a guest that reported an error on its output: expected a halt, got nil")
-	}
-	if !errors.Is(err, wasm.ErrWasmGuestError()) {
-		t.Fatalf("guest-reported error did not converge on ErrWasmGuestError:\n%v", err)
-	}
-	const wantMsg = "fixture rule set could not be evaluated: no rule source was supplied"
-	if !strings.Contains(err.Error(), wantMsg) {
-		t.Errorf("halt does not carry the guest's own message %q:\n%v", wantMsg, err)
-	}
-	// The dispatched export reaches the surfaced error, so a plugin author reading
-	// the halt knows which entry point reported the failure.
-	if !strings.Contains(err.Error(), "report_incomplete") {
-		t.Errorf("halt does not name the dispatched export:\n%v", err)
-	}
-	if errors.Is(err, analyzer.ErrPolicyViolation()) {
-		t.Errorf("a guest that could not complete reached no verdict, yet the halt carries ErrPolicyViolation:\n%v", err)
+			_, err := runPipelineCompleted(ctx, inputs, buildLookup, recipeLookup, subAgg, pipeline.Options{})
+			if err == nil {
+				t.Fatalf("a guest that reported an error on its output: expected a halt, got nil")
+			}
+			if !errors.Is(err, wasm.ErrWasmGuestError()) {
+				t.Fatalf("guest-reported error did not converge on ErrWasmGuestError:\n%v", err)
+			}
+			const wantMsg = "fixture rule set could not be evaluated: no rule source was supplied"
+			if !strings.Contains(err.Error(), wantMsg) {
+				t.Errorf("halt does not carry the guest's own message %q:\n%v", wantMsg, err)
+			}
+			// The dispatched export reaches the surfaced error, so a plugin author reading
+			// the halt knows which entry point reported the failure.
+			if !strings.Contains(err.Error(), "report_incomplete") {
+				t.Errorf("halt does not name the dispatched export:\n%v", err)
+			}
+			if errors.Is(err, analyzer.ErrPolicyViolation()) {
+				t.Errorf("a guest that could not complete reached no verdict, yet the halt carries ErrPolicyViolation:\n%v", err)
+			}
+		})
 	}
 }
 

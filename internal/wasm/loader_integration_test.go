@@ -271,6 +271,43 @@ func TestCrossLanguageFixtureParity_PolicyValidator(t *testing.T) {
 	}
 }
 
+// TestCrossLanguageFixtureParity_PolicyIncomplete loads all three policy
+// fixtures, calls each one's report_incomplete export, and asserts the decoded
+// outputs are structurally equivalent and carry an empty verdict list plus the
+// error sentence, so a kit that drops a non-empty error member is caught.
+func TestCrossLanguageFixtureParity_PolicyIncomplete(t *testing.T) {
+	const wantError = "fixture rule set could not be evaluated: no rule source was supplied"
+	var decoded []abi.PolicyOutput
+	for _, lang := range crossLanguageFixtureLangs {
+		func() {
+			plugin, cleanup := loadFixturePlugin(t, "policy-"+lang+".wasm")
+			defer cleanup()
+
+			outputBytes, err := plugin.Call(context.Background(), "report_incomplete", policyFixtureInput(t))
+			if err != nil {
+				t.Fatalf("plugin.Call report_incomplete (%s): %v", lang, err)
+			}
+			out := decodePolicyOutput(t, outputBytes)
+			if out.Error != wantError {
+				t.Errorf("%s: error = %q, want %q", lang, out.Error, wantError)
+			}
+			if len(out.Results) != 0 {
+				t.Errorf("%s: results = %+v, want none", lang, out.Results)
+			}
+			decoded = append(decoded, out)
+		}()
+	}
+
+	for i := 1; i < len(decoded); i++ {
+		if !reflect.DeepEqual(decoded[0], decoded[i]) {
+			t.Errorf("cross-language parity broken between %s and %s:\n  %s: %+v\n  %s: %+v",
+				crossLanguageFixtureLangs[0], crossLanguageFixtureLangs[i],
+				crossLanguageFixtureLangs[0], decoded[0],
+				crossLanguageFixtureLangs[i], decoded[i])
+		}
+	}
+}
+
 // TestCrossLanguageFixtureParity_Mutator loads all three mutator
 // fixtures, calls each with the same input, and asserts the decoded
 // outputs are structurally equivalent modulo the per-language label
