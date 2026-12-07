@@ -373,7 +373,7 @@ func TestEveryCoordinateAccessorHasAConstructorParameterToFillIt(t *testing.T) {
 // an accessor whose name misdescribes its value teaches the check that reads it
 // to use it wrongly.
 //
-// Two entries are not one-to-one, and both are named rows here rather than
+// Some entries are not one-to-one, and each is named as a row here rather than
 // special cases buried in the assertion:
 //
 //   - edge maps to the triple NodeID, SocketName and AliasName. An edge's identity
@@ -382,11 +382,11 @@ func TestEveryCoordinateAccessorHasAConstructorParameterToFillIt(t *testing.T) {
 //     check could use. The alias is in the identity because one socket carries many
 //     connections, each with its own target and configuration, so a key without it
 //     would answer for two connections at once. So one coordinate legitimately
-//     carries three accessors.
+//     carries several accessors.
 //   - document maps to SourceFile, which the subject contract already supplies. A
 //     document is the whole file, so the coordinate and the provenance are the
 //     same string, and the kind owes no accessor of its own for it.
-//   - originated-connection maps to six: the edge's own three, the two that name
+//   - originated-connection maps to the edge's own accessors, the two that name
 //     the origin, and the node the connection resolves to. A connection's identity
 //     is the edge triple together with the surface that drew it, because two
 //     attachments on one node may each write one socket and one alias and the
@@ -411,7 +411,7 @@ var coordinateAccessors = map[string][]string{
 	// what identifies one binding among the registry's entries. A Name suffix
 	// would suggest the binding carries a name of its own beside its key.
 	"annotation-binding": {"AnnotationBindingKey"},
-	// Not one-to-one either, and the reason is the mapping-entry row's applied to
+	// Not one-to-one, and the reason is the mapping-entry row's applied to
 	// a surface with two authoring blocks. An output-label declaration's identity
 	// is the block it was written in together with the key the author wrote: one
 	// key legitimately appears in each block — which is the pair a rule about the
@@ -420,7 +420,7 @@ var coordinateAccessors = map[string][]string{
 	// is, and both are values the author typed, which is also why the locator is
 	// assembled from the same two.
 	"output-label": {"OutputLabelBlock", "OutputLabelKey"},
-	// The third entry that is not one-to-one, and the reason is the one the
+	// Not one-to-one. The reason is the one the
 	// edge row gives applied to an authoring table. A mapping entry's identity
 	// is the tier it is written under, the axis it keys on and the key the
 	// author wrote, taken together: a tier holds two axes and an axis holds many
@@ -430,7 +430,7 @@ var coordinateAccessors = map[string][]string{
 	// author typed — which is also why the locator is assembled from the same
 	// three.
 	"mapping-entry": {"MappingTier", "MappingAxis", "MappingKey"},
-	// The fourth entry that is not one-to-one, and the reason is the
+	// Not one-to-one. The reason is the
 	// originated-connection row's applied to an authoring surface rather than to a
 	// graph one. An annotation entry's identity is the document it was written
 	// in, the scope inside that document, the component key it was written under,
@@ -447,7 +447,7 @@ var coordinateAccessors = map[string][]string{
 		"AuthoringDocumentKind", "AnnotationScopePath", "AnnotationComponentName",
 		"AnnotationKey", "AnnotationSubkey",
 	},
-	// The fifth entry that is not one-to-one, and the reason is the identity the
+	// Not one-to-one, and the reason is the identity the
 	// coordinate has to carry in order to be an identity at all. A placement's
 	// identity is the document it was written in, the boundary it sits in, what
 	// the entry addresses and the block it was written in, all taken together:
@@ -465,7 +465,7 @@ var coordinateAccessors = map[string][]string{
 	"boundary-placement": {
 		"AuthoringDocumentKind", "BoundaryPath", "PlacementReference", "PlacementAxis",
 	},
-	// The sixth entry that is not one-to-one, and the reason is the edge row's
+	// Not one-to-one. The reason is the edge row's
 	// applied to an authored entry rather than to a drawn connection. An entry's
 	// identity is the document it was written in, the boundary it sits in, and
 	// the consuming component, socket and alias it was keyed under, all taken
@@ -481,7 +481,7 @@ var coordinateAccessors = map[string][]string{
 	"release-edge-configuration": {
 		"AuthoringDocumentKind", "BoundaryPath", "NodeID", "SocketName", "AliasName",
 	},
-	// The seventh entry that is not one-to-one, and the reason is the
+	// Not one-to-one. The reason is the
 	// authored-annotation row's applied to an injection block. A delivery's
 	// identity is the document the block was written in, the block within it and
 	// the mechanism, all taken together: one mechanism name is written in many

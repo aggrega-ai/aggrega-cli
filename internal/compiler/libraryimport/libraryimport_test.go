@@ -157,7 +157,8 @@ func TestMapping_Errors(t *testing.T) {
 		{"host-bearing", "oci://hub/Helpers:1.0.0#/mappings/Core", ErrHostInLibraryImport()},
 		{"stale @ version separator", "Helpers@1.0.0#/mappings/Core", ErrMappingImportShape()},
 		{"non-mappings fragment", "Helpers#/schemas/Core", ErrMappingImportShape()},
-		{"no fragment", "Helpers", ErrMappingImportShape()},
+		// Reached through Mapping's recursion: a library entry whose field-root $import names a bare library.
+		{"no fragment: bare library name", "Helpers", ErrMappingImportShape()},
 	}
 	for _, tc := range cases {
 		tc := tc
@@ -216,7 +217,8 @@ func TestArtifact_Errors(t *testing.T) {
 		{"host-bearing", "oci://hub/SharedCRDs:1.0.0#/artifacts/WidgetCRD", ErrHostInLibraryImport()},
 		{"stale @ version separator", "SharedCRDs@1.0.0#/artifacts/WidgetCRD", ErrArtifactImportShape()},
 		{"non-artifacts fragment", "SharedCRDs#/mappings/WidgetCRD", ErrArtifactImportShape()},
-		{"no fragment", "SharedCRDs", ErrArtifactImportShape()},
+		// No production caller reaches this arm; Artifact does not recurse, and its one caller gates ahead of it.
+		{"no fragment: bare library name", "SharedCRDs", ErrArtifactImportShape()},
 	}
 	for _, tc := range cases {
 		tc := tc

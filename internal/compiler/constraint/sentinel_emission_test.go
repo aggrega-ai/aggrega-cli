@@ -410,8 +410,10 @@ const offFrameworkEmissionBlocks = false
 //
 // # Two conditions held above the measured figure, by decision
 //
-// The ceiling stands two above the 81 measured above, and the two are named so
-// the difference is never read as slack: `retired-api-version` (E0373), raised at
+// The ceiling stands above the measured figure by exactly the two conditions named
+// here, so the difference is never read as slack. The census gate prints the
+// measured figure and its members in this package's test output, and that output
+// is where the composition is read: `retired-api-version` (E0373), raised at
 // the document-envelope gate before the schema, beside `entity-envelope-invalid`,
 // and `retired-abi-version` (E0374), raised at that gate for a Plugin entity and
 // at plugin load for a guest's own describe() report. Expressing them as checks

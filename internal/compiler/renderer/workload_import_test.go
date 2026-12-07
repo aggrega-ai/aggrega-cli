@@ -126,7 +126,8 @@ func TestResolveWorkloadLibraryImport_Errors(t *testing.T) {
 		{"host-bearing", "oci://hub/BaseWorkloads:1.0.0#/workloads/Deployment", ErrHostInLibraryImport()},
 		{"stale @ version separator", "BaseWorkloads@1.0.0#/workloads/Deployment", ErrWorkloadImportShape()},
 		{"non-workloads fragment", "BaseWorkloads#/mappings/Deployment", ErrWorkloadImportShape()},
-		{"no fragment", "BaseWorkloads", ErrWorkloadImportShape()},
+		// Reached through the resolver's recursion: a library entry whose field-root $import names a bare library.
+		{"no fragment: bare library name", "BaseWorkloads", ErrWorkloadImportShape()},
 	}
 	for _, tc := range cases {
 		tc := tc
