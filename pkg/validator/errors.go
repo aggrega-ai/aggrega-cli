@@ -95,7 +95,11 @@ func ErrSchemaPillarBodyCompile() error { return errSchemaPillarBodyCompile }
 var errSchemaPillarBodyCompile = cerrors.Register("schema-pillar-body-compile", cerrors.Meta{
 	ShortCode: "E0387",
 	Message:   "a schema pillar body does not compile to JSON Schema",
-	RulePlace: cerrors.RuleOverAuthoredInput(),
+	RulePlace: cerrors.RuleNoStageReaches("Two moments evaluate the rule. A catalog directory's load evaluates it for each " +
+		"Component and Feature once every SchemaLibrary is known, and the check of one catalog entity " +
+		"evaluates it for the entity named. What decides it is whether a pillar body compiles at all. " +
+		"Both read an entity to judge it rather than to build from it, so no declared stage of a " +
+		"compilation holds the value either moment judges."),
 })
 
 // ValidationDetail describes a validation failure: which condition it
