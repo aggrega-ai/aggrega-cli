@@ -1866,6 +1866,28 @@ var facts = []factDecl{
 			"to.",
 	},
 	{
+		Name:        "feature-recipe-source-entry-written",
+		Stage:       "document",
+		SourceField: "types.FeatureRecipeSpec.Source",
+		Subject:     []string{"document", "recipe-source-field"},
+		Params:      []paramDecl{{Name: "document", Type: "string"}},
+		Returns:     "bool",
+		Doc: "FeatureRecipeSourceEntryWritten reports whether the presented " +
+			"FeatureRecipe writes the source entry at all, taking the presence " +
+			"of the key the author typed and nothing about what that key holds. " +
+			"An entry written as null is not written: it is how an author spells " +
+			"the absent entry.\n\nIt is the FeatureRecipe's reading of the same " +
+			"position the Recipe fact of the same name reads, keyed by the " +
+			"entry's position for the same reason: a rule reading it is about " +
+			"that one key and its finding belongs at the key's site.\n\nIt is " +
+			"presence and never emptiness. Whether a source is declared is the " +
+			"fact above, and it answers false for an absent entry and for an " +
+			"entry holding an empty string alike; a rule telling those two " +
+			"states apart reads both facts. The emptiness condition has one " +
+			"home, sourceref.Declared, which the fact above reads, so this " +
+			"reads only the entry's presence.",
+	},
+	{
 		Name:        "feature-recipe-values-mapping-declared",
 		Stage:       "document",
 		SourceField: "types.FeatureRecipeSpec.ValuesMapping",

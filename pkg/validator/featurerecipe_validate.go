@@ -46,7 +46,8 @@ var errFeatureRecipeValuesMappingRequiresSource = cerrors.Register("feature-reci
 // Called from catalog loading immediately after yaml.Unmarshal succeeds.
 // Returns a *ValidationError against the FeatureRecipe kind (or nil on pass).
 //
-// The rules are values-mapping (valuesMapping requires source), source-kind (a
+// The rules are source-entry (an entry written is not left empty), values-mapping
+// (valuesMapping requires source), source-kind (a
 // structured source names a kind an adapter serves), oci-module-source (a source of
 // an OCI module kind names exactly one artifact) and source-url (the reference a
 // source names carries no credential of its own). There is deliberately no
@@ -55,6 +56,12 @@ var errFeatureRecipeValuesMappingRequiresSource = cerrors.Register("feature-reci
 func ValidateFeatureRecipe(fr *types.FeatureRecipe, sourcePath string) error {
 	if fr == nil {
 		return nil
+	}
+	// The source entry is asked ahead of the rules that read whether a source is
+	// declared: an entry written and left empty declares none, so those rules
+	// would report a consequence of it rather than the entry itself.
+	if err := validateFeatureRecipeSourceEntry(fr, sourcePath); err != nil {
+		return err
 	}
 	if err := validateFeatureRecipeValuesMapping(fr, sourcePath); err != nil {
 		return err
@@ -69,6 +76,35 @@ func ValidateFeatureRecipe(fr *types.FeatureRecipe, sourcePath string) error {
 		return err
 	}
 	return nil
+}
+
+// validateFeatureRecipeSourceEntry enforces the rule over the source entry: an
+// entry written is not left empty.
+//
+// The rule itself is declared rather than written out here: see
+// featureRecipeSourceEntryNamesAValue, which names the facts it reads and is
+// invoked once per presented document, at the position its source entry is
+// written at. What this function does is present the document the load is
+// holding and render whatever came back into the failure shape this package's
+// callers read, positioned at the file AND at the entry.
+//
+// It sets no rule identifier on the failure: the condition's own identity names
+// this fault wherever it is reported.
+func validateFeatureRecipeSourceEntry(fr *types.FeatureRecipe, sourcePath string) error {
+	var presented constraint.DocumentView = documentview.NewFeatureRecipe(sourcePath, fr)
+	return firstKeyedFailureOf(
+		constraint.RunOnDocumentRecipeSourceField(
+			sourcePath,
+			presented,
+			featureRecipeSourceEntryNamesAValue,
+		),
+		ruleSubject{
+			Kind:    envelope.KindFeatureRecipe,
+			Name:    fr.Metadata.Name,
+			Version: fr.Metadata.Version,
+		},
+		sourcePath,
+	)
 }
 
 // validateFeatureRecipeSourceURL enforces the source-url rule: the reference a

@@ -2042,6 +2042,33 @@ type DocumentView interface {
 	// source-field: types.FeatureRecipeSpec.Source
 	FeatureRecipeSourceDeclared(document string) bool
 
+	// FeatureRecipeSourceEntryWritten reports whether the presented
+	// FeatureRecipe writes the source entry at all, taking the presence of the
+	// key the author typed and nothing about what that key holds. An entry
+	// written as null is not written: it is how an author spells the absent
+	// entry.
+	//
+	// It is the FeatureRecipe's reading of the same position the Recipe fact
+	// of the same name reads, keyed by the entry's position for the same
+	// reason: a rule reading it is about that one key and its finding belongs
+	// at the key's site.
+	//
+	// It is presence and never emptiness. Whether a source is declared is the
+	// fact above, and it answers false for an absent entry and for an entry
+	// holding an empty string alike; a rule telling those two states apart
+	// reads both facts. The emptiness condition has one home,
+	// sourceref.Declared, which the fact above reads, so this reads only the
+	// entry's presence.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (document, recipe-source-field). These are not the accessor's
+	// parameters, which are document: the arguments the accessor is handed in
+	// order to answer for that subject, and which may be a projection of one
+	// of its coordinates.
+	//
+	// source-field: types.FeatureRecipeSpec.Source
+	FeatureRecipeSourceEntryWritten(document string) bool
+
 	// FeatureRecipeValuesMappingDeclared reports whether the presented
 	// FeatureRecipe declares a values overlay.
 	//

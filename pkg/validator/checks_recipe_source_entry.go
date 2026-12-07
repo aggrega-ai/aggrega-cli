@@ -81,3 +81,38 @@ var recipeSourceEntryNamesAValue = constraint.Check[
 		}
 	},
 }
+
+// featureRecipeSourceEntryNamesAValue is the same rule for a FeatureRecipe: it
+// refuses one that writes its source entry and leaves it naming nothing.
+//
+// The two modes the entry selects between, and the reason an empty entry selects
+// neither, are the Recipe rule's (see [recipeSourceEntryNamesAValue]); a
+// FeatureRecipe's source selects between a sourceless attachment, built from its
+// other input kinds, and one that renders from a named chart, module or file. The
+// rule is declared over the same position-keyed subject, so its finding is
+// positioned at .spec.source by the framework, and it reads the FeatureRecipe's
+// own pair of facts — written, and declaring nothing — rather than the Recipe's,
+// because a rule written for one kind must not be invocable on the other.
+//
+// It raises no detail value, for the reason the Recipe rule gives.
+var featureRecipeSourceEntryNamesAValue = constraint.Check[
+	constraint.DocumentView,
+	constraint.DocumentRecipeSourceFieldSubject,
+]{
+	Sentinel: ErrEmptySource(),
+	Severity: constraint.SeverityFatal,
+	Run: func(
+		v constraint.DocumentView,
+		s constraint.DocumentRecipeSourceFieldSubject,
+	) []constraint.Objection {
+		if !v.FeatureRecipeSourceEntryWritten(s.SourceFile()) {
+			return nil
+		}
+		if v.FeatureRecipeSourceDeclared(s.SourceFile()) {
+			return nil
+		}
+		return []constraint.Objection{
+			s.RaiseWithAdvice(ErrEmptySource(), emptySourceAdvice),
+		}
+	},
+}

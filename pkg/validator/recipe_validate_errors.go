@@ -24,8 +24,10 @@ import (
 // Every rule here reports through NewShapeRuleError, so a Recipe failure is a
 // *ValidationError whatever stage detected it.
 
-// ErrEmptySource is the Loud Guardrail halt raised when a Recipe writes its
-// source entry and leaves it an empty string. A Recipe's source selects between
+// ErrEmptySource is the Loud Guardrail halt raised when a Recipe or a
+// FeatureRecipe writes its source entry and leaves it an empty string. The
+// FeatureRecipe's source selects between the same two modes, and the condition is
+// one identity for both kinds. A Recipe's source selects between
 // two authoring modes: sourceless, where the output is built entirely from the
 // Recipe's other input kinds, and sourced, where the source names a chart, module,
 // or file to render from. An absent source selects the first; a non-empty value
@@ -45,7 +47,8 @@ import (
 // providers meets one identity for one mistake rather than one per provider. It
 // is raised by ValidateRecipe as the Recipe is loaded, so a pull, a build and a
 // check of one Recipe or of a Release all name this condition, before anything
-// tries to read the empty value as a path or infer a source kind from it. The
+// tries to read the empty value as a path or infer a source kind from it. A
+// FeatureRecipe is refused the same way by ValidateFeatureRecipe. The
 // diagnostic is positioned at the Recipe's source entry and names both
 // valid authoring paths — omit the field, or give it a real path — so the
 // correction is readable from the halt. Category: CATALOG_ERROR. Match with

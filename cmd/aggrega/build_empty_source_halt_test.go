@@ -15,6 +15,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
+	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
 // writeEmptySourceWorkspace lays down the minimal buildable workspace of
@@ -273,5 +274,49 @@ func TestBuild_RealSourceRecipeStillBuilds(t *testing.T) {
 	}
 	if len(readTree(t, filepath.Join(root, "dist"))) == 0 {
 		t.Fatal("the sourced build emitted no artifacts, so it proves nothing about the halt not widening")
+	}
+}
+
+// TestFeatureRecipeEmptySourceHalts is the halt's end-to-end proof for a
+// FeatureRecipe: a Release attaching a FeatureRecipe that authors an empty-string
+// source is refused by a real pull over a real workspace, with the empty-source
+// condition leading, where the same workspace without the empty entry pulls and
+// builds (TestBuildPrintsEachLintNoticeOncePerEntity).
+//
+// The FeatureRecipe is the one a Feature the Aggregate attaches resolves to, so
+// the refusal reaches it through the catalog load rather than through a check of
+// the file alone, and the condition matched is the one a Recipe's empty source
+// names.
+func TestFeatureRecipeEmptySourceHalts(t *testing.T) {
+	root := t.TempDir()
+	lintOnceWorkspace(t, root)
+	writeFixture(t, filepath.Join(root, workspaceconfig.ConventionalCatalogDir,
+		"feature-recipe", "helm", "overlap", "1.0.0", "feature-recipe.yaml"), `apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: overlap
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: test/overlap
+  source: ""
+  artifacts:
+    overlap.yaml: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: overlap
+      data:
+        origin: "{{ .values.origin }}"
+`)
+	t.Chdir(root)
+
+	_, err := runAggrega(t, "--workspace-root", root, "pull", "--release", "release.yaml")
+	if err == nil {
+		t.Fatal("a FeatureRecipe authoring an empty-string source must halt the pull; it pulled instead")
+	}
+	t.Logf("emitted diagnostic:\n%v", err)
+	if !errors.Is(leadingFailure(err), validator.ErrEmptySource()) {
+		t.Fatalf("the halt must lead with the empty-source condition; got: %v", err)
 	}
 }

@@ -521,6 +521,16 @@ func (AggregateDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
 	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
+// FeatureRecipeSourceEntryWritten panics. This view does not carry
+// feature-recipe-source-entry-written, which a FeatureRecipe document
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
+func (AggregateDocumentBase) FeatureRecipeSourceEntryWritten(document string) bool {
+	panic("this view does not carry feature-recipe-source-entry-written, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
 // feature-recipe-values-mapping-declared, which a FeatureRecipe document
 // carries; it refuses instead of answering empty, because an empty result
@@ -1095,6 +1105,16 @@ func (ComponentDocumentBase) ManifestRecipeMappingReference(document string, tie
 // over an empty set would read as having run and approved.
 func (ComponentDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
 	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
+// FeatureRecipeSourceEntryWritten panics. This view does not carry
+// feature-recipe-source-entry-written, which a FeatureRecipe document
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
+func (ComponentDocumentBase) FeatureRecipeSourceEntryWritten(document string) bool {
+	panic("this view does not carry feature-recipe-source-entry-written, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
@@ -1683,6 +1703,16 @@ func (FeatureDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
 	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
+// FeatureRecipeSourceEntryWritten panics. This view does not carry
+// feature-recipe-source-entry-written, which a FeatureRecipe document
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
+func (FeatureDocumentBase) FeatureRecipeSourceEntryWritten(document string) bool {
+	panic("this view does not carry feature-recipe-source-entry-written, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
 // feature-recipe-values-mapping-declared, which a FeatureRecipe document
 // carries; it refuses instead of answering empty, because an empty result
@@ -2257,6 +2287,16 @@ func (ManifestDocumentBase) RecipeLocalNames(document string) []string {
 // over an empty set would read as having run and approved.
 func (ManifestDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
 	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
+// FeatureRecipeSourceEntryWritten panics. This view does not carry
+// feature-recipe-source-entry-written, which a FeatureRecipe document
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
+func (ManifestDocumentBase) FeatureRecipeSourceEntryWritten(document string) bool {
+	panic("this view does not carry feature-recipe-source-entry-written, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
@@ -2865,6 +2905,16 @@ func (ReleaseDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
 	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
+// FeatureRecipeSourceEntryWritten panics. This view does not carry
+// feature-recipe-source-entry-written, which a FeatureRecipe document
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
+func (ReleaseDocumentBase) FeatureRecipeSourceEntryWritten(document string) bool {
+	panic("this view does not carry feature-recipe-source-entry-written, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
 // feature-recipe-values-mapping-declared, which a FeatureRecipe document
 // carries; it refuses instead of answering empty, because an empty result
@@ -3359,6 +3409,16 @@ func (RecipeDocumentBase) ManifestRecipeMappingReference(document string, tier s
 // over an empty set would read as having run and approved.
 func (RecipeDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
 	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
+// FeatureRecipeSourceEntryWritten panics. This view does not carry
+// feature-recipe-source-entry-written, which a FeatureRecipe document
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
+func (RecipeDocumentBase) FeatureRecipeSourceEntryWritten(document string) bool {
+	panic("this view does not carry feature-recipe-source-entry-written, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
@@ -4584,6 +4644,16 @@ func (PluginDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
 	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
+// FeatureRecipeSourceEntryWritten panics. This view does not carry
+// feature-recipe-source-entry-written, which a FeatureRecipe document
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
+func (PluginDocumentBase) FeatureRecipeSourceEntryWritten(document string) bool {
+	panic("this view does not carry feature-recipe-source-entry-written, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
 // feature-recipe-values-mapping-declared, which a FeatureRecipe document
 // carries; it refuses instead of answering empty, because an empty result
@@ -5241,6 +5311,16 @@ func (CatalogViewBase) ManifestRecipeMappingReference(document string, tier stri
 // over an empty set would read as having run and approved.
 func (CatalogViewBase) FeatureRecipeSourceDeclared(document string) bool {
 	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
+// FeatureRecipeSourceEntryWritten panics. This view does not carry
+// feature-recipe-source-entry-written, which a FeatureRecipe document
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
+func (CatalogViewBase) FeatureRecipeSourceEntryWritten(document string) bool {
+	panic("this view does not carry feature-recipe-source-entry-written, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
@@ -7789,6 +7869,7 @@ type RecipeDocumentFacts interface {
 // and a second copy would be the one that drifts.
 type FeatureRecipeDocumentFacts interface {
 	FeatureRecipeSourceDeclared(document string) bool
+	FeatureRecipeSourceEntryWritten(document string) bool
 	FeatureRecipeValuesMappingDeclared(document string) bool
 	FeatureRecipeAuthoredSourceKind(document string) (string, bool)
 	FeatureRecipeSourceKindServed(kind string) bool

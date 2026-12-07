@@ -342,6 +342,9 @@ func TestIsResourceGeneratingFR(t *testing.T) {
 		{"has source structured", &types.FeatureRecipe{
 			Spec: types.FeatureRecipeSpec{Source: map[string]any{"registry": "oci://x"}},
 		}, true},
+		// A loaded FeatureRecipe never carries an empty source: the load refuses
+		// it. The predicate still answers for a value built in Go, and an empty
+		// source declares nothing to render from.
 		{"empty source string", &types.FeatureRecipe{
 			Spec: types.FeatureRecipeSpec{Source: ""},
 		}, false},

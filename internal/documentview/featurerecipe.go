@@ -60,8 +60,11 @@ type FeatureRecipe struct {
 	// against it.
 	path string
 
-	// source is whether the document declares a source pointer.
-	source bool
+	// source is whether the document declares a source pointer, and
+	// sourceWritten whether it writes the source entry at all, whatever the
+	// entry holds.
+	source        bool
+	sourceWritten bool
 
 	// valuesMapping is whether the document declares a values overlay.
 	valuesMapping bool
@@ -105,6 +108,7 @@ func NewFeatureRecipe(path string, fr *types.FeatureRecipe) FeatureRecipe {
 	return FeatureRecipe{
 		path:                    path,
 		source:                  sourceref.Declared(fr.Spec.Source),
+		sourceWritten:           sourceEntryWritten(fr.Spec.Source),
 		valuesMapping:           !fr.Spec.ValuesMapping.IsEmpty(),
 		sourceKind:              kind,
 		sourceKindWritten:       written,
@@ -130,6 +134,13 @@ func (v FeatureRecipe) FeatureRecipePipelineStepIds(document string) []string {
 func (v FeatureRecipe) FeatureRecipeSourceDeclared(document string) bool {
 	v.refuseOtherDocument(document, "FeatureRecipeSourceDeclared")
 	return v.source
+}
+
+// FeatureRecipeSourceEntryWritten reports whether the presented FeatureRecipe
+// writes the source entry at all, whatever the entry holds.
+func (v FeatureRecipe) FeatureRecipeSourceEntryWritten(document string) bool {
+	v.refuseOtherDocument(document, "FeatureRecipeSourceEntryWritten")
+	return v.sourceWritten
 }
 
 // FeatureRecipeValuesMappingDeclared reports whether the presented FeatureRecipe

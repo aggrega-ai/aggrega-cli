@@ -264,8 +264,10 @@ func newDocumentOutputLabelSubject(
 }
 
 // DocumentRecipeSourceFieldSubject is the subject of a check invoked once per
-// presented Recipe at the position its source entry is written at, named by the
-// spec-root key that position is.
+// presented Recipe or FeatureRecipe at the position its source entry is written
+// at, named by the spec-root key that position is. Both kinds write the entry at
+// the same key, so one kind of subject serves both, and each kind's rule reads
+// its own kind's facts.
 //
 // It is a separate kind from the document itself for the reason a declared
 // parameter is: the subject names the authored site inside the file, where a

@@ -295,12 +295,23 @@ func firstKeyedFailure(
 	sourcePath string,
 	rule string,
 ) error {
-	failures := shapeRuleErrorsFrom(objections, ruleSubject{
+	return firstKeyedFailureOf(objections, ruleSubject{
 		Kind:    envelope.KindRecipe,
 		Name:    r.Metadata.Name,
 		Version: r.Metadata.Version,
 		Rule:    rule,
-	})
+	}, sourcePath)
+}
+
+// firstKeyedFailureOf is firstKeyedFailure for a failure on any entity kind: the
+// subject names the entity the objections were raised about, and the rest is the
+// one conversion every kind's keyed failure shares.
+func firstKeyedFailureOf(
+	objections []constraint.Objection,
+	subject ruleSubject,
+	sourcePath string,
+) error {
+	failures := shapeRuleErrorsFrom(objections, subject)
 	if len(failures) == 0 {
 		return nil
 	}
@@ -308,7 +319,7 @@ func firstKeyedFailure(
 	// raised, so the first failure and the first objection are about one key.
 	return cerrors.Wrap(
 		failures[0],
-		categoryFor(envelope.KindRecipe),
+		categoryFor(subject.Kind),
 		cerrors.SourceLocation{File: sourcePath, Locator: objections[0].Locator()},
 		failures[0].Error(),
 	)
