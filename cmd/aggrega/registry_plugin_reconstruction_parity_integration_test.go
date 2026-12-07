@@ -13,6 +13,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
+	"github.com/aggrega-ai/aggrega-cli/internal/listdifftest"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog/catalogtest"
@@ -63,10 +64,10 @@ func TestIntegration_RegistryPipelinePlugin_PullAndReconstructionAgree(t *testin
 	rebuilt := preview.Resolved.Closure
 
 	lockEntities, lockPlugins := lockfileURIs(lf)
-	if missing, extra := setDiff(lockEntities, refURIs(rebuilt.Entities)); len(missing) > 0 || len(extra) > 0 {
+	if missing, extra := listdifftest.Difference(lockEntities, refURIs(rebuilt.Entities)); len(missing) > 0 || len(extra) > 0 {
 		t.Errorf("entity axis: pinned but not reconstructed %v; reconstructed but not pinned %v", missing, extra)
 	}
-	if missing, extra := setDiff(lockPlugins, refURIs(rebuilt.Plugins)); len(missing) > 0 || len(extra) > 0 {
+	if missing, extra := listdifftest.Difference(lockPlugins, refURIs(rebuilt.Plugins)); len(missing) > 0 || len(extra) > 0 {
 		t.Errorf("plugin axis: pinned but not reconstructed %v; reconstructed but not pinned %v", missing, extra)
 	}
 	if !containsString(refURIs(rebuilt.Plugins), f.artifactURI) {
@@ -102,7 +103,7 @@ func TestIntegration_RegistryPipelinePlugin_PullAndReconstructionAgree(t *testin
 	); rerr != nil {
 		t.Fatalf("control reconstruction: %v", rerr)
 	}
-	if missing, _ := setDiff(lockPlugins, refURIs(control.Plugins)); !containsString(missing, f.artifactURI) {
+	if missing, _ := listdifftest.Difference(lockPlugins, refURIs(control.Plugins)); !containsString(missing, f.artifactURI) {
 		t.Fatalf("control: a reconstruction whose plugin passes carry no pins must fail to re-derive %q, "+
 			"or the comparison above cannot tell a reconstruction that sees the plugin rows from one that does not; "+
 			"control plugins=%+v", f.artifactURI, control.Plugins)

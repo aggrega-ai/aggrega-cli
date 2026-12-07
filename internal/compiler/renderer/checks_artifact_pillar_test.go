@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/listdifftest"
 )
 
 // The artifact-pillar rule reads four declared facts, and this file runs the
@@ -295,7 +296,7 @@ func TestTheArtifactPillarRuleObjectsInBothDirections(t *testing.T) {
 		}
 
 		records := artifactObjectionRecords(raised)
-		if missing, unexpected := setDifference(n.objections, records); len(missing) > 0 || len(unexpected) > 0 {
+		if missing, unexpected := listdifftest.Difference(n.objections, records); len(missing) > 0 || len(unexpected) > 0 {
 			t.Errorf("the declared rule raised the wrong objections over node %q.\n"+
 				"not raised: %v\nraised and not expected: %v\n"+
 				"A near-miss root, a body opaque under this node's provider delimiter pair, and a "+

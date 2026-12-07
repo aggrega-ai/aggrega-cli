@@ -11,6 +11,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
+	"github.com/aggrega-ai/aggrega-cli/internal/listdifftest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog/catalogtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
@@ -261,7 +262,7 @@ func TestSubAggregateAxisAgreesAcrossLockAndBuild(t *testing.T) {
 		t.Errorf("entity COUNT differs between the lock-time and reconstructed closures: lock=%d build=%d\n  lock : %v\n  build: %v",
 			len(lockSide), len(buildSide), sortedCopy(lockSide), sortedCopy(buildSide))
 	}
-	if missing, extra := setDiff(lockSide, buildSide); len(missing) > 0 || len(extra) > 0 {
+	if missing, extra := listdifftest.Difference(lockSide, buildSide); len(missing) > 0 || len(extra) > 0 {
 		t.Errorf("entity SET differs between the lock-time and reconstructed closures\n  pinned at lock time but not re-derived: %v\n  re-derived but not pinned: %v",
 			missing, extra)
 	}
@@ -313,30 +314,4 @@ func sortedCopy(xs []string) []string {
 	out := append([]string(nil), xs...)
 	sort.Strings(out)
 	return out
-}
-
-// setDiff reports the members of a absent from b, and the members of b absent
-// from a, each sorted so a failure message is stable.
-func setDiff(a, b []string) (missing, extra []string) {
-	inB := make(map[string]struct{}, len(b))
-	for _, x := range b {
-		inB[x] = struct{}{}
-	}
-	inA := make(map[string]struct{}, len(a))
-	for _, x := range a {
-		inA[x] = struct{}{}
-	}
-	for x := range inA {
-		if _, ok := inB[x]; !ok {
-			missing = append(missing, x)
-		}
-	}
-	for x := range inB {
-		if _, ok := inA[x]; !ok {
-			extra = append(extra, x)
-		}
-	}
-	sort.Strings(missing)
-	sort.Strings(extra)
-	return missing, extra
 }

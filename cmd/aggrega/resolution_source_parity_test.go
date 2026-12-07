@@ -29,10 +29,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/listdifftest"
 	"github.com/aggrega-ai/aggrega-cli/internal/mcp"
 	"github.com/aggrega-ai/aggrega-cli/internal/serve"
 	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
@@ -505,31 +505,13 @@ func requireSourcesThatCanDisagree(t *testing.T, fx sourceParityFixture, printed
 	}
 }
 
-// sourceMismatches compares two populations of rows as multisets and names every
-// row one side reports and the other does not.
-//
-// It is a set difference rather than a count: two sides short by the same number
-// of rows agree on a count, and the row that went missing is the only part of a
-// failure anyone can act on.
-func sourceMismatches(want, got []sourceParityRow) (missing, unexpected []string) {
-	counts := map[sourceParityRow]int{}
-	for _, r := range want {
-		counts[r]++
+// sourceRowStrings renders each row the way a failure names it.
+func sourceRowStrings(rows []sourceParityRow) []string {
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, r.String())
 	}
-	for _, r := range got {
-		counts[r]--
-	}
-	for r, n := range counts {
-		for ; n > 0; n-- {
-			missing = append(missing, r.String())
-		}
-		for ; n < 0; n++ {
-			unexpected = append(unexpected, r.String())
-		}
-	}
-	sort.Strings(missing)
-	sort.Strings(unexpected)
-	return missing, unexpected
+	return out
 }
 
 // assertSameSources fails naming every row on which a surface's answer and the
@@ -539,7 +521,7 @@ func assertSameSources(t *testing.T, surface string, printed, answered []sourceP
 	if len(answered) == 0 {
 		t.Fatalf("%s reported no reference at all, so there is no source to compare", surface)
 	}
-	missing, unexpected := sourceMismatches(printed, answered)
+	missing, unexpected := listdifftest.Difference(sourceRowStrings(printed), sourceRowStrings(answered))
 	if len(missing) == 0 && len(unexpected) == 0 {
 		return
 	}

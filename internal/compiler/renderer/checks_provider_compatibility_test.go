@@ -4,11 +4,11 @@
 package renderer
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/listdifftest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -388,7 +388,7 @@ func TestTheProviderCompatibilityRuleReachesEveryAuthoredPipeline(t *testing.T) 
 		}
 
 		records := objectionRecords(got)
-		if missing, unexpected := setDifference(tc.objections, records); len(missing) > 0 || len(unexpected) > 0 {
+		if missing, unexpected := listdifftest.Difference(tc.objections, records); len(missing) > 0 || len(unexpected) > 0 {
 			t.Errorf("the rule over the %s raised the wrong objections.\n"+
 				"not raised: %v\nraised and not expected: %v\n"+
 				"The detail names the provider the declaration was matched against, so a wrong "+
@@ -421,46 +421,6 @@ func countingCheck[S constraint.Subject](
 			*count++
 			return declared.Run(v, s)
 		},
-	}
-}
-
-// setDifference names what each side holds and the other does not, counting
-// multiplicity: one expected copy of a record raised twice leaves the second copy
-// unexpected, and two expected copies raised once leave the second missing.
-func setDifference(want, got []string) (missing, unexpected []string) {
-	index := func(ss []string) map[string]int {
-		out := map[string]int{}
-		for _, s := range ss {
-			out[s]++
-		}
-		return out
-	}
-	wantIndex, gotIndex := index(want), index(got)
-	for _, s := range want {
-		if gotIndex[s] > 0 {
-			gotIndex[s]--
-		} else {
-			missing = append(missing, s)
-		}
-	}
-	for _, s := range got {
-		if wantIndex[s] > 0 {
-			wantIndex[s]--
-		} else {
-			unexpected = append(unexpected, s)
-		}
-	}
-	return missing, unexpected
-}
-
-// TestSetDifferenceSeesMultiplicity proves the helper reports an extra copy of an
-// expected record and a missing copy of a repeated one, not only absent members.
-func TestSetDifferenceSeesMultiplicity(t *testing.T) {
-	if _, unexpected := setDifference([]string{"a"}, []string{"a", "a"}); !slices.Equal(unexpected, []string{"a"}) {
-		t.Errorf("one expected copy against two raised: unexpected = %v; want [a]", unexpected)
-	}
-	if missing, _ := setDifference([]string{"a", "a"}, []string{"a"}); !slices.Equal(missing, []string{"a"}) {
-		t.Errorf("two expected copies against one raised: missing = %v; want [a]", missing)
 	}
 }
 

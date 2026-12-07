@@ -30,6 +30,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredcontent"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops/importopstest"
+	"github.com/aggrega-ai/aggrega-cli/internal/listdifftest"
 	"github.com/aggrega-ai/aggrega-cli/internal/validateops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 
@@ -435,28 +436,12 @@ func TestTheReferenceImporterReadsTheShapesRealExportsCarry(t *testing.T) {
 			res := importRealExport(t, rw, tc.source, authoredcontent.DeliveryFor(true), "")
 			got := tc.keys(draftedDocumentNamed(t, res, tc.document))
 			if !slices.Equal(got, tc.want) {
-				extra, missing := setDifference(got, tc.want)
+				missing, extra := listdifftest.Difference(tc.want, got)
 				t.Errorf("%s from %s carries %v; unexpected %v, missing %v", tc.document, tc.source, got, extra,
 					missing)
 			}
 		})
 	}
-}
-
-// setDifference returns the elements of got absent from want, and those of want
-// absent from got.
-func setDifference(got, want []string) (extra, missing []string) {
-	for _, k := range got {
-		if !slices.Contains(want, k) {
-			extra = append(extra, k)
-		}
-	}
-	for _, k := range want {
-		if !slices.Contains(got, k) {
-			missing = append(missing, k)
-		}
-	}
-	return extra, missing
 }
 
 // markedCredentials reads, from the export itself, every field its tool marks as

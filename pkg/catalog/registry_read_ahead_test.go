@@ -21,6 +21,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/registry"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/listdifftest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 	"github.com/aggrega-ai/aggrega-cli/pkg/egress"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
@@ -480,10 +481,11 @@ func TestAWalkReadingAheadShowsWhatAWalkReadingOneAtATimeShows(t *testing.T) {
 				t.Errorf("refusals differ\nreading ahead: %v\none at a time: %v", ahead.err, serial.err)
 			}
 			if tc.sameRequests {
-				if extra := multisetDifference(aheadAsked, serialAsked); len(extra) > 0 {
+				missing, extra := listdifftest.Difference(serialAsked, aheadAsked)
+				if len(extra) > 0 {
 					t.Errorf("the walk reading ahead asked the registry for what the walk reading one at a time did not: %q", extra)
 				}
-				if missing := multisetDifference(serialAsked, aheadAsked); len(missing) > 0 {
+				if len(missing) > 0 {
 					t.Errorf("the walk reading ahead never asked for what the walk reading one at a time did: %q", missing)
 				}
 			}
@@ -499,24 +501,6 @@ func entitySource(cl closure.Closure, uri string) string {
 		}
 	}
 	return ""
-}
-
-// multisetDifference returns what a holds more times than b, sorted.
-func multisetDifference(a, b []string) []string {
-	left := map[string]int{}
-	for _, s := range b {
-		left[s]++
-	}
-	var out []string
-	for _, s := range a {
-		if left[s] > 0 {
-			left[s]--
-			continue
-		}
-		out = append(out, s)
-	}
-	slices.Sort(out)
-	return out
 }
 
 // TestAWalkReadsAheadSeveralAtOnceWithinTheBound reads the most requests the

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/analyzer"
+	"github.com/aggrega-ai/aggrega-cli/internal/listdifftest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -167,8 +168,9 @@ func TestPolicySocketWithholdsAConnectionsDeclaredSensitiveConfiguration(t *test
 	}
 	slices.Sort(want)
 	if !slices.Equal(verdicts, want) {
+		missing, unexpected := listdifftest.Difference(want, verdicts)
 		t.Errorf("the plugin's verdicts differ from what the withheld payload carries.\n  missing: %v\n  unexpected: %v",
-			setDifference(want, verdicts), setDifference(verdicts, want))
+			missing, unexpected)
 	}
 
 	// The graph the build goes on to read is not the plugin's copy.

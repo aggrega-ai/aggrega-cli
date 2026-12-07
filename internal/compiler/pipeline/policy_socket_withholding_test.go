@@ -16,6 +16,7 @@ import (
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/analyzer"
+	"github.com/aggrega-ai/aggrega-cli/internal/listdifftest"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm/embedded"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
@@ -510,8 +511,9 @@ func TestPolicySocketWithholdsDeclaredSensitiveLeaves(t *testing.T) {
 			want := slices.Clone(row.want)
 			slices.Sort(want)
 			if !slices.Equal(run.verdicts, want) {
+				missing, unexpected := listdifftest.Difference(want, run.verdicts)
 				t.Errorf("the plugin's verdicts differ from what the withheld payload carries.\n  missing: %v\n  unexpected: %v",
-					setDifference(want, run.verdicts), setDifference(run.verdicts, want))
+					missing, unexpected)
 			}
 		})
 	}
@@ -562,15 +564,4 @@ func TestPolicySocketLeavesTheGraphTheBuildReads(t *testing.T) {
 			}
 		})
 	}
-}
-
-// setDifference returns the members of a absent from b, in a's order.
-func setDifference(a, b []string) []string {
-	var out []string
-	for _, s := range a {
-		if !slices.Contains(b, s) {
-			out = append(out, s)
-		}
-	}
-	return out
 }
