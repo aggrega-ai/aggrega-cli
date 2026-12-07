@@ -1495,6 +1495,18 @@ func newNodeAttachmentPillarLeafSubject(
 // Locals are evaluated in the order they are declared, so a check over this kind
 // is invoked in that order and a rule about what a local may reference is a rule
 // about it.
+//
+// The reach of such a rule is the block's own entries, and it stops there by
+// design, as it does for the attachment-borne locals kinds below. A provides or a
+// source template also reads .locals, but it runs once the whole block has
+// resolved, so the one fault its read can carry is a key the resolved pillar does
+// not hold; no declared check decides that read, and the render refuses it where
+// the template is evaluated. The pass that resolves a locals block for a source
+// coordinate when a lockfile is acquired is handed no view at all, so no declared
+// check reaches the entries it evaluates either, and it refuses them itself. Each
+// of those refusals decides through the same classification a check over this
+// kind decides through and raises the same conditions; what none of them gives is
+// a finding for every offending template, positioned at it.
 type NodeLocalsKeySubject interface {
 	Subject
 
