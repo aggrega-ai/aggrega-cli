@@ -259,7 +259,7 @@ func TestCLIErrorHygiene_RuntimeErrorSuppressesUsageAndError(t *testing.T) {
 // detected before the command's RunE runs — still surfaces the Usage block,
 // because the wrap silences usage only once RunE begins.
 func TestCLIErrorHygiene_UsageErrorsShowUsage(t *testing.T) {
-	// Not parallel: mutates the process-global globalDisplay seam other tests read.
+	// Not parallel: mutates the process-global resolvedDisplay seam other tests read.
 	cases := []struct {
 		name string
 		args []string
@@ -322,7 +322,7 @@ func TestCLIErrorHygiene_FrameworkBuiltinsAreAbsentAtConstruction(t *testing.T) 
 // one. Coverage is keyed by command path, because a bare name does not identify
 // a command once the walk descends.
 func TestCLIErrorHygiene_AllRunECommandsCovered(t *testing.T) {
-	// Not parallel: mutates the process-global globalDisplay seam other tests read.
+	// Not parallel: mutates the process-global resolvedDisplay seam other tests read.
 	covered := map[string]bool{}
 	for _, tc := range runtimeErrorCommands {
 		covered[tc.path] = true

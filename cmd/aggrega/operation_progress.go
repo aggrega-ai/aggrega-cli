@@ -114,7 +114,7 @@ func showsOperationProgress(c *cobra.Command) *cobra.Command {
 	}
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		progress := newProgressReporter(cmd.ErrOrStderr(),
-			buildDiagOptions{noColor: globalDisplay.colorOff, plain: globalDisplay.plain}, operationProgressSpine())
+			withProcessDisplay(buildDiagOptions{}), operationProgressSpine())
 		defer progress.finish()
 		cmd.SetContext(opprogress.With(cmd.Context(), operationObserver{p: progress}))
 		return run(cmd, args)

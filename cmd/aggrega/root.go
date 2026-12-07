@@ -83,7 +83,7 @@ func newRootCmd() *cobra.Command {
 		// decision honest: a command that never reads configuration never reaches
 		// either.
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
-			globalDisplay = resolveGlobalDisplay(noColorFlag, plainFlag, os.LookupEnv)
+			setProcessDisplay(resolveGlobalDisplay(noColorFlag, plainFlag, os.LookupEnv))
 			// The environment is the process's own on every production invocation;
 			// a test running the tree as a stated machine supplies another
 			// (withMachine), and the resolver picks the platform up from the same

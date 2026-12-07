@@ -167,7 +167,7 @@ func runBuild(cmd *cobra.Command, args []string, opts *buildFlags) error {
 		return err
 	}
 	return dispatchBuildWithDiag(cmd.Context(), rw, opts.releasePath, opts.catalogDirs, opts.traceEnabled,
-		buildDiagOptions{quiet: opts.quiet, debug: opts.debug, progress: opts.progress, noColor: globalDisplay.colorOff, plain: globalDisplay.plain},
+		withProcessDisplay(buildDiagOptions{quiet: opts.quiet, debug: opts.debug, progress: opts.progress}),
 		buildRunOptions(opts), os.Stderr, os.Stdout)
 }
 

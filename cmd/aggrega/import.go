@@ -635,7 +635,7 @@ func importPull(rw *workspaceconfig.ResolvedWorkspace, errOut io.Writer) func(co
 			ws:          rw,
 			DiagOut:     errOut,
 			Out:         errOut,
-			diag:        buildDiagOptions{quiet: true, noColor: globalDisplay.colorOff, plain: globalDisplay.plain},
+			diag:        withProcessDisplay(buildDiagOptions{quiet: true}),
 		})
 	}
 }

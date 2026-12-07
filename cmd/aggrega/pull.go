@@ -100,7 +100,7 @@ carries on: the entity's files are the ones its recorded rules kept.`,
 					Detail:            opts.detail,
 					DryRun:            opts.dryRun,
 					PinSources:        explicitBool(cmd, "pin-sources", opts.pinSources),
-					diag:              buildDiagOptions{quiet: opts.quiet, progress: opts.progress, noColor: globalDisplay.colorOff, plain: globalDisplay.plain},
+					diag:              withProcessDisplay(buildDiagOptions{quiet: opts.quiet, progress: opts.progress}),
 					ws:                ws,
 				}
 			}

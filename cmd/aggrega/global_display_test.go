@@ -61,12 +61,12 @@ func TestResolveGlobalDisplay(t *testing.T) {
 
 // TestRootFlags_SetGlobalDisplay pins that the global --plain / --no-color flags
 // are registered on the root and that the root's PersistentPreRunE resolves them
-// into globalDisplay before a command's RunE runs.
+// into resolvedDisplay before a command's RunE runs.
 func TestRootFlags_SetGlobalDisplay(t *testing.T) {
-	// Not parallel: exercises the process-global globalDisplay via a real command
+	// Not parallel: exercises the process-global resolvedDisplay via a real command
 	// dispatch.
-	orig := globalDisplay
-	t.Cleanup(func() { globalDisplay = orig })
+	orig := processDisplay()
+	t.Cleanup(func() { setProcessDisplay(orig) })
 
 	root := newRootCmd()
 	if root.PersistentFlags().Lookup("plain") == nil {
@@ -82,10 +82,38 @@ func TestRootFlags_SetGlobalDisplay(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatalf("execute: %v", err)
 	}
-	if !globalDisplay.plain {
-		t.Errorf("--plain must set globalDisplay.plain")
+	if !processDisplay().plain {
+		t.Errorf("--plain must set the process display decision's plain")
 	}
-	if !globalDisplay.colorOff {
-		t.Errorf("--plain must imply globalDisplay.colorOff")
+	if !processDisplay().colorOff {
+		t.Errorf("--plain must imply the process display decision's colorOff")
+	}
+}
+
+// TestDisplayAccessorReadsTheResolvedDecision pins that the accessor and the
+// diagnostic-options helper return exactly what resolveGlobalDisplay computed,
+// for every combination of --no-color, --plain and NO_COLOR.
+func TestDisplayAccessorReadsTheResolvedDecision(t *testing.T) {
+	// Not parallel: sets the process-global display decision.
+	orig := processDisplay()
+	t.Cleanup(func() { setProcessDisplay(orig) })
+
+	for _, noColorFlag := range []bool{false, true} {
+		for _, plainFlag := range []bool{false, true} {
+			for _, noColorEnv := range []bool{false, true} {
+				env := map[string]bool{"NO_COLOR": noColorEnv}
+				want := resolveGlobalDisplay(noColorFlag, plainFlag, stubLookup(env))
+				setProcessDisplay(want)
+				if got := processDisplay(); got != want {
+					t.Errorf("flags noColor=%v plain=%v env=%v: accessor = %+v, want %+v",
+						noColorFlag, plainFlag, noColorEnv, got, want)
+				}
+				opts := withProcessDisplay(buildDiagOptions{quiet: true})
+				if opts.noColor != want.colorOff || opts.plain != want.plain || !opts.quiet {
+					t.Errorf("flags noColor=%v plain=%v env=%v: options = %+v, want noColor=%v plain=%v quiet kept",
+						noColorFlag, plainFlag, noColorEnv, opts, want.colorOff, want.plain)
+				}
+			}
+		}
 	}
 }

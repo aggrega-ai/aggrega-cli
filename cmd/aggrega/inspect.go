@@ -186,7 +186,7 @@ they are from the readable layouts. Pass --unredacted to print them instead.`,
 			// --no-color / --plain flags or NO_COLOR — and, failing that, to
 			// whether the sink is a terminal. The global signal is the single
 			// source for the NO_COLOR read; inspect does not read it separately.
-			noColorSet := globalDisplay.colorOff
+			noColorSet := processDisplay().colorOff
 			opts := inspectOptions{
 				level:          resolveLevel(listFlag, detailFlag),
 				mode:           resolveMode(rawFlag, resolvedFlag),

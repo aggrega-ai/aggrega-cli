@@ -184,7 +184,7 @@ with one this run had no basis to judge.`,
 				Args:    args,
 				Upgrade: upgrade,
 				Out:     cmd.OutOrStdout(),
-				diag:    buildDiagOptions{noColor: globalDisplay.colorOff, plain: globalDisplay.plain},
+				diag:    withProcessDisplay(buildDiagOptions{}),
 			})
 		},
 	}

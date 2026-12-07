@@ -21,10 +21,28 @@ type displayState struct {
 	plain    bool
 }
 
-// globalDisplay holds the resolved process-global display decision. It is set
-// once in the root PersistentPreRunE before any command's RunE runs, and read
-// (never written) thereafter.
-var globalDisplay displayState
+// resolvedDisplay holds the resolved process-global display decision. It is
+// private to setProcessDisplay and processDisplay: the root PersistentPreRunE
+// sets it once before any command's RunE runs, and every command reads it
+// through processDisplay or withProcessDisplay.
+var resolvedDisplay displayState
+
+// setProcessDisplay records the process-global display decision. The root
+// command's PersistentPreRunE is its only production caller.
+func setProcessDisplay(d displayState) { resolvedDisplay = d }
+
+// processDisplay returns the process-global display decision.
+func processDisplay() displayState { return resolvedDisplay }
+
+// withProcessDisplay returns o carrying the process-global display decision in
+// its color and plain fields, so a command builds its diagnostic options from
+// the one decision instead of copying the two fields itself.
+func withProcessDisplay(o buildDiagOptions) buildDiagOptions {
+	d := processDisplay()
+	o.noColor = d.colorOff
+	o.plain = d.plain
+	return o
+}
 
 // resolveGlobalDisplay computes the process-global display decision from the two
 // global flags and the environment lookup. Color is off when any of --no-color,
