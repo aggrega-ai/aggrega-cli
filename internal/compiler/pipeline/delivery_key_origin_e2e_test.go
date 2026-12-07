@@ -344,20 +344,19 @@ func TestTwoOriginsNamingDifferentTargetsAreEachJudgedAgainstTheirOwn(t *testing
 // proof.
 //
 // One attachment instance name declared both on a component and on the enclosing
-// scope draws one connection from each block, and the composition records the two
-// identically — same node, same socket, same alias, same attachment instance,
-// same target. So no key derived from what the composition records can separate
-// them, and the fact keyed by that origin answers with EVERY payload the key
-// names rather than the first.
+// scope draws one connection from each block. The two share the same node, socket,
+// alias, attachment instance and target, so no key derived from those facts
+// separates them, and the fact keyed by that origin answers with EVERY payload the
+// key names rather than the first.
 //
-// Two connections under one alias are refused, so the build halts, and the
-// refusal states the bound of that sameness rather than hiding it: one finding,
-// for the second connection, positioned at the block the composition recorded —
-// the component's own attachment, which the attachment cascade reads first — and
-// naming that same block for the connection already holding the alias, with no
-// list position, because no position separates two blocks recorded as one. The
-// fixture writes a legal delivery in each block, and no delivery finding beside
-// the alias finding is what says neither was refused.
+// Two connections under one alias are refused, so the build halts. The refusal
+// carries one finding, for the second connection, positioned at the component's
+// own attachment, which the attachment cascade reads first. Its detail names each
+// connection at the block whose dependency block drew it: this connection at the
+// enclosing scope's block, the connection already holding the alias at the
+// component's block, each once and with no list position. The fixture writes a
+// legal delivery in each block, and no delivery finding beside the alias finding
+// is what says neither was refused.
 func TestOneAttachmentNameAtTwoScopesLeavesNoDeliveryUnexamined(t *testing.T) {
 	t.Parallel()
 
@@ -372,18 +371,23 @@ func TestOneAttachmentNameAtTwoScopesLeavesNoDeliveryUnexamined(t *testing.T) {
 	}
 	const recorded = ".spec.subsystems.tier.components.api.features.shared_backend.uses.backend.primary"
 	if got := findings[0].Source().Locator; got != recorded {
-		t.Errorf("the alias finding is positioned at %q; want %q, the block the composition recorded", got, recorded)
+		t.Errorf("the alias finding is positioned at %q; want %q, the component's block the composition recorded", got, recorded)
 	}
-	if got := strings.Count(findings[0].Error(), `"`+recorded+`"`); got != 2 {
-		t.Errorf("the alias finding names the recorded block %d time(s); want 2, once for each connection, "+
-			"since the composition records both at it; got: %s", got, findings[0].Error())
+	const scope = ".spec.subsystems.tier.features.shared_backend.uses.backend.primary"
+	if got := strings.Count(findings[0].Error(), `"`+scope+`"`); got != 1 {
+		t.Errorf("the alias finding names the enclosing scope's block %d time(s); want 1, for this connection; got: %s",
+			got, findings[0].Error())
+	}
+	if got := strings.Count(findings[0].Error(), `"`+recorded+`"`); got != 1 {
+		t.Errorf("the alias finding names the component's block %d time(s); want 1, for the connection already "+
+			"holding the alias; got: %s", got, findings[0].Error())
 	}
 	// A list position is spelled as its caption and the opening quote of its
 	// value. The bare words are not the needle: the advice every finding of the
 	// condition carries explains what a list entry is, so they appear whether or
 	// not a position is named.
 	if strings.Contains(findings[0].Error(), `list entry "`) {
-		t.Errorf("the alias finding names a list position for two blocks recorded as one; got: %s",
+		t.Errorf("the alias finding names a list position for two blocks; got: %s",
 			findings[0].Error())
 	}
 	if errors.Is(err, resolver.ErrInvalidInjectKey()) {
