@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
 // writeCatalogFixture lays out a workspace holding several entities
@@ -532,5 +534,64 @@ func TestCatalogIndexOnAnEmptyWorkspaceReturnsAnEmptyArray(t *testing.T) {
 	}
 	if !bytes.Contains(body, []byte(`"entities":[]`)) {
 		t.Errorf("empty result is not an empty array on the wire: %s", body)
+	}
+}
+
+// TestCatalogIndexNeverEmitsNullLabelsOrEntities holds the guarantee the wire
+// schema states for this answer: labels is always an object and entities always
+// an array, empty rather than null. The answer here holds one entity from each
+// of the two places the index reads, neither declaring a label: a workspace
+// document, and a Feature from a catalog directory outside the workspace, whose
+// labels the index copies into a map of its own. The bytes are read as sent, so
+// a null anywhere in the answer fails.
+//
+// The array on a workspace declaring no entity is held by
+// TestCatalogIndexOnAnEmptyWorkspaceReturnsAnEmptyArray, and the decoded labels
+// of every workspace document by
+// TestCatalogIndexReportsWorkspaceEntitiesThroughTheRealDispatchPath; what this
+// test adds is the catalog directory's Feature and the whole answer's bytes.
+func TestCatalogIndexNeverEmitsNullLabelsOrEntities(t *testing.T) {
+	t.Parallel()
+	src, err := filepath.Abs(filepath.Join("..", "compiler", "testdata", "release-variant-catalogs", "external"))
+	if err != nil {
+		t.Fatalf("locate the fixture's outside directory: %v", err)
+	}
+	external := t.TempDir()
+	if err := os.CopyFS(external, os.DirFS(src)); err != nil {
+		t.Fatalf("copy the fixture's outside directory: %v", err)
+	}
+	root := t.TempDir()
+	files := map[string]string{
+		"component.yaml":               "apiVersion: aggrega.ai/v1beta1\nkind: Component\nmetadata:\n  name: plain\n",
+		workspaceconfig.ConfigFilename: "workspace:\n  catalog_dirs:\n    - " + external + "\n",
+	}
+	for rel, content := range files {
+		if err := os.WriteFile(filepath.Join(root, rel), []byte(content), 0o644); err != nil {
+			t.Fatalf("write %s: %v", rel, err)
+		}
+	}
+	sess := newTestSession(t, root, bytes.NewReader(nil), &bytes.Buffer{})
+	srv, err := sess.workspaceFor(root)
+	if err != nil {
+		t.Fatalf("open the workspace at %s: %v", root, err)
+	}
+
+	body, entities := catalogIndexOverWire(t, srv)
+	origins := map[string]string{}
+	for i, entity := range entities {
+		name, _ := entity["name"].(string)
+		origin, _ := entity["origin"].(string)
+		origins[name] = origin
+		if labels, ok := entity["labels"].(map[string]any); !ok || len(labels) != 0 {
+			t.Errorf("entities[%d] (%s, from %s) carries labels %v, want an empty object: %s",
+				i, name, origin, entity["labels"], body)
+		}
+	}
+	if origins["plain"] != EntityOriginWorkspace || origins["demo/audit-trail"] != EntityOriginCatalog {
+		t.Fatalf("precondition: the answer must hold the workspace Component and the catalog directory's "+
+			"Feature, so both places the index reads are exercised; got origins %v: %s", origins, body)
+	}
+	if bytes.Contains(body, []byte("null")) {
+		t.Errorf("the answer carries null where the schema states an empty object or array: %s", body)
 	}
 }
