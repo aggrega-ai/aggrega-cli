@@ -377,6 +377,13 @@ func AssembleStack(nodes []NodeFragment) ([]byte, error) {
 			}
 			m, ok := frag.(map[string]any)
 			if !ok {
+				// Every file of a node is read as a fragment. NormalizeSourced,
+				// ValidateSourced and DeclaredNamesSourced skip a directory
+				// source's non-template files because they are told the source is
+				// a directory; a node's file list carries no such flag, and a
+				// single-file source may carry any extension, so a file read here
+				// that is not a mapping halts the stack rather than being guessed
+				// away by its name.
 				return nil, fmt.Errorf("cloudformation-provider: fragment from node %q is not a mapping", identity)
 			}
 			claim, err := fragmentEntries(identity, m, &mint)
@@ -1453,6 +1460,10 @@ func (d *nodeDeclaration) addFragment(nodeID string, fragment []byte) error {
 	}
 	m, ok := v.(map[string]any)
 	if !ok {
+		// A caller that knows its source is a directory skips the non-template
+		// files before calling (DeclaredNamesSourced does); this method reads
+		// whatever it is handed, as the assemble step does, so a non-mapping
+		// fragment halts here too.
 		return fmt.Errorf("cloudformation-provider: fragment from node %q is not a mapping", nodeID)
 	}
 	claim, err := fragmentEntries(nodeID, m, &d.mint)
