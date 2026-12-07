@@ -81,6 +81,13 @@ func TestDecodeGuestOutputCBORRefusesUndeclaredField(t *testing.T) {
 	// A two-entry map, in canonical key order: "results" holding an empty array,
 	// then "verdicts" holding an empty array.
 	undeclared := append(append(append([]byte{0xa2, 0x67}, "results"...), 0x80, 0x68), append([]byte("verdicts"), 0x80)...)
+	// A verdict envelope that also carries patches: the two encoded maps are
+	// joined under one two-entry header, "results" then "patches". The patch
+	// entry is the one the label-transform row encodes, so the only field the
+	// verdict shape does not declare is the patch. The end-to-end side, a
+	// mutate-only guest halting at a verdict role, is
+	// TestVerdictRoleRefusesForeignExportOutputE2E in the pipeline package.
+	verdictWithPatches := append(append([]byte{0xa2}, oneVerdict[1:]...), patches[1:]...)
 
 	// verdicts and patchList read the decoded envelope's entry count for a
 	// payload that must decode.
@@ -111,6 +118,7 @@ func TestDecodeGuestOutputCBORRefusesUndeclaredField(t *testing.T) {
 		{name: "an empty verdict list is a legitimate allow and decodes", export: "verdict_ir", into: verdicts, payload: noVerdict},
 		{name: "a label-transform envelope read as a verdict is refused, naming its own field", export: "verdict_ir", into: verdicts, payload: patches, refused: true, wantField: "patches"},
 		{name: "an annotation-transform envelope read as a verdict is refused, naming its own field", export: "verdict_ir", into: verdicts, payload: injections, refused: true, wantField: "injections"},
+		{name: "a verdict envelope that also carries patches is refused, naming patches", export: "verdict_ir", into: verdicts, payload: verdictWithPatches, refused: true, wantField: "patches"},
 		{name: "a field no shape declares is refused by name", export: "verdict_ir", into: verdicts, payload: undeclared, refused: true, wantField: "verdicts"},
 		{name: "a verdict answer written as JSON is refused", export: "verdict_ir", into: verdicts, payload: []byte(`{"results":[]}`), refused: true},
 		{name: "an empty patch list is a legitimate result and decodes", export: "mutate", into: patchList, payload: noPatch},
