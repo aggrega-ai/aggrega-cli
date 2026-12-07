@@ -1970,3 +1970,54 @@ const OtherOne Other = "not a surface"
 		t.Fatal("the constant read cleared a type it declares no constant of, so a driver would derive an empty corpus and call it accounted for")
 	}
 }
+
+// TestPerFieldExemptionOnUnreadableSiteIsRefused plants a per-field marker above
+// a site the read never followed. Such a site has no projection for a marker to
+// be about, so the marker is refused and the site's own finding stands.
+func TestPerFieldExemptionOnUnreadableSiteIsRefused(t *testing.T) {
+	t.Parallel()
+
+	result := analyze(t, map[string]string{
+		"internal/core/core.go": twoFieldCore,
+		"internal/one/one.go": `package one
+
+import "planted/internal/core"
+
+func project() {
+	answer, _ := core.Compute()
+	_ = answer.Verdict
+	_ = answer.Hint
+}
+`,
+		"internal/two/two.go": `package two
+
+import "planted/internal/core"
+
+var held core.Answer
+
+// projection-omits Answer.Hint: this surface answers a machine, which acts on
+// the verdict and has nothing to do with a phrasing meant for a person.
+func project() {
+	answer, _ := core.Compute()
+	held = answer
+}
+`,
+	})
+
+	want := []string{
+		"exemption-unsupported Answer.Hint on the second surface",
+		"unreadable-site Answer on the second surface",
+	}
+	if got := kinds(result); !slices.Equal(got, want) {
+		t.Fatalf("the read reports\n  %s\nwant\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
+	}
+	for _, f := range result.Findings {
+		if f.Kind != projectionparity.ExemptionUnsupported {
+			continue
+		}
+		const ground = "a site this read never followed carries no projection for a marker to be about"
+		if !strings.Contains(f.Detail, ground) {
+			t.Fatalf("the refusal says %q, want it to carry %q", f.Detail, ground)
+		}
+	}
+}

@@ -1005,6 +1005,12 @@ func (a *analysis) verifyExemptions() {
 		// where it does project fields from it — which is the reading that keeps
 		// the broader form from clearing more than the narrow one could.
 		if e.field != "" {
+			if a.unreadableAt(e.surface, resultKey) {
+				reject(fmt.Sprintf("this surface has a site handing back %s that this read never followed — "+
+					"a site this read never followed carries no projection for a marker to be about, so the marker has nothing to excuse and the unreadable-site finding stands",
+					resultKey))
+				continue
+			}
 			if a.reads[pair][e.field] {
 				reject(fmt.Sprintf("this surface does read %s.%s, so the exemption is stale — delete it rather than leaving a reason nothing is dropped for",
 					resultKey, e.field))
@@ -1031,6 +1037,17 @@ func (a *analysis) verifyExemptions() {
 		// the same key the discarded finding is cleared against below.
 		a.verified[fieldKey(e.surface, resultKey, e.field)] = true
 	}
+}
+
+// unreadableAt reports whether the surface has a held unreadable-site finding
+// for the result type.
+func (a *analysis) unreadableAt(surface, resultKey string) bool {
+	for _, held := range a.pending {
+		if held.finding.Surface == surface && held.resultKey == resultKey {
+			return true
+		}
+	}
+	return false
 }
 
 // sortedKeys are a set's members in order, so a refusal naming them reads the
