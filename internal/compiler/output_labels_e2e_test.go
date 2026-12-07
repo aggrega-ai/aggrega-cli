@@ -55,6 +55,16 @@ func composeOutputLabelsInput() pipelinetest.Input {
 	}
 }
 
+// composeArtifactsOutputLabelsInput routes the Release's raw-manifest Component
+// to an artifacts-only Compose Recipe: its service exists only as an imported
+// artifacts: fragment, with no workload.
+func composeArtifactsOutputLabelsInput() pipelinetest.Input {
+	return pipelinetest.Input{
+		ReleasePath:  "testdata/fullstack-app/releases/compose-with-artifacts.yaml",
+		CatalogPaths: []string{olBase, "testdata/output-labels/compose-artifacts"},
+	}
+}
+
 func reservedOutputLabelsInput() pipelinetest.Input {
 	return pipelinetest.Input{
 		ReleasePath:  "testdata/fullstack-app/releases/helm-synthesized-with-artifacts.yaml",
@@ -135,6 +145,43 @@ func TestOutputLabels_Compose_ServiceLabels(t *testing.T) {
 	}
 	if n := strings.Count(compose, "example.io/team: platform"); n < 2 {
 		t.Errorf("compose service labels missing namespaced output label (want >=2, got %d) in %s", n, path)
+	}
+}
+
+// TestOutputLabels_ComposeArtifacts_ServiceLabels proves a service imported from
+// an artifacts-only Compose node carries the Recipe's output labels.
+func TestOutputLabels_ComposeArtifacts_ServiceLabels(t *testing.T) {
+	t.Parallel()
+	res := pipelinetest.Build(t, composeArtifactsOutputLabelsInput())
+
+	compose, path := findFile(res.Artifacts, "compose", "docker-compose.yaml")
+	if compose == "" {
+		t.Fatalf("compose output not found; files: %v", sortedKeys(res.Artifacts))
+	}
+	if !strings.Contains(compose, "app-overlays:") {
+		t.Fatalf("imported artifact service app-overlays not found in %s:\n%s", path, compose)
+	}
+	if !strings.Contains(compose, "hosting: self-hosted") {
+		t.Errorf("artifact service missing output label hosting: self-hosted in %s:\n%s", path, compose)
+	}
+	if !strings.Contains(compose, "example.io/team: platform") {
+		t.Errorf("artifact service missing namespaced output label in %s:\n%s", path, compose)
+	}
+}
+
+// TestOutputComponentLabels_ComposeArtifacts_ServiceLabels proves the promoted
+// key reaches a service imported from an artifacts-only Compose node, with the
+// value the Component itself holds.
+func TestOutputComponentLabels_ComposeArtifacts_ServiceLabels(t *testing.T) {
+	t.Parallel()
+	res := pipelinetest.Build(t, composeArtifactsOutputLabelsInput())
+
+	compose, path := findFile(res.Artifacts, "compose", "docker-compose.yaml")
+	if compose == "" {
+		t.Fatalf("compose output not found; files: %v", sortedKeys(res.Artifacts))
+	}
+	if !strings.Contains(compose, "component.aggrega.ai/type: resource") {
+		t.Errorf("artifact service missing the promoted label in %s:\n%s", path, compose)
 	}
 }
 

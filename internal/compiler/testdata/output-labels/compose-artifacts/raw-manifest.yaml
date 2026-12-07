@@ -1,0 +1,18 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: compose-raw-fragments-with-artifacts
+  version: "1.0.0"
+spec:
+  capability: compose
+  implements: core/raw/manifest
+  outputLabels:
+    hosting: self-hosted
+    example.io/team: platform
+  outputComponentLabels:
+    - component.aggrega.ai/type
+  artifacts:
+    service-overlay.yaml: |
+      services:
+        {{ .values.name }}:
+          image: busybox:latest
