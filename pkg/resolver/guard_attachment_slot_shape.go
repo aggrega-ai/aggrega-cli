@@ -200,7 +200,7 @@ func attachmentShapeErrors(
 
 	// SkipPredicates: the projected schema carries no x-aggrega predicates, so
 	// there is no parameter context to supply and nothing to evaluate.
-	rpt, err := v.Validate(wrapped, &jsonvalidator.Context{Surround: wrapped, SkipPredicates: true})
+	rpt, err := v.Validate(wrapped, &jsonvalidator.Context{SkipPredicates: true})
 	if err != nil || rpt == nil || len(rpt.Findings) == 0 {
 		return nil
 	}

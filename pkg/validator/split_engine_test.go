@@ -155,7 +155,7 @@ func TestGenerateBaseAttachmentsJSONSchema_BlackboxAdmitsOnlyAnEmptyInjectBlock(
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			doc := map[string]any{"internal_only": map[string]any{"type": "core/secret-value", "inject": tc.inject}}
-			rpt, err := v.Validate(doc, &jsonvalidator.Context{Surround: doc, SkipPredicates: true})
+			rpt, err := v.Validate(doc, &jsonvalidator.Context{SkipPredicates: true})
 			if err != nil {
 				t.Fatalf("validate: %v", err)
 			}
@@ -248,7 +248,7 @@ func TestGenerateBaseAttachmentsJSONSchema_RequiredSlotFillMustNameAType(t *test
 	}
 
 	bad := map[string]any{"root_password": map[string]any{"values": map[string]any{"origin": "x"}}}
-	rpt, err := v.Validate(bad, &jsonvalidator.Context{Surround: bad, SkipPredicates: true})
+	rpt, err := v.Validate(bad, &jsonvalidator.Context{SkipPredicates: true})
 	if err != nil {
 		t.Fatalf("validate: %v", err)
 	}
@@ -257,7 +257,7 @@ func TestGenerateBaseAttachmentsJSONSchema_RequiredSlotFillMustNameAType(t *test
 	}
 
 	good := map[string]any{"root_password": map[string]any{"type": "core/secret-value"}}
-	rpt2, err := v.Validate(good, &jsonvalidator.Context{Surround: good, SkipPredicates: true})
+	rpt2, err := v.Validate(good, &jsonvalidator.Context{SkipPredicates: true})
 	if err != nil {
 		t.Fatalf("validate: %v", err)
 	}

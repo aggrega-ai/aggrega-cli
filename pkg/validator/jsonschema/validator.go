@@ -47,12 +47,6 @@ type Context struct {
 	// which stays the value being validated.
 	Parameters map[string]any
 
-	// Surround is the surrounding object scope template predicates
-	// reference via `$`. For a when: predicate at a property of a
-	// parent object, Surround is the parent object's instance value.
-	// At the root, Surround is the instance itself.
-	Surround any
-
 	// SkipPredicates requests predicate-inert validation: the conditional
 	// extension keywords (x-aggrega-when: / x-aggrega-validate:) are NOT
 	// evaluated, and every when-gated constraint is treated as not-applicable

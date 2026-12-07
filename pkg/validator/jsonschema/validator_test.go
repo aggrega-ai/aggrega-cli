@@ -6,6 +6,7 @@ package jsonschema
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -101,7 +102,7 @@ tlsConfig:
 			"certPath": "/etc/tls/cert.pem",
 		},
 	}
-	ctx := &Context{Surround: instance}
+	ctx := &Context{}
 	rpt, err := v.Validate(instance, ctx)
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
@@ -138,7 +139,7 @@ tlsConfig:
 			"plainPort": 8080,
 		},
 	}
-	ctx := &Context{Surround: instance}
+	ctx := &Context{}
 	rpt, err := v.Validate(instance, ctx)
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
@@ -172,7 +173,7 @@ tlsConfig:
 		"tlsEnabled": false,
 		"tlsConfig":  map[string]any{},
 	}
-	ctx := &Context{Surround: instance}
+	ctx := &Context{}
 	rpt, err := v.Validate(instance, ctx)
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
@@ -274,7 +275,7 @@ tlsConfig:
 		"tlsEnabled": false,
 		"tlsConfig":  map[string]any{},
 	}
-	ctx := &Context{Surround: instance}
+	ctx := &Context{}
 	rpt, err := v.Validate(instance, ctx)
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
@@ -621,7 +622,7 @@ outer:
 	instance := map[string]any{
 		"outerToggle": false,
 	}
-	ctx := &Context{Surround: instance}
+	ctx := &Context{}
 	rpt, err := v.Validate(instance, ctx)
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
@@ -662,7 +663,7 @@ config:
 			"detail": "HAS_CAPS_AND_UNDERSCORES",
 		},
 	}
-	ctx := &Context{Surround: instance}
+	ctx := &Context{}
 	rpt, err := v.Validate(instance, ctx)
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
@@ -798,4 +799,20 @@ func mustCompileAndConvert(t *testing.T, src string) *jsonschema.Schema {
 		t.Fatalf("json.Unmarshal -> *Schema: %v", err)
 	}
 	return schema
+}
+
+// TestContextCarriesOnlyWhatValidateReads pins the fields of Context to the
+// ones the validator reads: the parameter map and the predicate-inert switch.
+// A field the validator never reads is a contract its godoc asserts without
+// the code implementing it, so the field set is asserted exactly.
+func TestContextCarriesOnlyWhatValidateReads(t *testing.T) {
+	typ := reflect.TypeOf(Context{})
+	var got []string
+	for i := 0; i < typ.NumField(); i++ {
+		got = append(got, typ.Field(i).Name)
+	}
+	want := []string{"Parameters", "SkipPredicates"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Context fields = %v, want exactly %v", got, want)
+	}
 }

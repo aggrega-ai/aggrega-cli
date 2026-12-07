@@ -322,7 +322,7 @@ func subkeyConformanceFailure(compiled compactform.Schema, subSchema map[string]
 	if err := json.Unmarshal(raw, &instance); err != nil {
 		return "", false
 	}
-	rpt, err := v.Validate(instance, &jsonvalidator.Context{Surround: instance})
+	rpt, err := v.Validate(instance, &jsonvalidator.Context{})
 	if err != nil || rpt == nil || len(rpt.Findings) == 0 {
 		return "", false
 	}

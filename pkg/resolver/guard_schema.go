@@ -519,7 +519,7 @@ func pillarConformanceFindings(
 		return nil
 	}
 
-	rpt, err := v.Validate(wrapped, &jsonvalidator.Context{Parameters: parameters, Surround: wrapped})
+	rpt, err := v.Validate(wrapped, &jsonvalidator.Context{Parameters: parameters})
 	if err != nil || rpt == nil || len(rpt.Findings) == 0 {
 		return nil
 	}
