@@ -285,7 +285,7 @@ func TestTerraformRootConfigNamesEveryContributorsOwnDirectory(t *testing.T) {
 
 			root, ok := files[rootDir+"/aggrega.modules.tf"]
 			if !ok {
-				t.Fatalf("case %q: no root configuration emitted; got %v", c.name, sortedEmittedPaths(files))
+				t.Fatalf("case %q: no root configuration emitted; got %v", c.name, sortedKeys(files))
 			}
 			blocks := terraformModuleBlocksIn(string(root.Content))
 			named := map[string]struct{}{}
@@ -344,7 +344,7 @@ func TestTerraformRootConfigModuleBlocksArePinned(t *testing.T) {
 			files := renderTerraformRootConfigCase(t, c)
 			root, ok := files[rootDir+"/aggrega.modules.tf"]
 			if !ok {
-				t.Fatalf("case %q: no root configuration emitted; got %v", c.name, sortedEmittedPaths(files))
+				t.Fatalf("case %q: no root configuration emitted; got %v", c.name, sortedKeys(files))
 			}
 			blocks := terraformModuleBlocksIn(string(root.Content))
 			gotSources := make([]string, 0, len(blocks))

@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 
@@ -272,16 +271,6 @@ func renderBoundaryFROutputPathCase(t *testing.T, c boundaryFROutputPathCase) ma
 	return result.Files
 }
 
-// sortedEmittedPaths is the emitted file map's key set in path order.
-func sortedEmittedPaths(files map[string]renderer.AssembledFile) []string {
-	out := make([]string, 0, len(files))
-	for p := range files {
-		out = append(out, p)
-	}
-	sort.Strings(out)
-	return out
-}
-
 // TestBoundaryScopeFROutputPathCorpusReachesBothNestingProviders is the corpus's
 // own anti-needle. The proofs below are worthless over a corpus of flat
 // providers, because a flat provider never places a contributor under a
@@ -336,7 +325,7 @@ func TestBoundaryScopeFROutputPathNamesTheAttachmentInstance(t *testing.T) {
 		c := c
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			got := sortedEmittedPaths(renderBoundaryFROutputPathCase(t, c))
+			got := sortedKeys(renderBoundaryFROutputPathCase(t, c))
 			if !slices.Equal(got, c.wantPaths) {
 				t.Fatalf("emitted paths\n got: %v\nwant: %v", got, c.wantPaths)
 			}
@@ -591,7 +580,7 @@ func boundaryFRCollisionHaltText(t *testing.T) string {
 
 	res, err := renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, wasmEngineFactory(t))
 	if err == nil {
-		t.Fatalf("expected a halt; emitted: %v", sortedEmittedPaths(res.Files))
+		t.Fatalf("expected a halt; emitted: %v", sortedKeys(res.Files))
 	}
 	return errorChainText(err)
 }

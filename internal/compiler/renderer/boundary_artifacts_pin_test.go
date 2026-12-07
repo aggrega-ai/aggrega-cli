@@ -134,7 +134,7 @@ func TestABoundaryImportMatchingItsPinRenders(t *testing.T) {
 	}
 	shared, ok := result.Files[boundaryArtifactsRootDir+"/providers.tf"]
 	if !ok {
-		t.Fatalf("the boundary file was not written beside the root configuration; emitted %v", sortedEmittedPaths(result.Files))
+		t.Fatalf("the boundary file was not written beside the root configuration; emitted %v", sortedKeys(result.Files))
 	}
 	if string(shared.Content) != boundaryPinSharedBody {
 		t.Errorf("the boundary file carries %q; want the imported bytes %q", shared.Content, boundaryPinSharedBody)

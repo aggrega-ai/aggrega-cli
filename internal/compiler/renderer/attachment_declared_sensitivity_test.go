@@ -428,7 +428,7 @@ func TestAttachmentDeclaredSensitivity_HostDeclarationDoesNotReachTheAttachment(
 			host, marked := overrides["modules/"+declSensNode]
 			if !marked {
 				t.Fatalf("case %q: the host's own rendered input is not marked, so this render proves nothing about whose declaration reaches where; emitted paths: %v",
-					c.name, sortedEmittedPaths(files))
+					c.name, sortedKeys(files))
 			}
 			if want := declSensOverrideDocumentFor(c.hostMarks()); host != want {
 				t.Errorf("case %q: the host's override document is\n%s\nwant\n%s", c.name, host, want)
@@ -439,7 +439,7 @@ func TestAttachmentDeclaredSensitivity_HostDeclarationDoesNotReachTheAttachment(
 			// declaration on the attachment's side names it.
 			if !declSensDirHoldsFiles(files, c.attachmentDir) {
 				t.Fatalf("case %q: the attachment emitted nothing under %q, so an absent marking there is an absent render; emitted paths: %v",
-					c.name, c.attachmentDir, sortedEmittedPaths(files))
+					c.name, c.attachmentDir, sortedKeys(files))
 			}
 			if got, marked := overrides[c.attachmentDir]; marked {
 				t.Errorf("case %q: the attachment's rendered input is marked sensitive from the HOST Component's declaration; its own Feature declares nothing sensitive, and a value nobody declared has been marked:\n%s",
@@ -470,7 +470,7 @@ func TestAttachmentDeclaredSensitivity_ControlDeclaresNothingAnywhere(t *testing
 			for _, dir := range []string{"modules/" + declSensNode, c.attachmentDir} {
 				if !declSensDirHoldsFiles(files, dir) {
 					t.Fatalf("case %q: nothing was emitted under %q, so this control observes an empty render rather than an unmarked one; emitted paths: %v",
-						c.name, dir, sortedEmittedPaths(files))
+						c.name, dir, sortedKeys(files))
 				}
 			}
 			if overrides := declSensOverridesByDir(files); len(overrides) != 0 {
@@ -510,7 +510,7 @@ func TestAttachmentDeclaredSensitivity_TheAttachmentsOwnFeatureDeclarationReache
 			// no files is an absent render rather than an unmarked one.
 			if !declSensDirHoldsFiles(files, c.attachmentDir) {
 				t.Fatalf("case %q: the attachment emitted nothing under %q, so nothing here reads a marking; emitted paths: %v",
-					c.name, c.attachmentDir, sortedEmittedPaths(files))
+					c.name, c.attachmentDir, sortedKeys(files))
 			}
 
 			// The subject: whose declaration the attachment's render was joined
@@ -523,7 +523,7 @@ func TestAttachmentDeclaredSensitivity_TheAttachmentsOwnFeatureDeclarationReache
 					c.name, got)
 			case want != "" && !marked:
 				t.Errorf("case %q: the attachment's own Feature declares %q sensitive and its render carries no marking at all, so a value its author declared sensitive reaches the target unmarked; emitted paths: %v",
-					c.name, want, sortedEmittedPaths(files))
+					c.name, want, sortedKeys(files))
 			case want != "" && got != declSensOverrideDocumentFor(want):
 				t.Errorf("case %q: the attachment's override document is\n%s\nwant\n%s\n— it must name the leaf this attachment's OWN Feature declared and no other",
 					c.name, got, declSensOverrideDocumentFor(want))

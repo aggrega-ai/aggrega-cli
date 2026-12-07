@@ -173,7 +173,7 @@ func TestBoundaryScopeContributionsAreRoutedInTheReleasesOrder(t *testing.T) {
 	for _, b := range routingOrderDeclared {
 		want := "shared/helm/aux" + b[1:] + "--aux-config.yaml"
 		if _, ok := result.Files[want]; !ok {
-			t.Errorf("no file at %s; wrote %v", want, sortedEmittedPaths(result.Files))
+			t.Errorf("no file at %s; wrote %v", want, sortedKeys(result.Files))
 		}
 	}
 }

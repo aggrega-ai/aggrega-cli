@@ -127,16 +127,16 @@ func TestBoundaryArtifactsAreWrittenOnceInTheDispatchGroupsOwnDirectory(t *testi
 
 	shared, ok := result.Files[boundaryArtifactsRootDir+"/providers.tf"]
 	if !ok {
-		t.Fatalf("no shared provider configuration beside the root configuration; emitted %v", sortedEmittedPaths(result.Files))
+		t.Fatalf("no shared provider configuration beside the root configuration; emitted %v", sortedKeys(result.Files))
 	}
 	if string(shared.Content) != providerConfig {
 		t.Errorf("the shared file carries %q; want the declared bytes %q, with nothing stamped into them", shared.Content, providerConfig)
 	}
 	if _, ok := result.Files[boundaryArtifactsRootDir+"/versions.tf"]; !ok {
-		t.Errorf("the second shared file is not beside the root configuration; emitted %v", sortedEmittedPaths(result.Files))
+		t.Errorf("the second shared file is not beside the root configuration; emitted %v", sortedKeys(result.Files))
 	}
 	if _, ok := result.Files[boundaryArtifactsRootDir+"/aggrega.modules.tf"]; !ok {
-		t.Errorf("the root configuration is missing; emitted %v", sortedEmittedPaths(result.Files))
+		t.Errorf("the root configuration is missing; emitted %v", sortedKeys(result.Files))
 	}
 	for p := range result.Files {
 		if strings.HasSuffix(p, "/providers.tf") && p != boundaryArtifactsRootDir+"/providers.tf" {
@@ -145,7 +145,7 @@ func TestBoundaryArtifactsAreWrittenOnceInTheDispatchGroupsOwnDirectory(t *testi
 	}
 	for _, own := range []string{"api/api.tf.json", "web/web.tf.json"} {
 		if _, ok := result.Files[boundaryArtifactsRootDir+"/modules/"+own]; !ok {
-			t.Errorf("the component's own artifact %s is not in its module; emitted %v", own, sortedEmittedPaths(result.Files))
+			t.Errorf("the component's own artifact %s is not in its module; emitted %v", own, sortedKeys(result.Files))
 		}
 	}
 }

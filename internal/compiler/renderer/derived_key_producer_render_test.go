@@ -60,7 +60,7 @@ func runTwoBoundaryFeatureRender(
 	order := ir.FeatureOrder{}
 	boundaryInfra := map[string]*resolver.BoundaryInfra{}
 
-	for _, boundaryPath := range sortedKeysOf(instancesByBoundary) {
+	for _, boundaryPath := range sortedKeys(instancesByBoundary) {
 		instances := instancesByBoundary[boundaryPath]
 		nodeID := "api-" + boundaryPath
 		nodes.Set(nodeID, types.IRNode{Component: "core/api", BoundaryPath: boundaryPath})
@@ -136,19 +136,6 @@ func runTwoBoundaryFeatureRender(
 
 	factory := func(string) (renderer.Provider, error) { return hostLabelEngine{declare: declare}, nil }
 	return renderer.RenderAll(context.Background(), renderer.WithGraphEnumerationForTest(input), lookup, factory)
-}
-
-func sortedKeysOf[V any](m map[string]V) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	for i := 1; i < len(out); i++ {
-		for j := i; j > 0 && out[j] < out[j-1]; j-- {
-			out[j], out[j-1] = out[j-1], out[j]
-		}
-	}
-	return out
 }
 
 // TestRenderAll_OneFeatureNameAtTwoBoundariesDerivingOneNameHalts is the
@@ -386,7 +373,7 @@ func runHostLabelRenderDeclaring(
 	nodes := types.OrderedMap[types.IRNode]{}
 	fvm := types.OrderedMap[types.OrderedMap[types.IRFeatureEntry]]{}
 	order := ir.FeatureOrder{}
-	for _, nodeID := range sortedKeysOf(attachments) {
+	for _, nodeID := range sortedKeys(attachments) {
 		nodes.Set(nodeID, types.IRNode{Component: "core/api", BoundaryPath: "default"})
 		entries := types.OrderedMap[types.IRFeatureEntry]{}
 		for _, instance := range attachments[nodeID] {

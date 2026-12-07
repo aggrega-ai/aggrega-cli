@@ -260,7 +260,7 @@ func TestRenderAll_AttachmentSensitivityNotConveyed(t *testing.T) {
 		diags, files := renderUnconveyedAttachment(t, c)
 		if !declSensDirHoldsFiles(files, c.attachmentDir()) {
 			t.Fatalf("the attachment emitted nothing, so no advisory about its render means anything; emitted paths: %v",
-				sortedEmittedPaths(files))
+				sortedKeys(files))
 		}
 		got := unconveyedAdvisories(diags)
 		if len(got) != 1 {
@@ -314,7 +314,7 @@ func TestRenderAll_AttachmentSensitivityNotConveyed(t *testing.T) {
 		diags, files := renderUnconveyedAttachment(t, c)
 		if !declSensDirHoldsFiles(files, c.attachmentDir()) {
 			t.Fatalf("the attachment emitted nothing, so an absent advisory is an absent render; emitted paths: %v",
-				sortedEmittedPaths(files))
+				sortedKeys(files))
 		}
 		// The positive control: with no mapping the attachment's keys ARE its
 		// Feature's leaf paths, so the declaration marks the rendered input. A
@@ -334,7 +334,7 @@ func TestRenderAll_AttachmentSensitivityNotConveyed(t *testing.T) {
 		diags, files := renderUnconveyedAttachment(t, c)
 		if !declSensDirHoldsFiles(files, c.attachmentDir()) {
 			t.Fatalf("the boundary-scope attachment emitted nothing, so an absent advisory is an absent render; emitted paths: %v",
-				sortedEmittedPaths(files))
+				sortedKeys(files))
 		}
 		if got := unconveyedAdvisories(diags); len(got) != 0 {
 			t.Errorf("a boundary-scope attachment renders against an empty values pillar, so it has no lever to be told about, yet %d advisories were raised: %+v",

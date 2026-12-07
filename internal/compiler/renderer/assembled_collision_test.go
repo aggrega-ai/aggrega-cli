@@ -330,9 +330,10 @@ func TestRenderAll_NestedContributorsWithOneFilenameDoNotCollide(t *testing.T) {
 	}
 }
 
-func sortedKeys(files map[string]renderer.AssembledFile) []string {
-	out := make([]string, 0, len(files))
-	for k := range files {
+// sortedKeys is the map's key set in sorted order.
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
 		out = append(out, k)
 	}
 	sort.Strings(out)
