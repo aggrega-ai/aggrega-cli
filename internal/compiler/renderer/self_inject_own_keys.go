@@ -20,7 +20,8 @@ const (
 // selfInjectOwnKeys maps each delivery name the author wrote in a component's
 // own inject block to the own key that entry delivers, per mechanism — the shape
 // a connection's inject map has at .context.uses.<alias>.inject, where each local
-// name maps to the provides key it reads.
+// name maps to the text its entry carries, a literal or the provides key a
+// reference names.
 //
 // An entry delivering one of the component's own provides (from: <key>) maps to
 // "provides.<key>". An entry whose value: template reads exactly one of the
