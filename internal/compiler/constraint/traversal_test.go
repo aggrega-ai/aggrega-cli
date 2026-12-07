@@ -1259,7 +1259,7 @@ func traversalCases() []traversalCase {
 				return RunOnNodeSlots(cancelled, f, f, v, raisingCheck[NodeSlotSubject]())
 			},
 			want: []string{
-				"aggregate.yaml|.spec.components.web.features.sidecar",
+				"aggregate.yaml|.spec.components.web",
 			},
 		},
 		{

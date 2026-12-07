@@ -368,7 +368,7 @@ func TestAnAttachmentFindingIsPositionedWhereItsAuthorWroteIt(t *testing.T) {
 
 // TestARequiredSlotNobodyFilledNamesBothDocuments proves the finding about a
 // required slot nothing fills keeps its position at the component's own
-// attachment block in the Aggregate and its developer filing — no document wrote
+// entry in the Aggregate and its developer filing — no document wrote
 // anything for the slot — and that its remedy names both documents, since either
 // can fill it.
 func TestARequiredSlotNobodyFilledNamesBothDocuments(t *testing.T) {
@@ -378,12 +378,15 @@ func TestARequiredSlotNobodyFilledNamesBothDocuments(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("the run carries %d required-slot finding(s) %+v; want exactly one", len(got), got)
 	}
-	if got[0].file != "aggregate.yaml" || got[0].field != ".spec.components.app.features.grant" {
-		t.Errorf("the finding is positioned at %s %s; want aggregate.yaml .spec.components.app.features.grant",
+	if got[0].file != "aggregate.yaml" || got[0].field != ".spec.components.app" {
+		t.Errorf("the finding is positioned at %s %s; want aggregate.yaml .spec.components.app",
 			got[0].file, got[0].field)
 	}
 	if got[0].category != cerrors.DeveloperError {
 		t.Errorf("the finding is filed under %q; want %q", got[0].category, cerrors.DeveloperError)
+	}
+	if !strings.Contains(got[0].message, `fill it under "features.grant"`) {
+		t.Errorf("the message does not say where a fill belongs: %q", got[0].message)
 	}
 	if !strings.Contains(got[0].message, "in the Aggregate or in the Release") {
 		t.Errorf("the remedy does not name both documents: %q", got[0].message)

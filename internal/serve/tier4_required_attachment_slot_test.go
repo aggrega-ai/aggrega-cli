@@ -114,13 +114,9 @@ func TestRunTier4Validation_AttachmentSlotDiagnosticsReachTheEditor(t *testing.T
 	// Positioning: the requirement lands on the component instance that leaves
 	// the slot unbound, not at file:1:1.
 	//
-	// The locator the finding carries names the slot under that component's
-	// attachment block, and the component leaves the slot unbound precisely by
-	// carrying no such key — so the document walk stops at the deepest key it
-	// does reach, which is the component. That is what this line asserts, and it
-	// is the same position the reading this replaced named directly. A component
-	// authoring an attachment block that merely lacks this slot would position
-	// one level deeper.
+	// The locator the finding carries is the component's own entry, the nearest
+	// key the document holds, so the position is the component whether or not it
+	// authors an attachment block.
 	unboundLine := fixtureKeyLine(t, string(aggBytes), "unbound:")
 	if unbound.Line != unboundLine {
 		t.Errorf("requirement diagnostic at line %d; want the `unbound:` key at line %d (diagnostics: %v)",

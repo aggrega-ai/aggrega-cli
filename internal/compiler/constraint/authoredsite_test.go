@@ -517,22 +517,6 @@ spec:
 	}
 }
 
-// locatorNamesAnUnwrittenSite names the kinds whose traversal contract is to point
-// at a site the author has not necessarily written yet, together with the reason.
-//
-// It is a named list rather than a tolerance in the walk, because the difference
-// between "this kind may name an absent key" and "this locator happens to be
-// absent" is the difference between a contract and a defect. A kind earns an entry
-// only when its own traversal documentation says the locator names where the
-// author would write the thing, and the entry records that.
-var locatorNamesAnUnwrittenSite = map[SubjectKind]string{
-	// A slot is declared by the component's type and is named whether or not it is
-	// filled, so an unfilled slot's locator points at the attachment entry that
-	// would fill it. That is the diagnostic's purpose: the reader is being told
-	// where to write something that is not there.
-	SubjectNodeSlot: "a slot's locator names the attachment entry that would fill it, filled or not",
-}
-
 // TestEveryProducedLocatorResolvesInItsAuthoredDocument is the assertion that no
 // locator names a key its document does not contain.
 //
@@ -551,7 +535,6 @@ func TestEveryProducedLocatorResolvesInItsAuthoredDocument(t *testing.T) {
 	// so a parallel table would report a zero taken before anything ran, which is
 	// the failure this count exists to catch reported against itself.
 	var walked int
-	exercised := map[SubjectKind]bool{}
 	for _, tc := range traversalCases() {
 		t.Run(string(tc.kind), func(t *testing.T) {
 			objections, err := tc.run(nil, fixture, traversalView{})
@@ -575,12 +558,6 @@ func TestEveryProducedLocatorResolvesInItsAuthoredDocument(t *testing.T) {
 				if err == nil {
 					continue
 				}
-				if reason, exempt := locatorNamesAnUnwrittenSite[tc.kind]; exempt {
-					exercised[tc.kind] = true
-					t.Logf("locator %q does not resolve, which this kind's contract allows: %s",
-						o.Locator(), reason)
-					continue
-				}
 				t.Errorf("locator %q does not resolve in %q: %v.\n"+
 					"INVARIANT: a locator names a key the author's own document contains.\n"+
 					"CONSEQUENCE: a diagnostic carrying it points a reader, or an editor, at a "+
@@ -592,18 +569,6 @@ func TestEveryProducedLocatorResolvesInItsAuthoredDocument(t *testing.T) {
 
 	if walked == 0 {
 		t.Error("no locator was walked; the assertion passed over an empty corpus, which certifies nothing")
-	}
-	// A tolerance nothing needs is one nobody notices going wrong. Where a kind's
-	// entry stops being exercised — because the fixture filled the site, or because
-	// the traversal stopped naming it — the entry has to go rather than sit as a
-	// standing permission for a defect this walk would otherwise catch.
-	for kind, reason := range locatorNamesAnUnwrittenSite {
-		if !exercised[kind] {
-			t.Errorf("kind %s is allowed to name an unwritten site (%s), and every locator it produced "+
-				"over this fixture resolved. The entry no longer stands for anything and permits a real "+
-				"miss to pass unread; remove it, or give the fixture a case that needs it.",
-				kind, reason)
-		}
 	}
 	t.Logf("walked %d locators through %d authored documents across %d kinds",
 		walked, len(documents), len(traversalCases()))
@@ -756,4 +721,35 @@ func sequenceIDs(node []any) []string {
 		}
 	}
 	return out
+}
+
+// TestUnfilledSlotLocatorNamesAnAuthoredSite asserts an unfilled required slot is
+// located at a key the author's document holds, so a finding about it lands on
+// text the author can see and the authored-site contract has no exception.
+func TestUnfilledSlotLocatorNamesAnAuthoredSite(t *testing.T) {
+	t.Parallel()
+
+	documents := parseAuthoredDocuments(t)
+	fixture := newTraversalFixture()
+	objections, err := RunOnNodeSlots(nil, fixture, fixture, traversalView{}, raisingCheck[NodeSlotSubject]())
+	if err != nil {
+		t.Fatalf("the slot traversal returned %v", err)
+	}
+	var found bool
+	for _, o := range objections {
+		if !strings.HasSuffix(o.Locator(), ".sidecar") && o.Locator() != ".spec.components.web" {
+			continue
+		}
+		found = true
+		document, ok := documents[o.SourceFile()]
+		if !ok {
+			t.Fatalf("no authored document stands for %q", o.SourceFile())
+		}
+		if err := resolveAuthoredLocator(document, o.Locator()); err != nil {
+			t.Errorf("the unfilled slot is located at %q, which the document does not hold: %v", o.Locator(), err)
+		}
+	}
+	if !found {
+		t.Fatal("the fixture's unfilled slot was not enumerated, so the walk read nothing")
+	}
 }

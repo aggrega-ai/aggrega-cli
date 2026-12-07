@@ -224,8 +224,8 @@ func TestTheRequiredSlotRuleIsInvokedOncePerSlotAComponentTypeDeclares(t *testin
 	}
 	wantLocators := make([]string, 0, len(unbound))
 	for _, coordinate := range unbound {
-		node, slot, _ := strings.Cut(coordinate, "|")
-		wantLocators = append(wantLocators, ".spec.components."+node+".features."+slot)
+		node, _, _ := strings.Cut(coordinate, "|")
+		wantLocators = append(wantLocators, ".spec.components."+node)
 	}
 	got := locatorsOf(out.Analysis.Errors)
 	if len(got) != len(wantLocators) {
@@ -233,7 +233,7 @@ func TestTheRequiredSlotRuleIsInvokedOncePerSlotAComponentTypeDeclares(t *testin
 	}
 	for _, want := range wantLocators {
 		if !slices.Contains(got, want) {
-			t.Errorf("the build reported nothing at %q, the authoring key of a required slot nothing binds", want)
+			t.Errorf("the build reported nothing at %q, the component entry a required slot nothing binds belongs to", want)
 		}
 	}
 }
@@ -244,8 +244,8 @@ func TestTheRequiredSlotRuleIsInvokedOncePerSlotAComponentTypeDeclares(t *testin
 //
 // The expectations are the ones the reading this replaced produced on the same
 // document, with three measured differences carried deliberately: the locator now
-// names the slot's own authoring key under the component rather than the
-// component alone, the source pointer of the converted fault is now the document
+// names the component's own entry, the nearest key the document holds, rather than
+// the entry that would fill the slot, the source pointer of the converted fault is now the document
 // rather than the violating node's identifier, and the message is the rule's own
 // registered wording with the values it read rather than a sentence composed
 // inside the reading.
@@ -261,8 +261,8 @@ func TestTheRequiredSlotRuleHaltsThroughTheViolationChannel(t *testing.T) {
 		}
 
 		wantLocators := []string{
-			".spec.components.backend.features." + slotName,
-			".spec.components.frontend.features." + slotName,
+			".spec.components.backend",
+			".spec.components.frontend",
 		}
 		wantTypes := []string{"core/compute/api-server", "core/compute/web-ui"}
 		for i, violation := range out.Analysis.Errors {
@@ -302,8 +302,8 @@ func TestTheRequiredSlotRuleHaltsThroughTheViolationChannel(t *testing.T) {
 
 		perNode := map[string][]analyzer.AnalysisError{}
 		for _, violation := range out.Analysis.Errors {
-			node, _, ok := strings.Cut(strings.TrimPrefix(violation.Field, ".spec.components."), ".")
-			if !ok {
+			node, _, _ := strings.Cut(strings.TrimPrefix(violation.Field, ".spec.components."), ".")
+			if node == "" || !strings.HasPrefix(violation.Field, ".spec.components.") {
 				t.Fatalf("violation locator %q does not name a component", violation.Field)
 			}
 			perNode[node] = append(perNode[node], violation)

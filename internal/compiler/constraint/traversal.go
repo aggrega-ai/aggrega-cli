@@ -3,7 +3,10 @@
 
 package constraint
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // One traversal per enumerated subject kind.
 //
@@ -843,10 +846,16 @@ func RunOnNodeAttachmentSockets[V View](
 // author wrote it, or the annotation entry for a fill annotation-driven
 // expansion produced.
 //
-// A slot nothing fills has no attachment and so no author, and its locator is
-// .spec.components.<name>.features.<slot> in the node's own file: the entry in
-// the component's attachment block that would fill it, which is a site the
-// author can write. An enumeration reporting no site positions every slot there.
+// A slot nothing fills has no attachment and so no author, and no key of its own
+// in any document: its locator is the component's own entry,
+// .spec.components.<name> in the node's file, the nearest key the author wrote
+// and the one whose attachment block a fill belongs in. A locator names a key the
+// document holds, so the entry that would fill the slot is not named here; the
+// finding's detail carries it instead. A slot the enumeration reports as carrying
+// an attachment but records no site for was written in the component's own block,
+// and is positioned at .spec.components.<name>.features.<slot>. An enumeration
+// that does not report its attachments positions every slot without a recorded
+// site at the component.
 func RunOnNodeSlots[V View](
 	cancelled Cancellation,
 	nodes NodeEnumerator,
@@ -855,8 +864,13 @@ func RunOnNodeSlots[V View](
 	check Check[V, NodeSlotSubject],
 ) ([]Objection, error) {
 	sites := attachmentSitesOf(slots)
+	attached, _ := slots.(AttachmentEnumerator)
 	return runOverNodes(cancelled, nodes, view, check.Run, func(node NodeInstance) []NodeSlotSubject {
 		names := slots.Slots(node.ID)
+		var carried []string
+		if attached != nil {
+			carried = attached.Attachments(node.ID)
+		}
 		out := make([]NodeSlotSubject, 0, len(names))
 		for _, slot := range names {
 			if site, written := recordedAttachmentSite(sites, node.ID, slot); written {
@@ -865,9 +879,15 @@ func RunOnNodeSlots[V View](
 				))
 				continue
 			}
+			if slices.Contains(carried, slot) {
+				out = append(out, newNodeSlotSubject(
+					node.SourceFile, node.ID, slot,
+					componentInnerSegments(node, authoredKeyFeatures, slot)...,
+				))
+				continue
+			}
 			out = append(out, newNodeSlotSubject(
-				node.SourceFile, node.ID, slot,
-				componentInnerSegments(node, authoredKeyFeatures, slot)...,
+				node.SourceFile, node.ID, slot, componentInnerSegments(node)...,
 			))
 		}
 		return out

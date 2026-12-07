@@ -573,10 +573,11 @@ var ComponentIdentityIsUsable = constraint.Check[
 // finding say which binding point is unbound.
 //
 // An unbound slot has no attachment, so no document wrote anything for it and
-// the finding is positioned at the component's own attachment block, where a
-// fill can be written. Either document can fill it — the Aggregate on the
-// component or a subsystem above it, the Release on its entry for the component
-// or a boundary above it — so the remedy names both.
+// the finding is positioned at the component's own entry, the nearest key the
+// author wrote; the detail names the key a fill belongs under. Either document
+// can fill it — the Aggregate on the component or a subsystem above it, the
+// Release on its entry for the component or a boundary above it — so the remedy
+// names both.
 var RequiredAttachmentSlotBound = constraint.Check[
 	constraint.GraphView,
 	constraint.NodeSlotSubject,
@@ -600,6 +601,7 @@ var RequiredAttachmentSlotBound = constraint.Check[
 				"on the component or at a scope above it.",
 			constraint.Uncaptioned(s.SlotName()),
 			constraint.Captioned("declared required by component type", componentType),
+			constraint.Captioned("fill it under", "features."+s.SlotName()),
 		)}
 	},
 }
