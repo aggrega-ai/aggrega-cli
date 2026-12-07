@@ -132,7 +132,7 @@ func capturedSockets(cfg workspaceconfig.Config, allPlugins bool) []CapturedSock
 	for _, ps := range cfg.PluginSockets() {
 		refs := ps.Refs
 		if !allPlugins {
-			refs = ps.RefsByTier(workspaceconfig.SocketTierMutating)
+			refs = ps.MutatingRefs()
 		}
 		if len(refs) == 0 {
 			continue

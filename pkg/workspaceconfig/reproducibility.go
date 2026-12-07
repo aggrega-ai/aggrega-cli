@@ -46,7 +46,7 @@ func buildCriticalSocketFields(cfg Config, allPlugins bool) []socketField {
 			// Membership is per-attachment: for the governance socket only the
 			// byte-determining (label-transform) attachments are build-critical;
 			// its verdict attachments shape no output and are excluded.
-			refs = ps.RefsByTier(SocketTierMutating)
+			refs = ps.MutatingRefs()
 			if len(refs) == 0 {
 				continue
 			}

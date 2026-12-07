@@ -146,6 +146,16 @@ func (ps PluginSocket) RefsByTier(t SocketTier) []PluginRef {
 	return out
 }
 
+// MutatingRefs returns this socket's attachments at the mutating tier, in
+// authored order: the attachments whose plugin shapes the rendered output bytes,
+// so the build pins them and drift-gates them. It is the one spelling of the
+// build-critical attachment set for a socket; the capture writer and the
+// reproducibility guardrail both read it here, so the two cannot disagree about
+// which attachments they freeze and diff.
+func (ps PluginSocket) MutatingRefs() []PluginRef {
+	return ps.RefsByTier(SocketTierMutating)
+}
+
 // PluginSockets enumerates the config's workspace-level plugin sockets with their
 // effective (base + append + overlay merged) attachment lists, in a fixed order
 // the compilation pipeline's deterministic iteration depends on. It is the single
