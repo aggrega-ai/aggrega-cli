@@ -11,6 +11,11 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
+// The assertions in this file say nothing about whether the hydrated and rendered
+// artifact axes differ; that divergence on an entry that evaluates to nothing is
+// pinned by TestRetainedArtifactKeySetIsTheRendersNotTheRecipes in
+// artifact_projection_test.go.
+
 // The bundle files carry a template reference so the expansion goes through the
 // same resolve-then-evaluate path a written-out entry does.
 const (
