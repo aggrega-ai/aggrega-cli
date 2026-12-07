@@ -596,3 +596,20 @@ func appendULEB(b []byte, v uint64) []byte {
 		return append(b, c)
 	}
 }
+
+// TestRunLocalHelpStatesItAppliesNothing pins that the help tells a user the
+// answer is the guest's emission alone: nothing is applied, injected or
+// expanded, and an emission a build would refuse still exits successfully.
+func TestRunLocalHelpStatesItAppliesNothing(t *testing.T) {
+	t.Parallel()
+	long := strings.Join(strings.Fields(newPluginRunLocalCmd().Long), " ")
+	for _, want := range []string{
+		"The answer is the guest's emission only.",
+		"applies no label patch, injects no annotation and expands nothing",
+		"a guest emission that a build would refuse still exits successfully here",
+	} {
+		if !strings.Contains(long, want) {
+			t.Errorf("run-local help lacks %q", want)
+		}
+	}
+}

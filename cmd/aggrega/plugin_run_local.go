@@ -98,7 +98,12 @@ guest runs; when omitted, no type expectation is imposed. In the entity form
 --type is rejected, because the entity's metadata.pluginType supplies the type.
 
 The guest's clean exit code becomes this command's exit status, so a failure
-inside the plugin is distinguishable from a failure of aggrega itself.`,
+inside the plugin is distinguishable from a failure of aggrega itself.
+
+The answer is the guest's emission only. This command applies no label patch,
+injects no annotation and expands nothing, and a guest emission that a build
+would refuse still exits successfully here: it proves what the guest emits, not
+what a build would accept.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
