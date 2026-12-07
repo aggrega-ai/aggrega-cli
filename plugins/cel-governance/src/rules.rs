@@ -126,7 +126,7 @@ struct Rule {
     /// text, because what a decision key collects is text at a verdict role and a
     /// decision's own fields at a role that shapes the build — and a refusal
     /// naming which of the two was written is more use than one naming a type.
-    message: serde_yaml::Value,
+    message: serde_yaml_ng::Value,
 }
 
 /// What one rule reports when its expression holds.
@@ -175,7 +175,7 @@ pub fn is_rules_document(path: &str) -> bool {
 /// expression takes. Nothing here evaluates anything or reads a decision: this
 /// produces text, and the decisions come from evaluating it.
 pub fn expression_source(path: &str, content: &str) -> anyhow::Result<String> {
-    let rules: Vec<Rule> = serde_yaml::from_str(content).map_err(|err| {
+    let rules: Vec<Rule> = serde_yaml_ng::from_str(content).map_err(|err| {
         anyhow::anyhow!(
             "rules document {path:?} could not be read: a rules document is a list of rules, each \
              naming the decision key it reaches, the expression that decides whether it is \
@@ -238,13 +238,13 @@ fn prepare<'a>(path: &str, position: usize, rule: &'a Rule) -> anyhow::Result<Pr
 /// value into a decision the author never wrote.
 fn reported(path: &str, position: usize, rule: &Rule) -> anyhow::Result<Reported> {
     match &rule.message {
-        serde_yaml::Value::String(text) if !text.trim().is_empty() => {
+        serde_yaml_ng::Value::String(text) if !text.trim().is_empty() => {
             Ok(Reported::Message(text.clone()))
         }
-        serde_yaml::Value::Mapping(fields) if !fields.is_empty() => {
+        serde_yaml_ng::Value::Mapping(fields) if !fields.is_empty() => {
             let mut named = Vec::with_capacity(fields.len());
             for (field, value) in fields {
-                let (serde_yaml::Value::String(field), serde_yaml::Value::String(value)) =
+                let (serde_yaml_ng::Value::String(field), serde_yaml_ng::Value::String(value)) =
                     (field, value)
                 else {
                     anyhow::bail!(
@@ -277,14 +277,14 @@ fn reported(path: &str, position: usize, rule: &Rule) -> anyhow::Result<Reported
 ///
 /// Every phrasing names the field, because the author's next act is to open their
 /// own document and read that line.
-fn fault(value: &serde_yaml::Value) -> &'static str {
+fn fault(value: &serde_yaml_ng::Value) -> &'static str {
     match value {
-        serde_yaml::Value::String(_) | serde_yaml::Value::Null => "leaves message empty",
-        serde_yaml::Value::Mapping(_) => "names message as a decision with no fields in it",
-        serde_yaml::Value::Sequence(_) => "names message as a list",
-        serde_yaml::Value::Number(_) => "names message as a number",
-        serde_yaml::Value::Bool(_) => "names message as a true or false value",
-        serde_yaml::Value::Tagged(_) => "names message as a tagged value",
+        serde_yaml_ng::Value::String(_) | serde_yaml_ng::Value::Null => "leaves message empty",
+        serde_yaml_ng::Value::Mapping(_) => "names message as a decision with no fields in it",
+        serde_yaml_ng::Value::Sequence(_) => "names message as a list",
+        serde_yaml_ng::Value::Number(_) => "names message as a number",
+        serde_yaml_ng::Value::Bool(_) => "names message as a true or false value",
+        serde_yaml_ng::Value::Tagged(_) => "names message as a tagged value",
     }
 }
 

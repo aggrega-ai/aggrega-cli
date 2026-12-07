@@ -41,7 +41,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 # Parses a rendered artifact the host handed over unparsed. YAML is a superset of
 # JSON, so one parser covers both formats the host leaves to the guest.
-serde_yaml = "0.9"
+serde_yaml_ng = "0.10"
 # Error type shared with the ABI surface: the export macros wrap anyhow::Error
 # and the Rego engine returns anyhow::Result, so an evaluation failure
 # propagates through the export boundary unchanged.

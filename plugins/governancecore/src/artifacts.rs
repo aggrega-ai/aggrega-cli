@@ -67,7 +67,7 @@ fn documents(artifact: &RenderedArtifact) -> anyhow::Result<Vec<serde_json::Valu
 /// separator-terminated file yields the documents it actually declares.
 fn parse_documents(content: &str) -> anyhow::Result<Vec<serde_json::Value>> {
     let mut documents = Vec::new();
-    for document in serde_yaml::Deserializer::from_str(content) {
+    for document in serde_yaml_ng::Deserializer::from_str(content) {
         let value: serde_json::Value = serde_path_to_value(document)?;
         if value.is_null() {
             continue;
@@ -79,7 +79,7 @@ fn parse_documents(content: &str) -> anyhow::Result<Vec<serde_json::Value>> {
 
 /// Deserializes one YAML document into the JSON value model.
 fn serde_path_to_value(
-    document: serde_yaml::Deserializer<'_>,
+    document: serde_yaml_ng::Deserializer<'_>,
 ) -> anyhow::Result<serde_json::Value> {
     Ok(serde::Deserialize::deserialize(document)?)
 }

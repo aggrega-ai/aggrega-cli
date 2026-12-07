@@ -33,7 +33,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 # Reads a rendered artifact the host handed over unparsed. YAML is a superset of
 # JSON, so one parser covers both formats the host leaves to a guest.
-serde_yaml = "0.9"
+serde_yaml_ng = "0.10"
 # Error type shared with the ABI surface, so a failure raised here propagates
 # through a guest's export boundary unchanged.
 anyhow = "1"

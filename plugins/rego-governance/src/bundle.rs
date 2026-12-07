@@ -212,7 +212,7 @@ fn read_data(
     stem: &str,
     content: &str,
 ) -> anyhow::Result<serde_json::Value> {
-    let value: serde_json::Value = serde_yaml::from_str(content).map_err(|err| {
+    let value: serde_json::Value = serde_yaml_ng::from_str(content).map_err(|err| {
         anyhow::anyhow!(
             "attached archive {path:?} member {member:?} did not read as a data document: {err}"
         )
