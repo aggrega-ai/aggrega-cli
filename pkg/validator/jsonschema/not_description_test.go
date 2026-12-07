@@ -85,6 +85,17 @@ func TestNotReportsTheDescriptionItsExcludedBranchDeclares(t *testing.T) {
 			wantClean: map[string]any{"name": "custom"},
 		},
 		{
+			// What prints a finding closes its sentence, often with a period of
+			// its own before what it adds, so a closing period written in the
+			// description is left off rather than printed twice.
+			name:      "a description's closing period is left to what prints the finding",
+			schema:    `{"type": "object", "properties": {"name": {"not": {"const": "reserved", "description": "` + reasonSentence + `."}}}}`,
+			instance:  map[string]any{"name": "reserved"},
+			wantPath:  "name",
+			wantMsg:   reasonSentence,
+			wantClean: map[string]any{"name": "custom"},
+		},
+		{
 			name:      "an excluded branch declaring no description keeps its message",
 			schema:    `{"type": "object", "properties": {"name": {"not": {"const": "reserved"}}}}`,
 			instance:  map[string]any{"name": "reserved"},

@@ -426,9 +426,9 @@ type branchIndex struct {
 
 	// description is the description the schema writes on this branch itself,
 	// read before a reference-only branch is replaced by the definition it
-	// names, so a definition's own description never stands in for it, and with
-	// its runs of whitespace collapsed to single spaces. It is empty where the
-	// branch declares none. A branch excluded by `not` reports
+	// names, so a definition's own description never stands in for it, and
+	// shaped as authoredDescription shapes it for a finding's message. It is
+	// empty where the branch declares none. A branch excluded by `not` reports
 	// it as the reason a matching value is refused; see evaluateNot.
 	description string
 

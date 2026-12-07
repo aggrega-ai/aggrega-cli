@@ -739,12 +739,15 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 	return nil
 }
 
-// authoredDescription is the description a schema writes on a node itself, on
-// one line: a description is authored prose, often wrapped across lines in the
-// schema document, and a refusal prints it on one line, so its runs of
-// whitespace are collapsed to single spaces.
+// authoredDescription is the description a schema writes on a node itself, as a
+// finding's message carries it. A description is authored prose, often wrapped
+// across lines in the schema document, and a refusal prints it on one line, so
+// its runs of whitespace are collapsed to single spaces. And a finding's message
+// ends without a period, because what prints a finding closes the sentence
+// itself, often with a period before what it adds; so a description's closing
+// period is left off, where it would otherwise be printed twice.
 func authoredDescription(s *jsonschema.Schema) string {
-	return strings.Join(strings.Fields(s.Description), " ")
+	return strings.TrimRight(strings.Join(strings.Fields(s.Description), " "), ".")
 }
 
 // buildBranchIndex constructs a branchIndex for a sub-schema. A leaf
@@ -793,9 +796,6 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 	// value was checked against.
 	declaredSensitive := DeclaresSensitive(s.Extra)
 	definition := enclosing
-	// A description is authored prose, often wrapped across lines in the schema
-	// document; a refusal prints it on one line, so its runs of whitespace are
-	// collapsed to single spaces.
 	description := authoredDescription(s)
 	// A definition that is itself only a reference is followed in turn, as
 	// indexSubSchemas follows one, and each definition followed is recorded as

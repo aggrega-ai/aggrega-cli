@@ -29,7 +29,7 @@ const anyOfDescribedSchema = `{
 // a node without one keeps the bare message.
 func TestAnyOfFailureQuotesTheSchemaDescription(t *testing.T) {
 	t.Parallel()
-	const sentence = "Lists targets, or names each connection under an alias."
+	const sentence = "Lists targets, or names each connection under an alias"
 
 	t.Run("described node quotes it once at its path", func(t *testing.T) {
 		t.Parallel()
@@ -75,8 +75,22 @@ func TestAnyOfFailureQuotesTheSchemaDescription(t *testing.T) {
 			t.Errorf("undescribed message = %q", bare)
 		}
 		described := message(`{ "description": "Say which.", "anyOf": [ { "type": "string" }, { "type": "integer" } ] }`)
-		if described != bare+". Say which." {
+		if described != bare+". Say which" {
 			t.Errorf("described message = %q, want the bare text then the description", described)
+		}
+	})
+
+	// What prints a finding closes its sentence, often with a period of its own
+	// before what it adds, so the message ends without one: a description's
+	// closing period is left off rather than printed twice.
+	t.Run("a description's closing period is left to what prints the finding", func(t *testing.T) {
+		t.Parallel()
+		rpt, _ := buildValidator(t, `{ "description": "Say which.", "anyOf": [ { "type": "string" }, { "type": "integer" } ] }`).Validate([]any{}, nil)
+		if len(rpt.Findings) != 1 {
+			t.Fatalf("findings = %v, want one", rpt.Findings)
+		}
+		if message := rpt.Findings[0].Message; !strings.HasSuffix(message, ". Say which") {
+			t.Errorf("message = %q, want it to end with the description and no period after it", message)
 		}
 	})
 
@@ -90,7 +104,7 @@ func TestAnyOfFailureQuotesTheSchemaDescription(t *testing.T) {
 			}
 		}`)
 		rpt, _ := v.Validate(map[string]any{"k": []any{}}, nil)
-		if !findingsContain(rpt, "anyOf", "Pick a string or a number.") {
+		if !findingsContain(rpt, "anyOf", "Pick a string or a number") {
 			t.Errorf("expected the node description in the finding; got %v", rpt.Findings)
 		}
 	})
