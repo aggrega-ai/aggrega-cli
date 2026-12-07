@@ -22,7 +22,8 @@ type Aggregate struct {
 type AggregateMetadata struct {
 	Name string `json:"name" yaml:"name"`
 	// Version Strict Semantic Versioning of the aggregate module.
-	Version     string `json:"version" yaml:"version"`
+	Version string `json:"version" yaml:"version"`
+	// Description What this entity is and what it is for, written for someone deciding whether to use it. Open with a sentence naming the thing, then add what a reader needs in order to choose it and use it correctly — what it expects from the Release that deploys it, and anything surprising about how it behaves. A short paragraph is the usual length.
 	Description string `json:"description,omitempty" yaml:"description,omitempty"`
 	// Maintainers List of maintainers who own this entity.
 	Maintainers []Maintainer `json:"maintainers,omitempty" yaml:"maintainers,omitempty"`
