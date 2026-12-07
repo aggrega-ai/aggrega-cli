@@ -34,7 +34,7 @@
 // listing is a second copy of that table's method column, and
 // TestServerDocListsEveryRoutedMethod holds the two together: it fails when a
 // request is named here that no row routes, or routed there that is not named
-// here. The two notifications are not rows of the table, so the test does not
+// here. The notifications are not rows of the table, so the test does not
 // reach them.
 //
 // Requests, each answered with a result or a JSON-RPC error envelope:

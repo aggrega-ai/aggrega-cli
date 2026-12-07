@@ -9,7 +9,6 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,7 +16,14 @@ import (
 
 // verbatimGuardedFiles are the files of the lifted operations whose error
 // envelopes present the compiler's own error text, plus the dispatcher that
-// holds the shared helpers. The guard reads exactly these.
+// holds the shared helpers. The guard reads exactly these, and so its coverage
+// is bounded by this set and by what a syntax tree shows: other files of the
+// package compose or prefix their messages (build.go and closure_resolve.go
+// among them) and are not read, and a message built in a string variable before
+// it reaches an envelope is not seen, because only the expression at the
+// envelope is read. The sibling guard in refusal_identity_guard_test.go walks
+// every production file for the identity of an answer; this one does not walk
+// for wording.
 var verbatimGuardedFiles = []string{
 	"publish.go",
 	"dependencies.go",
@@ -34,38 +40,25 @@ var verbatimGuardedFiles = []string{
 // error's own text, each with the reason it is allowed. A prefix names the
 // context of the refusal and leaves the error text itself untouched.
 var verbatimLeadIns = map[string]string{
-	"invalid params: ": "names a request whose parameters did not decode; the decoder's text follows whole",
+	"invalid params: ":               "names a request whose parameters did not decode; the decoder's text follows whole",
+	"cache evict: invalid maxSize: ": "names the operation and the parameter whose value did not parse; the parser's text follows whole",
+	"marshal result: ":               "names the step that failed; the encoder's text follows whole",
+}
+
+// verbatimComposers are the named functions a message may be built by at its
+// call site, each with the reason its output is the error's own text. A call to
+// one passes where the same expression written inline would not.
+var verbatimComposers = map[string]string{
+	"pullFailureMessage": "joins the group's header and each finding's own Error() text, untouched",
 }
 
 // verbatimHelpers are the functions that build a message from a caller-supplied
 // lead-in followed by an error's own text, keyed by file. Each takes the lead
 // from its caller, so the sites that call it are held to the named lead-ins
-// by what they pass, and the helper itself leaves the error text untouched.
+// by the lead each passes (checked against verbatimLeadIns, an empty lead
+// included), and the helper itself leaves the error text untouched.
 var verbatimHelpers = map[string]string{
 	"dispatch.go": "writeRefusal",
-}
-
-// errorValueIdent matches the names an error value is bound to in this package.
-var errorValueIdent = regexp.MustCompile(`^(err|\w*Err|\w*err)$`)
-
-// mentionsErrorValue reports whether an expression reads an error value: an
-// `.Error()` call, or an identifier named the way this package names errors.
-func mentionsErrorValue(e ast.Expr) bool {
-	found := false
-	ast.Inspect(e, func(n ast.Node) bool {
-		switch v := n.(type) {
-		case *ast.CallExpr:
-			if sel, ok := v.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Error" && len(v.Args) == 0 {
-				found = true
-			}
-		case *ast.Ident:
-			if errorValueIdent.MatchString(v.Name) {
-				found = true
-			}
-		}
-		return !found
-	})
-	return found
 }
 
 // isBareErrorText reports whether e is exactly `<ident>.Error()`.
@@ -86,8 +79,13 @@ func isBareErrorText(e ast.Expr) bool {
 // it reads no error value, or it is the error's own text, or a lead-in from
 // verbatimLeadIns followed by the error's own text.
 func carriesErrorTextVerbatim(e ast.Expr) bool {
-	if !mentionsErrorValue(e) || isBareErrorText(e) {
+	if !rendersFailure(e) || isBareErrorText(e) {
 		return true
+	}
+	if call, ok := e.(*ast.CallExpr); ok {
+		if _, listed := verbatimComposers[calledName(call)]; listed {
+			return true
+		}
 	}
 	bin, ok := e.(*ast.BinaryExpr)
 	if !ok || bin.Op != token.ADD {
@@ -103,6 +101,21 @@ func carriesErrorTextVerbatim(e ast.Expr) bool {
 	}
 	_, allowed := verbatimLeadIns[lead]
 	return allowed && isBareErrorText(bin.Y)
+}
+
+// leadIsAllowed reports whether the lead a writeRefusal call passes is empty or
+// a string literal named in verbatimLeadIns.
+func leadIsAllowed(e ast.Expr) bool {
+	lit, ok := e.(*ast.BasicLit)
+	if !ok || lit.Kind != token.STRING {
+		return false
+	}
+	lead, err := strconv.Unquote(lit.Value)
+	if err != nil {
+		return false
+	}
+	_, allowed := verbatimLeadIns[lead]
+	return lead == "" || allowed
 }
 
 // envelopeMessageViolations parses src and reports, by position, each message
@@ -130,17 +143,17 @@ func envelopeMessageViolations(t *testing.T, name, src string) []string {
 			inHelper = verbatimHelpers[name] == v.Name.Name
 		case *ast.CompositeLit:
 			if id, ok := v.Type.(*ast.Ident); ok && id.Name == "jsonRPCError" {
-				for _, el := range v.Elts {
-					if kv, ok := el.(*ast.KeyValueExpr); ok {
-						if key, ok := kv.Key.(*ast.Ident); ok && key.Name == "Message" {
-							check(kv.Value, "jsonRPCError Message")
-						}
-					}
+				if message := keyedValue(v, "Message"); message != nil {
+					check(message, "jsonRPCError Message")
 				}
 			}
 		case *ast.CallExpr:
-			if sel, ok := v.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "writeError" && len(v.Args) == 4 {
+			switch {
+			case calledName(v) == "writeError" && len(v.Args) == 4:
 				check(v.Args[3], "writeError")
+			case calledName(v) == "writeRefusal" && len(v.Args) == 5 && !inHelper && !leadIsAllowed(v.Args[3]):
+				out = append(out, fmt.Sprintf("%s: the writeRefusal lead is not empty and not one of the named lead-ins",
+					fset.Position(v.Args[3].Pos())))
 			}
 		}
 		return true
@@ -151,7 +164,8 @@ func envelopeMessageViolations(t *testing.T, name, src string) []string {
 // TestEnvelopeMessagesCarryTheErrorTextVerbatim holds the daemon's rule that an
 // error envelope presents the compiler's error text as it is: a message that
 // reads an error value is that value's Error() text, optionally after one of
-// the named lead-ins. The checker is proven on a violating and a conforming
+// the named lead-ins or built by a named composer, and the lead of a writeRefusal
+// call is one of the named lead-ins. The checker is proven on a violating and a conforming
 // source before it reads the tree.
 func TestEnvelopeMessagesCarryTheErrorTextVerbatim(t *testing.T) {
 	const fixtureHead = "package p\nfunc f(s *session, err error) {\n"
@@ -161,6 +175,8 @@ func TestEnvelopeMessagesCarryTheErrorTextVerbatim(t *testing.T) {
 		`_ = &jsonRPCError{Message: fmt.Sprintf("failed: %v", err)}`,
 		`s.writeError(ctx, id, code, "failed: "+err.Error())`,
 		`s.writeError(ctx, id, code, strings.ToUpper(err.Error()))`,
+		`_ = &jsonRPCError{Message: unlistedComposer(err)}`,
+		`_ = s.writeRefusal(ctx, id, code, "x: ", err)`,
 	}
 	for _, body := range violating {
 		if got := envelopeMessageViolations(t, "fixture.go", fixtureHead+body+fixtureTail); len(got) != 1 {
@@ -173,6 +189,9 @@ func TestEnvelopeMessagesCarryTheErrorTextVerbatim(t *testing.T) {
 		`_ = &jsonRPCError{Message: "the daemon holds no resolved workspace"}`,
 		`s.writeError(ctx, id, code, err.Error())`,
 		`s.writeError(ctx, id, code, "params.node is required")`,
+		`_ = &jsonRPCError{Message: pullFailureMessage(err)}`,
+		`_ = s.writeRefusal(ctx, id, code, "invalid params: ", err)`,
+		`_ = s.writeRefusal(ctx, id, code, "", err)`,
 	}
 	for _, body := range conforming {
 		if got := envelopeMessageViolations(t, "fixture.go", fixtureHead+body+fixtureTail); len(got) != 0 {
