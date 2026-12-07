@@ -5,6 +5,7 @@ package configops_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -266,20 +267,29 @@ func TestCaptureIsIdempotent(t *testing.T) {
 // is a real answer rather than a failure — and the distinction is the whole point,
 // because a caller that read it as a failure would report a healthy workspace as
 // broken.
+//
+// The widened set is a row of its own because it enumerates every socket whether
+// or not anything is attached there. The write leaves an unattached socket out of
+// the file, so the report leaves it out too; a report naming it would describe a
+// freeze the file does not hold.
 func TestCaptureSaysSoWhenThereIsNothingBuildCritical(t *testing.T) {
-	rw, _, _ := workspaceAt(t, "offline: true\nworkspace: {}\n", "offline: true\n")
-	res, err := configops.Capture(rw, configops.CaptureOptions{})
-	if err != nil {
-		t.Fatalf("Capture: %v", err)
-	}
-	if res.Captured() {
-		t.Error("Captured() = true; want false, nothing in this workspace is build-critical")
-	}
-	if len(res.Sockets) != 0 || len(res.CatalogDirs) != 0 {
-		t.Errorf("froze something after all: sockets=%v catalogDirs=%v", res.Sockets, res.CatalogDirs)
-	}
-	if res.Path == "" {
-		t.Error("Path is empty; a caller is owed the file even where nothing was frozen")
+	for _, allPlugins := range []bool{false, true} {
+		t.Run(fmt.Sprintf("allPlugins=%v", allPlugins), func(t *testing.T) {
+			rw, _, _ := workspaceAt(t, "offline: true\nworkspace: {}\n", "offline: true\n")
+			res, err := configops.Capture(rw, configops.CaptureOptions{AllPlugins: allPlugins})
+			if err != nil {
+				t.Fatalf("Capture: %v", err)
+			}
+			if res.Captured() {
+				t.Error("Captured() = true; want false, nothing in this workspace is build-critical")
+			}
+			if len(res.Sockets) != 0 || len(res.CatalogDirs) != 0 {
+				t.Errorf("froze something after all: sockets=%v catalogDirs=%v", res.Sockets, res.CatalogDirs)
+			}
+			if res.Path == "" {
+				t.Error("Path is empty; a caller is owed the file even where nothing was frozen")
+			}
+		})
 	}
 }
 

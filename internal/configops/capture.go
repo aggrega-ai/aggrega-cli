@@ -106,42 +106,14 @@ func Capture(rw *workspaceconfig.ResolvedWorkspace, opts CaptureOptions) (Captur
 	}
 
 	res.Path = dest
-	res.Sockets = capturedSockets(effective, opts.AllPlugins)
-	res.CatalogDirs = effective.Workspace.CatalogDirs
-	return res, nil
-}
-
-// capturedSockets enumerates the plugin sockets a capture of cfg froze, in the
-// fixed socket order, skipping a socket that contributed no attachment.
-//
-// The tier filter is what makes the default narrow: membership is per-attachment,
-// so for the governance socket only the label-transform attachments are
-// build-critical and its verdict attachments are excluded — they shape no output
-// byte. Widening to every socket is the caller's explicit choice.
-//
-// 🔴 It is read as the answer to "what did the write freeze", so it must stay in
-// step with the write rather than describe it independently: a socket named here
-// that the write skipped, or skipped here that the write froze, is a report about
-// a file that does not say what it claims. The two agree today because both drop a
-// socket with no attachments after the same tier filter. Making that structural
-// needs the enumeration itself to be reachable from outside the configuration
-// package, which it is not — the classification lives there, unexported, and this
-// is the third caller that has had to restate it.
-func capturedSockets(cfg workspaceconfig.Config, allPlugins bool) []CapturedSocket {
-	var out []CapturedSocket
-	for _, ps := range cfg.PluginSockets() {
-		refs := ps.Refs
-		if !allPlugins {
-			refs = ps.MutatingRefs()
-		}
-		if len(refs) == 0 {
+	for _, s := range workspaceconfig.BuildCriticalSockets(effective, opts.AllPlugins) {
+		// The write leaves a socket with no attachment absent rather than writing
+		// an empty list, and this is the report of what the write froze.
+		if len(s.Refs) == 0 {
 			continue
 		}
-		field := string(ps.Socket)
-		if ps.Socket == workspaceconfig.SocketProvider {
-			field = "providers"
-		}
-		out = append(out, CapturedSocket{Field: field, Socket: ps.Socket, Refs: refs})
+		res.Sockets = append(res.Sockets, CapturedSocket{Field: s.Key, Socket: s.Socket, Refs: s.Refs})
 	}
-	return out
+	res.CatalogDirs = effective.Workspace.CatalogDirs
+	return res, nil
 }

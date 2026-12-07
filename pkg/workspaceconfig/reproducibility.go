@@ -22,24 +22,37 @@ type BuildCriticalBinding struct {
 	Identity string
 }
 
-// socketField pairs a build-critical plugin-socket key with its resolved
-// attachment list.
-type socketField struct {
-	Key  string
+// BuildCriticalSocket is one plugin socket a build must carry for reproducible
+// output, with its build-critical attachments.
+type BuildCriticalSocket struct {
+	// Key is the configuration key the attachments are written under, below
+	// `plugins`, in the spelling a reader finds in the file: the socket's own
+	// name, except the provider socket, whose attachments are written under
+	// "providers".
+	Key string
+	// Socket is the socket itself, carried beside Key so a consumer that needs
+	// to know which socket this is does not map the key back.
+	Socket Socket
+	// Refs is the socket's build-critical attachments, in authored order.
 	Refs []PluginRef
 }
 
-// buildCriticalSocketFields enumerates the plugin-socket lists of cfg a build
-// must carry for reproducible output, in the fixed socket order. Membership is
-// sourced from the socket-tier classification rather than a second hardcoded
-// list: by default only the byte-determining sockets — those whose plugin shapes
-// the rendered output bytes — are included; allPlugins widens the set to every
-// plugin socket, adding the verdict gates and the orthogonal import socket.
-// Shared by the capture writer (which freezes the set into the workspace tree)
-// and the reproducibility guardrail (which diffs it across layers), so the two
-// surfaces can never disagree on the set.
-func buildCriticalSocketFields(cfg Config, allPlugins bool) []socketField {
-	var out []socketField
+// BuildCriticalSockets enumerates the plugin sockets of cfg a build must carry
+// for reproducible output, in the fixed socket order. Membership is sourced
+// from the socket-tier classification rather than a second hardcoded list: by
+// default only the byte-determining attachments — those whose plugin shapes the
+// rendered output bytes — are included, and a socket with none is left out;
+// allPlugins widens the set to every attachment of every plugin socket, adding
+// the verdict gates and the orthogonal import socket, and then enumerates each
+// socket, one with no attachment carrying an empty Refs.
+//
+// It is the one statement of which sockets are build-critical: what a capture
+// freezes into the workspace tree and what the reproducibility guardrail
+// compares across layers are both this set, so they cannot disagree about it.
+// An empty Refs is written as nothing, so a description of what a capture froze
+// skips it.
+func BuildCriticalSockets(cfg Config, allPlugins bool) []BuildCriticalSocket {
+	var out []BuildCriticalSocket
 	for _, ps := range cfg.PluginSockets() {
 		refs := ps.Refs
 		if !allPlugins {
@@ -55,7 +68,7 @@ func buildCriticalSocketFields(cfg Config, allPlugins bool) []socketField {
 		if ps.Socket == SocketProvider {
 			key = "providers"
 		}
-		out = append(out, socketField{Key: key, Refs: refs})
+		out = append(out, BuildCriticalSocket{Key: key, Socket: ps.Socket, Refs: refs})
 	}
 	return out
 }
@@ -99,8 +112,8 @@ func (r *ResolvedWorkspace) GlobalOnlyBuildCritical(allPlugins bool) ([]BuildCri
 	// duplicate halts resolution), so provider bindings are capability-keyed;
 	// the four cross-cutting sockets admit multiple attachments, so their
 	// identity is the whole attachment (uri, capability, function).
-	fullSockets := buildCriticalSocketFields(full, allPlugins)
-	treeSockets := buildCriticalSocketFields(tree, allPlugins)
+	fullSockets := BuildCriticalSockets(full, allPlugins)
+	treeSockets := BuildCriticalSockets(tree, allPlugins)
 	// Pair the two layers by socket key, not by position: a socket can be present
 	// in the full enumeration yet absent from the tree-only one (the governance
 	// socket is enumerated only when it carries a build-critical attachment, so a

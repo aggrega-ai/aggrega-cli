@@ -687,7 +687,7 @@ func writeOrDeleteRefs[T any](pluginsNode *yaml.Node, key string, refs []T) erro
 func CaptureBuildCritical(path string, cfg Config, allPlugins bool) error {
 	return mutateConfigDocument(path, func(mapping *yaml.Node) error {
 		var pluginsNode *yaml.Node
-		for _, s := range buildCriticalSocketFields(cfg, allPlugins) {
+		for _, s := range BuildCriticalSockets(cfg, allPlugins) {
 			if len(s.Refs) == 0 {
 				continue
 			}
