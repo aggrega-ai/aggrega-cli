@@ -325,25 +325,15 @@ func checkProvidesLocalsReferences(
 // expect.
 
 func localsForwardRefErr(site localsRefSite, path, referenced string, resolvedKeys []string) error {
-	available := gotmpl.LocalsReadablePhrase(resolvedKeys)
-	remedy := gotmpl.LocalsForwardRemedy(referenced, site.Key)
-	return cerrors.Wrap(ErrLocalsForwardReference(), cerrors.CatalogError, cerrors.SourceLocation{File: site.File},
-		cerrors.ComposeMessage(ErrLocalsForwardReference(), []string{
-			fmt.Sprintf("%s references %q", site.Where, path),
-			gotmpl.LocalsForwardPosition(referenced, site.Key),
-			"entries resolve in author order and an entry reads only a sibling defined above it",
-			fmt.Sprintf("resolved at this point: %s", available),
-		}, remedy))
+	return gotmpl.ComposeLocalsReferenceFault(
+		gotmpl.RootKeyReference{Fault: gotmpl.RootKeyUnresolved, Path: path, Key: referenced},
+		site.Key, site.Where, site.File, resolvedKeys, nil)
 }
 
 func localsUnknownRefErr(site localsRefSite, path, referenced string, declared []string) error {
-	declares := gotmpl.LocalsDeclaredPhrase(declared)
-	return cerrors.Wrap(ErrLocalsUnknownReference(), cerrors.CatalogError, cerrors.SourceLocation{File: site.File},
-		cerrors.ComposeMessage(ErrLocalsUnknownReference(), []string{
-			fmt.Sprintf("%s references %q", site.Where, path),
-			fmt.Sprintf("the locals block declares no %q", referenced),
-			declares,
-		}, gotmpl.LocalsUnknownRemedy))
+	return gotmpl.ComposeLocalsReferenceFault(
+		gotmpl.RootKeyReference{Fault: gotmpl.RootKeyUndeclared, Path: path, Key: referenced},
+		site.Key, site.Where, site.File, nil, declared)
 }
 
 // EvaluateRecipeLocals evaluates each entry in recipe.Spec.Locals as a Go template

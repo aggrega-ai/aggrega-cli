@@ -171,3 +171,51 @@ func localsKeyList(keys []string) string {
 	}
 	return strings.Join(out, ", ")
 }
+
+// ComposeLocalsReferenceFault is the ONE home of the diagnostic a refused locals
+// reference carries, for every surface that composes it by hand. It returns nil
+// where ref carries no fault.
+//
+// The ordering fault names the referencing site, where the block defines the key,
+// how the block resolves, and the entries readable at that point, then the
+// remedy; the naming fault names the site, the key that is not declared, and the
+// keys that are. Both are positioned at file and wrapped as a catalog error.
+// Composing them here is what keeps the render and the resolution of a `source:`
+// coordinate from describing one mistake in two ways.
+//
+// where is how the surface names the referencing site, and file is the location
+// the halt is positioned at; they differ on a surface whose site is a rendered
+// entity rather than a field path. entry is the locals key being evaluated, empty
+// where the surface is not itself a locals entry. readable is the declared order's
+// prefix above the entry and declared is every key the block names. extra are
+// lines a surface adds after the fault's own, such as the field an entry was read
+// for or the component the reference was reached through; a surface that has none
+// passes none.
+func ComposeLocalsReferenceFault(
+	ref RootKeyReference, entry, where, file string, readable, declared []string, extra ...string,
+) error {
+	loc := cerrors.SourceLocation{File: file}
+	switch ref.Fault {
+	case RootKeyUnresolved:
+		return cerrors.Wrap(ErrLocalsForwardReference(), cerrors.CatalogError, loc,
+			cerrors.ComposeMessage(ErrLocalsForwardReference(), append([]string{
+				fmt.Sprintf("%s references %q", where, ref.Path),
+				LocalsForwardPosition(ref.Key, entry),
+				localsOrderSentence,
+				fmt.Sprintf("resolved at this point: %s", LocalsReadablePhrase(readable)),
+			}, extra...), LocalsForwardRemedy(ref.Key, entry)))
+	case RootKeyUndeclared:
+		return cerrors.Wrap(ErrLocalsUnknownReference(), cerrors.CatalogError, loc,
+			cerrors.ComposeMessage(ErrLocalsUnknownReference(), append([]string{
+				fmt.Sprintf("%s references %q", where, ref.Path),
+				fmt.Sprintf("the locals block declares no %q", ref.Key),
+				LocalsDeclaredPhrase(declared),
+			}, extra...), LocalsUnknownRemedy))
+	default:
+		return nil
+	}
+}
+
+// localsOrderSentence states how a locals block resolves, in the ordering
+// diagnostic.
+const localsOrderSentence = "entries resolve in author order and an entry reads only a sibling defined above it"

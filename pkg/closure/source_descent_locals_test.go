@@ -5,10 +5,12 @@ package closure_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/internal/gotmpl"
+	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -342,5 +344,45 @@ func TestClosureReExportsTheLocalsConditions(t *testing.T) {
 				t.Errorf("the halt should not match the other locals condition; got %v", err)
 			}
 		})
+	}
+}
+
+// TestComposeLocalsReferenceFaultCarriesTheSameLinesOnBothPaths drives the render's
+// locals evaluation and source descent over one block with the same unresolved
+// reference. The two diagnostics state the same fault lines, remedy and condition;
+// what differs is the surface's own site and the reader line source descent adds.
+func TestComposeLocalsReferenceFaultCarriesTheSameLinesOnBothPaths(t *testing.T) {
+	t.Parallel()
+	uri := "x:1.0.0"
+	r := makeRecipe(uri, helmSource(`{{ .locals.derived }}`))
+	r.Spec.Locals.Set("derived", `{{ .locals.base }}.internal`)
+	r.Spec.Locals.Set("base", "svc")
+
+	_, renderErr := renderer.EvaluateRecipeLocals(r, "x", types.OrderedMap[any]{}, types.OrderedMap[any]{}, redact.Keys{})
+	loader := &fakeRecipeLoader{recipes: map[string]*types.Recipe{uri: r}}
+	cl := closure.Closure{Entities: []closure.ResolvedRef{{URI: uri, KindHint: "recipe"}}}
+	_, descentErr := closure.DescendRecipeSources(usedFromClosure(cl), cl, loader, &fakeSourceResolver{}, "/ws", ".aggrega/cache")
+
+	for name, err := range map[string]error{"render": renderErr, "source descent": descentErr} {
+		if !errors.Is(err, gotmpl.ErrLocalsForwardReference()) {
+			t.Fatalf("%s: want the ordering condition; got %v", name, err)
+		}
+	}
+	// The fault lines run from the position clause to the closing parenthesis; the
+	// descent path appends its reader line inside them.
+	faultLines := func(err error) string {
+		msg := err.Error()
+		start := strings.Index(msg, ", the locals block defines")
+		if start < 0 {
+			t.Fatalf("no position line in %v", msg)
+		}
+		msg = msg[start:]
+		if end := strings.Index(msg, ", read by "); end >= 0 {
+			return msg[:end] + msg[strings.Index(msg, ")"):]
+		}
+		return msg
+	}
+	if got, want := faultLines(descentErr), faultLines(renderErr); got != want {
+		t.Errorf("the two paths state different fault lines:\n source descent: %s\n render:         %s", got, want)
 	}
 }

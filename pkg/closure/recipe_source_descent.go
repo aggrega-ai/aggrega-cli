@@ -1026,36 +1026,16 @@ func refuseLocalsReference(tmplText, fieldPath, entry string, readable, declared
 	ref := gotmpl.ClassifyRootKeyReference(
 		tmplText, "{{", "}}", gotmpl.LocalsContextRoot, readable, declared,
 	)
-	switch ref.Fault {
-	case gotmpl.RootKeyUnresolved:
-		return cerrors.Wrap(gotmpl.ErrLocalsForwardReference(), cerrors.CatalogError,
-			cerrors.SourceLocation{File: fieldPath},
-			cerrors.ComposeMessage(gotmpl.ErrLocalsForwardReference(), withReader([]string{
-				fmt.Sprintf("%s references %q", fieldPath, ref.Path),
-				gotmpl.LocalsForwardPosition(ref.Key, entry),
-				"entries resolve in author order and an entry reads only a sibling defined above it",
-				fmt.Sprintf("resolved at this point: %s", gotmpl.LocalsReadablePhrase(readable)),
-			}, readBy), gotmpl.LocalsForwardRemedy(ref.Key, entry)))
-	case gotmpl.RootKeyUndeclared:
-		return cerrors.Wrap(gotmpl.ErrLocalsUnknownReference(), cerrors.CatalogError,
-			cerrors.SourceLocation{File: fieldPath},
-			cerrors.ComposeMessage(gotmpl.ErrLocalsUnknownReference(), withReader([]string{
-				fmt.Sprintf("%s references %q", fieldPath, ref.Path),
-				fmt.Sprintf("the locals block declares no %q", ref.Key),
-				gotmpl.LocalsDeclaredPhrase(declared),
-			}, readBy), gotmpl.LocalsUnknownRemedy))
-	default:
-		return nil
-	}
+	return gotmpl.ComposeLocalsReferenceFault(ref, entry, fieldPath, fieldPath, readable, declared, readerLines(readBy)...)
 }
 
-// withReader adds the phrase naming the source field an entry was evaluated for
-// to an occurrence's values, after the values describing the fault itself.
-func withReader(values []string, readBy string) []string {
+// readerLines is the phrase naming the source field an entry was evaluated for,
+// as the extra line it adds after the values describing the fault itself.
+func readerLines(readBy string) []string {
 	if readBy == "" {
-		return values
+		return nil
 	}
-	return append(values, readBy)
+	return []string{readBy}
 }
 
 // classifyEntityKind reads a catalog URI and returns "recipe" or
