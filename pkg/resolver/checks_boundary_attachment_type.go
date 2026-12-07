@@ -16,6 +16,10 @@ import (
 // mapping of its name cannot stand in for the Feature.
 const UntypedAttachmentCause = "is attached with no type, so no feature recipe can be chosen for it, whatever the Manifest maps"
 
+// UntypedAttachmentRemedy is the remedy every refusal of an untyped attachment
+// opens with; a stage that can say more appends to it.
+const UntypedAttachmentRemedy = "name the Feature under the attachment's type"
+
 // MappedRecipeAbsentAdvice is the remedy for a Manifest mapping that names a
 // recipe the catalog does not hold, read by the rule that finds it before the
 // catalog is consulted and by the lookup that finds it while resolving.
@@ -54,7 +58,7 @@ var boundaryAttachmentNamesItsType = constraint.Check[
 		}
 		return []constraint.Objection{s.RaiseWithAdvice(
 			ErrNoRecipeResolved(),
-			fmt.Sprintf("feature %q %s: name the Feature under the attachment's type.", s.AttachmentName(), UntypedAttachmentCause),
+			fmt.Sprintf("feature %q %s: %s.", s.AttachmentName(), UntypedAttachmentCause, UntypedAttachmentRemedy),
 			constraint.Uncaptioned(s.AttachmentName()),
 		)}
 	},

@@ -1566,9 +1566,9 @@ func (c *Catalog) resolveFeatureRecipeForVerify(manifest *types.Manifest, instan
 // component may leave it out to configure the attachment of the same name the
 // Aggregate declares on that component, whose type it then carries.
 func untypedAttachmentFault(instanceName string) error {
-	return fmt.Errorf("%w: feature %q %s: name the Feature under the attachment's type; a Release entry for one component "+
+	return fmt.Errorf("%w: feature %q %s: %s; a Release entry for one component "+
 		"may leave it out only to configure an attachment of the same name the Aggregate declares on that component",
-		ErrNoRecipeResolved(), instanceName, resolver.UntypedAttachmentCause)
+		ErrNoRecipeResolved(), instanceName, resolver.UntypedAttachmentCause, resolver.UntypedAttachmentRemedy)
 }
 
 // unmappedFeatureFault is the refusal for a feature instance the Manifest maps to
