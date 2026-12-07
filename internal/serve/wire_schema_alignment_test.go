@@ -86,12 +86,14 @@ const wireSchemaResource = "mem://serve-wire.json"
 
 // wireSubject is one struct checked against one position in the schema.
 //
-// A type needing more than one row is a type whose schema position makes two
-// field groups mutually exclusive — a response carries an answer or an error
+// A type needing more than one row is either a type whose schema position makes
+// two field groups mutually exclusive — a response carries an answer or an error
 // and never both — so no single instance can populate the whole Go surface and
-// still validate. Each row populates one arm, and the coverage gate below
-// requires the arms between them to leave no field unpopulated, which is what
-// stops skip being a way to hide a field from this direction.
+// still validate, or a type the schema declares under more than one name, each
+// of which it must validate against. For the first, each row populates one arm,
+// and the coverage gate below requires the arms between them to leave no field
+// unpopulated, which is what stops skip being a way to hide a field from this
+// direction. Every row of such a type states why it is there.
 type wireSubject struct {
 	// name is the Go type's declared name, matched against the parsed
 	// population.
@@ -107,8 +109,9 @@ type wireSubject struct {
 	// reflected value could satisfy — an interface, or raw JSON — at a schema
 	// position that does constrain the shape.
 	values map[string]any
-	// why states the reason for skip or values, and is required whenever
-	// either is set.
+	// why states the reason for skip or values, or for a second row of the
+	// same type, and is required whenever either is set and on every row of a
+	// type with more than one.
 	why string
 }
 
@@ -179,7 +182,16 @@ func wireSubjects() []wireSubject {
 		{name: "configCapturedSocket", typ: reflect.TypeOf(configCapturedSocket{}), def: "#/$defs/ConfigCapturedSocket"},
 		{name: "configInitParams", typ: reflect.TypeOf(configInitParams{}), def: "#/$defs/ConfigInitParams"},
 		{name: "configInitResult", typ: reflect.TypeOf(configInitResult{}), def: "#/$defs/ConfigInitResult"},
-		{name: "configWriteScope", typ: reflect.TypeOf(configWriteScope{}), def: "#/$defs/ConfigWriteScope"},
+		{
+			name: "configWriteScope", typ: reflect.TypeOf(configWriteScope{}),
+			def: "#/$defs/ConfigWriteScope",
+			why: "the scope of a registry or configuration write; the same type answers a plugin change, which the schema declares under its own name",
+		},
+		{
+			name: "configWriteScope", typ: reflect.TypeOf(configWriteScope{}),
+			def: "#/$defs/PluginWriteScope",
+			why: "the scope of a plugin change is the configuration-write scope, and the schema keeps a name of its own for it, so the one type is checked against both",
+		},
 		{name: "connectionAtPositionParams", typ: reflect.TypeOf(connectionAtPositionParams{}), def: "#/$defs/ConnectionAtPositionParams"},
 		{name: "connectionCandidatesParams", typ: reflect.TypeOf(connectionCandidatesParams{}), def: "#/$defs/ConnectionCandidatesParams"},
 		{name: "credentialStoreScope", typ: reflect.TypeOf(credentialStoreScope{}), def: "#/$defs/CredentialStoreScope"},
@@ -267,7 +279,6 @@ func wireSubjects() []wireSubject {
 		{name: "pluginRetractionProvenance", typ: reflect.TypeOf(pluginRetractionProvenance{}), def: "#/$defs/PluginRetractionProvenance"},
 		{name: "pluginSyncParams", typ: reflect.TypeOf(pluginSyncParams{}), def: "#/$defs/PluginSyncParams"},
 		{name: "pluginSyncResult", typ: reflect.TypeOf(pluginSyncResult{}), def: "#/$defs/PluginSyncResult"},
-		{name: "pluginWriteScope", typ: reflect.TypeOf(pluginWriteScope{}), def: "#/$defs/PluginWriteScope"},
 		{name: "progressBegin", typ: reflect.TypeOf(progressBegin{}), def: "#/$defs/ProgressBegin"},
 		{name: "progressEnd", typ: reflect.TypeOf(progressEnd{}), def: "#/$defs/ProgressEnd"},
 		{
@@ -405,6 +416,18 @@ func TestWireSubjectSetAccountsForEveryTaggedStruct(t *testing.T) {
 		if strings.TrimSpace(reason) == "" {
 			t.Errorf("exclusion %q carries no reason; an unexplained exclusion is indistinguishable from "+
 				"an oversight", name)
+		}
+	}
+
+	rows := map[string]int{}
+	for _, s := range subjects {
+		rows[s.name]++
+	}
+	for _, s := range subjects {
+		if rows[s.name] > 1 && strings.TrimSpace(s.why) == "" {
+			t.Errorf("%s (%s) is one of %d rows for the same type and does not say why; a second row is "+
+				"either one arm of a position with exclusive halves or a second name the schema gives the "+
+				"same shape, and the row states which", s.name, s.def, rows[s.name])
 		}
 	}
 

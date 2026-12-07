@@ -19,7 +19,9 @@ import (
 // file that reading is wrong. Registering a registry and seeding a configuration
 // both default there, because a registry and the identities trusted on it are
 // machine-wide tooling, so the reach is stated rather than left to be inferred
-// from the absence of a flag the caller did not send.
+// from the absence of a flag the caller did not send. A plugin change carries the
+// same scope for the same reason: a command extension is machine-wide tooling,
+// so its attachment defaults to the global file as well.
 //
 // MachineWide is derived from the file the write actually resolved to, not from
 // the request, so a response cannot describe a machine-wide change as a local

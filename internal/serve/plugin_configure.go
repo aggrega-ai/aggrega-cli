@@ -18,33 +18,10 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/plugintype"
 )
 
-// pluginWriteScope states how far a plugin mutation reached.
-//
-// Every plugin-mutating response carries one, for the reason the registry
-// methods' scope carries one: a request names one workspace, so an answer
-// with no scope on it reads as being about that workspace — and for a
-// command-extension plugin that reading is wrong by default, since a command
-// extension is machine-wide tooling and defaults to the global configuration file
-// every workspace on this machine resolves through.
-//
-// MachineWide is derived from the file the write actually resolved to rather than
-// from the request, so a response cannot describe a machine-wide change as a
-// local one by consulting the wrong input.
-type pluginWriteScope struct {
-	// ConfigFile is the configuration file the write landed in.
-	ConfigFile string `json:"configFile"`
-	// MachineWide is true when that file is the global one, which every workspace
-	// on this machine resolves through.
-	MachineWide bool `json:"machineWide"`
-	// WorkspaceRoot is the workspace this session was opened over, so a caller
-	// reading a workspace-scoped write knows which workspace it was.
-	WorkspaceRoot string `json:"workspaceRoot"`
-}
-
 // pluginScope projects a plugin operation's resolved write target onto the wire
 // shape, adding the workspace this session holds.
-func (s *Server) pluginScope(configPath string, machineWide bool) pluginWriteScope {
-	return pluginWriteScope{
+func (s *Server) pluginScope(configPath string, machineWide bool) configWriteScope {
+	return configWriteScope{
 		ConfigFile:    configPath,
 		MachineWide:   machineWide,
 		WorkspaceRoot: s.workspaceRoot,
@@ -223,7 +200,7 @@ type pluginAddResult struct {
 	URI        string            `json:"uri,omitempty"`
 	Capability string            `json:"capability,omitempty"`
 	Reference  string            `json:"reference,omitempty"`
-	Scope      pluginWriteScope  `json:"scope"`
+	Scope      configWriteScope  `json:"scope"`
 	Written    bool              `json:"written"`
 	Content    string            `json:"content,omitempty"`
 	Retraction *pluginRetraction `json:"retraction,omitempty"`
@@ -473,7 +450,7 @@ type pluginRemoveParams struct {
 type pluginRemoveResult struct {
 	Type  string           `json:"type"`
 	Query string           `json:"query"`
-	Scope pluginWriteScope `json:"scope"`
+	Scope configWriteScope `json:"scope"`
 }
 
 // dispatchPluginRemove drops a configured plugin's entry from the configuration.
