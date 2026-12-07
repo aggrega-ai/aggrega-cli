@@ -604,6 +604,13 @@ type Diagnostic struct {
 	// location — a Go condition reported through this wire — carries none.
 	KeyPath string `json:"keyPath,omitempty"`
 
+	// Origin is the plugin URI of the linter attachment that raised a
+	// publishing-conventions finding, carried as `aggrega lint` carries it under
+	// the same key. It is present only when more than one linter attachment ran,
+	// which is when a reader needs it to tell one attachment's finding from
+	// another's, and absent on every other entry.
+	Origin string `json:"origin,omitempty"`
+
 	Source    string `json:"source"`
 	EndLine   int    `json:"end_line,omitempty"`
 	EndColumn int    `json:"end_column,omitempty"`

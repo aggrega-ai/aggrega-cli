@@ -79,6 +79,7 @@ var findingDispositions = map[string]disposition{
 	"Code":           {kind: transformed, why: "collapsed into the same code key as RuleID, which wins; asserted below by name"},
 	"Classification": {kind: carried, wireKey: "classification"},
 	"Suggest":        {kind: carried, wireKey: "suggest"},
+	"Origin":         {kind: carried, wireKey: "origin"},
 	"Location":       {kind: transformed, why: "projected field by field, accounted for by findingLocationDispositions"},
 }
 

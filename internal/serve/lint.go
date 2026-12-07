@@ -61,6 +61,7 @@ func conventionDiagnostic(f lintops.Finding) Diagnostic {
 		ConditionCodes: conventionCodes(f),
 		Classification: f.Classification,
 		Suggest:        f.Suggest,
+		Origin:         f.Origin,
 	}
 	if f.Location != nil {
 		d.KeyPath = f.Location.KeyPath
