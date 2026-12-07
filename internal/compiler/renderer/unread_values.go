@@ -24,33 +24,46 @@ import (
 // the edges this node is the source of — so an unread per-edge value is always
 // attributed to the node that authored it and never to the edge's target.
 //
-// The references are collected from EVERY authored template the Recipe declares,
-// not from the values mapping alone — see recipeReadReferences for the set and
-// for why a partial set would make this reading assert something false. A key
-// consumed only by a source coordinate, a local, a provides entry, an assertion,
-// the workload body, an artifacts entry or a pipeline step is read, and this
-// reading says so.
+// # The references compared against
+//
+// The references are those [RecipeTemplateReads] reports: every template the
+// Recipe's render evaluates against the node's context, imported content
+// included, resolved against libs and with each artifacts body read with the
+// delimiter pair the node's provider declares, artifactLeft and artifactRight.
+// That function is the one home of which templates those are and of how an
+// import is resolved, so a values mapping, a workload or an artifacts entry the
+// Recipe imports from a file or a library is read as the text the render
+// evaluates, exactly as an inline one is.
+//
+// The set is every template rather than the values mapping alone because the
+// reading asserts that a key is read by NOTHING. That is a claim over the whole
+// Recipe, so a corpus narrower than the whole Recipe makes it false rather than
+// approximate: a key a source coordinate, a local, a provides entry, an
+// assertion, the workload body, an artifacts entry or a pipeline step consumes
+// would be reported unread by the same run that obeys it.
 //
 // Only value INSTANCES are compared. A socket's valueSchema is a contract rather
 // than an authored instance and is not among the inputs here, so it can never be
 // reported; what a socket's declared default produces is an instance like any
 // other, and is read or unread on its own merits.
 //
-// A static walk cannot tell a deliberate don't-care from a mistake, which is why
-// the reading only ever advises. The bounds that follow from what can be read at
-// all:
+// # Bounds
 //
-//   - A Recipe with no inline valuesMapping is not read. That bound predates the
-//     wider reference set and is kept deliberately: it is the one authoring shape
-//     whose keys have never been compared, so turning the reading on for it would
-//     change which Recipes are examined rather than which templates are consulted,
-//     and the two are separate decisions.
-//   - A surface whose content the Recipe imports from a file or a library is not
-//     in hand here, so its references cannot be collected and no claim is made
-//     about the node's keys.
-//   - A template that fails to parse yields no reference set. Reporting every key
-//     as unread on a parse failure would bury the real diagnostic the evaluation
-//     raises for the same template, so nothing is reported instead.
+// A static walk cannot tell a deliberate don't-care from a mistake, which is why
+// the reading only ever advises. Every bound below silences the reading rather
+// than widening it, which is the fail-safe direction here: an unreported key
+// costs a reader one advisory they can still find by reading the Recipe, where a
+// wrongly reported one tells them their working configuration was ignored.
+//
+//   - A Recipe that declares no values mapping is not read. The render then takes
+//     the node's values whole as the values it hands the provider, rather than
+//     through a template, and whether such a Recipe's infra and per-connection
+//     keys are examined is a decision about which Recipes the reading covers
+//     rather than about which templates it consults.
+//   - A template that fails to parse, and an import that does not resolve, yield
+//     no reference set. Reporting every key as unread then would bury the real
+//     diagnostic the render raises for the same template, so nothing is reported
+//     instead.
 //   - The per-edge group is reported only where a reference names the literal
 //     path .context.uses.<alias>.values.<key>. A template that reaches the edge
 //     through an enclosing expression — iterating the uses map, indexing one edge
@@ -73,14 +86,16 @@ import (
 func unreadValueWarnings(
 	nodeID string,
 	recipe *types.Recipe,
+	libs RecipeTemplateLibraries,
+	artifactLeft, artifactRight string,
 	values, infra types.OrderedMap[any],
 	uses types.OrderedMap[types.EnrichedEdge],
 ) []Diagnostic {
-	if recipe == nil || recipe.Spec.ValuesMapping.Inline == "" {
+	if recipe == nil || recipe.Spec.ValuesMapping.IsEmpty() {
 		return nil
 	}
-	refs, readable := recipeReadReferences(recipe)
-	if !readable {
+	refs, err := RecipeTemplateReads(recipe, libs, artifactLeft, artifactRight)
+	if err != nil {
 		return nil
 	}
 	// A slice rather than a map: the groups are reported in this order on every
@@ -126,94 +141,6 @@ func unreadValueWarnings(
 		}
 	}
 	return warnings
-}
-
-// recipeReadReferences collects the references every authored template on this
-// Recipe makes, as the one corpus the unread-key reading compares a node's
-// authored keys against. readable is false where that corpus cannot be assembled
-// — some surface's content is not in hand, or one of them does not parse — and a
-// caller with no corpus makes no claim.
-//
-// # Why the set is every template rather than the values mapping
-//
-// The reading asserts that a key is read by NOTHING. That is a claim over the
-// whole Recipe, so a corpus narrower than the whole Recipe makes it false rather
-// than approximate: a key a source coordinate or a provides entry consumes is
-// reported unread by the same run that obeys it. Every block below is evaluated
-// as a Go template against a context carrying the node's own .values and .infra,
-// which is exactly the property that puts it in the corpus:
-//
-//   - the values mapping, the workload body, each artifacts entry and each
-//     pipeline step's input and gate, taken from [RecipeTemplateFields] rather
-//     than re-enumerated — that function is the one home of which fields those
-//     are, and a second list here would be free to drift from it;
-//   - each locals entry, each provides entry and each assertion, which the
-//     enumeration above deliberately leaves out because each has its own rules
-//     elsewhere. Those rules govern what a template may REFERENCE; this reading
-//     asks what it DOES reference, so the exclusion does not carry over;
-//   - the source block, walked by mapRecipeSourceTemplates, which is the one home
-//     of which parts of a source carry a template. It covers a scalar source whole
-//     as well as every string-valued field of the structured form.
-//
-// The last two are presented by [recipeBlockTemplates] rather than listed here,
-// because [RecipeTemplateReads] walks the same set and a block one of them listed
-// and the other did not would be read by one and missed by the other.
-//
-// # The direction a doubtful case is resolved in
-//
-// Every bound below silences the reading rather than widening it, which is the
-// fail-safe direction here: an unreported key costs a reader one advisory they
-// can still find by reading the Recipe, where a wrongly reported one tells them
-// their working configuration was ignored.
-//
-// An imported workload or artifacts entry — of the Recipe's own artifacts or of
-// its boundary block — carries no text at this point, so its
-// references cannot be collected and no claim is made — the same bound an
-// imported values mapping already carries. An artifacts body is parsed with the
-// default delimiter pair, which is not the pair every provider declares for that
-// field: read with the wrong pair such a body yields references its author never
-// made, or does not parse at all, and both outcomes only ever silence a warning.
-//
-// The collected order follows the enumerations except within a structured
-// source, whose walk is over a Go map. Nothing depends on it: the result is
-// consulted as a membership set and never emitted.
-func recipeReadReferences(recipe *types.Recipe) ([]string, bool) {
-	if recipe.Spec.Workload.Import != "" {
-		return nil, false
-	}
-	for _, entry := range recipe.Spec.Artifacts.All() {
-		if entry.Import != "" {
-			return nil, false
-		}
-	}
-	for _, entry := range recipe.Spec.Boundary.Artifacts.All() {
-		if entry.Import != "" {
-			return nil, false
-		}
-	}
-
-	var refs []string
-	collect := func(text string) bool {
-		if text == "" {
-			return true
-		}
-		found, err := gotmpl.CollectTemplateFieldAccesses(text)
-		if err != nil {
-			return false
-		}
-		refs = append(refs, found...)
-		return true
-	}
-
-	for _, field := range RecipeTemplateFields(recipe) {
-		if !collect(field.Text) {
-			return nil, false
-		}
-	}
-	if !recipeBlockTemplates(recipe, func(_, text string) bool { return collect(text) }) {
-		return nil, false
-	}
-	return refs, true
 }
 
 // enclosingPathRead reports whether any reference names a path that ENCLOSES

@@ -35,15 +35,25 @@ func uvGraph(nodeIDs []string, edges ...types.IREdge) *types.IRGraph {
 
 // uvWarnings runs the reading for one node through the same context assembly the
 // render loop uses, so the per-edge group is reached exactly as it is in a build.
+// The Recipe imports nothing and its provider declares the usual delimiter pair.
 //
 // The advisories come back as the lines a reader is shown, rendered through the
 // one display formatter, so the rows below keep asserting on the text a build
 // prints rather than on a shape only this reading produces.
 func uvWarnings(t *testing.T, nodeID string, graph *types.IRGraph, recipe *types.Recipe) []string {
 	t.Helper()
+	return uvWarningsWith(t, nodeID, graph, recipe, RecipeTemplateLibraries{}, "{{", "}}")
+}
+
+// uvWarningsWith is uvWarnings for a Recipe whose imports resolve against libs and
+// whose provider reads its artifacts bodies with the pair left and right.
+func uvWarningsWith(t *testing.T, nodeID string, graph *types.IRGraph, recipe *types.Recipe,
+	libs RecipeTemplateLibraries, left, right string,
+) []string {
+	t.Helper()
 	inject, injectRaw := BuildInjectPipe(nil)
 	ctx := AssembleNodeContext(nodeID, graph, NodeProvides{}, nil, inject, injectRaw, nil, nil)
-	raised := unreadValueWarnings(nodeID, recipe, ctx.Values, ctx.Infra, ctx.Context.Uses)
+	raised := unreadValueWarnings(nodeID, recipe, libs, left, right, ctx.Values, ctx.Infra, ctx.Context.Uses)
 	if raised == nil {
 		return nil
 	}
@@ -209,6 +219,8 @@ func TestUnreadValueWarnings_EnclosingUsesReadSilencesPerEdge(t *testing.T) {
 		mapp string
 	}{
 		{"iterate the whole uses map", `{{ range $alias, $edge := .context.uses }}{{ $alias }}{{ end }}`},
+		{"read every key through an enclosing range", `{{ range $alias, $edge := .context.uses }}` +
+			`{{ $edge.values.pool_size }}{{ $edge.values.statement_cache }}{{ end }}`},
 		{"reach one edge by index", `p: {{ (index .context.uses "main").values.pool_size }}`},
 		{"rebind one edge", `{{ with .context.uses.main }}p: {{ .values.pool_size }}{{ end }}`},
 		{"iterate the whole per-edge bag", `{{ range $k, $v := .context.uses.main.values }}{{ $k }}{{ end }}`},
@@ -268,10 +280,12 @@ func TestUnreadValueWarnings_DeterministicOrder(t *testing.T) {
 	}
 }
 
-// TestUnreadValueWarnings_NoInlineValuesMappingReadsNothing pins the bound: with
-// no inline mapping in hand there are no references to compare against, so no
-// claim is made about any group — including the per-connection one.
-func TestUnreadValueWarnings_NoInlineValuesMappingReadsNothing(t *testing.T) {
+// TestUnreadValueWarnings_NoValuesMappingReadsNothing pins the bounds: a Recipe
+// declaring no values mapping is not read, and where no reference set can be
+// taken — a mapping that does not parse, an import naming a library the catalog
+// does not hold — no claim is made about any group, the per-connection one
+// included.
+func TestUnreadValueWarnings_NoValuesMappingReadsNothing(t *testing.T) {
 	t.Parallel()
 
 	graph := uvGraph([]string{"api", "db"},
@@ -279,7 +293,7 @@ func TestUnreadValueWarnings_NoInlineValuesMappingReadsNothing(t *testing.T) {
 			Values: projOM("pool_size", 20)})
 
 	if got := uvWarnings(t, "api", graph, uvRecipe("")); got != nil {
-		t.Errorf("a Recipe with no inline valuesMapping produced warnings:\n%s", uvJoined(got))
+		t.Errorf("a Recipe with no valuesMapping produced warnings:\n%s", uvJoined(got))
 	}
 	if got := uvWarnings(t, "api", graph, nil); got != nil {
 		t.Errorf("a nil Recipe produced warnings:\n%s", uvJoined(got))
@@ -287,5 +301,37 @@ func TestUnreadValueWarnings_NoInlineValuesMappingReadsNothing(t *testing.T) {
 	// A mapping that does not parse yields no reference set, so nothing is said.
 	if got := uvWarnings(t, "api", graph, uvRecipe(`{{ .values.port `)); got != nil {
 		t.Errorf("an unparseable valuesMapping produced warnings:\n%s", uvJoined(got))
+	}
+	// Nor does an import that does not resolve: the libraries hold no Shared.
+	unresolved := &types.Recipe{
+		Metadata: types.RecipeMetadata{Name: "consumer-recipe"},
+		Spec:     types.RecipeSpec{ValuesMapping: types.ValuesMapping{Import: "Shared#/mappings/Pool"}},
+	}
+	if got := uvWarnings(t, "api", graph, unresolved); got != nil {
+		t.Errorf("a valuesMapping import that does not resolve produced warnings:\n%s", uvJoined(got))
+	}
+}
+
+// TestUnreadValueReportedForAnImportedMapping holds the reading to a Recipe whose
+// values mapping comes from a mapping library. The library entry's text is the
+// mapping the render evaluates, so the key it reads is silent and the one key it
+// never reads is reported, exactly as it would be from the same text inline.
+func TestUnreadValueReportedForAnImportedMapping(t *testing.T) {
+	t.Parallel()
+
+	graph := uvGraph([]string{"api"})
+	graph.Spec.ValuesMapping.Set("api", json.RawMessage(`{"port":8080,"orphan_value":"x"}`))
+	recipe := &types.Recipe{
+		Metadata: types.RecipeMetadata{Name: "consumer-recipe"},
+		Spec:     types.RecipeSpec{ValuesMapping: types.ValuesMapping{Import: "Shared#/mappings/Port"}},
+	}
+	libs := RecipeTemplateLibraries{Mappings: map[string]types.MappingLibrary{
+		"Shared": mappingLibraryFixture("Shared", map[string]string{"Port": `p: {{ .values.port }}`}),
+	}}
+
+	got := uvWarningsWith(t, "api", graph, recipe, libs, "{{", "}}")
+	want := `node "api": .values key "orphan_value" is read by no template in recipe "consumer-recipe" — correct the spelling, or remove the key`
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("warnings = %d:\n%s\nwant exactly:\n%s", len(got), uvJoined(got), want)
 	}
 }

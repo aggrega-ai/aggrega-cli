@@ -243,10 +243,10 @@ func templateReadsOf(doc templateReadDocument, libs RecipeTemplateLibraries, art
 // mapRecipeSourceTemplates, which is the one home of which parts of a source
 // carry one.
 //
-// It is one home because two readings walk exactly this set beside the
-// enumerated fields — the unread-key reading and [RecipeTemplateReads] — and a
-// block one of them walked and the other did not would be a template one reading
-// counts and the other silently misses.
+// It is the one statement of which blocks those are, and [RecipeTemplateReads] is
+// the one walk over them: every reading of what a Recipe's templates reference —
+// the unread-key reading among them — takes that function's answer rather than
+// walking the blocks itself, so no reading can count a block another misses.
 //
 // visit returning false stops the walk, and the walk then returns false; it
 // returns true when every text was visited. The source's structured form is a Go

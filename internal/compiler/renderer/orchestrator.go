@@ -1783,15 +1783,20 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		release = input.ResolveResult.Release
 	}
 
-	// Whether an attachment's FeatureRecipe reads the attachment's own inject
-	// entries itself, asked at attachment delivery only of an attachment naming a
-	// key its FeatureRecipe does not publish. The libraries are the ones the
-	// render resolves those imports against.
-	readsInjectDirective := injectDirectiveReader(RecipeTemplateLibraries{
+	// The libraries the render resolves a Recipe's or a FeatureRecipe's imported
+	// templates against, as the readings of what those templates reference take
+	// them: a reading resolving an import against any other set could read a
+	// different text from the one the render evaluates.
+	templateLibraries := RecipeTemplateLibraries{
 		Mappings:  input.MappingLibraries,
 		Workloads: input.WorkloadLibraries,
 		Artifacts: input.ArtifactLibraries,
-	}, engineFactory)
+	}
+
+	// Whether an attachment's FeatureRecipe reads the attachment's own inject
+	// entries itself, asked at attachment delivery only of an attachment naming a
+	// key its FeatureRecipe does not publish.
+	readsInjectDirective := injectDirectiveReader(templateLibraries, engineFactory)
 
 	// Per-node rendering. nodeIDs is sorted (topology author order for the
 	// deterministic walk); nodeOrder is the host node's position in that order,
@@ -2172,8 +2177,14 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		// by this point been replaced by the value it produced — so the local copy
 		// no longer carries the reference, and a reading given it would report a
 		// key the source coordinate consumes as read by nothing.
+		//
+		// An imported template is read as the text the render evaluates, through
+		// the libraries the render resolves it against, and an artifacts body with
+		// the delimiter pair this node's provider declares for it.
+		artifactDelims := declaredArtifactDelimiters(engine, true)
 		result.Warnings = append(result.Warnings,
-			unreadValueWarnings(nodeID, nodeRecipes[nodeID], tmplCtx.Values, tmplCtx.Infra, tmplCtx.Context.Uses)...)
+			unreadValueWarnings(nodeID, nodeRecipes[nodeID], templateLibraries, artifactDelims.Left, artifactDelims.Right,
+				tmplCtx.Values, tmplCtx.Infra, tmplCtx.Context.Uses)...)
 
 		hasWorkload := recipeWorkloadDeclared(recipe)
 

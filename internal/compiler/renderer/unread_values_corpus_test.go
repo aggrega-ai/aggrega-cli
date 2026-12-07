@@ -5,6 +5,8 @@ package renderer
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -141,43 +143,71 @@ func TestUnreadValueWarnings_EveryAuthoredTemplateCounts(t *testing.T) {
 	}
 }
 
-// TestUnreadValueWarnings_ImportedSurfaceMakesNoClaim pins the bound that makes
-// the wider reference set honest.
+// TestUnreadValueWarnings_ImportedSurfaceIsRead holds the corpus to the imported
+// forms of the surfaces that can be imported. A workload or an artifacts entry the
+// Recipe imports from a file or a library is the text the render evaluates, so a
+// key only that text reads is read; counting the Recipe's other templates as the
+// whole set would report it unread, which is the fault the wider set exists to
+// remove, reintroduced one field along.
 //
-// A workload body or an artifacts entry supplied by `$import:` carries no text
-// at this point, so the references it makes cannot be collected. Counting such a
-// Recipe's remaining templates as the whole set would report every key that
-// imported surface reads — which is the very fault the wider set exists to
-// remove, reintroduced one field along. No claim is made instead.
-func TestUnreadValueWarnings_ImportedSurfaceMakesNoClaim(t *testing.T) {
+// An artifacts body is read with the pair its provider declares, here [[ ]], so
+// the downstream target's own {{ }} syntax in the file is not taken for a
+// reference. The controls keep the table from passing vacuously: an imported text
+// reading a different key leaves the key reported, and an import that does not
+// resolve makes no claim at all, because the render raises its own fault there.
+func TestUnreadValueWarnings_ImportedSurfaceIsRead(t *testing.T) {
 	t.Parallel()
 
+	dir := t.TempDir()
+	writeTemplate := func(name, body string) string {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	const downstream = "\nname: {{ .Release.Name }}"
+	readsWorkload := writeTemplate("reads.workload.tmpl", "{{ .infra.only_here }}")
+	readsArtifact := writeTemplate("reads.artifact.yaml", "[[ .infra.only_here ]]"+downstream)
+	otherArtifact := writeTemplate("other.artifact.yaml", "[[ .infra.elsewhere ]]"+downstream)
+
+	libs := RecipeTemplateLibraries{Artifacts: map[string]types.ArtifactLibrary{
+		"Shared": artifactLibraryFixtureOrdered("Shared", "Config",
+			[]string{"a.yaml", "b.yaml"}, []string{"kind: A" + downstream, "[[ .infra.only_here ]]"}),
+	}}
+	importedArtifact := func(ref string) func(*types.RecipeSpec) {
+		return func(s *types.RecipeSpec) {
+			var m types.OrderedMap[types.ArtifactEntry]
+			m.Set("extra.yaml", types.ArtifactEntry{Import: ref})
+			s.Artifacts = m
+		}
+	}
+
 	graph := uvcGraph()
-
-	importedWorkload := uvcRecipe(func(s *types.RecipeSpec) {
-		s.Workload = types.WorkloadTemplate{Import: "./workload.yaml"}
-	})
-	if got := uvWarnings(t, "api", graph, importedWorkload); got != nil {
-		t.Errorf("an imported workload produced a claim about the node's keys:\n%s", uvJoined(got))
-	}
-
-	importedArtifact := uvcRecipe(func(s *types.RecipeSpec) {
-		var m types.OrderedMap[types.ArtifactEntry]
-		m.Set("extra.yaml", types.ArtifactEntry{Import: "./extra.yaml"})
-		s.Artifacts = m
-	})
-	if got := uvWarnings(t, "api", graph, importedArtifact); got != nil {
-		t.Errorf("an imported artifacts entry produced a claim about the node's keys:\n%s", uvJoined(got))
-	}
-
-	// Control: the same Recipes with the same surfaces written inline read
-	// nothing, so the key IS reported — which is what shows the two readings
-	// above were silenced by the import and not by the fixture.
-	inlineWorkload := uvcRecipe(func(s *types.RecipeSpec) {
-		s.Workload = types.WorkloadTemplate{Inline: "kind: Workload"}
-	})
-	if got := uvWarnings(t, "api", graph, inlineWorkload); !strings.Contains(uvJoined(got), `"only_here"`) {
-		t.Errorf("control: an inline workload reading nothing must leave the key reported; got:\n%s", uvJoined(got))
+	for _, c := range []struct {
+		block  string
+		mutate func(*types.RecipeSpec)
+		want   []string // nil where the node must be silent
+	}{
+		{block: "workload imported from a file", mutate: func(s *types.RecipeSpec) {
+			s.Workload = types.WorkloadTemplate{Import: readsWorkload}
+		}},
+		{block: "artifacts entry imported from a file", mutate: importedArtifact(readsArtifact)},
+		{block: "artifacts entry imported from a library bundle", mutate: importedArtifact("Shared#/artifacts/Config")},
+		{
+			block:  "CONTROL: the imported text reads a different key",
+			mutate: importedArtifact(otherArtifact),
+			want:   []string{`node "api": .infra key "only_here" is read by no template in recipe "consumer-recipe" — correct the spelling, or remove the key`},
+		},
+		{block: "CONTROL: an import that does not resolve makes no claim", mutate: func(s *types.RecipeSpec) {
+			s.Workload = types.WorkloadTemplate{Import: filepath.Join(dir, "absent.tmpl")}
+		}},
+	} {
+		got := uvWarningsWith(t, "api", graph, uvcRecipe(c.mutate), libs, "[[", "]]")
+		if uvJoined(got) != uvJoined(c.want) {
+			t.Errorf("%s:\n got:\n%s\n want:\n%s", c.block, uvJoined(got), uvJoined(c.want))
+		}
 	}
 }
 
