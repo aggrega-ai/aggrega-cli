@@ -63,7 +63,7 @@ func TestLazyLookup_BuildPathSurfaces_FromPinnedEnumeration(t *testing.T) {
 		m.Type.Set("core/datastore/mariadb", "compose/mariadb:1.0.0")
 		return m
 	}()}}}
-	if err := lazy.AssertManifestImplementsConsistency(consistent, "manifest.yaml"); err != nil {
+	if err := lazy.AssertManifestImplementsConsistency(t.Context(), consistent, "manifest.yaml"); err != nil {
 		t.Errorf("consistency must pass (recipe resolved from the pinned enumeration, implements matches): %v", err)
 	}
 	inconsistent := &types.Manifest{Spec: types.ManifestSpec{Mappings: types.ManifestMappings{Components: func() *types.MappingTier {
@@ -71,7 +71,7 @@ func TestLazyLookup_BuildPathSurfaces_FromPinnedEnumeration(t *testing.T) {
 		m.Type.Set("core/datastore/WRONG", "compose/mariadb:1.0.0")
 		return m
 	}()}}}
-	if err := lazy.AssertManifestImplementsConsistency(inconsistent, "manifest.yaml"); err == nil {
+	if err := lazy.AssertManifestImplementsConsistency(t.Context(), inconsistent, "manifest.yaml"); err == nil {
 		t.Errorf("consistency must fail when the mapped type does not match the recipe's implements")
 	}
 

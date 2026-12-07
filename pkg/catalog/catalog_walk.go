@@ -4,6 +4,7 @@
 package catalog
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -107,6 +108,44 @@ func readsWhereItLeads(path string) bool {
 		return false
 	}
 	return info.IsDir() || isYAMLDocument(path)
+}
+
+// readDocument reads the document a catalog walk handed on at path, under ctx: a
+// ctx already withdrawn reads nothing, and one withdrawn while the read is under
+// way ends it. Either way ctx's error is returned. A walk whose visit reads
+// through it and hands that error back therefore stops at the next document once
+// ctx is withdrawn, and inside the read it is parked in.
+//
+// What is named like a document need not be a file a read finishes on: a named
+// pipe parks its open until something writes to it, and an open cannot be
+// interrupted. So the read is raced against ctx rather than opened without
+// blocking, which would read such a pipe as an empty document instead of as what
+// is written to it; racing changes nothing for a read nobody withdraws. A
+// withdrawn read is left to finish on its own, parked for as long as the pipe
+// stays unwritten, and nothing it reads is used. Under a ctx nothing can withdraw
+// the read runs in place, with no race.
+func readDocument(ctx context.Context, path string) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if ctx.Done() == nil {
+		return os.ReadFile(path)
+	}
+	type read struct {
+		data []byte
+		err  error
+	}
+	done := make(chan read, 1)
+	go func() {
+		data, err := os.ReadFile(path)
+		done <- read{data, err}
+	}()
+	select {
+	case r := <-done:
+		return r.data, r.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // isYAMLDocument reports whether path is named like a YAML document, the one

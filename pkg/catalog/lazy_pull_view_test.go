@@ -109,7 +109,7 @@ func TestTheMappingCheckAsksNoRegistryForAnAncestor(t *testing.T) {
 			mapping.Type.Set("test/child:1.0.0", "probe/base-recipe:1.0.0")
 			manifest := &types.Manifest{Spec: types.ManifestSpec{Mappings: types.ManifestMappings{Components: mapping}}}
 
-			err := view.AssertManifestImplementsConsistency(manifest, "manifest.yaml")
+			err := view.AssertManifestImplementsConsistency(t.Context(), manifest, "manifest.yaml")
 			if tc.wantConsistent && err != nil {
 				t.Fatalf("a mapping onto a locally held base's Recipe must be consistent: %v", err)
 			}

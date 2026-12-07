@@ -980,11 +980,23 @@ func (l *LazyLookup) SetPins(pins Pins) {
 	// second SetPins after library discovery, or serve's per-request pins — drop the
 	// enumerated state so the next access re-folds against THESE pins; otherwise a
 	// newly-pinned library/recipe/aggregate (discovered after the first SetPins)
-	// would never be folded. The Tier-1 catalog-dir walk re-runs too (cheap; the
-	// maps rebuild identically from disk). The Component/Feature on-demand cascade
-	// reads l.pins directly, so it needs no invalidation here. The record of notices
-	// already printed is kept, so a file the re-run walk meets again is not
-	// announced again.
+	// would never be folded. The Component/Feature on-demand cascade reads l.pins
+	// directly, so it needs no invalidation here.
+	l.dropEnumeration()
+}
+
+// dropEnumeration returns the enumerated kinds — what buildRecipeIndexContext and
+// buildSchemaLibrariesContext build — to their unbuilt state, so the next access
+// walks the catalog directories and folds the pinned slots again from the start.
+// A change of pins is taken in this way (SetPins), and so is a build a withdrawn
+// context stopped part of the way: such a walk has placed some entities and not
+// others, and a walk run again over what it placed would meet each placed entity
+// as a duplicate of itself.
+//
+// The Tier-1 catalog-dir walk re-runs too (cheap; the maps rebuild identically
+// from disk). The record of notices already printed is kept, so a file the re-run
+// walk meets again is not announced again.
+func (l *LazyLookup) dropEnumeration() {
 	l.schemaLibrariesBuilt = false
 	l.recipeIndexBuilt = false
 	l.recipeCat = nil
@@ -2141,10 +2153,23 @@ func (l *LazyLookup) CheckDirectories() error {
 // if no resolution has run it yet, so asking costs a walk only where nothing else
 // would have paid for one. Unlike CheckDirectories it passes over a directory the
 // walk cannot enter, which this lookup has always answered as holding nothing.
+//
+// It walks under a background context, which nothing withdraws. A caller holding
+// a context uses CheckLinksContext, which runs the same walk under it.
 func (l *LazyLookup) CheckLinks() error {
+	return l.CheckLinksContext(context.Background())
+}
+
+// CheckLinksContext is CheckLinks under the caller's context. A walk the context
+// is withdrawn from ends, and the withdrawal is returned in place of an answer:
+// a walk that did not reach its end has not met every link. The walk is then run
+// again by the next question that needs it.
+func (l *LazyLookup) CheckLinksContext(ctx context.Context) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.buildRecipeIndex()
+	if err := l.buildRecipeIndexContext(ctx); err != nil {
+		return err
+	}
 	return l.linkFault
 }
 
@@ -2180,20 +2205,42 @@ func (l *LazyLookup) findWhatYouCan() catalogWalk {
 // cached so a best-effort caller (AsCatalogLookup) sees the resolvable set; a
 // caller that must reject (the conformance test; a future serve gate) observes the
 // returned error.
+//
+// It walks under a background context, which nothing withdraws, so the walk runs
+// to its end. A caller holding a context uses buildSchemaLibrariesContext.
 func (l *LazyLookup) buildSchemaLibraries() error {
+	invalid, _ := l.buildSchemaLibrariesContext(context.Background())
+	return invalid
+}
+
+// buildSchemaLibrariesContext is buildSchemaLibraries under the caller's context,
+// answering the first validation error as invalid and a withdrawal of ctx as
+// stopped.
+//
+// A ctx withdrawn before the walk reaches its end stops it, between two documents
+// or inside a read (readDocument), and the pinned slots are not folded. The build
+// marks itself done before it walks, as every build that runs once does
+// (outsideProbe), so a stopped build hands that mark back together with every
+// entity the walk had placed (dropEnumeration): the next access walks again rather
+// than reading part of the set as the whole of it.
+func (l *LazyLookup) buildSchemaLibrariesContext(ctx context.Context) (invalid, stopped error) {
 	l.releaseHeldNotices("SchemaLibrary")
 	if l.schemaLibrariesBuilt {
-		return nil
+		return nil, nil
 	}
 	l.schemaLibrariesBuilt = true
 	defer l.outsideProbe("SchemaLibrary")()
 	var firstErr error
 	w := l.findWhatYouCan()
 	for position, dir := range l.catalogDirs {
-		_ = w.walk(dir, func(path string) error {
-			data, rerr := os.ReadFile(path)
+		// The walk passes over what it cannot read and every link leading out, so
+		// the one error it returns is the withdrawal of ctx, handed back by visit.
+		if err := w.walk(dir, func(path string) error {
+			data, rerr := readDocument(ctx, path)
 			if rerr != nil {
-				return nil
+				// A read that failed is passed over; one a withdrawal cut short
+				// stops the walk.
+				return ctx.Err()
 			}
 			var hdr fileHeader
 			if uerr := yaml.Unmarshal(data, &hdr); uerr != nil || hdr.Kind != "SchemaLibrary" {
@@ -2217,13 +2264,16 @@ func (l *LazyLookup) buildSchemaLibraries() error {
 			claimShellLibrary(l, l.schemaLibraryVersions, "SchemaLibrary", lib, schemaLibraryMeta, path, data, data,
 				authoredOrigin(path), position)
 			return nil
-		})
+		}); err != nil {
+			l.dropEnumeration()
+			return nil, err
+		}
 	}
 	// Tier-2: fold lockfile-pinned SchemaLibrary cache slots, after the Tier-1 walk
 	// so a locally-authored library wins. Registry-pinned libraries live in the
 	// cache, not the catalog dirs, so without this the lazy backing cannot see them.
 	l.foldPinnedCacheEntities(map[string]bool{"SchemaLibrary": true})
-	return firstErr
+	return firstErr, nil
 }
 
 // LocalRecipePath returns the writable filesystem path a Tier-1 (catalog-
@@ -2366,10 +2416,26 @@ func (l *LazyLookup) localPathFor(kind, scope, name, version string) (string, bo
 // A link leading out of a directory's root is the one thing this walk meets and
 // does not read: it is passed over, and the first one met is recorded as the halt
 // CheckLinks answers with.
+//
+// It walks under a background context, which nothing withdraws, so the walk runs
+// to its end. A caller holding a context uses buildRecipeIndexContext.
 func (l *LazyLookup) buildRecipeIndex() {
+	_ = l.buildRecipeIndexContext(context.Background())
+}
+
+// buildRecipeIndexContext is buildRecipeIndex under the caller's context, and
+// returns the withdrawal of ctx when it stops the walk.
+//
+// A ctx withdrawn before the walk reaches its end stops it, between two documents
+// or inside a read (readDocument), and the pinned slots are not folded. The build
+// marks itself done before it walks, as every build that runs once does
+// (outsideProbe), so a stopped build hands that mark back together with every
+// entity the walk had placed (dropEnumeration): the next access walks again rather
+// than serving part of the index as the whole of it.
+func (l *LazyLookup) buildRecipeIndexContext(ctx context.Context) error {
 	l.releaseHeldNotices("recipe shell")
 	if l.recipeIndexBuilt {
-		return
+		return nil
 	}
 	l.recipeIndexBuilt = true
 	defer l.outsideProbe("recipe shell")()
@@ -2385,10 +2451,15 @@ func (l *LazyLookup) buildRecipeIndex() {
 		return nil
 	}
 	for position, dir := range l.catalogDirs {
-		_ = w.walk(dir, func(path string) error {
-			data, rerr := os.ReadFile(path)
+		// The walk passes over what it cannot read, and records a link leading out
+		// without stopping, so the one error it returns is the withdrawal of ctx,
+		// handed back by visit.
+		if err := w.walk(dir, func(path string) error {
+			data, rerr := readDocument(ctx, path)
 			if rerr != nil {
-				return nil
+				// A read that failed is passed over; one a withdrawal cut short
+				// stops the walk.
+				return ctx.Err()
 			}
 			var hdr fileHeader
 			if uerr := yaml.Unmarshal(data, &hdr); uerr != nil {
@@ -2403,7 +2474,10 @@ func (l *LazyLookup) buildRecipeIndex() {
 			}
 			l.foldRecipeShellEntity(hdr.Kind, data, data, path, "", "", position)
 			return nil
-		})
+		}); err != nil {
+			l.dropEnumeration()
+			return err
+		}
 	}
 	// Tier-2: fold every lockfile-pinned cache slot of the recipe-shell kinds,
 	// under the SAME verify-on-read / pin discipline the Component cascade uses. A
@@ -2414,6 +2488,7 @@ func (l *LazyLookup) buildRecipeIndex() {
 	l.foldPinnedCacheEntities(map[string]bool{
 		"Recipe": true, "FeatureRecipe": true, "Aggregate": true, "MappingLibrary": true, "WorkloadLibrary": true, "ArtifactLibrary": true, "Plugin": true,
 	})
+	return nil
 }
 
 // foldRecipeShellEntity parses one enumerated recipe-shell entity (Recipe,
@@ -2942,12 +3017,28 @@ func (l *LazyLookup) announce(line string) {
 // matcher methods read, so RecipeLookupWithManifest, VerifyRecipeResolution, and
 // SubAggregateLoader run verbatim against the lazy set. Built on first call;
 // nil-and-rebuilt after Reset so an edited workspace re-walks.
+//
+// It builds under a background context, which nothing withdraws, so it always
+// answers a shell. A caller holding a context uses recipeCatalogContext.
 func (l *LazyLookup) recipeCatalog() *Catalog {
+	shell, _ := l.recipeCatalogContext(context.Background())
+	return shell
+}
+
+// recipeCatalogContext is recipeCatalog under the caller's context. A ctx
+// withdrawn while either walk the shell is built from runs stops that walk, and
+// the withdrawal is returned with no shell: the shell is never built over a walk
+// that did not reach its end.
+func (l *LazyLookup) recipeCatalogContext(ctx context.Context) (*Catalog, error) {
 	if l.recipeCat != nil {
-		return l.recipeCat
+		return l.recipeCat, nil
 	}
-	l.buildRecipeIndex()
-	_ = l.buildSchemaLibraries()
+	if err := l.buildRecipeIndexContext(ctx); err != nil {
+		return nil, err
+	}
+	if _, stopped := l.buildSchemaLibrariesContext(ctx); stopped != nil {
+		return nil, stopped
+	}
 	l.recipeCat = &Catalog{
 		Recipes:                 l.recipes,
 		FeatureRecipes:          l.featureRecipes,
@@ -2988,7 +3079,7 @@ func (l *LazyLookup) recipeCatalog() *Catalog {
 		// as if none existed.
 		componentsNotLoaded: true,
 	}
-	return l.recipeCat
+	return l.recipeCat, nil
 }
 
 // DefaultLibraries returns, for every library name this view holds on each of the
@@ -3112,10 +3203,20 @@ func (l *LazyLookup) AggregateLookup() resolver.AggregateLookup {
 // carries recipes and libraries but no Component index, so the shell's own
 // resolver would find no ancestry and the gate would refuse every mapping onto a
 // base's Recipe — silently, and only on this path.
-func (l *LazyLookup) VerifyManifestImplementsConsistency(manifest *types.Manifest, manifestPath string) []error {
+//
+// The recipe set is enumerated on first need by walking the catalog directories,
+// and that walk runs under ctx. A ctx withdrawn before the walk reaches its end
+// stops it and is returned as the error, with no findings: a mapping is never
+// judged against part of the set. The findings are the verdict's; the error is
+// only ever the withdrawal.
+func (l *LazyLookup) VerifyManifestImplementsConsistency(ctx context.Context, manifest *types.Manifest, manifestPath string) ([]error, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.recipeCatalog().VerifyManifestImplementsConsistency(manifest, manifestPath, l.componentAncestry)
+	shell, err := l.recipeCatalogContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return shell.VerifyManifestImplementsConsistency(manifest, manifestPath, l.componentAncestry), nil
 }
 
 // AssertManifestImplementsConsistency joins the findings
@@ -3124,9 +3225,13 @@ func (l *LazyLookup) VerifyManifestImplementsConsistency(manifest *types.Manifes
 // verdict from the gate alone; a caller that carries the findings onward reads
 // them from the verify form instead. The two share one producer, so a halting and
 // a reporting surface can never come to disagree about which mappings are
-// inconsistent.
-func (l *LazyLookup) AssertManifestImplementsConsistency(manifest *types.Manifest, manifestPath string) error {
-	return errors.Join(l.VerifyManifestImplementsConsistency(manifest, manifestPath)...)
+// inconsistent. A withdrawal of ctx the verify form returns is returned as it is.
+func (l *LazyLookup) AssertManifestImplementsConsistency(ctx context.Context, manifest *types.Manifest, manifestPath string) error {
+	findings, err := l.VerifyManifestImplementsConsistency(ctx, manifest, manifestPath)
+	if err != nil {
+		return err
+	}
+	return errors.Join(findings...)
 }
 
 // componentAncestry is this view's ComponentAncestryResolver: it walks the

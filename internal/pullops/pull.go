@@ -702,13 +702,13 @@ func Run(ctx context.Context, cfg Config) (Result, error) {
 	// anything is resolved or pinned, as it halts a build: the view passes such a
 	// link over unread, and pinning around it could record another entity of the
 	// name it stands for.
-	if err := lazyView.CheckLinks(); err != nil {
+	if err := lazyView.CheckLinksContext(ctx); err != nil {
 		return Result{}, err
 	}
 	// Verify the Manifest's mapping table is consistent before the closure walk,
 	// so the run halts on a mismatched mapping with the same Loud Guardrail the
 	// build does (lock/build parity).
-	if err := lazyView.AssertManifestImplementsConsistency(manifest, manRes.Path); err != nil {
+	if err := lazyView.AssertManifestImplementsConsistency(ctx, manifest, manRes.Path); err != nil {
 		return Result{}, err
 	}
 

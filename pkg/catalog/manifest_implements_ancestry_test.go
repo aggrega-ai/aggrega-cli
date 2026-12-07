@@ -333,14 +333,14 @@ func TestLazyLookup_AssertManifestImplementsConsistency_Ancestry(t *testing.T) {
 	satisfied := ancestryManifest(map[string]string{
 		"enterprise/ancestry/leaf:1.0.0": "compose/ancestry-base:1.0.0",
 	}, "enterprise/ancestry/leaf:1.0.0")
-	if err := lazy.AssertManifestImplementsConsistency(satisfied, "manifest.yaml"); err != nil {
+	if err := lazy.AssertManifestImplementsConsistency(t.Context(), satisfied, "manifest.yaml"); err != nil {
 		t.Errorf("the build path must satisfy a two-level chain through the base's Recipe: %v", err)
 	}
 
 	unrelated := ancestryManifest(map[string]string{
 		"enterprise/ancestry/leaf:1.0.0": "compose/ancestry-other:1.0.0",
 	}, "enterprise/ancestry/leaf:1.0.0")
-	err := lazy.AssertManifestImplementsConsistency(unrelated, "manifest.yaml")
+	err := lazy.AssertManifestImplementsConsistency(t.Context(), unrelated, "manifest.yaml")
 	if err == nil {
 		t.Fatal("the build path must still halt on an unrelated implements")
 	}
@@ -351,7 +351,7 @@ func TestLazyLookup_AssertManifestImplementsConsistency_Ancestry(t *testing.T) {
 	cyclic := ancestryManifest(map[string]string{
 		"core/ancestry/cyc-a:1.0.0": "compose/ancestry-other:1.0.0",
 	}, "core/ancestry/cyc-a:1.0.0")
-	cerr := lazy.AssertManifestImplementsConsistency(cyclic, "manifest.yaml")
+	cerr := lazy.AssertManifestImplementsConsistency(t.Context(), cyclic, "manifest.yaml")
 	if cerr == nil {
 		t.Fatal("a cyclic chain must be reported on the build path")
 	}

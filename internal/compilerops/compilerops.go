@@ -415,7 +415,11 @@ func ResolveClosure(ctx context.Context, in ClosureInputs) (*ResolvedClosure, *C
 	// the entity it stands for would otherwise resolve another of the same name, or
 	// report nothing behind a halt that names no link. Every use of the view below
 	// comes after this one, and none of the steps above has any use for it.
-	if err := in.View.CheckLinks(); err != nil {
+	//
+	// This is also where the view first walks the catalog directories, reading
+	// every document they hold, and the walk runs under ctx: a stop delivered while
+	// it runs ends it, and is returned here as the closure-walk stage's failure.
+	if err := in.View.CheckLinksContext(ctx); err != nil {
 		return nil, &ClosureError{
 			Stage: ClosureStageComputeClosure,
 			msg:   err.Error(),
@@ -441,7 +445,16 @@ func ResolveClosure(ctx context.Context, in ClosureInputs) (*ResolvedClosure, *C
 	//
 	// Unlike the shape gate, this one produces findings rather than a failure. The
 	// verdict belongs to the caller — see ResolvedClosure.ManifestConsistencyFindings.
-	consistencyFindings := in.View.VerifyManifestImplementsConsistency(manifest, manRes.Path)
+	// Its one failure is a stop delivered while it walks the catalog directories,
+	// returned at the same stage as a stop met above.
+	consistencyFindings, err := in.View.VerifyManifestImplementsConsistency(ctx, manifest, manRes.Path)
+	if err != nil {
+		return nil, &ClosureError{
+			Stage: ClosureStageComputeClosure,
+			msg:   err.Error(),
+			err:   err,
+		}
+	}
 	aggRes, err := resolver.ResolveAggregate(in.WorkspaceRoot, releaseDir, in.ReleasePath, rel.Spec.Aggregate, in.View.AggregateLookup(), nil)
 	if err != nil {
 		return nil, &ClosureError{
