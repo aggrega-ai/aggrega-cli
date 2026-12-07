@@ -351,3 +351,41 @@ func TestGPUSynthesis_ExtendedResourceAndRuntimeClass_E2E(t *testing.T) {
 		t.Errorf("cpu/memory must survive alongside the extended key in %s:\n%s", path, dep)
 	}
 }
+
+// TestOutputLabels_FeatureAttachmentDocuments pins that the documents a Feature
+// attachment emits carry the host Recipe's author-owned output labels: the
+// attachment's resources share the host Component's realization posture. The
+// attached FeatureRecipe's ConfigMap carries the host's outputLabels and the
+// host's promoted outputComponentLabels beside the provenance labels, and the
+// host's own documents carry the same set.
+func TestOutputLabels_FeatureAttachmentDocuments(t *testing.T) {
+	t.Parallel()
+	res := pipelinetest.Build(t, pipelinetest.Input{
+		ReleasePath: "testdata/output-labels/helm-attachment-release/releases/r.yaml",
+		CatalogPaths: []string{
+			olBase, "testdata/output-labels/helm", "testdata/output-labels/helm-attachment",
+		},
+	})
+
+	att, path := findFile(res.Artifacts, "dist/frontend/", "attached-config")
+	if att == "" {
+		t.Fatalf("attachment document not found; files: %v", sortedKeys(res.Artifacts))
+	}
+	for _, want := range []string{
+		"hosting: self-hosted",
+		"example.io/team: platform",
+		"component.aggrega.ai/type: server",
+		"aggrega.ai/component-id: cfr--frontend--cross-namespace-routing",
+	} {
+		if !strings.Contains(att, want) {
+			t.Errorf("attachment document %s lacks %q:\n%s", path, want, att)
+		}
+	}
+	host, hostPath := findFile(res.Artifacts, "dist/frontend/", "web-config")
+	if host == "" {
+		t.Fatalf("host document not found; files: %v", sortedKeys(res.Artifacts))
+	}
+	if !strings.Contains(host, "hosting: self-hosted") {
+		t.Errorf("host document %s lacks the output label:\n%s", hostPath, host)
+	}
+}

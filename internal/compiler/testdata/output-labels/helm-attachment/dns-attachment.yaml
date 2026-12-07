@@ -1,0 +1,18 @@
+apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: k8s-dns-patcher-attached
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: "core/k8s-dns-resolver"
+  injectMapping: |
+    {}
+  artifacts:
+    attached-config.yaml: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: {{ .context.instance_id }}-attached-config
+      data:
+        TARGET_VAR: {{ .infra.target_var }}
