@@ -458,9 +458,9 @@ func contractField(f ContractResolutionFailure) string {
 	}
 	field := f.Pillar
 	switch f.Pillar {
-	case "values":
+	case types.PillarValues:
 		field = "valueSchema"
-	case "infra":
+	case types.PillarInfra:
 		field = "infraSchema"
 	}
 	return fmt.Sprintf(".spec.usesSchema.%s.%s", f.Socket, field)

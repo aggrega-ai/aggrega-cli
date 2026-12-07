@@ -125,12 +125,12 @@ func (m AnnotationBindingMaps) Len() int {
 func (m AnnotationBindingMaps) Lookup(path string) (string, bool) {
 	for _, p := range m.Infra {
 		if p == path {
-			return "infra", true
+			return PillarInfra, true
 		}
 	}
 	for _, p := range m.Values {
 		if p == path {
-			return "values", true
+			return PillarValues, true
 		}
 	}
 	return "", false

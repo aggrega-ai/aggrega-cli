@@ -116,10 +116,12 @@ var componentValuesConformToTheType = constraint.Check[
 		if !resolved {
 			return nil
 		}
-		return pillarObjections(s, "values", contract,
-			v.AuthoredValuesPillar(s.NodeID(), "values"),
+		return pillarObjections(s, types.PillarValues, contract,
+			v.AuthoredValuesPillar(s.NodeID(), types.PillarValues),
 			v.ResolvedParameterContext(s.SourceFile()),
-			func(path string) []constraint.HeldBackNote { return v.HeldBackDetail(componentType, "values", path) })
+			func(path string) []constraint.HeldBackNote {
+				return v.HeldBackDetail(componentType, types.PillarValues, path)
+			})
 	},
 }
 
@@ -176,10 +178,12 @@ var componentInfraConformsToTheType = constraint.Check[
 		if !resolved {
 			return nil
 		}
-		return pillarObjections(s, "infra", contract,
+		return pillarObjections(s, types.PillarInfra, contract,
 			v.ReleaseComponentInfra(s.NodeID()),
 			v.ResolvedParameterContext(s.SourceFile()),
-			func(path string) []constraint.HeldBackNote { return v.HeldBackDetail(componentType, "infra", path) })
+			func(path string) []constraint.HeldBackNote {
+				return v.HeldBackDetail(componentType, types.PillarInfra, path)
+			})
 	},
 }
 
@@ -230,7 +234,7 @@ var connectionValuesConformToTheSocket = constraint.Check[
 		if !resolved {
 			return nil
 		}
-		return pillarObjections(s, "values", contract,
+		return pillarObjections(s, types.PillarValues, contract,
 			v.PerEdgeValues(s.NodeID(), s.SocketName(), s.AliasName()),
 			v.ResolvedParameterContext(s.SourceFile()), nil)
 	},
@@ -280,7 +284,7 @@ var connectionInfraConformsToTheSocket = constraint.Check[
 		if !resolved {
 			return nil
 		}
-		return pillarObjections(s, "infra", contract,
+		return pillarObjections(s, types.PillarInfra, contract,
 			v.ReleasePerEdgeInfra(node, socket, alias),
 			v.ResolvedParameterContext(s.SourceFile()), nil)
 	},

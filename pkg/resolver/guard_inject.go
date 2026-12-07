@@ -62,7 +62,7 @@ func ComponentProvidesKeys(comp types.Component, libraries map[string]types.Sche
 // pillar or one that declares no properties. Only the names are read; no value
 // and no default is.
 func ComponentValuesKeys(comp types.Component, libraries map[string]types.SchemaLibrary) map[string]bool {
-	return pillarKeysFromSchema(comp.Spec.Schema, "values", libraries)
+	return pillarKeysFromSchema(comp.Spec.Schema, types.PillarValues, libraries)
 }
 
 // FeatureProvidesKeys returns the provides-pillar keys a Feature declares in its

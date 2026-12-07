@@ -472,7 +472,7 @@ func expandBindingScalar(
 	if value == "" {
 		return out, nil
 	}
-	if pillar == "infra" {
+	if pillar == types.PillarInfra {
 		types.SetLeafAtPath(&out.Infra, path, value)
 	}
 	// A Release-side binding whose single path lives in Maps.Values contributes
@@ -534,7 +534,7 @@ func expandBindingStructured(
 			))
 			continue
 		}
-		if pillar == "infra" {
+		if pillar == types.PillarInfra {
 			types.SetLeafAtPath(&out.Infra, subkey, subvalue)
 		}
 		// A subkey routing to the other side's pillar contributes nothing here, on
@@ -580,7 +580,7 @@ func synthesizeAggregateFeatureFromAnnotation(
 		if err != nil {
 			return out, []error{wrapAnnotationOpsErrorStage(key, "parse", err)}
 		}
-		if *value.Scalar != "" && pillar == "values" {
+		if *value.Scalar != "" && pillar == types.PillarValues {
 			types.SetLeafAtPath(&out.Values, path, *value.Scalar)
 		}
 		return out, nil
@@ -600,7 +600,7 @@ func synthesizeAggregateFeatureFromAnnotation(
 				))
 				continue
 			}
-			if pillar == "values" {
+			if pillar == types.PillarValues {
 				types.SetLeafAtPath(&out.Values, subkey, subvalue)
 			}
 		}

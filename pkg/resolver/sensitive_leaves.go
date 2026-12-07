@@ -87,9 +87,9 @@ func (s SensitiveLeaves) holdsBeneath(pillar, path string) bool {
 // of which pillars those are, read by both directions of the covering question.
 func (s SensitiveLeaves) withheldPillar(pillar string) map[string]bool {
 	switch pillar {
-	case "values":
+	case types.PillarValues:
 		return s.Values
-	case "infra":
+	case types.PillarInfra:
 		return s.Infra
 	}
 	return nil
@@ -168,8 +168,8 @@ func DeclaredSensitiveLeaves(compiled compactform.Schema) SensitiveLeaves {
 		name string
 		dest map[string]bool
 	}{
-		{"values", out.Values},
-		{"infra", out.Infra},
+		{types.PillarValues, out.Values},
+		{types.PillarInfra, out.Infra},
 		{"provides", out.Provides},
 	} {
 		pillarNode, ok := pillarSubSchema(compiled, pillar.name)
@@ -204,10 +204,10 @@ func DeclaredSensitiveLeaves(compiled compactform.Schema) SensitiveLeaves {
 // compile materialises.
 func DeclaredSocketSensitiveLeaves(catalog CatalogLookup, compType, socket string) SensitiveLeaves {
 	out := SensitiveLeaves{}
-	if compiled, ok := CompileSocketPillarSchema(catalog, compType, socket, "values"); ok {
+	if compiled, ok := CompileSocketPillarSchema(catalog, compType, socket, types.PillarValues); ok {
 		out.Values = DeclaredSensitiveLeaves(compiled).Values
 	}
-	if compiled, ok := CompileSocketPillarSchema(catalog, compType, socket, "infra"); ok {
+	if compiled, ok := CompileSocketPillarSchema(catalog, compType, socket, types.PillarInfra); ok {
 		out.Infra = DeclaredSensitiveLeaves(compiled).Infra
 	}
 	return out

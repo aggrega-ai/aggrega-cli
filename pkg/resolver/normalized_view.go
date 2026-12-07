@@ -750,7 +750,7 @@ func (v *normalizedView) resolveTypeContracts(componentType string) {
 		return
 	}
 	for socket := range catComp.Spec.UsesSchema.All() {
-		for _, pillar := range []string{"values", "infra"} {
+		for _, pillar := range []string{types.PillarValues, types.PillarInfra} {
 			s, d, e := compileSocketPillarSchema(v.catalog, componentType, socket, pillar)
 			v.socketContracts[socketPillarKey{componentType: componentType, socket: socket, pillar: pillar}] =
 				resolvedContract{schema: s, declared: d, err: e}
@@ -1583,7 +1583,7 @@ func (v *normalizedView) CompiledSocketValueSchema(
 	componentType string, socket string,
 ) (map[string]any, bool) {
 	return v.socketContracts[socketPillarKey{
-		componentType: componentType, socket: socket, pillar: "values",
+		componentType: componentType, socket: socket, pillar: types.PillarValues,
 	}].resolved()
 }
 
@@ -1594,7 +1594,7 @@ func (v *normalizedView) CompiledSocketInfraSchema(
 	componentType string, socket string,
 ) (map[string]any, bool) {
 	return v.socketContracts[socketPillarKey{
-		componentType: componentType, socket: socket, pillar: "infra",
+		componentType: componentType, socket: socket, pillar: types.PillarInfra,
 	}].resolved()
 }
 

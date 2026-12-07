@@ -7,6 +7,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -126,14 +128,24 @@ func TestPillarCoordinateValuesAreOneDeclaration(t *testing.T) {
 	if PillarRootInfra != PillarInfra+"." {
 		t.Errorf("PillarRootInfra = %q, want %q", PillarRootInfra, PillarInfra+".")
 	}
-	for _, file := range []string{
-		"../../internal/compiler/constraint/traversal.go",
-		"../../internal/compiler/ir/features.go",
-		"../../internal/compiler/ir/builder.go",
-		"../../internal/compiler/ir/schema_defaults.go",
-		"../resolver/document_view.go",
-		"../resolver/normalized_view.go",
-	} {
+	var files []string
+	for _, dir := range []string{".", "../../internal/compiler/constraint", "../../internal/compiler/ir", "../resolver"} {
+		matches, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range matches {
+			base := filepath.Base(f)
+			if strings.HasSuffix(base, "_test.go") || strings.HasSuffix(base, "_gen.go") || base == "leaf_coordinate.go" {
+				continue
+			}
+			files = append(files, f)
+		}
+	}
+	if len(files) == 0 {
+		t.Fatal("no source files found to scan")
+	}
+	for _, file := range files {
 		fset := token.NewFileSet()
 		parsed, err := parser.ParseFile(fset, file, nil, 0)
 		if err != nil {

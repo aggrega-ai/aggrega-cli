@@ -76,9 +76,9 @@ type UsesSchemaEntry struct {
 // does not retain it past the entry's lifetime.
 func (e *UsesSchemaEntry) PillarNode(pillar string) *yaml.Node {
 	switch pillar {
-	case "values":
+	case PillarValues:
 		return &e.ValueSchema
-	case "infra":
+	case PillarInfra:
 		return &e.InfraSchema
 	default:
 		return nil
