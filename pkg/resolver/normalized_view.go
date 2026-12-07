@@ -57,6 +57,11 @@ import (
 // generated text of the base itself (viewbases_gen.go in the constraint
 // package), which is the one place that reasoning is written.
 //
+// TestNormalizedViewAnswersNoDocumentStageFact is what holds that universal: it
+// fails when a method declared on this type carries the name of any fact the
+// generated document view declares, so a body that restores such an answer
+// cannot be added unnoticed.
+//
 // The parameter names the Aggregate's contract declares are the one such fact
 // this could answer and does not. They survive normalization, so the value is
 // still reachable from here — but the presentation of the authored document

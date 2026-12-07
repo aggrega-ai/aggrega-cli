@@ -5,6 +5,12 @@ package resolver
 
 import (
 	"errors"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
@@ -449,4 +455,102 @@ func sameSchema(a, b compactform.Schema) bool {
 		return false
 	}
 	return string(left) == string(right)
+}
+
+// No method declared on normalizedView answers a fact of one authored document.
+//
+// The document-stage facts are read from the generated document view contract
+// rather than listed here, minus whatever the stage-neutral view already
+// carries. The methods the type declares are read from its sources, because its
+// reflected method set also holds the refusals promoted from the embedded base,
+// and those are the point of the embedding.
+func TestNormalizedViewAnswersNoDocumentStageFact(t *testing.T) {
+	t.Parallel()
+
+	documentStage := map[string]bool{}
+	doc := reflect.TypeOf((*constraint.DocumentView)(nil)).Elem()
+	shared := reflect.TypeOf((*constraint.View)(nil)).Elem()
+	for i := 0; i < doc.NumMethod(); i++ {
+		name := doc.Method(i).Name
+		if _, inherited := shared.MethodByName(name); !inherited {
+			documentStage[name] = true
+		}
+	}
+	if len(documentStage) == 0 {
+		t.Fatal("the generated document view declares no document-stage fact, so nothing is checked")
+	}
+
+	sources, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	declared := 0
+	for _, path := range sources {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		methods := normalizedViewMethodsIn(t, path, nil)
+		declared += len(methods)
+		for _, name := range methods {
+			if documentStage[name] {
+				t.Errorf("%s declares %s on normalizedView, a fact of one authored document; the normalized stage refuses it through the embedded base", path, name)
+			}
+		}
+	}
+	if declared == 0 {
+		t.Fatal("no method declared on normalizedView was found, so the source read checks nothing")
+	}
+
+	// The read itself finds a planted declaration, so a zero above is not a
+	// reader that matches nothing.
+	planted := normalizedViewMethodsIn(t, "planted.go", []byte("package resolver\n\nfunc (v *normalizedView) Planted() {}\n"))
+	if len(planted) != 1 || planted[0] != "Planted" {
+		t.Fatalf("the source read returned %v for a planted method", planted)
+	}
+}
+
+// normalizedViewMethodsIn returns the names of the methods the source declares
+// on normalizedView, none for a generated file. It reads path unless src is
+// supplied.
+func normalizedViewMethodsIn(t *testing.T, path string, src []byte) []string {
+	t.Helper()
+	var input any
+	if src != nil {
+		input = src
+	}
+	file, err := parser.ParseFile(token.NewFileSet(), path, input, parser.ParseComments)
+	if err != nil {
+		t.Fatalf("parse %s: %v", path, err)
+	}
+	if isGeneratedSource(file) {
+		return nil
+	}
+	var names []string
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Recv == nil || len(fn.Recv.List) != 1 {
+			continue
+		}
+		recv := fn.Recv.List[0].Type
+		if star, isPtr := recv.(*ast.StarExpr); isPtr {
+			recv = star.X
+		}
+		if ident, isIdent := recv.(*ast.Ident); isIdent && ident.Name == "normalizedView" {
+			names = append(names, fn.Name.Name)
+		}
+	}
+	return names
+}
+
+// isGeneratedSource reports whether the file carries the standard generated-code
+// marker.
+func isGeneratedSource(file *ast.File) bool {
+	for _, group := range file.Comments {
+		for _, c := range group.List {
+			if strings.HasPrefix(c.Text, "// Code generated ") && strings.HasSuffix(c.Text, " DO NOT EDIT.") {
+				return true
+			}
+		}
+	}
+	return false
 }
