@@ -401,11 +401,6 @@ type scopeKey struct {
 	leaf     string
 }
 
-const (
-	pillarValues = "values"
-	pillarInfra  = "infra"
-)
-
 // attachmentScope is the authoring scope one attachment contribution came
 // from. The per-node merge compares scopes so a same-instance-name contest
 // at one leaf resolves by where the contribution was authored rather than
@@ -906,7 +901,7 @@ func validateNodeAttachments(
 		if !ok {
 			continue
 		}
-		for _, pillar := range []string{pillarValues, pillarInfra} {
+		for _, pillar := range []string{types.PillarValues, types.PillarInfra} {
 			pillarEntity, prefix := entity, fmt.Sprintf(".spec.components.%s.features.%s", nodeID, name)
 			file := ""
 			onAnnotation := false
@@ -917,7 +912,7 @@ func validateNodeAttachments(
 				}
 			}
 			payload := entry.Values
-			if pillar == pillarInfra {
+			if pillar == types.PillarInfra {
 				payload = entry.Infra
 			}
 			found := resolver.ValidatePillarConformance(
@@ -970,9 +965,9 @@ var positioningOrder = []string{
 // as a whole — names no document.
 func pillarDocument(pillar string) string {
 	switch pillar {
-	case pillarValues:
+	case types.PillarValues:
 		return constraint.AuthoringDocumentAggregate
-	case pillarInfra:
+	case types.PillarInfra:
 		return constraint.AuthoringDocumentRelease
 	default:
 		return ""
@@ -1383,11 +1378,11 @@ func mergeContribution(
 	}
 
 	for _, leaf := range types.FlattenLeaves(values) {
-		key := scopeKey{instance: instanceName, pillar: pillarValues, leaf: leaf.Path}
+		key := scopeKey{instance: instanceName, pillar: types.PillarValues, leaf: leaf.Path}
 		mergeLeaf(&existing.Values, &existing.ValuesProvenance, result.leafOwners, key, leaf.Value, provenance, owner)
 	}
 	for _, leaf := range types.FlattenLeaves(infra) {
-		key := scopeKey{instance: instanceName, pillar: pillarInfra, leaf: leaf.Path}
+		key := scopeKey{instance: instanceName, pillar: types.PillarInfra, leaf: leaf.Path}
 		mergeLeaf(&existing.Infra, &existing.InfraProvenance, result.leafOwners, key, leaf.Value, provenance, owner)
 	}
 
@@ -1428,10 +1423,10 @@ func recordLeafOwners(
 	owner leafOwner,
 ) {
 	for _, leaf := range types.FlattenLeaves(values) {
-		owners[scopeKey{instance: instance, pillar: pillarValues, leaf: leaf.Path}] = owner
+		owners[scopeKey{instance: instance, pillar: types.PillarValues, leaf: leaf.Path}] = owner
 	}
 	for _, leaf := range types.FlattenLeaves(infra) {
-		owners[scopeKey{instance: instance, pillar: pillarInfra, leaf: leaf.Path}] = owner
+		owners[scopeKey{instance: instance, pillar: types.PillarInfra, leaf: leaf.Path}] = owner
 	}
 }
 
@@ -1579,11 +1574,11 @@ func fillAttachmentSchemaDefaults(
 			continue
 		}
 		changed := false
-		if defs := compactform.PillarDefaults(compiled, pillarValues); defs.Len() > 0 {
+		if defs := compactform.PillarDefaults(compiled, types.PillarValues); defs.Len() > 0 {
 			entry.Values = mergeSchemaDefaults(entry.Values, defs)
 			changed = true
 		}
-		if defs := compactform.PillarDefaults(compiled, pillarInfra); defs.Len() > 0 {
+		if defs := compactform.PillarDefaults(compiled, types.PillarInfra); defs.Len() > 0 {
 			entry.Infra = mergeSchemaDefaults(entry.Infra, defs)
 			changed = true
 		}
@@ -2258,7 +2253,7 @@ func buildBoundaryFeaturesProjection(
 					for fname, bf := range boundary.Features.All() {
 						infra := bf.Infra
 						if compiled, ok := compiledFor(bf.Type); ok {
-							if defs := compactform.PillarDefaults(compiled, pillarInfra); defs.Len() > 0 {
+							if defs := compactform.PillarDefaults(compiled, types.PillarInfra); defs.Len() > 0 {
 								infra = mergeSchemaDefaults(bf.Infra, defs)
 							}
 						}

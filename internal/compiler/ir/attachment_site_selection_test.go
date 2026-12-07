@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
 // writtenPlace is one place the cascade recorded, on the given surface and in the
@@ -171,8 +172,8 @@ func TestAnAttachmentWrittenInSeveralBlocksIsPositionedByOneRule(t *testing.T) {
 				want chosen
 			}{
 				{name: "", want: row.whole},
-				{name: pillarValues, want: row.values},
-				{name: pillarInfra, want: row.infra},
+				{name: types.PillarValues, want: row.values},
+				{name: types.PillarInfra, want: row.infra},
 			} {
 				place, recorded := positionedPlace(row.places, pillar.name)
 				got := chosen{place.contribution.Surface, place.contribution.ScopePath, recorded}

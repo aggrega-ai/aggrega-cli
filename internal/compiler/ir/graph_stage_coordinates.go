@@ -346,13 +346,13 @@ func (c *GraphStageCoordinates) AttachmentPillars(
 	var out []constraint.AuthoredCoordinate
 	if entry.ValuesProvenance.Len() > 0 {
 		out = append(out, constraint.AuthoredCoordinate{
-			Value:      pillarValues,
+			Value:      types.PillarValues,
 			SourceFile: c.nodesByID[node].SourceFile,
 		})
 	}
 	if entry.InfraProvenance.Len() > 0 {
 		out = append(out, constraint.AuthoredCoordinate{
-			Value:      pillarInfra,
+			Value:      types.PillarInfra,
 			SourceFile: c.releaseFile,
 		})
 	}
@@ -386,9 +386,9 @@ func (c *GraphStageCoordinates) AttachmentPillarLeaves(
 	}
 	var names []string
 	switch pillar {
-	case pillarValues:
+	case types.PillarValues:
 		names = entry.ValuesProvenance.Keys()
-	case pillarInfra:
+	case types.PillarInfra:
 		names = entry.InfraProvenance.Keys()
 	default:
 		return nil

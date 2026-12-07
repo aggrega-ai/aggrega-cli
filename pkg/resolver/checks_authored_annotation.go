@@ -229,9 +229,9 @@ var annotationBareValueRoutesThroughOnePath = constraint.Check[
 		for _, route := range routes {
 			paths = append(paths, route.Path)
 			switch route.Pillar {
-			case bindingRoutePillarInfra:
+			case types.PillarInfra:
 				maps.Infra = append(maps.Infra, route.Path)
-			case bindingRoutePillarValues:
+			case types.PillarValues:
 				maps.Values = append(maps.Values, route.Path)
 			}
 		}
@@ -318,9 +318,9 @@ var annotationRoutesThroughItsAuthoringSidesPillar = constraint.Check[
 func permittedAnnotationPillar(document string) (string, bool) {
 	switch document {
 	case constraint.AuthoringDocumentAggregate:
-		return bindingRoutePillarValues, true
+		return types.PillarValues, true
 	case constraint.AuthoringDocumentRelease:
-		return bindingRoutePillarInfra, true
+		return types.PillarInfra, true
 	default:
 		return "", false
 	}

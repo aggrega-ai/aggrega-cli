@@ -363,8 +363,8 @@ func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, Fea
 			if found {
 				irNode.ResolvedVersion = catComp.Metadata.Version
 				if eff, ok := effectiveComponentSchema(cfg.CatalogLookup, topoNode.ComponentType); ok {
-					valueDefaults = compactform.PillarDefaults(eff, "values")
-					infraDefaults = compactform.PillarDefaults(eff, "infra")
+					valueDefaults = compactform.PillarDefaults(eff, types.PillarValues)
+					infraDefaults = compactform.PillarDefaults(eff, types.PillarInfra)
 				} else {
 					valueDefaults, infraDefaults = componentPillarDefaults(catComp, cfg.CatalogLookup.SchemaLibraries)
 				}
@@ -530,10 +530,10 @@ func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, Fea
 		}
 		var edgeSensitive []string
 		if cfg.CatalogLookup.Component != nil && sourceComponentType != "" {
-			if defs := defaultsFor(sourceComponentType, e.Socket, "values"); defs.Len() > 0 {
+			if defs := defaultsFor(sourceComponentType, e.Socket, types.PillarValues); defs.Len() > 0 {
 				edgeValues = mergeSchemaDefaults(e.Values, defs)
 			}
-			if defs := defaultsFor(sourceComponentType, e.Socket, "infra"); defs.Len() > 0 {
+			if defs := defaultsFor(sourceComponentType, e.Socket, types.PillarInfra); defs.Len() > 0 {
 				edgeInfra = mergeSchemaDefaults(e.Infra, defs)
 			}
 			// The connection's per-leaf marking, over the same two payloads the

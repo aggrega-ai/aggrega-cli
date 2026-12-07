@@ -48,7 +48,7 @@ func componentPillarDefaults(comp types.Component, libraries map[string]types.Sc
 	if err != nil {
 		return types.OrderedMap[any]{}, types.OrderedMap[any]{}
 	}
-	return compactform.PillarDefaults(compiled, "values"), compactform.PillarDefaults(compiled, "infra")
+	return compactform.PillarDefaults(compiled, types.PillarValues), compactform.PillarDefaults(compiled, types.PillarInfra)
 }
 
 // socketPillarDefaults compiles the per-edge contract a socket declares for one

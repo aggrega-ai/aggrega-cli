@@ -226,9 +226,9 @@ func (v *graphView) PerLeafAttachmentProvenance(
 	}
 	var provenance types.OrderedMap[types.FieldProvenance]
 	switch pillar {
-	case pillarValues:
+	case types.PillarValues:
 		provenance = entry.ValuesProvenance
-	case pillarInfra:
+	case types.PillarInfra:
 		provenance = entry.InfraProvenance
 	default:
 		return constraint.LeafProvenance{}

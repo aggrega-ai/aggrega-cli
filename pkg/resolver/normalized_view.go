@@ -841,18 +841,13 @@ func (v *normalizedView) InstanceComponentType(node string) (string, bool) {
 // same component is written on the other document and is a separate fact, so
 // asking this one for it is a mistake rather than a lookup that misses.
 func (v *normalizedView) AuthoredValuesPillar(node string, pillar string) types.OrderedMap[any] {
-	if pillar != authoredValuesPillarName {
+	if pillar != types.PillarValues {
 		panic(fmt.Sprintf(
 			"a component instance authors the %q pillar only; %q is authored on the Release document "+
-				"and is a separate fact", authoredValuesPillarName, pillar))
+				"and is a separate fact", types.PillarValues, pillar))
 	}
 	return v.instances[node].Values
 }
-
-// authoredValuesPillarName is the one pillar a component instance authors. It is
-// named once here so the accessor's refusal and its answer cannot disagree about
-// which pillar that is.
-const authoredValuesPillarName = "values"
 
 // AuthoredAttachmentBlock returns the attachments an instance's own block
 // declares, in author order.

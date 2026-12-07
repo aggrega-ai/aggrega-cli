@@ -6,6 +6,8 @@ package constraint
 import (
 	"slices"
 	"strings"
+
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
 // One traversal per enumerated subject kind.
@@ -88,8 +90,8 @@ const (
 	authoredKeyUses       = "uses"
 	authoredKeyFeatures   = "features"
 	authoredKeyInject     = "inject"
-	authoredKeyValues     = "values"
-	authoredKeyInfra      = "infra"
+	authoredKeyValues     = types.PillarValues
+	authoredKeyInfra      = types.PillarInfra
 	authoredKeyParameters = "parameters"
 	authoredKeyLocals     = "locals"
 	authoredKeyProvides   = "provides"

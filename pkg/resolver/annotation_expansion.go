@@ -693,10 +693,10 @@ func bareAnnotationValueRoute(maps types.AnnotationBindingMaps, value string) (s
 		return "", "", false
 	}
 	if len(maps.Infra) == 1 {
-		return maps.Infra[0], bindingRoutePillarInfra, true
+		return maps.Infra[0], types.PillarInfra, true
 	}
 	if len(maps.Values) == 1 {
-		return maps.Values[0], bindingRoutePillarValues, true
+		return maps.Values[0], types.PillarValues, true
 	}
 	return "", "", false
 }
@@ -709,9 +709,9 @@ func bindingSinglePath(maps types.AnnotationBindingMaps) (string, string, bool) 
 		return "", "", false
 	}
 	if len(maps.Infra) == 1 {
-		return maps.Infra[0], bindingRoutePillarInfra, true
+		return maps.Infra[0], types.PillarInfra, true
 	}
-	return maps.Values[0], bindingRoutePillarValues, true
+	return maps.Values[0], types.PillarValues, true
 }
 
 // resolveBindingTarget reads a binding's Maps and returns the dotted-path

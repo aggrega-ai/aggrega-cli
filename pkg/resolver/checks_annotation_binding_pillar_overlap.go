@@ -5,6 +5,7 @@ package resolver
 
 import (
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
 // The reading over which pillar a Manifest's annotation binding routes each of
@@ -82,11 +83,11 @@ var annotationBindingPathRoutesThroughOnePillar = constraint.Check[
 
 		var out []constraint.Objection
 		for _, route := range routes {
-			if route.Pillar != bindingRoutePillarValues {
+			if route.Pillar != types.PillarValues {
 				continue
 			}
 			if !claimsRoute(routes, constraint.AnnotationBindingRoute{
-				Pillar: bindingRoutePillarInfra,
+				Pillar: types.PillarInfra,
 				Path:   route.Path,
 			}) {
 				continue
@@ -96,9 +97,9 @@ var annotationBindingPathRoutesThroughOnePillar = constraint.Check[
 				constraint.Captioned("on Feature", feature),
 				constraint.Captioned("at path", route.Path),
 				constraint.Captioned("which the routing tie-break sends through the pillar",
-					bindingRoutePillarInfra),
+					types.PillarInfra),
 				constraint.Captioned("declare a second binding under another annotation key to route it through",
-					bindingRoutePillarValues),
+					types.PillarValues),
 			))
 		}
 		return out

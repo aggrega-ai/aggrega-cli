@@ -312,8 +312,8 @@ func (v manifestDocumentView) AnnotationBindingDeclaredRoutes(
 		name  string
 		paths []string
 	}{
-		{name: bindingRoutePillarInfra, paths: declared.Maps.Infra},
-		{name: bindingRoutePillarValues, paths: declared.Maps.Values},
+		{name: types.PillarInfra, paths: declared.Maps.Infra},
+		{name: types.PillarValues, paths: declared.Maps.Values},
 	} {
 		for _, path := range pillar.paths {
 			routes = append(routes, constraint.AnnotationBindingRoute{
@@ -380,16 +380,6 @@ func (v manifestDocumentView) AnnotationBindingSubkeyTarget(
 		Path:        subkey,
 	}, true
 }
-
-// The two pillars an annotation binding routes into, named once here so the
-// presentation and any rule reading a route agree on the spelling rather than
-// each writing its own literal. They are the names the binding's author writes
-// under maps, which is what makes them the right value to carry: a route is
-// reported back to the author in the words the author used.
-const (
-	bindingRoutePillarInfra  = "infra"
-	bindingRoutePillarValues = "values"
-)
 
 // ManifestExtendsChainCycleEdge refuses: this view presents one Manifest
 // document, and the fact is read off a walk of the chain that document heads.

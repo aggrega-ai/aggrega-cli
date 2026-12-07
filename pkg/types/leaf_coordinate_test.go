@@ -4,6 +4,9 @@
 package types
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"testing"
 )
 
@@ -108,5 +111,50 @@ func TestPillarRoots_AreTheWriteSideOfTheParse(t *testing.T) {
 			t.Errorf("round trip through %q = (%q, %q, %v), want (%q, %q, true)",
 				tc.root, pillar, path, ok, tc.wantPillar, leaf)
 		}
+	}
+}
+
+// TestPillarCoordinateValuesAreOneDeclaration pins that the two pillar names
+// are declared once here, that the coordinate roots derive from them, and that
+// the traversal, the IR and the resolver spell neither name as a constant of
+// their own.
+func TestPillarCoordinateValuesAreOneDeclaration(t *testing.T) {
+	t.Parallel()
+	if PillarRootValues != PillarValues+"." {
+		t.Errorf("PillarRootValues = %q, want %q", PillarRootValues, PillarValues+".")
+	}
+	if PillarRootInfra != PillarInfra+"." {
+		t.Errorf("PillarRootInfra = %q, want %q", PillarRootInfra, PillarInfra+".")
+	}
+	for _, file := range []string{
+		"../../internal/compiler/constraint/traversal.go",
+		"../../internal/compiler/ir/features.go",
+		"../../internal/compiler/ir/builder.go",
+		"../../internal/compiler/ir/schema_defaults.go",
+		"../resolver/document_view.go",
+		"../resolver/normalized_view.go",
+	} {
+		fset := token.NewFileSet()
+		parsed, err := parser.ParseFile(fset, file, nil, 0)
+		if err != nil {
+			t.Fatalf("parse %s: %v", file, err)
+		}
+		ast.Inspect(parsed, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.ValueSpec:
+				for _, v := range x.Values {
+					if lit, ok := v.(*ast.BasicLit); ok && (lit.Value == `"values"` || lit.Value == `"infra"`) {
+						t.Errorf("%s: %s declares %s as its own constant", file, fset.Position(lit.Pos()), lit.Value)
+					}
+				}
+			case *ast.CallExpr:
+				for _, a := range x.Args {
+					if lit, ok := a.(*ast.BasicLit); ok && (lit.Value == `"values"` || lit.Value == `"infra"`) {
+						t.Errorf("%s: %s passes the bare pillar literal %s", file, fset.Position(lit.Pos()), lit.Value)
+					}
+				}
+			}
+			return true
+		})
 	}
 }

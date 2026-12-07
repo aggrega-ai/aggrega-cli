@@ -18,8 +18,16 @@ import "strings"
 // agree on the day it was written, and that agreement is what would hide a
 // later divergence.
 const (
-	PillarRootValues = "values."
-	PillarRootInfra  = "infra."
+	PillarRootValues = PillarValues + "."
+	PillarRootInfra  = PillarInfra + "."
+)
+
+// PillarValues and PillarInfra are the authored names of the two pillars a
+// coordinate can lead with. Every surface that names one of these pillars
+// reads it from here.
+const (
+	PillarValues = "values"
+	PillarInfra  = "infra"
 )
 
 // SplitPillarCoordinate splits a pillar-leaf coordinate into the pillar's name
@@ -33,10 +41,10 @@ const (
 // that carries it, not through a coordinate on the consumer.
 func SplitPillarCoordinate(coordinate string) (pillar, path string, ok bool) {
 	if rest, cut := strings.CutPrefix(coordinate, PillarRootValues); cut && rest != "" {
-		return strings.TrimSuffix(PillarRootValues, "."), rest, true
+		return PillarValues, rest, true
 	}
 	if rest, cut := strings.CutPrefix(coordinate, PillarRootInfra); cut && rest != "" {
-		return strings.TrimSuffix(PillarRootInfra, "."), rest, true
+		return PillarInfra, rest, true
 	}
 	return "", "", false
 }
