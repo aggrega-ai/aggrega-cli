@@ -74,17 +74,21 @@ func TestFailureTextCarriesTheCauseChainOfASingleFailure(t *testing.T) {
 	}
 }
 
-// TestFailureAnswerKeepsTheChainReachable pins that the answer's text is the
-// composed text while the original failure and the condition it names stay
-// reachable through errors.Is.
-func TestFailureAnswerKeepsTheChainReachable(t *testing.T) {
+// TestFailureAnswerCarriesTheComposedText pins that the answer's text is the
+// composition of the failure it was made from.
+func TestFailureAnswerCarriesTheComposedText(t *testing.T) {
 	t.Parallel()
 	group := placementGroup()
-	answer := FailureAnswer(group)
-	if answer.Error() != FailureText(group) {
-		t.Errorf("answer text %q differs from FailureText %q", answer.Error(), FailureText(group))
+	if got, want := FailureAnswer(group).Error(), FailureText(group); got != want {
+		t.Errorf("answer text %q differs from FailureText %q", got, want)
 	}
-	if !errors.Is(answer, topology.ErrUnplacedComponent()) {
+}
+
+// TestFailureAnswerKeepsTheConditionReachable pins that the condition the
+// original failure names stays reachable through the answer's chain.
+func TestFailureAnswerKeepsTheConditionReachable(t *testing.T) {
+	t.Parallel()
+	if !errors.Is(FailureAnswer(placementGroup()), topology.ErrUnplacedComponent()) {
 		t.Error("the condition is not reachable through the answer")
 	}
 }
