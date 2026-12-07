@@ -211,6 +211,28 @@ func TestPull_EmptySourceRecipeHaltsAtRecipeLoad(t *testing.T) {
 	}
 }
 
+// TestValidateRecipeEmptySourceHalts is the single-file validate command's halt:
+// `aggrega validate <recipe-file>` over a Recipe authoring an empty source fails
+// with the empty-source condition. The shape stage refuses the entry before any
+// catalog loads, so the halt needs no Release and no lockfile. The test drives
+// dispatchValidate, the command's own function, not the in-memory render or the
+// pull, and matches the condition through its accessor.
+func TestValidateRecipeEmptySourceHalts(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	_, catalogRoot := writeEmptySourceWorkspace(t, root, "  source: \"\"\n")
+	recipe := filepath.Join(catalogRoot, "recipes", "helm", "server.yaml")
+
+	err := dispatchValidate(context.Background(), resolveTempWorkspace(t, tempWorkspaceOptions{Root: root}), recipe, "", []string{catalogRoot}, false, io.Discard)
+	if err == nil {
+		t.Fatal("aggrega validate passed a Recipe whose source entry is empty; the single-file check must halt it")
+	}
+	t.Logf("emitted diagnostic:\n%v", err)
+	if !errors.Is(err, validator.ErrEmptySource()) {
+		t.Fatalf("validate must halt with the empty-source condition; got: %v", err)
+	}
+}
+
 // TestBuild_SourcelessRecipeStillBuilds holds the halt to the ambiguity it exists
 // for. The mode an empty source is ambiguous WITH is sourceless mode, so a Recipe
 // declaring no source at all has to keep building; a halt that widened to it
