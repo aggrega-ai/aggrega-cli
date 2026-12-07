@@ -1687,7 +1687,7 @@ func renderFeatureRecipeFiles(
 	hasWorkload := !fr.Spec.Workload.IsEmpty()
 	hasArtifacts := fr.Spec.Artifacts.Len() > 0
 
-	if err := gateInputKind(frNodeCtx.NodeID, fr.Spec.Capability, frEngine, hasSource, hasWorkload, hasArtifacts); err != nil {
+	if err := gateInputKind(frNodeCtx.NodeID, ProviderEngineKind(fr.Spec.Capability), frEngine, hasSource, hasWorkload, hasArtifacts); err != nil {
 		return nil, "", err
 	}
 

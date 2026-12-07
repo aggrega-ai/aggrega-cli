@@ -11,7 +11,9 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+	"github.com/aggrega-ai/aggrega-cli/pkg/recipepin"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
 )
@@ -623,5 +625,37 @@ func TestNewPhaseBState_NilRecipe(t *testing.T) {
 	}
 	if state.RecipeName != "" {
 		t.Errorf("RecipeName should be empty for nil recipe, got %q", state.RecipeName)
+	}
+}
+
+// TestFeatureRecipeInputKindRefusalNamesTheCapabilityWithoutItsPin renders a
+// FeatureRecipe whose capability carries a version pin against a provider that
+// claims no input kind, and reads the refusal: it names the provider as the
+// annotation advisory beside it does, by its engine kind, with the pin left off.
+func TestFeatureRecipeInputKindRefusalNamesTheCapabilityWithoutItsPin(t *testing.T) {
+	t.Parallel()
+
+	const capability = "helm:9.9.9"
+	fr := &types.FeatureRecipe{}
+	fr.Spec.Capability = capability
+	fr.Spec.Artifacts.Set("policy.yaml", types.ArtifactEntry{})
+
+	_, _, err := renderFeatureRecipeFiles(
+		context.Background(), &contractEngine{caps: ProviderContract{}}, fr, &types.TemplateContext{},
+		NodeRenderContext{NodeID: "web"}, nil, nil, "", recipepin.Pins{}, attachmentIdentity{}, nil,
+		types.OrderedMap[types.AttachmentSlot]{}, nil, nil, types.OrderedMap[string]{}, nil, nil, redact.Keys{},
+	)
+	if err == nil {
+		t.Fatal("the render completed over a provider claiming no input kind; want a refusal")
+	}
+	if !errors.Is(err, ErrUnsupportedInputKind()) {
+		t.Fatalf("the refusal does not carry the input-kind condition: %v", err)
+	}
+	chain := cerrors.CauseChain(err)
+	if want := `"` + ProviderEngineKind(capability) + `"`; !strings.Contains(chain, want) {
+		t.Errorf("the refusal does not name the provider as %s.\nfull refusal: %s", want, chain)
+	}
+	if strings.Contains(chain, "9.9.9") {
+		t.Errorf("the refusal carries the capability's version pin.\nfull refusal: %s", chain)
 	}
 }
