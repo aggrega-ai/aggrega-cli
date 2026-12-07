@@ -2001,8 +2001,9 @@ func TestCodecImportsIgnoreDescriptionProse(t *testing.T) {
 // order and the tags keep the omission, so the test compiles the generated Go,
 // encodes a value whose members arrive in a different order than the schema
 // declares, and compares the bytes with the schema-ordered form. The same
-// schema's TypeScript and Rust declarations are checked to carry the members in
-// that order, so the expected bytes are the ones those backends write.
+// schema's generated TypeScript encoder and Rust struct are read in place of a
+// toolchain run, and checked to write the members in that order and to guard the
+// optional member against omission.
 func TestGoReflectiveArmMatchesTheDispatchingBackendsOnAnInlineObject(t *testing.T) {
 	// The members are deliberately not alphabetical, and "mid" is an optional
 	// member the value leaves out.
@@ -2032,15 +2033,6 @@ func TestGoReflectiveArmMatchesTheDispatchingBackendsOnAnInlineObject(t *testing
 		t.Fatalf("generateDefs go: %v", err)
 	}
 
-	// The two dispatching backends declare the members in schema order, which is
-	// the order their nested encoders write them in.
-	assertOrder := func(lang, text string) {
-		t.Helper()
-		z, m, a := strings.Index(text, "zeta"), strings.Index(text, "mid"), strings.Index(text, "alpha")
-		if z < 0 || m < 0 || a < 0 || !(z < m && m < a) {
-			t.Errorf("%s: the nested declaration does not carry zeta, mid, alpha in schema order:\n%s", lang, text)
-		}
-	}
 	tsTarget := target
 	tsTarget.lang = "ts"
 	tsSrc, err := generateDefs(tsTarget)
@@ -2066,8 +2058,32 @@ func TestGoReflectiveArmMatchesTheDispatchingBackendsOnAnInlineObject(t *testing
 		}
 		return rest[:j]
 	}
-	assertOrder("ts", section(tsSrc, "export interface ProbeWindow {", "\n}"))
-	assertOrder("rust", section(rustSrc, "pub struct ProbeWindow {", "\n}"))
+	// The TypeScript wire order is the generated nested encoder's, not the
+	// interface's: each member is one guarded push, in schema order, and the
+	// optional "mid" is guarded by its emptiness test as well as its presence.
+	enc := section(tsSrc, "export function encodeProbeWindow(", "\n}")
+	z, m, a := strings.Index(enc, `jstr("zeta")`), strings.Index(enc, `jstr("mid")`), strings.Index(enc, `jstr("alpha")`)
+	if z < 0 || m < 0 || a < 0 || !(z < m && m < a) {
+		t.Errorf("ts: encodeProbeWindow does not push zeta, mid, alpha in schema order:\n%s", enc)
+	}
+	if !strings.Contains(enc, `if (v.mid !== undefined && v.mid !== false) parts.push(`) {
+		t.Errorf("ts: encodeProbeWindow does not guard the optional mid against omission:\n%s", enc)
+	}
+
+	// Rust writes struct fields in declaration order (serde derive), and the
+	// optional "mid" must skip serializing when it holds its default.
+	st := section(rustSrc, "pub struct ProbeWindow {", "\n}")
+	z, m, a = strings.Index(st, "pub zeta"), strings.Index(st, "pub mid"), strings.Index(st, "pub alpha")
+	if z < 0 || m < 0 || a < 0 || !(z < m && m < a) {
+		t.Errorf("rust: ProbeWindow does not declare zeta, mid, alpha in schema order:\n%s", st)
+	}
+	if m >= 0 {
+		attr := st[:m]
+		attr = attr[strings.LastIndex(attr, "\n    #[")+1:]
+		if !strings.Contains(attr, "skip_serializing_if") {
+			t.Errorf("rust: the optional mid does not carry skip_serializing_if:\n%s", st)
+		}
+	}
 
 	dir := t.TempDir()
 	files := map[string]string{
