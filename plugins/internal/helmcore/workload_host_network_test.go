@@ -51,7 +51,7 @@ func TestSynthesizeWorkload_HostNetworkReachesTheEmittedBytes(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			files, err := SynthesizeWorkloadCore(hostNetworkWorkload(tc.hostNetwork),
+			files, _, err := SynthesizeWorkloadCore(hostNetworkWorkload(tc.hostNetwork),
 				renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("media"))
 			if err != nil {
 				t.Fatalf("SynthesizeWorkloadCore: %v", err)
@@ -83,12 +83,12 @@ func TestSynthesizeWorkload_HostNetworkReachesTheEmittedBytes(t *testing.T) {
 // field could quietly acquire port-shaping behaviour that no clause asks for.
 func TestSynthesizeWorkload_HostNetworkTouchesNothingElse(t *testing.T) {
 	t.Parallel()
-	plain, err := SynthesizeWorkloadCore(hostNetworkWorkload(false),
+	plain, _, err := SynthesizeWorkloadCore(hostNetworkWorkload(false),
 		renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("media"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkloadCore (undeclared): %v", err)
 	}
-	hosted, err := SynthesizeWorkloadCore(hostNetworkWorkload(true),
+	hosted, _, err := SynthesizeWorkloadCore(hostNetworkWorkload(true),
 		renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("media"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkloadCore (declared): %v", err)

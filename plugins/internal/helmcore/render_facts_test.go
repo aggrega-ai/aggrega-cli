@@ -574,7 +574,7 @@ spec:
 		svc.Ports.Set("web", 8080)
 		w.Services.Set("web", svc)
 
-		emitted, err := helmcore.SynthesizeWorkloadCore(w, nil, nodeCtx("api", nil))
+		emitted, _, err := helmcore.SynthesizeWorkloadCore(w, nil, nodeCtx("api", nil))
 		if err != nil {
 			t.Fatalf("synthesize: %v", err)
 		}
@@ -846,7 +846,7 @@ func TestReportEmitted_ASynthesizedWorkloadCarriesTheNamespaceItsNodeRendersInto
 
 			nc := nodeCtx("api", nil)
 			nc.Annotations = tc.annotations
-			emitted, err := helmcore.SynthesizeWorkloadCore(w, nil, nc)
+			emitted, _, err := helmcore.SynthesizeWorkloadCore(w, nil, nc)
 			if err != nil {
 				t.Fatalf("synthesize: %v", err)
 			}

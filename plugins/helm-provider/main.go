@@ -390,7 +390,7 @@ func renderSynthFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNodeO
 
 	nodeCtx := nodeCtxFromInput(in)
 
-	emitted, err := helmcore.SynthesizeWorkloadCore(&in.WorkloadProjection.Workload, in.WorkloadProjection.AttachmentProvides, nodeCtx)
+	emitted, diags, err := helmcore.SynthesizeWorkloadCore(&in.WorkloadProjection.Workload, in.WorkloadProjection.AttachmentProvides, nodeCtx)
 	if err != nil {
 		return rendercore.RenderNodeOutput{}, err
 	}
@@ -399,6 +399,10 @@ func renderSynthFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNodeO
 	for _, f := range emitted {
 		out.Files = append(out.Files, rendercore.RenderedFile{Path: f.Name, Content: f.Body})
 	}
+	// The synth core's advisories about the authored Workload ride back
+	// out-of-band; the host folds RenderNodeOutput.Diagnostics into the build and
+	// lint warning stream, and they never affect the rendered bytes.
+	out.Diagnostics = append(out.Diagnostics, diags...)
 	return out, nil
 }
 

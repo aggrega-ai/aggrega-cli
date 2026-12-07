@@ -35,7 +35,7 @@ func TestSynthesizeWorkload_UnsuspendedScheduledRendersAsBefore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read golden: %v", err)
 	}
-	files, err := SynthesizeWorkloadCore(suspendWorkload(false), renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
+	files, _, err := SynthesizeWorkloadCore(suspendWorkload(false), renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -51,11 +51,11 @@ func TestSynthesizeWorkload_UnsuspendedScheduledRendersAsBefore(t *testing.T) {
 // that the field arrives and that nothing else moves with it.
 func TestSynthesizeWorkload_SuspendReachesTheEmittedCronJob(t *testing.T) {
 	t.Parallel()
-	plain, err := SynthesizeWorkloadCore(suspendWorkload(false), renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
+	plain, _, err := SynthesizeWorkloadCore(suspendWorkload(false), renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload (unsuspended): %v", err)
 	}
-	held, err := SynthesizeWorkloadCore(suspendWorkload(true), renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
+	held, _, err := SynthesizeWorkloadCore(suspendWorkload(true), renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload (suspended): %v", err)
 	}

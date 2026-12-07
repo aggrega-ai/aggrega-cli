@@ -86,7 +86,7 @@ func TestSynthesizeWorkload_MinimalDeploymentClusterIP(t *testing.T) {
 	t.Parallel()
 	w := minimalWorkload()
 	nodeCtx := nodeCtxFor("api-server")
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtx)
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtx)
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -127,7 +127,7 @@ func TestSynthesizeWorkload_GPUExtendedResourceAndRuntimeClass(t *testing.T) {
 	svc.Ports.Set("http", 8000)
 	w.Services.Set("api", svc)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("inference"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("inference"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -202,7 +202,7 @@ func TestSynthesizeWorkload_ServiceAccountPrecedence(t *testing.T) {
 			if tc.annVal != "" {
 				ann = map[string]string{annKey: tc.annVal}
 			}
-			files, err := SynthesizeWorkloadCore(
+			files, _, err := SynthesizeWorkloadCore(
 				saWorkload(tc.field),
 				renderer.AttachmentProvidesFromContext(nil),
 				nodeCtxWithAnnotations("api", ann),
@@ -244,7 +244,7 @@ func TestServiceAccountFromAnnotations(t *testing.T) {
 func TestSynthesizeWorkload_ServiceAccountAnnotation(t *testing.T) {
 	t.Parallel()
 	ctx := nodeCtxWithAnnotations("api", map[string]string{rendercore.AnnotationServiceAccount: "op-sa"})
-	files, err := SynthesizeWorkloadCore(saWorkload(""), renderer.AttachmentProvidesFromContext(nil), ctx)
+	files, _, err := SynthesizeWorkloadCore(saWorkload(""), renderer.AttachmentProvidesFromContext(nil), ctx)
 	if err != nil {
 		t.Fatalf("SynthesizeWorkloadCore: %v", err)
 	}
@@ -257,7 +257,7 @@ func TestSynthesizeWorkload_ServiceAccountAnnotation(t *testing.T) {
 func TestSynthesizeWorkload_ServiceAccountAnnotationWinsOverField(t *testing.T) {
 	t.Parallel()
 	ctx := nodeCtxWithAnnotations("api", map[string]string{rendercore.AnnotationServiceAccount: "op-sa"})
-	files, err := SynthesizeWorkloadCore(saWorkload("recipe-sa"), renderer.AttachmentProvidesFromContext(nil), ctx)
+	files, _, err := SynthesizeWorkloadCore(saWorkload("recipe-sa"), renderer.AttachmentProvidesFromContext(nil), ctx)
 	if err != nil {
 		t.Fatalf("SynthesizeWorkloadCore: %v", err)
 	}
@@ -283,7 +283,7 @@ func TestSynthesizeWorkload_ImageRegistryAnnotation(t *testing.T) {
 	}
 
 	// Absent annotation → images unchanged.
-	filesPlain, err := SynthesizeWorkloadCore(build(), renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("db"))
+	filesPlain, _, err := SynthesizeWorkloadCore(build(), renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("db"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkloadCore (plain): %v", err)
 	}
@@ -297,7 +297,7 @@ func TestSynthesizeWorkload_ImageRegistryAnnotation(t *testing.T) {
 
 	// Present annotation → both images rewritten under the prefix.
 	ctx := nodeCtxWithAnnotations("db", map[string]string{rendercore.AnnotationImageRegistry: "reg.internal:5000"})
-	filesReg, err := SynthesizeWorkloadCore(build(), renderer.AttachmentProvidesFromContext(nil), ctx)
+	filesReg, _, err := SynthesizeWorkloadCore(build(), renderer.AttachmentProvidesFromContext(nil), ctx)
 	if err != nil {
 		t.Fatalf("SynthesizeWorkloadCore (registry): %v", err)
 	}
@@ -333,7 +333,7 @@ func TestSynthesizeWorkload_ImagePullSecretAnnotation(t *testing.T) {
 		if annotation != "" {
 			ann[rendercore.AnnotationImagePullSecret] = annotation
 		}
-		files, err := SynthesizeWorkloadCore(build(field), renderer.AttachmentProvidesFromContext(nil), nodeCtxWithAnnotations("api", ann))
+		files, _, err := SynthesizeWorkloadCore(build(field), renderer.AttachmentProvidesFromContext(nil), nodeCtxWithAnnotations("api", ann))
 		if err != nil {
 			t.Fatalf("SynthesizeWorkloadCore: %v", err)
 		}
@@ -386,7 +386,7 @@ func TestSynthesizeWorkload_ImageAnnotationsCombined(t *testing.T) {
 		rendercore.AnnotationImageRegistry:   "reg.internal:5000",
 		rendercore.AnnotationImagePullSecret: "op-pull",
 	})
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), ctx)
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), ctx)
 	if err != nil {
 		t.Fatalf("SynthesizeWorkloadCore: %v", err)
 	}
@@ -410,7 +410,7 @@ func TestSynthesizeWorkload_MultiContainer(t *testing.T) {
 	svc.Ports.Set("web", 8080)
 	w.Services.Set("api", svc)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -435,7 +435,7 @@ func TestSynthesizeWorkload_AllVolumeVariants(t *testing.T) {
 	svc.Ports.Set("web", 8080)
 	w.Services.Set("api", svc)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("data-server"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("data-server"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -459,7 +459,7 @@ func TestSynthesizeWorkload_PersistentTemplateTriggersStatefulSet(t *testing.T) 
 	svc.Ports.Set("db", 5432)
 	w.Services.Set("db", svc)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("postgres"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("postgres"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -490,7 +490,7 @@ func TestSynthesizeWorkload_StatefulSetNoHeadless_Halts(t *testing.T) {
 	svc.Ports.Set("db", 5432)
 	w.Services.Set("db", svc)
 
-	_, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("postgres"))
+	_, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("postgres"))
 	// Both arms of the governing-Service halt raise one condition — it names the
 	// kind — so the sentence is what still tells "none found" from "more than
 	// one", which is the whole distinction this test and its neighbour draw.
@@ -518,7 +518,7 @@ func TestSynthesizeWorkload_StatefulSetMultipleHeadless_Halts(t *testing.T) {
 	h2.Ports.Set("db", 5432)
 	w.Services.Set("db2", h2)
 
-	_, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("postgres"))
+	_, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("postgres"))
 	if !errors.Is(err, plugincondition.ErrPluginRequiredInputUnresolved()) {
 		t.Fatalf("expected the unresolved-required-input condition; got %v", err)
 	}
@@ -546,7 +546,7 @@ func TestSynthesizeWorkload_AllProbeShapes(t *testing.T) {
 	svc.Ports.Set("web", 8080)
 	w.Services.Set("api", svc)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -564,7 +564,7 @@ func TestSynthesizeWorkload_HTTPProbeNoNamedPort_TranslationError(t *testing.T) 
 	c.Health = &types.HealthSpec{Ready: &types.ProbeSpec{HTTP: "/healthz"}}
 	w.Containers.Set("main", c)
 
-	_, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
+	_, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
 	if err == nil {
 		t.Fatal("expected TRANSLATION_ERROR for http probe with no container ports")
 	}
@@ -594,7 +594,7 @@ func TestSynthesizeWorkload_SchedulingAndPodSecurity(t *testing.T) {
 	}
 	w.ServiceAccount = "app-sa"
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -617,7 +617,7 @@ func TestSynthesizeWorkload_InitContainers(t *testing.T) {
 	svc.Ports.Set("web", 8080)
 	w.Services.Set("api", svc)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -644,7 +644,7 @@ func TestSynthesizeWorkload_InitContainersNamed(t *testing.T) {
 	svc.Ports.Set("web", 8080)
 	w.Services.Set("api", svc)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -663,7 +663,7 @@ func TestSynthesizeWorkload_InitContainersNamed(t *testing.T) {
 	}
 
 	// Determinism: a second synthesis of the same input is byte-identical.
-	files2, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
+	files2, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload (second run): %v", err)
 	}
@@ -717,7 +717,7 @@ containers:
 		t.Fatalf("ValidateWorkload rejected a named init container: %v", err)
 	}
 
-	files, err := SynthesizeWorkloadCore(&w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
+	files, _, err := SynthesizeWorkloadCore(&w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -780,7 +780,7 @@ services:
 		t.Fatalf("ValidateWorkload rejected a subPath volumeMount: %v", err)
 	}
 
-	files, err := SynthesizeWorkloadCore(&w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
+	files, _, err := SynthesizeWorkloadCore(&w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -790,7 +790,7 @@ services:
 	}
 
 	// Determinism: a second synthesis of the same input is byte-identical.
-	files2, err := SynthesizeWorkloadCore(&w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
+	files2, _, err := SynthesizeWorkloadCore(&w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload (second run): %v", err)
 	}
@@ -815,7 +815,7 @@ func TestSynthesizeWorkload_VolumeMountNoSubPathOmitted(t *testing.T) {
 	svc.Ports.Set("web", 8080)
 	w.Services.Set("api", svc)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -846,7 +846,7 @@ func TestSynthesizeWorkload_SecretsEnvAndFile(t *testing.T) {
 	tmplCtx.Features.Set("db-password", types.TemplateAttachment{Provides: providesBag("db-creds", "password")})
 	tmplCtx.Features.Set("tls-cert", types.TemplateAttachment{Provides: providesBag("tls-bundle", "tls.crt")})
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(tmplCtx), nodeCtxFor("api"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(tmplCtx), nodeCtxFor("api"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -881,7 +881,7 @@ func TestSynthesizeWorkload_SecretsMultiKeyOneSlot(t *testing.T) {
 	tmplCtx := &types.TemplateContext{}
 	tmplCtx.Features.Set("app-credentials", types.TemplateAttachment{Provides: provides})
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(tmplCtx), nodeCtxFor("api"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(tmplCtx), nodeCtxFor("api"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -901,7 +901,7 @@ func TestSynthesizeWorkload_LoadBalancerService(t *testing.T) {
 	svc.Ports.Set("https", 443)
 	w.Services.Set("public", svc)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("gateway"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("gateway"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -923,7 +923,7 @@ func TestSynthesizeWorkload_FormDaemon(t *testing.T) {
 	svc.Ports.Set("metrics", 9100)
 	w.Services.Set("metrics", svc)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("node-agent"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("node-agent"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -941,7 +941,7 @@ func TestSynthesizeWorkload_FormTask(t *testing.T) {
 	c := types.ContainerSpec{Image: "migrator:1.0", Command: []string{"/migrate"}}
 	w.Containers.Set("main", c)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("db-migrate"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("db-migrate"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -962,7 +962,7 @@ func TestSynthesizeWorkload_FormTaskOnFailurePreserved(t *testing.T) {
 	c := types.ContainerSpec{Image: "worker:1.0", RestartPolicy: "OnFailure"}
 	w.Containers.Set("main", c)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("worker"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("worker"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -980,7 +980,7 @@ func TestSynthesizeWorkload_FormScheduledHalts(t *testing.T) {
 	c := types.ContainerSpec{Image: "reporter:1.0"}
 	w.Containers.Set("main", c)
 
-	_, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
+	_, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
 	if !errors.Is(err, rendercore.ErrScheduledFormRequiresSchedule()) {
 		t.Fatalf("expected ErrScheduledFormRequiresSchedule; got %v", err)
 	}
@@ -995,7 +995,7 @@ func TestSynthesizeWorkload_FormScheduled(t *testing.T) {
 	c := types.ContainerSpec{Image: "reporter:1.0", Command: []string{"/report"}}
 	w.Containers.Set("main", c)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -1019,7 +1019,7 @@ func TestSynthesizeWorkload_FormScheduledFiveField(t *testing.T) {
 	c := types.ContainerSpec{Image: "reporter:1.0"}
 	w.Containers.Set("main", c)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -1037,7 +1037,7 @@ func TestSynthesizeWorkload_FormScheduledMalformedHalts(t *testing.T) {
 	c := types.ContainerSpec{Image: "reporter:1.0"}
 	w.Containers.Set("main", c)
 
-	_, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
+	_, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("nightly"))
 	if !errors.Is(err, rendercore.ErrInvalidCronSchedule()) {
 		t.Fatalf("expected ErrInvalidCronSchedule; got %v", err)
 	}
@@ -1051,7 +1051,7 @@ func TestSynthesizeWorkload_ScheduleOnNonScheduledFormHalts(t *testing.T) {
 	c := types.ContainerSpec{Image: "app:1.0"}
 	w.Containers.Set("main", c)
 
-	_, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
+	_, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("api"))
 	if !errors.Is(err, rendercore.ErrScheduleRequiresScheduledForm()) {
 		t.Fatalf("expected ErrScheduleRequiresScheduledForm; got %v", err)
 	}
@@ -1068,7 +1068,7 @@ func TestSynthesizeWorkload_PersistentTemplateRequiresStateful(t *testing.T) {
 		w.Containers.Set("main", c)
 		w.Volumes.Set("data", types.VolumeSpec{PersistentTemplate: &types.PersistentTemplateVolume{Size: "10Gi"}})
 
-		_, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("db"))
+		_, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("db"))
 		if !errors.Is(err, rendercore.ErrPersistentTemplateRequiresStatefulForm()) {
 			t.Errorf("form %q with persistentTemplate: expected ErrPersistentTemplateRequiresStatefulForm; got %v", form, err)
 		}
@@ -1084,13 +1084,13 @@ func TestSynthesizeWorkload_ByteIdenticalAcrossRuns(t *testing.T) {
 	w := minimalWorkload()
 	nodeCtx := nodeCtxFor("api-server")
 
-	files1, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtx)
+	files1, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtx)
 	if err != nil {
 		t.Fatalf("first run: %v", err)
 	}
 
 	for i := 0; i < 5; i++ {
-		filesN, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtx)
+		filesN, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtx)
 		if err != nil {
 			t.Fatalf("run %d: %v", i+1, err)
 		}
@@ -1131,7 +1131,7 @@ func TestSynthesizeWorkload_ImagePullPolicyAndEnvFrom(t *testing.T) {
 	attachmentProvides := map[string]types.OrderedMap[string]{
 		"db-credentials": providesBag("db-creds-secret", "password"),
 	}
-	files, err := SynthesizeWorkloadCore(w, attachmentProvides, nodeCtxFor("api"))
+	files, _, err := SynthesizeWorkloadCore(w, attachmentProvides, nodeCtxFor("api"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -1171,7 +1171,7 @@ func TestSynthesizeWorkload_PodLevelFieldsAndAccessModes(t *testing.T) {
 	svc.Ports.Set("db", 5432)
 	w.Services.Set("db", svc)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("db"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("db"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -1196,7 +1196,7 @@ func TestSynthesizeWorkload_ReferenceExternalName(t *testing.T) {
 		Endpoint:   "https://api.anthropic.com:443/v1",
 		Port:       443,
 	}
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("anthropic"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("anthropic"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkload: %v", err)
 	}
@@ -1211,7 +1211,7 @@ func TestSynthesizeWorkload_ReferenceExternalName(t *testing.T) {
 func TestSynthesizeWorkload_ReferenceRequiresEndpoint(t *testing.T) {
 	t.Parallel()
 	w := &types.Workload{APIVersion: "aggrega.ai/v1beta1", Kind: "Workload", Form: "reference"}
-	_, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("x"))
+	_, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("x"))
 	if !errors.Is(err, rendercore.ErrReferenceFormRequiresEndpoint()) {
 		t.Errorf("expected ErrReferenceFormRequiresEndpoint, got %v", err)
 	}
@@ -1263,7 +1263,7 @@ func TestSynthesizeWorkload_ConditionalFormBranches(t *testing.T) {
 		if err := validator.ValidateWorkload(w, "", "", ""); err != nil {
 			t.Fatalf("form %q: ValidateWorkload: %v", tc.form, err)
 		}
-		files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("db"))
+		files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("db"))
 		if err != nil {
 			t.Fatalf("form %q: SynthesizeWorkload: %v", tc.form, err)
 		}

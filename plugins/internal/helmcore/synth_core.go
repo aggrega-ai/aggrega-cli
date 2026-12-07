@@ -5,7 +5,8 @@
 //
 // SynthesizeWorkloadCore is the single byte-identical-critical synthesis path:
 // it takes the evaluated Workload, the per-slot secret provides, and the node's
-// render context, and returns the K8s manifest files. The helm provider Wasm
+// render context, and returns the K8s manifest files with the advisories it
+// raises about the authored Workload. The helm provider Wasm
 // guest, which reconstructs the Workload from the payload's workload projection,
 // calls this one function, and nothing re-implements it, so a node's synthesized
 // bytes have a single producer. This file carries no build tag: it compiles for
@@ -65,6 +66,7 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderctx"
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -88,16 +90,21 @@ const (
 // Returns []EmittedFile{Name, Body} in a deterministic emission order:
 // workload object first, then PVCs, then Services (each in author order). The
 // order is load-bearing — callers preserve it rather than re-sorting.
+//
+// The diagnostics are warn-severity advisories about the authored Workload that
+// travel out-of-band with the files and never change their bytes: one per
+// declared volume no container mounts, in the order the Workload declares the
+// volumes. A reference workload renders no pod, so it reports none.
 func SynthesizeWorkloadCore(
 	w *types.Workload,
 	attachmentProvides map[string]types.OrderedMap[string],
 	nodeCtx rendercore.NodeRenderContext,
-) ([]rendercore.EmittedFile, error) {
+) ([]rendercore.EmittedFile, []renderctx.Diagnostic, error) {
 	// Companion validation (provider-agnostic): a persistentTemplate volume
 	// requires form: stateful. Single-sourced in rendercore and called at the
 	// entry of every provider synth core.
 	if err := rendercore.ValidateWorkloadForm(w, nodeCtx.NodeID); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// The controller shape is chosen by the workload's form; empty is
@@ -110,7 +117,8 @@ func SynthesizeWorkloadCore(
 	// (the credential stays a pointer carried to consumers via provides, per the
 	// AOT boundary).
 	if !namesServicesByKey(form) {
-		return synthesizeReference(w, nodeCtx)
+		files, err := synthesizeReference(w, nodeCtx)
+		return files, nil, err
 	}
 
 	// Every resource quantity the translation below copies into the manifests
@@ -119,14 +127,14 @@ func SynthesizeWorkloadCore(
 	// the chart. A workload the input marks as produced from a declared value
 	// is refused without quoting the value.
 	if err := checkEmittedQuantities(w, nodeCtx.NodeID, nodeCtx.SensitiveWorkload); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// A service type the rendered Service cannot express halts here, before any
 	// Service is translated, rather than reaching the chart as a type the
 	// cluster would refuse.
 	if err := checkServiceTypes(w, nodeCtx.NodeID); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	labels := buildAggregaLabels(nodeCtx)
@@ -154,11 +162,11 @@ func SynthesizeWorkloadCore(
 	// Containers: translate each in author-order.
 	containers, err := translateContainers(w, name, attachmentProvides, imageRegistry)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	initContainers, err := translateInitContainers(w, name, attachmentProvides, imageRegistry)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// Pod-spec volumes (excludes persistentTemplate variants).
@@ -189,7 +197,7 @@ func SynthesizeWorkloadCore(
 	// the StatefulSet's serviceName and the emitted Service from ever drifting.
 	services, err := translateServices(w, name, namespace, selectorLabels, resourceLabels, resourceAnnotations)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// Controller object: one per form. stateless → Deployment, stateful →
@@ -201,7 +209,7 @@ func SynthesizeWorkloadCore(
 	case form == rendercore.WorkloadFormStateful:
 		governingService, gerr := statefulSetGoverningService(services, nodeCtx.NodeID)
 		if gerr != nil {
-			return nil, gerr
+			return nil, nil, gerr
 		}
 		ss := StatefulSet{
 			APIVersion: k8sStatefulSetAPIVersion,
@@ -217,7 +225,7 @@ func SynthesizeWorkloadCore(
 		}
 		body, err := marshalDeterministic(&ss, nodeCtx.YAMLIndent)
 		if err != nil {
-			return nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q statefulset marshal", nodeCtx.NodeID))
+			return nil, nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q statefulset marshal", nodeCtx.NodeID))
 		}
 		out = append(out, rendercore.EmittedFile{
 			Name: name + "-statefulset.yaml",
@@ -235,7 +243,7 @@ func SynthesizeWorkloadCore(
 		}
 		body, err := marshalDeterministic(&ds, nodeCtx.YAMLIndent)
 		if err != nil {
-			return nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q daemonset marshal", nodeCtx.NodeID))
+			return nil, nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q daemonset marshal", nodeCtx.NodeID))
 		}
 		out = append(out, rendercore.EmittedFile{
 			Name: name + "-daemonset.yaml",
@@ -250,7 +258,7 @@ func SynthesizeWorkloadCore(
 		}
 		body, err := marshalDeterministic(&job, nodeCtx.YAMLIndent)
 		if err != nil {
-			return nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q job marshal", nodeCtx.NodeID))
+			return nil, nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q job marshal", nodeCtx.NodeID))
 		}
 		out = append(out, rendercore.EmittedFile{
 			Name: name + "-job.yaml",
@@ -269,7 +277,7 @@ func SynthesizeWorkloadCore(
 		}
 		body, err := marshalDeterministic(&cron, nodeCtx.YAMLIndent)
 		if err != nil {
-			return nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q cronjob marshal", nodeCtx.NodeID))
+			return nil, nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q cronjob marshal", nodeCtx.NodeID))
 		}
 		out = append(out, rendercore.EmittedFile{
 			Name: name + "-cronjob.yaml",
@@ -288,7 +296,7 @@ func SynthesizeWorkloadCore(
 		}
 		body, err := marshalDeterministic(&dep, nodeCtx.YAMLIndent)
 		if err != nil {
-			return nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q deployment marshal", nodeCtx.NodeID))
+			return nil, nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q deployment marshal", nodeCtx.NodeID))
 		}
 		out = append(out, rendercore.EmittedFile{
 			Name: name + "-deployment.yaml",
@@ -302,7 +310,7 @@ func SynthesizeWorkloadCore(
 	for _, pvc := range pvcs {
 		body, err := marshalDeterministic(&pvc, nodeCtx.YAMLIndent)
 		if err != nil {
-			return nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q pvc marshal", nodeCtx.NodeID))
+			return nil, nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q pvc marshal", nodeCtx.NodeID))
 		}
 		out = append(out, rendercore.EmittedFile{
 			Name: pvc.Metadata.Name + "-pvc.yaml",
@@ -314,7 +322,7 @@ func SynthesizeWorkloadCore(
 	for _, svc := range services {
 		body, err := marshalDeterministic(&svc, nodeCtx.YAMLIndent)
 		if err != nil {
-			return nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q service marshal", nodeCtx.NodeID))
+			return nil, nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q service marshal", nodeCtx.NodeID))
 		}
 		out = append(out, rendercore.EmittedFile{
 			Name: svc.Metadata.Name + "-service.yaml",
@@ -322,7 +330,17 @@ func SynthesizeWorkloadCore(
 		})
 	}
 
-	return out, nil
+	// A declared volume no container mounts is reported, never pruned: every
+	// variant still reaches the rendered workload, as a pod volume or a claim
+	// template, so the advisory states that it is there and unused. The rendered
+	// bytes are the same with or without it.
+	var diags []renderctx.Diagnostic
+	for _, volume := range rendercore.UnmountedVolumeNames(w) {
+		diags = append(diags, rendercore.UnmountedVolumeDiagnostic(volume,
+			"so the rendered workload carries the volume and nothing uses it"))
+	}
+
+	return out, diags, nil
 }
 
 // synthesizeReference emits the render shape for a form: reference workload —

@@ -26,6 +26,21 @@ func volumeDiags(diags []renderctx.Diagnostic, volume string) []renderctx.Diagno
 	return out
 }
 
+// assertAuthoredButUnusedFrame fails the test when an unmounted-volume advisory
+// reads as a limitation of the target rather than as a volume declared and not
+// used. A persistent volume compose expresses perfectly is the sharp case: the
+// target is not the reason nothing uses it. The sentence names no target either,
+// since the location the host reports it at already names the provider.
+func assertAuthoredButUnusedFrame(t *testing.T, d renderctx.Diagnostic) {
+	t.Helper()
+	if strings.Contains(d.Message, "does not fully support") {
+		t.Errorf("message frames an unused volume as a target limitation: %q", d.Message)
+	}
+	if strings.Contains(d.Message, `target "`) {
+		t.Errorf("message names a target the reported location already names: %q", d.Message)
+	}
+}
+
 // TestUnmountedVolume_PersistentDiagnosed proves a persistent volume no container
 // mounts is reported, naming the volume and the consequence: the named volume
 // still reaches the output, unused.
@@ -61,6 +76,7 @@ func TestUnmountedVolume_PersistentDiagnosed(t *testing.T) {
 	if !strings.Contains(d.Message, "named volume is created and nothing uses it") {
 		t.Errorf("message does not state the persistent consequence: %q", d.Message)
 	}
+	assertAuthoredButUnusedFrame(t, d)
 
 	// The orphan volume is kept in the output rather than pruned: it is inert in
 	// compose, and removing it would be a translation change rather than a
@@ -103,6 +119,7 @@ func TestUnmountedVolume_ConfigMapDiagnosed(t *testing.T) {
 	if !strings.Contains(d.Message, "nothing is emitted for it") {
 		t.Errorf("message does not state the vanishing consequence: %q", d.Message)
 	}
+	assertAuthoredButUnusedFrame(t, d)
 
 	// The premise the diagnostic exists for: without it, this declaration is
 	// silent. Nothing in the rendered bytes names the volume or its source.

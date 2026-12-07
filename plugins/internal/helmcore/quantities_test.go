@@ -60,7 +60,8 @@ func synthNoPanic(t *testing.T, w *types.Workload) (files []renderer.EmittedFile
 			t.Fatalf("SynthesizeWorkloadCore panicked: %v", r)
 		}
 	}()
-	return SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("store"))
+	files, _, err = SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("store"))
+	return files, err
 }
 
 // TestSynthesizeWorkload_EveryEmittedQuantityIsChecked drives one malformed

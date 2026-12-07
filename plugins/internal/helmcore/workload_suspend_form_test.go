@@ -20,7 +20,7 @@ func TestSynthesizeWorkload_SuspendOnTaskHalts(t *testing.T) {
 	w := &types.Workload{APIVersion: "aggrega.ai/v1beta1", Kind: "Workload", Form: "task", Suspend: true}
 	w.Containers.Set("main", types.ContainerSpec{Image: "worker:1.0", RestartPolicy: "OnFailure"})
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("worker"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("worker"))
 	if !errors.Is(err, rendercore.ErrSuspendRequiresScheduledForm()) {
 		t.Fatalf("expected ErrSuspendRequiresScheduledForm; got %v", err)
 	}

@@ -140,7 +140,7 @@ func TestSynthesizeWorkload_EnvOrderSecretsFirst(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			files, err := SynthesizeWorkloadCore(tc.workload(), attachmentProvides, nodeCtx)
+			files, _, err := SynthesizeWorkloadCore(tc.workload(), attachmentProvides, nodeCtx)
 			if err != nil {
 				t.Fatalf("SynthesizeWorkload: %v", err)
 			}

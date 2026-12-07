@@ -79,7 +79,7 @@ func TestWorkloadNameVerdicts_MeasureTheNamesTheSynthesizerEmits(t *testing.T) {
 			tc.in.WorkloadForm = workload.Form
 			tc.in.ServiceKeys = keys
 
-			files, err := SynthesizeWorkloadCore(workload, nil, tc.nodeCtx)
+			files, _, err := SynthesizeWorkloadCore(workload, nil, tc.nodeCtx)
 			if err != nil {
 				t.Fatalf("SynthesizeWorkloadCore: %v", err)
 			}

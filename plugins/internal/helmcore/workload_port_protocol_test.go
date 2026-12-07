@@ -72,7 +72,7 @@ func TestSynthesizeWorkload_PortProtocolReachesTheEmittedBytes(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			files, err := SynthesizeWorkloadCore(portProtocolWorkload(tc.protocol),
+			files, _, err := SynthesizeWorkloadCore(portProtocolWorkload(tc.protocol),
 				renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("resolver"))
 			if err != nil {
 				t.Fatalf("SynthesizeWorkloadCore: %v", err)
@@ -122,7 +122,7 @@ func TestSynthesizeWorkload_ServicePortTakesTheContainerPortTransport(t *testing
 	svc.Ports.Set("dns", 53)
 	w.Services.Set("default", svc)
 
-	files, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("gateway"))
+	files, _, err := SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtxFor("gateway"))
 	if err != nil {
 		t.Fatalf("SynthesizeWorkloadCore: %v", err)
 	}

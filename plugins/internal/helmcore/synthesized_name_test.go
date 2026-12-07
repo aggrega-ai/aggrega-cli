@@ -213,7 +213,7 @@ func TestSynthesizedWorkload_NamesEveryResourceAfterTheReleaseName(t *testing.T)
 					t.Fatalf("the identity label %q is not a valid label value", identityLabel)
 				}
 
-				files, err := SynthesizeWorkloadCore(namingWorkload(form, tc.fileSlots...), provides, nodeCtx)
+				files, _, err := SynthesizeWorkloadCore(namingWorkload(form, tc.fileSlots...), provides, nodeCtx)
 				if err != nil {
 					t.Fatalf("SynthesizeWorkloadCore: %v", err)
 				}
@@ -387,7 +387,7 @@ func TestSynthesizedWorkload_AnAttachmentKeepsItsComposedIdentity(t *testing.T) 
 			nodeCtx := nodeCtxFor(tc.host)
 			nodeCtx.LabelComponentID = composed
 
-			files, err := SynthesizeWorkloadCore(namingWorkload(rendercore.WorkloadFormStateless, "ca"), namingProvides(), nodeCtx)
+			files, _, err := SynthesizeWorkloadCore(namingWorkload(rendercore.WorkloadFormStateless, "ca"), namingProvides(), nodeCtx)
 			if err != nil {
 				t.Fatalf("SynthesizeWorkloadCore: %v", err)
 			}

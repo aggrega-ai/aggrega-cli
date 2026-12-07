@@ -101,5 +101,6 @@ func synthesizeNoPanic(t *testing.T, w *types.Workload, nodeCtx renderer.NodeRen
 			t.Fatalf("SynthesizeWorkloadCore panicked: %v", r)
 		}
 	}()
-	return SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtx)
+	files, _, err = SynthesizeWorkloadCore(w, renderer.AttachmentProvidesFromContext(nil), nodeCtx)
+	return files, err
 }

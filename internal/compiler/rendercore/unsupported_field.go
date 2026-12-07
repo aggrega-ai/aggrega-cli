@@ -12,10 +12,11 @@ import (
 )
 
 // UnsupportedFieldCode is the stable, machine-matchable code carried by every
-// diagnostic reporting an authored input a render target cannot honor — an
-// authored field the target cannot express, or can express only in a reduced
-// form, and a platform annotation the resolved target does not act on for any
-// of the input kinds the node declares. Every constructor
+// diagnostic reporting an authored input that does not reach the rendered output
+// as written — an authored field the target cannot express, or can express only
+// in a reduced form, a platform annotation the resolved target does not act on
+// for any of the input kinds the node declares, and an authored field nothing
+// else in the input uses. Every constructor
 // in this class shares this one code so a single display filter can suppress the
 // whole class: an author silencing "things I authored that this target ignores"
 // silences them together rather than discovering one switch per kind of authored
@@ -119,5 +120,27 @@ func PartialSupportDiagnostic(target, field, reducedTo string) renderctx.Diagnos
 		Code:      UnsupportedFieldCode,
 		SourceRef: field,
 		Message:   fmt.Sprintf("target %q does not fully support %s; %s", target, field, reducedTo),
+	}
+}
+
+// AuthoredButUnusedDiagnostic builds the warning a render target emits when an
+// authored field is declared and nothing else in the authored input uses it — a
+// Workload volume no container mounts, for one. The target can express the
+// field; what the warning reports is an observation about the authored document,
+// so its sentence names the field and the reason, and no target: the location
+// the warning is reported at already names the node and the provider. field is
+// the authored field named where the author wrote it (for example
+// "volumes.data"); reason is the clause saying why nothing uses it, what the
+// output carries for it, and what to do about it.
+//
+// It shares UnsupportedFieldCode with the other constructors of the class, so
+// the one suppress filter covers it, and is likewise warn-severity and
+// out-of-band: it never affects the rendered bytes.
+func AuthoredButUnusedDiagnostic(field, reason string) renderctx.Diagnostic {
+	return renderctx.Diagnostic{
+		Severity:  abi.SeverityWarn,
+		Code:      UnsupportedFieldCode,
+		SourceRef: field,
+		Message:   fmt.Sprintf("%s is declared, but %s", field, reason),
 	}
 }

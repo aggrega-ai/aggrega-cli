@@ -147,7 +147,7 @@ func TestSynthesizeWorkload_SecretFileVolumeNameWritesTheSlotOut(t *testing.T) {
 				w.InitContainers = []types.ContainerSpec{prepare}
 			}
 
-			files, err := SynthesizeWorkloadCore(w, provides, nodeCtxFor("router"))
+			files, _, err := SynthesizeWorkloadCore(w, provides, nodeCtxFor("router"))
 			if err != nil {
 				t.Fatalf("SynthesizeWorkloadCore: %v", err)
 			}

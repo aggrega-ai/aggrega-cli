@@ -84,7 +84,7 @@ func TestEnvOrderParity_ComposeMatchesHelm(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compose SynthesizeWorkloadCore: %v", err)
 	}
-	helmFiles, err := helmcore.SynthesizeWorkloadCore(makeWorkload(), renderer.AttachmentProvidesFromContext(nil), nodeCtx)
+	helmFiles, _, err := helmcore.SynthesizeWorkloadCore(makeWorkload(), renderer.AttachmentProvidesFromContext(nil), nodeCtx)
 	if err != nil {
 		t.Fatalf("helm SynthesizeWorkloadCore: %v", err)
 	}
