@@ -14,6 +14,10 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
+// libraryAuthoredFormNote is printed at the detail level: the bodies below are the library as the author
+// wrote it, so a $ref inside them is shown as written and is not replaced by the schema it names.
+const libraryAuthoredFormNote = "References are shown unexpanded: each $ref is printed as authored, not replaced by the schema it names."
+
 // renderSchemaLibraryFile renders a SchemaLibrary authored as a standalone
 // file. Content is reusable JSON-Schema definitions plus optional parameterized
 // templates. Each schema def carries an Aggrega-synthesized usage line — the
@@ -45,6 +49,9 @@ func renderSchemaLibraryFile(_ context.Context, _ *workspaceconfig.ResolvedWorks
 	}
 
 	renderIdentityBlock(opts, "SchemaLibrary", identifierVersion(name, lib.Metadata.Version), lib.Metadata.Description)
+	if opts.level == levelDetail {
+		fmt.Fprintln(opts.out, libraryAuthoredFormNote)
+	}
 
 	fmt.Fprintln(opts.out, "Schemas:")
 	for def, entry := range lib.Spec.Schemas.All() {

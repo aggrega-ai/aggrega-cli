@@ -1,5 +1,6 @@
 SchemaLibrary: CommonSchemas:1.0.0
 Description: Reusable schema definitions.
+References are shown unexpanded: each $ref is printed as authored, not replaced by the schema it names.
 Schemas:
   Port
     Use: { $ref: CommonSchemas#/schemas/Port }
