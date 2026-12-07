@@ -20,8 +20,9 @@ import (
 // entity, and wraps any failure as a ResolverError with the entity kind and
 // source path attached. The envelope gate checks the document against its
 // kind's schema; the per-entity content validation is separate and runs in
-// pkg/validator against the entity's authored Schema content composed with
-// the usesSchema / featuresSchema bridge synthesis.
+// pkg/validator against the entity's authored Schema content. usesSchema is
+// checked by the per-socket guards; featuresSchema is also projected into the
+// attachment-slot validation.
 //
 // Every reader is paired with a *FromBytes core doing the same work without
 // the read, for callers that already hold the bytes. The two sides of a pair

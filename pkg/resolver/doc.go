@@ -23,7 +23,8 @@
 // JSON Schema parsing and validation live in pkg/validator. The resolver
 // surfaces catalog state to RunGuards; the schema-content validation flow
 // runs in the validator pipeline against the entity's authored Schema
-// content composed with usesSchema / featuresSchema bridge synthesis.
+// content. usesSchema is checked by the per-socket guards; featuresSchema is
+// also projected into the attachment-slot validation.
 //
 // The Resolve pipeline ordering is:
 //
