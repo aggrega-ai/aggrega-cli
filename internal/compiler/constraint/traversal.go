@@ -425,9 +425,16 @@ func raisedByAnEarlierNode(earlier []Objection, raised Objection) bool {
 }
 
 // runOverAuthoredScopes is the one place the authored-scope nesting lives, and it
-// is the exact sibling of runOverNodes for the kinds rooted at a scope rather
-// than at a node: scope order outermost, the per-scope subjects in the order
-// their own enumerators returned, everything raised accumulated in that order.
+// is the sibling of runOverNodes for the kinds rooted at a scope rather than at a
+// node: scope order outermost, the per-scope subjects in the order their own
+// enumerators returned, everything raised accumulated in that order.
+//
+// It accumulates every finding, one several scopes raise identically included,
+// where runOverNodes accumulates such a finding once across nodes. So a kind
+// whose position names a document several scopes share — the FeatureRecipe a
+// boundary-scope attachment binds, positioned at its locals, template fields,
+// pipeline steps, artifacts or emitted paths — reports one fault in that document
+// once for every boundary attaching it, wherever the finding names no boundary.
 //
 // It exists for the same reason runOverNodes does rather than because several
 // callers happen to share a loop. The cancellation contract — read the signal as
