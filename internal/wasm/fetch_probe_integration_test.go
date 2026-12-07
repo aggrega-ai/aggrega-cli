@@ -67,9 +67,9 @@ func TestFetchProbe_AcquireModeFetchesAndPins(t *testing.T) {
 		t.Fatalf("guest output = %q, want the served bytes %q", out, served)
 	}
 
-	recs := svc.AcquiredRecords()
+	recs := svc.Records()
 	if len(recs) != 1 {
-		t.Fatalf("AcquiredRecords: want exactly one pin, got %d (%+v)", len(recs), recs)
+		t.Fatalf("Records: want exactly one pin, got %d (%+v)", len(recs), recs)
 	}
 	if recs[0].URL != inputURL {
 		t.Errorf("pinned URL = %q, want %q", recs[0].URL, inputURL)

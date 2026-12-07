@@ -95,7 +95,7 @@ func TestNewFrozenServesAPinnedReferenceFromTheStore(t *testing.T) {
 	if string(got) != string(payload) {
 		t.Fatalf("served %q, want the pinned payload", got)
 	}
-	if recs := svc.AcquiredRecords(); len(recs) != 0 {
+	if recs := svc.Records(); len(recs) != 1 || recs[0].URL != url {
 		t.Errorf("serving a pinned reference must not re-pin; got %+v", recs)
 	}
 }
@@ -129,8 +129,8 @@ func TestNewAcquiringPinsUnderTheStoreRoot(t *testing.T) {
 	if _, err := os.Stat(blob); err != nil {
 		t.Errorf("the pinned blob is not under the store root the posture owns: %v", err)
 	}
-	if recs := svc.AcquiredRecords(); len(recs) != 1 || recs[0].URL != srv.URL+"/a" {
-		t.Errorf("AcquiredRecords = %+v, want one record for the fetched reference", recs)
+	if recs := svc.Records(); len(recs) != 1 || recs[0].URL != srv.URL+"/a" {
+		t.Errorf("Records = %+v, want one record for the fetched reference", recs)
 	}
 }
 
@@ -165,7 +165,7 @@ func TestNewAcquiringWithoutEgressStillServesPinnedBytes(t *testing.T) {
 	if !errors.Is(err, egress.ErrOfflineEgress()) {
 		t.Fatalf("with no egress an unpinned reference must refuse with the offline condition, not be acquired; got %v", err)
 	}
-	if recs := svc.AcquiredRecords(); len(recs) != 0 {
+	if recs := svc.Records(); len(recs) != 1 || recs[0].URL != pinnedURL {
 		t.Errorf("nothing can have been acquired with no transport; got %+v", recs)
 	}
 }

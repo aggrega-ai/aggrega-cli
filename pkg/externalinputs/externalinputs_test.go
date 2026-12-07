@@ -107,7 +107,7 @@ func TestAcquirePins(t *testing.T) {
 		t.Errorf("store blob content differs from payload")
 	}
 
-	recs := svc.AcquiredRecords()
+	recs := svc.Records()
 	if len(recs) != 1 {
 		t.Fatalf("want 1 acquired record, got %+v", recs)
 	}
@@ -120,9 +120,9 @@ func TestAcquirePins(t *testing.T) {
 	}
 }
 
-// TestAcquiredRecordsSortedByURL proves AcquiredRecords emits URL-sorted
+// TestRecordsSortedByURLAfterAcquisition proves Records emits URL-sorted
 // records regardless of acquisition order.
-func TestAcquiredRecordsSortedByURL(t *testing.T) {
+func TestRecordsSortedByURLAfterAcquisition(t *testing.T) {
 	t.Parallel()
 	body := []byte("payload")
 	srv, _ := countingServer(t, body)
@@ -137,9 +137,9 @@ func TestAcquiredRecordsSortedByURL(t *testing.T) {
 	if _, err := svc.Fetch(ctx, urlA, "x"); err != nil {
 		t.Fatalf("acquire a: %v", err)
 	}
-	recs := svc.AcquiredRecords()
+	recs := svc.Records()
 	if len(recs) != 2 || recs[0].URL != urlA || recs[1].URL != urlB {
-		t.Errorf("AcquiredRecords not URL-sorted: %+v", recs)
+		t.Errorf("Records not URL-sorted: %+v", recs)
 	}
 }
 
@@ -181,9 +181,6 @@ func TestPinnedWins(t *testing.T) {
 	}
 	if n := calls.Load(); n != 0 {
 		t.Errorf("pinned fetches must not touch the network; server saw %d calls", n)
-	}
-	if recs := svc.AcquiredRecords(); len(recs) != 0 {
-		t.Errorf("pinned fetches must not produce acquired records: %+v", recs)
 	}
 
 	all := svc.Records()

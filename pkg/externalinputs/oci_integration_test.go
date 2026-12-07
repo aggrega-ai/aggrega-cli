@@ -85,7 +85,7 @@ func TestOCIAcquirePinsByManifestDigest(t *testing.T) {
 		t.Errorf("store blob content differs from payload")
 	}
 
-	recs := svc.AcquiredRecords()
+	recs := svc.Records()
 	if len(recs) != 1 {
 		t.Fatalf("want 1 acquired record, got %+v", recs)
 	}
