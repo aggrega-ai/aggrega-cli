@@ -56,6 +56,7 @@ func runInspectCaptured(t *testing.T, release string) string {
 func testInspectOptions(out io.Writer) inspectOptions {
 	return inspectOptions{
 		out:      out,
+		errOut:   io.Discard,
 		colorize: newColorizer(colorNever, out, false),
 	}
 }

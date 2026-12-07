@@ -62,13 +62,15 @@ const (
 // flag variables and passed by value; renderers are read-only consumers and
 // never see the cobra flag variables directly. The out writer is the output
 // sink — renderers write to it rather than os.Stdout, so tests inject a buffer
-// without swapping global state.
+// without swapping global state. The errOut writer is the diagnostic sink for
+// notices that must not touch the output a consumer parses; a nil errOut drops them.
 type inspectOptions struct {
 	level    inspectLevel
 	mode     resolvedMode
 	output   outputFormat
 	color    colorMode
 	out      io.Writer
+	errOut   io.Writer
 	colorize *colorizer
 	// showImplements opts a Recipe / FeatureRecipe inspection into resolving
 	// its spec.implements reference against the catalog and rendering the bound

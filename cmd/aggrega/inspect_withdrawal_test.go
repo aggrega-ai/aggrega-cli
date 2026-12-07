@@ -313,31 +313,42 @@ func TestInspectWithdrawal_KeepsAdvisorySeverities(t *testing.T) {
 	}
 }
 
-// TestInspectWithdrawal_MachineReadableOutputIsUnchanged pins the stated bound:
-// the advisory is a text block and --output yaml carries none.
+// TestInspectWithdrawal_MachineReadableOutputCarriesTheAdvisoryOnTheErrorStream
+// pins where a withdrawal appears under --output yaml: on the error stream, once,
+// while standard output stays byte-identical to the render of the same entity with
+// no record, so a consumer parsing the document is unaffected.
 //
-// The subject under that flag is a document a consumer parses. Appending a text
-// block would break the parse, and folding the advisory into the document would
-// assert a field the entity does not have — so the advisory stays on the surface
-// a person reads. Asserting it here keeps the bound deliberate rather than an
-// omission someone later "fixes" into a corrupted document.
-func TestInspectWithdrawal_MachineReadableOutputIsUnchanged(t *testing.T) {
+// The no-record run is the comparison, so the stdout assertion can fail: a render
+// that changed its document because a record exists would differ from it.
+func TestInspectWithdrawal_MachineReadableOutputCarriesTheAdvisoryOnTheErrorStream(t *testing.T) {
 	// Not parallel: the corpus shares one workspace and the arms read one index.
-	rw := writeWithdrawalWorkspace(t)
-	recordWithdrawals(t, rw, deprecation.SeverityRetracted, true /* signed */)
+	bare := writeWithdrawalWorkspace(t)
+	recorded := writeWithdrawalWorkspace(t)
+	recordWithdrawals(t, recorded, deprecation.SeverityRetracted, true /* signed */)
 
 	for _, arm := range withdrawalCorpus() {
-		// The Component branch has its own render path that does not reach the
-		// machine-readable emission at all, so it carries nothing to assert here.
-		if arm.kind == "Component" {
-			continue
-		}
-		var buf bytes.Buffer
-		opts := testInspectOptions(&buf)
+		var bareOut, bareErr, out, errOut bytes.Buffer
+		bareOpts := testInspectOptions(&bareOut)
+		bareOpts.output = outputYAML
+		bareOpts.errOut = &bareErr
+		want := inspectWithdrawalOutput(t, bare, arm, bareOpts)
+
+		opts := testInspectOptions(&out)
 		opts.output = outputYAML
-		out := inspectWithdrawalOutput(t, rw, arm, opts)
-		if strings.Contains(out, "Deprecation:") {
-			t.Errorf("%s: the machine-readable emission must carry no advisory text; got:\n%s", arm.kind, out)
+		opts.errOut = &errOut
+		got := inspectWithdrawalOutput(t, recorded, arm, opts)
+
+		if got != want {
+			t.Errorf("%s: a recorded withdrawal must leave the document unchanged;\n--- no record ---\n%s\n--- recorded ---\n%s", arm.kind, want, got)
+		}
+		if strings.Contains(got, "Deprecation:") {
+			t.Errorf("%s: the document must carry no advisory text; got:\n%s", arm.kind, got)
+		}
+		if n := strings.Count(errOut.String(), "Deprecation:"); n != 1 {
+			t.Errorf("%s: the error stream must hold the advisory block exactly once, got %d:\n%s", arm.kind, n, errOut.String())
+		}
+		if bareErr.Len() != 0 {
+			t.Errorf("%s: no record, so nothing may reach the error stream; got:\n%s", arm.kind, bareErr.String())
 		}
 	}
 }

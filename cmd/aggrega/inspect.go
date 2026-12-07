@@ -192,6 +192,7 @@ they are from the readable layouts. Pass --unredacted to print them instead.`,
 				output:         output,
 				color:          colorMode,
 				out:            out,
+				errOut:         cmd.ErrOrStderr(),
 				colorize:       newColorizer(colorMode, out, noColorSet),
 				showImplements: showImplementsFlag,
 				flat:           flatFlag,
@@ -810,17 +811,19 @@ type entityIdentity struct {
 // withdrawal — the exact silence this exists to remove — which is why the shared
 // dispatch below carries the call rather than leaving it to each branch.
 //
-// The machine-readable emission carries no advisory. Under --output yaml the
-// subject is a YAML document a consumer parses; a text block appended after it
-// would break that parse, and folding the advisory into the document would assert
-// a field the entity does not have. The advisory belongs to the text surface,
-// where it is read by a person.
+// Under --output yaml the subject is a YAML document a consumer parses, so the
+// advisory goes to the error stream instead: standard output stays exactly the
+// document, and a person at a terminal still sees the withdrawal.
 func reportEntityWithdrawal(rw *workspaceconfig.ResolvedWorkspace, id entityIdentity, opts inspectOptions) {
+	sink := opts.out
 	if opts.output == outputYAML {
+		sink = opts.errOut
+	}
+	if sink == nil {
 		return
 	}
 	if v, ok := lookupEntityDeprecation(rw, id.kind, id.provider, id.name); ok {
-		renderDeprecationBlock(opts.out, v)
+		renderDeprecationBlock(sink, v)
 	}
 }
 
