@@ -284,7 +284,7 @@ func pullInvoke(s *server, ctx context.Context, args json.RawMessage) (*callTool
 	payload, _, runErr := runDependencyResolution(ctx, s, tw, releasePath, a, targets)
 	if runErr != nil {
 		return tw.answer(structuredErrorResult(
-			explainToolError(pullFailureSummary(a.Verify, len(targets)), runErr, "release"), payload))
+			explainToolError(pullFailureSummary(a.Verify, len(targets)), compilerops.FailureAnswer(runErr), "release"), payload))
 	}
 	return tw.answer(textResult(renderPullText(payload), payload))
 }

@@ -12,7 +12,6 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
-	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 )
 
 // TestBuildFailureWithoutDiagnosticsCarriesTheCauseChain pins that a failure
@@ -36,31 +35,6 @@ func TestBuildFailureWithoutDiagnosticsCarriesTheCauseChain(t *testing.T) {
 	}
 	if want := cerrors.CauseChain(failure); !strings.Contains(envelope.Message, want) {
 		t.Errorf("answer %q does not carry the chain as CauseChain renders it, %q", envelope.Message, want)
-	}
-}
-
-// TestPullFailureMessageCarriesEachFindingsRemedy pins that a group of findings
-// a dependency resolution fails with answers with every finding as its own
-// composition states it, remedy included, not the group's header and count.
-func TestPullFailureMessageCarriesEachFindingsRemedy(t *testing.T) {
-	t.Parallel()
-	group := &resolver.MultiResolverError{
-		Entity:   "placement",
-		Summary:  "2 placement violation(s)",
-		Sentinel: errors.New("sentinel"),
-		Violations: []*resolver.ResolverError{
-			{Entity: "Aggregate a", Message: "first", Advice: "Do the first remedy."},
-			{Entity: "Aggregate b", Message: "second", Advice: "Do the second remedy."},
-		},
-	}
-	got := pullFailureMessage(group)
-	for _, v := range group.Violations {
-		if !strings.Contains(got, v.Error()) || !strings.Contains(got, v.Advice) {
-			t.Errorf("answer %q lacks the finding %q with its remedy %q", got, v.Error(), v.Advice)
-		}
-	}
-	if plain := errors.New("plain failure"); pullFailureMessage(plain) != plain.Error() {
-		t.Errorf("a failure that is no group changed its text: %q", pullFailureMessage(plain))
 	}
 }
 

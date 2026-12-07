@@ -15,8 +15,8 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredcontent"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
+	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops"
-	"github.com/aggrega-ai/aggrega-cli/internal/pullops"
 )
 
 // importParams is what aggrega/import takes.
@@ -348,7 +348,7 @@ func (s *Server) dispatchImport(ctx context.Context, req *jsonRPCRequest) error 
 		Ask:           given.Ask(),
 		Pull: func(ctx context.Context, release string) ([]string, error) {
 			var notices bytes.Buffer
-			_, err := pullops.Run(ctx, s.dependencyResolution(release, pipeline.Options{}, &notices))
+			_, err := s.runDependencyResolution(ctx, s.dependencyResolution(release, pipeline.Options{}, &notices))
 			return noticeLines(notices.String()), err
 		},
 	})
@@ -425,7 +425,7 @@ func (s *Server) dispatchImport(ctx context.Context, req *jsonRPCRequest) error 
 	diagnostics := importDiagnostics(res.Diagnostics)
 	for _, refusal := range []error{res.OwedRefusal(), res.PullRefusal()} {
 		if refusal != nil {
-			diagnostics = append(diagnostics, importDiagnostic{Severity: abi.SeverityWarn, Message: refusal.Error()})
+			diagnostics = append(diagnostics, importDiagnostic{Severity: abi.SeverityWarn, Message: compilerops.FailureText(refusal)})
 		}
 	}
 	return s.writeResult(ctx, req.ID, importResult{

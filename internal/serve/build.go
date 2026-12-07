@@ -499,11 +499,11 @@ func (s *Server) fillDependencies(ctx context.Context, release string, opts pipe
 	}
 
 	var notices bytes.Buffer
-	res, err := pullops.Run(ctx, s.dependencyResolution(releasePath, opts, &notices))
+	res, err := s.runDependencyResolution(ctx, s.dependencyResolution(releasePath, opts, &notices))
 	if err != nil {
 		return nil, nil, nil, &jsonRPCError{
 			Code:    errEntityNotResolvable,
-			Message: pullFailureMessage(err),
+			Message: compilerops.FailureText(err),
 			cause:   err,
 		}
 	}

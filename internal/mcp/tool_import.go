@@ -14,6 +14,7 @@ import (
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredcontent"
+	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
@@ -698,7 +699,7 @@ func importInvoke(s *server, ctx context.Context, args json.RawMessage) (*callTo
 	// written follows from the delivery this call chose, which the caller holds.
 	for _, refusal := range []error{res.OwedRefusal(), res.PullRefusal()} {
 		if refusal != nil {
-			return tw.answer(structuredErrorResult(tw.reportedText(refusal.Error())+"\n\n"+
+			return tw.answer(structuredErrorResult(tw.reportedText(compilerops.FailureText(refusal))+"\n\n"+
 				renderImportText(payload, res, delivery, a.Sync), payload))
 		}
 	}

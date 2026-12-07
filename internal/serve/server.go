@@ -336,6 +336,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/haltref"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops"
 	"github.com/aggrega-ai/aggrega-cli/internal/pluginops"
+	"github.com/aggrega-ai/aggrega-cli/internal/pullops"
 	"github.com/aggrega-ai/aggrega-cli/internal/requestcancel"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
 	"github.com/aggrega-ai/aggrega-cli/pkg/digest"
@@ -1084,6 +1085,12 @@ type session struct {
 	// and assert it is not running under the cache's own lock. A nil hook is a
 	// no-op.
 	testWorkspaceDocHook func(path string)
+
+	// resolveDependencies performs the dependency resolution the resolution,
+	// build and import operations run. Nil, the production value, runs
+	// pullops.Run; a test supplies one to put a chosen failure through those
+	// operations' answers.
+	resolveDependencies func(ctx context.Context, cfg pullops.Config) (pullops.Result, error)
 
 	// validationWaitBudget overrides how long a diagnostics request waits for a
 	// validation of its file that is already running. Zero — the production

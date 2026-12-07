@@ -588,7 +588,7 @@ func buildInvoke(s *server, ctx context.Context, args json.RawMessage) (*callToo
 			return tw.answer(structuredErrorResult(
 				explainToolError("The build refused before rendering: it was asked to resolve this Release's "+
 					"dependencies first, and the resolution did not complete. Nothing was rendered.",
-					fillErr, "release"),
+					compilerops.FailureAnswer(fillErr), "release"),
 				refused))
 		}
 		fillReport = &report
@@ -780,7 +780,7 @@ func buildInvoke(s *server, ctx context.Context, args json.RawMessage) (*callToo
 				payload))
 		}
 		return tw.answer(structuredErrorResult(
-			explainToolError(previewFailureSummary(preview, deprecationNotices), annotated, kind),
+			explainToolError(previewFailureSummary(preview, deprecationNotices), compilerops.FailureAnswer(annotated), kind),
 			payload))
 	}
 

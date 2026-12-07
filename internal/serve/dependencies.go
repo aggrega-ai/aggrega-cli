@@ -11,27 +11,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/internal/pullops"
-	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 )
-
-// pullFailureMessage is the text a failed dependency resolution answers with. A
-// failure that is a group of findings states its header and count, and each
-// finding carries its own condition sentence and what to change; the group's
-// Error is the header alone, so the answer lists every finding beneath it, each
-// composed by the finding's own Error, which is the composition the command line
-// prints. Any other failure answers with its own text.
-func pullFailureMessage(err error) string {
-	var group *resolver.MultiResolverError
-	if !errors.As(err, &group) || len(group.Violations) == 0 {
-		return err.Error()
-	}
-	lines := []string{err.Error()}
-	for _, violation := range group.Violations {
-		lines = append(lines, violation.Error())
-	}
-	return strings.Join(lines, "\n")
-}
 
 // resolveDependenciesParams is the request shape for
 // `aggrega/resolveDependencies`. The release field is a workspace-relative path
@@ -277,11 +259,11 @@ func (s *Server) handleResolveDependencies(ctx context.Context, params resolveDe
 	request.Display = s.runDisplay()
 	// No prompt is supplied, and that is the posture rather than an omission: see
 	// the method documentation above.
-	res, err := pullops.Run(ctx, request)
+	res, err := s.runDependencyResolution(ctx, request)
 	if err != nil {
 		return resolveDependenciesResult{}, &jsonRPCError{
 			Code:    errEntityNotResolvable,
-			Message: pullFailureMessage(err),
+			Message: compilerops.FailureText(err),
 			cause:   err,
 		}
 	}
@@ -363,4 +345,14 @@ func workspaceRelative(workspaceRoot, path string) string {
 		return path
 	}
 	return rel
+}
+
+// runDependencyResolution performs one dependency resolution through the
+// session's resolver, which is pullops.Run unless a test supplied another. It is
+// the one place the resolution, build and import operations start one.
+func (s *Server) runDependencyResolution(ctx context.Context, cfg pullops.Config) (pullops.Result, error) {
+	if s.resolveDependencies != nil {
+		return s.resolveDependencies(ctx, cfg)
+	}
+	return pullops.Run(ctx, cfg)
 }

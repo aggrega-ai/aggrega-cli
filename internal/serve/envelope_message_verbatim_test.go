@@ -49,7 +49,7 @@ var verbatimLeadIns = map[string]string{
 // call site, each with the reason its output is the error's own text. A call to
 // one passes where the same expression written inline would not.
 var verbatimComposers = map[string]string{
-	"pullFailureMessage": "joins the group's header and each finding's own Error() text, untouched",
+	"FailureText": "the failure with every cause beneath it and each finding of a group in the terminal's own text, composed once in compilerops",
 }
 
 // verbatimHelpers are the functions that build a message from a caller-supplied
@@ -189,7 +189,7 @@ func TestEnvelopeMessagesCarryTheErrorTextVerbatim(t *testing.T) {
 		`_ = &jsonRPCError{Message: "the daemon holds no resolved workspace"}`,
 		`s.writeError(ctx, id, code, err.Error())`,
 		`s.writeError(ctx, id, code, "params.node is required")`,
-		`_ = &jsonRPCError{Message: pullFailureMessage(err)}`,
+		`_ = &jsonRPCError{Message: compilerops.FailureText(err)}`,
 		`_ = s.writeRefusal(ctx, id, code, "invalid params: ", err)`,
 		`_ = s.writeRefusal(ctx, id, code, "", err)`,
 	}
