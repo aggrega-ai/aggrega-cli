@@ -74,6 +74,12 @@ use serde_json::value::RawValue;
 use crate::engine::{CollectedDecision, DecisionShape};
 
 /// The field names a label decision may name.
+///
+/// The label-decision field names are spelled in three places on purpose: here,
+/// in the Rego guest's `Decision`, and in the shared `LabelChange`. This engine
+/// reads evaluator values one key at a time while the Rego guest deserialises the
+/// decision whole, so no function exists that both could call. A rename is made in
+/// all three.
 const NODE: &str = "node";
 const KEY: &str = "key";
 const VALUE: &str = "value";

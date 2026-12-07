@@ -54,6 +54,12 @@ pub const OP_REMOVE: &str = "remove";
 /// [`operation`] and [`patch`] rather than by this shape, so a decision is read
 /// into it before it is judged and the refusal can name what was actually
 /// written.
+///
+/// The label-decision field names are spelled in three places on purpose: here,
+/// in the CEL guest's field constants, and in the Rego guest's `Decision`. The
+/// CEL guest reads evaluator values one key at a time and the Rego guest
+/// deserialises the decision whole, so no function exists that both could call. A
+/// rename is made in all three.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LabelChange {
     /// The name of the node the decision applies to.

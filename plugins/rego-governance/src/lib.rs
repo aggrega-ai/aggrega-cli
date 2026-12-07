@@ -139,6 +139,7 @@
 
 mod annotations;
 mod bundle;
+mod decision_fault;
 mod engine;
 mod labels;
 

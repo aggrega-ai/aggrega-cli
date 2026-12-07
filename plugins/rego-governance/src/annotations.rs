@@ -66,6 +66,7 @@
 use aggrega_abi::AnnotationInjection;
 use governancecore::annotations::check;
 
+use crate::decision_fault::{describe, Fields};
 use crate::engine::CollectedDecision;
 
 /// The decision key a policy collects its annotation decisions under.
@@ -91,10 +92,24 @@ pub fn injections(decisions: &[CollectedDecision]) -> anyhow::Result<Vec<Annotat
     let mut injections = Vec::with_capacity(decisions.len());
     for collected in decisions {
         let injection: AnnotationInjection = serde_json::from_value(collected.value.clone())
-            .map_err(|err| {
+            .map_err(|_| {
                 anyhow::anyhow!(
-                    "package {:?} collected a decision under {DECISION_KEY:?} that is not an annotation decision: {err}. A decision names \"boundary_path\", \"component_name\", \"annotation_key\" and \"annotation_value\". Every attached package is read for {DECISION_KEY:?}, so a rule of that name collecting anything else must be renamed.",
-                    collected.package
+                    "package {:?} collected a decision under {DECISION_KEY:?} that is not an annotation decision: {}. A decision names \"boundary_path\", \"component_name\", \"annotation_key\" and \"annotation_value\". Every attached package is read for {DECISION_KEY:?}, so a rule of that name collecting anything else must be renamed.",
+                    collected.package,
+                    describe(
+                        &collected.value,
+                        &Fields {
+                            required: &[
+                                "boundary_path",
+                                "component_name",
+                                "annotation_key",
+                                "annotation_value"
+                            ],
+                            optional: &[],
+                            strings: &["boundary_path", "component_name", "annotation_key"],
+                            refuses_unknown: false,
+                        }
+                    )
                 )
             })?;
         check(&injection)?;
@@ -209,6 +224,54 @@ mod tests {
         let err = injections(&decisions(serde_json::json!(["just a string"])))
             .expect_err("a decision of the wrong shape is refused");
         assert!(err.to_string().contains("annotations"), "{err}");
+    }
+
+    #[test]
+    fn a_decision_of_the_wrong_shape_names_no_rust_type() {
+        for value in [
+            serde_json::json!("just a string"),
+            serde_json::json!({"boundary_path": "main", "component_name": "app", "annotation_key": 3, "annotation_value": "v"}),
+            serde_json::json!({"boundary_path": "main", "annotation_key": "k", "annotation_value": "v"}),
+        ] {
+            let err = injections(&collected_by("data.tagging", serde_json::json!([value])))
+                .expect_err("a decision of the wrong shape is refused");
+            let message = err.to_string();
+            for wanted in [
+                "data.tagging",
+                "annotations",
+                "\"boundary_path\"",
+                "\"component_name\"",
+                "\"annotation_key\"",
+                "\"annotation_value\"",
+            ] {
+                assert!(message.contains(wanted), "{wanted} missing: {message}");
+            }
+            for unwanted in ["AnnotationInjection", "struct", "expected"] {
+                assert!(!message.contains(unwanted), "{unwanted} leaked: {message}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_decision_missing_or_mistyping_a_field_names_that_field() {
+        let missing = injections(&decisions(serde_json::json!([{
+            "boundary_path": "main", "annotation_key": "k", "annotation_value": "v"
+        }])))
+        .expect_err("a decision with no component is refused")
+        .to_string();
+        assert!(
+            missing.contains("does not name \"component_name\""),
+            "{missing}"
+        );
+        let mistyped = injections(&decisions(serde_json::json!([{
+            "boundary_path": "main", "component_name": "app", "annotation_key": 3, "annotation_value": "v"
+        }])))
+        .expect_err("a key that is not a string is refused")
+        .to_string();
+        assert!(
+            mistyped.contains("\"annotation_key\" is a number"),
+            "{mistyped}"
+        );
     }
 
     #[test]

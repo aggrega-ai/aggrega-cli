@@ -42,6 +42,7 @@ use governancecore::labels::{patch, LabelChange, OP_ADD, OP_REMOVE};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
+use crate::decision_fault::{describe, Fields};
 use crate::engine::CollectedDecision;
 
 /// The decision key a policy collects its label decisions under.
@@ -51,6 +52,12 @@ use crate::engine::CollectedDecision;
 pub use governancecore::labels::DECISION_KEY;
 
 /// One label decision as a policy expresses it.
+///
+/// The label-decision field names are spelled in three places on purpose: here,
+/// in the CEL guest's field constants, and in the shared `LabelChange`. This guest
+/// deserialises the decision whole while the CEL guest reads evaluator values one
+/// key at a time, so no function exists that both could call. A rename is made in
+/// all three.
 ///
 /// A field name the decision does not declare is refused rather than ignored: a
 /// misspelled `value` would otherwise read as a decision with no value at all,
@@ -96,10 +103,19 @@ impl From<Decision> for LabelChange {
 pub fn changes(decisions: &[CollectedDecision]) -> anyhow::Result<Vec<Box<RawValue>>> {
     let mut changes = Vec::with_capacity(decisions.len());
     for collected in decisions {
-        let decision: Decision = serde_json::from_value(collected.value.clone()).map_err(|err| {
+        let decision: Decision = serde_json::from_value(collected.value.clone()).map_err(|_| {
             anyhow::anyhow!(
-                "package {:?} collected a decision under {DECISION_KEY:?} that is not a label decision: {err}. A decision names \"node\", \"key\" and \"value\", and may name \"op\" as {OP_ADD:?} or {OP_REMOVE:?}. Every attached package is read for {DECISION_KEY:?}, so a rule of that name collecting anything else must be renamed.",
-                collected.package
+                "package {:?} collected a decision under {DECISION_KEY:?} that is not a label decision: {}. A decision names \"node\", \"key\" and \"value\", and may name \"op\" as {OP_ADD:?} or {OP_REMOVE:?}. Every attached package is read for {DECISION_KEY:?}, so a rule of that name collecting anything else must be renamed.",
+                collected.package,
+                describe(
+                    &collected.value,
+                    &Fields {
+                        required: &["node", "key"],
+                        optional: &["value", "op"],
+                        strings: &["node", "key", "value", "op"],
+                        refuses_unknown: true,
+                    }
+                )
             )
         })?;
         changes.push(patch(&LabelChange::from(decision))?);
@@ -216,6 +232,47 @@ mod tests {
         let err = changes(&decisions(serde_json::json!(["just a string"])))
             .expect_err("a decision of the wrong shape is refused");
         assert!(err.to_string().contains("labels"), "{err}");
+    }
+
+    #[test]
+    fn a_decision_of_the_wrong_shape_names_no_rust_type() {
+        for value in [
+            serde_json::json!("just a string"),
+            serde_json::json!({"node": "app", "key": "x", "value": 3}),
+            serde_json::json!({"node": "app", "value": "1"}),
+        ] {
+            let err = changes(&collected_by("data.tagging", serde_json::json!([value])))
+                .expect_err("a decision of the wrong shape is refused");
+            let message = err.to_string();
+            for wanted in ["data.tagging", "labels", "\"node\"", "\"key\"", "\"value\""] {
+                assert!(message.contains(wanted), "{wanted} missing: {message}");
+            }
+            for unwanted in ["Decision", "struct", "expected"] {
+                assert!(!message.contains(unwanted), "{unwanted} leaked: {message}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_decision_missing_its_key_or_mistyping_its_value_names_that_field() {
+        let missing = changes(&decisions(
+            serde_json::json!([{"node": "app", "value": "1"}]),
+        ))
+        .expect_err("a decision with no key is refused")
+        .to_string();
+        assert!(missing.contains("does not name \"key\""), "{missing}");
+        let mistyped = changes(&decisions(
+            serde_json::json!([{"node": "app", "key": "x", "value": 3}]),
+        ))
+        .expect_err("a value that is not a string is refused")
+        .to_string();
+        assert!(mistyped.contains("\"value\" is a number"), "{mistyped}");
+        let stray = changes(&decisions(
+            serde_json::json!([{"node": "app", "key": "x", "valeu": "1"}]),
+        ))
+        .expect_err("a misspelled field is refused")
+        .to_string();
+        assert!(stray.contains("names \"valeu\""), "{stray}");
     }
 
     #[test]
