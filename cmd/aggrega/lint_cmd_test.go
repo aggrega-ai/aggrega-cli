@@ -140,3 +140,19 @@ func TestLintCredentialMismatchFlagPairReachesTheResolver(t *testing.T) {
 		t.Errorf("--no-%s must force the suppression off over the workspace", base)
 	}
 }
+
+// TestLintPluginFlagHelpStatesTheExport pins that the --plugin help names the artifact the flag
+// replaces and says which export runs: the first configured linter attachment's function.
+func TestLintPluginFlagHelpStatesTheExport(t *testing.T) {
+	t.Parallel()
+
+	f := newLintCmd().Flags().Lookup("plugin")
+	if f == nil {
+		t.Fatal("lint has no --plugin flag")
+	}
+	for _, want := range []string{"in place of the workspace plugins.linter attachments", "export", "first configured attachment"} {
+		if !strings.Contains(f.Usage, want) {
+			t.Errorf("--plugin help %q lacks %q", f.Usage, want)
+		}
+	}
+}
