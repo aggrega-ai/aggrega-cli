@@ -654,18 +654,17 @@ func boundaryComponentReferences(rel *types.Release) []constraint.BoundaryCompon
 		return nil
 	}
 	var out []constraint.BoundaryComponentReferenceInstance
-	var walk func(scopePath string, b types.Boundary)
-	walk = func(scopePath string, b types.Boundary) {
-		for _, decl := range types.BoundaryComponentDeclarations(b) {
-			out = append(out, referenceInstance(scopePath, decl))
-		}
-		for name, child := range b.Boundaries.All() {
-			walk(constraint.JoinBoundaryScope(scopePath, name, child.Synthesized), child)
-		}
-	}
-	for name, b := range normalized.Spec.Boundaries.All() {
-		walk(constraint.JoinBoundaryScope("", name, b.Synthesized), b)
-	}
+	// The visitor has no callback that fails, so the walk cannot.
+	_ = types.WalkInstanceTree(normalized.Spec.Boundaries, types.BoundaryTree(), "", struct{}{},
+		types.InstanceTreeVisitor[types.Boundary, types.BoundaryComponent, struct{}]{
+			Path: constraint.JoinBoundaryScope,
+			Enter: func(b types.Boundary, _, scopePath string, acc struct{}) struct{} {
+				for _, decl := range types.BoundaryComponentDeclarations(b) {
+					out = append(out, referenceInstance(scopePath, decl))
+				}
+				return acc
+			},
+		})
 	return out
 }
 
