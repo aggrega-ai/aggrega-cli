@@ -421,7 +421,7 @@ func TestBuild_ReleaseConflictingTargetIsNotApplied(t *testing.T) {
 			"other": {BoundaryPath: "prod"},
 		},
 	}
-	res, err := Build(BuildConfig{ResolveResult: rr})
+	res, err := Build(BuildConfig{ResolveResult: rr, Release: types.NormalizeRelease(rr.Release)})
 	if err != nil {
 		t.Fatalf("the composition carries on past a conflicting entry; got %v", err)
 	}
