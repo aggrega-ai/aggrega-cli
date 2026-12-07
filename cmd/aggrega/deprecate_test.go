@@ -214,6 +214,52 @@ func TestDeprecateBatch_AttachesPerEntry(t *testing.T) {
 	}
 }
 
+// TestDeprecateTwoVersionsSameReasonSameDay retracts two versions of one
+// repository with the same reason at the same clock second, so the two marker
+// payloads are byte-identical, and proves both land: the second push finds the
+// payload blob already held and attaches its own referrer to its own version.
+func TestDeprecateTwoVersionsSameReasonSameDay(t *testing.T) {
+	ctx := context.Background()
+	store := memory.New()
+	for _, tag := range []string{"1.0.0", "2.0.0"} {
+		if _, err := oci.Push(ctx, store, tag, oci.MediaTypeComponent, []byte("subject "+tag), nil); err != nil {
+			t.Fatalf("Push %s: %v", tag, err)
+		}
+	}
+
+	batch := `- reference: reg.test/component/core/legacy:1.0.0
+  severity: retracted
+  reason: withdrawn for a defect
+- reference: reg.test/component/core/legacy:2.0.0
+  severity: retracted
+  reason: withdrawn for a defect
+`
+	dir := t.TempDir()
+	path := filepath.Join(dir, "batch.yaml")
+	if err := os.WriteFile(path, []byte(batch), 0o644); err != nil {
+		t.Fatalf("write batch: %v", err)
+	}
+
+	err := deprecateRun(t.Context(), deprecateConfig{
+		Workspace: resolveTempWorkspace(t, tempWorkspaceOptions{Root: dir}),
+		From:      path,
+		Target:    store,
+		Signer:    keyedTestSigner(t),
+		Now:       func() time.Time { return time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC) },
+		Out:       &bytes.Buffer{},
+		IsTTY:     func() bool { return false },
+	})
+	if err != nil {
+		t.Fatalf("deprecateRun with two identical retractions: %v", err)
+	}
+	for _, tag := range []string{"1.0.0", "2.0.0"} {
+		m := fetchLoneMarker(t, store, tag)
+		if m.Severity != "retracted" || m.Reason != "withdrawn for a defect" || m.IssuedOn != "2026-02-03T04:05:06Z" {
+			t.Errorf("%s marker = %+v", tag, m)
+		}
+	}
+}
+
 // TestTheDeprecateCommandRefusesContentFlagsBesideABatchFile drives `aggrega
 // deprecate` through its own flag parsing with --from and a content flag, and
 // requires a refusal naming every content flag set, in one fixed order, before
