@@ -80,7 +80,7 @@ func runGraphStageRules(
 	// it, evaluated once per connection the graph holds. The cancellation
 	// signal is the caller's own, so a long walk over a large graph stops
 	// within one connection of the caller asking it to.
-	violations, err := constraint.RunOnEdges(
+	raised, err := constraint.RunOnEdges(
 		ctx.Err,
 		coordinates,
 		out.GraphView,
@@ -89,7 +89,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, analyzer.EdgeTargetSatisfiesSocketSelector.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// Each connection points at a component the composition holds, evaluated once
 	// per connection. The two rules beside each other are one absence split by its
@@ -101,7 +105,7 @@ func runGraphStageRules(
 	// over the whole connection set, so a connection an attachment projected or the
 	// Release wired is refused exactly as a component's own is, and every
 	// offending connection is reported in one build rather than the first.
-	violations, err = constraint.RunOnEdges(
+	raised, err = constraint.RunOnEdges(
 		ctx.Err,
 		coordinates,
 		out.GraphView,
@@ -110,9 +114,13 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, topology.ConnectionTargetIsAComponent.Severity, raised,
+	); err != nil {
+		return err
+	}
 
-	violations, err = constraint.RunOnEdges(
+	raised, err = constraint.RunOnEdges(
 		ctx.Err,
 		coordinates,
 		out.GraphView,
@@ -121,7 +129,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, topology.ConnectionTargetIsActive.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// Each connection that reaches a component a sub-module contributes does so
 	// through a name the module exports, evaluated once per connection. It is
@@ -130,7 +142,7 @@ func runGraphStageRules(
 	// target nothing answers to is reported by them alone. It is asked over the
 	// whole connection set, so a connection an attachment projected or the
 	// Release wired reaches into a module on the same terms as a component's own.
-	violations, err = constraint.RunOnEdges(
+	raised, err = constraint.RunOnEdges(
 		ctx.Err,
 		coordinates,
 		out.GraphView,
@@ -139,7 +151,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, topology.ConnectionTargetIsExported.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// One alias names one connection of a component, evaluated once per
 	// connection the composition drew together with the surface that drew it.
@@ -151,7 +167,7 @@ func runGraphStageRules(
 	// finding is positioned at the later connection's own entry, so the axis is
 	// the one carrying each connection's origin. Every offending connection is
 	// reported in one build rather than the first.
-	violations, err = constraint.RunOnOriginatedConnections(
+	raised, err = constraint.RunOnOriginatedConnections(
 		ctx.Err,
 		coordinates,
 		out.GraphView,
@@ -160,7 +176,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, topology.ConnectionAliasNamesOneConnection.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// No Release entry redirects a connection the document that drew it
 	// already targeted, evaluated once per connection. Both targets are read as
@@ -184,7 +204,7 @@ func runGraphStageRules(
 	// type parameter, and a parameterised type does not widen with the interface
 	// it embeds, so the finalised graph's presentation satisfies the flattened
 	// composition's contract while the two check types remain unrelated.
-	violations, err = constraint.RunOnEdges[constraint.TopologyView](
+	raised, err = constraint.RunOnEdges[constraint.TopologyView](
 		ctx.Err,
 		coordinates,
 		out.GraphView,
@@ -193,7 +213,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, topology.ReleaseKeepsTheDeclaredConnectionTarget.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// The applicability a Feature declares over what it may attach to,
 	// evaluated once per attachment a node carries after the whole attachment
@@ -202,7 +226,7 @@ func runGraphStageRules(
 	// as an attachment written on the node does, and only the folded set holds
 	// both. The signal is read once per node, which is the granularity the
 	// traversal promises and the same one the reading beside it had.
-	violations, err = constraint.RunOnNodeAttachments(
+	raised, err = constraint.RunOnNodeAttachments(
 		ctx.Err,
 		coordinates,
 		coordinates,
@@ -212,7 +236,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, analyzer.AttachmentSatisfiesFeatureApplicability.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// The label constraint an attachment slot declares over what may fill it,
 	// evaluated once per slot each node's component type declares. The axis is
@@ -222,7 +250,7 @@ func runGraphStageRules(
 	// declaration rather than about what the node happened to end up with. The
 	// signal is read once per node, which is the granularity the traversal
 	// promises and the same one the reading beside it had.
-	violations, err = constraint.RunOnNodeSlots(
+	raised, err = constraint.RunOnNodeSlots(
 		ctx.Err,
 		coordinates,
 		coordinates,
@@ -232,7 +260,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, analyzer.SlotFillSatisfiesSlotSelector.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// The same constraint declared on a slot a dependency socket declares,
 	// evaluated once per attachment a node carries and asked only of the ones a
@@ -242,7 +274,7 @@ func runGraphStageRules(
 	// required-slot reading's question below. The enumeration positions each at
 	// the connection entry its type was written on. The signal is read once per
 	// node, which is the granularity the traversal promises.
-	violations, err = constraint.RunOnNodeAttachments(
+	raised, err = constraint.RunOnNodeAttachments(
 		ctx.Err,
 		coordinates,
 		coordinates,
@@ -252,7 +284,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, analyzer.ConnectionAttachmentSatisfiesSocketSlotSelector.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// An attachment written on a component instance under a name no slot declares
 	// does not fit a slot that instance leaves empty, evaluated once per attachment
@@ -263,7 +299,7 @@ func runGraphStageRules(
 	// shares is told apart from one the instance wrote here and nowhere earlier.
 	// The signal is read once per node, which is the granularity the traversal
 	// promises.
-	violations, err = constraint.RunOnNodeAttachments(
+	raised, err = constraint.RunOnNodeAttachments(
 		ctx.Err,
 		coordinates,
 		coordinates,
@@ -273,7 +309,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, analyzer.AttachmentFittingAnEmptySlotIsNamedForIt.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// Each presence mandate a node's component type declares is satisfied by some
 	// attachment of the type it names. The satisfying set is the node's merged
@@ -286,7 +326,7 @@ func runGraphStageRules(
 	// requirement and never as an absent attachment either. The signal is read
 	// once per node, which is the granularity the traversal promises and the same
 	// one the reading beside it had.
-	violations, err = constraint.RunOnNodes(
+	raised, err = constraint.RunOnNodes(
 		ctx.Err,
 		coordinates,
 		out.GraphView,
@@ -295,7 +335,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, analyzer.RequiredAttachmentTypeAttached.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// Each attachment slot a node's component type declares required is bound by
 	// some attachment. It walks the same declared slot axis as the constraint
@@ -307,7 +351,7 @@ func runGraphStageRules(
 	// slot exactly as one written on the node does. The signal is read once per
 	// node, which is the granularity the traversal promises and the same one the
 	// reading beside it had.
-	violations, err = constraint.RunOnNodeSlots(
+	raised, err = constraint.RunOnNodeSlots(
 		ctx.Err,
 		coordinates,
 		coordinates,
@@ -317,7 +361,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, analyzer.RequiredAttachmentSlotBound.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// Each slot a dependency socket declares required is filled on every
 	// connection wired through that socket, evaluated once per connection. A
@@ -327,7 +375,7 @@ func runGraphStageRules(
 	// then fill. The fills are read off the attachments the node carries, by the
 	// connection each was written on. The signal is read once per connection,
 	// which is the granularity the traversal promises.
-	violations, err = constraint.RunOnEdges(
+	raised, err = constraint.RunOnEdges(
 		ctx.Err,
 		coordinates,
 		out.GraphView,
@@ -336,7 +384,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, analyzer.RequiredSocketSlotFilledOnEveryConnection.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// No two Features one of which declares a conflict with the other reach one
 	// component, evaluated once per node over its merged attachment set. Reach is
@@ -345,7 +397,7 @@ func runGraphStageRules(
 	// attachment and a component's own meet here and nowhere earlier, and two
 	// sibling boundaries sharing no component never meet at all. The signal is
 	// read once per node, which is the granularity the traversal promises.
-	violations, err = constraint.RunOnNodes(
+	raised, err = constraint.RunOnNodes(
 		ctx.Err,
 		coordinates,
 		out.GraphView,
@@ -354,7 +406,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, analyzer.ConflictingFeaturesDoNotReachOneComponent.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// No delivery key a component declares for itself is also delivered by one of
 	// that component's own dependency connections, evaluated once per key the
@@ -370,7 +426,7 @@ func runGraphStageRules(
 	// connections in hand are the ones the component's author wrote. The signal
 	// is read once per component, which is the granularity the traversal
 	// promises.
-	violations, err = constraint.RunOnNodeMechanismDeliveryKeys(
+	raised, err = constraint.RunOnNodeMechanismDeliveryKeys(
 		ctx.Err,
 		coordinates,
 		coordinates,
@@ -381,7 +437,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, renderer.SelfInjectKeyNotDeliveredByAnEdge.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// No delivery key one of a component's dependency connections delivers is
 	// also delivered by another of that component's connections, evaluated once
@@ -397,7 +457,7 @@ func runGraphStageRules(
 	// exactly as the component's own is. The signal is read once per connection,
 	// which is the granularity the traversal promises, and each finding is
 	// positioned at the delivery entry the author can change.
-	violations, err = constraint.RunOnEdges(
+	raised, err = constraint.RunOnEdges(
 		ctx.Err,
 		coordinates,
 		out.GraphView,
@@ -406,7 +466,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, resolver.ConnectionInjectKeyNotDeliveredByAnotherConnection.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// No delivery entry on any connection reads from a key the component the
 	// connection points at does not publish, evaluated once per connection the
@@ -420,7 +484,7 @@ func runGraphStageRules(
 	// one the graph stores, because the graph stores a literal and a reference to
 	// a published key in the same shape. The signal is read once per connection,
 	// which is the granularity the traversal promises.
-	violations, err = constraint.RunOnOriginatedConnections(
+	raised, err = constraint.RunOnOriginatedConnections(
 		ctx.Err,
 		coordinates,
 		out.GraphView,
@@ -429,7 +493,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, resolver.OriginatedConnectionInjectReferenceIsPublished.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// No delivery entry on any connection carries a literal, evaluated over the
 	// same set and for the same reason as the reading above: a connection delivers
@@ -437,7 +505,7 @@ func runGraphStageRules(
 	// surface drew it — delivered nothing and said so nowhere. It reads the
 	// delivery the author wrote, which is the only form that still tells a literal
 	// from a reference.
-	violations, err = constraint.RunOnOriginatedConnections(
+	raised, err = constraint.RunOnOriginatedConnections(
 		ctx.Err,
 		coordinates,
 		out.GraphView,
@@ -446,7 +514,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, resolver.OriginatedConnectionInjectEntryNamesAKey.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	// No connection dictates a delivery mechanism the socket it is wired into
 	// does not permit, evaluated once per connection the composition drew
@@ -460,7 +532,7 @@ func runGraphStageRules(
 	// the graph stores, because the conversion into the graph drops a payload it
 	// cannot express as one string per delivery key. The signal is read once per
 	// connection, which is the granularity the traversal promises.
-	violations, err = constraint.RunOnOriginatedConnections(
+	raised, err = constraint.RunOnOriginatedConnections(
 		ctx.Err,
 		coordinates,
 		out.GraphView,
@@ -469,9 +541,13 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Violations = append(out.Violations, violations...)
+	if err := recordByDeclaredSeverity(
+		out, ir.OriginatedConnectionDeliveryIsSocketPermitted.Severity, raised,
+	); err != nil {
+		return err
+	}
 
-	advisories, err := constraint.RunOnNodeAttachmentPillarLeaves(
+	raised, err = constraint.RunOnNodeAttachmentPillarLeaves(
 		ctx.Err,
 		coordinates,
 		coordinates,
@@ -483,7 +559,11 @@ func runGraphStageRules(
 	if err != nil {
 		return err
 	}
-	out.Advisories = append(out.Advisories, advisories...)
+	if err := recordByDeclaredSeverity(
+		out, analyzer.OverriddenAnnotationAdvisory.Severity, raised,
+	); err != nil {
+		return err
+	}
 
 	return runManifestNameMappingRules(out)
 }
@@ -532,7 +612,7 @@ func runManifestNameMappingRules(out *GraphScope) error {
 
 	componentObjections := constraint.RunOnDocumentMappingEntries(
 		document, entries, presented, catalog.ComponentNameMappingNamesAComponent)
-	if err := recordByDeclaredSeverity(
+	if err := recordMappingByDeclaredSeverity(
 		out, catalog.ComponentNameMappingNamesAComponent.Severity, entity, componentObjections,
 	); err != nil {
 		return err
@@ -540,42 +620,61 @@ func runManifestNameMappingRules(out *GraphScope) error {
 
 	featureObjections := constraint.RunOnDocumentMappingEntries(
 		document, entries, presented, catalog.FeatureNameMappingNamesAnAttachment)
-	return recordByDeclaredSeverity(
+	return recordMappingByDeclaredSeverity(
 		out, catalog.FeatureNameMappingNamesAnAttachment.Severity, entity, featureObjections)
 }
 
-// recordByDeclaredSeverity appends what one rule raised to the stream its
-// declared severity names: a violation to the slice a build gates on, an advisory
-// to the warning stream, and a finding that refuses only an emitting run to the
-// slice the entries deciding their own posture read, converted there under the
-// entity the rule's findings are attributed to.
+// graphStageSite names this stage in a refusal of a severity it carries no
+// stream for.
+const graphStageSite = "graph-stage rules"
+
+// graphStageStreams is where this stage's findings land: a violation on the
+// slice a build gates on, an advisory on the warning stream.
+func graphStageStreams(out *GraphScope) constraint.Streams {
+	return constraint.Streams{
+		Fatal: func(raised []constraint.Objection) {
+			out.Violations = append(out.Violations, raised...)
+		},
+		Warning: func(raised []constraint.Objection) {
+			out.Advisories = append(out.Advisories, raised...)
+		},
+	}
+}
+
+// recordByDeclaredSeverity appends what one rule over the finalised graph raised
+// to the stream its declared severity names, through
+// [constraint.RouteBySeverity].
 //
-// An unknown severity is refused rather than defaulted, for the reason the stage
-// before this one refuses one: a default would pick a stream for a value none of
-// them names, which is a consequence nobody declared.
+// The severity that refuses only an emitting run is refused here. Its findings
+// leave the stage converted under the entity whose author edits the fix, and a
+// rule over the graph's own coordinates names no such entity at this site; the
+// rules over the Manifest's mapping entries do, and are recorded through
+// [recordMappingByDeclaredSeverity].
 func recordByDeclaredSeverity(
+	out *GraphScope,
+	severity constraint.Severity,
+	objections []constraint.Objection,
+) error {
+	return constraint.RouteBySeverity(graphStageSite, severity, objections, graphStageStreams(out))
+}
+
+// recordMappingByDeclaredSeverity appends what one rule over the Manifest's
+// mapping entries raised to the stream its declared severity names: the two
+// streams [recordByDeclaredSeverity] carries, and a finding that refuses only an
+// emitting run to the slice the entries deciding their own posture read,
+// converted there under the entity the rule's findings are attributed to.
+func recordMappingByDeclaredSeverity(
 	out *GraphScope,
 	severity constraint.Severity,
 	entity string,
 	objections []constraint.Objection,
 ) error {
-	if len(objections) == 0 {
-		return nil
-	}
-	switch severity {
-	case constraint.SeverityFatal:
-		out.Violations = append(out.Violations, objections...)
-	case constraint.SeverityWarning:
-		out.Advisories = append(out.Advisories, objections...)
-	case constraint.SeverityEmissionFatal:
+	streams := graphStageStreams(out)
+	streams.EmissionFatal = func(raised []constraint.Objection) {
 		out.EmissionViolations = append(out.EmissionViolations,
-			resolver.FindingsFromObjections(objections, entity)...)
-	default:
-		return fmt.Errorf(
-			"graph-stage rules: a rule raised %d finding(s) at severity %q, which this site carries no stream for",
-			len(objections), severity)
+			resolver.FindingsFromObjections(raised, entity)...)
 	}
-	return nil
+	return constraint.RouteBySeverity(graphStageSite, severity, objections, streams)
 }
 
 // releaseFileOf reads the Release's file off the resolve result, empty when

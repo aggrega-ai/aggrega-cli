@@ -180,13 +180,17 @@ func runNodeEmissionCollisionRule(
 				"meeting on one output name")
 	}
 	subject := oneEmittingNode{node: node, paths: paths}
-	raised, err := constraint.RunOnNodeEmittedPaths(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeEmittedPaths(
 		cancelled, subject, subject, view, EmittedNameProducedByOneBlock,
 	)
 	if err != nil {
 		return err
 	}
-	halt := objectionsAsHalt(raised, "output names produced by more than one input-kind block")
+	if unrouted := found.record(EmittedNameProducedByOneBlock.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
+	halt := objectionsAsHalt(found.halting, "output names produced by more than one input-kind block")
 	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 
@@ -356,27 +360,35 @@ func runAttachmentEmissionCollisionRule(
 
 	if key, rooted := owner.nodeAttachmentOwnerKey(); rooted {
 		subject := oneEmittingNodeAttachment{key: key, paths: axes}
-		raised, err := constraint.RunOnNodeAttachmentEmittedPaths(
+		var found stageFindings
+		objections, err := constraint.RunOnNodeAttachmentEmittedPaths(
 			cancelled, subject, subject, subject, facts,
 			AttachmentEmittedNameProducedByOneBlock,
 		)
 		if err != nil {
 			return err
 		}
-		halt := attachmentEmissionCollisionHalt(raised, key.attachment)
+		if unrouted := found.record(AttachmentEmittedNameProducedByOneBlock.Severity, objections); unrouted != nil {
+			return cmp.Or(selfReportRefusalOf(facts), unrouted)
+		}
+		halt := attachmentEmissionCollisionHalt(found.halting, key.attachment)
 		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
 	if key, rooted := owner.boundaryAttachmentOwnerKey(); rooted {
 		subject := oneEmittingBoundaryAttachment{key: key, paths: axes}
-		raised, err := constraint.RunOnBoundaryAttachmentEmittedPaths(
+		var found stageFindings
+		objections, err := constraint.RunOnBoundaryAttachmentEmittedPaths(
 			cancelled, subject, subject, subject, facts,
 			BoundaryAttachmentEmittedNameProducedByOneBlock,
 		)
 		if err != nil {
 			return err
 		}
-		halt := attachmentEmissionCollisionHalt(raised, key.attachment)
+		if unrouted := found.record(BoundaryAttachmentEmittedNameProducedByOneBlock.Severity, objections); unrouted != nil {
+			return cmp.Or(selfReportRefusalOf(facts), unrouted)
+		}
+		halt := attachmentEmissionCollisionHalt(found.halting, key.attachment)
 		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 

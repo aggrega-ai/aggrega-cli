@@ -161,13 +161,17 @@ func runArtifactPillarRule(
 		outputName: outputName,
 		sourceFile: findingFile,
 	}
-	raised, err := constraint.RunOnNodeArtifacts(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeArtifacts(
 		cancelled, subject, subject, state.hydratedFacts, ArtifactPillarDeclared,
 	)
 	if err != nil {
 		return err
 	}
-	halt := objectionsAsHalt(raised, fmt.Sprintf(
+	if unrouted := found.record(ArtifactPillarDeclared.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(state.hydratedFacts), unrouted)
+	}
+	halt := objectionsAsHalt(found.halting, fmt.Sprintf(
 		"artifact %q references pillars its Recipe does not declare", outputName))
 	return cmp.Or(selfReportRefusalOf(state.hydratedFacts), halt)
 }
@@ -354,13 +358,17 @@ func runAttachmentArtifactPillarRule(
 			outputName: outputName,
 			sourceFile: findingFile,
 		}
-		raised, err := constraint.RunOnNodeAttachmentArtifacts(
+		var found stageFindings
+		objections, err := constraint.RunOnNodeAttachmentArtifacts(
 			cancelled, subject, subject, subject, facts, AttachmentArtifactPillarDeclared,
 		)
 		if err != nil {
 			return err
 		}
-		halt := attachmentArtifactPillarHalt(raised, key.attachment, outputName)
+		if unrouted := found.record(AttachmentArtifactPillarDeclared.Severity, objections); unrouted != nil {
+			return cmp.Or(selfReportRefusalOf(facts), unrouted)
+		}
+		halt := attachmentArtifactPillarHalt(found.halting, key.attachment, outputName)
 		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
@@ -370,13 +378,17 @@ func runAttachmentArtifactPillarRule(
 			outputName: outputName,
 			sourceFile: findingFile,
 		}
-		raised, err := constraint.RunOnBoundaryAttachmentArtifacts(
+		var found stageFindings
+		objections, err := constraint.RunOnBoundaryAttachmentArtifacts(
 			cancelled, subject, subject, subject, facts, BoundaryAttachmentArtifactPillarDeclared,
 		)
 		if err != nil {
 			return err
 		}
-		halt := attachmentArtifactPillarHalt(raised, key.attachment, outputName)
+		if unrouted := found.record(BoundaryAttachmentArtifactPillarDeclared.Severity, objections); unrouted != nil {
+			return cmp.Or(selfReportRefusalOf(facts), unrouted)
+		}
+		halt := attachmentArtifactPillarHalt(found.halting, key.attachment, outputName)
 		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
@@ -447,13 +459,17 @@ func runArtifactContentPinRule(
 		outputName: outputName,
 		sourceFile: findingFile,
 	}
-	raised, err := constraint.RunOnNodeArtifacts(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeArtifacts(
 		cancelled, subject, subject, state.hydratedFacts, ArtifactContentMatchesItsRecordedPin,
 	)
 	if err != nil {
 		return err
 	}
-	halt := objectionsAsHalt(raised, fmt.Sprintf(
+	if unrouted := found.record(ArtifactContentMatchesItsRecordedPin.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(state.hydratedFacts), unrouted)
+	}
+	halt := objectionsAsHalt(found.halting, fmt.Sprintf(
 		"artifact %q content does not match the digest recorded for it beside its Recipe", outputName))
 	return cmp.Or(selfReportRefusalOf(state.hydratedFacts), halt)
 }
@@ -488,14 +504,18 @@ func runAttachmentArtifactContentPinRule(
 			outputName: outputName,
 			sourceFile: findingFile,
 		}
-		raised, err := constraint.RunOnNodeAttachmentArtifacts(
+		var found stageFindings
+		objections, err := constraint.RunOnNodeAttachmentArtifacts(
 			cancelled, subject, subject, subject, facts,
 			AttachmentArtifactContentMatchesItsRecordedPin,
 		)
 		if err != nil {
 			return err
 		}
-		halt := attachmentArtifactContentPinHalt(raised, key.attachment, outputName)
+		if unrouted := found.record(AttachmentArtifactContentMatchesItsRecordedPin.Severity, objections); unrouted != nil {
+			return cmp.Or(selfReportRefusalOf(facts), unrouted)
+		}
+		halt := attachmentArtifactContentPinHalt(found.halting, key.attachment, outputName)
 		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
@@ -505,14 +525,18 @@ func runAttachmentArtifactContentPinRule(
 			outputName: outputName,
 			sourceFile: findingFile,
 		}
-		raised, err := constraint.RunOnBoundaryAttachmentArtifacts(
+		var found stageFindings
+		objections, err := constraint.RunOnBoundaryAttachmentArtifacts(
 			cancelled, subject, subject, subject, facts,
 			BoundaryAttachmentArtifactContentMatchesItsRecordedPin,
 		)
 		if err != nil {
 			return err
 		}
-		halt := attachmentArtifactContentPinHalt(raised, key.attachment, outputName)
+		if unrouted := found.record(BoundaryAttachmentArtifactContentMatchesItsRecordedPin.Severity, objections); unrouted != nil {
+			return cmp.Or(selfReportRefusalOf(facts), unrouted)
+		}
+		halt := attachmentArtifactContentPinHalt(found.halting, key.attachment, outputName)
 		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
@@ -684,28 +708,35 @@ func runNodeInjectDeliveryRule(
 				"already delivered or a key their FeatureRecipe does not publish")
 	}
 	subject := oneNodesAttachments{node: node, attachments: coordinates}
-	held, err := constraint.RunOnNodeAttachments(
+	var held, unpublished stageFindings
+	objections, err := constraint.RunOnNodeAttachments(
 		cancelled, subject, subject, view, AttachmentInjectKeyNotDeliveredByAnotherSource,
 	)
 	if err != nil {
 		return err
 	}
-	unpublished, err := constraint.RunOnNodeAttachments(
+	if unrouted := held.record(AttachmentInjectKeyNotDeliveredByAnotherSource.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
+	objections, err = constraint.RunOnNodeAttachments(
 		cancelled, subject, subject, view, AttachmentInjectFromNamesAPublishedKey,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := unpublished.record(AttachmentInjectFromNamesAPublishedKey.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	var halt error
 	switch {
-	case len(held) > 0 && len(unpublished) > 0:
-		halt = objectionsAsAuthoredHalt(append(held, unpublished...),
+	case len(held.halting) > 0 && len(unpublished.halting) > 0:
+		halt = objectionsAsAuthoredHalt(append(held.halting, unpublished.halting...),
 			"attachments delivering a key another inject source already delivered, or naming a key their FeatureRecipe does not publish")
-	case len(unpublished) > 0:
-		halt = objectionsAsAuthoredHalt(unpublished, "attachments naming a key their FeatureRecipe does not publish")
+	case len(unpublished.halting) > 0:
+		halt = objectionsAsAuthoredHalt(unpublished.halting, "attachments naming a key their FeatureRecipe does not publish")
 	default:
 		halt = objectionsAsAuthoredHalt(
-			held, "attachments delivering a key another inject source already delivered")
+			held.halting, "attachments delivering a key another inject source already delivered")
 	}
 	return cmp.Or(selfReportRefusalOf(view), halt)
 }
@@ -769,14 +800,18 @@ func runInjectMappingMechanismRule(
 				"declared inject mechanism unmapped")
 	}
 	subject := oneNodesAttachments{node: node, attachments: coordinates}
-	raised, err := constraint.RunOnNodeAttachments(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeAttachments(
 		cancelled, subject, subject, view, AttachmentInjectMappingCoversEveryAuthoredMechanism,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AttachmentInjectMappingCoversEveryAuthoredMechanism.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	halt := objectionsAsHalt(
-		raised, "attachments whose injectMapping leaves a declared inject mechanism unmapped")
+		found.halting, "attachments whose injectMapping leaves a declared inject mechanism unmapped")
 	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 
@@ -809,14 +844,18 @@ func runInjectMappingUndeliveredKeyRule(
 				"no delivery mechanism reads")
 	}
 	subject := oneNodesAttachments{node: node, attachments: coordinates}
-	raised, err := constraint.RunOnNodeAttachments(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeAttachments(
 		cancelled, subject, subject, view, AttachmentInjectMappingWritesOnlyDeliveredKeys,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AttachmentInjectMappingWritesOnlyDeliveredKeys.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	halt := objectionsAsHalt(
-		raised, "attachments whose injectMapping writes a key no delivery mechanism reads")
+		found.halting, "attachments whose injectMapping writes a key no delivery mechanism reads")
 	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 
@@ -860,14 +899,18 @@ func runNodeInjectMappingDeliveryRule(
 				"attachment already delivered")
 	}
 	subject := oneNodesAttachments{node: node, attachments: coordinates}
-	raised, err := constraint.RunOnNodeAttachments(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeAttachments(
 		cancelled, subject, subject, view, AttachmentInjectMappingKeyNotDeliveredByAnotherAttachment,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AttachmentInjectMappingKeyNotDeliveredByAnotherAttachment.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	halt := objectionsAsAuthoredHalt(
-		raised, "attachments whose FeatureRecipe writes a delivery key another attachment already delivered")
+		found.halting, "attachments whose FeatureRecipe writes a delivery key another attachment already delivered")
 	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 
@@ -1031,13 +1074,17 @@ func runProvidesContractRule(
 			"the output contract each component type declares could not be checked against what its "+
 				"Recipe publishes")
 	}
-	raised, err := constraint.RunOnNodeProvidesKeys(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeProvidesKeys(
 		cancelled, axes, axes, view, RecipePublishesEveryDeclaredProvidesKey,
 	)
 	if err != nil {
 		return err
 	}
-	halt := objectionsAsHalt(raised, "Recipes short of the output contract their Component declares")
+	if unrouted := found.record(RecipePublishesEveryDeclaredProvidesKey.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
+	halt := objectionsAsHalt(found.halting, "Recipes short of the output contract their Component declares")
 	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 

@@ -97,87 +97,109 @@ func runDispatchedStageRules(
 			"the grouping of the rendered nodes could not be checked for where each group assembles and "+
 				"what assembles it")
 	}
-	raised, err := constraint.RunOnAssemblyPathProviders(
+	var found stageFindings
+	objections, err := constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
 		AssemblyPathNamesADirectoryBeneathTheOutputRoot,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AssemblyPathNamesADirectoryBeneathTheOutputRoot.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	if halt := objectionsAsOpsHalt(
-		raised, "boundary output directories not beneath the output root",
+		found.halting, "boundary output directories not beneath the output root",
 	); halt != nil {
 		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
-	raised, err = constraint.RunOnAssemblyPathProviders(
+	objections, err = constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
 		AssemblyPathServesOneProvider,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AssemblyPathServesOneProvider.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	if halt := objectionsAsOpsHalt(
-		raised, "assembly paths reached by more than one provider",
+		found.halting, "assembly paths reached by more than one provider",
 	); halt != nil {
 		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
-	raised, err = constraint.RunOnAssemblyPathProviders(
+	objections, err = constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
 		AssemblyGroupProviderHasItsDeclaredAssembler,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AssemblyGroupProviderHasItsDeclaredAssembler.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	if halt := objectionsAsTranslationHalt(
-		raised, "dispatch groups whose provider offers no boundary assembler",
+		found.halting, "dispatch groups whose provider offers no boundary assembler",
 	); halt != nil {
 		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
-	raised, err = constraint.RunOnBoundaryAttachments(
+	objections, err = constraint.RunOnBoundaryAttachments(
 		ctx.Err, attachments, attachments, view,
 		BoundaryAttachmentFragmentsReachAnAssembler,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(BoundaryAttachmentFragmentsReachAnAssembler.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	if halt := objectionsAsOpsHalt(
-		raised, "boundary-level Features whose output is routed to a dispatch path nothing assembles",
+		found.halting, "boundary-level Features whose output is routed to a dispatch path nothing assembles",
 	); halt != nil {
 		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
-	raised, err = constraint.RunOnAssemblyPathProviders(
+	objections, err = constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
 		AssemblyGroupBoundariesAgreeOnAssemblyName,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AssemblyGroupBoundariesAgreeOnAssemblyName.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	if halt := objectionsAsTranslationHalt(
-		raised, "merged dispatch groups whose boundaries disagree on the assembly name",
+		found.halting, "merged dispatch groups whose boundaries disagree on the assembly name",
 	); halt != nil {
 		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
-	raised, err = constraint.RunOnAssemblyPathProviders(
+	objections, err = constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
 		AssemblyGroupDerivesEachNameOnce,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AssemblyGroupDerivesEachNameOnce.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	if halt := objectionsAsTranslationHalt(
-		raised, "dispatch groups whose contributors derive one name more than once in one key space",
+		found.halting, "dispatch groups whose contributors derive one name more than once in one key space",
 	); halt != nil {
 		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
-	raised, err = constraint.RunOnAssemblyPathProviders(
+	objections, err = constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
 		AssemblyGroupPlacesEachContributorInADirectoryOfItsOwn,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AssemblyGroupPlacesEachContributorInADirectoryOfItsOwn.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	halt := objectionsAsOpsHalt(
-		raised, "boundary-level Feature instances whose name is not a directory name")
+		found.halting, "boundary-level Feature instances whose name is not a directory name")
 	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 

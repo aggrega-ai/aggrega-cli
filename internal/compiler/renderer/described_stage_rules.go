@@ -88,10 +88,11 @@ type describedStageAxes interface {
 // a rule is asked about the coordinates the build really carries and answers
 // from the same build.
 //
-// Every rule here is a violation, so there is one stream and no severity fork:
-// a raised objection halts. Where the readings beside this one report a finding
-// and carry on, these report a finding and stop, because a step that may not run
-// leaves nothing to render.
+// Every rule here declares a violation, and the render's halt is the one stream
+// this runner carries: each rule's findings are recorded by the severity it
+// declares, so a rule declaring another one is refused rather than halted on.
+// Where the readings beside this one report a finding and carry on, these report
+// a finding and stop, because a step that may not run leaves nothing to render.
 //
 // # A plugin the host could not ask outranks every verdict reached without it
 //
@@ -164,7 +165,7 @@ func runDescribedStageRules(
 	// the node's own documents. The cancellation signal is the caller's own, so a
 	// long walk over a large graph stops within one node of the caller asking it
 	// to.
-	var raised []constraint.Objection
+	var found stageFindings
 	objections, err := constraint.RunOnNodePipelineSteps(
 		ctx.Err, coordinates, coordinates, view,
 		PipelineStepProviderCompatible,
@@ -172,7 +173,9 @@ func runDescribedStageRules(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(PipelineStepProviderCompatible.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	// The second rule over the same axis: whether the documents a step's scope
 	// names exist at this site at all. It is asked separately from the one above
@@ -186,7 +189,9 @@ func runDescribedStageRules(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(PipelineStepScopeHasADocumentSet.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	// Each step of the pipeline an attachment's FeatureRecipe carries on a node.
 	// Two rules walk this axis and both are asked, because they are separate
@@ -200,7 +205,9 @@ func runDescribedStageRules(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(AttachmentPipelineStepProviderCompatible.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	objections, err = constraint.RunOnNodeAttachmentPipelineSteps(
 		ctx.Err, coordinates, coordinates, coordinates, view,
@@ -209,7 +216,9 @@ func runDescribedStageRules(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(AttachmentPipelineStepOwnScopeHasAMergedTarget.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	// Each step of the pipeline an attachment declared at a boundary carries.
 	// The boundary set is walked rather than the node set, because an attachment
@@ -228,7 +237,9 @@ func runDescribedStageRules(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(BoundaryAttachmentPipelineStepProviderCompatible.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	// And the same second reading over that axis, for the same reason it is asked
 	// over a node's own pipeline: a boundary-scope attachment stands against no
@@ -241,11 +252,13 @@ func runDescribedStageRules(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(BoundaryAttachmentPipelineStepScopeHasADocumentSet.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	// A read the presentation could not answer outranks whatever a rule raised
 	// from the zero value it was handed instead.
-	return cmp.Or(selfReportRefusalOf(view), describedStageHalt(raised))
+	return cmp.Or(selfReportRefusalOf(view), describedStageHalt(found.halting))
 }
 
 // describedStageHalt renders what the described stage's rules raised as the
@@ -331,14 +344,18 @@ func runBoundaryScopeAttachmentRule(
 		return incompleteInputsHalt(cerrors.SourceLocation{},
 			"the attachments that generate once for a boundary could not be checked for a boundary declaring them")
 	}
-	raised, err := constraint.RunOnNodeAttachments(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeAttachments(
 		ctx.Err, coordinates, coordinates, view,
 		AttachmentBoundaryScopeHasADeclaringBoundary,
 	)
 	if err != nil {
 		return err
 	}
-	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "attachments that generate once for a boundary with no boundary declaring them"))
+	if unrouted := found.record(AttachmentBoundaryScopeHasADeclaringBoundary.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "attachments that generate once for a boundary with no boundary declaring them"))
 }
 
 // authoredProvidesAxes is the axis pair the rule over an authored provides
@@ -403,13 +420,17 @@ func runAuthoredProvidesRule(
 		return incompleteInputsHalt(cerrors.SourceLocation{},
 			"the provides entries could not be checked for reaching outside the data they are evaluated against")
 	}
-	raised, err := constraint.RunOnNodeProvidesKeys(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeProvidesKeys(
 		ctx.Err, coordinates, coordinates, view, ProvidesTemplateSelfContained,
 	)
 	if err != nil {
 		return err
 	}
-	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "provides entries that reach outside the data they are evaluated against"))
+	if unrouted := found.record(ProvidesTemplateSelfContained.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "provides entries that reach outside the data they are evaluated against"))
 }
 
 // renderedNameAxes is the axis set the rules over a reference to the name a
@@ -501,37 +522,47 @@ func runRenderedNameRule(
 		return incompleteInputsHalt(cerrors.SourceLocation{},
 			"the templates could not be checked for reading a name the provider does not report")
 	}
-	raised, err := constraint.RunOnNodeProvidesKeys(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeProvidesKeys(
 		ctx.Err, coordinates, coordinates, view, ProvidesTemplateRenderedNameAvailable,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(ProvidesTemplateRenderedNameAvailable.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	if halt := objectionsAsHalt(
-		raised, "provides entries reading a name the node's provider does not report",
+		found.halting, "provides entries reading a name the node's provider does not report",
 	); halt != nil {
 		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
-	raised, err = constraint.RunOnNodeTemplateFields(
+	objections, err = constraint.RunOnNodeTemplateFields(
 		ctx.Err, coordinates, coordinates, view, TemplateFieldRenderedNameAvailable,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(TemplateFieldRenderedNameAvailable.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	if halt := objectionsAsHalt(
-		raised, "templates reading a name the node's provider does not report",
+		found.halting, "templates reading a name the node's provider does not report",
 	); halt != nil {
 		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
-	raised, err = constraint.RunOnNodeAttachmentTemplateFields(
+	objections, err = constraint.RunOnNodeAttachmentTemplateFields(
 		ctx.Err, coordinates, coordinates, coordinates, view,
 		AttachmentTemplateReadsNoHostRenderedName,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AttachmentTemplateReadsNoHostRenderedName.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(
-		raised, "attachment templates reading a name the host's provider does not report",
+		found.halting, "attachment templates reading a name the host's provider does not report",
 	))
 }
 
@@ -593,27 +624,34 @@ func runCallerRenderFactsRule(
 		return incompleteInputsHalt(cerrors.SourceLocation{},
 			"the attachment templates and pipeline steps could not be checked for reading their callers' render facts")
 	}
-	raised, err := constraint.RunOnNodeAttachmentTemplateFields(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeAttachmentTemplateFields(
 		ctx.Err, coordinates, coordinates, coordinates, view,
 		AttachmentTemplateReadsCallerRenderFactsDeclared,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AttachmentTemplateReadsCallerRenderFactsDeclared.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	if halt := objectionsAsHalt(
-		raised, "attachment templates reading their callers' render facts without declaring it",
+		found.halting, "attachment templates reading their callers' render facts without declaring it",
 	); halt != nil {
 		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
-	raised, err = constraint.RunOnNodeAttachmentTemplateFields(
+	objections, err = constraint.RunOnNodeAttachmentTemplateFields(
 		ctx.Err, coordinates, coordinates, coordinates, view,
 		AttachmentPipelineStepReadsNoCallerRenderFacts,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AttachmentPipelineStepReadsNoCallerRenderFacts.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(
-		raised, "pipeline steps reading their callers' render facts",
+		found.halting, "pipeline steps reading their callers' render facts",
 	))
 }
 
@@ -646,27 +684,34 @@ func runTargetRenderFactsRule(
 			"the attachment templates and pipeline steps could not be checked for reading the render facts "+
 				"of the components their host is wired to")
 	}
-	raised, err := constraint.RunOnNodeAttachmentTemplateFields(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeAttachmentTemplateFields(
 		ctx.Err, coordinates, coordinates, coordinates, view,
 		AttachmentTemplateReadsTargetRenderFactsDeclared,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AttachmentTemplateReadsTargetRenderFactsDeclared.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	if halt := objectionsAsHalt(
-		raised, "attachment templates reading the render facts of the components their host is wired to, without declaring it",
+		found.halting, "attachment templates reading the render facts of the components their host is wired to, without declaring it",
 	); halt != nil {
 		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
-	raised, err = constraint.RunOnNodeAttachmentTemplateFields(
+	objections, err = constraint.RunOnNodeAttachmentTemplateFields(
 		ctx.Err, coordinates, coordinates, coordinates, view,
 		AttachmentPipelineStepReadsNoTargetRenderFacts,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AttachmentPipelineStepReadsNoTargetRenderFacts.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(
-		raised, "pipeline steps reading the render facts of the components their host is wired to",
+		found.halting, "pipeline steps reading the render facts of the components their host is wired to",
 	))
 }
 
@@ -761,20 +806,26 @@ func runArtifactsEntryImportRule(
 			"the artifacts entries could not be checked for a library import the compiler cannot resolve")
 	}
 
-	raised, err := constraint.RunOnNodeArtifactsEntries(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeArtifactsEntries(
 		ctx.Err, coordinates, coordinates, view, ArtifactsEntryImportIsWellShaped,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(ArtifactsEntryImportIsWellShaped.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
-	objections, err := constraint.RunOnNodeArtifactsEntries(
+	objections, err = constraint.RunOnNodeArtifactsEntries(
 		ctx.Err, coordinates, coordinates, view, ArtifactsEntryNamesADeclaredLibrary,
 	)
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(ArtifactsEntryNamesADeclaredLibrary.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	objections, err = constraint.RunOnNodeArtifactsEntries(
 		ctx.Err, coordinates, coordinates, view, ArtifactsEntryNamesADeclaredBundle,
@@ -782,7 +833,9 @@ func runArtifactsEntryImportRule(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(ArtifactsEntryNamesADeclaredBundle.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	objections, err = constraint.RunOnNodeArtifactsEntries(
 		ctx.Err, coordinates, coordinates, view, ArtifactsEntryBundleFilesStayUnderTheirKey,
@@ -790,9 +843,11 @@ func runArtifactsEntryImportRule(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(ArtifactsEntryBundleFilesStayUnderTheirKey.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
-	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "artifacts entries whose library import the compiler cannot resolve"))
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "artifacts entries whose library import the compiler cannot resolve"))
 }
 
 // recipeImportFieldAxes is the axis pair every rule over a node's own authored
@@ -885,22 +940,28 @@ func runValuesMappingImportRule(
 			"the values-mapping imports could not be checked for an import the compiler cannot resolve")
 	}
 
-	raised, err := constraint.RunOnNodeRecipeImportFields(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeRecipeImportFields(
 		ctx.Err, coordinates, coordinates, view, ValuesMappingImportIsWellShaped,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(ValuesMappingImportIsWellShaped.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
-	objections, err := constraint.RunOnNodeRecipeImportFields(
+	objections, err = constraint.RunOnNodeRecipeImportFields(
 		ctx.Err, coordinates, coordinates, view, ValuesMappingImportNamesADeclaredEntry,
 	)
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(ValuesMappingImportNamesADeclaredEntry.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
-	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "values-mapping imports the compiler cannot resolve"))
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "values-mapping imports the compiler cannot resolve"))
 }
 
 // runWorkloadImportRule invokes the rules declared over the workload library import
@@ -973,22 +1034,28 @@ func runWorkloadImportRule(
 			"the workload imports could not be checked for an import the compiler cannot resolve")
 	}
 
-	raised, err := constraint.RunOnNodeRecipeImportFields(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeRecipeImportFields(
 		ctx.Err, coordinates, coordinates, view, WorkloadImportIsWellShaped,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(WorkloadImportIsWellShaped.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
-	objections, err := constraint.RunOnNodeRecipeImportFields(
+	objections, err = constraint.RunOnNodeRecipeImportFields(
 		ctx.Err, coordinates, coordinates, view, WorkloadImportNamesADeclaredEntry,
 	)
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(WorkloadImportNamesADeclaredEntry.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
-	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "workload imports the compiler cannot resolve"))
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "workload imports the compiler cannot resolve"))
 }
 
 type authoredLocalsAxes interface {
@@ -1075,14 +1142,16 @@ func runAuthoredLocalsRule(
 	// invokes reads the check named at a traversal call, so a loop variable makes
 	// both of these invisible to it — and a rule the derived surface cannot see
 	// reads there exactly as a rule nothing invokes.
-	var raised []constraint.Objection
+	var found stageFindings
 	objections, err := constraint.RunOnNodeLocalsKeys(
 		ctx.Err, coordinates, coordinates, view, LocalsEntryReadsNoLaterSibling,
 	)
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(LocalsEntryReadsNoLaterSibling.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	objections, err = constraint.RunOnNodeLocalsKeys(
 		ctx.Err, coordinates, coordinates, view, LocalsEntryReadsOnlyDeclaredSiblings,
@@ -1090,7 +1159,9 @@ func runAuthoredLocalsRule(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(LocalsEntryReadsOnlyDeclaredSiblings.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	// The block the FeatureRecipe an attachment binds on a node declares. It is a
 	// separate axis rather than the same one reached differently: the block is
@@ -1103,7 +1174,9 @@ func runAuthoredLocalsRule(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(AttachmentLocalsEntryReadsNoLaterSibling.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	objections, err = constraint.RunOnNodeAttachmentLocalsKeys(
 		ctx.Err, coordinates, coordinates, coordinates, view,
@@ -1112,7 +1185,9 @@ func runAuthoredLocalsRule(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(AttachmentLocalsEntryReadsOnlyDeclaredSiblings.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	// The block a boundary-scope attachment's FeatureRecipe declares. The boundary
 	// set is walked rather than the node set, because such an attachment is written
@@ -1126,7 +1201,9 @@ func runAuthoredLocalsRule(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(BoundaryAttachmentLocalsEntryReadsNoLaterSibling.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	objections, err = constraint.RunOnBoundaryAttachmentLocalsKeys(
 		ctx.Err, coordinates, coordinates, coordinates, view,
@@ -1135,9 +1212,11 @@ func runAuthoredLocalsRule(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(BoundaryAttachmentLocalsEntryReadsOnlyDeclaredSiblings.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
-	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "locals entries that read a sibling they cannot"))
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "locals entries that read a sibling they cannot"))
 }
 
 // authoredTemplateFieldAxes is the axis set the rules over an authored template
@@ -1217,24 +1296,30 @@ func runAuthoredTemplateFieldRule(
 		return incompleteInputsHalt(cerrors.SourceLocation{},
 			"the template fields could not be checked for reaching outside the context they are evaluated against")
 	}
-	raised, err := constraint.RunOnBoundaryAttachmentTemplateFields(
+	var found stageFindings
+	objections, err := constraint.RunOnBoundaryAttachmentTemplateFields(
 		ctx.Err, coordinates, coordinates, coordinates, view,
 		BoundaryAttachmentTemplateReadsNoPerComponentPillar,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(BoundaryAttachmentTemplateReadsNoPerComponentPillar.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
-	objections, err := constraint.RunOnBoundaryAttachmentTemplateFields(
+	objections, err = constraint.RunOnBoundaryAttachmentTemplateFields(
 		ctx.Err, coordinates, coordinates, coordinates, view,
 		BoundaryAttachmentTemplateReadsOnlyDefinedReferences,
 	)
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(BoundaryAttachmentTemplateReadsOnlyDefinedReferences.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
-	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "template fields that reach outside the context they are evaluated against"))
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "template fields that reach outside the context they are evaluated against"))
 }
 
 // authoredPathTemplateAxes is the axis pair the rules over an authored path
@@ -1315,24 +1400,30 @@ func runAuthoredPathTemplateRule(
 		return incompleteInputsHalt(cerrors.SourceLocation{},
 			"the path templates could not be checked for reaching outside the context they are evaluated against")
 	}
-	raised, err := constraint.RunOnBoundaryPathTemplateFields(
+	var found stageFindings
+	objections, err := constraint.RunOnBoundaryPathTemplateFields(
 		ctx.Err, coordinates, coordinates, view,
 		BoundaryPathTemplateReadsOnlyAdmittedFields,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(BoundaryPathTemplateReadsOnlyAdmittedFields.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
-	objections, err := constraint.RunOnBoundaryPathTemplateFields(
+	objections, err = constraint.RunOnBoundaryPathTemplateFields(
 		ctx.Err, coordinates, coordinates, view,
 		BoundaryPathTemplateReadsOnlyDefinedKeys,
 	)
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(BoundaryPathTemplateReadsOnlyDefinedKeys.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
-	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "path templates that reach outside the context they are evaluated against"))
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "path templates that reach outside the context they are evaluated against"))
 }
 
 // omitsProviderAxes is the axis set the rules over a document declaring omit
@@ -1393,20 +1484,26 @@ func runOmitsProviderRule(
 		return incompleteInputsHalt(cerrors.SourceLocation{},
 			"the documents declaring omits could not be checked against the provider that renders them")
 	}
-	raised, err := constraint.RunOnNodes(
+	var found stageFindings
+	objections, err := constraint.RunOnNodes(
 		ctx.Err, coordinates, view, OmitsProviderHonoursTheEntries,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(OmitsProviderHonoursTheEntries.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
-	objections, err := constraint.RunOnNodeAttachments(
+	objections, err = constraint.RunOnNodeAttachments(
 		ctx.Err, coordinates, coordinates, view, AttachmentOmitsProviderHonoursTheEntries,
 	)
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(AttachmentOmitsProviderHonoursTheEntries.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
 	objections, err = constraint.RunOnBoundaryAttachments(
 		ctx.Err, coordinates, coordinates, view, BoundaryAttachmentOmitsProviderHonoursTheEntries,
@@ -1414,9 +1511,11 @@ func runOmitsProviderRule(
 	if err != nil {
 		return err
 	}
-	raised = append(raised, objections...)
+	if unrouted := found.record(BoundaryAttachmentOmitsProviderHonoursTheEntries.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 
-	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "documents declaring omits whose provider does not honour them"))
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "documents declaring omits whose provider does not honour them"))
 }
 
 // boundaryArtifactsProviderAxes is the axis pair the rule over a Recipe declaring
@@ -1457,13 +1556,17 @@ func runBoundaryArtifactsProviderRule(
 		return incompleteInputsHalt(cerrors.SourceLocation{},
 			"the Recipes declaring boundary artifacts could not be checked against the provider that renders them")
 	}
-	raised, err := constraint.RunOnNodeRecipeBoundaryBlocks(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeRecipeBoundaryBlocks(
 		ctx.Err, coordinates, coordinates, view, BoundaryArtifactsProviderAcceptsTheFiles,
 	)
 	if err != nil {
 		return err
 	}
-	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(raised, "Recipes declaring boundary artifacts whose provider does not accept them"))
+	if unrouted := found.record(BoundaryArtifactsProviderAcceptsTheFiles.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "Recipes declaring boundary artifacts whose provider does not accept them"))
 }
 
 // crossBoundaryLinkAxis is the axis the rule over a connection's two rendering
@@ -1493,11 +1596,10 @@ type crossBoundaryLinkAxis interface {
 // # It returns warnings rather than an error, and that is the declaration
 //
 // The rule declares itself advisory: a connection spanning two providers carries
-// the scalar value the injection contract pipes, so the output is a working
-// deployment and the build has no reason to stop. The advisory conversion is what
-// keeps that declaration true at the invocation — a raised objection reaching the
-// halt conversion beside it would turn a build that renders into one that fails,
-// whatever the declaration said.
+// the scalar value the injection contract pipes, so the emitted output works and
+// the build has no reason to stop. This runner carries both the warning stream
+// and the halt, and what the rule raised reaches the one its declared severity
+// names, so the build stops on this rule only if its declaration says it should.
 //
 // What comes back is the advisory itself rather than a line of text, so the
 // finding reaches a consumer that renders nothing — an editor asking which
@@ -1523,11 +1625,17 @@ func runCrossBoundaryLinkProviderRule(
 		return nil, incompleteInputsHalt(cerrors.SourceLocation{},
 			"the connections could not be checked for ends that render through two providers")
 	}
-	raised, err := constraint.RunOnEdges(
+	var found stageFindings
+	objections, err := constraint.RunOnEdges(
 		ctx.Err, coordinates, view, CrossBoundaryLinkEndsShareOneProvider,
 	)
 	if err != nil {
 		return nil, err
 	}
-	return objectionsAsAdvisories(raised), selfReportRefusalOf(view)
+	if unrouted := found.recordAdvising(CrossBoundaryLinkEndsShareOneProvider.Severity, objections); unrouted != nil {
+		return nil, cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
+	return objectionsAsAdvisories(found.advisories), cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(
+		found.halting, "connections whose ends render through two providers",
+	))
 }

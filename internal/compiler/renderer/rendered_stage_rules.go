@@ -125,27 +125,34 @@ func runRenderedStageRules(
 			"the assembled output could not be checked for two contributors writing one output path "+
 				"or a cross-boundary link placeholder left unresolved")
 	}
-	collided, err := constraint.RunOnAssemblyPathProviders(
+	var found stageFindings
+	objections, err := constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
 		AssembledPathWrittenByOneContributor,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(AssembledPathWrittenByOneContributor.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	if halt := objectionsAsHalt(
-		collided, "assembled output paths written by more than one contributor",
+		found.halting, "assembled output paths written by more than one contributor",
 	); halt != nil {
 		return cmp.Or(selfReportRefusalOf(view), halt)
 	}
-	raised, err := constraint.RunOnAssemblyPathProviders(
+	objections, err = constraint.RunOnAssemblyPathProviders(
 		ctx.Err, coordinates, coordinates, view,
 		CrossBoundaryLinkPlaceholderResolved,
 	)
 	if err != nil {
 		return err
 	}
+	if unrouted := found.record(CrossBoundaryLinkPlaceholderResolved.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
 	halt := objectionsAsTranslationHalt(
-		raised, "assembled output retaining unresolved cross-boundary link placeholders")
+		found.halting, "assembled output retaining unresolved cross-boundary link placeholders")
 	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 

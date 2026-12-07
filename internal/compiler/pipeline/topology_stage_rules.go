@@ -58,19 +58,10 @@ const topologyStageMappingEntity = "Manifest"
 // the findings that refuse any run from the findings that refuse only a run
 // emitting something a person will apply.
 //
-// It exists so that which stream a finding lands on is read from the DECLARED
-// severity of the rule that raised it rather than chosen by hand at each call.
-// Routing by hand is how a rule comes to declare one consequence and receive
-// another: both spellings compile, both read correctly, and nothing compares
-// them. Here the declaration is the only input, so the two cannot disagree.
-//
-// 🔴 The bound, stated because an unstated one reads as full coverage: this
-// holds at THIS site and at no other. Every other suite still chooses its
-// stream by hand, so a rule invoked from one of them receives whatever that
-// call site appends it to, whatever it declared — which is the defect above,
-// still live everywhere this accumulator is not. Migrating the rest is not
-// this site's to do; reading it as already done is the mistake this paragraph
-// prevents.
+// Which stream a finding lands on is read from the DECLARED severity of the rule
+// that raised it, through [constraint.RouteBySeverity], rather than chosen by
+// hand at each call; that function also states which passes elsewhere still
+// choose by hand.
 type topologyStageFindings struct {
 	// halting refuses every caller of this stage, which is what this site does
 	// with a finding: it returns it, and the graph entry that reaches this stage
@@ -82,38 +73,33 @@ type topologyStageFindings struct {
 	carried []*resolver.ResolverError
 }
 
+// topologyStageSite names this site in a refusal of a severity it carries no
+// stream for.
+const topologyStageSite = "topology-stage rules"
+
 // record routes what one rule raised, converting it to this boundary's finding
 // shape under the entity that rule's findings are attributed to.
-//
-// An unknown severity is refused rather than defaulted. A default would pick one
-// of the two streams for a value neither of them names, which is a consequence
-// nobody declared — and picking the carried stream would silence the rule on
-// every surface while picking the halting one would refuse a run the rule never
-// meant to refuse.
 //
 // The advisory severity is among the values refused here, and that is a bound of
 // this site rather than of the severity: this stage reports before the analysis
 // exists, so there is no warning stream to append to. A rule declared advisory
-// belongs at a stage that has one.
+// belongs at a stage that has one, and the refusal says so.
 func (f *topologyStageFindings) record(
 	severity constraint.Severity,
 	entity string,
 	objections []constraint.Objection,
 ) error {
-	if len(objections) == 0 {
-		return nil
-	}
-	switch severity {
-	case constraint.SeverityFatal:
-		f.halting = append(f.halting, resolver.FindingsFromObjections(objections, entity)...)
-	case constraint.SeverityEmissionFatal:
-		f.carried = append(f.carried, resolver.FindingsFromObjections(objections, entity)...)
-	default:
-		return fmt.Errorf(
-			"topology-stage rules: a rule raised %d finding(s) at severity %q, which this site "+
-				"carries no stream for; it reports before the analysis exists, so it holds a "+
-				"halting stream and a stream for findings that refuse only a run that emits",
-			len(objections), severity)
+	err := constraint.RouteBySeverity(topologyStageSite, severity, objections, constraint.Streams{
+		Fatal: func(raised []constraint.Objection) {
+			f.halting = append(f.halting, resolver.FindingsFromObjections(raised, entity)...)
+		},
+		EmissionFatal: func(raised []constraint.Objection) {
+			f.carried = append(f.carried, resolver.FindingsFromObjections(raised, entity)...)
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("%w; it reports before the analysis exists, so it holds a halting stream and "+
+			"a stream for findings that refuse only a run that emits", err)
 	}
 	return nil
 }

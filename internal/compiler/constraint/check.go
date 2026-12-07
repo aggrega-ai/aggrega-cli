@@ -65,7 +65,10 @@ type Check[V View, S Subject] struct {
 	// raises carries it, and it is the identity a caller matches on.
 	Sentinel error
 
-	// Severity is what a raised objection does to the build.
+	// Severity is what a raised objection does to the build. The stage runners
+	// of the pipeline and of the render read it through [RouteBySeverity],
+	// which picks the stream an objection lands on from this value alone; that
+	// function names the passes that still choose a stream by hand.
 	Severity Severity
 
 	// SubjectOnly, when non-empty, declares that this check's predicate draws

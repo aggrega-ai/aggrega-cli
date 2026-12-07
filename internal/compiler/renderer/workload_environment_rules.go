@@ -210,13 +210,17 @@ func runWorkloadEnvironmentRule(cancelled constraint.Cancellation, state *PhaseB
 	}
 
 	subject := oneRenderedWorkload{nodeID: state.NodeID, sourceFile: findingFile}
-	raised, err := constraint.RunOnNodeTemplateFields(
+	var found stageFindings
+	objections, err := constraint.RunOnNodeTemplateFields(
 		cancelled, subject, subject, state.hydratedFacts, WorkloadEnvironmentVariableNamedOnce,
 	)
 	if err != nil {
 		return err
 	}
-	halt := objectionsAsHalt(raised, "containers of the Workload this Recipe renders name one environment "+
+	if unrouted := found.record(WorkloadEnvironmentVariableNamedOnce.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(state.hydratedFacts), unrouted)
+	}
+	halt := objectionsAsHalt(found.halting, "containers of the Workload this Recipe renders name one environment "+
 		"variable twice")
 	return cmp.Or(selfReportRefusalOf(state.hydratedFacts), halt)
 }
@@ -251,25 +255,33 @@ func runAttachmentWorkloadEnvironmentRule(cancelled constraint.Cancellation, sta
 
 	if key, rooted := owner.nodeAttachmentOwnerKey(); rooted {
 		subject := oneRenderedAttachmentWorkload{key: key, sourceFile: findingFile}
-		raised, err := constraint.RunOnNodeAttachmentTemplateFields(
+		var found stageFindings
+		objections, err := constraint.RunOnNodeAttachmentTemplateFields(
 			cancelled, subject, subject, subject, facts, AttachmentWorkloadEnvironmentVariableNamedOnce,
 		)
 		if err != nil {
 			return err
 		}
-		halt := attachmentWorkloadEnvironmentHalt(raised, key.attachment)
+		if unrouted := found.record(AttachmentWorkloadEnvironmentVariableNamedOnce.Severity, objections); unrouted != nil {
+			return cmp.Or(selfReportRefusalOf(facts), unrouted)
+		}
+		halt := attachmentWorkloadEnvironmentHalt(found.halting, key.attachment)
 		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
 	if key, rooted := owner.boundaryAttachmentOwnerKey(); rooted {
 		subject := oneRenderedBoundaryAttachmentWorkload{key: key, sourceFile: findingFile}
-		raised, err := constraint.RunOnBoundaryAttachmentTemplateFields(
+		var found stageFindings
+		objections, err := constraint.RunOnBoundaryAttachmentTemplateFields(
 			cancelled, subject, subject, subject, facts, BoundaryAttachmentWorkloadEnvironmentVariableNamedOnce,
 		)
 		if err != nil {
 			return err
 		}
-		halt := attachmentWorkloadEnvironmentHalt(raised, key.attachment)
+		if unrouted := found.record(BoundaryAttachmentWorkloadEnvironmentVariableNamedOnce.Severity, objections); unrouted != nil {
+			return cmp.Or(selfReportRefusalOf(facts), unrouted)
+		}
+		halt := attachmentWorkloadEnvironmentHalt(found.halting, key.attachment)
 		return cmp.Or(selfReportRefusalOf(facts), halt)
 	}
 
