@@ -147,14 +147,39 @@ func TestRenderSubcommandDetailPublishesSubcommandLongHelp(t *testing.T) {
 	}
 }
 
-func TestRenderSubcommandDetailSuppressedWhenNoSubcommandDeclaresAnything(t *testing.T) {
+// TestRenderSubcommandDetailPublishesSubcommandSynopsis pins that every visible
+// subcommand carries its synopsis inside the generated region, so the drift
+// check sees it and no hand-written copy is left on the page. The synopsis
+// block sits above the subcommand's description.
+func TestRenderSubcommandDetailPublishesSubcommandSynopsis(t *testing.T) {
 	cat := clisurface.Catalog(newTestTree())
+
+	out := renderSubcommandDetail(descriptorFor(t, cat, "aggrega auth"), cat)
+	want := "**`aggrega auth token` synopsis**\n\n```\naggrega auth token\n```"
+	if !strings.Contains(out, want) {
+		t.Errorf("subcommand synopsis block missing or malformed:\n%s", out)
+	}
+
+	out = renderSubcommandDetail(descriptorFor(t, cat, "aggrega config"), cat)
+	synAt := strings.Index(out, "**`aggrega config show` synopsis**")
+	descAt := strings.Index(out, "**`aggrega config show` description**")
+	if synAt == -1 || descAt == -1 || synAt > descAt {
+		t.Errorf("synopsis must precede the subcommand's description:\n%s", out)
+	}
+}
+
+func TestRenderSubcommandDetailSuppressedWhenNoVisibleSubcommand(t *testing.T) {
+	root := newTestTree()
+	hiddenOnly := &cobra.Command{Use: "internal", Short: "family of hidden commands"}
+	hiddenOnly.AddCommand(&cobra.Command{Use: "probe", Short: "hidden", Hidden: true, Run: func(*cobra.Command, []string) {}})
+	root.AddCommand(hiddenOnly)
+	cat := clisurface.Catalog(root)
 	cases := []struct {
 		name string
 		path string
 		why  string
 	}{
-		{"wholly flagless, wholly undescribed family", "aggrega auth", "its only subcommand declares neither flags nor long help"},
+		{"family whose subcommands are all hidden", "aggrega internal", "its only subcommand is hidden"},
 		{"leaf command", "aggrega build", "it has no subcommands at all"},
 	}
 	for _, tc := range cases {

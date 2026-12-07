@@ -272,15 +272,15 @@ func renderSubcommands(cmd clisurface.Descriptor, cat []clisurface.Descriptor) s
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// renderSubcommandDetail renders, for each subcommand of cmd, its long-form
-// description followed by its flags table, each under a label naming the
+// renderSubcommandDetail renders, for each subcommand of cmd, its synopsis, its
+// long-form description and its flags table, each under a label naming the
 // subcommand's full invocation path. Subcommands are visited in the order
 // renderSubcommands lists them, and a subcommand contributes only the blocks it
-// has material for: one declaring no flags of its own carries no flags table,
-// one declaring no long-form description carries no description, and one with
-// neither contributes nothing at all — the same empty-string contract
-// renderFlagSet has. It returns the empty string when no subcommand declares
-// either, so callers can suppress the whole section.
+// has material for: every visible subcommand carries its synopsis, one declaring
+// no flags of its own carries no flags table, and one declaring no long-form
+// description carries no description — the same empty-string contract
+// renderFlagSet has. It returns the empty string when the command has no
+// visible subcommand, so callers can suppress the whole section.
 //
 // A subcommand's description sits immediately above its own flags table rather
 // than in a section of its own, so everything a reader needs about one
@@ -297,6 +297,9 @@ func renderSubcommands(cmd clisurface.Descriptor, cat []clisurface.Descriptor) s
 func renderSubcommandDetail(cmd clisurface.Descriptor, cat []clisurface.Descriptor) string {
 	var blocks []string
 	for _, sub := range visibleCommands(cat, cmd.Path) {
+		if sub.Synopsis != "" {
+			blocks = append(blocks, "**`"+sub.Path+"` synopsis**\n\n```\n"+sub.Synopsis+"\n```")
+		}
 		if desc := renderDescription(sub.Long); desc != "" {
 			blocks = append(blocks, "**`"+sub.Path+"` description**\n\n"+desc)
 		}
