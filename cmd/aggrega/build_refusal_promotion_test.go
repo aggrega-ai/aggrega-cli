@@ -194,6 +194,51 @@ func TestPull_RefusalPromotionIsExactOrAbsent(t *testing.T) {
 	}
 }
 
+// TestRefusalPromotionRequiresTheMatchingCapability proves the capability a
+// provider-qualified reference states is part of the identity a refusal must
+// declare. The refused Recipe has the right name and version but binds another
+// capability, so it is not the file the reference would have resolved to: the
+// failure leads and the refusal is only listed beneath it. The control maps the
+// same reference to a refusal whose capability agrees, and that refusal leads.
+func TestRefusalPromotionRequiresTheMatchingCapability(t *testing.T) {
+	refusalCode, ok := cerrors.ShortCodeOf(envelope.ErrEntityEnvelope())
+	if !ok {
+		t.Fatal("the envelope-validation condition must be registered with a short code")
+	}
+	const reference = "helm/server-recipe:1.0.0"
+
+	for _, tc := range []struct {
+		name         string
+		capability   string
+		refusalLeads bool
+	}{
+		{name: "the refusal declares a different capability", capability: "compose", refusalLeads: false},
+		{name: "control: the refusal declares the capability the reference names", capability: "helm", refusalLeads: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			t.Chdir(root)
+			releasePath, catalogRoot := writeValidWorkspace(t, root)
+			// The refused file replaces the workspace's valid helm Recipe, so the
+			// reference resolves to nothing; only its declared capability differs.
+			writeFixture(t, filepath.Join(catalogRoot, "recipes", "helm", "server.yaml"),
+				refusedRecipe("server-recipe", "1.0.0", tc.capability))
+			mapManifestTo(t, root, reference)
+
+			_, rendered := renderedPullFailure(t, root, releasePath, catalogRoot)
+
+			head := strings.SplitN(rendered, "\n", 2)[0]
+			if got := strings.Contains(head, refusalCode); got != tc.refusalLeads {
+				t.Errorf("refusal heads the diagnostic = %v, want %v; head:\n%s\n\nwhole diagnostic:\n%s",
+					got, tc.refusalLeads, head, rendered)
+			}
+			if !strings.Contains(rendered, "entity \""+reference+"\"") {
+				t.Errorf("the failure must still name the reference it could not resolve; rendered:\n%s", rendered)
+			}
+		})
+	}
+}
+
 // mapManifestTo rewrites the fixture Manifest so the in-closure component maps
 // to reference, which is the reference a resolution failure then names.
 func mapManifestTo(t *testing.T, root, reference string) {
