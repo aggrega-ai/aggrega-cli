@@ -579,6 +579,9 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 		}
 		if len(branches) > 0 {
 			a.anyOfBranches[path] = branches
+			if description := authoredDescription(s); description != "" {
+				a.anyOfDescriptions[path] = description
+			}
 		}
 	}
 
@@ -662,6 +665,14 @@ func (a *googleAdapter) indexSubSchemas(s *jsonschema.Schema, path string, ambie
 	return nil
 }
 
+// authoredDescription is the description a schema writes on a node itself, on
+// one line: a description is authored prose, often wrapped across lines in the
+// schema document, and a refusal prints it on one line, so its runs of
+// whitespace are collapsed to single spaces.
+func authoredDescription(s *jsonschema.Schema) string {
+	return strings.Join(strings.Fields(s.Description), " ")
+}
+
 // buildBranchIndex constructs a branchIndex for a sub-schema. A leaf
 // branch gets resolved populated and nothing else; a compound branch
 // gets its own pruned constraints plus a recursively-built index per
@@ -711,7 +722,7 @@ func (a *googleAdapter) buildBranchIndex(s *jsonschema.Schema, ambientDefs map[s
 	// A description is authored prose, often wrapped across lines in the schema
 	// document; a refusal prints it on one line, so its runs of whitespace are
 	// collapsed to single spaces.
-	description := strings.Join(strings.Fields(s.Description), " ")
+	description := authoredDescription(s)
 	// A definition that is itself only a reference is followed in turn, as
 	// indexSubSchemas follows one, and each definition followed is recorded as
 	// being expanded with this branch.

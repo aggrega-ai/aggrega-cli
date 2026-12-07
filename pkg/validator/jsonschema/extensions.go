@@ -400,7 +400,7 @@ func (a *googleAdapter) deterministicWalk(instance any, path string, rpt *Report
 		evaluateAllOf(a, branches, instance, path, rpt)
 	}
 	if branches, ok := a.anyOfBranches[path]; ok {
-		evaluateAnyOf(a, branches, instance, path, rpt)
+		evaluateAnyOf(a, branches, a.anyOfDescriptions[path], instance, path, rpt)
 	}
 	if notBranch, ok := a.notIndexes[path]; ok {
 		evaluateNot(a, notBranch, instance, path, rpt)
@@ -634,7 +634,7 @@ func (a *googleAdapter) walkBranchPosition(bi *branchIndex, instance any, path s
 		evaluateAllOf(a, branches, instance, path, rpt)
 	}
 	if branches, ok := bi.anyOfBranches[""]; ok {
-		evaluateAnyOf(a, branches, instance, path, rpt)
+		evaluateAnyOf(a, branches, bi.description, instance, path, rpt)
 	}
 	if notBranch, ok := bi.notIndexes[""]; ok {
 		evaluateNot(a, notBranch, instance, path, rpt)
@@ -707,7 +707,13 @@ func evaluateAllOf(a *googleAdapter, branches []*branchIndex, instance any, path
 // evaluateAnyOf walks branches in declared order; accepts on the
 // first clean match; emits a single Finding listing per-branch
 // summaries on no-match.
-func evaluateAnyOf(a *googleAdapter, branches []*branchIndex, instance any, path string, rpt *Report) {
+//
+// Where the anyOf node declares a description of its own, the message ends
+// with it: the schema that offers several shapes is the one place that knows
+// how to tell them apart, and the description written on the node is where it
+// says so. Only the node's own description is read; one on an enclosing
+// object or a referenced definition describes that, not this choice.
+func evaluateAnyOf(a *googleAdapter, branches []*branchIndex, description string, instance any, path string, rpt *Report) {
 	var failures []string
 	for i, branch := range branches {
 		branchRpt := a.walkBranch(branch, instance, path)
@@ -716,10 +722,14 @@ func evaluateAnyOf(a *googleAdapter, branches []*branchIndex, instance any, path
 		}
 		failures = append(failures, fmt.Sprintf("branch[%d]: %s", i, summarizeBranchFindings(branchRpt)))
 	}
+	message := "no anyOf branch matched: " + strings.Join(failures, "; ")
+	if description != "" {
+		message += ". " + description
+	}
 	rpt.append(Finding{
 		FieldPath: path,
 		Keyword:   "anyOf",
-		Message:   "no anyOf branch matched: " + strings.Join(failures, "; "),
+		Message:   message,
 	})
 }
 

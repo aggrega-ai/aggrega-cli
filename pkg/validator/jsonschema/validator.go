@@ -126,6 +126,7 @@ func New(schema *jsonschema.Schema, opts ...Option) (Validator, error) {
 		oneOfBranches:         map[string][]*branchIndex{},
 		allOfBranches:         map[string][]*branchIndex{},
 		anyOfBranches:         map[string][]*branchIndex{},
+		anyOfDescriptions:     map[string]string{},
 		notIndexes:            map[string]*branchIndex{},
 		patternPropsResolved:  map[string][]*patternEntry{},
 		dependentSchemas:      map[string][]*dependentEntry{},
@@ -276,6 +277,10 @@ type googleAdapter struct {
 	allOfBranches map[string][]*branchIndex
 	anyOfBranches map[string][]*branchIndex
 	notIndexes    map[string]*branchIndex
+
+	// anyOfDescriptions maps a path whose schema declares anyOf to the
+	// description the schema writes on that node itself, when it writes one.
+	anyOfDescriptions map[string]string
 
 	// patternPropsResolved maps a parent path to its patternProperties
 	// entries — each is a compiled regex + the sub-schema's
