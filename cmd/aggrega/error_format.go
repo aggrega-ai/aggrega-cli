@@ -187,7 +187,16 @@ func formatCompilerErrorAt(err error, pos diagnosticPosition) string {
 				}
 			}
 			if len(rendered) > 0 {
-				return strings.Join(rendered, "\n---\n")
+				out := strings.Join(rendered, "\n---\n")
+				// A roll-up naming a stage and counting what it found, with no
+				// condition of its own, has its count nowhere else in the
+				// rendering: each refusal renders on its own. The count follows
+				// the last refusal on a line of its own, inside the last element,
+				// so the separator still divides exactly the refusals.
+				if rollUp, ok := frame.(*resolver.MultiResolverError); ok && rollUp.Sentinel == nil && rollUp.Summary != "" {
+					out += "\n" + rollUp.Error()
+				}
+				return out
 			}
 		}
 	}

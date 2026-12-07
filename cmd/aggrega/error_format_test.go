@@ -783,3 +783,78 @@ func TestHasRenderableFrame_StepsOverAClaimedFrame(t *testing.T) {
 		t.Error("a chain reaching neither an envelope nor a join has nothing this walk renders")
 	}
 }
+
+// resolutionRollUp builds a refusal roll-up carrying no Sentinel, the shape a
+// resolution halt returns: a Summary counting the refusals, and one Violation per
+// refusal.
+func resolutionRollUp(refusals ...string) *resolver.MultiResolverError {
+	violations := make([]*resolver.ResolverError, 0, len(refusals))
+	for _, msg := range refusals {
+		violations = append(violations, &resolver.ResolverError{
+			Entity:  "Release my-release",
+			Field:   ".spec.boundaries.cluster.components.api",
+			Message: msg,
+			Err:     resolver.ErrSchemaConformance(),
+		})
+	}
+	return &resolver.MultiResolverError{
+		Entity:     "resolution",
+		Summary:    fmt.Sprintf("%d refusal(s)", len(violations)),
+		Violations: violations,
+	}
+}
+
+// TestFormatCompilerError_RollUpWithoutASentinel_EndsWithItsCount pins that a
+// roll-up counting its refusals prints the count once, as the last line, after
+// every refusal it counts, and that the separator still divides exactly the
+// refusals.
+func TestFormatCompilerError_RollUpWithoutASentinel_EndsWithItsCount(t *testing.T) {
+	t.Parallel()
+	rollUp := resolutionRollUp("first refusal", "second refusal")
+
+	got := formatCompilerError(rollUp)
+
+	elements := strings.Split(got, "\n---\n")
+	if len(elements) != 2 {
+		t.Fatalf("the separator divides %d elements, want the 2 refusals\n--- got ---\n%s", len(elements), got)
+	}
+	lines := strings.Split(got, "\n")
+	if last := lines[len(lines)-1]; last != "resolution: 2 refusal(s)" {
+		t.Errorf("last line = %q, want the roll-up's count line\n--- got ---\n%s", last, got)
+	}
+	if n := strings.Count(got, "2 refusal(s)"); n != 1 {
+		t.Errorf("the count is printed %d times, want once\n--- got ---\n%s", n, got)
+	}
+	if !strings.Contains(elements[0], "first refusal") || !strings.Contains(elements[1], "second refusal") {
+		t.Errorf("a refusal is missing from its element\n--- got ---\n%s", got)
+	}
+	if strings.Contains(elements[0], "refusal(s)") {
+		t.Errorf("the count leads the first refusal\n--- got ---\n%s", got)
+	}
+}
+
+// TestFormatCompilerError_RollUpWithoutASentinel_UnderAWrapEndsWithItsCount pins
+// that the count survives a plain wrapping frame above the roll-up.
+func TestFormatCompilerError_RollUpWithoutASentinel_UnderAWrapEndsWithItsCount(t *testing.T) {
+	t.Parallel()
+	got := formatCompilerError(fmt.Errorf("build: %w", resolutionRollUp("first refusal", "second refusal")))
+
+	lines := strings.Split(got, "\n")
+	if last := lines[len(lines)-1]; last != "resolution: 2 refusal(s)" {
+		t.Errorf("last line = %q, want the roll-up's count line\n--- got ---\n%s", last, got)
+	}
+}
+
+// TestFormatCompilerError_RollUpWithNoSummary_RendersAsBefore pins that a
+// roll-up with nothing to count renders its refusals alone.
+func TestFormatCompilerError_RollUpWithNoSummary_RendersAsBefore(t *testing.T) {
+	t.Parallel()
+	rollUp := resolutionRollUp("first refusal", "second refusal")
+	rollUp.Summary = ""
+
+	got := formatCompilerError(rollUp)
+
+	if want := formatCompilerError(stderrors.Join(rollUp.Violations[0], rollUp.Violations[1])); got != want {
+		t.Errorf("a roll-up with no Summary renders differently from the same refusals joined\n--- got ---\n%s\n--- want ---\n%s", got, want)
+	}
+}
