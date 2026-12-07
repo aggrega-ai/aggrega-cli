@@ -21,7 +21,7 @@ import (
 // settings schema compiles under. It is an in-memory identity only — the schema
 // is supplied inline by the guest's describe(), never resolved from a URL — so
 // it needs no network or filesystem meaning.
-const settingsSchemaResourceID = "mem://settings-schema.json"
+const settingsSchemaResourceID = "mem://declared-schema.json"
 
 // compileSettingsSchema compiles a plugin-declared settings schema (raw JSON
 // Schema bytes) into a validator. A malformed schema document surfaces as an

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -15,7 +16,7 @@ import (
 
 // schemaFailureOpening is the line the schema library opens every validation
 // failure with, for a schema compiled under settingsSchemaResourceID.
-const schemaFailureOpening = "jsonschema validation failed with 'mem://settings-schema.json#'"
+const schemaFailureOpening = "jsonschema validation failed with 'mem://declared-schema.json#'"
 
 // metaschemaRefusesThreeTypes is a schema the metaschema refuses at three
 // positions — three properties whose "type" is a number — so the refusal lists
@@ -25,7 +26,7 @@ const metaschemaRefusesThreeTypes = `{"type":"object","properties":{"a":{"type":
 
 // metaschemaRefusalOfThreeTypes is the refusal of metaschemaRefusesThreeTypes,
 // its causes in position order.
-const metaschemaRefusalOfThreeTypes = `"mem://settings-schema.json#" is not valid against metaschema: ` +
+const metaschemaRefusalOfThreeTypes = `"mem://declared-schema.json#" is not valid against metaschema: ` +
 	"jsonschema validation failed with 'https://json-schema.org/draft/2020-12/schema#'" +
 	"\n- at '': 'allOf' failed" +
 	"\n  - at '': validation failed" +
@@ -240,4 +241,31 @@ func TestValidateValueAgainstSchema_SingleCauseIsTheLibrarysSentence(t *testing.
 // validating returns a call validating value against schema.
 func validating(schema string, value any) func() error {
 	return func() error { return ValidateValueAgainstSchema(json.RawMessage(schema), value) }
+}
+
+// TestCompileSettingsSchema_ResourceIdentityIsNeutral proves the in-memory
+// identity a declared schema compiles under still compiles a schema, and that
+// the message a refusal carries to the guest's author names no settings file.
+func TestCompileSettingsSchema_ResourceIdentityIsNeutral(t *testing.T) {
+	t.Parallel()
+
+	schema, err := compileSettingsSchema(json.RawMessage(`{"type":"object","properties":{"a":{"type":"string"}}}`))
+	if err != nil {
+		t.Fatalf("a well-formed schema must compile: %v", err)
+	}
+	verr := schema.Validate(map[string]any{"a": 1})
+	if verr == nil {
+		t.Fatal("a value of the wrong type must be refused")
+	}
+	if got := verr.Error(); strings.Contains(got, "settings-schema.json") {
+		t.Errorf("a refusal must not name the settings file identity, got %q", got)
+	}
+
+	_, err = compileSettingsSchema(json.RawMessage(metaschemaRefusesThreeTypes))
+	if err == nil {
+		t.Fatal("a schema the metaschema refuses must not compile")
+	}
+	if got := err.Error(); strings.Contains(got, "settings-schema.json") {
+		t.Errorf("a metaschema refusal must not name the settings file identity, got %q", got)
+	}
 }

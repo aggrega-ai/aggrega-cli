@@ -1084,7 +1084,25 @@ func mapWalkError(err error, nodeID string, hasHost bool) error {
 			fmt.Sprintf("node %q: %s", nodeID, ErrPipelineTargetNotEmitted().Error()))
 	}
 	return cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{Instance: nodeID},
-		fmt.Sprintf("node %q: pipeline step failed", nodeID))
+		fmt.Sprintf("node %q: %s", nodeID, stepFailureSummary(err)))
+}
+
+// stepFailureSummary is the sentence a pipeline step failure's top line carries.
+// The walk words each failure as the step it came from and what that step could
+// not do, so its first line names the step and the contract detail; an error with
+// nothing beneath it has no such wording and keeps the generic summary.
+func stepFailureSummary(err error) string {
+	const generic = "pipeline step failed"
+	_, single := err.(interface{ Unwrap() error })
+	_, multi := err.(interface{ Unwrap() []error })
+	if !single && !multi {
+		return generic
+	}
+	first, _, _ := strings.Cut(err.Error(), "\n")
+	if first == "" {
+		return generic
+	}
+	return first
 }
 
 // mentionsHostScope reports whether an absent-target error addressed the host
