@@ -198,13 +198,13 @@ func RenderChart(
 		}
 	}
 	if err != nil {
-		return ChartRender{}, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q: render values", nodeCtx.NodeID))
+		return ChartRender{}, cerrors.Wrap(plugincondition.ErrPluginFailureUnclassified(), cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q: the chart's values were refused: %v", nodeCtx.NodeID, err))
 	}
 
 	// Render
 	rendered, err := engine.Engine{}.RenderWithContext(ctx, ch, renderVals)
 	if err != nil {
-		return ChartRender{}, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q: render", nodeCtx.NodeID))
+		return ChartRender{}, cerrors.Wrap(plugincondition.ErrPluginFailureUnclassified(), cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, fmt.Sprintf("helm: node %q: the chart's templates failed to render: %v", nodeCtx.NodeID, err))
 	}
 
 	// rendered is map[path]string. Path format: "<chart>/templates/<file>.yaml".
