@@ -202,10 +202,11 @@ var inlineCheckResidue = []inlineResidueEntry{
 		file:        "internal/compiler/renderer/artifacts.go",
 		disposition: dispositionLeftInline,
 		reason: "A clean duplicate test over a Recipe's declared artifact output names, normalized-stage. " +
-			"The projection name set is a declared fact, keyed by node and artifact — but the emitted-file " +
-			"origin this collision class needs is not declared, and the node-and-artifact key structurally " +
-			"cannot see the class: the origin set spans five origins of which only two are authored " +
-			"artifacts. Leaving is what the declared facts support, not a deferral of convenience.",
+			"The emitted-file origin set is declared and does reach this class, but not in a form that can " +
+			"see it: the test halts inside the artifacts walk, before any file reaches the emitted state, and " +
+			"the set then reports one origin per kind of block, so two inline artifacts entries under one " +
+			"name read as a single origin. The duplicate is therefore caught only here, where both entries " +
+			"are in view. Leaving is what the declared facts support, not a deferral of convenience.",
 	},
 	{
 		vehicle:     "ErrPluginOutputNameCollision",
