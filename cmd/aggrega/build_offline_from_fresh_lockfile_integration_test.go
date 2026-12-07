@@ -561,9 +561,10 @@ func TestIncompleteLockfileFailsTheOfflineBuild(t *testing.T) {
 				return dropped
 			},
 			// The unpinned-input refusal is raised where the render asks for the
-			// document, which is inside the guest, and a guest's failure reaches
-			// the host as text through the runtime's error channel — so the host's
-			// error wraps a sealed report rather than the condition value itself
+			// document, which is inside the guest. The guest receives it as text —
+			// here inside the chart library's own message about the schema it could
+			// not load — and fails the render under a condition it reports itself,
+			// so the host's error carries that condition and this one only as text,
 			// and an identity comparison cannot match. The condition's own message,
 			// read from its exported accessor rather than transcribed, is therefore
 			// the strongest form available at this boundary; it moves with the
@@ -615,6 +616,18 @@ func TestIncompleteLockfileFailsTheOfflineBuild(t *testing.T) {
 			}
 			if !chainContains(err, missing) {
 				t.Errorf("the halt does not name the missing %s %q; got: %v\ndiagnostics:\n%s", tc.name, missing, err, diag.String())
+			}
+			// A reader meets the printed diagnostic rather than the chain, so the
+			// reference and the step that pins it are asserted where they are
+			// printed: a chain walk that stopped rendering the frame carrying them
+			// would leave every assertion above passing and the reader with nothing
+			// to act on.
+			printed := formatCompilerError(err)
+			if !strings.Contains(printed, missing) {
+				t.Errorf("the printed diagnostic does not name the missing %s %q:\n%s", tc.name, missing, printed)
+			}
+			if !strings.Contains(printed, "aggrega pull") {
+				t.Errorf("the printed diagnostic does not name the step that pins the missing %s, aggrega pull:\n%s", tc.name, printed)
 			}
 			t.Logf("halt on a lockfile missing %s %q: %v", tc.name, missing, err)
 		})

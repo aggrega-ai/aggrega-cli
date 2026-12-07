@@ -25,6 +25,14 @@ var errSchemeNotAllowed = cerrors.Register("scheme-not-allowed", cerrors.Meta{
 // that may not acquire — the frozen-closure guarantee working as intended. The
 // wrapping error names the URL and the remedy: run the pull step, which pins
 // every external input a Release's render consumes.
+//
+// errors.Is finds this condition on the error a fetch returns, and not on the
+// failure of a render whose plugin made the request. The plugin receives the
+// refusal as message text and fails the render with a failure of its own, so
+// that render's error carries this condition's message, the URL and the remedy
+// as text while naming only the failure the plugin reported. A caller that has
+// to know which references were refused wraps its fetcher in a DeclineRecorder,
+// which records each refusal where it is raised.
 func ErrAcquisitionDisabled() error { return errAcquisitionDisabled }
 
 var errAcquisitionDisabled = cerrors.Register("acquisition-disabled", cerrors.Meta{
