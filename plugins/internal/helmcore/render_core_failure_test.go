@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
-	"github.com/aggrega-ai/aggrega-cli/plugins/internal/helmcore"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/helmcore"
 )
 
 // TestHelmRenderFailureLeadsWithItsCondition proves that a chart that cannot

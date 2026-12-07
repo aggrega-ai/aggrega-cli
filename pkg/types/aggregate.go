@@ -157,8 +157,8 @@ type ComponentInstance struct {
 	Active      *ActiveFlag                 `json:"active,omitempty" yaml:"active,omitempty"`
 	Description string                      `json:"description,omitempty" yaml:"description,omitempty"`
 	Values      OrderedMap[any]             `json:"values,omitzero" yaml:"values,omitempty"`
-	Inject      *InjectBlock                `json:"inject,omitempty" yaml:"inject,omitempty"`      // Component-level self-inject
-	Uses        OrderedMap[UsesSocketValue] `json:"uses,omitzero" yaml:"uses,omitempty"` // UsesBlock: socket → simple []string or verbose alias-map
+	Inject      *InjectBlock                `json:"inject,omitempty" yaml:"inject,omitempty"` // Component-level self-inject
+	Uses        OrderedMap[UsesSocketValue] `json:"uses,omitzero" yaml:"uses,omitempty"`      // UsesBlock: socket → simple []string or verbose alias-map
 	Features    OrderedMap[FeatureInstance] `json:"features,omitzero" yaml:"features,omitempty"`
 
 	// Annotations are Developer-authored annotations at the component
