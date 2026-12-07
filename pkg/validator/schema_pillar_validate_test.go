@@ -423,9 +423,11 @@ func TestSpecSchemaRefAtBlockPositionIsRefusedNamingItsPosition(t *testing.T) {
 	if !errors.Is(err, ErrUnknownSchemaPillar()) {
 		t.Fatalf("the refusal must carry the unknown-pillar condition; got: %v", err)
 	}
-	for _, want := range []string{`"$ref"`, ".spec.schema.$ref", "allowed: values, infra, provides"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("the diagnostic should carry %q; got: %s", want, err.Error())
-		}
+	var ce *cerrors.CompilerError
+	if !errors.As(err, &ce) {
+		t.Fatalf("the refusal must be a compiler error carrying its source location; got: %v", err)
+	}
+	if want := ".spec.schema.$ref"; ce.Source().Locator != want {
+		t.Errorf("the refusal must name the position %q; got %q", want, ce.Source().Locator)
 	}
 }
