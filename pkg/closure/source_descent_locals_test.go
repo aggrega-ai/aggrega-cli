@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
+	"github.com/aggrega-ai/aggrega-cli/internal/gotmpl"
 	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -292,5 +293,54 @@ func TestDescendAdmitsAReadOfASkippedEarlierSibling(t *testing.T) {
 	}
 	if len(got) != 1 {
 		t.Fatalf("artifacts = %d; want 1 (the source resolved despite both skipped entries)", len(got))
+	}
+}
+
+// TestClosureReExportsTheLocalsConditions: a consumer of pkg/closure names the
+// two locals halts through closure's own accessors, and the one halt answers to
+// the template-layer name and the renderer name as well.
+func TestClosureReExportsTheLocalsConditions(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name       string
+		derived    string
+		order      [2]string
+		viaClosure func() error
+		viaGotmpl  func() error
+		viaRender  func() error
+		other      func() error
+	}{
+		{"forward", `{{ .locals.base }}.internal`, [2]string{"derived", "base"},
+			closure.ErrLocalsForwardReference, gotmpl.ErrLocalsForwardReference, renderer.ErrLocalsForwardReference,
+			closure.ErrLocalsUnknownReference},
+		{"unknown", `{{ .locals.bass }}.internal`, [2]string{"base", "derived"},
+			closure.ErrLocalsUnknownReference, gotmpl.ErrLocalsUnknownReference, renderer.ErrLocalsUnknownReference,
+			closure.ErrLocalsForwardReference},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			uri := "x:1.0.0"
+			r := makeRecipe(uri, helmSource(`{{ .locals.derived }}`))
+			for _, k := range c.order {
+				if k == "derived" {
+					r.Spec.Locals.Set("derived", c.derived)
+				} else {
+					r.Spec.Locals.Set("base", "svc")
+				}
+			}
+			loader := &fakeRecipeLoader{recipes: map[string]*types.Recipe{uri: r}}
+			cl := closure.Closure{Entities: []closure.ResolvedRef{{URI: uri, KindHint: "recipe"}}}
+			_, err := closure.DescendRecipeSources(usedFromClosure(cl), cl, loader, &fakeSourceResolver{}, "/ws", ".aggrega/cache")
+			if !errors.Is(err, c.viaClosure()) {
+				t.Fatalf("the halt should match the closure name; got %v", err)
+			}
+			if !errors.Is(err, c.viaGotmpl()) || !errors.Is(err, c.viaRender()) {
+				t.Errorf("one condition, three handles: the halt should match the gotmpl and renderer names too; got %v", err)
+			}
+			if errors.Is(err, c.other()) {
+				t.Errorf("the halt should not match the other locals condition; got %v", err)
+			}
+		})
 	}
 }

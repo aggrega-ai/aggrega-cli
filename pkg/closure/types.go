@@ -26,6 +26,7 @@ package closure
 import (
 	"context"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/gotmpl"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
@@ -291,6 +292,20 @@ var errNoRecipeLoader = cerrors.Register("catalog-cannot-load-recipe-bodies", ce
 		"the recipe axis cannot be computed over it at all. It reports how this program was wired " +
 		"rather than a rule over anything an author wrote."),
 })
+
+// ErrLocalsForwardReference halts a locals block whose entry names a key declared
+// below it, so the entry is read before it has a value. It is a re-export of the
+// condition the template layer declares, not a second condition: match a halt
+// from DescendRecipeSources with errors.Is(err, closure.ErrLocalsForwardReference()),
+// and the same halt also matches the template layer's own name.
+func ErrLocalsForwardReference() error { return gotmpl.ErrLocalsForwardReference() }
+
+// ErrLocalsUnknownReference halts a locals block whose entry names a key the
+// block does not declare at all. It is a re-export of the condition the template
+// layer declares, not a second condition: match a halt from DescendRecipeSources
+// with errors.Is(err, closure.ErrLocalsUnknownReference()), and the same halt
+// also matches the template layer's own name.
+func ErrLocalsUnknownReference() error { return gotmpl.ErrLocalsUnknownReference() }
 
 // RequireRecipeLoader adapts a Lookup to the RecipeLoader the recipe axis needs,
 // refusing with ErrNoRecipeLoader when the lookup cannot serve those bodies.

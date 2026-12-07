@@ -88,6 +88,18 @@ const (
 	SourceExternal ResolutionSource = "external"
 )
 
+// ResolutionSources lists every ResolutionSource word in declaration order, so a
+// surface that teaches the words can be held against the constants.
+func ResolutionSources() []ResolutionSource {
+	return []ResolutionSource{
+		SourceFetchedFresh,
+		SourceCacheReuse,
+		SourceLocal,
+		SourceInBinary,
+		SourceExternal,
+	}
+}
+
 // ResolutionSourceFor maps a ResolutionPath tag to the word a user-facing surface
 // prints for it, reporting whether the tag was recognised. An unrecognised tag
 // returns false rather than a guess, so a caller decides what to show instead of
