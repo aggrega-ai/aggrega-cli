@@ -907,9 +907,9 @@ func (l *catalogLookup) resolveVersionedPluginArtifact(ctx context.Context, uri,
 			return closure.Resolution{NotFound: true}, nil
 		}
 		if rem := oci.RemediationFor(err, registryhost.Of(reference)); rem != "" {
-			return closure.Resolution{}, fmt.Errorf("catalog: tier-3 pull plugin artifact %s: %w\n  %s", uri, err, rem)
+			return closure.Resolution{}, fmt.Errorf("catalog: registry pull plugin artifact %s: %w\n  %s", uri, err, rem)
 		}
-		return closure.Resolution{}, fmt.Errorf("catalog: tier-3 pull plugin artifact %s: %w", uri, err)
+		return closure.Resolution{}, fmt.Errorf("catalog: registry pull plugin artifact %s: %w", uri, err)
 	}
 	contentPin := contentDigest(result.Bytes)
 	// Honor≠launder: a prior pin's content and manifest digests are independent
@@ -1787,7 +1787,7 @@ func tier2ReadVerified(workspaceRoot, cacheDir, kind, uri, expectedDigest, expec
 // manifest dropped, so the two cannot come to verify differently.
 func tier2ReadVerifiedWithManifest(workspaceRoot, cacheDir, kind, uri, expectedDigest, expectedManifestDigest string) ([]byte, []byte, error) {
 	if expectedDigest == "" {
-		return nil, nil, fmt.Errorf("catalog: tier-2 verified read of %s requires a non-empty expected digest", uri)
+		return nil, nil, fmt.Errorf("catalog: local catalog verified read of %s requires a non-empty expected digest", uri)
 	}
 	// The slot read reports an absent slot and an incomplete one — content with no
 	// manifest beside it — alike, as the miss persistedManifest decides, so the
@@ -1894,7 +1894,7 @@ func tier3PullCatalogEntity(ctx context.Context, workspaceRoot, cacheDir string,
 			if errors.Is(err, oci.ErrFetchNotFound()) {
 				return nil, closure.Resolution{NotFound: true}, nil
 			}
-			return nil, closure.Resolution{}, entityRegistryFailure(puller, "tier-3 pull "+uri, name, err)
+			return nil, closure.Resolution{}, entityRegistryFailure(puller, "registry pull "+uri, name, err)
 		}
 		if aerr := admitFetchedEntity(slotKind, result.Bytes, name+":"+resolvedVersion); aerr != nil {
 			return nil, closure.Resolution{}, aerr
@@ -1908,7 +1908,7 @@ func tier3PullCatalogEntity(ctx context.Context, workspaceRoot, cacheDir string,
 		if !hasFloor {
 			mv, verr := entityMetadataVersion(result.Bytes)
 			if verr != nil {
-				return nil, closure.Resolution{}, fmt.Errorf("catalog: tier-3 pull %s: %w", uri, verr)
+				return nil, closure.Resolution{}, fmt.Errorf("catalog: registry pull %s: %w", uri, verr)
 			}
 			if mv != "" {
 				pinnedVersion = mv
@@ -1916,7 +1916,7 @@ func tier3PullCatalogEntity(ctx context.Context, workspaceRoot, cacheDir string,
 		}
 		d, derr := oci.PublishedDigest(result.Bytes)
 		if derr != nil {
-			return nil, closure.Resolution{}, fmt.Errorf("catalog: tier-3 pull %s: %w", uri, derr)
+			return nil, closure.Resolution{}, fmt.Errorf("catalog: registry pull %s: %w", uri, derr)
 		}
 		if err := writeEntityToCacheSlot(workspaceRoot, cacheDir, slotKind, uri, pinnedVersion, result); err != nil {
 			return nil, closure.Resolution{}, err
@@ -1944,16 +1944,16 @@ func tier3PullCatalogEntity(ctx context.Context, workspaceRoot, cacheDir string,
 		// it on the diagnostic rather than leaving the raw transport
 		// failure to speak for itself.
 		if rem := oci.RemediationFor(err, registryhost.Of(reference)); rem != "" {
-			return nil, closure.Resolution{}, fmt.Errorf("catalog: tier-3 pull %s: %w\n  %s", uri, err, rem)
+			return nil, closure.Resolution{}, fmt.Errorf("catalog: registry pull %s: %w\n  %s", uri, err, rem)
 		}
-		return nil, closure.Resolution{}, fmt.Errorf("catalog: tier-3 pull %s: %w", uri, err)
+		return nil, closure.Resolution{}, fmt.Errorf("catalog: registry pull %s: %w", uri, err)
 	}
 	if aerr := admitFetchedEntity(slotKind, result.Bytes, reference+":"+tag); aerr != nil {
 		return nil, closure.Resolution{}, aerr
 	}
 	d, derr := oci.PublishedDigest(result.Bytes)
 	if derr != nil {
-		return nil, closure.Resolution{}, fmt.Errorf("catalog: tier-3 pull %s: %w", uri, derr)
+		return nil, closure.Resolution{}, fmt.Errorf("catalog: registry pull %s: %w", uri, derr)
 	}
 	if err := writeEntityToCacheSlot(workspaceRoot, cacheDir, slotKind, uri, tag, result); err != nil {
 		return nil, closure.Resolution{}, err
@@ -2014,7 +2014,7 @@ func (l *catalogLookup) tier3Library(ctx context.Context, uri, kind string) (clo
 			if errors.Is(err, oci.ErrFetchNotFound()) {
 				return closure.Resolution{NotFound: true}, nil
 			}
-			return closure.Resolution{}, fmt.Errorf("catalog: tier-3 pull %s %s: %w", kind, name, err)
+			return closure.Resolution{}, fmt.Errorf("catalog: registry pull %s %s: %w", kind, name, err)
 		}
 		if aerr := admitFetchedEntity(kind, result.Bytes, name+":"+resolvedVersion); aerr != nil {
 			return closure.Resolution{}, aerr
@@ -2030,7 +2030,7 @@ func (l *catalogLookup) tier3Library(ctx context.Context, uri, kind string) (clo
 		if !hasFloor {
 			mv, verr := entityMetadataVersion(result.Bytes)
 			if verr != nil {
-				return closure.Resolution{}, fmt.Errorf("catalog: tier-3 pull %s %s: %w", kind, name, verr)
+				return closure.Resolution{}, fmt.Errorf("catalog: registry pull %s %s: %w", kind, name, verr)
 			}
 			if mv != "" {
 				pinnedVersion = mv
@@ -2060,7 +2060,7 @@ func (l *catalogLookup) tier3Library(ctx context.Context, uri, kind string) (clo
 		if errors.Is(err, oci.ErrFetchNotFound()) {
 			return closure.Resolution{NotFound: true}, nil
 		}
-		return closure.Resolution{}, fmt.Errorf("catalog: tier-3 pull %s %s: %w", kind, uri, err)
+		return closure.Resolution{}, fmt.Errorf("catalog: registry pull %s %s: %w", kind, uri, err)
 	}
 	if aerr := admitFetchedEntity(kind, result.Bytes, reference+":"+tag); aerr != nil {
 		return closure.Resolution{}, aerr
@@ -2141,7 +2141,7 @@ func PullAndCacheAggregate(ctx context.Context, workspaceRoot, cacheDir string, 
 		if errors.Is(perr, oci.ErrFetchNotFound()) {
 			return nil, "", "", "", false, nil
 		}
-		return nil, "", "", "", false, fmt.Errorf("catalog: tier-3 pull Aggregate %s: %w", name, perr)
+		return nil, "", "", "", false, fmt.Errorf("catalog: registry pull Aggregate %s: %w", name, perr)
 	}
 	if aerr := admitFetchedEntity(aggregateKind, result.Bytes, name+":"+fetchVersion); aerr != nil {
 		return nil, "", "", "", false, aerr
@@ -2153,7 +2153,7 @@ func PullAndCacheAggregate(ctx context.Context, workspaceRoot, cacheDir string, 
 	// coordinate only for a body that carries no version.
 	version, verr := entityMetadataVersion(result.Bytes)
 	if verr != nil {
-		return nil, "", "", "", false, fmt.Errorf("catalog: tier-3 pull Aggregate %s: %w", name, verr)
+		return nil, "", "", "", false, fmt.Errorf("catalog: registry pull Aggregate %s: %w", name, verr)
 	}
 	if version == "" {
 		version = fetchVersion
@@ -2163,11 +2163,11 @@ func PullAndCacheAggregate(ctx context.Context, workspaceRoot, cacheDir string, 
 	}
 	document, derr := oci.EntityYAML(result.Bytes)
 	if derr != nil {
-		return nil, "", "", "", false, fmt.Errorf("catalog: tier-3 pull Aggregate %s: %w", name, derr)
+		return nil, "", "", "", false, fmt.Errorf("catalog: registry pull Aggregate %s: %w", name, derr)
 	}
 	d, perr := oci.PublishedDigest(result.Bytes)
 	if perr != nil {
-		return nil, "", "", "", false, fmt.Errorf("catalog: tier-3 pull Aggregate %s: %w", name, perr)
+		return nil, "", "", "", false, fmt.Errorf("catalog: registry pull Aggregate %s: %w", name, perr)
 	}
 	return document, version, d, result.Digest, true, nil
 }

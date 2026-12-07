@@ -37,7 +37,7 @@ func TestTier3EntityRefusal_NamesTheLocalCatalogRemedy(t *testing.T) {
 		t.Fatalf("error = %v; want errors.Is(err, ErrUnscopedRecipeReference)", err)
 	}
 
-	const want = `catalog: tier-3 pull adminer-recipe: recipe reference must be provider-scoped (<provider>/<name>); an empty provider cannot bind to an OCI location: "adminer-recipe"
+	const want = `catalog: registry pull adminer-recipe: recipe reference must be provider-scoped (<provider>/<name>); an empty provider cannot bind to an OCI location: "adminer-recipe"
   remediation: no local catalog directory held this reference, so it was looked for in the registry, where a provider segment is required; re-run as aggrega pull --release <release> --catalog <dir> so the directory that holds it is searched first (--catalog is repeatable)`
 
 	if got := err.Error(); got != want {
@@ -72,7 +72,7 @@ func TestTier3EntityRefusal_NamesThePluginCoordinateRemedy(t *testing.T) {
 			t.Fatalf("error = %v; want errors.Is(err, ErrUnscopedPluginReference)", err)
 		}
 
-		const want = `catalog: tier-3 pull patch-credential: wasm plugin reference must carry a pluginType scope (<pluginType>/<name>); an empty scope cannot bind to an OCI location: "patch-credential"
+		const want = `catalog: registry pull patch-credential: wasm plugin reference must carry a pluginType scope (<pluginType>/<name>); an empty scope cannot bind to an OCI location: "patch-credential"
   remediation: add the missing pluginType segment — write the reference as <pluginType>/<name>, for example provider/helm or governance/redact, using the pluginType the plugin entity declares under metadata.pluginType`
 
 		if got := err.Error(); got != want {
@@ -89,7 +89,7 @@ func TestTier3EntityRefusal_NamesThePluginCoordinateRemedy(t *testing.T) {
 			t.Fatalf("error = %v; want errors.Is(err, ErrQualifiedPluginReference)", err)
 		}
 
-		const want = `catalog: tier-3 pull host.tld/plugin/pipeline/patch-credential: wasm plugin reference must be the plugin coordinate identity (<pluginType>/<name>:<version>), not a registry-qualified or artifact path: "host.tld/plugin/pipeline/patch-credential"
+		const want = `catalog: registry pull host.tld/plugin/pipeline/patch-credential: wasm plugin reference must be the plugin coordinate identity (<pluginType>/<name>:<version>), not a registry-qualified or artifact path: "host.tld/plugin/pipeline/patch-credential"
   remediation: remove the registry host and the artifact path, leaving the coordinate alone — <pluginType>/<name>:<version>, for example provider/helm:1.0.0; the pull prefixes the configured registry itself, so a reference that already carries one is prefixed twice`
 
 		if got := err.Error(); got != want {

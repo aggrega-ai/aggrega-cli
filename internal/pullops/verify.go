@@ -251,7 +251,7 @@ func signatureQuestions(lf *lockfile.Lockfile, cl closure.Closure, wsCfg workspa
 			// which would leave the item unverified under a require-signatures policy)
 			// names the item and points at the missing digest.
 			if e.ManifestDigest == "" {
-				return nil, fmt.Errorf("verify: registry artifact %q has no manifest digest to verify against; the resolution tier did not record one", e.URI)
+				return nil, fmt.Errorf("verify: registry artifact %q has no manifest digest to verify against; the resolution did not record one", e.URI)
 			}
 			q := signatureQuestion{
 				row: lockfile.RowKeyFor(axis, e),
