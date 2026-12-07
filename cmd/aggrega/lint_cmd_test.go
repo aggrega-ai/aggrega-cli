@@ -156,3 +156,20 @@ func TestLintPluginFlagHelpStatesTheExport(t *testing.T) {
 		}
 	}
 }
+
+// TestLintCountNamesWhatItCovers pins that the help says the whole-catalog count
+// covers Aggrega documents and that other YAML under the catalog directories is
+// passed over, so a count lower than the number of YAML files reads as expected.
+func TestLintCountNamesWhatItCovers(t *testing.T) {
+	t.Parallel()
+	long := strings.Join(strings.Fields(newLintCmd().Long), " ")
+	for _, want := range []string{
+		"The count it reports covers Aggrega documents only",
+		"any other YAML under those directories",
+		"is passed over and is not in the count",
+	} {
+		if !strings.Contains(long, want) {
+			t.Errorf("lint help lacks %q", want)
+		}
+	}
+}

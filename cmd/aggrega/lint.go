@@ -77,7 +77,10 @@ Three invocation shapes, mirroring validate:
   aggrega lint <entity>           publishing discipline for one entity
 
 Without an entity argument, lint runs the structural conventions rules
-over every catalog entity found under the catalog directories. Where the
+over every catalog entity found under the catalog directories. The count it
+reports covers Aggrega documents only (those whose apiVersion begins
+aggrega.ai/); any other YAML under those directories, such as a Helm chart's
+files or a Kubernetes manifest, is passed over and is not in the count. Where the
 workspace configuration gives its Releases catalog directories of their own
 under workspace.releases, it runs them once for each Release, over the
 directories that Release reads, and reports each pass under a line naming
