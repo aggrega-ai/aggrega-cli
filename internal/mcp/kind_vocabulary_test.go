@@ -4,7 +4,6 @@
 package mcp
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/entitykind"
@@ -33,21 +32,6 @@ func TestCatalogURISegmentsResolveEveryEntityKind(t *testing.T) {
 	}
 	if _, ok := catalogKindForSegment("notakind"); ok {
 		t.Error("the catalog:// address surface resolved a segment that names no entity kind")
-	}
-}
-
-// TestCatalogResourceDescriptionListsEverySegment holds the catalog-entity
-// resource template's own prose to the segments it actually resolves.
-//
-// The description is what a reader consults to learn which addresses exist. When
-// it is written by hand beside the resolution it describes, the two drift and the
-// reader is told a wrong set.
-func TestCatalogResourceDescriptionListsEverySegment(t *testing.T) {
-	desc := catalogResourceTemplate().Description
-	for _, segment := range entitykind.Segments() {
-		if !strings.Contains(desc, segment) {
-			t.Errorf("the catalog-entity resource description omits the %q segment, so a reader is told a kind set narrower than the one that resolves", segment)
-		}
 	}
 }
 

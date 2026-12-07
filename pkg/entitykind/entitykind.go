@@ -80,6 +80,11 @@ type Entry struct {
 	// is publishable but is an authoring-side document the catalog walks pass
 	// over, so neither answer implies the other.
 	ConventionsLinted bool
+	// CatalogResident reports whether the catalog loader retains documents of
+	// this kind, so that a catalog:// address of the kind can resolve. A kind
+	// without the mark is authored beside a workspace and never held by the
+	// catalog, so an address of it answers not-found.
+	CatalogResident bool
 	// ReferencePage reports whether a language-reference page documents this kind.
 	// A kind without one has its guidance pointers fall back to the
 	// language-reference index rather than naming a page that does not exist.
@@ -101,16 +106,16 @@ type Entry struct {
 // deployment-side kinds. Enumeration hands out a copy of this slice so a
 // consumer that iterates it emits deterministic output.
 var entries = []Entry{
-	{Kind: Component, ConventionsLinted: true, ReferencePage: true},
-	{Kind: Feature, ConventionsLinted: true, ReferencePage: true},
-	{Kind: Recipe, ConventionsLinted: true, ReferencePage: true},
-	{Kind: FeatureRecipe, ConventionsLinted: true, ReferencePage: true},
-	{Kind: SchemaLibrary, ConventionsLinted: true, ReferencePage: true},
-	{Kind: MappingLibrary, ConventionsLinted: true, ReferencePage: true},
-	{Kind: WorkloadLibrary, ConventionsLinted: true, ReferencePage: false},
-	{Kind: ArtifactLibrary, ConventionsLinted: true, ReferencePage: false},
-	{Kind: Aggregate, ConventionsLinted: false, ReferencePage: true, SharesDirectory: true},
-	{Kind: Plugin, ConventionsLinted: true, ReferencePage: true},
+	{Kind: Component, ConventionsLinted: true, CatalogResident: true, ReferencePage: true},
+	{Kind: Feature, ConventionsLinted: true, CatalogResident: true, ReferencePage: true},
+	{Kind: Recipe, ConventionsLinted: true, CatalogResident: true, ReferencePage: true},
+	{Kind: FeatureRecipe, ConventionsLinted: true, CatalogResident: true, ReferencePage: true},
+	{Kind: SchemaLibrary, ConventionsLinted: true, CatalogResident: true, ReferencePage: true},
+	{Kind: MappingLibrary, ConventionsLinted: true, CatalogResident: true, ReferencePage: true},
+	{Kind: WorkloadLibrary, ConventionsLinted: true, CatalogResident: true, ReferencePage: false},
+	{Kind: ArtifactLibrary, ConventionsLinted: true, CatalogResident: true, ReferencePage: false},
+	{Kind: Aggregate, ConventionsLinted: false, CatalogResident: true, ReferencePage: true, SharesDirectory: true},
+	{Kind: Plugin, ConventionsLinted: true, CatalogResident: true, ReferencePage: true},
 	{Kind: Workload, ConventionsLinted: false, ReferencePage: true},
 	{Kind: Manifest, ConventionsLinted: false, ReferencePage: true, SharesDirectory: true},
 	{Kind: Release, ConventionsLinted: false, ReferencePage: true, SharesDirectory: true},
@@ -192,6 +197,19 @@ func Segments() []string {
 	out := make([]string, 0, len(entries))
 	for _, e := range entries {
 		out = append(out, Segment(e.Kind))
+	}
+	return out
+}
+
+// CatalogResidentSegments returns the lowercase token of every kind the catalog
+// loader retains, in fixed author-defined order — the kinds a catalog:// address
+// can resolve. The returned slice is freshly allocated.
+func CatalogResidentSegments() []string {
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if e.CatalogResident {
+			out = append(out, Segment(e.Kind))
+		}
 	}
 	return out
 }

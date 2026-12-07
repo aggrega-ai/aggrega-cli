@@ -41,15 +41,15 @@ func catalogKindForSegment(segment string) (string, bool) {
 // the instance set is the resolved workspace's catalog, so the family is
 // templated rather than pre-enumerated.
 //
-// The description names the kind segments by reading the same vocabulary the
-// resolution reads, so what a reader is told and what actually resolves cannot
-// come apart.
+// The description names the kind segments the catalog retains, read from the
+// same vocabulary the resolution reads, so what a reader is told and what
+// actually resolves cannot come apart.
 func catalogResourceTemplate() resourceTemplate {
 	return resourceTemplate{
 		URITemplate: "catalog://{kind}/{name}",
 		Name:        "catalog-entity",
 		Description: "A catalog entity's authored YAML, served verbatim from the resolved workspace catalog. The first path segment is the entity kind (" +
-			strings.Join(entitykind.Segments(), ", ") +
+			strings.Join(entitykind.CatalogResidentSegments(), ", ") +
 			") and the remainder is the entity identity — for example catalog://component/core/compute/api-server or catalog://recipe/helm/mariadb-bitnami:1.0.0",
 		MimeType: catalogMimeType,
 	}
