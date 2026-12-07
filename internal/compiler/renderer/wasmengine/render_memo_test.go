@@ -252,6 +252,10 @@ func benchSynthEngine(b *testing.B) (*wasmengine.Engine, wasm.PluginSpec, *wasm.
 	_ = p.Close(context.Background())
 
 	e := wasmengine.New(embeddedGuestLookup, helmURI, loader)
+	// Close the engine when the benchmark ends, as the render harnesses do with
+	// t.Cleanup: a reusable instance the engine holds would otherwise accumulate
+	// across the benchmark runs in one test binary.
+	b.Cleanup(func() { _ = e.Close(context.Background()) })
 	return e, spec, loader
 }
 
