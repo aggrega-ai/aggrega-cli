@@ -4,11 +4,13 @@
 package renderer
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
+	"go.yaml.in/yaml/v3"
 )
 
 // TestEveryCoreInjectMechanismIsHandledByEachSite walks the declared core
@@ -76,6 +78,68 @@ func TestEveryCoreInjectMechanismIsHandledByEachSite(t *testing.T) {
 			}
 			if !slices.Equal(self, []string{name}) {
 				t.Fatalf("selfInjectMechanisms yielded %v, want [%s]", self, name)
+			}
+
+			// Authored decoding: a block and a pipe that name only this
+			// mechanism, read from YAML and from JSON, fill the typed field
+			// and leave Additional empty.
+			blockPayload := func(b *types.InjectBlock) any {
+				switch name {
+				case "env":
+					return b.Env
+				case "file":
+					return b.File
+				case "arg":
+					return b.Arg
+				}
+				t.Fatalf("test has no block field for core mechanism %q: extend it with the declaration", name)
+				return nil
+			}
+			pipeLen := func(p *types.InjectPipe) int {
+				switch name {
+				case "env":
+					return p.Env.Len()
+				case "file":
+					return p.File.Len()
+				case "arg":
+					return p.Arg.Len()
+				}
+				t.Fatalf("test has no pipe field for core mechanism %q: extend it with the declaration", name)
+				return 0
+			}
+			blockYAML := name + ":\n  - in: k\n    value: v\n"
+			blockJSON := `{"` + name + `":[{"in":"k","value":"v"}]}`
+			pipeYAML := name + ":\n  k: v\n"
+			pipeJSON := `{"` + name + `":{"k":"v"}}`
+
+			var yb types.InjectBlock
+			if err := yaml.Unmarshal([]byte(blockYAML), &yb); err != nil {
+				t.Fatalf("InjectBlock YAML decode: %v", err)
+			}
+			if blockPayload(&yb) == nil || yb.Additional.Len() != 0 {
+				t.Fatalf("InjectBlock.UnmarshalYAML did not fill the %s field, or stored it in Additional", name)
+			}
+			var jb types.InjectBlock
+			if err := json.Unmarshal([]byte(blockJSON), &jb); err != nil {
+				t.Fatalf("InjectBlock JSON decode: %v", err)
+			}
+			if blockPayload(&jb) == nil || jb.Additional.Len() != 0 {
+				t.Fatalf("InjectBlock.UnmarshalJSON did not fill the %s field, or stored it in Additional", name)
+			}
+
+			var yp types.InjectPipe
+			if err := yaml.Unmarshal([]byte(pipeYAML), &yp); err != nil {
+				t.Fatalf("InjectPipe YAML decode: %v", err)
+			}
+			if pipeLen(&yp) != 1 || yp.Additional.Len() != 0 {
+				t.Fatalf("InjectPipe.UnmarshalYAML did not fill the %s field, or stored it in Additional", name)
+			}
+			var jp types.InjectPipe
+			if err := json.Unmarshal([]byte(pipeJSON), &jp); err != nil {
+				t.Fatalf("InjectPipe JSON decode: %v", err)
+			}
+			if pipeLen(&jp) != 1 || jp.Additional.Len() != 0 {
+				t.Fatalf("InjectPipe.UnmarshalJSON did not fill the %s field, or stored it in Additional", name)
 			}
 		})
 	}
