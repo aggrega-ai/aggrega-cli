@@ -62,6 +62,8 @@ type chainFault struct {
 	from string
 	// link is the extends reference declared on from.
 	link string
+	// file is the file of the document declaring from, empty when unknown.
+	file string
 }
 
 // ExtendsChainSpec carries everything an extends chain walk needs that differs
@@ -99,6 +101,20 @@ type ExtendsChainSpec[T any] struct {
 	// Optional: nil means the catalog wording, which is right for every kind
 	// whose extends addresses a catalog entity.
 	MissingParent func(from, link string) (constraint, suggestion string)
+	// File reports the file of the document a link is authored in, so a failure
+	// about that link's extends line names the document. Optional: nil, or an
+	// empty answer, means the link has no file of its own to name, as with an
+	// entity served from a catalog.
+	File func(T) string
+}
+
+// file reports the file of the document v is authored in, or empty where the
+// spec declares none.
+func (s ExtendsChainSpec[T]) file(v T) string {
+	if s.File == nil {
+		return ""
+	}
+	return s.File(v)
 }
 
 // name reports what a diagnostic calls v, falling back to the chain-membership
@@ -293,7 +309,7 @@ func walkExtendsChain[T any](start T, spec ExtendsChainSpec[T]) ([]T, *chainFaul
 		}
 		parent, ok := spec.Lookup(link)
 		if !ok {
-			return nil, &chainFault{kind: chainFaultMissingParent, from: spec.name(current), link: link}
+			return nil, &chainFault{kind: chainFaultMissingParent, from: spec.name(current), link: link, file: spec.file(current)}
 		}
 		key := spec.Key(parent)
 		if visited[key] {
@@ -354,7 +370,8 @@ func unresolvableParentError(
 		required, suggestion = missingParent(f.from, f.link)
 	}
 	return NewValidationError(kind, name, ValidationDetail{
-		FieldPath:  ".spec.extends",
+		File:       f.file,
+		Key:        ".spec.extends",
 		Constraint: required,
 		Suggestion: suggestion,
 		Err:        ErrInheritanceMerge(),
@@ -412,7 +429,8 @@ func malformedParentPinError(kind envelope.Kind, name string, f *chainFault) *Va
 		return nil
 	}
 	return NewValidationError(kind, name, ValidationDetail{
-		FieldPath:  ".spec.extends",
+		File:       f.file,
+		Key:        ".spec.extends",
 		Constraint: fmt.Sprintf("%s extends %s", f.from, strings.Join(pe.Values(), ", ")),
 		Suggestion: types.VersionPinForms,
 		Err:        types.ErrMalformedVersionPin(),

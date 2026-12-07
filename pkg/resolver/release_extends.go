@@ -83,6 +83,7 @@ func ReleaseExtendsChain(workspaceRoot, releaseDir string, child ResolvedRelease
 		validator.ExtendsChainSpec[ResolvedRelease]{
 			Key:  func(r ResolvedRelease) string { return releaseLinkKey(r.Path) },
 			Name: func(r ResolvedRelease) string { return r.Release.Metadata.Name },
+			File: func(r ResolvedRelease) string { return r.Path },
 			ParentLink: func(r ResolvedRelease) string {
 				declaring = r
 				return r.Release.Spec.Extends

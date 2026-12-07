@@ -120,6 +120,15 @@ type ValidationDetail struct {
 	// dual meaning cerrors.SourceLocation.File carries, which is where this
 	// value lands.
 	FieldPath string
+	// File is the file of the document the failure was found in, when the check
+	// knows it. Optional.
+	File string
+	// Key is the dotted key the failure sits at, for a check that names the
+	// document by File separately. It renders as the position FieldPath does and
+	// lands in the locator slot of the source location rather than the file slot,
+	// so it is never read as a file name. Optional; a check supplying FieldPath
+	// leaves it empty.
+	Key string
 	// Rule identifies the violated rule the way the entity's reference
 	// documentation names it. It is set by NewShapeRuleError from the
 	// identifier a ShapeRuleViolation carries and is empty for every other
@@ -280,6 +289,15 @@ func (e *ValidationError) entity() string {
 	return string(e.kind) + " " + e.name
 }
 
+// position is where in the document the failure sits as the message names it:
+// the FieldPath, or the Key where the check supplied that instead.
+func (e *ValidationError) position() string {
+	if e.detail.FieldPath != "" {
+		return e.detail.FieldPath
+	}
+	return e.detail.Key
+}
+
 // message renders the one-line description shared by Error and the compiler
 // error ToCompilerError produces. Both surfaces report the same failure, so
 // there is one rendering rather than two that agree until one is edited.
@@ -316,8 +334,8 @@ func (e *ValidationError) message() string {
 	if e.detail.Rule != "" {
 		values = append(values, "rule "+e.detail.Rule)
 	}
-	if e.detail.FieldPath != "" {
-		values = append(values, "at "+e.detail.FieldPath)
+	if position := e.position(); position != "" {
+		values = append(values, "at "+position)
 	}
 	if e.detail.Constraint != "" {
 		values = append(values, e.detail.Constraint)
@@ -349,9 +367,11 @@ func (e *ValidationError) Unwrap() error {
 // day either side moves. There is no default to fall through to — a kind
 // belonging to no domain is refused rather than substituted for.
 //
-// The Source location maps the JSON-path FieldPath into the CompilerError's
-// SourceLocation.File. FieldPath is a JSON-path-style locator (e.g.,
-// ".values.port"), not a real file path; the dual semantics is the same
+// The Source location keeps the document's file and the key inside it in their
+// own slots when the failure supplies them: File lands in SourceLocation.File and
+// Key in SourceLocation.Locator. A failure supplying neither maps its FieldPath
+// into SourceLocation.File, which is a JSON-path-style locator (e.g.,
+// ".values.port") or the file the check read; the dual semantics is the same
 // as ResolverError.Field. The Message is exactly what Error() renders — one
 // composition feeding both surfaces, so the two cannot diverge and a chain walk
 // that suppresses a restatement is not defeated by two strings that say the
@@ -361,5 +381,8 @@ func (e *ValidationError) Unwrap() error {
 // validator's sentinel errors continues to match.
 func (e *ValidationError) ToCompilerError() *cerrors.CompilerError {
 	source := cerrors.SourceLocation{File: e.detail.FieldPath}
+	if e.detail.File != "" || e.detail.Key != "" {
+		source = cerrors.SourceLocation{File: e.detail.File, Locator: e.detail.Key}
+	}
 	return cerrors.Wrap(e, categoryFor(e.kind), source, e.message())
 }

@@ -62,6 +62,7 @@ func ManifestExtendsChain(workspaceRoot, releaseDir, origin string, child Resolv
 		validator.ExtendsChainSpec[ResolvedManifest]{
 			Key:  func(m ResolvedManifest) string { return manifestLinkKey(m.Path) },
 			Name: func(m ResolvedManifest) string { return m.Manifest.Metadata.Name },
+			File: func(m ResolvedManifest) string { return m.Path },
 			ParentLink: func(m ResolvedManifest) string {
 				declaring = m
 				return m.Manifest.Spec.Extends
