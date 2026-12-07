@@ -3391,10 +3391,9 @@ type NormalizedView interface {
 	// merged, so a Feature declaring no list of its own answers with its
 	// base's.
 	//
-	// It is complete as soon as the catalog is reachable, so it is placed
-	// there even though the rule reading it runs once the attachment cascade
-	// has folded; a fact is placed at the earliest stage at which it is
-	// complete, the way a Feature's applicability is.
+	// It is complete as soon as the catalog is reachable, so it is declared
+	// ahead of the attachment cascade even though the rule reading it runs
+	// once the cascade has folded, the way a Feature's applicability is.
 	//
 	// Subject coordinates: a check reading this fact is invoked once per
 	// (node, attachment). These are not the accessor's parameters, which are
@@ -3411,9 +3410,8 @@ type NormalizedView interface {
 	// carrying it: a rule asking whether a fill satisfies the constraint on
 	// the place it binds evaluates that constraint against the fill's labels.
 	// The labels are complete as soon as the catalog is reachable, so the fact
-	// is placed there even though the finalised graph carries a projection of
-	// the same labels later; a fact is placed at the earliest stage at which
-	// it is complete.
+	// is declared ahead of the finalised graph even though that graph carries
+	// a projection of the same labels later.
 	//
 	// Subject coordinates: a check reading this fact is invoked once per
 	// (node, attachment). These are not the accessor's parameters, which are

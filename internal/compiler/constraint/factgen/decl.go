@@ -168,7 +168,27 @@ type factDecl struct {
 	// interface, and that does not compile.
 	Name string
 
-	// Stage names the stage at which this fact is complete.
+	// Stage names the stage this fact is declared at. A check runs at the stage
+	// of the view it declares, and the narrowing read
+	// (TestShippedChecksDeclareTheViewTheirPredicateReads) holds that view to the
+	// latest stage among the facts the check reads — so this is what fixes how
+	// early every check reading the fact can run.
+	//
+	// The rule is to declare a fact at the earliest stage at which it is
+	// complete, with one exception. A fact complete at the catalog stage — a type
+	// name or a reference in, a catalog entry's answer out — stays declared at the
+	// normalized stage while every check reading it also reads a fact complete
+	// only there or later. Such a check runs at the normalized stage whatever this
+	// fact's stage is, so the later declaration costs it nothing, while declaring
+	// the fact at the catalog stage would oblige the presentation built for that
+	// stage, which holds one Manifest beside the catalog, to answer it although no
+	// rule over that Manifest asks: an accessor nothing reads. The first check
+	// that would read such facts and nothing complete later is what moves them,
+	// because their stage is then the one holding that check back.
+	//
+	// Nothing refuses a declaration that breaks the rule: the registry records no
+	// moment at which anything happens, so the generator cannot tell when a fact
+	// becomes complete. The rule is kept by review.
 	Stage string
 
 	// SourceField names the pipeline product field the fact reads, as a Go

@@ -53,10 +53,16 @@ var stages = []stageDecl{
 		//
 		// 🔴 THIS STAGE PRESENTS ONE AUTHORED DOCUMENT AND NOT A COMPILATION, so
 		// it is the second stage the document-kind axis could apply at — and the only
-		// reason it does not is that every fact here is carried by one kind, the
-		// Manifest, which the stage itself fixes. A stage whose facts all name one
-		// kind has a single document kind, so there is nothing for a second axis to
-		// distinguish and none is declared.
+		// reason it does not is that the document it presents is of one kind, the
+		// Manifest, and no fact here is read off a document at all. Every fact here
+		// is a catalog read: a reference or a type name goes in and the catalog
+		// entry's answer comes out. What a fact is keyed by does not change that — a
+		// Manifest's mapping entry or annotation binding for three of them, an
+		// attachment on a node for whether the catalog holds a Feature — because a
+		// key is what a rule reading the fact is invoked once per, not the document
+		// its answer comes from. A stage presenting one kind has a single document
+		// kind, so there is nothing for a second axis to distinguish and none is
+		// declared.
 		//
 		// 🔴 THE FIRST FACT A SECOND DOCUMENT KIND NEEDS HERE ENDS THAT, AND
 		// NOTHING WILL STOP YOU. deriveDocumentKinds refuses a NON-EMPTY document kind
@@ -2943,10 +2949,10 @@ var facts = []factDecl{
 			"component carries, and reads no meaning into either side. The list " +
 			"is the one the Feature carries once its extends chain has merged, so " +
 			"a Feature declaring no list of its own answers with its base's.\n" +
-			"\nIt is complete as soon as the catalog is reachable, so it is placed " +
-			"there even though the rule reading it runs once the attachment " +
-			"cascade has folded; a fact is placed at the earliest stage at which it " +
-			"is complete, the way a Feature's applicability is.",
+			"\nIt is complete as soon as the catalog is reachable, so it is " +
+			"declared ahead of the attachment cascade even though the rule " +
+			"reading it runs once the cascade has folded, the way a Feature's " +
+			"applicability is.",
 	},
 	{
 		Name:        "attachment-feature-labels",
@@ -2961,9 +2967,9 @@ var facts = []factDecl{
 			"carrying it: a rule asking whether a fill satisfies the constraint " +
 			"on the place it binds evaluates that constraint against the fill's " +
 			"labels. The labels are complete as soon as the catalog is " +
-			"reachable, so the fact is placed there even though the finalised " +
-			"graph carries a projection of the same labels later; a fact is " +
-			"placed at the earliest stage at which it is complete.",
+			"reachable, so the fact is declared ahead of the finalised graph " +
+			"even though that graph carries a projection of the same labels " +
+			"later.",
 	},
 	{
 		Name:        "required-attachment-mandates",

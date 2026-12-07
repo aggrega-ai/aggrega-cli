@@ -295,8 +295,8 @@ func emitSubjectKindsRegion(_ chain, kinds []kind, _ []tupleShare) ([]byte, erro
 	// The generated placement table is named rather than linked: this text is a
 	// string literal in a Go file, and the page's own curated prose is what
 	// locates the table for its reader.
-	b.WriteString("\nWhich facts key which kind, and at\n")
-	b.WriteString("which stage each is complete, is carried by the generated placement table\n")
+	b.WriteString("\nWhich facts key which kind, and the stage\n")
+	b.WriteString("each is declared at, are carried by the generated placement table\n")
 	b.WriteString("named at the top of this page.\n")
 
 	return []byte(strings.TrimRight(b.String(), "\n")), nil
