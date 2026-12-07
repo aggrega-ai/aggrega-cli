@@ -344,15 +344,19 @@ func serveCoreHasErrors(vr *compilerops.ValidateResult) bool {
 
 // serveExpectedFinding returns the core-derived text the daemon is expected to
 // carry in some diagnostic for a failing case. It projects each class the way the
-// daemon's mapping does — the resolver classes surface the violation Message
-// (resolverFindingToDiagnostic), while the closure classes surface the error's
-// full text — so the assertion is an independent oracle of that mapping.
+// daemon's mapping does — the resolver classes surface the finding rendered for
+// the open document (resolverFindingToDiagnostic: MessageForDocument with the
+// buffer's kind, which is Aggregate in every case here), while the closure
+// classes surface the error's full text — so the assertion is an independent
+// oracle of that mapping.
 //
-// The unresolved-component case reads the subject-free rendering rather than the
-// bare Message field, and the difference is the assertion's whole falsifiability:
+// The unresolved-component case reads that rendering rather than the bare
+// Message field, and the difference is the assertion's whole falsifiability:
 // a finding raised through the constraint framework supplies no Message of its
 // own, and an empty expectation is one every diagnostic contains, so a test
-// written against that field could not fail.
+// written against that field could not fail. The finding's entity is the
+// Manifest, not the open Aggregate, so the rendering carries the entity
+// reference.
 func serveExpectedFinding(t *testing.T, name string, vr *compilerops.ValidateResult) string {
 	t.Helper()
 	switch name {
@@ -366,12 +370,12 @@ func serveExpectedFinding(t *testing.T, name string, vr *compilerops.ValidateRes
 		}
 		return vr.LibraryError.Error()
 	case "resolve-failing":
-		return vr.Tier4.ResolveDiagnostics[0].Message
+		return vr.Tier4.ResolveDiagnostics[0].MessageForDocument("Aggregate")
 	case "resolution-incomplete":
 		if vr.Tier4 == nil || len(vr.Tier4.ResolveDiagnostics) == 0 {
 			t.Fatalf("the unmapped-instance fixture produced no per-violation finding; ValidateResult=%+v", vr)
 		}
-		want := vr.Tier4.ResolveDiagnostics[0].MessageWithoutSubject()
+		want := vr.Tier4.ResolveDiagnostics[0].MessageForDocument("Aggregate")
 		if want == "" {
 			t.Fatalf("the unmapped-instance finding rendered no text, so the assertion below could not fail")
 		}
