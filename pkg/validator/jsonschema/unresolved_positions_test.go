@@ -1140,8 +1140,8 @@ func TestAResourceEmbeddedUnderItsOwnIdentifierReadsItsOwnDefinitions(t *testing
 
 // TestADynamicReferenceBesideAnEmbeddedResourceIsRefused pins that a schema the
 // walk cannot check faithfully is refused when the validator is built, naming
-// the position and the reason, rather than checked against a reading that
-// differs from the document's. A dynamic reference resolves against the
+// the dynamic reference's position and keyword, rather than checked against a
+// reading that differs from the document's. A dynamic reference resolves against the
 // resources the evaluation has entered, outermost first, and the walk starts an
 // evaluation at every position it checks, so in a document that embeds a
 // resource under an identifier of its own the reference may name a different
@@ -1165,14 +1165,19 @@ func TestADynamicReferenceBesideAnEmbeddedResourceIsRefused(t *testing.T) {
 	if !errors.Is(err, ErrSchemaResolve()) {
 		t.Fatalf("refused with %v, want the schema-resolution condition", err)
 	}
-	if !strings.Contains(err.Error(), "#/properties/r") || !strings.Contains(err.Error(), "dynamic reference") {
-		t.Errorf("the refusal does not name the position and the dynamic reference: %v", err)
+	var refusal *AdapterError
+	if !errors.As(err, &refusal) {
+		t.Fatalf("refusal is not an adapter error: %T %v", err, err)
+	}
+	if refusal.Path != "r.p.d" || refusal.Keyword != "$dynamicRef" {
+		t.Errorf("the refusal names %q under %q, want the dynamic reference at r.p.d under %q",
+			refusal.Path, refusal.Keyword, "$dynamicRef")
 	}
 }
 
 // TestAReferenceToAnAnchorTwoSchemasDeclareIsRefused pins that a reference
 // naming an anchor two different schemas of one resource declare refuses the
-// schema when the validator is built, naming the reference and the anchor: the
+// schema when the validator is built, naming the reference's position: the
 // library keeps one of the two by an order of its own, so which schema the
 // reference names is not the document's to say.
 func TestAReferenceToAnAnchorTwoSchemasDeclareIsRefused(t *testing.T) {
@@ -1192,7 +1197,11 @@ func TestAReferenceToAnAnchorTwoSchemasDeclareIsRefused(t *testing.T) {
 	if !errors.Is(err, ErrSchemaResolve()) {
 		t.Fatalf("refused with %v, want the schema-resolution condition", err)
 	}
-	if !strings.Contains(err.Error(), `"#X"`) || !strings.Contains(err.Error(), `anchor "X"`) {
-		t.Errorf("the refusal does not name the reference and the anchor: %v", err)
+	var refusal *AdapterError
+	if !errors.As(err, &refusal) {
+		t.Fatalf("refusal is not an adapter error: %T %v", err, err)
+	}
+	if refusal.Path != "c" || refusal.Keyword != "$ref" {
+		t.Errorf("the refusal names %q under %q, want the reference at c under %q", refusal.Path, refusal.Keyword, "$ref")
 	}
 }

@@ -143,7 +143,7 @@ func carryReferences(document *jsonschema.Schema) (carriedDocument, error) {
 		c.rootDefinition[definition] = name
 	}
 
-	carried := c.copy(document, false)
+	carried := c.copy(document, "", false)
 	// Copying a schema a reference named can reach further references, each
 	// appended in the order it was met, so the list grows while it is read.
 	for i := 0; i < len(c.pending) && c.refused == ""; i++ {
@@ -151,14 +151,18 @@ func carryReferences(document *jsonschema.Schema) (carriedDocument, error) {
 		if carried.Defs == nil {
 			carried.Defs = map[string]*jsonschema.Schema{}
 		}
-		carried.Defs[c.names[target]] = c.copy(target, true)
+		// Every reference was met, and refused if it had to be, as the document
+		// itself was copied, so no refusal is first raised from here and the
+		// copy needs no location of its own.
+		carried.Defs[c.names[target]] = c.copy(target, "", true)
 	}
 	if c.refused != "" {
 		// A reference naming an identifier or an anchor two schemas declare:
 		// the library resolved it to one of them by an order of its own.
 		return carriedDocument{}, &AdapterError{
-			Keyword: "$ref",
-			Message: c.refused,
+			Path:    instancePathFromPointer(c.refusedAt),
+			Keyword: c.refusedKeyword,
+			Message: "the schema at #" + c.refusedAt + " cannot be checked as the document reads it: " + c.refused,
 			Err:     ErrSchemaResolve(),
 		}
 	}
@@ -237,7 +241,14 @@ type carrying struct {
 	cited          map[string]string
 	rootDefinition map[*jsonschema.Schema]string
 	pending        []*jsonschema.Schema
+
+	// refused is why the first reference that could not be carried was not,
+	// refusedAt the location of the schema holding it, and refusedKeyword the
+	// keyword it is written under; refused is empty while every reference met
+	// has been carried.
 	refused        string
+	refusedAt      string
+	refusedKeyword string
 }
 
 // copy returns a copy of n, a schema of the authored document, with every
@@ -255,32 +266,36 @@ type carrying struct {
 // rewritten reference names any more.
 //
 // The children are copied in the fixed order subSchemas lists them in, so the
-// carried definitions are named in the same order on every run.
-func (c *carrying) copy(n *jsonschema.Schema, carriedDefinition bool) *jsonschema.Schema {
+// carried definitions are named in the same order on every run. pointer is n's
+// location in the authored document, which names the schema holding a
+// reference that cannot be carried.
+func (c *carrying) copy(n *jsonschema.Schema, pointer string, carriedDefinition bool) *jsonschema.Schema {
 	out := *n
 	if n.Ref != "" {
-		out.Ref = c.reference(n, n.Ref)
+		out.Ref = c.reference(n, n.Ref, pointer, "$ref")
 	}
 	if n.DynamicRef != "" {
 		// A document reaching here embeds no resource, so the dynamic reference
 		// resolves to the schema its own text names.
-		out.Ref = c.reference(n, n.DynamicRef)
+		out.Ref = c.reference(n, n.DynamicRef, pointer, "$dynamicRef")
 		out.DynamicRef = ""
 	}
 	v := reflect.ValueOf(&out).Elem()
+	t := v.Type()
 	for i := 0; i < v.NumField(); i++ {
 		field := v.Field(i)
+		keyword := schemaKeyword(t.Field(i))
 		switch field.Type() {
 		case schemaPtrType:
 			if child, _ := field.Interface().(*jsonschema.Schema); child != nil {
-				field.Set(reflect.ValueOf(c.copy(child, false)))
+				field.Set(reflect.ValueOf(c.copy(child, keywordPointer(pointer, keyword), false)))
 			}
 		case schemaSliceType:
 			if children := field.Interface().([]*jsonschema.Schema); children != nil {
 				copied := make([]*jsonschema.Schema, len(children))
 				for index, child := range children {
 					if child != nil {
-						copied[index] = c.copy(child, false)
+						copied[index] = c.copy(child, memberPointer(pointer, keyword, strconv.Itoa(index)), false)
 					}
 				}
 				field.Set(reflect.ValueOf(copied))
@@ -290,7 +305,7 @@ func (c *carrying) copy(n *jsonschema.Schema, carriedDefinition bool) *jsonschem
 				copied := make(map[string]*jsonschema.Schema, len(children))
 				for _, name := range sortedSchemaNames(children) {
 					if children[name] != nil {
-						copied[name] = c.copy(children[name], false)
+						copied[name] = c.copy(children[name], memberPointer(pointer, keyword, name), false)
 					}
 				}
 				field.Set(reflect.ValueOf(copied))
@@ -312,14 +327,14 @@ func (c *carrying) copy(n *jsonschema.Schema, carriedDefinition bool) *jsonschem
 	return &out
 }
 
-// reference returns the reference n carries as ref, rewritten to name the
-// carried definition copying the schema it names, and queues that schema to be
-// copied the first time it is named.
-func (c *carrying) reference(n *jsonschema.Schema, ref string) string {
+// reference returns the reference n carries as ref under keyword, rewritten to
+// name the carried definition copying the schema it names, and queues that
+// schema to be copied the first time it is named. pointer is n's location.
+func (c *carrying) reference(n *jsonschema.Schema, ref, pointer, keyword string) string {
 	target, reason := c.index.target(n, ref)
 	if target == nil {
 		if c.refused == "" {
-			c.refused = reason
+			c.refused, c.refusedAt, c.refusedKeyword = reason, pointer, keyword
 		}
 		return ref
 	}
