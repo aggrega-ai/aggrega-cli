@@ -5002,12 +5002,15 @@ var facts = []factDecl{
 		},
 		Returns: "types.OrderedMap[types.OrderedMap[string]]",
 		Doc: "PerEdgeInject is what one dependency edge delivers: per delivery " +
-			"mechanism, the key it delivers under and the provides key it reads, " +
-			"in author order.\n\nIt asks the delivery question from the edge's " +
+			"mechanism, the key it delivers under and the text the entry " +
+			"carries, in author order. That text is the literal for an entry " +
+			"written as a value and the referenced provides key for an entry " +
+			"written as a reference, and the two are the same shape here.\n\nIt " +
+			"asks the delivery question from the edge's " +
 			"side, where the fact naming the sockets that deliver a key asks it " +
 			"from the consuming node's. The direction is part of each fact " +
-			"rather than a shape either converts into: a rule refusing a key the " +
-			"target does not declare is asked once per edge and needs that " +
+			"rather than a shape either converts into: a rule over the keys an " +
+			"edge delivers is asked once per edge and needs that " +
 			"edge's whole delivery block, while a rule refusing two deliveries " +
 			"of one key is asked once per key and needs the sockets that carried " +
 			"them.\n\nIt is placed where every edge exists rather than where an " +

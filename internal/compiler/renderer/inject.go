@@ -127,9 +127,10 @@ var typedInjectMechanisms = [...]string{"env", "file", "arg"}
 
 // deliveryMappingMechanisms yields each mechanism a resolved delivery mapping
 // names — a uses edge's or an attachment's, keyed by mechanism to the local key and
-// the provides key it reads — with that mechanism's key map, in the order the
-// deliveries resolve them: env, file and arg, each only where the mapping names it,
-// then every other mechanism in the order customInjectMechanisms gives.
+// the text its entry carries, a literal or the provides key a reference names —
+// with that mechanism's key map, in the order the deliveries resolve them: env,
+// file and arg, each only where the mapping names it, then every other mechanism
+// in the order customInjectMechanisms gives.
 //
 // The edge delivery, the cross-boundary placeholder stamp and the attachment
 // delivery all walk a mapping through it, so a mechanism the edge delivers is a

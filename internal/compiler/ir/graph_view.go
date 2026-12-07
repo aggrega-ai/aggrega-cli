@@ -292,8 +292,10 @@ func (v *graphView) PerEdgeResolvedTarget(node string, socket string, alias stri
 }
 
 // PerEdgeInject returns what one dependency edge delivers: per delivery
-// mechanism, the key it delivers under and the provides key it reads, in author
-// order.
+// mechanism, the key it delivers under and the text the entry carries, in author
+// order. That text is the literal for an entry written as a value and the
+// referenced provides key for an entry written as a reference, and the two are
+// the same shape here.
 func (v *graphView) PerEdgeInject(
 	node string,
 	socket string,
