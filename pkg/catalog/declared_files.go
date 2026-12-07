@@ -407,7 +407,7 @@ func sourcedDeclarations(dir, path string, ignore *types.IgnoreRules, source any
 		decls = append(decls, decl)
 	}
 	for _, imp := range append([]importedFile{valuesMapping, workload}, artifacts...) {
-		if !importNamesFile(imp.target, imp.ref) {
+		if !types.ImportNamesLocalFile(imp.target, imp.ref) {
 			continue
 		}
 		files, err := filesUnder(dir, imp.target, sourcewalk.Scope{})

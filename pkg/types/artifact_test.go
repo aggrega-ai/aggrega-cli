@@ -137,3 +137,56 @@ func TestArtifactEntry_HasOCIPrefix(t *testing.T) {
 		t.Error("expected HasOCIPrefix false for local file")
 	}
 }
+
+// TestImportNamesLocalFile pins the one reading of whether an `$import:` value
+// names a file: only a non-empty value that is neither a library reference nor
+// a registry-host reference does, for each of the three import-bearing fields.
+func TestImportNamesLocalFile(t *testing.T) {
+	t.Parallel()
+	type field struct {
+		name string
+		lib  string
+		ref  func(string) interface {
+			IsLibraryImport() bool
+			HasOCIPrefix() bool
+		}
+	}
+	fields := []field{
+		{"ArtifactEntry", "Lib#/artifacts/x", func(s string) interface {
+			IsLibraryImport() bool
+			HasOCIPrefix() bool
+		} { return ArtifactEntry{Import: s} }},
+		{"ValuesMapping", "Lib#/mappings/x", func(s string) interface {
+			IsLibraryImport() bool
+			HasOCIPrefix() bool
+		} { return ValuesMapping{Import: s} }},
+		{"WorkloadTemplate", "Lib#/workloads/x", func(s string) interface {
+			IsLibraryImport() bool
+			HasOCIPrefix() bool
+		} { return WorkloadTemplate{Import: s} }},
+	}
+	for _, f := range fields {
+		cases := []struct {
+			name, target string
+			want         bool
+		}{
+			{"empty", "", false},
+			{"relative path", "files/x.yaml", true},
+			{"library reference", f.lib, false},
+			{"registry host", "oci://hub.example/" + f.lib, false},
+		}
+		for _, tc := range cases {
+			if got := ImportNamesLocalFile(tc.target, f.ref(tc.target)); got != tc.want {
+				t.Errorf("%s %s: ImportNamesLocalFile(%q) = %v, want %v", f.name, tc.name, tc.target, got, tc.want)
+			}
+		}
+	}
+	for _, tc := range []struct {
+		target string
+		want   bool
+	}{{"", false}, {"files/x.yaml", true}, {"Lib#/artifacts/x", false}, {"oci://hub.example/Lib#/artifacts/x", false}} {
+		if got := (ArtifactEntry{Import: tc.target}).ImportsLocalFile(); got != tc.want {
+			t.Errorf("ArtifactEntry.ImportsLocalFile(%q) = %v, want %v", tc.target, got, tc.want)
+		}
+	}
+}

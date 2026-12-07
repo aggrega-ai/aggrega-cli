@@ -1790,20 +1790,10 @@ type importRef interface {
 // This is the one home of that resolution for every import-bearing field, so
 // the surfaces cannot come to disagree on what a relative path means.
 func resolveImportPath(entityPath, authored string, ref importRef) (string, error) {
-	if !importNamesFile(authored, ref) {
+	if !types.ImportNamesLocalFile(authored, ref) {
 		return authored, nil
 	}
 	return resolveAgainstEntityDir(entityPath, authored)
-}
-
-// importNamesFile reports whether an authored `$import:` value names a file
-// beside the entity, rather than nothing, a library entry or a registry location.
-// It is the one reading of that question: the resolution above anchors exactly the
-// values it answers yes for, and the files a publication carries for an import are
-// exactly the ones it answers yes for, so the two cannot come to disagree about
-// which imports are files.
-func importNamesFile(authored string, ref importRef) bool {
-	return authored != "" && !ref.IsLibraryImport() && !ref.HasOCIPrefix()
 }
 
 // resolveAgainstEntityDir anchors an authored import path to the directory

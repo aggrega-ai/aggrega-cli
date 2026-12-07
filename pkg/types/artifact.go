@@ -92,6 +92,28 @@ func (a ArtifactEntry) HasOCIPrefix() bool {
 	return HasOCIPrefix(a.Import)
 }
 
+// ImportsLocalFile reports whether a.Import names a file on disk: it is set, and
+// is neither a library reference nor a registry-host reference. It is
+// ImportNamesLocalFile applied to the entry's own import.
+func (a ArtifactEntry) ImportsLocalFile() bool {
+	return ImportNamesLocalFile(a.Import, a)
+}
+
+// ImportNamesLocalFile reports whether an `$import:` value names a file beside
+// the entity that declared it, rather than nothing, a library entry or a
+// registry location. target is the value to judge and ref is the import-bearing
+// field it belongs to (an ArtifactEntry, a ValuesMapping or a WorkloadTemplate),
+// which alone knows which fragment surface marks a library reference. It is the
+// one reading of that question: the catalog's resolution of a relative path and
+// its listing of the files an entity carries, and the digest pinning of an
+// entry's file, all ask it, so none can disagree about which imports are files.
+func ImportNamesLocalFile(target string, ref interface {
+	IsLibraryImport() bool
+	HasOCIPrefix() bool
+}) bool {
+	return target != "" && !ref.IsLibraryImport() && !ref.HasOCIPrefix()
+}
+
 // Text resolves the entry to its Go-template source string: an empty
 // entry yields "", an inline entry yields its authored content, and a
 // file-import entry yields the bytes read from Import. The returned

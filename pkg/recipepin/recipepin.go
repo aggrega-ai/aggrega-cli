@@ -51,7 +51,7 @@ func ArtifactPinsForRecipe(artifacts types.OrderedMap[types.ArtifactEntry], enti
 	var pins []types.ArtifactDigest
 	for _, name := range artifacts.Keys() {
 		entry, _ := artifacts.Get(name)
-		if entry.Import == "" || entry.IsLibraryImport() || entry.HasOCIPrefix() {
+		if !entry.ImportsLocalFile() {
 			continue
 		}
 		body, err := entry.Text()
