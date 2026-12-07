@@ -165,13 +165,61 @@ func visibleCommands(cat []clisurface.Descriptor, parentPath string) []clisurfac
 	return out
 }
 
+// CommandsBeyondRenderedDepth returns the invocation path of every visible
+// command that sits below the depth the reference renders: the generated page
+// of a top-level command lists and details that command's own subcommands and
+// no level beneath them. A hidden command, cobra's generated help and
+// completion commands, and everything under a hidden command are not
+// reported, as the reference omits them. An empty result means the tree is
+// shallow enough for renderSubcommands and renderSubcommandDetail to cover
+// every visible command; a command listed here is one they would leave out.
+func CommandsBeyondRenderedDepth(cat []clisurface.Descriptor) []string {
+	if len(cat) == 0 {
+		return nil
+	}
+	var out []string
+	var walk func(parentPath string)
+	walk = func(parentPath string) {
+		for _, c := range visibleCommands(cat, parentPath) {
+			out = append(out, c.Path)
+			walk(c.Path)
+		}
+	}
+	for _, top := range visibleCommands(cat, cat[0].Path) {
+		for _, sub := range visibleCommands(cat, top.Path) {
+			walk(sub.Path)
+		}
+	}
+	return out
+}
+
+// PersistentFlagsOutsideRoot returns one entry, the command's invocation path
+// followed by the flag's long name, for every persistent flag declared by a
+// command other than the root. The reference documents inherited flags once on
+// the global-flags page, which holds only the root's persistent flags, so a
+// persistent flag declared lower in the tree would apply to a command's
+// subtree without appearing anywhere in the reference. An empty result means
+// that sentence of renderCommand is true.
+func PersistentFlagsOutsideRoot(cat []clisurface.Descriptor) []string {
+	var out []string
+	for i, c := range cat {
+		if i == 0 {
+			continue
+		}
+		for _, f := range c.PersistentFlags {
+			out = append(out, c.Path+" --"+f.Name)
+		}
+	}
+	return out
+}
+
 // renderCommand produces the mechanical reference fragment for one command:
 // its synopsis, its long-form description, its own flags, its subcommands, and
 // a description and flags table for each subcommand that declares them. Prose
 // the command does not carry itself is left to the curated portion of the page.
 // The flags rendered are the command's local ones — the flags it inherits are
 // documented once on the global-flags page instead of repeated under every
-// command.
+// command; PersistentFlagsOutsideRoot is the check that keeps that true.
 //
 // A command and its subcommands share one page, so a reader looking up a
 // subcommand's description or flags finds them beside the parent's rather than
@@ -257,7 +305,9 @@ func renderFlagSet(all []clisurface.Flag) string {
 
 // renderSubcommands renders a command's visible subcommands as a table of
 // command path and short description, sorted by name. It returns the empty
-// string when the command is a leaf.
+// string when the command is a leaf. It lists one level only;
+// CommandsBeyondRenderedDepth is the check that keeps that level the deepest
+// one the tree has.
 func renderSubcommands(cmd clisurface.Descriptor, cat []clisurface.Descriptor) string {
 	subs := visibleCommands(cat, cmd.Path)
 	if len(subs) == 0 {
@@ -293,7 +343,8 @@ func renderSubcommands(cmd clisurface.Descriptor, cat []clisurface.Descriptor) s
 //
 // The subcommands covered are cmd's own, matching the depth of the subcommand
 // table above them: a reader sees these blocks for each command that table
-// lists, and for no command it does not.
+// lists, and for no command it does not. CommandsBeyondRenderedDepth is the
+// check that holds this depth true.
 func renderSubcommandDetail(cmd clisurface.Descriptor, cat []clisurface.Descriptor) string {
 	var blocks []string
 	for _, sub := range visibleCommands(cat, cmd.Path) {

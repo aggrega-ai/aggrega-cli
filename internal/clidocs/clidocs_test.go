@@ -353,3 +353,55 @@ func TestTheWaitingCommandsAreTheOnesTheirRowsDeclare(t *testing.T) {
 		}
 	}
 }
+
+// plantedTree builds root > group > leaf > deep, with the names given for the
+// deepest command so a test can hide or rename it.
+func plantedTree(deepName string, deepHidden bool) *cobra.Command {
+	root := &cobra.Command{Use: "aggrega"}
+	group := &cobra.Command{Use: "group", Run: func(*cobra.Command, []string) {}}
+	leaf := &cobra.Command{Use: "leaf", Run: func(*cobra.Command, []string) {}}
+	deep := &cobra.Command{Use: deepName, Hidden: deepHidden, Run: func(*cobra.Command, []string) {}}
+	root.AddCommand(group)
+	group.AddCommand(leaf)
+	leaf.AddCommand(deep)
+	return root
+}
+
+func TestCommandsBeyondRenderedDepthReportsAThirdLevel(t *testing.T) {
+	got := CommandsBeyondRenderedDepth(clisurface.Catalog(plantedTree("deep", false)))
+	if len(got) != 1 || got[0] != "aggrega group leaf deep" {
+		t.Fatalf("want exactly the third-level command reported by path, got %v", got)
+	}
+	if got := CommandsBeyondRenderedDepth(clisurface.Catalog(plantedTree("deep", true))); len(got) != 0 {
+		t.Errorf("a hidden deep command must not be reported, got %v", got)
+	}
+	for _, name := range []string{"help", "completion"} {
+		if got := CommandsBeyondRenderedDepth(clisurface.Catalog(plantedTree(name, false))); len(got) != 0 {
+			t.Errorf("a deep %q command must not be reported, got %v", name, got)
+		}
+	}
+	shallow := &cobra.Command{Use: "aggrega"}
+	g := &cobra.Command{Use: "group", Run: func(*cobra.Command, []string) {}}
+	g.AddCommand(&cobra.Command{Use: "leaf", Run: func(*cobra.Command, []string) {}})
+	shallow.AddCommand(g)
+	if got := CommandsBeyondRenderedDepth(clisurface.Catalog(shallow)); len(got) != 0 {
+		t.Errorf("a catalog two levels deep reports nothing, got %v", got)
+	}
+}
+
+func TestPersistentFlagsOutsideRootReportsAMidTreeDeclaration(t *testing.T) {
+	root := plantedTree("deep", false)
+	root.PersistentFlags().String("rootflag", "", "declared at the root")
+	if got := PersistentFlagsOutsideRoot(clisurface.Catalog(root)); len(got) != 0 {
+		t.Fatalf("the root's own persistent flags are not reported, got %v", got)
+	}
+	group, _, err := root.Find([]string{"group"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	group.PersistentFlags().String("midflag", "", "declared mid-tree")
+	got := PersistentFlagsOutsideRoot(clisurface.Catalog(root))
+	if len(got) != 1 || got[0] != "aggrega group --midflag" {
+		t.Fatalf("want the mid-tree flag reported with its command and name, got %v", got)
+	}
+}
