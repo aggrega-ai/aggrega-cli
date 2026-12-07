@@ -198,6 +198,34 @@ func TestManifestCascadeStep2MarkerFileWins(t *testing.T) {
 	}
 }
 
+// TestManifestCascadeStep2MarkerNamingTheReleaseAbsolutelyStillSelectsIt pins the
+// other spelling a marker may hold. The daemon writes the marker relative to the
+// workspace root, but a marker written by hand may name the Release by its absolute
+// path; such a marker naming a Release inside the workspace selects that Release as
+// the relative spelling does.
+func TestManifestCascadeStep2MarkerNamingTheReleaseAbsolutelyStillSelectsIt(t *testing.T) {
+	t.Parallel()
+	ws := t.TempDir()
+	writeRelease(t, ws, "alpha.yaml", "release/alpha")
+	beta := writeRelease(t, ws, filepath.Join("envs", "beta.yaml"), "release/beta")
+	markerDir := filepath.Join(ws, ".aggrega")
+	if err := os.MkdirAll(markerDir, 0o755); err != nil {
+		t.Fatalf("mkdir marker dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(markerDir, "active-release"), []byte(beta+"\n"), 0o644); err != nil {
+		t.Fatalf("write marker: %v", err)
+	}
+
+	rel, path, attempt := runManifestCascade(ws, workspaceconfig.Default(), io.Discard)
+	if rel == nil || attempt.ResolvedStep != 2 {
+		t.Fatalf("a marker naming %s absolutely selected nothing at step 2 (step %d, load error %v)",
+			beta, attempt.ResolvedStep, attempt.MarkerFileLoadError)
+	}
+	if rel.Metadata.Name != "release/beta" || path != beta {
+		t.Errorf("selected %q at %q; want release/beta at %q", rel.Metadata.Name, path, beta)
+	}
+}
+
 func TestManifestCascadeStep2MarkerFileMissingTargetFallsThroughToStep4(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()

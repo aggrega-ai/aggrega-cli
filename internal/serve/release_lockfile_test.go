@@ -195,9 +195,10 @@ func TestActiveReleaseNamesTheLockfileTheGateChecks(t *testing.T) {
 
 // TestReleaseCandidatesNameEachListedReleasesLockfile drives aggrega/releaseCandidates and
 // holds its lockfiles map to two things: its keys are exactly the Releases the answer
-// lists, spelled as they are listed, and each value is the file the graph request's gate
-// requires for that Release. The empty workspace row pins that the map is present as an
-// empty object, so a client reads it without a null check.
+// lists, spelled as they are listed, and each value, relative to the workspace root as the
+// Release is, names the file the graph request's gate requires for that Release. The empty
+// workspace row pins that the map is present as an empty object, so a client reads it
+// without a null check.
 func TestReleaseCandidatesNameEachListedReleasesLockfile(t *testing.T) {
 	t.Parallel()
 
@@ -240,24 +241,21 @@ func TestReleaseCandidatesNameEachListedReleasesLockfile(t *testing.T) {
 				t.Fatalf("unmarshal result: %v", err)
 			}
 
-			var listed []string
-			for _, abs := range got.Releases {
-				listed = append(listed, strings.TrimPrefix(abs, ws+string(filepath.Separator)))
-			}
+			listed := append([]string(nil), got.Releases...)
 			sort.Strings(listed)
 			if strings.Join(listed, "\n") != strings.Join(row.wantListed, "\n") {
 				t.Fatalf("listed %v; want %v — the fixture is not the one this row is about", listed, row.wantListed)
 			}
 
 			var missing, extra []string
-			for _, abs := range got.Releases {
-				if _, ok := got.Lockfiles[abs]; !ok {
-					missing = append(missing, abs)
+			for _, release := range got.Releases {
+				if _, ok := got.Lockfiles[release]; !ok {
+					missing = append(missing, release)
 				}
 			}
 			listedSet := map[string]bool{}
-			for _, abs := range got.Releases {
-				listedSet[abs] = true
+			for _, release := range got.Releases {
+				listedSet[release] = true
 			}
 			for key := range got.Lockfiles {
 				if !listedSet[key] {
@@ -270,10 +268,9 @@ func TestReleaseCandidatesNameEachListedReleasesLockfile(t *testing.T) {
 				t.Errorf("lockfiles keys disagree with the listed Releases: missing %v, not listed %v", missing, extra)
 			}
 
-			for _, abs := range got.Releases {
-				rel := strings.TrimPrefix(abs, ws+string(filepath.Separator))
-				if gate := gateLockfile(t, srv, rel); got.Lockfiles[abs] != gate {
-					t.Errorf("lockfiles[%s] = %q; the graph request's gate requires %q", rel, got.Lockfiles[abs], gate)
+			for _, release := range got.Releases {
+				if gate := gateLockfile(t, srv, release); filepath.Join(ws, got.Lockfiles[release]) != gate {
+					t.Errorf("lockfiles[%s] = %q; the graph request's gate requires %q", release, got.Lockfiles[release], gate)
 				}
 			}
 		})

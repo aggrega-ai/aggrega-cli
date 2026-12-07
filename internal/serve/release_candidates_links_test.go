@@ -38,7 +38,7 @@ func TestReleaseCandidatesNameEachLinkedDirectoryOutsideTheRoot(t *testing.T) {
 		lay func(t *testing.T, root, outside string)
 		// wantUnread is the field, in order.
 		wantUnread []string
-		// wantReleases are the Releases listed, relative to root, in walk order.
+		// wantReleases are the Releases listed, relative to root, in the answer's order.
 		wantReleases []string
 	}{
 		{
@@ -203,14 +203,7 @@ func TestReleaseCandidatesNameEachLinkedDirectoryOutsideTheRoot(t *testing.T) {
 				t.Errorf("unreadLinkedDirs = %q; want %q", got.UnreadLinkedDirs, row.wantUnread)
 			}
 
-			var listed []string
-			for _, abs := range got.Releases {
-				rel, err := filepath.Rel(root, abs)
-				if err != nil {
-					t.Fatal(err)
-				}
-				listed = append(listed, filepath.ToSlash(rel))
-			}
+			listed := got.Releases
 			if strings.Join(listed, "\n") != strings.Join(row.wantReleases, "\n") {
 				t.Errorf("releases listed %q; want %q — a link was descended into, or a Release at its own path was missed", listed, row.wantReleases)
 			}

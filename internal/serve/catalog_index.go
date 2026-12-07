@@ -254,12 +254,13 @@ func WorkspaceEntityIndex(ctx context.Context, root string, cfg workspaceconfig.
 // without a conventional prefix is included and a non-Release file named like
 // one is not.
 //
-// It is the same walk that answers the question for an editor, so which files
-// count as Releases is decided once. What differs is the coordinate each path is
-// reported under: this reports the path relative to the root, which is the
-// coordinate WorkspaceEntityIndex reports a file under, so a caller that asked
-// both questions can line the two answers up. A caller that needs an absolute
-// path joins the root back on, which it supplied.
+// It is the listing that answers the question for an editor and for the
+// assistant-facing tools, so which files count as Releases, and how each is
+// spelled, is decided once. Each path is relative to the root, with forward
+// slashes: the form every request naming a Release takes, and the coordinate
+// WorkspaceEntityIndex reports a file under, so a caller that asked both
+// questions can line the two answers up. A caller that needs an absolute path
+// joins the root back on, which it supplied.
 //
 // cfg is the workspace's configuration, read for the Releases it names: a file
 // reached through a link leading out of the workspace is read only where the
@@ -294,7 +295,8 @@ type ReleaseCandidateWalk struct {
 // of the workspace that the same walk did not read — to a directory, and to a
 // file — so a caller that reports which Releases a workspace holds can also say
 // why one its reader sees through a link is absent, without walking the
-// workspace a second time.
+// workspace a second time. It is what the editor's Release-candidate answer and
+// the assistant-facing Release listing both carry.
 //
 // cfg is the workspace's configuration. A link leading to a file outside the
 // workspace is read, and its Release listed, only where cfg names that file as a

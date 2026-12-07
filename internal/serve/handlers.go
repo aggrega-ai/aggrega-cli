@@ -138,20 +138,23 @@ type initializeResult struct {
 	Version         string             `json:"version"`
 }
 
-// releaseCandidatesResult is the aggrega/releaseCandidates response: the
-// absolute paths of every Release-kind document under the workspace root,
-// determined by content (the file's `kind: Release` header), not by filename.
-// The IDE consumes this for its "which Release?" quick-pick so the editor's
-// candidate set matches exactly what the daemon resolves — a Release named
-// without a conventional prefix is included, and a non-Release file that
-// happens to be named like one is not.
+// releaseCandidatesResult is the aggrega/releaseCandidates response: every
+// Release-kind document under the workspace root, determined by content (the
+// file's `kind: Release` header), not by filename. The IDE consumes this for its
+// "which Release?" quick-pick so the editor's candidate set matches exactly what
+// the daemon resolves — a Release named without a conventional prefix is
+// included, and a non-Release file that happens to be named like one is not.
 //
-// Lockfiles maps each of those Releases to the absolute path of its lockfile,
-// keyed by the same string Releases carries. It is on the answer so a client
-// that has to know where a Release's lockfile lives — to watch it, or to tell
-// its own deletion from anything else — reads the path the daemon checks rather
-// than keeping a copy of the rule that places it. It is always an object, empty
-// when the workspace holds no Release.
+// Each Release is named relative to the workspace root, with forward slashes,
+// which is the form every request naming a Release takes: a client sends a listed
+// Release back exactly as it received it.
+//
+// Lockfiles maps each of those Releases to the path of its lockfile, relative to
+// the same root, keyed by the same string Releases carries. It is on the answer
+// so a client that has to know where a Release's lockfile lives — to watch it, or
+// to tell its own deletion from anything else — reads the path the daemon checks
+// rather than keeping a copy of the rule that places it. It is always an object,
+// empty when the workspace holds no Release.
 //
 // UnreadLinkedDirs names each link standing where the walk would read a
 // directory that leads to a directory outside the workspace root, relative to
@@ -179,7 +182,9 @@ type releaseCandidatesResult struct {
 // dispatchReleaseCandidates returns the Release-candidate set of the workspace
 // the request named — the content-kind walk the active-Release cascade already
 // performs, surfaced as a list so the IDE delegates Release detection to the
-// daemon rather than reimplementing it.
+// daemon rather than reimplementing it. The list is WalkReleaseCandidates', the
+// one the assistant-facing Release listing gives, so the two surfaces name the
+// same Releases in the same spelling and order.
 //
 // The set is a property of one workspace, so the request names which: the walk
 // runs over the root it carries, and two requests naming two workspaces are
@@ -199,21 +204,12 @@ func (s *Server) dispatchReleaseCandidates(ctx context.Context, req *jsonRPCRequ
 		return s.writeRefusal(ctx, req.ID, jsonRPCInvalidParams, "invalid params: ", err)
 	}
 
-	walked := walkReleases(s.workspaceRoot, s.wsConfig)
-	releases := walked.releases
-	if releases == nil {
-		releases = []string{}
-	}
-	unreadDirs := walked.unreadLinkedDirs
-	if unreadDirs == nil {
-		unreadDirs = []string{}
-	}
-	unreadFiles := s.namedUnread(walked.unreadLinkedFiles)
+	walked := WalkReleaseCandidates(s.workspaceRoot, s.wsConfig)
 	return s.writeResult(ctx, req.ID, releaseCandidatesResult{
-		Releases:          releases,
-		Lockfiles:         LockfilesFor(releases),
-		UnreadLinkedDirs:  unreadDirs,
-		UnreadLinkedFiles: unreadFiles,
+		Releases:          walked.Releases,
+		Lockfiles:         LockfilesFor(walked.Releases),
+		UnreadLinkedDirs:  walked.UnreadLinkedDirs,
+		UnreadLinkedFiles: s.namedUnread(walked.UnreadLinkedFiles),
 	})
 }
 

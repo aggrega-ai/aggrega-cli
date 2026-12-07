@@ -65,8 +65,8 @@ func linkRootWorkspace(t *testing.T) string {
 // reports what anchored it, the Release listing and the entity index list its
 // documents, and both name the two links inside it leading out as not read — the
 // boundary judged through the root as it is judged directly. Every path is spelled
-// from the root the request named: a Release absolutely beneath it, an entity and
-// an unread link relative to it.
+// relative to the root the request named: a Release and its lockfile, an entity
+// and an unread link alike.
 func TestARootOpenedThroughALinkAnswersAsTheWorkspaceItLeadsTo(t *testing.T) {
 	base := linkRootWorkspace(t)
 	for _, row := range []struct{ name, root string }{
@@ -107,10 +107,10 @@ func TestARootOpenedThroughALinkAnswersAsTheWorkspaceItLeadsTo(t *testing.T) {
 
 			var releases releaseCandidatesResult
 			decodeLinkRootAnswer(t, answers[1].Result, &releases)
-			wantReleases := []string{filepath.Join(root, "release-a.yaml"), filepath.Join(root, "release-b.yaml")}
+			wantReleases := []string{"release-a.yaml", "release-b.yaml"}
 			if !slices.Equal(releases.Releases, wantReleases) {
-				t.Errorf("aggrega/releaseCandidates lists %v; want %v — the workspace's Releases, spelled beneath "+
-					"the root the request named", releases.Releases, wantReleases)
+				t.Errorf("aggrega/releaseCandidates lists %v; want %v — the workspace's Releases, spelled relative "+
+					"to the root the request named", releases.Releases, wantReleases)
 			}
 			for _, r := range wantReleases {
 				if want := strings.TrimSuffix(r, ".yaml") + ".lock"; releases.Lockfiles[r] != want {

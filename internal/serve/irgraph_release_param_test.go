@@ -34,8 +34,8 @@ func TestIrGraphRefusesReleaseOutsideTheContract(t *testing.T) {
 	}{
 		{
 			name: "absolute path, which Join would concatenate rather than reject",
-			// The shape the editor sent before it normalised: the
-			// daemon's own releaseCandidates answer, used verbatim.
+			// A client's own file-system path for a Release inside the
+			// workspace, sent as it stands.
 			release:     filepath.Join(tmp, "envs", "prod.yaml"),
 			wantInFault: "is an absolute path",
 		},

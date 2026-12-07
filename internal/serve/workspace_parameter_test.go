@@ -235,21 +235,20 @@ func TestOneDaemonAnswersTwoWorkspacesInterleaved(t *testing.T) {
 		}
 	}
 
-	// Releases: each workspace reports its own document, by absolute path under
+	// Releases: each workspace reports its own document, by its path relative to
 	// its own root. Comparing the whole set rather than checking for a member is
 	// what catches a leak — a union of both workspaces' Releases contains the
 	// expected member and is still wrong.
 	for _, tc := range []struct {
-		id   string
-		root string
-		rel  string
+		id  string
+		rel string
 	}{
-		{id: "3", root: rootA, rel: "releases/alpha.yaml"},
-		{id: "4", root: rootB, rel: "releases/beta.yaml"},
+		{id: "3", rel: "releases/alpha.yaml"},
+		{id: "4", rel: "releases/beta.yaml"},
 	} {
 		var got releaseCandidatesResult
 		resultOf(t, frames, tc.id, &got)
-		want := []string{filepath.Join(tc.root, tc.rel)}
+		want := []string{tc.rel}
 		if !equalStrings(got.Releases, want) {
 			t.Errorf("id %s: releases = %v; want exactly %v", tc.id, got.Releases, want)
 		}

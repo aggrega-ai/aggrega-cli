@@ -45,7 +45,7 @@ func TestReleaseCandidatesNameEachLinkedFileOutsideTheRoot(t *testing.T) {
 		// wantFiles and wantDirs are the two fields, in order.
 		wantFiles []string
 		wantDirs  []string
-		// wantReleases are the Releases listed, relative to root, in walk order.
+		// wantReleases are the Releases listed, relative to root, in the answer's order.
 		wantReleases []string
 		// wantActive is the Release the cascade settles on; nil for none.
 		wantActive func(root, outside string) string
@@ -299,14 +299,7 @@ func TestReleaseCandidatesNameEachLinkedFileOutsideTheRoot(t *testing.T) {
 			if !sameInOrder(got.UnreadLinkedDirs, row.wantDirs) {
 				t.Errorf("unreadLinkedDirs = %q; want %q", got.UnreadLinkedDirs, row.wantDirs)
 			}
-			var listed []string
-			for _, abs := range got.Releases {
-				rel, err := filepath.Rel(root, abs)
-				if err != nil {
-					t.Fatal(err)
-				}
-				listed = append(listed, filepath.ToSlash(rel))
-			}
+			listed := got.Releases
 			if !sameInOrder(listed, row.wantReleases) {
 				t.Errorf("releases listed %q; want %q — a link leading out was read, or one the configuration names was not",
 					listed, row.wantReleases)
