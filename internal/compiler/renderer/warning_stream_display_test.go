@@ -49,6 +49,13 @@ func wsdWarningLines(t *testing.T) []string {
 		FeatureRecipe: func(_, _ string) (*types.FeatureRecipe, bool) { return nil, false },
 	}
 
+	// The presentation and the enumeration a build supplies. A render given
+	// neither opens its stream with a notice that it asked no rule declared over
+	// its output, which a build never prints, so a fixture omitting them would pin
+	// a stream no operator is shown.
+	input.GraphView = derivedKeyGraphFacts{}
+	input = renderer.WithGraphEnumerationForTest(input)
+
 	result, err := renderer.RenderAll(t.Context(), input, lookup, testHelmFactory(t))
 	if err != nil {
 		t.Fatalf("RenderAll: %v", err)

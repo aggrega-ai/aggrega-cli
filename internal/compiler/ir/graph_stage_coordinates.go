@@ -150,6 +150,18 @@ func NodeInstanceOf(id string, node types.IRNode) constraint.NodeInstance {
 // and a rule invoked zero times reports exactly what a rule invoked and
 // satisfied reports. A caller checks for nil rather than being handed a value
 // that answers emptily.
+//
+// 🔴 That check covers the graph and the presentation only, so a present value
+// does not mean every axis is complete. The per-leaf attachment sites and the
+// originated connections are not checked, and a value is returned with either
+// or both of them absent. Without the sites, no attachment and no leaf has a
+// site, so a finding about one carries no authored position. Without the
+// connections, the originated-connection axis is empty, so a rule over it is
+// invoked zero times, and no edge carries the surface that drew it. The build
+// passes the sites and the connections it built the presentation from, and
+// [NewGraphView] returns nil without either, so a build's present presentation
+// implies both. A caller assembling these arguments any other way has no such
+// assurance, and must not read a present value as complete on those axes.
 func NewGraphStageCoordinates(
 	graph *types.IRGraph,
 	view constraint.GraphView,

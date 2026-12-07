@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	abi "github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/parse"
@@ -977,6 +978,22 @@ func (l RecipeLookup) featureRecipeDocument(fr *types.FeatureRecipe) string {
 	return path
 }
 
+// rulesNotAskedAdvisory is the notice a render handed no presentation of the
+// finalised graph raises: that it asked none of the rules declared over what it
+// renders.
+//
+// It carries no class code, so a display cannot suppress it, and no position,
+// because its cause is the input as a whole rather than anything an author wrote.
+// A build never raises it, since a build supplies the presentation; it reaches
+// exactly the callers that assemble a render's input themselves.
+func rulesNotAskedAdvisory() Diagnostic {
+	return Diagnostic{
+		Severity: abi.SeverityWarn,
+		Message: "this render was given no presentation of the finalised graph, " +
+			"so it asked none of the rules declared over what it renders",
+	}
+}
+
 // RenderAll executes the full Step 5 pipeline:
 //  1. Pass 1: Evaluate every node's locals, then its provides (nodes in any
 //     order, each node self-contained)
@@ -1000,7 +1017,7 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	// over no subject reports exactly what a rule that ran and approved reports. The
 	// build supplies both from one site. A caller assembling a render's input
 	// directly supplies both or neither, and one supplying neither is asked none of
-	// those rules, as the two fields state.
+	// those rules, as the two fields state; the render reports that below.
 	if input.GraphView != nil && input.GraphCoordinates == nil {
 		return nil, incompleteInputsHalt(cerrors.SourceLocation{},
 			"the components, attachments and boundaries of this render could not be checked "+
@@ -1017,6 +1034,17 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	graph := input.Graph
 	result := &RenderResult{
 		Files: make(map[string]AssembledFile),
+	}
+
+	// A render handed no presentation is asked none of the rules declared over
+	// what it renders: every presentation it would build extends the one it was
+	// not handed, and every such rule reads one of them. It says so once, first on
+	// its advisory stream, because a rule never asked reports exactly what a rule
+	// that ran and approved reports, and nothing else in the result tells the two
+	// apart. One notice rather than one per rule: the cause is the input, and it
+	// is the same for every rule.
+	if input.GraphView == nil {
+		result.Warnings = append(result.Warnings, rulesNotAskedAdvisory())
 	}
 
 	// Resolve recipes per node. The stages from here to the Recipe and FeatureRecipe
@@ -1504,9 +1532,10 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	// finding's position is assembled from — and the enumeration answers with a
 	// slice, so indexing it here is what keeps the walk from scanning it per node.
 	// An absent enumeration leaves the map empty, which only a render whose caller
-	// supplied no presentation either reaches. Where a presentation is present, a
-	// rule handed a zero instance halts rather than passing; that is checked where
-	// the rule is asked.
+	// supplied no presentation either reaches, and that render has already said on
+	// its advisory stream that it asks none of these rules. Where a presentation is
+	// present, a rule handed a zero instance halts rather than passing; that is
+	// checked where the rule is asked.
 	nodeInstances := map[string]constraint.NodeInstance{}
 	if input.GraphCoordinates != nil {
 		for _, instance := range input.GraphCoordinates.Nodes() {

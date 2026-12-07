@@ -1050,8 +1050,10 @@ var (
 // so a Recipe short of its Component's contract renders for that caller instead
 // of halting. Every build path supplies the presentation, so the bound does not
 // reach a build; it reaches exactly the callers that assemble a render's input
-// themselves. Refusing those instead would refuse renders that succeed today,
-// which is a wider change than this reading is.
+// themselves, and the render reports it to them in one notice on its advisory
+// stream, covering every rule it skips this way. Refusing those callers instead
+// would refuse renders that succeed, which is a wider change than this reading
+// is.
 //
 // An absent presentation BENEATH a present caller presentation is not an outcome,
 // it is a broken arrangement inside this package: the retention and the step

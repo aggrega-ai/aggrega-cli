@@ -156,7 +156,9 @@ type RendererInput struct {
 	// A render handed neither presents nothing and is asked none of the rules
 	// declared over a presentation. That is a real bound, stated rather than left
 	// to be discovered: a caller that assembles a render's input directly and
-	// supplies neither gets no reading from those rules. The build supplies both.
+	// supplies neither gets no reading from those rules, and the render's result
+	// says so with one notice on its advisory stream, so the skip does not read
+	// as rules that ran and approved. The build supplies both.
 	GraphCoordinates GraphCoordinates
 
 	// stepDescriptors retains each pipeline-step plugin's describe() self-report
