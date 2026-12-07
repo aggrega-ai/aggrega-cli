@@ -907,10 +907,11 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 			return nil, err
 		}
 		if len(placementErrs) > 0 {
-			// One rule produced every finding, so one sentence is true of all of
-			// them and names the fix. The group is therefore a condition and
-			// declares that condition's identity, which is what lets its header
-			// open with the registered sentence instead of a count.
+			// One rule produced every finding, so one sentence states the fault
+			// of all of them, and each finding carries the fix on its own raise.
+			// The group is therefore a condition and declares that condition's
+			// identity, which is what lets its header open with the registered
+			// sentence instead of a count.
 			return result, &resolver.MultiResolverError{
 				Entity:     "sub-module placement",
 				Summary:    fmt.Sprintf("%d sub-module placement violation(s)", len(placementErrs)),
@@ -931,7 +932,7 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 		}
 		if len(componentErrs) > 0 {
 			// A condition for its neighbour's reason: one rule, one sentence
-			// true of every finding, one fix to name.
+			// stating every finding's fault, the fix carried by each finding.
 			return result, &resolver.MultiResolverError{
 				Entity:     "component placement",
 				Summary:    fmt.Sprintf("%d component placement violation(s)", len(componentErrs)),
@@ -957,8 +958,9 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 			return nil, err
 		}
 		if len(referenceErrs) > 0 {
-			// A condition for the same reason as the two above: one rule, and
-			// one sentence that is true of every entry it reported.
+			// A condition for the same reason as the two above: one rule, one
+			// sentence stating the fault of every entry it reported, and the fix
+			// carried by each entry.
 			return result, &resolver.MultiResolverError{
 				Entity: "boundary component resolution",
 				Summary: fmt.Sprintf(
