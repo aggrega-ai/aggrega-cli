@@ -2068,7 +2068,7 @@ func collectBoundaryWideFeatures(boundaries types.OrderedMap[types.Boundary], bo
 		if !ok {
 			break
 		}
-		scopePath = boundaryScopePath(scopePath, part, boundary.Synthesized)
+		scopePath = constraint.JoinBoundaryScope(scopePath, part, boundary.Synthesized)
 		// Collect boundary-wide features (author order)
 		for fname, bf := range boundary.Features.All() {
 			result = append(result, namedBoundaryFeature{name: fname, scopePath: scopePath, feat: bf})
@@ -2077,28 +2077,6 @@ func collectBoundaryWideFeatures(boundaries types.OrderedMap[types.Boundary], bo
 	}
 
 	return result
-}
-
-// boundaryScopePath extends a boundary path by one level, joined the way the
-// boundary axis joins its levels.
-//
-// A boundary normalization synthesized contributes no level and resets the path
-// to empty, because it is not a boundary any file spells: it is created to hold
-// the components a Release wrote at its top level, so an entry found inside one
-// was written at that top level and naming the generated scope would point at a
-// key the document does not contain. It keys on the provenance flag rather than
-// on the name, so a boundary an operator declares and happens to name the same
-// as the synthesized one keeps its level. This is the boundary axis's form of
-// the rule the component locator applies to a synthesized scope on the
-// Aggregate side.
-func boundaryScopePath(prefix, name string, synthesized bool) string {
-	if synthesized {
-		return ""
-	}
-	if prefix == "" {
-		return name
-	}
-	return prefix + "/" + name
 }
 
 // collectReleaseComponentFeatures implements the most-specific cascade
@@ -2123,51 +2101,53 @@ func boundaryScopePath(prefix, name string, synthesized bool) string {
 // own fold, since collapsing them would change this cascade's output.
 func collectReleaseComponentFeatures(boundaries types.OrderedMap[types.Boundary], nodeID string) []namedBoundaryFeature {
 	var result []namedBoundaryFeature
-	collectCompFeaturesRecursive(boundaries, "", nodeID, &result)
+	// The visitor has no callback that fails, so the walk cannot.
+	_ = types.WalkInstanceTree(boundaries, types.BoundaryTree(), "", struct{}{},
+		types.InstanceTreeVisitor[types.Boundary, types.BoundaryComponent, struct{}]{
+			Path: constraint.JoinBoundaryScope,
+			Enter: func(boundary types.Boundary, _, path string, acc struct{}) struct{} {
+				appendBoundaryComponentFeatures(&result, boundary, path, nodeID)
+				return acc
+			},
+		})
 	return result
 }
 
-// collectCompFeaturesRecursive walks the boundary tree accumulating the path it
-// descended through, because a contribution's own boundary is what a diagnostic
-// about one of its leaves points at and the recursion is the only place it is
-// known. The path is joined the way the boundary axis joins its levels, so a
-// value taken from here splits back into the levels the operator wrote.
+// appendBoundaryComponentFeatures appends, for the boundary at path, what its
+// entry for nodeID contributes: the entry's own Feature block, then the
+// attachments the Release puts on the component's connections, because a
+// contribution's own boundary is what a diagnostic about one of its leaves points
+// at and the walk is the only place it is known. The path is composed the way the
+// boundary axis composes it, so a value taken from here splits back into the
+// levels the operator wrote.
 //
-// The attachments the Release puts on the component's connections are collected
-// at the same level, after the entry's own block: each is an attachment of the
-// consuming component, named by the alias and the slot, contributing infra only
-// under the same pillar split, and carrying the connection it was written on. A
-// name the Aggregate also lowered from the same connection therefore folds into
-// that attachment by the merge every other same-named contribution goes through.
-// The set and its order are read from [types.BoundaryComponent.ConnectionAttachments],
-// the enumeration the lock-time walk reads too.
-func collectCompFeaturesRecursive(
-	boundaries types.OrderedMap[types.Boundary],
-	prefix string,
-	nodeID string,
-	result *[]namedBoundaryFeature,
-) {
-	for name, boundary := range boundaries.All() {
-		path := boundaryScopePath(prefix, name, boundary.Synthesized)
-		components := types.BoundaryComponents(boundary)
-		if bc, ok := components.Get(nodeID); ok {
-			for fname, feat := range bc.Features.All() {
-				*result = append(*result, namedBoundaryFeature{name: fname, scopePath: path, feat: feat})
-			}
-			for conn, att := range bc.ConnectionAttachments() {
-				*result = append(*result, namedBoundaryFeature{
-					name:      types.JoinConnectionAttachmentName(conn.Alias, conn.Attachment),
-					scopePath: path,
-					feat: types.BoundaryFeature{
-						Type:        att.Type,
-						Description: att.Description,
-						Infra:       att.Infra,
-					},
-					connection: &conn,
-				})
-			}
-		}
-		collectCompFeaturesRecursive(boundary.Boundaries, path, nodeID, result)
+// Each attachment is an attachment of the consuming component, named by the alias
+// and the slot, contributing infra only under the same pillar split, and carrying
+// the connection it was written on. A name the Aggregate also lowered from the
+// same connection therefore folds into that attachment by the merge every other
+// same-named contribution goes through. The set and its order are read from
+// [types.BoundaryComponent.ConnectionAttachments], the enumeration the lock-time
+// walk reads too.
+func appendBoundaryComponentFeatures(result *[]namedBoundaryFeature, boundary types.Boundary, path, nodeID string) {
+	components := types.BoundaryComponents(boundary)
+	bc, ok := components.Get(nodeID)
+	if !ok {
+		return
+	}
+	for fname, feat := range bc.Features.All() {
+		*result = append(*result, namedBoundaryFeature{name: fname, scopePath: path, feat: feat})
+	}
+	for conn, att := range bc.ConnectionAttachments() {
+		*result = append(*result, namedBoundaryFeature{
+			name:      types.JoinConnectionAttachmentName(conn.Alias, conn.Attachment),
+			scopePath: path,
+			feat: types.BoundaryFeature{
+				Type:        att.Type,
+				Description: att.Description,
+				Infra:       att.Infra,
+			},
+			connection: &conn,
+		})
 	}
 }
 
@@ -2268,47 +2248,44 @@ func buildBoundaryFeaturesProjection(
 		declaredCache[featureType] = declared
 		return declared
 	}
-	var walk func(bs types.OrderedMap[types.Boundary], prefix string)
-	walk = func(bs types.OrderedMap[types.Boundary], prefix string) {
-		for name, boundary := range bs.All() {
-			path := name
-			if prefix != "" {
-				path = prefix + "/" + name
-			}
-			if boundary.Features.Len() > 0 {
-				inner := types.OrderedMap[types.IRBoundaryFeature]{}
-				for fname, bf := range boundary.Features.All() {
-					infra := bf.Infra
-					if compiled, ok := compiledFor(bf.Type); ok {
-						if defs := compactform.PillarDefaults(compiled, pillarInfra); defs.Len() > 0 {
-							infra = mergeSchemaDefaults(bf.Infra, defs)
+	// The visitor has no callback that fails, so the walk cannot.
+	_ = types.WalkInstanceTree(boundaries, types.BoundaryTree(), "", struct{}{},
+		types.InstanceTreeVisitor[types.Boundary, types.BoundaryComponent, struct{}]{
+			Path: constraint.JoinBoundaryScope,
+			Enter: func(boundary types.Boundary, _, path string, acc struct{}) struct{} {
+				if boundary.Features.Len() > 0 {
+					inner := types.OrderedMap[types.IRBoundaryFeature]{}
+					for fname, bf := range boundary.Features.All() {
+						infra := bf.Infra
+						if compiled, ok := compiledFor(bf.Type); ok {
+							if defs := compactform.PillarDefaults(compiled, pillarInfra); defs.Len() > 0 {
+								infra = mergeSchemaDefaults(bf.Infra, defs)
+							}
 						}
+						var realization string
+						if realizationOf != nil {
+							realization = realizationOf(fname, bf.Type)
+						}
+						inner.Set(fname, types.IRBoundaryFeature{
+							Type:  bf.Type,
+							Infra: infra,
+							// Marked over the FILLED pillar, not the authored block. A
+							// default the schema materialised at a declared-sensitive
+							// leaf is a datum the projection carries, so a marking read
+							// off the authored block alone would leave it unnamed.
+							SensitivePayloadLeaves: derivePayloadSensitiveLeaves(
+								types.OrderedMap[any]{}, infra, declaredFor(bf.Type),
+							),
+							Realization: realization,
+						})
 					}
-					var realization string
-					if realizationOf != nil {
-						realization = realizationOf(fname, bf.Type)
+					if inner.Len() > 0 {
+						out.Set(path, inner)
 					}
-					inner.Set(fname, types.IRBoundaryFeature{
-						Type:  bf.Type,
-						Infra: infra,
-						// Marked over the FILLED pillar, not the authored block. A
-						// default the schema materialised at a declared-sensitive
-						// leaf is a datum the projection carries, so a marking read
-						// off the authored block alone would leave it unnamed.
-						SensitivePayloadLeaves: derivePayloadSensitiveLeaves(
-							types.OrderedMap[any]{}, infra, declaredFor(bf.Type),
-						),
-						Realization: realization,
-					})
 				}
-				if inner.Len() > 0 {
-					out.Set(path, inner)
-				}
-			}
-			walk(boundary.Boundaries, path)
-		}
-	}
-	walk(boundaries, "")
+				return acc
+			},
+		})
 	return out
 }
 
