@@ -4,11 +4,9 @@
 package types_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	schemas "github.com/aggrega-ai/aggrega-schemas"
-	libschema "github.com/google/jsonschema-go/jsonschema"
 	"go.yaml.in/yaml/v3"
 
 	jsonvalidator "github.com/aggrega-ai/aggrega-cli/pkg/validator/jsonschema"
@@ -24,15 +22,7 @@ import (
 // serving a stale one.
 func mappingLibraryEnvelopeValidator(t *testing.T) jsonvalidator.Validator {
 	t.Helper()
-	schema := &libschema.Schema{}
-	if err := json.Unmarshal([]byte(schemas.MappingLibraryV1beta1), schema); err != nil {
-		t.Fatalf("unmarshal envelope schema: %v", err)
-	}
-	v, err := jsonvalidator.New(schema)
-	if err != nil {
-		t.Fatalf("build validator for envelope schema: %v", err)
-	}
-	return v
+	return compileEnvelopeValidator(t, schemas.MappingLibraryV1beta1)
 }
 
 // yamlInstanceForMappingLibrary parses a YAML document into the any-typed
@@ -126,6 +116,37 @@ spec:
 	}
 	if len(rpt.Findings) == 0 {
 		t.Fatalf("expected envelope rejection on mappingsJsonnet sibling field; got no findings")
+	}
+}
+
+// TestMappingLibraryEnvelopeKeyAcceptsPattern is the acceptance arm for the
+// spec.mappings key pattern: the edges a PascalCase key may take (a single
+// capital letter, and digits after the first character) validate with zero
+// findings. It fails if the pattern is narrowed below the schema's own.
+func TestMappingLibraryEnvelopeKeyAcceptsPattern(t *testing.T) {
+	t.Parallel()
+	v := mappingLibraryEnvelopeValidator(t)
+
+	src := `apiVersion: aggrega.ai/v1beta1
+kind: MappingLibrary
+metadata:
+  name: PatternEdges
+  version: 1.0.0
+spec:
+  mappings:
+    A: 'image: {{ .Values.image }}'
+    W2: 'replicas: {{ .Values.replicas | default 1 }}'
+`
+	rpt, err := v.Validate(yamlInstanceForMappingLibrary(t, src), nil)
+	if err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	if len(rpt.Findings) != 0 {
+		var unexpected []string
+		for _, f := range rpt.Findings {
+			unexpected = append(unexpected, f.FieldPath+": "+f.Message)
+		}
+		t.Errorf("expected PascalCase edge keys accepted; got %d findings:\n  %v", len(rpt.Findings), unexpected)
 	}
 }
 

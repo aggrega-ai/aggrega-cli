@@ -24,8 +24,16 @@ import (
 // serving a stale one.
 func schemaLibraryEnvelopeValidator(t *testing.T) jsonvalidator.Validator {
 	t.Helper()
+	return compileEnvelopeValidator(t, schemas.SchemaLibraryV1beta1)
+}
+
+// compileEnvelopeValidator constructs a Validator over the library JSON Schema
+// held in schemaSource. It is the one home for compiling a library envelope
+// schema in this package; every per-library helper delegates to it.
+func compileEnvelopeValidator(t *testing.T, schemaSource string) jsonvalidator.Validator {
+	t.Helper()
 	schema := &libschema.Schema{}
-	if err := json.Unmarshal([]byte(schemas.SchemaLibraryV1beta1), schema); err != nil {
+	if err := json.Unmarshal([]byte(schemaSource), schema); err != nil {
 		t.Fatalf("unmarshal envelope schema: %v", err)
 	}
 	v, err := jsonvalidator.New(schema)
@@ -163,6 +171,39 @@ spec:
 	}
 	if len(rpt.Findings) == 0 {
 		t.Fatalf("expected envelope rejection on lowercase template name; got no findings")
+	}
+}
+
+// TestSchemaLibraryEnvelopeKeyAcceptsPattern is the acceptance arm for the
+// spec.schemas key pattern: the edges a PascalCase key may take (a single
+// capital letter, and digits after the first character) validate with zero
+// findings. It fails if the pattern is narrowed below the schema's own.
+func TestSchemaLibraryEnvelopeKeyAcceptsPattern(t *testing.T) {
+	t.Parallel()
+	v := schemaLibraryEnvelopeValidator(t)
+
+	src := `apiVersion: aggrega.ai/v1beta1
+kind: SchemaLibrary
+metadata:
+  name: PatternEdges
+  version: 1.0.0
+spec:
+  schemas:
+    A:
+      type: string
+    W2:
+      type: string
+`
+	rpt, err := v.Validate(yamlToInstance(t, src), nil)
+	if err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	if len(rpt.Findings) != 0 {
+		var unexpected []string
+		for _, f := range rpt.Findings {
+			unexpected = append(unexpected, f.FieldPath+": "+f.Message)
+		}
+		t.Errorf("expected PascalCase edge keys accepted; got %d findings:\n  %v", len(rpt.Findings), unexpected)
 	}
 }
 
