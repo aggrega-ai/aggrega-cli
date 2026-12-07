@@ -46,8 +46,10 @@ var version string
 // `git rev-parse HEAD`, cut to nine digits). It is preferred over the
 // runtime/debug.ReadBuildInfo `vcs.revision` setting, which go's
 // -buildvcs stamping reports unreliably for a module built inside a git
-// submodule (the gitdir-file indirection makes it lag HEAD). Empty for a
-// plain `go build` without the flag; then `vcs.revision` is used.
+// submodule: it names the revision of the enclosing repository (the parent
+// that holds the submodule), which this repository may not contain. A plain
+// clone reports its own revision. Empty for a plain `go build` without the
+// flag; then `vcs.revision` is used.
 var commit string
 
 // newVersionCmd surfaces the aggrega CLI's build identity. Used by the
