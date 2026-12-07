@@ -187,10 +187,14 @@ func TestDiagnosticCodeReachesTheWireAsAField(t *testing.T) {
 // that names a registered condition, driven end to end so a class that stops
 // reporting its code fails here rather than going unnoticed.
 //
-// The classes reach the wire through different mappings — a resolver-class
-// finding, a rule over the finished graph, and a resolution-completeness
-// finding — and each mapping reads the condition from a different place, so one
-// class passing says nothing about the others.
+// The classes reach the wire through different mappings: a resolver-class
+// finding (resolverFindingToDiagnostic), a rule over the finished graph
+// (analyzerErrorsToDiagnostics), and a resolution-completeness finding (the
+// "Dependencies:" pass over the resolution findings in validate). The fixture
+// below raises no-recipe-resolved through two of them, so each row names its
+// mapping by the message text that mapping writes: a code found on any entry
+// would pass with a mapping's code assignment removed. The resolver-class
+// parameter-missing row is TestDiagnosticCodeReachesTheWireAsAField's.
 func TestDiagnosticCodeOnEveryReportingClass(t *testing.T) {
 	t.Parallel()
 	slotFixture := []string{
@@ -198,30 +202,57 @@ func TestDiagnosticCodeOnEveryReportingClass(t *testing.T) {
 		"catalog/components/slotted-db.yaml", "catalog/features/pw.yaml",
 	}
 	for _, tc := range []struct {
-		name    string
-		fixture string
-		files   []string
-		want    string
+		name          string
+		fixture       string
+		files         []string
+		want          string
+		messagePrefix string
 	}{
 		{
-			name:    "unfilled attachment slot",
-			fixture: "required-attachment-slot",
-			files:   slotFixture,
-			want:    "required-slot-unfilled",
+			name:          "rule over the finished graph",
+			fixture:       "required-attachment-slot",
+			files:         slotFixture,
+			want:          "required-slot-unfilled",
+			messagePrefix: "Dependencies: required attachment slot unfilled",
 		},
 		{
-			name:    "no recipe resolved",
-			fixture: "required-attachment-slot",
-			files:   slotFixture,
-			want:    "no-recipe-resolved",
+			name:          "resolver-class finding",
+			fixture:       "required-attachment-slot",
+			files:         slotFixture,
+			want:          "no-recipe-resolved",
+			messagePrefix: "no recipe resolved for component/feature instance",
+		},
+		{
+			name:          "resolution-completeness finding",
+			fixture:       "required-attachment-slot",
+			files:         slotFixture,
+			want:          "no-recipe-resolved",
+			messagePrefix: "Dependencies: no recipe resolved",
 		},
 	} {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			findCodeOnWire(t, rawDiagnostics(t, tc.fixture, tc.files), tc.want)
+			entries := entriesBeginning(t, rawDiagnostics(t, tc.fixture, tc.files), tc.messagePrefix)
+			findCodeOnWire(t, entries, tc.want)
 		})
 	}
+}
+
+// entriesBeginning keeps the entries whose message starts with prefix, so a row
+// can name the mapping that wrote an entry by the text it writes.
+func entriesBeginning(t *testing.T, entries []map[string]json.RawMessage, prefix string) []map[string]json.RawMessage {
+	t.Helper()
+	var out []map[string]json.RawMessage
+	for _, entry := range entries {
+		if strings.HasPrefix(messageOnWire(t, entry), prefix) {
+			out = append(out, entry)
+		}
+	}
+	if len(out) == 0 {
+		t.Fatalf("no diagnostic message begins %q", prefix)
+	}
+	return out
 }
 
 // TestDiagnosticCodeKeyAbsentWhenNoConditionIsNamed pins the other half of the
