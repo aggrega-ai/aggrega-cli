@@ -919,10 +919,17 @@ func resolverFindingToDiagnostic(ve *resolver.ResolverError, severity string, do
 		EndLine:        endLine,
 		EndColumn:      endCol,
 		Severity:       severity,
-		Message:        ve.MessageWithoutSubject(),
+		Message:        ve.MessageForDocument(documentKindOf(doc)),
 		ConditionCodes: conditionCodesOf(ve),
 		unplaced:       !located,
 	}
+}
+
+// documentKindOf reads the kind: a parsed document declares, or the empty string
+// for one that declares none or did not parse. The empty kind judges no finding
+// foreign, so a buffer with no kind keeps the subject-free message.
+func documentKindOf(doc *yaml.Node) string {
+	return scalarAtPathOnDoc(doc, []string{"kind"})
 }
 
 // The field-path-to-position walk lives at yamlpos.FieldNode /

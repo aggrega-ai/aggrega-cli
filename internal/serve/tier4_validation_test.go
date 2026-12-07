@@ -880,3 +880,33 @@ func TestTier4AdvisoriesMapToWarningsAlongsideErrors(t *testing.T) {
 			got[1].Line, got[1].Column, got[0].Line, got[0].Column)
 	}
 }
+
+// TestAdvisoryNamesTheEntityWhenItIsAThirdDocument pins that a finding about a
+// document other than the one the editor validates keeps that document's name in
+// the diagnostic, and that a finding about the buffer itself stays subject-free.
+func TestAdvisoryNamesTheEntityWhenItIsAThirdDocument(t *testing.T) {
+	t.Parallel()
+	content := "kind: Aggregate\nmetadata:\n  name: shop\nspec:\n  components: {}\n"
+	doc := parseYAML(t, content)
+	idx := lineIndexFor(content)
+
+	third := &resolver.ResolverError{
+		Entity:  "Recipe my-recipe",
+		Field:   ".provides.endpoint",
+		Message: "publishes a key its Component does not declare",
+	}
+	diag := resolverFindingToDiagnostic(third, "warning", doc, idx)
+	if !strings.Contains(diag.Message, "Recipe my-recipe") {
+		t.Errorf("Message = %q; want it to name Recipe my-recipe", diag.Message)
+	}
+
+	own := &resolver.ResolverError{
+		Entity:  "Aggregate shop",
+		Field:   ".spec.components",
+		Message: "publishes a key its Component does not declare",
+	}
+	ownDiag := resolverFindingToDiagnostic(own, "warning", doc, idx)
+	if ownDiag.Message != own.MessageWithoutSubject() {
+		t.Errorf("Message = %q; want the subject-free %q for the buffer's own document", ownDiag.Message, own.MessageWithoutSubject())
+	}
+}

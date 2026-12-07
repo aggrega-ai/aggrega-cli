@@ -220,7 +220,10 @@ func (in Inputs) reportUnrecordedPlugin(a pluginpath.UnrecordedIdentity) {
 // without it. Both come from one composer in the resolver, so the two cannot
 // drift into two spellings of one condition.
 //
-// The entry carries the subject-free rendering and the subject STRUCTURALLY —
+// The entry carries the subject-free rendering, except that a finding about a
+// document other than the Aggregate keeps its entity in the sentence: the surface
+// positions the entry against the Aggregate, which does not say which other
+// document to open. The subject is also carried STRUCTURALLY —
 // the entity on SourceRef, the locator on the location's key path — which is what
 // lets a consumer that positions the entry reproduce the subject-bearing line if
 // it wants one, and lets a consumer that cannot position it fall back without
@@ -244,7 +247,7 @@ func advisoryFromResolverFinding(e *resolver.ResolverError, severity string) ren
 	code, _ := cerrors.CodeOf(e)
 	d := renderer.Diagnostic{
 		Severity:  severity,
-		Message:   e.MessageWithoutSubject(),
+		Message:   e.MessageForDocument("Aggregate"),
 		Code:      code,
 		SourceRef: e.Entity,
 	}
