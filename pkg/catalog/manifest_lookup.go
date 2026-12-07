@@ -1162,7 +1162,8 @@ func (c *Catalog) ComponentAncestry(componentType string) ([]string, error) {
 // Its reader is the no-mapping diagnostic (pin candidates); the import's draft
 // Manifest reads the same enumeration through [Catalog.RecipesImplementing].
 //
-// Deliberately ancestry-agnostic, unlike the mapping-consistency rule: extends
+// Deliberately ancestry-agnostic, unlike the mapping-consistency rule (the no-recipe
+// diagnostic names a base type's Recipes separately, through recipesImplementingBases): extends
 // ancestry is handled in that rule's outer layer rather than inside the matcher,
 // so it reaches only the caller that resolves it. Widening the suggestion set to
 // recipes implementing a base of the requested type would change which candidates
@@ -1178,6 +1179,36 @@ func recipesImplementing(recipes map[string]types.Recipe, componentType string, 
 	ids := make([]string, 0, len(matched))
 	for _, r := range matched {
 		ids = append(ids, recipeIdentityKey(r.Spec.Capability, r.Metadata.Name, r.Metadata.Version))
+	}
+	return ids
+}
+
+// recipesImplementingBases returns the identity keys of the Recipes implementing a
+// type componentType extends, read through ancestry (the view's own
+// [ComponentAncestryResolver]): the nearest base's Recipes first, each base's in
+// identity order, a Recipe listed once however many bases it serves. It is a
+// SUGGESTION provider for the no-recipe diagnostic alone, built over
+// [implementingRecipes] so a base is asked of the one matcher; resolution never
+// consults it. A type with no ancestry, or whose chain is malformed (reported by
+// the extends checks, not here), has no base candidates.
+func recipesImplementingBases(recipes map[string]types.Recipe, componentType string, component componentResolver,
+	ancestry ComponentAncestryResolver) []string {
+	if ancestry == nil {
+		return nil
+	}
+	bases, err := ancestry(componentType)
+	if err != nil {
+		return nil
+	}
+	var ids []string
+	seen := map[string]bool{}
+	for _, base := range bases {
+		for _, id := range recipesImplementing(recipes, base, component) {
+			if !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+		}
 	}
 	return ids
 }

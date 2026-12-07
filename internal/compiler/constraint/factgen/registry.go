@@ -4148,6 +4148,27 @@ var facts = []factDecl{
 			"maps, and for one whose lookup refused.",
 	},
 	{
+		Name:        "node-recipe-base-type-candidates",
+		Stage:       "topology",
+		SourceField: "resolver.NodeRecipeResolution.BaseTypeCandidates",
+		Subject:     []string{"node"},
+		Params:      []paramDecl{{Name: "node", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "NodeRecipeBaseTypeCandidates are the catalog Recipes whose declared " +
+			"implements satisfies a type a node's component type extends, as the " +
+			"identities an author would write into a mapping value, the nearest " +
+			"base's first.\n\nThey are a suggestion and never a resolution, and " +
+			"they are what the candidate fact beside the pin candidates leaves " +
+			"out on purpose: the lookup that finds a Recipe for a type does not " +
+			"read the extends chain, so a Recipe implementing a base is never " +
+			"offered as one implementing the type. A diagnostic for a node with no " +
+			"such Recipe reads this to tell the author that a base type has one, " +
+			"which the mapping-consistency rule accepts a mapping to.\n\nThe set " +
+			"is resolved only for a node no mapping reached and no Recipe " +
+			"implements, and is empty otherwise. An empty answer means no base " +
+			"candidate is offered, not that no ancestor exists.",
+	},
+	{
 		Name:        "node-recipe-mapping-type-key",
 		Stage:       "topology",
 		SourceField: "resolver.NodeRecipeResolution.TypeKey",

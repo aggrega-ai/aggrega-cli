@@ -246,6 +246,18 @@ type NodeRecipeResolution struct {
 	// It is false wherever PinCandidates is not resolved.
 	PinCandidatesFromPinsAlone bool
 
+	// BaseTypeCandidates are the catalog Recipes whose declared implements
+	// satisfies a type this instance's type extends, as identities an author can
+	// write into a mapping value: the nearest base's Recipes first, each base's
+	// ordered by identity, a Recipe once however many bases it serves.
+	//
+	// They are resolved only for an instance no mapping reached and no Recipe
+	// implements, and are empty otherwise. They are a suggestion and never a
+	// resolution, like PinCandidates: the lookup that finds a Recipe for a type
+	// does not read the extends chain, and only the diagnostic does, so an author
+	// told that a base type has a Recipe learns what to map the type to.
+	BaseTypeCandidates []string
+
 	// TypeKey is the type-axis mapping key the lookup settled on for this
 	// instance, verbatim as the Manifest declares it. Empty when MappedByType is
 	// false.

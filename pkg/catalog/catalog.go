@@ -2703,7 +2703,7 @@ func (c *Catalog) CatalogLookup() resolver.CatalogLookup {
 		// Release's instance versions (ScopeToInstanceVersions), both are asked at
 		// the version each instance compiles at.
 		NodeRecipeResolution: func(manifest *types.Manifest, instanceName, componentType string) resolver.NodeRecipeResolution {
-			return c.nodeRecipeResolution(manifest, instanceName, componentType, c.componentOfType)
+			return c.nodeRecipeResolution(manifest, instanceName, componentType, c.componentOfType, c.ComponentAncestry)
 		},
 		// The extends ancestry of a component type, walked over this catalog's own
 		// Component index, so a rule asked at a stage of the compilation judges a

@@ -47,6 +47,13 @@ import (
 // the import's draft Manifest reads, resolved the same way, so a drafted
 // Manifest and this halt name the same Recipes.
 //
+// An instance whose type no Recipe implements is also offered the Recipes that
+// implement a type it extends, read through ancestry — the view's own extends
+// walk, handed in for the same reason component is. They are marked apart from
+// the pin candidates because the recipe lookup does not follow extends: a Recipe
+// found through a base is one the author may map the type to, not one the
+// build would find.
+//
 // The instance's type at the version the build compiles it as is resolved
 // through that same resolution, whatever the outcome, and travels with the
 // answer: it is what the mapped Recipe's implements is judged against when the
@@ -59,6 +66,7 @@ func (c *Catalog) nodeRecipeResolution(
 	instanceName string,
 	componentType string,
 	component componentResolver,
+	ancestry ComponentAncestryResolver,
 ) resolver.NodeRecipeResolution {
 	resolved := implementsRequest(componentType, component)
 	match, mapped, err := componentMappingEntry(manifest, instanceName, componentType)
@@ -84,9 +92,15 @@ func (c *Catalog) nodeRecipeResolution(
 			ResolvedType: resolved,
 		}
 	}
+	candidates := recipesImplementing(c.Recipes, componentType, component)
+	var baseCandidates []string
+	if len(candidates) == 0 {
+		baseCandidates = recipesImplementingBases(c.Recipes, componentType, component, ancestry)
+	}
 	return resolver.NodeRecipeResolution{
-		PinCandidates:              recipesImplementing(c.Recipes, componentType, component),
+		PinCandidates:              candidates,
 		PinCandidatesFromPinsAlone: c.recipeSetsFromPinsAlone,
+		BaseTypeCandidates:         baseCandidates,
 		ResolvedType:               resolved,
 	}
 }

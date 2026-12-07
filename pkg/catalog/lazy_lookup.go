@@ -487,7 +487,7 @@ func (l *LazyLookup) NodeRecipeResolution(
 ) resolver.NodeRecipeResolution {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.recipeCatalog().nodeRecipeResolution(manifest, instanceName, componentType, l.component)
+	return l.recipeCatalog().nodeRecipeResolution(manifest, instanceName, componentType, l.component, l.componentAncestry)
 }
 
 // PluginColocatedDirs is the co-located directory map AsCatalogLookup hands the

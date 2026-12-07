@@ -111,12 +111,25 @@ var NodeResolvesToARecipe = constraint.Check[
 					"searched are only those the lockfile pins, not a registry's; pin one a registry publishes in " +
 					"the Manifest, or write one, then map the type to it"
 			}
-			return []constraint.Objection{s.RaiseWithAdvice(
-				ErrNoRecipeResolved(),
-				advice,
+			details := []constraint.DetailValue{
 				constraint.Uncaptioned(node),
 				constraint.Captioned("of type", componentType),
-			)}
+			}
+			// A Recipe implementing a type this one extends is not found for it,
+			// because the lookup does not read the extends chain; it is named so
+			// the author can map the type to it.
+			if bases := v.NodeRecipeBaseTypeCandidates(node); len(bases) > 0 {
+				advice = "no recipe implements this type itself, and a recipe implementing a type it extends is " +
+					"not chosen for it; map this type to one of those recipes, or write one"
+				if v.NodeRecipePinCandidatesFromPinsAlone(node) {
+					advice = "no recipe the lockfile pins implements this type itself, and one implementing a type " +
+						"it extends is not chosen for it; with no catalog directory, the recipes searched are only " +
+						"those the lockfile pins, not a registry's; map this type to one of the recipes named, pin " +
+						"one a registry publishes in the Manifest, or write one"
+				}
+				details = append(details, constraint.Captioned("recipes implementing a type it extends", strings.Join(bases, ", ")))
+			}
+			return []constraint.Objection{s.RaiseWithAdvice(ErrNoRecipeResolved(), advice, details...)}
 		}
 		// The candidates travel as one value rather than one detail each: they are
 		// a single answer to one question — which Recipes could be pinned — and a

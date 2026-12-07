@@ -258,6 +258,13 @@ func (v *topologyView) NodeRecipePinCandidates(node string) []string {
 	return v.recipeResolutions[node].PinCandidates
 }
 
+// NodeRecipeBaseTypeCandidates returns the catalog Recipes implementing a type a
+// node's component type extends, offered for a node no mapping reached and no
+// Recipe implements, empty for any other.
+func (v *topologyView) NodeRecipeBaseTypeCandidates(node string) []string {
+	return v.recipeResolutions[node].BaseTypeCandidates
+}
+
 // NodeRecipePinCandidatesFromPinsAlone returns whether a node's pin candidates
 // were enumerated from the Recipes the lockfile pins alone, false for a node
 // offered none.

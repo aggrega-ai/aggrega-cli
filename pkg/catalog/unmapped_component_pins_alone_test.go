@@ -54,6 +54,10 @@ func (v resolutionView) NodeRecipePinCandidates(string) []string {
 	return v.resolution.PinCandidates
 }
 
+func (v resolutionView) NodeRecipeBaseTypeCandidates(string) []string {
+	return v.resolution.BaseTypeCandidates
+}
+
 func (v resolutionView) NodeRecipePinCandidatesFromPinsAlone(string) bool {
 	return v.resolution.PinCandidatesFromPinsAlone
 }

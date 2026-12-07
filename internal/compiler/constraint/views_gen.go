@@ -4033,6 +4033,27 @@ type TopologyView interface {
 	// resolver.NodeRecipeResolution.PinCandidatesFromPinsAlone.
 	NodeRecipePinCandidatesFromPinsAlone(node string) bool
 
+	// NodeRecipeBaseTypeCandidates are the catalog Recipes whose declared
+	// implements satisfies a type a node's component type extends, as the
+	// identities an author would write into a mapping value, the nearest
+	// base's first.
+	//
+	// They are a suggestion and never a resolution, and they are what the
+	// candidate fact beside the pin candidates leaves out on purpose: the
+	// lookup that finds a Recipe for a type does not read the extends chain,
+	// so a Recipe implementing a base is never offered as one implementing the
+	// type. A diagnostic for a node with no such Recipe reads this to tell the
+	// author that a base type has one, which the mapping-consistency rule
+	// accepts a mapping to.
+	//
+	// The set is resolved only for a node no mapping reached and no Recipe
+	// implements, and is empty otherwise. An empty answer means no base
+	// candidate is offered, not that no ancestor exists.
+	//
+	// Keyed by node; read from
+	// resolver.NodeRecipeResolution.BaseTypeCandidates.
+	NodeRecipeBaseTypeCandidates(node string) []string
+
 	// NodeRecipeMappingTypeKey is the type-axis key of the Manifest's mapping
 	// table that resolved a node's Recipe, verbatim as the table declares it,
 	// and whether a type-axis key resolved the node at all.

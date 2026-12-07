@@ -3932,6 +3932,13 @@ func (GraphViewBase) NodeRecipePinCandidatesFromPinsAlone(node string) bool {
 	panic("this view does not carry node-recipe-pin-candidates-from-pins-alone, which is read from resolver.NodeRecipeResolution.PinCandidatesFromPinsAlone")
 }
 
+// NodeRecipeBaseTypeCandidates panics. This view does not carry
+// node-recipe-base-type-candidates, which is read from
+// resolver.NodeRecipeResolution.BaseTypeCandidates.
+func (GraphViewBase) NodeRecipeBaseTypeCandidates(node string) []string {
+	panic("this view does not carry node-recipe-base-type-candidates, which is read from resolver.NodeRecipeResolution.BaseTypeCandidates")
+}
+
 // NodeRecipeMappingTypeKey panics. This view does not carry
 // node-recipe-mapping-type-key, which is read from
 // resolver.NodeRecipeResolution.TypeKey.
@@ -5158,6 +5165,7 @@ type TopologyStageFacts interface {
 	NodeMappedRecipePresent(node string) bool
 	NodeRecipePinCandidates(node string) []string
 	NodeRecipePinCandidatesFromPinsAlone(node string) bool
+	NodeRecipeBaseTypeCandidates(node string) []string
 	NodeRecipeMappingTypeKey(node string) (string, bool)
 	NodeResolvedComponentType(node string) string
 	ResolvedParameter(node string, name string) (any, bool)
