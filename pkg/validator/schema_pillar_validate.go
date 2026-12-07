@@ -46,8 +46,10 @@ func renderSchemaPillars(pillars []string, sep string) string {
 // authored them, and the entity authors none of its own. It is the fourth
 // content-shape mode of spec.schema documented on
 // component-v1beta1.schema.json, beside inline content, {$import: <path>}
-// and {$ref: <Library>#/schemas/<name>} — a scalar where those three are
-// maps.
+// (written at spec.schema or at a single pillar) and
+// {$ref: <Library>#/schemas/<name>} (written only inside a single pillar;
+// at spec.schema it is refused as an unknown pillar) — a scalar where those
+// three are maps.
 const InheritedSchemaMarker = "inherited"
 
 // ValidateSchemaPillars enforces the structural contract on a Component or
