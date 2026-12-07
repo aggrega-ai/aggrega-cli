@@ -78,7 +78,7 @@ type RendererInput struct {
 	RecordedPins recipepin.Lookup
 
 	// Trace, when non-nil, captures per-pass intermediate state under
-	// .trace/ (sibling to dist/) for the --trace debug surface. nil
+	// .trace/ (sibling to dist/) for the trace debug surface. nil
 	// disables tracing (the orchestrator passes a no-op writer when this
 	// field is unset).
 	Trace trace.Writer

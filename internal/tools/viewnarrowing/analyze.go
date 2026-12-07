@@ -29,7 +29,10 @@ const (
 
 	// Unreadable is a check whose body cannot be fully read, so no narrowing
 	// verdict is drawn for it. The view escapes to somewhere the reading cannot
-	// follow, or the predicate is not written in place.
+	// follow, or the predicate is not a function literal written in place: a
+	// named function, a value, or a predicate reached through a helper is
+	// reported here and never cleared. The gate fails on every kind this read
+	// reports, so an unreadable check counts as a refusal.
 	Unreadable Kind = "unreadable"
 
 	// UnknownView is a check declaring a view the chain does not carry. Nothing

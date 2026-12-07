@@ -1485,8 +1485,11 @@ func RunOnBoundaryPathTemplateFields[V View](
 		})
 }
 
-// RunOnNodeProvidesKeys invokes check once per key each node's Recipe provides,
-// in node order and then provides order.
+// RunOnNodeProvidesKeys invokes check once per key the provides enumerator offers
+// for each node, in node order and then provides order. The axis carries whatever
+// the caller-supplied enumeration carries: the published side (the keys a Recipe
+// provides) for the Recipe-keys enumerators, or the declared side (the keys a
+// contract expects) for the contract enumerator.
 //
 // The locator is .spec.provides.<key> in the Recipe's own file.
 func RunOnNodeProvidesKeys[V View](

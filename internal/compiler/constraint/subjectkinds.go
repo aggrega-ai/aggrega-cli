@@ -54,7 +54,7 @@ package constraint
 // The accessor name is the coordinate's name plus a suffix naming what the value
 // is — an identifier, a name, a key, a path — rather than the bare coordinate, so
 // a signature reads as the thing it returns. The suffix is a judgement and not a
-// transform: an emitted path is not named for its coordinate at all, and four
+// transform: an emitted path is not named for its coordinate at all, and some
 // coordinates are written with a hyphen and could not be Go identifiers even
 // spelled mechanically. So the choice is made once per coordinate *name* — never
 // per kind, which would be a second copy of a derived set — and a test derives
@@ -1843,8 +1843,10 @@ type NodeProvidesKeySubject interface {
 	// fact takes it.
 	NodeID() string
 
-	// ProvidesKey is the provided key the check was invoked for: the name a
-	// consumer of this node reads the value under.
+	// ProvidesKey is the key the provides enumeration offered for this node, on
+	// whichever side the enumeration carries: the published key a Recipe provides,
+	// or the declared key a contract expects. It is the name the value is read
+	// under, not a claim that the key was provided.
 	ProvidesKey() string
 
 	nodeProvidesKey()
