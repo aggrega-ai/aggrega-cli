@@ -70,6 +70,13 @@ func TestRenderAll_InjectMappingOutputKeyNotDelivered(t *testing.T) {
 		{name: "a custom mechanism the host does not declare", mapping: `{"ph54mech": {"K": "PH54-placeholder"}}`,
 			reads: "ph54mech"},
 		{name: "an all view written empty", mapping: `{"env": {"K": "PH54-placeholder"}, "all": {}}`, reads: "env"},
+
+		// This row and TestRenderAll_FlatInjectMappingRenders are the two rows that see the
+		// answer of authoredMechanismsMapped for an output naming no mechanism: with a
+		// mechanism declared on the host, a flat delivery dictionary must render, where a
+		// pairing for it would call the declared mechanism unnamed.
+		{name: "a flat delivery dictionary beside a declared custom mechanism",
+			mapping: `{"OTHER_VAR": "value"}`, declares: "ssm_param"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
