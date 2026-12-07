@@ -109,6 +109,7 @@ func buildResultWithCatalog(t *testing.T, catalog resolver.CatalogLookup, aggYAM
 	t.Helper()
 	agg := mustAggregate(t, aggYAML)
 	var rel *types.Release
+	var normalized types.NormalizedRelease
 	var boundaryInfra map[string]*resolver.BoundaryInfra
 	var routedInfra map[string]*resolver.BoundaryInfra
 	if relYAML != "" {
@@ -120,7 +121,7 @@ func buildResultWithCatalog(t *testing.T, catalog resolver.CatalogLookup, aggYAM
 		// while the wiring call saw the folded one would make a fixture authored
 		// at root level look like a Release declaring no entries at all. A
 		// fixture that already declares boundaries is returned untouched.
-		normalized := types.NormalizeRelease(mustRelease(t, relYAML))
+		normalized = types.NormalizeRelease(mustRelease(t, relYAML))
 		rel = normalized.Release()
 		// The Release edge pass reads each node's resolved boundary path, which
 		// production supplies from the same wiring call. Omitting it would make
@@ -156,6 +157,7 @@ func buildResultWithCatalog(t *testing.T, catalog resolver.CatalogLookup, aggYAM
 			BoundaryInfra:        boundaryInfra,
 			RoutedAggregateInfra: routedInfra,
 		},
+		Release:          normalized,
 		CatalogLookup:    catalog,
 		LoadSubAggregate: loader,
 	})

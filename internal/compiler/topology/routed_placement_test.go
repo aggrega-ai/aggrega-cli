@@ -314,6 +314,7 @@ spec:
 			BoundaryInfra:        boundaryInfra,
 			RoutedAggregateInfra: routedInfra,
 		},
+		Release:          normalized,
 		CatalogLookup:    bindingCatalog(t),
 		LoadSubAggregate: modules.Loader(),
 	})

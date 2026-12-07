@@ -211,6 +211,7 @@ func runPipeline(t *testing.T, agg *types.Aggregate) (*types.IRGraph, *analyzer.
 
 	topoResult, err := topology.Build(topology.BuildConfig{
 		ResolveResult: res,
+		Release:       types.NormalizeRelease(res.Release),
 		CatalogLookup: catalog,
 	})
 	if err != nil {
@@ -325,6 +326,7 @@ func TestPipeline_SubAggregateFlattening(t *testing.T) {
 
 	topoResult, err := topology.Build(topology.BuildConfig{
 		ResolveResult: res,
+		Release:       types.NormalizeRelease(res.Release),
 		CatalogLookup: catalog,
 		LoadSubAggregate: func(typeName string, _ map[string]any) (*types.Aggregate, string, map[string]any, error) {
 			if typeName == "modules/data-layer" {
@@ -467,6 +469,7 @@ func TestPipeline_FeatureTypeMismatch(t *testing.T) {
 
 	topoResult, err := topology.Build(topology.BuildConfig{
 		ResolveResult: res,
+		Release:       types.NormalizeRelease(res.Release),
 		CatalogLookup: catalog,
 	})
 	if err != nil {

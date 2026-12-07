@@ -351,6 +351,7 @@ spec:
 				BoundaryInfra:        boundaryInfra,
 				RoutedAggregateInfra: routedInfra,
 			},
+			Release:          normalized,
 			CatalogLookup:    bindingCatalog(t),
 			LoadSubAggregate: loader,
 		})
@@ -728,6 +729,7 @@ spec:
 				BoundaryInfra:        boundaryInfra,
 				RoutedAggregateInfra: routedInfra,
 			},
+			Release:          normalized,
 			CatalogLookup:    bindingCatalog(t),
 			LoadSubAggregate: loader,
 		})

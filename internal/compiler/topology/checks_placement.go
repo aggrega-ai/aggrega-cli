@@ -183,7 +183,7 @@ func guardSubModulePlacement(
 	cfg BuildConfig,
 	view *topologyView,
 ) ([]*resolver.ResolverError, error) {
-	if view == nil || cfg.ResolveResult == nil || cfg.ResolveResult.Release == nil {
+	if view == nil || cfg.ResolveResult == nil || cfg.Release.Release() == nil {
 		return nil, nil
 	}
 	objections, err := constraint.RunOnModules(
@@ -192,7 +192,7 @@ func guardSubModulePlacement(
 		return nil, err
 	}
 	return resolver.FindingsFromObjections(
-		objections, releaseEntityName(cfg.ResolveResult.Release)), nil
+		objections, releaseEntityName(cfg.Release.Release())), nil
 }
 
 // guardComponentPlacement asks the placement rule of every component the
@@ -223,7 +223,7 @@ func guardComponentPlacement(
 	cfg BuildConfig,
 	view *topologyView,
 ) ([]*resolver.ResolverError, error) {
-	if view == nil || cfg.ResolveResult == nil || cfg.ResolveResult.Release == nil {
+	if view == nil || cfg.ResolveResult == nil || cfg.Release.Release() == nil {
 		return nil, nil
 	}
 	objections, err := constraint.RunOnNodes(
@@ -232,7 +232,7 @@ func guardComponentPlacement(
 		return nil, err
 	}
 	return resolver.FindingsFromObjections(
-		objections, releaseEntityName(cfg.ResolveResult.Release)), nil
+		objections, releaseEntityName(cfg.Release.Release())), nil
 }
 
 // boundaryComponentResolves reports each component entry the Release's
@@ -316,7 +316,7 @@ func guardBoundaryComponentResolution(
 	cfg BuildConfig,
 	view *topologyView,
 ) ([]*resolver.ResolverError, error) {
-	if view == nil || cfg.ResolveResult == nil || cfg.ResolveResult.Release == nil {
+	if view == nil || cfg.ResolveResult == nil || cfg.Release.Release() == nil {
 		return nil, nil
 	}
 	objections, err := constraint.RunOnBoundaryComponentReferences(
@@ -325,5 +325,5 @@ func guardBoundaryComponentResolution(
 		return nil, err
 	}
 	return resolver.FindingsFromObjections(
-		objections, releaseEntityName(cfg.ResolveResult.Release)), nil
+		objections, releaseEntityName(cfg.Release.Release())), nil
 }

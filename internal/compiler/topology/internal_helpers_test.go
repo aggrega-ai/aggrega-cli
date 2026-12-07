@@ -117,7 +117,7 @@ func TestBuild_BoundaryInfraPopulatesBoundaryPath(t *testing.T) {
 			"api": {BoundaryPath: "prod/web"},
 		},
 	}
-	result, err := Build(BuildConfig{ResolveResult: rr})
+	result, err := Build(BuildConfig{ResolveResult: rr, Release: types.NormalizeRelease(rr.Release)})
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -140,7 +140,7 @@ func TestBuild_ComponentUsesProducesEdges(t *testing.T) {
 	agg.Spec.Components.Set("api", types.ComponentInstance{Type: "core/server", Uses: uses})
 	agg.Spec.Components.Set("db", types.ComponentInstance{Type: "core/datastore/postgres"})
 	rr := &resolver.ResolveResult{Aggregate: agg}
-	result, err := Build(BuildConfig{ResolveResult: rr})
+	result, err := Build(BuildConfig{ResolveResult: rr, Release: types.NormalizeRelease(rr.Release)})
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -163,7 +163,7 @@ func TestBuild_FeatureUsesProducesEdgesWithOriginFeature(t *testing.T) {
 	agg.Spec.Components.Set("api", types.ComponentInstance{Type: "core/server", Features: feats})
 	agg.Spec.Components.Set("backend", types.ComponentInstance{Type: "core/server"})
 	rr := &resolver.ResolveResult{Aggregate: agg}
-	result, err := Build(BuildConfig{ResolveResult: rr})
+	result, err := Build(BuildConfig{ResolveResult: rr, Release: types.NormalizeRelease(rr.Release)})
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -193,7 +193,7 @@ func TestBuild_CredentialAttachmentUsesProducesEdges(t *testing.T) {
 	agg.Spec.Components.Set("api", types.ComponentInstance{Type: "core/server", Features: secs})
 	agg.Spec.Components.Set("backend", types.ComponentInstance{Type: "core/server"})
 	rr := &resolver.ResolveResult{Aggregate: agg}
-	result, err := Build(BuildConfig{ResolveResult: rr})
+	result, err := Build(BuildConfig{ResolveResult: rr, Release: types.NormalizeRelease(rr.Release)})
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -336,7 +336,7 @@ func TestBuild_ReleaseInfraMergesOntoExistingEdge(t *testing.T) {
 			"db":  {BoundaryPath: "prod"},
 		},
 	}
-	result, err := Build(BuildConfig{ResolveResult: rr})
+	result, err := Build(BuildConfig{ResolveResult: rr, Release: types.NormalizeRelease(rr.Release)})
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -373,7 +373,7 @@ func TestBuild_ReleaseCreatesEdgeForUnmatchedSocket(t *testing.T) {
 			"cache": {BoundaryPath: "prod"},
 		},
 	}
-	result, err := Build(BuildConfig{ResolveResult: rr})
+	result, err := Build(BuildConfig{ResolveResult: rr, Release: types.NormalizeRelease(rr.Release)})
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -469,7 +469,7 @@ func TestBuild_ReleaseSameTargetConfigures(t *testing.T) {
 			"db":  {BoundaryPath: "prod"},
 		},
 	}
-	result, err := Build(BuildConfig{ResolveResult: rr})
+	result, err := Build(BuildConfig{ResolveResult: rr, Release: types.NormalizeRelease(rr.Release)})
 	if err != nil {
 		t.Fatalf("same-target configure must not halt; got %v", err)
 	}
@@ -504,7 +504,7 @@ func TestBuild_ReleaseDanglingTargetCarriesTheUnresolvedTarget(t *testing.T) {
 		Release:       rel,
 		BoundaryInfra: map[string]*resolver.BoundaryInfra{"api": {BoundaryPath: "prod"}},
 	}
-	result, err := Build(BuildConfig{ResolveResult: rr})
+	result, err := Build(BuildConfig{ResolveResult: rr, Release: types.NormalizeRelease(rr.Release)})
 	if err != nil {
 		t.Fatalf("the composition must reach the graph for the rule over it to be asked; got %v", err)
 	}
@@ -531,7 +531,7 @@ func TestBuild_AggregateDanglingTargetCarriesTheUnresolvedTarget(t *testing.T) {
 	agg.Spec.Components.Set("api", types.ComponentInstance{Type: "core/server", Uses: uses})
 
 	rr := &resolver.ResolveResult{Aggregate: agg}
-	result, err := Build(BuildConfig{ResolveResult: rr})
+	result, err := Build(BuildConfig{ResolveResult: rr, Release: types.NormalizeRelease(rr.Release)})
 	if err != nil {
 		t.Fatalf("the composition must reach the graph for the rule over it to be asked; got %v", err)
 	}
@@ -580,7 +580,7 @@ func TestBuild_ReleaseEdgeSliceDeterministic(t *testing.T) {
 				"queue": {BoundaryPath: "prod"},
 			},
 		}
-		result, err := Build(BuildConfig{ResolveResult: rr})
+		result, err := Build(BuildConfig{ResolveResult: rr, Release: types.NormalizeRelease(rr.Release)})
 		if err != nil {
 			t.Fatalf("Build: %v", err)
 		}

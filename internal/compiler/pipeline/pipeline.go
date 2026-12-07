@@ -1151,6 +1151,7 @@ func resolveAndFlatten(
 		}
 		topoResult, err := topology.BuildContext(ctx, topology.BuildConfig{
 			ResolveResult:     resolveResult,
+			Release:           types.NormalizeRelease(resolveResult.Release),
 			CatalogLookup:     catalogLookup,
 			LoadSubAggregate:  modules.Loader(),
 			RootAggregateFile: rootAggregateFile,

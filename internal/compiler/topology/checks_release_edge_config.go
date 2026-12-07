@@ -135,7 +135,7 @@ func guardReleaseEdgeConfiguration(
 	cfg BuildConfig,
 	view *topologyView,
 ) ([]*resolver.ResolverError, error) {
-	if view == nil || cfg.ResolveResult == nil || cfg.ResolveResult.Release == nil {
+	if view == nil || cfg.ResolveResult == nil || cfg.Release.Release() == nil {
 		return nil, nil
 	}
 	objections, err := constraint.RunOnReleaseEdgeConfigurations(
@@ -144,5 +144,5 @@ func guardReleaseEdgeConfiguration(
 		return nil, err
 	}
 	return resolver.FindingsFromObjections(
-		objections, releaseEntityName(cfg.ResolveResult.Release)), nil
+		objections, releaseEntityName(cfg.Release.Release())), nil
 }

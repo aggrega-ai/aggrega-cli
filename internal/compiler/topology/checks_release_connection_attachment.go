@@ -379,10 +379,10 @@ func guardReleaseConnectionAttachments(
 	cfg BuildConfig,
 	view *topologyView,
 ) ([]*resolver.ResolverError, error) {
-	if view == nil || cfg.ResolveResult == nil || cfg.ResolveResult.Release == nil {
+	if view == nil || cfg.ResolveResult == nil || cfg.Release.Release() == nil {
 		return nil, nil
 	}
-	entity := releaseEntityName(cfg.ResolveResult.Release)
+	entity := releaseEntityName(cfg.Release.Release())
 	spelled, err := constraint.RunOnBoundaryComponentReferences(
 		cancelled, view, constraint.TopologyView(view), connectionAttachmentIsWrittenOnItsConnection)
 	if err != nil {

@@ -70,7 +70,7 @@ func renderedReferenceWalk(t *testing.T, document string) string {
 		t.Fatalf("the fixture must unmarshal; got %v", err)
 	}
 	var lines []string
-	for _, ref := range boundaryComponentReferences(&rel) {
+	for _, ref := range boundaryComponentReferences(types.NormalizeRelease(&rel)) {
 		lines = append(lines, fmt.Sprintf("id=%q scope=%q component=%q keys=%q",
 			ref.ID, ref.Site.ScopePath, ref.Site.Component, ref.RoutedKeys))
 	}

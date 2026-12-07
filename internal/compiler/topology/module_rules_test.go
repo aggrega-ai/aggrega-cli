@@ -120,6 +120,7 @@ func buildModuleCompositionAt(
 				ReleasePath:   releasePath,
 				BoundaryInfra: placed,
 			},
+			Release:          types.NormalizeRelease(release),
 			LoadSubAggregate: loader,
 			CatalogLookup:    moduleRulesCatalog(t),
 		})

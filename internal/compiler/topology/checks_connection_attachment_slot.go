@@ -50,7 +50,7 @@ func guardConnectionAttachmentSlots(
 		return nil, err
 	}
 	findings := resolver.FindingsAtTheirOwnDocument(developer, moduleAttachmentKind, moduleAttachmentKind)
-	if cfg.ResolveResult.Release == nil {
+	if cfg.Release.Release() == nil {
 		return findings, nil
 	}
 	operator, err := constraint.RunOnReleaseEdgeConfigurations(
@@ -59,5 +59,5 @@ func guardConnectionAttachmentSlots(
 		return nil, err
 	}
 	return append(findings,
-		resolver.FindingsFromObjections(operator, releaseEntityName(cfg.ResolveResult.Release))...), nil
+		resolver.FindingsFromObjections(operator, releaseEntityName(cfg.Release.Release()))...), nil
 }

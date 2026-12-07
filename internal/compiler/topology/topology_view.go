@@ -648,8 +648,8 @@ func (v *topologyView) BoundaryAttachmentReachedNodes(boundary string, attachmen
 //
 // The order is the Release's own at every level, so a rule invoked once per
 // entry reports in the order an author reads the document.
-func boundaryComponentReferences(rel *types.Release) []constraint.BoundaryComponentReferenceInstance {
-	normalized := types.NormalizeRelease(rel).Release()
+func boundaryComponentReferences(rel types.NormalizedRelease) []constraint.BoundaryComponentReferenceInstance {
+	normalized := rel.Release()
 	if normalized == nil {
 		return nil
 	}
@@ -856,12 +856,12 @@ func newStageView(cfg BuildConfig, flat *flattenResult, edges []NormalizedEdge) 
 		return nil
 	}
 	earlier := resolver.NewNormalizedView(
-		types.Normalize(rr.Aggregate), rr.Release, cfg.CatalogLookup, rr.Parameters)
+		types.Normalize(rr.Aggregate), cfg.Release.Release(), cfg.CatalogLookup, rr.Parameters)
 	return newTopologyView(
 		flat, edges, earlier,
-		boundaryComponentReferences(rr.Release),
-		resolver.ReleaseEdgeConfigurations(rr.Release, rr.ReleasePath),
-		releaseBoundaryScopes(rr.Release, rr.ReleasePath),
+		boundaryComponentReferences(cfg.Release),
+		resolver.ReleaseEdgeConfigurations(cfg.Release.Release(), rr.ReleasePath),
+		releaseBoundaryScopes(cfg.Release.Release(), rr.ReleasePath),
 		nodeRecipeResolverOver(cfg.CatalogLookup, rr.Manifest),
 	)
 }

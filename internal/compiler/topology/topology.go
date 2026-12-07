@@ -402,13 +402,15 @@ type FeatureAttachment struct {
 // pkg/catalog/catalog.go for the adapter pattern documentation).
 type SubAggregateLoader func(typeName string, parentParams map[string]any) (*types.Aggregate, string, map[string]any, error)
 
-// BuildConfig is the input bundle for Build. Four fields: ResolveResult and
+// BuildConfig is the input bundle for Build. ResolveResult and
 // CatalogLookup are required; LoadSubAggregate and RootAggregateFile each have
 // a defined empty behaviour, documented below and on the field respectively.
 //
 //   - ResolveResult is the Step 1 output. Build reads its Aggregate (the
 //     authoring root passed to flattenAggregate) and BoundaryInfra
 //     (consulted per node for BoundaryPath population in step 3).
+//   - Release is the normalized Release the build reads, or the zero value
+//     when the build has none.
 //   - CatalogLookup is the catalog-side adapter (pkg/catalog returns one
 //     via Catalog.CatalogLookup()). Build uses it in step 2 to resolve
 //     each node's Component metadata.labels into TopologyNode.Labels.
@@ -417,7 +419,16 @@ type SubAggregateLoader func(typeName string, parentParams map[string]any) (*typ
 //     block. nil disables sub-aggregate loading entirely; the production
 //     caller always supplies one.
 type BuildConfig struct {
-	ResolveResult    *resolver.ResolveResult
+	ResolveResult *resolver.ResolveResult
+
+	// Release is the operator's Release the build reads, in its normalized
+	// form: every component lives under a boundary. The build reads the Release
+	// only through this field and never through ResolveResult.Release, and the
+	// type admits no un-normalized Release, so a Release authored with its
+	// components at the root cannot be read as declaring none. The zero value
+	// is a build with no Release.
+	Release types.NormalizedRelease
+
 	CatalogLookup    resolver.CatalogLookup
 	LoadSubAggregate SubAggregateLoader
 
@@ -668,8 +679,8 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 		// the same edge from the same declaration. Targets are graph ids as
 		// authored, not namespaced with the node's sub-module prefix; the reader's
 		// godoc carries why.
-		if cfg.ResolveResult.Release != nil {
-			for _, bf := range boundaryFeatureUses(cfg.ResolveResult.Release.Spec.Boundaries, node.BoundaryPath, nodeID) {
+		if cfg.Release.Release() != nil {
+			for _, bf := range boundaryFeatureUses(cfg.Release.Release().Spec.Boundaries, node.BoundaryPath, nodeID) {
 				if bf.uses.Len() == 0 {
 					continue
 				}
@@ -701,9 +712,9 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 	// Determinism: nodes in flat.Nodes author order; sockets and aliases in
 	// OrderedMap author order; created edges append after the Aggregate/Feature
 	// edges.
-	if cfg.ResolveResult != nil && cfg.ResolveResult.Release != nil {
+	if cfg.ResolveResult != nil && cfg.Release.Release() != nil {
 		for nodeID, node := range flat.Nodes.All() {
-			ruses, ok := releaseComponentUses(cfg.ResolveResult.Release.Spec.Boundaries, node.BoundaryPath, nodeID)
+			ruses, ok := releaseComponentUses(cfg.Release.Release().Spec.Boundaries, node.BoundaryPath, nodeID)
 			if !ok {
 				continue
 			}
@@ -1104,7 +1115,7 @@ func guardSubAggregateNodes(flat *flattenResult, edges []NormalizedEdge, cfg Bui
 	var release *types.Release
 	releasePath := ""
 	if cfg.ResolveResult != nil {
-		release = cfg.ResolveResult.Release
+		release = cfg.Release.Release()
 		releasePath = cfg.ResolveResult.ReleasePath
 	}
 	releaseEntries := releaseComponentEntriesByNode(release)

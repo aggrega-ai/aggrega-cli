@@ -321,6 +321,7 @@ spec:
 				"shared-cache": {BoundaryPath: "cluster"},
 			},
 		},
+		Release: types.NormalizeRelease(&rel),
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
