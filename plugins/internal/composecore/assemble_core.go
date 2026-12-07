@@ -688,6 +688,13 @@ func isNetworkNameRune(r rune) bool {
 // assembled at. A template deciding whether a connection crosses a network seam,
 // as the compose bridge FeatureRecipe does over a boundary's edges, compares those
 // identities and reaches the answer this derivation places the nodes by.
+//
+// That template, feature-recipe/compose/bridge in the hub catalog, restates the
+// rule on its own side deliberately: the host holds no provider rule, so the
+// Compose network identity cannot be handed to a FeatureRecipe. The two are held
+// equal by TestBridgeDecisionAgreesWithNodeNetworkPlacement in internal/compiler,
+// which builds the shipped bridge and checks an edge is bridged exactly when its
+// two nodes land on different networks.
 func deriveNodeNetworkName(namespace, boundaryPath string) string {
 	if namespace != "" {
 		return networkNameEncoding.Segment(namespace)
