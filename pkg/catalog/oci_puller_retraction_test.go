@@ -198,3 +198,25 @@ func TestSelectScreenedPullVersionScreening(t *testing.T) {
 		}
 	})
 }
+
+// TestAllVersionsRetractedMessageUsesTheCatalogWord holds both halts of a fully
+// retracted repository to the catalog's own word for a version taken out of selection.
+func TestAllVersionsRetractedMessageUsesTheCatalogWord(t *testing.T) {
+	screen := &fixedScreen{withdrawn: map[string]string{"1.0.0": "gone"}}
+	_, wrapped := SelectScreenedVersion(screen, "registry.example/acme/db", []string{"1.0.0"})
+	if wrapped == nil {
+		t.Fatal("selection over a fully screened tag list returned no halt")
+	}
+	halts := map[string]string{
+		"registered message": ErrAllVersionsRetracted().Error(),
+		"wrapped halt":       wrapped.Error(),
+	}
+	for name, text := range halts {
+		if !strings.Contains(text, "retracted") {
+			t.Errorf("%s must say retracted; got %q", name, text)
+		}
+		if strings.Contains(text, "withdrawn") {
+			t.Errorf("%s must not say withdrawn; got %q", name, text)
+		}
+	}
+}

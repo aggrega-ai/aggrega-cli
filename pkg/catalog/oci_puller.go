@@ -75,21 +75,21 @@ var errUnscopedRecipeReference = cerrors.Register("recipe-reference-must-be-scop
 })
 
 // ErrAllVersionsRetracted is returned when every published version of an entity
-// that selection could otherwise have chosen has been withdrawn, so the
+// that selection could otherwise have chosen has been retracted, so the
 // discovery step is left with no eligible candidate. It is a loud, recoverable
 // halt.
 //
 // It is deliberately NOT the not-found sentinel. A repository whose every
-// version is withdrawn still exists and still holds those versions; reporting it
+// version is retracted still exists and still holds those versions; reporting it
 // as a missing entity would name the wrong problem, send the reader looking for a
 // typo, and read as a quiet fallback rather than the refusal it is.
 func ErrAllVersionsRetracted() error { return errAllVersionsRetracted }
 
 var errAllVersionsRetracted = cerrors.Register("all-versions-retracted", cerrors.Meta{
 	ShortCode: "E0089",
-	Message:   "every published version this reference could select has been withdrawn",
+	Message:   "every published version this reference could select has been retracted",
 	RulePlace: cerrors.RuleNoStageReaches("A pull's registry-side version discovery evaluates the rule, over the published tag list " +
-		"minus whatever the workspace's withdrawal screen removed from it. Discovery reaches a registry " +
+		"minus whatever the workspace's retraction screen removed from it. Discovery reaches a registry " +
 		"and settles which version is fetched before anything reads the entity, so no declared stage of a " +
 		"compilation holds the tag list it selects over."),
 })
@@ -99,16 +99,16 @@ var errAllVersionsRetracted = cerrors.Register("all-versions-retracted", cerrors
 type VersionExclusion struct {
 	// Version is the excluded published version.
 	Version string
-	// Reason is the withdrawal reason recorded against that version. It may be
+	// Reason is the retraction reason recorded against that version. It may be
 	// empty: a record is not required to carry prose.
 	Reason string
 }
 
-// RetractionScreen removes withdrawn published versions from the registry-side
+// RetractionScreen removes retracted published versions from the registry-side
 // discovery step and reports what it removed.
 //
 // It is injected rather than implemented in this package, for two reasons.
-// Deciding that a version is withdrawn means reading a signed marker and judging
+// Deciding that a version is retracted means reading a signed marker and judging
 // its signer against the workspace's trust policy, and neither the marker format
 // nor the trust policy belongs here. And injection is what keeps
 // selectPullVersion and oci.SelectLatestVersion pure over a tag list: a screen
@@ -124,18 +124,18 @@ type VersionExclusion struct {
 // version, which is what a workspace with no local snapshot must do.
 type RetractionScreen interface {
 	// ScreenVersions partitions an artifact's published tags into the versions
-	// eligible for selection and the versions withdrawn from it. A tag the screen
+	// eligible for selection and the versions retracted from it. A tag the screen
 	// holds no record for is eligible.
 	ScreenVersions(reference string, tags []string) (eligible []string, excluded []VersionExclusion)
 
 	// ReportSelection announces the outcome of a screened selection: the version
-	// taken, and every version withdrawn from consideration with its reason. The
+	// taken, and every version retracted from consideration with its reason. The
 	// caller invokes it only when at least one version was excluded, so an
 	// ordinary selection stays silent.
 	ReportSelection(reference, selected string, excluded []VersionExclusion)
 
 	// ReportPinned announces that a reference named an exact version the screen
-	// holds a withdrawal record for. Naming a version IS the override, so such a
+	// holds a retraction record for. Naming a version IS the override, so such a
 	// reference still resolves; this is what stops it resolving quietly. It is
 	// silent for a version with no record.
 	ReportPinned(reference, version string)
@@ -155,7 +155,7 @@ type RetractionScreen interface {
 //
 // The returned puller carries no retraction screen, so its discovery step
 // considers every published version. A caller that can supply a verified
-// withdrawal record builds its puller through NewOCIPullerWithRetractionScreen
+// retraction record builds its puller through NewOCIPullerWithRetractionScreen
 // instead.
 func NewDefaultOCIPuller(wsCfg workspaceconfig.Config) OCIPuller {
 	return NewOCIPullerWithRetractionScreen(wsCfg, nil)
@@ -163,7 +163,7 @@ func NewDefaultOCIPuller(wsCfg workspaceconfig.Config) OCIPuller {
 
 // NewOCIPullerWithRetractionScreen returns the production OCIPuller with a
 // retraction screen attached, so the discovery step skips versions the screen
-// reports withdrawn and announces every skip. It shares NewDefaultOCIPuller's
+// reports retracted and announces every skip. It shares NewDefaultOCIPuller's
 // construction exactly, including returning nil when the workspace is offline —
 // an offline workspace reaches no registry, so it never selects a version at all.
 //
@@ -189,7 +189,7 @@ func NewOCIPullerWithRetractionScreen(wsCfg workspaceconfig.Config, screen Retra
 // every host-less identity this puller binds is bound under it, as publication
 // publishes under it.
 //
-// retraction is the optional withdrawal screen consulted by the discovery step of
+// retraction is the optional retraction screen consulted by the discovery step of
 // every pull entrypoint on this puller. It is nil on an unscreened puller — see
 // selectScreenedPullVersion for the scope statement and what it leaves uncovered.
 type DefaultOCIPuller struct {
@@ -211,7 +211,7 @@ func (p DefaultOCIPuller) Pull(ctx context.Context, reference, tag string) (*oci
 // pull-side mirror of push's name→location (`<registry>/<kind-segment>/<name>`).
 // The version is discovered from the registry's tags (discoverLibraryVersion):
 // with an empty floorVersion (a pure bare-name reference at first pull) the
-// highest semver an attached withdrawal screen leaves eligible; with a floor, the
+// highest semver an attached retraction screen leaves eligible; with a floor, the
 // highest such release in the floor's major at or above it, the selection a local
 // catalog makes of the same floor (selectLibraryVersion). The selected version is
 // returned so the lockfile pins it. The "latest" resolution happens HERE, at the
@@ -237,7 +237,7 @@ func (p DefaultOCIPuller) PullLibrary(ctx context.Context, name, kind, floorVers
 
 // discoverLibraryVersion is the discovery step of a library pull. Without a floor
 // it is discoverVersion. With one it lists reference's tags through listTags and
-// selects the highest version the withdrawal screen leaves eligible that the
+// selects the highest version the retraction screen leaves eligible that the
 // floor admits — the same version selectLibraryVersion picks among the same
 // versions held locally, so a floor records one version whichever tier serves it.
 // Only where no eligible version admits the floor is a listed tag the floor names
@@ -283,8 +283,8 @@ func (p DefaultOCIPuller) discoverLibraryVersion(reference, floorVersion string,
 // a physical location through the configured default registry — the pull-side
 // mirror of push's name→location (`<registry>/aggregate/<name>`). Discovery
 // mirrors PullLibrary: an empty floorVersion lists tags and selects the highest
-// semver an attached withdrawal screen leaves eligible; a non-empty floor is the
-// tag, announced when the screen holds a withdrawal record for it. It returns the
+// semver an attached retraction screen leaves eligible; a non-empty floor is the
+// tag, announced when the screen holds a retraction record for it. It returns the
 // OCI tag it fetched under (a location/discovery coordinate); the IDENTITY pinned
 // in the lockfile is the fetched body's metadata.version, which
 // PullAndCacheAggregate reads and pins — so the tag is discarded and the pin is
@@ -359,7 +359,7 @@ func (p DefaultOCIPuller) PullEntity(ctx context.Context, identity, kind, floorV
 // ListEntityVersions lists the versions the default registry publishes a core
 // catalog entity at, satisfying EntityVersionLister: the tags of the location
 // PullEntity binds identity and kind to, less every version the attached
-// withdrawal screen withholds from a selection, so a version a reference naming no
+// retraction screen withholds from a selection, so a version a reference naming no
 // version would never be resolved to is never a candidate.
 func (p DefaultOCIPuller) ListEntityVersions(ctx context.Context, identity, kind string) ([]string, error) {
 	reference, err := entityReference(p.registry, kind, identity)
@@ -383,8 +383,8 @@ func (p DefaultOCIPuller) ListEntityVersions(ctx context.Context, identity, kind
 
 // discoverVersion is the discovery step the three pull entrypoints share: an empty
 // floorVersion lists reference's tags through listTags and selects the highest
-// version the attached withdrawal screen leaves eligible; a non-empty one is the
-// version, and the screen announces it when it holds a withdrawal record for it.
+// version the attached retraction screen leaves eligible; a non-empty one is the
+// version, and the screen announces it when it holds a retraction record for it.
 func (p DefaultOCIPuller) discoverVersion(reference, floorVersion string, listTags func() ([]string, error)) (string, error) {
 	if floorVersion != "" {
 		p.reportPinnedVersion(reference, floorVersion)
@@ -594,7 +594,7 @@ func selectPullVersion(reference string, tags []string) (string, error) {
 }
 
 // SelectScreenedVersion picks the highest conformant published version from a tag
-// list, minus any version the supplied screen reports withdrawn. reference is the
+// list, minus any version the supplied screen reports retracted. reference is the
 // artifact the tags belong to: it keys the screen's records and names the artifact
 // in the announcement and in any halt.
 //
@@ -610,16 +610,16 @@ func selectPullVersion(reference string, tags []string) (string, error) {
 // the selection rule — the screen filters the candidate list and never re-implements
 // the choice.
 //
-// With a screen, a withdrawn version is removed before selection and the outcome
+// With a screen, a retracted version is removed before selection and the outcome
 // is announced, naming what was skipped, why, and what was taken instead. The
 // announcement is the point: skipping a version silently would substitute a
 // release the author never named on evidence absent from their own files, while
 // skipping it out loud is the guardrail the author can act on.
 //
 // The two failure modes are kept apart, because collapsing them would report the
-// wrong problem. When the screen withdrew at least one selectable version and
-// nothing eligible is left, the withdrawal IS the reason and the halt says so.
-// When it withdrew nothing, a failure to select has nothing to do with withdrawal
+// wrong problem. When the screen retracted at least one selectable version and
+// nothing eligible is left, the retraction IS the reason and the halt says so.
+// When it retracted nothing, a failure to select has nothing to do with retraction
 // and keeps the not-found reading it has always had.
 //
 // This function reaches no registry. The screen is injected rather than built here
@@ -632,7 +632,7 @@ func SelectScreenedVersion(screen RetractionScreen, reference string, tags []str
 	version, err := selectPullVersion(reference, eligible)
 	if err != nil {
 		if len(excluded) > 0 {
-			return "", fmt.Errorf("%w: %s: withdrawn: %s", ErrAllVersionsRetracted(), reference, formatVersionExclusions(excluded))
+			return "", fmt.Errorf("%w: %s: retracted: %s", ErrAllVersionsRetracted(), reference, formatVersionExclusions(excluded))
 		}
 		return "", err
 	}
@@ -656,8 +656,8 @@ func (p DefaultOCIPuller) selectScreenedPullVersion(reference string, tags []str
 }
 
 // reportPinnedVersion announces a version a reference named outright, when the
-// attached screen holds a withdrawal record for it. An exact version bypasses the
-// discovery step entirely, which is what makes a withdrawn version's explicit pin
+// attached screen holds a retraction record for it. An exact version bypasses the
+// discovery step entirely, which is what makes a retracted version's explicit pin
 // keep resolving: naming the version IS the override. This is what stops it
 // resolving quietly.
 //
@@ -671,7 +671,7 @@ func (p DefaultOCIPuller) reportPinnedVersion(reference, version string) {
 	p.retraction.ReportPinned(reference, version)
 }
 
-// formatVersionExclusions renders withdrawn versions and their reasons for a halt
+// formatVersionExclusions renders retracted versions and their reasons for a halt
 // message. The order is the screen's, which is ascending published version, so the
 // message is byte-stable for the same registry state.
 func formatVersionExclusions(excluded []VersionExclusion) string {
