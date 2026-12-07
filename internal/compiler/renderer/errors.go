@@ -861,8 +861,8 @@ var errPipelineHostScopeUnavailable = cerrors.Register("pipeline-host-scope-unav
 // output against a component whose provider folds its dispatch group into one
 // document has nothing to address by the time it runs. That is reported once the
 // build knows what every plugin and provider declares, ahead of any node's walk.
-// The remedy is to target a non-assembler provider for the FeatureRecipe's own
-// output, move the step to /host, or remove it.
+// The remedy is to put the component on a provider that does not merge, address
+// the component's documents with a /host step, or remove the step.
 func ErrPipelinePatchPreAssembly() error { return errPipelinePatchPreAssembly }
 
 var errPipelinePatchPreAssembly = cerrors.Register("pipeline-patch-targets-unassembled-fragments", cerrors.Meta{

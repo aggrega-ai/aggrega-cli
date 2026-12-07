@@ -4,6 +4,8 @@
 package renderer
 
 import (
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -329,7 +331,7 @@ func TestTheProviderCompatibilityRuleReachesEveryAuthoredPipeline(t *testing.T) 
 					countingCheck(PipelineStepProviderCompatible, count))
 			},
 			invoked:    3,
-			objections: []string{"recipes/web.yaml|.spec.pipeline.own_bad|helm"},
+			objections: []string{"recipes/web.yaml|.spec.pipeline.own_bad|helm,compose"},
 		},
 		{
 			// Five steps enumerated: three on the component's own attachment, plus
@@ -347,7 +349,7 @@ func TestTheProviderCompatibilityRuleReachesEveryAuthoredPipeline(t *testing.T) 
 					countingCheck(AttachmentPipelineStepProviderCompatible, count))
 			},
 			invoked:    5,
-			objections: []string{"featurerecipes/tls.yaml|.spec.pipeline.host_bad|tls,helm"},
+			objections: []string{"featurerecipes/tls.yaml|.spec.pipeline.host_bad|tls,helm,compose"},
 		},
 		{
 			// One step, matched against the boundary attachment's own provider.
@@ -357,7 +359,7 @@ func TestTheProviderCompatibilityRuleReachesEveryAuthoredPipeline(t *testing.T) 
 					countingCheck(BoundaryAttachmentPipelineStepProviderCompatible, count))
 			},
 			invoked:    1,
-			objections: []string{"featurerecipes/audit.yaml|.spec.pipeline.own_bad|audit,terraform"},
+			objections: []string{"featurerecipes/audit.yaml|.spec.pipeline.own_bad|audit,terraform,helm"},
 		},
 	}
 
@@ -641,4 +643,105 @@ func countReported(reported []string, attachment string) int {
 		}
 	}
 	return n
+}
+
+// TestProviderIncompatibleNamesThePluginAndItsTargets runs each of the three
+// provider-compatibility rules over a refused step and asserts the rendered detail
+// carries the provider the build chose and, as one captioned value, the set of
+// targets the plugin declares. Without the set the author has the provider but not
+// the declaration to reconcile it against.
+func TestProviderIncompatibleNamesThePluginAndItsTargets(t *testing.T) {
+	t.Parallel()
+
+	fixture := newProviderSiteFixture()
+	facts := constraint.DescribedView(newProviderFactStub())
+
+	node, err := constraint.RunOnNodePipelineSteps(nil, fixture, fixture, facts, PipelineStepProviderCompatible)
+	if err != nil {
+		t.Fatalf("node pipeline traversal: %v", err)
+	}
+	attach, err := constraint.RunOnNodeAttachmentPipelineSteps(nil, fixture, fixture, fixture, facts,
+		AttachmentPipelineStepProviderCompatible)
+	if err != nil {
+		t.Fatalf("attachment pipeline traversal: %v", err)
+	}
+	boundary, err := constraint.RunOnBoundaryAttachmentPipelineSteps(nil, fixture, fixture, fixture, facts,
+		BoundaryAttachmentPipelineStepProviderCompatible)
+	if err != nil {
+		t.Fatalf("boundary pipeline traversal: %v", err)
+	}
+
+	cases := []struct {
+		site       string
+		raised     []constraint.Objection
+		provider   string
+		targetList string
+	}{
+		{"component Recipe pipeline", node, "helm", "compose"},
+		{"attachment FeatureRecipe pipeline", attach, "helm", "compose"},
+		{"boundary-scope FeatureRecipe pipeline", boundary, "terraform", "helm"},
+	}
+	for _, tc := range cases {
+		if len(tc.raised) != 1 {
+			t.Errorf("%s: raised %d objections; want 1", tc.site, len(tc.raised))
+			continue
+		}
+		o := tc.raised[0]
+		if !errors.Is(o.Sentinel(), ErrPluginProviderIncompatible()) {
+			t.Errorf("%s: raised under the wrong rule", tc.site)
+		}
+		rendered := o.RenderedDetail()
+		wantProvider := "\"" + tc.provider + "\""
+		wantTargets := "plugin declares targets \"" + tc.targetList + "\""
+		if !slices.Contains(rendered, wantProvider) {
+			t.Errorf("%s: detail %q lacks the rendering provider %s", tc.site, rendered, wantProvider)
+		}
+		if !slices.Contains(rendered, wantTargets) {
+			t.Errorf("%s: detail %q lacks the plugin's declared targets as %s", tc.site, rendered, wantTargets)
+		}
+	}
+}
+
+// ownScopeFactStub answers the facts the own-scope rule reads and nothing else.
+type ownScopeFactStub struct {
+	constraint.DescribedView
+}
+
+func (ownScopeFactStub) AttachmentExecutionScope(node, attachment string) string { return "" }
+
+func (ownScopeFactStub) AttachmentStepExportScope(node, attachment, step string) string {
+	return types.ScopeOwn
+}
+
+func (ownScopeFactStub) ProviderBoundaryAssembly(node string) string { return "merge" }
+
+// TestOwnScopeOnAssemblerStatesTheRemedy asserts the finding for an attachment
+// step addressing its own documents on a merging component carries the way out as
+// the occurrence's advice, beside the attachment it names.
+func TestOwnScopeOnAssemblerStatesTheRemedy(t *testing.T) {
+	t.Parallel()
+
+	fixture := newProviderSiteFixture()
+	got, err := constraint.RunOnNodeAttachmentPipelineSteps(nil, fixture, fixture, fixture,
+		constraint.DescribedView(ownScopeFactStub{}), AttachmentPipelineStepOwnScopeHasAMergedTarget)
+	if err != nil {
+		t.Fatalf("traversal: %v", err)
+	}
+	if len(got) == 0 {
+		t.Fatal("the rule raised nothing over a step addressing its own documents on a merging component")
+	}
+	for _, o := range got {
+		if !errors.Is(o.Sentinel(), ErrPipelinePatchPreAssembly()) {
+			t.Errorf("raised under the wrong rule")
+		}
+		advice := o.Advice()
+		for _, want := range []string{"does not merge", "/host", "remove the step"} {
+			if !strings.Contains(advice, want) {
+				t.Errorf("advice %q lacks the remedy %q", advice, want)
+			}
+		}
+		if len(o.Detail()) != 1 || o.Detail()[0] == "" {
+			t.Errorf("detail %q does not name the attachment", o.Detail())
+		}
+	}
 }

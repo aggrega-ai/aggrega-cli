@@ -4272,6 +4272,23 @@ var AssembledPathWrittenByOneContributor = constraint.Check[
 // contracts, so the provider rendering a site's own documents is always present
 // wherever a step of that site is enumerated.
 
+// pluginTargetsDetail is the detail value the provider-compatibility rules share
+// for the one thing the registered sentence cannot say: which providers the
+// step's plugin declares itself compatible with. The list is one value, joined
+// in the plugin's own order, so the author reads the provider the build chose
+// beside the set it was matched against. A plugin declaring no targets reads as
+// an empty value rather than as a missing one.
+func pluginTargetsDetail(declared []string) constraint.DetailValue {
+	return constraint.Captioned("plugin declares targets", strings.Join(declared, ", "))
+}
+
+// ownScopeOnMergedTargetAdvice is the way out of an attachment step that
+// addresses the attachment's own documents on a component whose provider merges
+// its dispatch group's output. It has no variable part: the remedies are the same
+// for every occurrence.
+const ownScopeOnMergedTargetAdvice = "put the component on a provider that does not merge its dispatch group's output, " +
+	"address the component's documents with a /host step, or remove the step"
+
 // PipelineStepProviderCompatible reports each step of a node's own Recipe
 // pipeline whose plugin does not declare compatibility with the provider
 // rendering the documents the step addresses.
@@ -4298,10 +4315,15 @@ var PipelineStepProviderCompatible = constraint.Check[
 			return nil
 		}
 		provider := v.NodeRenderingProvider(s.NodeID())
-		if providerCompatible(provider, v.StepPluginCompatibleCapabilities(s.NodeID(), s.StepID())) {
+		declared := v.StepPluginCompatibleCapabilities(s.NodeID(), s.StepID())
+		if providerCompatible(provider, declared) {
 			return nil
 		}
-		return []constraint.Objection{s.Raise(ErrPluginProviderIncompatible(), provider)}
+		return []constraint.Objection{s.RaiseWith(
+			ErrPluginProviderIncompatible(),
+			constraint.Uncaptioned(provider),
+			pluginTargetsDetail(declared),
+		)}
 	},
 }
 
@@ -4411,8 +4433,11 @@ var AttachmentPipelineStepProviderCompatible = constraint.Check[
 		if providerCompatible(provider, declared) {
 			return nil
 		}
-		return []constraint.Objection{s.Raise(
-			ErrPluginProviderIncompatible(), s.AttachmentName(), provider,
+		return []constraint.Objection{s.RaiseWith(
+			ErrPluginProviderIncompatible(),
+			constraint.Uncaptioned(s.AttachmentName()),
+			constraint.Uncaptioned(provider),
+			pluginTargetsDetail(declared),
 		)}
 	},
 }
@@ -4488,8 +4513,9 @@ var AttachmentPipelineStepOwnScopeHasAMergedTarget = constraint.Check[
 		if v.ProviderBoundaryAssembly(s.NodeID()) != wasm.BoundaryAssemblyMerge {
 			return nil
 		}
-		return []constraint.Objection{s.Raise(
-			ErrPipelinePatchPreAssembly(), s.AttachmentName(),
+		return []constraint.Objection{s.RaiseWithAdvice(
+			ErrPipelinePatchPreAssembly(), ownScopeOnMergedTargetAdvice,
+			constraint.Uncaptioned(s.AttachmentName()),
 		)}
 	},
 }
@@ -4625,8 +4651,11 @@ var BoundaryAttachmentPipelineStepProviderCompatible = constraint.Check[
 		if providerCompatible(provider, declared) {
 			return nil
 		}
-		return []constraint.Objection{s.Raise(
-			ErrPluginProviderIncompatible(), s.AttachmentName(), provider,
+		return []constraint.Objection{s.RaiseWith(
+			ErrPluginProviderIncompatible(),
+			constraint.Uncaptioned(s.AttachmentName()),
+			constraint.Uncaptioned(provider),
+			pluginTargetsDetail(declared),
 		)}
 	},
 }
