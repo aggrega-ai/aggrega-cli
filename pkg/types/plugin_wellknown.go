@@ -33,6 +33,24 @@ const (
 	WellKnownAnnotationScopeBoundary = "boundary"
 )
 
+// inputKindWords pairs each Recipe input-kind scope with the word a diagnostic
+// or a published page spells that kind with. The standalone-artifacts kind is
+// named the way an author meets it: a Recipe whose whole output is its artifacts.
+var inputKindWords = map[string]string{
+	WellKnownAnnotationScopeSourced:             "sourced",
+	WellKnownAnnotationScopeSynthesized:         "synthesized",
+	WellKnownAnnotationScopeArtifactsStandalone: "artifacts-only",
+}
+
+// InputKindWord returns the user-facing word for a Recipe input kind named by
+// its annotation scope, and false for a scope that names no input kind. It is
+// the one place the three words are spelled; every diagnostic and generated page
+// that names an input kind reads it.
+func InputKindWord(scope string) (string, bool) {
+	word, ok := inputKindWords[scope]
+	return word, ok
+}
+
 // ErrWellKnownAnnotationScope fires when a provider declares a well-known
 // annotation at an input-kind scope its own render-behavior contract does not
 // claim to render — a key declared on the synthesized path by a provider that

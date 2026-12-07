@@ -196,3 +196,20 @@ func TestWellKnownAnnotationScopesReportsEveryOffender(t *testing.T) {
 		}
 	}
 }
+
+// TestInputKindWordSpellsEachInputKindOnce pins the words the one table gives the
+// three Recipe input kinds, and that a scope naming none has no word.
+func TestInputKindWordSpellsEachInputKindOnce(t *testing.T) {
+	for scope, want := range map[string]string{
+		types.WellKnownAnnotationScopeSourced:             "sourced",
+		types.WellKnownAnnotationScopeSynthesized:         "synthesized",
+		types.WellKnownAnnotationScopeArtifactsStandalone: "artifacts-only",
+	} {
+		if got, ok := types.InputKindWord(scope); !ok || got != want {
+			t.Errorf("types.InputKindWord(%q) = %q, %v; want %q", scope, got, ok, want)
+		}
+	}
+	if word, ok := types.InputKindWord(types.WellKnownAnnotationScopeBoundary); ok {
+		t.Errorf("types.InputKindWord(boundary) = %q, true; want no word", word)
+	}
+}

@@ -449,3 +449,14 @@ func TestScanRefusesAProviderWithNeitherEntity(t *testing.T) {
 		t.Errorf("error does not name the generated location %q: %v", generated, err)
 	}
 }
+
+// TestInputKindRowsCarryTheSharedWords pins that every row label is the word the
+// one input-kind table spells for its scope.
+func TestInputKindRowsCarryTheSharedWords(t *testing.T) {
+	for _, kind := range inputKindOrder {
+		word, ok := types.InputKindWord(kind.scope)
+		if !ok || kind.label != word {
+			t.Errorf("row for scope %q is labelled %q, want %q", kind.scope, kind.label, word)
+		}
+	}
+}

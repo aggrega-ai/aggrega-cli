@@ -3651,7 +3651,7 @@ func resolveFeatureRecipes(
 //
 // declaredNodeInputKinds is also what the annotation-support advisory reads, so
 // the two per-kind readings of a node agree on which kinds it renders through;
-// each kind's scope and user-facing name come from classifyNodeInputKind, so an
+// each kind's scope and user-facing name come from inputKindForScope, so an
 // input kind's name is stated once rather than once per reader.
 //
 // A node declaring no input kind at all is passed without the provider's contract
@@ -3757,14 +3757,17 @@ func UnsupportedInputKindMessage(providerName, mode string, caps ProviderContrac
 // provider).
 func supportedKindsList(caps ProviderContract) string {
 	var kinds []string
-	if caps.Sourced {
-		kinds = append(kinds, "sourced")
-	}
-	if caps.Synthesized {
-		kinds = append(kinds, "synthesized")
-	}
-	if caps.ArtifactsStandalone {
-		kinds = append(kinds, "artifacts-only")
+	for _, kind := range []struct {
+		scope     string
+		supported bool
+	}{
+		{types.WellKnownAnnotationScopeSourced, caps.Sourced},
+		{types.WellKnownAnnotationScopeSynthesized, caps.Synthesized},
+		{types.WellKnownAnnotationScopeArtifactsStandalone, caps.ArtifactsStandalone},
+	} {
+		if kind.supported {
+			kinds = append(kinds, inputKindForScope(kind.scope).Display)
+		}
 	}
 	if len(kinds) == 0 {
 		return "none"

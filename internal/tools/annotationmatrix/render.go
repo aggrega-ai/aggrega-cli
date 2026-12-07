@@ -35,19 +35,26 @@ const (
 // grid's rows are named by. It is the order the input kinds are declared in on
 // the render-behavior contract, so the page reads in the same order as the
 // declaration it projects.
-var inputKindOrder = []struct {
+var inputKindOrder = []inputKindRow{
+	newInputKindRow(types.WellKnownAnnotationScopeSourced, func(k types.PluginInputKinds) bool { return k.Sourced }),
+	newInputKindRow(types.WellKnownAnnotationScopeSynthesized, func(k types.PluginInputKinds) bool { return k.Synthesized }),
+	newInputKindRow(types.WellKnownAnnotationScopeArtifactsStandalone, func(k types.PluginInputKinds) bool { return k.ArtifactsStandalone }),
+}
+
+// inputKindRow is one input kind of the grid.
+type inputKindRow struct {
 	// scope is the value a declaration writes.
 	scope string
-	// label is the word the published row carries. It is the input kind's
-	// authored name except for the standalone case, which the page names as an
-	// author encounters it — a Recipe whose whole output is its artifacts.
+	// label is the word the published row carries, read from the one table that
+	// spells an input kind's word.
 	label string
 	// claimed reads the provider's own claim for this kind.
 	claimed func(types.PluginInputKinds) bool
-}{
-	{types.WellKnownAnnotationScopeSourced, "sourced", func(k types.PluginInputKinds) bool { return k.Sourced }},
-	{types.WellKnownAnnotationScopeSynthesized, "synthesized", func(k types.PluginInputKinds) bool { return k.Synthesized }},
-	{types.WellKnownAnnotationScopeArtifactsStandalone, "artifacts-only", func(k types.PluginInputKinds) bool { return k.ArtifactsStandalone }},
+}
+
+func newInputKindRow(scope string, claimed func(types.PluginInputKinds) bool) inputKindRow {
+	label, _ := types.InputKindWord(scope)
+	return inputKindRow{scope: scope, label: label, claimed: claimed}
 }
 
 // renderNodeScopedRegion renders the per-input-kind grid: one row per provider

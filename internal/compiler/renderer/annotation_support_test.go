@@ -370,36 +370,49 @@ func TestWarnUnhonorableAnnotations_SingleKindSentenceIsUnchanged(t *testing.T) 
 	}
 }
 
-// TestClassifyNodeInputKind_Precedence pins the source > workload > artifacts
-// precedence and the scope/word pairing every reader of an input kind's name
-// derives from, so no reader can drift into a second vocabulary.
-func TestClassifyNodeInputKind_Precedence(t *testing.T) {
+// TestInputKindForScope_PairsScopeAndWord pins the scope/word pairing every
+// reader of an input kind's name derives from, so no reader can drift into a
+// second vocabulary.
+func TestInputKindForScope_PairsScopeAndWord(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ scope, wantDisplay string }{
+		{types.WellKnownAnnotationScopeSourced, "sourced"},
+		{types.WellKnownAnnotationScopeSynthesized, "synthesized"},
+		{types.WellKnownAnnotationScopeArtifactsStandalone, "artifacts-only"},
+	} {
+		kind := inputKindForScope(tc.scope)
+		if kind.Scope != tc.scope || kind.Display != tc.wantDisplay {
+			t.Errorf("inputKindForScope(%q) = {Scope:%q Display:%q}, want Display %q",
+				tc.scope, kind.Scope, kind.Display, tc.wantDisplay)
+		}
+	}
+}
+
+// TestInputKindWordsHaveOneHome holds every producer of an input kind's word to
+// the one table: the unsupported-kind list, the enumeration the gate reads, and
+// the word types spells for the scope must be the same string for each kind.
+func TestInputKindWordsHaveOneHome(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name                        string
-		source, workload, artifacts bool
-		wantScope, wantDisplay      string
-		wantOK                      bool
+		scope string
+		caps  ProviderContract
+		alone [3]bool
 	}{
-		{"source wins over workload and artifacts", true, true, true,
-			types.WellKnownAnnotationScopeSourced, "sourced", true},
-		{"workload wins over artifacts", false, true, true,
-			types.WellKnownAnnotationScopeSynthesized, "synthesized", true},
-		{"artifacts only when neither", false, false, true,
-			types.WellKnownAnnotationScopeArtifactsStandalone, "artifacts-only", true},
-		{"none", false, false, false, "", "", false},
+		{types.WellKnownAnnotationScopeSourced, ProviderContract{Sourced: true}, [3]bool{true, false, false}},
+		{types.WellKnownAnnotationScopeSynthesized, ProviderContract{Synthesized: true}, [3]bool{false, true, false}},
+		{types.WellKnownAnnotationScopeArtifactsStandalone, ProviderContract{ArtifactsStandalone: true}, [3]bool{false, false, true}},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			kind, ok := classifyNodeInputKind(tc.source, tc.workload, tc.artifacts)
-			if ok != tc.wantOK {
-				t.Fatalf("ok = %v, want %v", ok, tc.wantOK)
-			}
-			if kind.Scope != tc.wantScope || kind.Display != tc.wantDisplay {
-				t.Errorf("got {Scope:%q Display:%q}, want {Scope:%q Display:%q}",
-					kind.Scope, kind.Display, tc.wantScope, tc.wantDisplay)
-			}
-		})
+		word, ok := types.InputKindWord(tc.scope)
+		if !ok || word == "" {
+			t.Fatalf("types.InputKindWord(%q) = %q, %v; want a word", tc.scope, word, ok)
+		}
+		if got := supportedKindsList(tc.caps); got != word {
+			t.Errorf("supportedKindsList for %q spells %q, want %q", tc.scope, got, word)
+		}
+		declared := declaredNodeInputKinds(tc.alone[0], tc.alone[1], tc.alone[2])
+		if len(declared) != 1 || declared[0].Display != word {
+			t.Errorf("declaredNodeInputKinds for %q = %+v, want one kind spelled %q", tc.scope, declared, word)
+		}
 	}
 }
 
@@ -409,9 +422,9 @@ func TestClassifyNodeInputKind_Precedence(t *testing.T) {
 // from.
 func TestNodeInputKind_ClaimedBy(t *testing.T) {
 	t.Parallel()
-	sourced, _ := classifyNodeInputKind(true, false, false)
-	synthesized, _ := classifyNodeInputKind(false, true, false)
-	artifacts, _ := classifyNodeInputKind(false, false, true)
+	sourced := inputKindForScope(types.WellKnownAnnotationScopeSourced)
+	synthesized := inputKindForScope(types.WellKnownAnnotationScopeSynthesized)
+	artifacts := inputKindForScope(types.WellKnownAnnotationScopeArtifactsStandalone)
 
 	only := ProviderContract{Sourced: true}
 	if !sourced.claimedBy(only) {
@@ -483,32 +496,6 @@ func TestDeclaredNodeInputKinds_EveryCell(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// TestDeclaredNodeInputKinds_NamesMatchTheSingleKindClassifier holds the plural
-// enumeration and the single-kind classifier to one vocabulary. Each is asked
-// about the same lone declaration, and the display name and the annotation scope
-// must agree — so a rename in the classifier cannot leave the gate reporting an
-// input kind by a name no other surface uses.
-func TestDeclaredNodeInputKinds_NamesMatchTheSingleKindClassifier(t *testing.T) {
-	for _, tc := range []struct{ s, w, a bool }{
-		{true, false, false},
-		{false, true, false},
-		{false, false, true},
-	} {
-		classified, ok := classifyNodeInputKind(tc.s, tc.w, tc.a)
-		if !ok {
-			t.Fatalf("classifier reported no kind for a lone declaration (%v,%v,%v)", tc.s, tc.w, tc.a)
-		}
-		enumerated := declaredNodeInputKinds(tc.s, tc.w, tc.a)
-		if len(enumerated) != 1 {
-			t.Fatalf("a lone declaration must enumerate exactly one kind; got %v", enumerated)
-		}
-		if enumerated[0] != classified {
-			t.Errorf("the enumeration and the classifier disagree for (%v,%v,%v): %+v vs %+v",
-				tc.s, tc.w, tc.a, enumerated[0], classified)
-		}
 	}
 }
 

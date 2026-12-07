@@ -6,6 +6,8 @@ package main
 import (
 	"fmt"
 	"strings"
+
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
 // yes and no are the grid's capability marks. The page's curated legend below
@@ -33,7 +35,8 @@ const (
 func renderRegion(providers []provider) (string, error) {
 	var b strings.Builder
 
-	b.WriteString("| Provider | `source:` + `valuesMapping:` | `workload:` | `artifacts:` (alongside) | artifacts-only (standalone) | `omits:` | `boundary.artifacts:` |\n")
+	standaloneWord, _ := types.InputKindWord(types.WellKnownAnnotationScopeArtifactsStandalone)
+	fmt.Fprintf(&b, "| Provider | `source:` + `valuesMapping:` | `workload:` | `artifacts:` (alongside) | %s (standalone) | `omits:` | `boundary.artifacts:` |\n", standaloneWord)
 	b.WriteString("| --- | --- | --- | --- | --- | --- | --- |\n")
 
 	for _, p := range providers {

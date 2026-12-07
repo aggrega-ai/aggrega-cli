@@ -9,7 +9,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
-// nodeInputKind names the one input kind a node's declared inputs classify to:
+// nodeInputKind names one input kind a node's declared inputs commit it to:
 // the scope a provider's annotation support claim is declared at for that kind,
 // and the user-facing word every diagnostic about that kind spells. The two
 // travel together deliberately. A provider's support claim is declared per input
@@ -26,36 +26,20 @@ type nodeInputKind struct {
 	Display string
 }
 
-// classifyNodeInputKind is the one home of the source > workload > artifacts
-// precedence: a node declaring a source or a workload is sourced or synthesized
-// even when it ALSO declares artifacts (those ride through as composed artifacts),
-// and only a node with neither is artifacts-only. ok is false for a node
-// declaring none of the three, which classifies to no input kind at all.
-//
-// It is also the one home of the pairing every reader needs — an input kind's
-// support-claim scope and the word a diagnostic spells it with — which is why
+// inputKindForScope builds the nodeInputKind for an input-kind scope: the scope
+// itself and the user-facing word types.InputKindWord spells it with. It is the
+// one place a scope and its word are paired for the render path, which is why
 // declaredNodeInputKinds builds each of its entries by asking this function
-// rather than naming a scope and a word directly. A second set of literals would
-// agree on the day it was written and would be free to drift afterwards, which is
-// the whole reason this is a function rather than a switch at each reader.
-func classifyNodeInputKind(hasSource, hasWorkload, hasArtifacts bool) (nodeInputKind, bool) {
-	switch {
-	case hasSource:
-		return nodeInputKind{Scope: types.WellKnownAnnotationScopeSourced, Display: "sourced"}, true
-	case hasWorkload:
-		return nodeInputKind{Scope: types.WellKnownAnnotationScopeSynthesized, Display: "synthesized"}, true
-	case hasArtifacts:
-		return nodeInputKind{Scope: types.WellKnownAnnotationScopeArtifactsStandalone, Display: "artifacts-only"}, true
-	}
-	return nodeInputKind{}, false
+// rather than naming a scope and a word directly.
+func inputKindForScope(scope string) nodeInputKind {
+	word, _ := types.InputKindWord(scope)
+	return nodeInputKind{Scope: scope, Display: word}
 }
 
 // declaredNodeInputKinds names every input kind a node's declared inputs commit
-// it to, in source → workload → artifacts order. It is the plural counterpart of
-// classifyNodeInputKind, and the two answer different questions: that one resolves
-// a node to the single kind its mode is NAMED after, while this one enumerates
-// every kind the node actually declares, because a node's output is the sum of its
-// declared kinds rather than the one the precedence picked.
+// it to, in source → workload → artifacts order. A node's output is the sum of
+// its declared kinds, so this enumerates every one of them rather than naming the
+// single kind a mode is called after.
 //
 // Both readers that ask a per-kind question of a node read this one: the
 // capability gate, which needs a provider able to render every declared kind, and
@@ -66,29 +50,25 @@ func classifyNodeInputKind(hasSource, hasWorkload, hasArtifacts bool) (nodeInput
 //
 // artifacts contributes a kind only when it is the sole declaration. Alongside a
 // source or a workload it rides through as composed artifacts, which the
-// standalone-artifacts capability does not govern — the same bound the precedence
-// encodes, stated here as the condition it is. That bound is a property of what
+// standalone-artifacts capability does not govern. That bound is a property of what
 // the kind MEANS rather than a convenience for one reader, which is why it holds
 // for the advisory too: a provider declares annotation support at the
 // standalone-artifacts scope, whose own meaning is a node whose whole output is
 // imported artifact documents, so such a declaration says nothing about a node
 // that also renders a source or a workload.
 //
-// Each kind is obtained by asking classifyNodeInputKind what a node declaring
-// that input ALONE classifies to, rather than by naming the kinds directly. That
-// keeps the scope name and the user-facing word for an input kind in exactly one
-// place: a second set of literals here would agree on the day it was written and
-// would be free to drift from the classifier afterwards.
+// Each kind is built by inputKindForScope, which keeps the scope name and the
+// user-facing word for an input kind in exactly one place.
 func declaredNodeInputKinds(hasSource, hasWorkload, hasArtifacts bool) []nodeInputKind {
 	kinds := make([]nodeInputKind, 0, 3)
-	for _, alone := range [3][3]bool{
-		{hasSource, false, false},
-		{false, hasWorkload, false},
-		{false, false, hasArtifacts && !hasSource && !hasWorkload},
-	} {
-		if kind, ok := classifyNodeInputKind(alone[0], alone[1], alone[2]); ok {
-			kinds = append(kinds, kind)
-		}
+	if hasSource {
+		kinds = append(kinds, inputKindForScope(types.WellKnownAnnotationScopeSourced))
+	}
+	if hasWorkload {
+		kinds = append(kinds, inputKindForScope(types.WellKnownAnnotationScopeSynthesized))
+	}
+	if hasArtifacts && !hasSource && !hasWorkload {
+		kinds = append(kinds, inputKindForScope(types.WellKnownAnnotationScopeArtifactsStandalone))
 	}
 	return kinds
 }

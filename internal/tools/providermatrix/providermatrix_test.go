@@ -313,6 +313,20 @@ func TestRenderRegionStatesItsOwnScope(t *testing.T) {
 	}
 }
 
+// TestRenderRegionNamesTheStandaloneKindByTheSharedWord pins that the
+// standalone-artifacts column header carries the word the one input-kind table
+// spells for that kind.
+func TestRenderRegionNamesTheStandaloneKindByTheSharedWord(t *testing.T) {
+	region, err := renderRegion([]provider{{Name: "alpha", PluginInputKinds: kinds(true, false, false)}})
+	if err != nil {
+		t.Fatalf("renderRegion: %v", err)
+	}
+	word, _ := types.InputKindWord(types.WellKnownAnnotationScopeArtifactsStandalone)
+	if want := "| " + word + " (standalone) |"; !strings.Contains(region, want) {
+		t.Errorf("the header does not carry %q:\n%s", want, region)
+	}
+}
+
 // TestRenderRegionIsDeterministic guards the byte-identity the drift gate rests
 // on: the gate regenerates into a copy and diffs, so a render that varied
 // between runs would report drift against itself.

@@ -363,6 +363,7 @@ func InputKindCapabilityErrors(providerPlugin func(ref string) (types.Plugin, bo
 	// cerrors.Occurrence takes. Were the assertion ever to fail, Occurrence refuses
 	// the nil it leaves rather than building a finding that names no condition.
 	unsupported, _ := renderer.ErrUnsupportedInputKind().(cerrors.Identity)
+	synthesizedWord, _ := types.InputKindWord(types.WellKnownAnnotationScopeSynthesized)
 	var errs []error
 	check := func(kind, identity, provider string, workload types.WorkloadTemplate) {
 		if workload.IsEmpty() {
@@ -373,7 +374,7 @@ func InputKindCapabilityErrors(providerPlugin func(ref string) (types.Plugin, bo
 			return
 		}
 		errs = append(errs, cerrors.Occurrence(unsupported, fmt.Sprintf("%s %q: %s", kind, identity,
-			renderer.UnsupportedInputKindMessage(provider, "synthesized", caps))))
+			renderer.UnsupportedInputKindMessage(provider, synthesizedWord, caps))))
 	}
 	for _, r := range recipes {
 		check("Recipe", r.Metadata.Name+":"+r.Metadata.Version, r.Spec.Capability, r.Spec.Workload)
