@@ -620,7 +620,11 @@ func fragmentEntries(nodeID string, frag map[string]any, mint *outputNameLedger)
 			return fragmentClaim{}, fmt.Errorf("cloudformation-provider: %s in node %q is not a mapping", sectionOutputs, nodeID)
 		}
 		for _, k := range sortedKeys(omap) {
-			name := mint.mint(authoredOutputEntry{component: nodeID, section: sectionExplicitOutputs, entry: k})
+			entry := authoredOutputEntry{component: nodeID, section: sectionExplicitOutputs, entry: k}
+			name := mint.mint(entry)
+			if err := outputLogicalIDLengthRefusal(entry, name); err != nil {
+				return fragmentClaim{}, err
+			}
 			claim.outputs = append(claim.outputs, stackEntry{key: name, value: omap[k]})
 		}
 	}
@@ -630,7 +634,11 @@ func fragmentEntries(nodeID string, frag map[string]any, mint *outputNameLedger)
 			return fragmentClaim{}, fmt.Errorf("cloudformation-provider: %s in node %q is not a mapping", sectionProvides, nodeID)
 		}
 		for _, k := range sortedKeys(pmap) {
-			name := mint.mint(authoredOutputEntry{component: nodeID, section: sectionProvides, entry: k})
+			entry := authoredOutputEntry{component: nodeID, section: sectionProvides, entry: k}
+			name := mint.mint(entry)
+			if err := outputLogicalIDLengthRefusal(entry, name); err != nil {
+				return fragmentClaim{}, err
+			}
 			claim.outputs = append(claim.outputs, stackEntry{key: name, value: map[string]any{"Value": pmap[k]}})
 		}
 	}
@@ -1088,6 +1096,32 @@ func isOutputLogicalIDRune(r rune) bool {
 // node and entry name alone.
 func OutputLogicalID(nodeID, entry string) string {
 	return outputLogicalIDEncoding.Name(nodeID, entry)
+}
+
+// MaxOutputLogicalIDLength is the number of characters CloudFormation admits in
+// the name of a stack Output, 255 in the vendor's published limits for a
+// template. The derived name ([OutputLogicalID]) is checked against it, and the
+// refusal quotes it.
+const MaxOutputLogicalIDLength = 255
+
+// outputLogicalIDLengthRefusal halts, wrapping [plugincondition.ErrPluginOutputNameTooLong],
+// when the Output name derived for an authored entry is longer than
+// [MaxOutputLogicalIDLength], and returns nil otherwise. CloudFormation rejects
+// such a template when the stack is created, so the build stops first and names
+// the component and the entry to shorten.
+//
+// The name is built from both the component and the entry, and an escaped
+// character takes more than one character of it, so the name can be longer than
+// the two authored names written end to end; the message gives its length so the
+// excess is visible.
+func outputLogicalIDLengthRefusal(e authoredOutputEntry, name string) error {
+	if len(name) <= MaxOutputLogicalIDLength {
+		return nil
+	}
+	return cerrors.Wrap(plugincondition.ErrPluginOutputNameTooLong(),
+		cerrors.TranslationError, cerrors.SourceLocation{},
+		fmt.Sprintf("cloudformation-provider: the stack Output name derived for the %s entry %q of component %q is %d characters long, and CloudFormation admits at most %d; the name is built from the component and the entry together, so shorten either the component name or the entry name",
+			e.section, e.entry, e.component, len(name), MaxOutputLogicalIDLength))
 }
 
 // Fragment sections an author reaches the stack's Output names through. Each is

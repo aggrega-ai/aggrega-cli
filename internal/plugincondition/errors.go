@@ -104,6 +104,25 @@ var errPluginOutputNameCollision = cerrors.Register("plugin-output-name-collisio
 		"no view for the rule dispatch to invoke a rule over."),
 })
 
+// ErrPluginOutputNameTooLong indicates that a name a plugin derived for
+// something it produced is longer than the vendor admits. It is keyed on the
+// consequence: the product the output is for rejects the name when the output
+// is deployed, so the build stops before a template the product will refuse is
+// written. The plugin's own sentence names what was derived, the limit and what
+// to shorten.
+//
+// It is one of the conditions a plugin chooses from.
+func ErrPluginOutputNameTooLong() error { return errPluginOutputNameTooLong }
+
+var errPluginOutputNameTooLong = cerrors.Register("plugin-output-name-too-long", cerrors.Meta{
+	ShortCode: "E0390",
+	Message:   "a name a plugin derived for its output is longer than the product admits",
+	RulePlace: cerrors.RuleEvaluatedElsewhere("A guest plugin derives the names of the things it produces, inside its own module, and " +
+		"measures them against the product's limit there; the host's plugin socket raises the condition on the " +
+		"failure that guest returned. The rule runs over the plugin's own output where no view of a " +
+		"compilation reaches, so there is no view for the rule dispatch to invoke a rule over."),
+})
+
 // ErrPluginValueNotRepresentable indicates that a plugin has no representation
 // for a value it was given. It is distinct from having no expression for a
 // construct, and the difference is which repair the author needs: here the
