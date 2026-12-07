@@ -11,12 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 
 	abi "github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/internal/sourcewalk"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -260,9 +260,9 @@ func (e *Engine) describeContext(ctx context.Context) (*wasm.PluginDescriptor, e
 	if e.descriptor != nil || e.descriptorErr != nil {
 		return e.descriptor, e.descriptorErr
 	}
-	resolved, err := e.lookup(e.pluginURI)
+	resolved, err := e.resolveGuest()
 	if err != nil {
-		e.descriptorErr = fmt.Errorf("wasmengine: resolve plugin %q: %w", e.pluginURI, err)
+		e.descriptorErr = err
 		return nil, e.descriptorErr
 	}
 	spec := resolver.PluginSpec(e.pluginURI, resolved)
@@ -316,14 +316,25 @@ func (e *Engine) acquireInstance(ctx context.Context) (*wasm.Plugin, func(), err
 }
 
 // loadInstance resolves the guest's bytes through the lookup and loads a fresh
-// instance through the shared loader. It is the single load site both the
-// fresh-per-crossing and reused-instance paths share.
+// instance through the shared loader. It is the single load site the
+// fresh-per-crossing and reused-instance paths and the codec crossings share.
 func (e *Engine) loadInstance(ctx context.Context) (*wasm.Plugin, error) {
-	resolved, err := e.lookup(e.pluginURI)
+	resolved, err := e.resolveGuest()
 	if err != nil {
-		return nil, fmt.Errorf("wasmengine: resolve plugin %q: %w", e.pluginURI, err)
+		return nil, err
 	}
 	return e.loader.Load(ctx, resolver.PluginSpec(e.pluginURI, resolved))
+}
+
+// resolveGuest resolves the guest's bytes through the lookup. It is the one place
+// a failed resolution is worded, so every crossing that loads the guest names the
+// plugin it could not resolve in the same words.
+func (e *Engine) resolveGuest() (pluginpath.ResolvedPlugin, error) {
+	resolved, err := e.lookup(e.pluginURI)
+	if err != nil {
+		return pluginpath.ResolvedPlugin{}, fmt.Errorf("plugin %q: resolve: %w", e.pluginURI, err)
+	}
+	return resolved, nil
 }
 
 // Close releases the Engine's reused plugin instance, if it holds one. A guest
@@ -360,7 +371,7 @@ func (e *Engine) Render(ctx context.Context, values map[string]any, nodeCtx rend
 	src, ok := nodeCtx.Source.(string)
 	if !ok {
 		return nil, fmt.Errorf(
-			"wasmengine: node %q: internal error — Render dispatched with non-string source %T; the orchestrator resolves spec.source to a filesystem path before dispatch",
+			"internal error: node %q reached its provider with a source of type %T; a source is resolved to a file or directory path before any provider renders it",
 			nodeCtx.NodeID, nodeCtx.Source)
 	}
 
@@ -549,9 +560,9 @@ func (e *Engine) ArtifactTemplateDelimiters() (left, right string) {
 // load failure is returned unchanged: it is the same failure the first render
 // load would raise. AssemblerEngine embeds *Engine and inherits this method.
 func (e *Engine) Warm(ctx context.Context) error {
-	resolved, err := e.lookup(e.pluginURI)
+	resolved, err := e.resolveGuest()
 	if err != nil {
-		return fmt.Errorf("wasmengine: resolve plugin %q: %w", e.pluginURI, err)
+		return err
 	}
 	spec := resolver.PluginSpec(e.pluginURI, resolved)
 	spec.PluginType = wasm.PluginTypeProvider
@@ -632,10 +643,10 @@ func (e *Engine) invoke(ctx context.Context, input renderer.RenderNodeInput, sou
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
 	}); err != nil {
-		return renderer.RenderNodeOutput{}, fmt.Errorf("wasmengine: %w", err)
+		return renderer.RenderNodeOutput{}, err
 	}
 	if err := wasm.GuestDiagnosticSeverities(e.pluginURI, export.Name(), out.Diagnostics); err != nil {
-		return renderer.RenderNodeOutput{}, fmt.Errorf("wasmengine: %w", err)
+		return renderer.RenderNodeOutput{}, err
 	}
 	// Fold any guest-emitted warnings (aggrega_emit_warning host function) into
 	// the output's diagnostics as warn-severity entries, so the two guest
@@ -667,7 +678,7 @@ func (e *Engine) verifyRenderDeterminism(ctx context.Context, plugin *wasm.Plugi
 	}
 	if !bytes.Equal(first, second) {
 		return fmt.Errorf(
-			"wasmengine: node %q (provider %q): two renders of identical input produced different output: %w",
+			"node %q (provider %q): two renders of identical input produced different output: %w",
 			node.ID, node.Provenance.ProviderName, renderer.ErrRenderNondeterministic())
 	}
 	return nil
@@ -675,8 +686,9 @@ func (e *Engine) verifyRenderDeterminism(ctx context.Context, plugin *wasm.Plugi
 
 // surfaceNodeDiagnostics routes a provider guest's render/synthesis diagnostics:
 // warn- and info-severity entries go to the node's warning sink (nil-safe, each
-// located at the node and provider), and halt-severity entries are joined into a
-// returned render error naming the node and provider. Warnings never affect
+// located at the node and provider), and halt-severity entries halt the build
+// with [ErrGuestReportedRenderError], naming the node and provider and carrying
+// every halt-severity message in the guest's order. Warnings never affect
 // emitted bytes, so a node's rendered output is byte-identical whether or not a
 // sink is attached.
 //
@@ -712,8 +724,8 @@ func (e *Engine) surfaceNodeDiagnostics(nodeCtx renderer.NodeRenderContext, diag
 		}
 	}
 	if len(errs) > 0 {
-		return fmt.Errorf("wasmengine: node %q: provider %q reported render errors: %s",
-			nodeCtx.NodeID, nodeCtx.ProviderName, strings.Join(errs, "; "))
+		return guestReportedRenderError(cerrors.SourceLocation{Instance: nodeCtx.NodeID},
+			[]string{fmt.Sprintf("node %q", nodeCtx.NodeID), fmt.Sprintf("provider %q", nodeCtx.ProviderName)}, errs)
 	}
 	return nil
 }
@@ -859,10 +871,10 @@ func (e *Engine) invokeValidate(ctx context.Context, input renderer.RenderNodeIn
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
 	}); err != nil {
-		return nil, fmt.Errorf("wasmengine: %w", err)
+		return nil, err
 	}
 	if err := wasm.GuestDiagnosticSeverities(e.pluginURI, export.Name(), out.Diagnostics); err != nil {
-		return nil, fmt.Errorf("wasmengine: %w", err)
+		return nil, err
 	}
 	diags := out.Diagnostics
 	for _, w := range plugin.DrainWarnings() {
@@ -922,7 +934,7 @@ func (e *Engine) NameBound(ctx context.Context, in renderer.NameBoundInput) (ren
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
 	}); err != nil {
-		return renderer.NameBoundOutput{}, fmt.Errorf("wasmengine: %w", err)
+		return renderer.NameBoundOutput{}, err
 	}
 	return out, nil
 }
@@ -978,7 +990,7 @@ func (e *Engine) RenderedName(ctx context.Context, in renderer.RenderedNameInput
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
 	}); err != nil {
-		return renderer.RenderedNameOutput{}, fmt.Errorf("wasmengine: %w", err)
+		return renderer.RenderedNameOutput{}, err
 	}
 	return out, nil
 }
@@ -1039,7 +1051,7 @@ func (e *Engine) LinkPublish(ctx context.Context, in renderer.LinkPublishInput) 
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
 	}); err != nil {
-		return renderer.LinkPublishOutput{}, fmt.Errorf("wasmengine: %w", err)
+		return renderer.LinkPublishOutput{}, err
 	}
 	return out, nil
 }
@@ -1087,7 +1099,7 @@ func (e *Engine) LinkResolve(ctx context.Context, in renderer.LinkResolveInput) 
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
 	}); err != nil {
-		return renderer.LinkResolveOutput{}, fmt.Errorf("wasmengine: %w", err)
+		return renderer.LinkResolveOutput{}, err
 	}
 	return out, nil
 }
@@ -1153,7 +1165,7 @@ func enumerateSource(source renderSource) (*renderer.SourceListing, error) {
 	}
 	info, err := os.Stat(root)
 	if err != nil {
-		return nil, fmt.Errorf("wasmengine: stat source %q: %w", root, err)
+		return nil, fmt.Errorf("source %q: %w", source.show(root), err)
 	}
 	listing := &renderer.SourceListing{Root: root, RootIsDir: info.IsDir()}
 	if !info.IsDir() {
@@ -1167,7 +1179,7 @@ func enumerateSource(source renderSource) (*renderer.SourceListing, error) {
 		if errors.Is(walkErr, sourcewalk.ErrSymbolicLinkInEntityFiles()) {
 			return nil, walkErr
 		}
-		return nil, fmt.Errorf("wasmengine: enumerate source %q: %w", root, walkErr)
+		return nil, fmt.Errorf("source %q: list its entries: %w", source.show(root), walkErr)
 	}
 	entries := make([]renderer.SourceEntry, 0, len(kept))
 	for _, e := range kept {

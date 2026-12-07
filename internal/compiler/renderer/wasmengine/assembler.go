@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 
 	abi "github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
@@ -260,10 +259,10 @@ func (e *AssemblerEngine) invokeAssemble(ctx context.Context, input renderer.Ass
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
 	}); err != nil {
-		return renderer.AssembleBoundaryOutput{}, fmt.Errorf("wasmengine: %w", err)
+		return renderer.AssembleBoundaryOutput{}, err
 	}
 	if err := wasm.GuestDiagnosticSeverities(e.pluginURI, export.Name(), out.Diagnostics); err != nil {
-		return renderer.AssembleBoundaryOutput{}, fmt.Errorf("wasmengine: %w", err)
+		return renderer.AssembleBoundaryOutput{}, err
 	}
 	// Fold guest-emitted warnings into the assemble output's diagnostics as
 	// warn-severity entries, mirroring the render surface, so both guest
@@ -277,8 +276,9 @@ func (e *AssemblerEngine) invokeAssemble(ctx context.Context, input renderer.Ass
 
 // surfaceAssembleDiagnostics routes a boundary assembler's diagnostics: warning-
 // and info-severity entries go to the dispatch group's warning sink (nil-safe,
-// each naming the boundary it was raised for), and halt-severity entries are
-// joined into a returned error naming the boundary. Warnings never affect
+// each naming the boundary it was raised for), and halt-severity entries halt the
+// build with [ErrGuestReportedRenderError], naming the boundary and carrying
+// every halt-severity message in the guest's order. Warnings never affect
 // emitted bytes.
 //
 // Everything the guest reported travels onward — its severity, its class code,
@@ -301,8 +301,7 @@ func surfaceAssembleDiagnostics(boundaryPath string, diags []renderer.Diagnostic
 		}
 	}
 	if len(errs) > 0 {
-		return fmt.Errorf("wasmengine: boundary %q: assembler reported errors: %s",
-			boundaryPath, strings.Join(errs, "; "))
+		return guestReportedRenderError(cerrors.SourceLocation{}, []string{fmt.Sprintf("boundary %q", boundaryPath)}, errs)
 	}
 	return nil
 }

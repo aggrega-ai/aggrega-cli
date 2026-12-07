@@ -29,4 +29,14 @@
 // listing itself and asks the host to pack the selection it chooses. It is the
 // provider engine the hybrid dispatch selects for a provider that resolves to a
 // Wasm rendering Plugin.
+//
+// A refusal a guest's own reply can provoke names a registered halting condition,
+// because a short code exists so that a reader has something to look up: the
+// findings a guest reports at halt severity while rendering a node or assembling
+// a dispatch group raise [ErrGuestReportedRenderError], and a reply that breaks
+// the socket's contract raises the condition the render core or the Wasm runtime
+// registers for that breach. A refusal that neither a guest's reply nor an
+// authored document can cause — an inconsistency inside the compiler, or a file
+// the machine could not read — stays a plain error, since a condition no user can
+// meet gives a reader nothing to look up.
 package wasmengine

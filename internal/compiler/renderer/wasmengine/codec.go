@@ -10,7 +10,6 @@ import (
 	frp "github.com/aggrega-ai/aggrega-cli/internal/compiler/featurerecipe_pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
-	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 )
 
 // PipelineCodec reports the provider's pipeline codec, driven through its guest
@@ -103,11 +102,7 @@ func invokeCarve(ctx context.Context, e *Engine, input renderer.CarveInput) (ren
 	if err != nil {
 		return renderer.CarveOutput{}, err
 	}
-	resolved, err := e.lookup(e.pluginURI)
-	if err != nil {
-		return renderer.CarveOutput{}, fmt.Errorf("wasmengine: resolve plugin %q: %w", e.pluginURI, err)
-	}
-	plugin, err := e.loader.Load(ctx, resolver.PluginSpec(e.pluginURI, resolved))
+	plugin, err := e.loadInstance(ctx)
 	if err != nil {
 		return renderer.CarveOutput{}, err
 	}
@@ -138,11 +133,7 @@ func invokeReassemble(ctx context.Context, e *Engine, input renderer.ReassembleI
 	if err != nil {
 		return renderer.ReassembleOutput{}, err
 	}
-	resolved, err := e.lookup(e.pluginURI)
-	if err != nil {
-		return renderer.ReassembleOutput{}, fmt.Errorf("wasmengine: resolve plugin %q: %w", e.pluginURI, err)
-	}
-	plugin, err := e.loader.Load(ctx, resolver.PluginSpec(e.pluginURI, resolved))
+	plugin, err := e.loadInstance(ctx)
 	if err != nil {
 		return renderer.ReassembleOutput{}, err
 	}
