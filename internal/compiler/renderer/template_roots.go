@@ -463,7 +463,7 @@ func templateAdmittedSetPhrase(v *templateScopeViolation) (caption, phrase strin
 		root := "." + v.Ref.Segs[0]
 		return root + " defines", templateRootsPhrase(root, v.Admitted)
 	}
-	return "the render context defines", templateRootsPhrase("", v.Admitted)
+	return "this template's scope defines", templateRootsPhrase("", v.Admitted)
 }
 
 // templateUnknownRootErr states the unknown-reference halt every template surface

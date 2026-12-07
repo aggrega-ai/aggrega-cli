@@ -269,7 +269,7 @@ func TestExecutePhaseA_AComponentScopeInjectMappingReadingTheBoundaryViewIsRefus
 				t.Fatalf("the refusal does not carry %v: %v", ErrTemplateUnknownRoot(), err)
 			}
 			text := haltChainText(err)
-			for _, phrase := range []string{".boundary", "injectMapping", "the render context defines .context"} {
+			for _, phrase := range []string{".boundary", "injectMapping", "this template's scope defines .context"} {
 				if !strings.Contains(text, phrase) {
 					t.Errorf("the refusal does not carry %q: %s", phrase, text)
 				}

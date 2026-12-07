@@ -402,3 +402,50 @@ func TestEvalTemplateWithDelims_DownstreamSyntaxIsNotAnAggregaRoot(t *testing.T)
 		t.Errorf("Aggrega-delimited reference did not render: %q", out)
 	}
 }
+
+// TestUnknownRootNamesItsOwnSurface raises the unknown-reference halt on each
+// surface a template is written on, at root level and at key level, and reads the
+// text an author is handed. The surfaces share one constructor, so the wording
+// cannot name the render context on a surface that is not one: it says whose
+// scope was consulted without naming a surface, and the template the sentence
+// already quotes says which surface that is.
+func TestUnknownRootNamesItsOwnSurface(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{
+		`locals["host"]`, `provides["host"]`, `assertions["min_replicas"]`, `source`, `valuesMapping["replicas"]`,
+	} {
+		for _, level := range []struct {
+			label     string
+			violation *templateScopeViolation
+			want      string
+		}{
+			{"root level", &templateScopeViolation{
+				Ref:      gotmpl.RootRef{Segs: []string{"nosuch", "key"}, Path: ".nosuch.key"},
+				Admitted: []string{"values", "infra"},
+				Level:    scopeLevelRoot,
+			}, "this template's scope defines"},
+			{"key level", &templateScopeViolation{
+				Ref:      gotmpl.RootRef{Segs: []string{"context", "nope"}, Path: ".context.nope"},
+				Admitted: []string{"instance_id"},
+				Level:    scopeLevelKey,
+			}, ".context defines"},
+		} {
+			err := templateUnknownRootErr(cerrors.CatalogError, name, level.violation)
+			if !errors.Is(err, ErrTemplateUnknownRoot()) {
+				t.Errorf("%s, %s: not the unknown-reference condition: %v", name, level.label, err)
+			}
+			text := cerrors.CauseChain(err)
+			if !strings.Contains(text, level.want) {
+				t.Errorf("%s, %s: the halt lacks %q.\nfull halt: %s", name, level.label, level.want, text)
+			}
+			if !strings.Contains(text, name) {
+				t.Errorf("%s, %s: the halt does not name the template.\nfull halt: %s", name, level.label, text)
+			}
+			if strings.Contains(text, "render context") {
+				t.Errorf("%s, %s: the halt sends the author to the render context on a surface that is not one.\nfull halt: %s",
+					name, level.label, text)
+			}
+		}
+	}
+}

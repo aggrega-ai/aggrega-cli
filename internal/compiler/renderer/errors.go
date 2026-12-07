@@ -45,7 +45,7 @@ func ErrTemplateUnknownRoot() error { return errTemplateUnknownRoot }
 
 var errTemplateUnknownRoot = cerrors.Register("template-unknown-root", cerrors.Meta{
 	ShortCode: "E0060",
-	Message:   "template references a root the render context does not define",
+	Message:   "template references a root its scope does not define",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
