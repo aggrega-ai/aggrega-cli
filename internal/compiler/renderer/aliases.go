@@ -109,11 +109,7 @@ type (
 	RenderedNode            = rendercore.RenderedNode
 	SourceEntry             = rendercore.SourceEntry
 	SourceFile              = rendercore.SourceFile
-	SourceFileRequest       = rendercore.SourceFileRequest
-	SourceFileResponse      = rendercore.SourceFileResponse
 	SourceListing           = rendercore.SourceListing
-	SourcePackRequest       = rendercore.SourcePackRequest
-	SourcePackResponse      = rendercore.SourcePackResponse
 	SourceProjection        = rendercore.SourceProjection
 	SubChart                = rendercore.SubChart
 	ValidateNodeOutput      = rendercore.ValidateNodeOutput

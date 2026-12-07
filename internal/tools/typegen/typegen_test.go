@@ -2127,3 +2127,47 @@ func main() {
 		t.Errorf("the Go codec's bytes for an inline object differ from the schema-ordered form\n got: %s\nwant: %s", got, want)
 	}
 }
+
+// TestProviderRenderHostTargetSkipsTheSourceCallbackPayloads holds the host
+// provider render codec to the four source-callback payload types living once, in
+// the ABI package both host callbacks read: the target lists them in skipDefs, and
+// the committed host source declares none of them, so the host renderer cannot
+// offer a second copy whose codec is not the one the callbacks speak.
+func TestProviderRenderHostTargetSkipsTheSourceCallbackPayloads(t *testing.T) {
+	payloads := []string{"SourceFileRequest", "SourceFileResponse", "SourcePackRequest", "SourcePackResponse"}
+	const outFile = "providerrender_host_gen.go"
+	tgt, ok := codecTargets[outFile]
+	if !ok {
+		t.Fatalf("no codec target %s", outFile)
+	}
+	skipped := map[string]bool{}
+	for _, n := range tgt.skipDefs {
+		skipped[n] = true
+	}
+	for _, n := range payloads {
+		if !skipped[n] {
+			t.Errorf("target %s does not skip %s", outFile, n)
+		}
+	}
+
+	file := filepath.Join(append(append([]string{}, codecTargetPaths[outFile]...), outFile)...)
+	f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+	if err != nil {
+		t.Fatalf("parse %s: %v", file, err)
+	}
+	declared := map[string]bool{}
+	for _, d := range f.Decls {
+		if gd, ok := d.(*ast.GenDecl); ok {
+			for _, s := range gd.Specs {
+				if ts, ok := s.(*ast.TypeSpec); ok {
+					declared[ts.Name.Name] = true
+				}
+			}
+		}
+	}
+	for _, n := range payloads {
+		if declared[n] {
+			t.Errorf("%s declares %s", outFile, n)
+		}
+	}
+}

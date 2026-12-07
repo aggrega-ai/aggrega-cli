@@ -1490,6 +1490,10 @@ var codecTargets = map[string]codecTarget{
 		crossPackageDefTypes: []string{"renderctx.Diagnostic"},
 		pkgPath:              "github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore",
 		exportTable:          plugintype.Provider,
+		// The source-callback payloads are read and written only by the host
+		// callbacks, which speak the ABI package's own copies; a host copy would
+		// carry a codec nothing calls.
+		skipDefs: []string{"SourceFileRequest", "SourceFileResponse", "SourcePackRequest", "SourcePackResponse"},
 	},
 
 	// Parser socket — guest codecs into aggrega-abi (Go/Rust/TS). A parser turns
