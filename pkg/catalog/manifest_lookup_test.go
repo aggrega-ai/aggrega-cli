@@ -730,7 +730,8 @@ func TestNodeRecipeResolution_RefusesAnUnpinnedInstanceAndResolvesAPinnedOne(t *
 // catalog stays the missing-entity halt. Both halves are asserted together
 // because either alone would pass while the discrimination was broken — a shape
 // diagnostic that also fired for a genuinely absent entity would be a
-// regression. Component and feature paths both, since each has its own branch.
+// regression. The feature path is the one read here; the component path is the
+// rule's over the authored mapping entry.
 func TestVerifyRecipeResolution_ShapeFaultVersusAbsentEntity(t *testing.T) {
 	t.Parallel()
 	const compType = "app/db"
@@ -767,6 +768,8 @@ func TestVerifyRecipeResolution_ShapeFaultVersusAbsentEntity(t *testing.T) {
 	}
 
 	// Shape fault: one segment past the ceiling, naming a recipe that IS present.
+	// The component mapping's own shape fault is the rule's over the authored
+	// mapping entry, asked before this runs; this producer reads the feature axis.
 	shapeErr := c.VerifyRecipeResolution(manifestFor("core/probe/present:1.0.0", "core/probe/cred:1.0.0"), graph)
 	if shapeErr == nil {
 		t.Fatalf("a reference past the segment ceiling must halt")
@@ -781,8 +784,7 @@ func TestVerifyRecipeResolution_ShapeFaultVersusAbsentEntity(t *testing.T) {
 		t.Errorf("a shape fault must not claim the entity is absent; got %v", shapeErr)
 	}
 	for _, want := range []string{
-		`"core/probe/present:1.0.0"`,           // the shape the author typed
-		"3 slash-separated segments",           // and its segment count
+		"3 slash-separated segments",           // the segment count of the shape the author typed
 		resolver.AcceptedRecipeReferenceShapes, // the shapes a reference accepts
 		"correct the mapping value in the Manifest",
 		`"core/probe/cred:1.0.0"`, // the feature twin fires too

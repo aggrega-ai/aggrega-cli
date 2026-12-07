@@ -1455,53 +1455,6 @@ func (c *Catalog) hostTargetCapability(manifest *types.Manifest, graph *types.IR
 	return types.BareCapability(r.Spec.Capability)
 }
 
-// componentRecipeReferenceShapeForVerify reports a component instance whose
-// Manifest mapping names a reference no Recipe reference shape can express.
-//
-// It is what remains here of the per-component resolution reading. Whether an
-// instance resolves to a Recipe at all — unmapped, mapped at a reference the
-// catalog does not hold, mapped at a reference whose version pin is malformed,
-// or matching several version-distinct mapping keys — is a rule declared over the
-// flattened composition and asked where the node set is complete, which is before
-// this runs. Asking it again here would report one violation twice.
-//
-// The shape reading stays because it is a different condition with a different
-// root, and one this function has always been a DELIBERATE second reading of
-// rather than the only one: resolver.ManifestRecipeReferenceFaults judges the
-// same shape over the authored mapping entry and names the key the author wrote,
-// while this is rooted at the component instance whose resolution missed and
-// names the instance and its type — the coordinates an instance-keyed reader has
-// and a mapping-keyed one does not. Do not "unify" the two: the grammar itself
-// is single-sourced in pkg/resolver, which is what keeps them from disagreeing.
-//
-// A reference the shape cannot express is reported as a shape fault rather than
-// as an absent recipe, because the recipe it names may well be in the catalog
-// and calling it absent sends the author looking for the wrong thing. The
-// reading runs only after the lookup misses, so it never changes which
-// references resolve. nil means there is no shape fault to report: the instance
-// resolved, or a rule above reports it — a reference of an accepted shape whose
-// version pin is malformed included.
-func (c *Catalog) componentRecipeReferenceShapeForVerify(manifest *types.Manifest, instanceName, componentType string) error {
-	uri, ok, err := ComponentRecipeURI(manifest, instanceName, componentType)
-	if err != nil || !ok {
-		// A refused lookup names no reference, so there is no shape to judge; the
-		// refusal itself is the rule's above.
-		return nil
-	}
-	if _, found := c.RecipeByURI(uri); found {
-		return nil
-	}
-	if n, tooMany := resolver.RecipeReferenceSegments(uri); tooMany {
-		return fmt.Errorf("%w: component %q (type %q): the Manifest maps it to %q, which carries %d slash-separated segments; a recipe reference accepts %s; correct the mapping value in the Manifest", resolver.ErrMalformedRecipeReference(), instanceName, componentType, uri, n, resolver.AcceptedRecipeReferenceShapes)
-	}
-	if segment, pinned := resolver.RecipeReferenceCapabilityPin(uri); pinned {
-		return resolver.PinnedCapabilityReferenceFault(
-			fmt.Sprintf("component %q (type %q): the Manifest maps it to", instanceName, componentType),
-			uri, segment, "recipe reference")
-	}
-	return nil
-}
-
 // mappedRecipePinFault reports a Manifest mapping value that resolved to no
 // feature recipe and whose version pin is malformed, rooted at the feature
 // instance whose resolution missed: the pin names no version, so the fault is
@@ -1533,10 +1486,9 @@ func mappedRecipePinFault(uri, instanceName, featureType string) error {
 // suggests; the author chooses; the Manifest records). nil means the instance
 // resolves cleanly.
 //
-// It still carries the whole reading, where the component side carries only the
-// reference-shape half: the two attachment axes it is walked over are not the
-// node axis, so the rule asked over the flattened composition — which is keyed by
-// node — is not asked about them and nothing here would be reported twice.
+// It carries the whole reading: the two attachment axes it is walked over are not
+// the node axis, so the rule asked over the flattened composition — which is keyed
+// by node — is not asked about them and nothing here would be reported twice.
 //
 // An unmapped instance's candidates are the FeatureRecipes implementing the type
 // at the version feature resolves it to, so a type the Aggregate writes with no
@@ -1682,15 +1634,14 @@ func unmappedFeatureFault(instanceName, featureType, requested string, implement
 // diagnostic. The mapping-only cascade matches the renderer's — the catalog
 // never chooses a recipe by spec.implements.
 //
-// The component axis is walked here for one condition only: a mapping value whose
-// SHAPE no recipe reference can express, which the rules over the composition pass
-// over. Whether a component instance resolves to a recipe at all — a malformed
-// version pin on the value it is mapped to included — is a rule declared over the
-// flattened composition, asked where the node set is complete — which is earlier
-// than this, and is the only point at which a component a sub-aggregate
-// contributed is in the set being walked. A build carrying such a fault therefore
-// halts before this runs, and asking the same question here would report one
-// violation twice.
+// The component axis is not walked here. Whether a component instance resolves to
+// a recipe at all — a mapping value whose shape no recipe reference can express
+// and a malformed version pin on the value it is mapped to included — is a rule
+// declared over the flattened composition, asked where the node set is complete —
+// which is earlier than this, and is the only point at which a component a
+// sub-aggregate contributed is in the set being walked. A build carrying such a
+// fault therefore halts before this runs, and asking the same question here would
+// report one violation twice.
 //
 // A Manifest name-tier key naming nothing in the build is not reported here
 // either: that is a rule over the Manifest's own mapping entries, declared as
@@ -1727,12 +1678,6 @@ func (c *Catalog) resolutionFindings(manifest *types.Manifest, graph *types.IRGr
 		return nil
 	}
 	var errs []error
-	for _, nodeID := range graph.Spec.Nodes.Keys() {
-		node, _ := graph.Spec.Nodes.Get(nodeID)
-		if err := c.componentRecipeReferenceShapeForVerify(manifest, nodeID, node.Component); err != nil {
-			errs = append(errs, err)
-		}
-	}
 	for nodeID, feats := range graph.Spec.FeatureValuesMapping.All() {
 		target := c.hostTargetCapability(manifest, graph, nodeID)
 		for instName, entry := range feats.All() {
