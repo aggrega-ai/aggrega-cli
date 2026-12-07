@@ -134,7 +134,7 @@ func aggregateTopologyInputs(ctx context.Context, rw *workspaceconfig.ResolvedWo
 		return resolver.CatalogLookup{}, nil, "", err
 	}
 	if len(extErrs) > 0 {
-		return resolver.CatalogLookup{}, nil, "", fmt.Errorf("resolve extends: %s", extErrs[0].Error())
+		return resolver.CatalogLookup{}, nil, "", fmt.Errorf("resolve extends: %w", extErrs[0])
 	}
 	return cat.CatalogLookup(), cat.SubAggregateLoader(), wsRoot, nil
 }

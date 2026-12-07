@@ -353,6 +353,9 @@ func (e *ValidationError) Error() string {
 
 // Unwrap returns the sentinel error for errors.Is matching.
 func (e *ValidationError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
 	return e.detail.Err
 }
 

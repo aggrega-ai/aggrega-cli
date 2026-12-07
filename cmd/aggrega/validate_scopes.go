@@ -161,7 +161,7 @@ func renderCatalogWide(res validateops.CatalogResult, loadErr error, diagOut, ou
 	}
 	if len(res.ExtendsErrs) > 0 {
 		for _, e := range res.ExtendsErrs {
-			fmt.Fprintf(diagOut, "  extends: %s\n", cerrors.CauseChain(e))
+			fmt.Fprint(diagOut, releaseFinding("extends", e))
 		}
 		return fmt.Errorf("catalog validation failed: %d extends resolution error(s)", len(res.ExtendsErrs))
 	}

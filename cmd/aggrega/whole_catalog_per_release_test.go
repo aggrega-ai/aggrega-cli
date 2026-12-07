@@ -16,6 +16,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/lintops"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
+	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -258,5 +259,48 @@ func TestWholeCatalogLintThroughTheCommandTreeRunsOncePerRelease(t *testing.T) {
 	}
 	if strings.Contains(out, "conventions checked:") || strings.Contains(out, "reads variant-a") {
 		t.Errorf("the human report leaked onto the structured stream:\n%s", out)
+	}
+}
+
+// TestExtendsFaultPrintsItsCategoryOnValidateCatalog plants two Features that
+// extend each other and holds the whole-catalog report to the head every other
+// category of the same report carries: the extends line opens with the fault's
+// own bracketed category and short code, read from the condition it carries.
+func TestExtendsFaultPrintsItsCategoryOnValidateCatalog(t *testing.T) {
+	t.Parallel()
+	cyclic := func(name, parent string) string {
+		return "apiVersion: aggrega.ai/v1beta1\nkind: Feature\nmetadata:\n  name: " + name +
+			"\n  version: 1.0.0\n  description: One half of a cycle.\n  labels:\n    feature.aggrega.ai/kind: secret\n" +
+			"spec:\n  extends: " + parent + "\n"
+	}
+	rw := perReleaseCatalogWorkspace(t, twoVariantsConfig,
+		[]string{"release-a.yaml", "release-b.yaml", "release-off.yaml"},
+		map[string]string{
+			"variant-a/feature/secret-value.yaml": perReleaseFeature(""),
+			"variant-b/feature/cycle-a.yaml":      cyclic("core/cycle-a", "core/cycle-b"),
+			"variant-b/feature/cycle-b.yaml":      cyclic("core/cycle-b", "core/cycle-a"),
+		})
+	passes := passesFor(t, rw, nil)
+
+	var out, diag bytes.Buffer
+	if err := reportCatalogPasses(t.Context(), rw, passes, &diag, &out); err == nil {
+		t.Fatalf("a cyclic extends chain was not a failing verdict; diag:\n%s", diag.String())
+	}
+	var line string
+	for _, l := range strings.Split(diag.String(), "\n") {
+		if strings.HasPrefix(l, "  extends:") {
+			line = l
+			break
+		}
+	}
+	if line == "" {
+		t.Fatalf("no extends line on the diagnostic stream:\n%s", diag.String())
+	}
+	code, ok := cerrors.ShortCodeOf(validator.ErrCyclicExtension())
+	if !ok {
+		t.Fatal("the cyclic-extension condition reports no short code")
+	}
+	if !strings.Contains(line, "[") || !strings.Contains(line, code+"]") {
+		t.Errorf("the extends line carries no bracketed category head with %s:\n%s", code, line)
 	}
 }

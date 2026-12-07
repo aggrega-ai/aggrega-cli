@@ -238,7 +238,7 @@ func loadCatalogLookup(ctx context.Context, rw *workspaceconfig.ResolvedWorkspac
 		return resolver.CatalogLookup{}, err
 	}
 	if len(extErrs) > 0 {
-		return resolver.CatalogLookup{}, fmt.Errorf("resolve extends: %s", extErrs[0].Error())
+		return resolver.CatalogLookup{}, fmt.Errorf("resolve extends: %w", extErrs[0])
 	}
 	return cat.CatalogLookup(), nil
 }

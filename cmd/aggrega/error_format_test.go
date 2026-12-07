@@ -858,3 +858,25 @@ func TestFormatCompilerError_RollUpWithNoSummary_RendersAsBefore(t *testing.T) {
 		t.Errorf("a roll-up with no Summary renders differently from the same refusals joined\n--- got ---\n%s\n--- want ---\n%s", got, want)
 	}
 }
+
+// TestFormatCompilerError_TypedNilArms_DoNotPanic hands every structured-type arm
+// of the renderer a nil pointer of its type, bare and under a wrap, and asserts
+// the renderer returns. A nil pointer of an error type is a value a caller can
+// hold by mistake; the renderer must not fault on the one diagnostic meant to
+// report a fault.
+func TestFormatCompilerError_TypedNilArms_DoNotPanic(t *testing.T) {
+	t.Parallel()
+	for name, err := range map[string]error{
+		"compiler error":      (*cerrors.CompilerError)(nil),
+		"resolver error":      (*resolver.ResolverError)(nil),
+		"workload validation": (*validator.WorkloadValidationError)(nil),
+		"validation error":    (*validator.ValidationError)(nil),
+		"analysis error":      (*analyzer.AnalysisError)(nil),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_ = formatCompilerError(err)
+			_ = formatCompilerError(fmt.Errorf("step: %w", err))
+		})
+	}
+}

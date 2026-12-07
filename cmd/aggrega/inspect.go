@@ -596,7 +596,7 @@ func inspectCatalogEntity(ctx context.Context, rw *workspaceconfig.ResolvedWorks
 		return err
 	}
 	if len(extErrs) > 0 {
-		return fmt.Errorf("resolve extends: %s", extErrs[0].Error())
+		return fmt.Errorf("resolve extends: %w", extErrs[0])
 	}
 	// A name that matches nothing is refused rather than rendered as an entity
 	// with nothing in it, which is what an empty view of a mistyped name would
@@ -956,7 +956,7 @@ func renderReleaseFile(ctx context.Context, rw *workspaceconfig.ResolvedWorkspac
 		return err
 	}
 	if len(extErrs) > 0 {
-		return fmt.Errorf("resolve extends: %s", extErrs[0].Error())
+		return fmt.Errorf("resolve extends: %w", extErrs[0])
 	}
 
 	releaseDir := filepath.Dir(releasePath)

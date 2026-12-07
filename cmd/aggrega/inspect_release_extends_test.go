@@ -6,10 +6,14 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
 )
 
 // inspectExtendsChild is a Release that names its parent and nothing else, so its
@@ -204,5 +208,41 @@ func TestInspectComposesTheManifestsOwnExtendsChain(t *testing.T) {
 				t.Errorf("output does not carry %q; got:\n%s", realized, out)
 			}
 		})
+	}
+}
+
+// TestExtendsFaultPrintsItsCategoryOnInspect inspects a catalog entity over two
+// Features that extend each other and holds the rendered failure to the head the
+// fault carries: the extends fault reaches the renderer as the structured error
+// it is, so its category and short code lead the diagnostic.
+func TestExtendsFaultPrintsItsCategoryOnInspect(t *testing.T) {
+	root := t.TempDir()
+	cyclic := func(name, parent string) string {
+		return "apiVersion: aggrega.ai/v1beta1\nkind: Feature\nmetadata:\n  name: " + name +
+			"\n  version: 1.0.0\n  description: One half of a cycle.\n  labels:\n    feature.aggrega.ai/kind: secret\n" +
+			"spec:\n  extends: " + parent + "\n"
+	}
+	catalogRoot := filepath.Join(root, "catalog")
+	writeFixture(t, filepath.Join(catalogRoot, "features", "cycle-a.yaml"), cyclic("core/cycle-a", "core/cycle-b"))
+	writeFixture(t, filepath.Join(catalogRoot, "features", "cycle-b.yaml"), cyclic("core/cycle-b", "core/cycle-a"))
+	t.Chdir(root)
+
+	var buf bytes.Buffer
+	err := inspectCatalogEntity(context.Background(), resolveTempWorkspace(t, tempWorkspaceOptions{Root: root}),
+		"core/cycle-a", []string{catalogRoot}, testInspectOptions(&buf))
+	if err == nil {
+		t.Fatalf("inspecting an entity of a cyclic extends chain succeeded:\n%s", buf.String())
+	}
+	var ve *validator.ValidationError
+	if !errors.As(err, &ve) {
+		t.Fatalf("the extends fault lost its structured type on the way out: %v", err)
+	}
+	code, ok := cerrors.ShortCodeOf(validator.ErrCyclicExtension())
+	if !ok {
+		t.Fatal("the cyclic-extension condition reports no short code")
+	}
+	first := strings.SplitN(formatCompilerError(err), "\n", 2)[0]
+	if !strings.HasPrefix(first, "[") || !strings.Contains(first, code+"]") {
+		t.Errorf("the first line carries no bracketed category head with %s:\n%s", code, first)
 	}
 }

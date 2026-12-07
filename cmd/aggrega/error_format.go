@@ -6,6 +6,7 @@ package main
 import (
 	stderrors "errors"
 	"fmt"
+	"reflect"
 	"sort"
 	"strings"
 
@@ -153,6 +154,11 @@ const (
 // rendering as a continuation however many conversions and forks it crosses.
 func formatCompilerErrorAt(err error, pos diagnosticPosition) string {
 	if err == nil {
+		return ""
+	}
+	// A nil pointer of an error type is an error value that holds nothing, and
+	// every method of its type that reads a field would fault on it.
+	if v := reflect.ValueOf(err); v.Kind() == reflect.Pointer && v.IsNil() {
 		return ""
 	}
 	// Multi-error chains FIRST — see the branch order documented above.

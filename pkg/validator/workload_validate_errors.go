@@ -179,6 +179,9 @@ func (e *WorkloadValidationError) Error() string {
 
 // Unwrap returns the sentinel for errors.Is matching.
 func (e *WorkloadValidationError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
 	return e.Err
 }
 

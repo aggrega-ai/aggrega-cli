@@ -1016,6 +1016,9 @@ func (e *ResolverError) namesADocumentOtherThan(kind string) bool {
 }
 
 func (e *ResolverError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
 	return e.Err
 }
 
