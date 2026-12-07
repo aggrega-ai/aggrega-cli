@@ -11,14 +11,19 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
 )
 
-// TestWorkloadReferenceEndpointPairReportsThroughForm pins that a
-// form: reference workload without an endpoint is judged by ValidateWorkloadForm,
-// whose sentence names what to set. The Workload schema lets that shape
-// through, so the specific halt is the one an author reads.
+// TestWorkloadReferenceEndpointPairReportsThroughForm pins that the pairing of
+// form: reference and endpoint is judged by ValidateWorkloadForm, whose
+// sentence names what to change, in both directions: a reference workload
+// without an endpoint, and an endpoint on another form. The Workload schema
+// lets both shapes through, so the specific halt is the one an author reads.
+// The workload on another form carries containers, which the schema still
+// requires there.
 func TestWorkloadReferenceEndpointPairReportsThroughForm(t *testing.T) {
 	t.Parallel()
 
 	referenceNoEndpoint := &types.Workload{APIVersion: "aggrega.ai/v1beta1", Kind: "Workload", Form: WorkloadFormReference}
+	statelessWithEndpoint := &types.Workload{APIVersion: "aggrega.ai/v1beta1", Kind: "Workload", Form: WorkloadFormStateless, Endpoint: "api.example.com"}
+	statelessWithEndpoint.Containers.Set("main", types.ContainerSpec{Image: "app:1.0"})
 
 	cases := []struct {
 		name string
@@ -26,6 +31,7 @@ func TestWorkloadReferenceEndpointPairReportsThroughForm(t *testing.T) {
 		want error
 	}{
 		{"reference form without endpoint", referenceNoEndpoint, ErrReferenceFormRequiresEndpoint()},
+		{"endpoint on a form other than reference", statelessWithEndpoint, ErrEndpointRequiresReferenceForm()},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

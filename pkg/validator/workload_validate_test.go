@@ -330,11 +330,36 @@ func TestValidateWorkload_Reference_WithContainers_Fails(t *testing.T) {
 	}
 }
 
-func TestValidateWorkload_NonReference_WithEndpoint_Fails(t *testing.T) {
+// TestValidateWorkload_NonReference_WithEndpoint_DefersToForm pins that the
+// schema stage lets an endpoint on a form other than reference through: the
+// pairing is judged by the rendering core's form check, which names what to
+// change.
+func TestValidateWorkload_NonReference_WithEndpoint_DefersToForm(t *testing.T) {
 	t.Parallel()
 	w := minimalWorkload() // stateless with containers
 	w.Endpoint = "api.example.com"
+	if err := validator.ValidateWorkload(w, "", "", ""); err != nil {
+		t.Fatalf("an endpoint without form: reference is judged by the form check, not the schema, got %v", err)
+	}
+}
+
+// TestValidateWorkload_NonReference_WithPort_Fails pins that the schema still
+// refuses a port on a form other than reference: no later check reads it there.
+func TestValidateWorkload_NonReference_WithPort_Fails(t *testing.T) {
+	t.Parallel()
+	w := minimalWorkload() // stateless with containers
+	w.Port = 443
 	if err := validator.ValidateWorkload(w, "", "", ""); !errors.Is(err, validator.ErrWorkloadValidation()) {
-		t.Fatalf("non-reference with endpoint should fail schema, got %v", err)
+		t.Fatalf("non-reference with port should fail schema, got %v", err)
+	}
+}
+
+// TestValidateWorkload_NonReference_NoContainers_Fails pins that the schema
+// still requires containers on a form other than reference.
+func TestValidateWorkload_NonReference_NoContainers_Fails(t *testing.T) {
+	t.Parallel()
+	w := &types.Workload{APIVersion: "aggrega.ai/v1beta1", Kind: "Workload", Form: "stateless"}
+	if err := validator.ValidateWorkload(w, "", "", ""); !errors.Is(err, validator.ErrWorkloadValidation()) {
+		t.Fatalf("non-reference without containers should fail schema, got %v", err)
 	}
 }
