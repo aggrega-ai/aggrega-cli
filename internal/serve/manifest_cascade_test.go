@@ -687,3 +687,44 @@ func TestCascadeAttemptFullTraceReadsInExecutionOrder(t *testing.T) {
 		prev = at
 	}
 }
+
+// TestFullTraceIsEmptyForAResolvedStep pins the early return that keeps the
+// trace to the exhausted-cascade path: an attempt that resolved a Release at
+// step 1 or step 2 has no trace to give.
+func TestFullTraceIsEmptyForAResolvedStep(t *testing.T) {
+	t.Parallel()
+	for _, step := range []int{1, 2} {
+		attempt := cascadeAttempt{
+			ResolvedStep:               step,
+			AuthoringReleaseConfigured: true,
+			MarkerFilePresent:          true,
+			MarkerFileTarget:           "active.yaml",
+		}
+		if got := attempt.fullTrace(); got != "" {
+			t.Errorf("ResolvedStep %d: fullTrace() = %q, want the empty string", step, got)
+		}
+	}
+}
+
+// TestFullTraceNamesEachUnresolvedStep pins the three step lines an attempt
+// that resolved nothing gives, before the Aggregate-only fallback line.
+func TestFullTraceNamesEachUnresolvedStep(t *testing.T) {
+	t.Parallel()
+	trace := cascadeAttempt{}.fullTrace()
+	for _, want := range []string{
+		"  step 1 (build.authoring_release in .aggrega-config.yaml): not configured",
+		"  step 2 (.aggrega/active-release marker): not present",
+		"  step 3 (single-Release heuristic): zero Release files found in workspace",
+	} {
+		found := false
+		for _, line := range strings.Split(trace, "\n") {
+			if line == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("trace has no line %q; got:\n%s", want, trace)
+		}
+	}
+}

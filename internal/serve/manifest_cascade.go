@@ -727,7 +727,8 @@ func (a cascadeAttempt) fullTrace() string {
 	case a.AuthoringReleaseLoadError != nil:
 		lines = append(lines, fmt.Sprintf("  step 1 (build.authoring_release): configured but failed to load — %v", a.AuthoringReleaseLoadError))
 	default:
-		lines = append(lines, "  step 1 (build.authoring_release): configured and loaded")
+		// Unreachable: a configured, loaded step 1 resolves, and a resolved step returns before this trace.
+		lines = append(lines, "  step 1 (build.authoring_release): resolved; a resolved step returns before this trace is built")
 	}
 
 	// Step 2 — .aggrega/active-release marker
@@ -742,7 +743,8 @@ func (a cascadeAttempt) fullTrace() string {
 	case a.MarkerFileLoadError != nil:
 		lines = append(lines, fmt.Sprintf("  step 2 (.aggrega/active-release marker): target %q failed to load — %v", a.MarkerFileTarget, a.MarkerFileLoadError))
 	default:
-		lines = append(lines, fmt.Sprintf("  step 2 (.aggrega/active-release marker): target %q resolved", a.MarkerFileTarget))
+		// Unreachable: a resolved step 2 returns before this trace is built.
+		lines = append(lines, "  step 2 (.aggrega/active-release marker): resolved; a resolved step returns before this trace is built")
 	}
 
 	// Step 3 — single-Release heuristic
