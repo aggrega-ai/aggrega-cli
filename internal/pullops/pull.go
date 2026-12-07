@@ -898,7 +898,7 @@ func Run(ctx context.Context, cfg Config) (Result, error) {
 	// from live config — the entity axis stays invariant to a config edit
 	// afterwards.
 	if err := closure.ResolveProviderSocketEntities(ctx, &cl, wsCfg.Plugins.Providers, lookup); err != nil {
-		return Result{}, err
+		return Result{}, withProviderRetractionRoute(err)
 	}
 	// The post-fetch consumers — closure-library discovery, closure-scoped
 	// validation, and the source-descent SubAggregateLoader below — read the view
