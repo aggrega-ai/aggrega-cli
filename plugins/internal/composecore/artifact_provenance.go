@@ -47,7 +47,7 @@ import (
 // The two outcomes are exhaustive, and neither is silent. When the fragment
 // declares at least one service, the placed bytes carry the provenance and the
 // warning is empty. When it declares none — a fragment contributing only
-// top-level networks, volumes or configs — the bytes go back unchanged and the
+// top-level volumes, configs or models — the bytes go back unchanged and the
 // warning names the artifact, which the guest raises as the
 // artifact-provenance-skipped diagnostic. Compose stamps provenance on service
 // labels, so a fragment with no service has no site for it, and saying so is the
@@ -152,7 +152,7 @@ func stampDocServiceProvenance(name string, doc *yaml.Node, provenance map[strin
 // missed one.
 func artifactServiceProvenanceSkipWarning(filename string) string {
 	return fmt.Sprintf(
-		"artifact %q: skipped provenance label injection — the fragment declares no compose service. Compose carries build provenance as service labels, so a fragment contributing only top-level networks, volumes or configs carries none; the services this component emits elsewhere carry the full set.",
+		"artifact %q: skipped provenance label injection — the fragment declares no compose service. Compose carries build provenance as service labels, so a fragment contributing only top-level volumes, configs or models carries none; the services this component emits elsewhere carry the full set.",
 		filename,
 	)
 }

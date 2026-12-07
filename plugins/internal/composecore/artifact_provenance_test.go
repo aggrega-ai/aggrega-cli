@@ -142,6 +142,28 @@ func TestSpliceArtifactServiceProvenance_ServicelessFragmentWarnsRatherThanPassi
 	}
 }
 
+// TestSpliceArtifactServiceProvenance_ServicelessWarningNamesOnlyCarriedKeys
+// pins that the skip warning lists the top-level keys a compose fragment can
+// carry without a service. A top-level networks entry halts the build before the
+// splice, so a warning naming it would send the author after a shape that never
+// reaches this branch.
+func TestSpliceArtifactServiceProvenance_ServicelessWarningNamesOnlyCarriedKeys(t *testing.T) {
+	t.Parallel()
+	src := []byte("volumes:\n  db-archive:\n    driver: local\n")
+	_, warning, err := SpliceArtifactServiceProvenance("db-volume.yaml", src, hostLabels(), hostAnnotations(), 2, false)
+	if err != nil {
+		t.Fatalf("SpliceArtifactServiceProvenance: %v", err)
+	}
+	if strings.Contains(warning, "networks") {
+		t.Errorf("the warning must not name networks, which halts before the splice; got %q", warning)
+	}
+	for _, key := range []string{"volumes", "configs", "models"} {
+		if !strings.Contains(warning, key) {
+			t.Errorf("the warning must name the carried key %q; got %q", key, warning)
+		}
+	}
+}
+
 // TestSpliceArtifactServiceProvenance_EveryDocumentOfAStreamIsStamped pins that
 // the placer walks the whole stream. A placer reading only the first document
 // would stamp it, report success, and leave the rest unstamped and unreported —
