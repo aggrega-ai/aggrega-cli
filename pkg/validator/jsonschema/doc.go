@@ -186,8 +186,16 @@
 //
 // # What it is not the authority for
 //
-// Two bounds, both deliberate, and neither of them silent: each refuses the
+// Its bounds are deliberate, and none of them is silent: each refuses the
 // schema when the validator is built, naming the position.
+//
+// A document is checked as JSON Schema 2020-12 at every position, so one whose
+// root declares any other dialect is refused, naming the $schema keyword: in
+// draft-07, say, what stands beside a reference is ignored and dependencies and
+// a list of items are read, and checked as 2020-12 such a document would be
+// judged by rules it was not written to. A dialect written below the root is
+// read as the schema library reads one there, which is not at all: the
+// position holding it is judged by the root's dialect like every other.
 //
 // unevaluatedProperties and unevaluatedItems are walked only where what
 // counts as already-reached is computable from the position that declares

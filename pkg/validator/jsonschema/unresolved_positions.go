@@ -70,13 +70,29 @@ func memberPointer(pointer, keyword, member string) string {
 // the stem is lengthened to differ from every definition the document declares.
 const carriedNameStem = "carried-"
 
-// draft-07 is the one dialect besides 2020-12 the schema library validates, and the
-// only one whose identifiers and anchors it reads differently; these are the two
-// spellings of its meta-schema it recognises.
-const (
-	draft07Dialect       = "http://json-schema.org/draft-07/schema#"
-	draft07SecureDialect = "https://json-schema.org/draft-07/schema#"
-)
+// dialect2020 is the meta-schema address naming JSON Schema 2020-12, the dialect
+// the validator judges every position of a document by.
+const dialect2020 = "https://json-schema.org/draft/2020-12/schema"
+
+// refuseOtherDialect refuses a document whose root declares a dialect other than
+// JSON Schema 2020-12. The walk stands every position up as a schema of its own
+// and checks it as 2020-12, and keywords mean different things in other dialects
+// — draft-07 ignores everything beside a reference, reads dependencies and an
+// items list, and spells an anchor as an identifier — so a document written in
+// one would be judged by rules it was not written to. A root declaring no
+// dialect is read as 2020-12, as the schema library reads it.
+func refuseOtherDialect(document *jsonschema.Schema) error {
+	if document.Schema == "" || document.Schema == dialect2020 {
+		return nil
+	}
+	return &AdapterError{
+		Path:    "",
+		Keyword: "$schema",
+		Message: "the schema declares the dialect " + strconv.Quote(document.Schema) + ", and the validator checks a " +
+			"document as JSON Schema 2020-12 only; declare " + strconv.Quote(dialect2020) + " or leave $schema out",
+		Err: ErrSchemaResolve(),
+	}
+}
 
 // carriedDocument is a schema document with every reference it holds pointed at
 // a definition at its root, ready for the walk to stand each position up.
@@ -98,9 +114,10 @@ type carriedDocument struct {
 // returns it with what a diagnostic cites for each definition it added.
 //
 // A document whose references all name one of its root definitions by name, and
-// which declares no anchor, no identifier below its root and no draft-07
-// definitions block, needs nothing carried and is returned as it is — every
-// schema shipped with the compiler is one.
+// which declares no anchor, no identifier below its root, no draft-07
+// definitions block and no dialect other than 2020-12 below its root, needs
+// nothing carried and is returned as it is — every schema shipped with the
+// compiler is one.
 //
 // A document that does need carrying is first resolved whole, because carrying
 // reads its references the way the library resolved them, and a document the
@@ -173,7 +190,9 @@ func carryReferences(document *jsonschema.Schema) (carriedDocument, error) {
 // does not carry: a reference other than one naming a root definition by name, a
 // dynamic reference, an anchor, an identifier below the root, or the draft-07
 // definitions block, which the definitions carried onto a position do not
-// include.
+// include. A dialect declared below the root other than 2020-12 counts too: the
+// schema library reads a document's dialect off its root alone, while a position
+// standing up on its own would read one written there as its own.
 func needsCarrying(document *jsonschema.Schema) bool {
 	var visit func(s *jsonschema.Schema) bool
 	visit = func(s *jsonschema.Schema) bool {
@@ -183,7 +202,7 @@ func needsCarrying(document *jsonschema.Schema) bool {
 			}
 		}
 		if s.DynamicRef != "" || s.Anchor != "" || s.DynamicAnchor != "" || s.Definitions != nil ||
-			(s != document && s.ID != "") {
+			(s != document && s.ID != "") || (s != document && s.Schema != "" && s.Schema != dialect2020) {
 			return true
 		}
 		for _, child := range subSchemas(s) {
@@ -260,9 +279,11 @@ type carrying struct {
 // reference names a root definition, an identifier would only move what such a
 // reference is read against, and an anchor is named by nothing; a schema copied
 // into the definitions also appears where it was written, and the two copies
-// would otherwise declare one anchor twice. The draft-07 definitions block is
-// carried under the 2020-12 keyword, which is the one the walk carries onto a
-// position. A carried definition drops the definitions it declares, which no
+// would otherwise declare one anchor twice. A dialect declared below the root is
+// dropped too: the library judges the whole document by its root's, and a
+// position standing up on its own would otherwise be judged by the one written
+// there. The draft-07 definitions block is carried under the 2020-12 keyword,
+// which is the one the walk carries onto a position. A carried definition drops the definitions it declares, which no
 // rewritten reference names any more.
 //
 // The children are copied in the fixed order subSchemas lists them in, so the
@@ -314,6 +335,7 @@ func (c *carrying) copy(n *jsonschema.Schema, pointer string, carriedDefinition 
 	}
 	if carriedDefinition || n != c.document {
 		out.ID = ""
+		out.Schema = ""
 	}
 	out.Anchor = ""
 	out.DynamicAnchor = ""
@@ -358,12 +380,10 @@ func (c *carrying) reference(n *jsonschema.Schema, ref, pointer, keyword string)
 // follows the library's rules step for step — a resource is the root or a schema
 // declaring an identifier, an identifier is read against the enclosing resource,
 // a reference is read against its own schema's resource, and its fragment is a
-// pointer into the resource it names or an anchor declared there, with draft-07's
-// two differences — and the rewritten document is held to accepting and refusing
-// exactly what the authored one does by a test that validates both
-// (TestCarryingKeepsTheLibraryVerdict).
+// pointer into the resource it names or an anchor declared there — and the
+// rewritten document is held to accepting and refusing exactly what the authored
+// one does by a test that validates both (TestCarryingKeepsTheLibraryVerdict).
 type referenceIndex struct {
-	draft7    bool
 	resources map[string]*jsonschema.Schema
 	address   map[*jsonschema.Schema]*url.URL
 	resource  map[*jsonschema.Schema]*jsonschema.Schema
@@ -386,7 +406,6 @@ type referenceIndex struct {
 // formed and no anchor is declared twice.
 func indexReferences(document *jsonschema.Schema) (*referenceIndex, *AdapterError) {
 	index := &referenceIndex{
-		draft7:    document.Schema == draft07Dialect || document.Schema == draft07SecureDialect,
 		resources: map[string]*jsonschema.Schema{"": document},
 		address:   map[*jsonschema.Schema]*url.URL{document: {}},
 		resource:  map[*jsonschema.Schema]*jsonschema.Schema{},
@@ -398,13 +417,10 @@ func indexReferences(document *jsonschema.Schema) (*referenceIndex, *AdapterErro
 	var refusal *AdapterError
 	var visit func(s, resource *jsonschema.Schema, pointer string)
 	visit = func(s, resource *jsonschema.Schema, pointer string) {
-		// draft-07 ignores everything beside a reference, an identifier included.
-		if s.ID != "" && !(index.draft7 && s.Ref != "") {
-			if id, err := url.Parse(s.ID); err == nil && id.Fragment != "" {
-				// draft-07 spells an anchor as an identifier holding only a
-				// fragment; 2020-12 refuses one when resolving.
-				index.anchor(resource, strings.TrimPrefix(s.ID, "#"), s)
-			} else if err == nil {
+		// The document resolved whole, so an identifier parses and holds no
+		// fragment, which 2020-12 refuses.
+		if s.ID != "" {
+			if id, err := url.Parse(s.ID); err == nil {
 				address := index.address[resource].ResolveReference(id)
 				if previous, taken := index.resources[address.String()]; taken && !sameSchema(previous, s) {
 					index.declaredTwice[address.String()] = true
@@ -418,10 +434,8 @@ func indexReferences(document *jsonschema.Schema) (*referenceIndex, *AdapterErro
 			}
 		}
 		index.resource[s] = resource
-		if !index.draft7 {
-			index.anchor(resource, s.Anchor, s)
-			index.anchor(resource, s.DynamicAnchor, s)
-		}
+		index.anchor(resource, s.Anchor, s)
+		index.anchor(resource, s.DynamicAnchor, s)
 		if s.DynamicRef != "" {
 			if dynamicAt == "" {
 				dynamicAt = pointer

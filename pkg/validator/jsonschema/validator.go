@@ -88,6 +88,12 @@ func New(schema *jsonschema.Schema, opts ...Option) (Validator, error) {
 		opt(&chosen)
 	}
 
+	// Every position is checked as JSON Schema 2020-12, so a document declaring
+	// any other dialect is refused before anything is read from it.
+	if err := refuseOtherDialect(schema); err != nil {
+		return nil, err
+	}
+
 	// A format name outside the supported set is refused before anything is
 	// built, wherever in the schema it sits, so a misspelt or unsupported name is
 	// a diagnostic when the schema loads rather than a constraint that checks

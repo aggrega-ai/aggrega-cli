@@ -1008,7 +1008,7 @@ func TestCarryingKeepsTheLibraryVerdict(t *testing.T) {
 		},
 		{
 			name: "the draft-07 definitions block",
-			schema: `{"$schema":"http://json-schema.org/draft-07/schema#","type":"object",
+			schema: `{"type":"object",
 				"definitions":{"N":{"type":"integer","maximum":5}},"properties":{"n":{"$ref":"#/definitions/N"}}}`,
 			instances: []any{
 				map[string]any{"n": 4.0},
@@ -1203,5 +1203,112 @@ func TestAReferenceToAnAnchorTwoSchemasDeclareIsRefused(t *testing.T) {
 	}
 	if refusal.Path != "c" || refusal.Keyword != "$ref" {
 		t.Errorf("the refusal names %q under %q, want the reference at c under %q", refusal.Path, refusal.Keyword, "$ref")
+	}
+}
+
+// TestADocumentInAnotherDialectIsRefused pins that a document whose root
+// declares a dialect other than JSON Schema 2020-12 is refused when the
+// validator is built, naming the keyword at the root, rather than checked
+// position by position as 2020-12: a draft-07 document's dependencies, which
+// the library enforces against the whole document, would otherwise be checked
+// by nothing below the root.
+func TestADocumentInAnotherDialectIsRefused(t *testing.T) {
+	t.Parallel()
+	const body = `"type":"object","properties":{"cfg":{"type":"object","dependencies":{"a":["b"]}}}}`
+
+	for _, dialect := range []string{
+		"http://json-schema.org/draft-07/schema#",
+		"https://json-schema.org/draft-07/schema#",
+		"http://json-schema.org/draft-04/schema#",
+		"https://json-schema.org/draft/2020-12/schema#",
+	} {
+		var authored jsonschema.Schema
+		if err := json.Unmarshal([]byte(`{"$schema":"`+dialect+`",`+body), &authored); err != nil {
+			t.Fatalf("%s: decode: %v", dialect, err)
+		}
+		_, err := New(&authored)
+		if !errors.Is(err, ErrSchemaResolve()) {
+			t.Fatalf("%s: New = %v, want the refusal of a schema that cannot be checked", dialect, err)
+		}
+		var refusal *AdapterError
+		if !errors.As(err, &refusal) {
+			t.Fatalf("%s: the refusal is not an *AdapterError: %v", dialect, err)
+		}
+		if refusal.Path != "" || refusal.Keyword != "$schema" {
+			t.Errorf("%s: the refusal names %q under %q, want the root under %q", dialect, refusal.Path, refusal.Keyword, "$schema")
+		}
+	}
+
+	for _, accepted := range []string{`{`, `{"$schema":"https://json-schema.org/draft/2020-12/schema",`} {
+		var authored jsonschema.Schema
+		if err := json.Unmarshal([]byte(accepted+body), &authored); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if _, err := New(&authored); err != nil {
+			t.Errorf("%s...: New: %v, want a 2020-12 document accepted", accepted, err)
+		}
+	}
+}
+
+// TestEveryPositionIsJudgedByTheRootsDialect pins that a dialect written below
+// the root changes nothing about how the position holding it is checked: the
+// library reads a document's dialect off its root alone, and the validator,
+// standing that position up on its own, accepts exactly the instances the
+// library accepts against the whole document. A property merely named $schema
+// is a property like any other.
+func TestEveryPositionIsJudgedByTheRootsDialect(t *testing.T) {
+	t.Parallel()
+
+	for _, c := range []struct {
+		name     string
+		schema   string
+		instance any
+	}{
+		{
+			name:     "draft-07 below the root, beside dependencies",
+			schema:   `{"type":"object","properties":{"cfg":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","dependencies":{"a":["b"]}}}}`,
+			instance: map[string]any{"cfg": map[string]any{"a": 1.0}},
+		},
+		{
+			name:     "a dialect the library cannot validate, below the root",
+			schema:   `{"type":"object","properties":{"cfg":{"$schema":"http://json-schema.org/draft-04/schema#","type":"object"}}}`,
+			instance: map[string]any{"cfg": map[string]any{"a": 1.0}},
+		},
+		{
+			name:     "draft-07 below the root, beside a type the value breaks",
+			schema:   `{"type":"object","properties":{"cfg":{"$schema":"http://json-schema.org/draft-07/schema#","type":"object"}}}`,
+			instance: map[string]any{"cfg": "text"},
+		},
+		{
+			name:     "a property named $schema",
+			schema:   `{"type":"object","properties":{"$schema":{"enum":["a"]}}}`,
+			instance: map[string]any{"$schema": "b"},
+		},
+	} {
+		var reference jsonschema.Schema
+		if err := json.Unmarshal([]byte(c.schema), &reference); err != nil {
+			t.Fatalf("%s: decode: %v", c.name, err)
+		}
+		library, err := reference.Resolve(nil)
+		if err != nil {
+			t.Fatalf("%s: the library does not resolve the case: %v", c.name, err)
+		}
+		var authored jsonschema.Schema
+		if err := json.Unmarshal([]byte(c.schema), &authored); err != nil {
+			t.Fatalf("%s: decode: %v", c.name, err)
+		}
+		v, err := New(&authored)
+		if err != nil {
+			t.Fatalf("%s: New: %v", c.name, err)
+		}
+		report, err := v.Validate(c.instance, nil)
+		if err != nil {
+			t.Fatalf("%s: Validate: %v", c.name, err)
+		}
+		libraryAccepts := library.Validate(c.instance) == nil
+		if accepts := len(report.Findings) == 0; accepts != libraryAccepts {
+			t.Errorf("%s: the validator accepts=%v, the library accepts=%v (findings: %v)",
+				c.name, accepts, libraryAccepts, report.Findings)
+		}
 	}
 }
