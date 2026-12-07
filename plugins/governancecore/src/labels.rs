@@ -131,8 +131,8 @@ pub fn patch(change: &LabelChange) -> anyhow::Result<Box<RawValue>> {
 /// addressing something else entirely. The escape character is itself escaped
 /// first, so a separator rewritten into an escape sequence is not escaped twice.
 ///
-/// This is a local copy of the escape, built into a Wasm guest that cannot call the host's; the shared vector
-/// in internal/pointerescapetest pins its result.
+/// This is a local copy of the escape, built into a Wasm guest that cannot call the
+/// host's; the shared vector in internal/pointerescapetest pins its result.
 fn escape(segment: &str) -> String {
     segment.replace('~', "~0").replace('/', "~1")
 }

@@ -148,8 +148,8 @@ where
 /// `patternProperties` regex-key sub-paths and authored `properties`
 /// keys could. Every rule in this crate that builds a pointer calls it.
 ///
-/// This is a local copy of the escape, built into a Wasm guest that cannot call the host's; the shared vector
-/// in internal/pointerescapetest pins its result.
+/// This is a local copy of the escape, built into a Wasm guest that cannot call the
+/// host's; the shared vector in internal/pointerescapetest pins its result.
 pub fn escape_pointer_segment(s: &str) -> String {
     s.replace('~', "~0").replace('/', "~1")
 }

@@ -669,8 +669,8 @@ fn in_flight(refs: &[String], reference: &str) -> bool {
 /// into the consumer's own schema before either reader sees it, so one that
 /// survived is a reference neither can resolve.
 ///
-/// This is a local copy of the unescape, built into a Wasm guest that cannot call the host's; the shared vector
-/// in internal/pointerescapetest pins its result.
+/// This is a local copy of the unescape, built into a Wasm guest that cannot call the
+/// host's; the shared vector in internal/pointerescapetest pins its result.
 fn pointer_segments(reference: &str) -> Option<Vec<String>> {
     let pointer = reference.strip_prefix('#')?;
     if pointer.is_empty() {
