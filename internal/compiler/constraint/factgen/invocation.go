@@ -6,9 +6,11 @@ package main
 import (
 	"fmt"
 	"go/ast"
+	"go/token"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -101,6 +103,43 @@ type declaredCheck struct {
 
 	// Invoked reports whether some production call site names this check.
 	Invoked bool
+
+	// Conditions are the conditions the declaration names, in the order it names
+	// them: the rule its Sentinel field carries and every condition a raise call
+	// inside the declaration passes. A condition raised from a function the
+	// declaration only calls is not named by the declaration and is not here.
+	Conditions []checkCondition
+}
+
+// checkCondition is one condition a check's declaration names.
+type checkCondition struct {
+	// Sentinel is the name of the function returning the condition.
+	Sentinel string
+
+	// ShortCode is the short code the condition is registered under, empty when
+	// the registration could not be found by reading the source.
+	ShortCode string
+}
+
+// noConditionMarker is what the check table prints for a check whose declaration
+// names no condition. It is a phrase and not an empty cell, because an empty cell
+// reads as a gap in the table and this one is a statement.
+const noConditionMarker = "none named"
+
+// conditionCell renders the condition column of one check's row.
+func conditionCell(conds []checkCondition) string {
+	if len(conds) == 0 {
+		return noConditionMarker
+	}
+	parts := make([]string, 0, len(conds))
+	for _, c := range conds {
+		if c.ShortCode == "" {
+			parts = append(parts, "`"+c.Sentinel+"` (no short code found)")
+			continue
+		}
+		parts = append(parts, "`"+c.ShortCode+"`")
+	}
+	return strings.Join(parts, ", ")
 }
 
 // invocationSite is one call to a framework traversal entry from outside the
@@ -208,6 +247,8 @@ func walkInvocationState() (invocationState, error) {
 	root := m.Root
 	parsed := m.Files
 
+	codes := readShortCodes(m)
+
 	state := invocationState{FilesRead: len(parsed)}
 	if state.FilesRead == 0 {
 		return invocationState{}, fmt.Errorf(
@@ -247,7 +288,7 @@ func walkInvocationState() (invocationState, error) {
 
 	for _, p := range parsed {
 		inFramework := frameworkDirs[p.Dir]
-		state.Checks = append(state.Checks, declaredChecksIn(p.Dir, p.File)...)
+		state.Checks = append(state.Checks, declaredChecksIn(p.Dir, p.File, m.packageDirsInScope(p.File), codes)...)
 		if inFramework {
 			state.FrameworkSites += countTraversalCalls(p.File, entries)
 			continue
@@ -294,7 +335,11 @@ const traversalEntryPrefix = "RunOn"
 // It reads the composite literal's type arguments rather than any name beside
 // them, so the view and subject it reports are the ones the declaration actually
 // carries.
-func declaredChecksIn(dir string, file *ast.File) []declaredCheck {
+//
+// The scope maps a package qualifier in the file to the directory it imports and
+// codes resolves a condition's function to its short code; both may be nil, in
+// which case a condition is reported with no short code.
+func declaredChecksIn(dir string, file *ast.File, scope map[string]string, codes shortCodes) []declaredCheck {
 	var out []declaredCheck
 	for _, decl := range file.Decls {
 		gen, ok := decl.(*ast.GenDecl)
@@ -316,10 +361,11 @@ func declaredChecksIn(dir string, file *ast.File) []declaredCheck {
 					continue
 				}
 				out = append(out, declaredCheck{
-					Name:    vs.Names[i].Name,
-					Package: dir,
-					View:    view,
-					Subject: subject,
+					Name:       vs.Names[i].Name,
+					Package:    dir,
+					View:       view,
+					Subject:    subject,
+					Conditions: conditionsIn(lit, dir, scope, codes),
 				})
 			}
 		}
@@ -525,8 +571,12 @@ func writeInvocationSection(b *strings.Builder, c chain) error {
 		b.WriteString("generated chain, and its stage cell says so rather than naming one.\n\n")
 	}
 
-	b.WriteString("| Check | Declared in | Stage | Invoked |\n")
-	b.WriteString("|---|---|---|---|\n")
+	b.WriteString("The condition column is the short code of each condition the check's own\n")
+	b.WriteString("declaration names, found by reading the sentinel's registration. A check\n")
+	b.WriteString("raising through a function its declaration only calls names none there, and\n")
+	b.WriteString("its cell says so rather than inferring one.\n\n")
+	b.WriteString("| Check | Declared in | Stage | Condition | Invoked |\n")
+	b.WriteString("|---|---|---|---|---|\n")
 	for _, ck := range state.Checks {
 		stage := stageOfView[ck.View]
 		stageCell := "`" + stage + "`"
@@ -541,7 +591,8 @@ func writeInvocationSection(b *strings.Builder, c chain) error {
 		if ck.Invoked {
 			invoked = "yes"
 		}
-		fmt.Fprintf(b, "| `%s` | `%s` | %s | %s |\n", ck.Name, ck.Package, stageCell, invoked)
+		fmt.Fprintf(b, "| `%s` | `%s` | %s | %s | %s |\n",
+			ck.Name, ck.Package, stageCell, conditionCell(ck.Conditions), invoked)
 	}
 	fmt.Fprintf(b, "\nTotal: **%d declared checks** — **%d** invoked, **%d** declared-only, "+
 		"across **%d** production invocation site(s).\n\n",
@@ -591,4 +642,132 @@ func writeInvocationSection(b *strings.Builder, c chain) error {
 	b.WriteString("trains its readers to regenerate without reading.\n\n")
 
 	return nil
+}
+
+// conditionsIn returns the conditions one check literal names: the function its
+// Sentinel field calls, then every argument-free call to a function named Err…
+// inside the literal, each once, in source order.
+func conditionsIn(lit *ast.CompositeLit, dir string, scope map[string]string, codes shortCodes) []checkCondition {
+	var out []checkCondition
+	seen := map[string]bool{}
+	ast.Inspect(lit, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok || len(call.Args) != 0 {
+			return true
+		}
+		name := baseIdent(call.Fun)
+		if !strings.HasPrefix(name, "Err") || len(name) == len("Err") {
+			return true
+		}
+		key, named := namedFunction(call.Fun, dir, scope)
+		if !named || seen[key] {
+			return true
+		}
+		seen[key] = true
+		out = append(out, checkCondition{Sentinel: name, ShortCode: codes.resolve(key)})
+		return true
+	})
+	return out
+}
+
+// shortCodes resolves a sentinel function, keyed `directory::name`, to the short
+// code its condition is registered under.
+type shortCodes struct {
+	// funcs maps a function key to what its single return statement returns: the
+	// key of a variable in the same package, or the key of another sentinel
+	// function it forwards to.
+	funcs map[string]string
+
+	// vars maps a variable key to the short code its registration literal holds.
+	vars map[string]string
+}
+
+// resolve follows a sentinel function through the forwarding functions between it
+// and the registration, bounded so a cycle ends in an empty answer.
+func (c shortCodes) resolve(key string) string {
+	for i := 0; i < 8 && key != ""; i++ {
+		if code, ok := c.vars[key]; ok {
+			return code
+		}
+		key = c.funcs[key]
+	}
+	return ""
+}
+
+// readShortCodes finds every condition registration in the module's production
+// source: a package-level variable initialised by a call whose argument is a
+// composite literal naming a ShortCode, and the functions returning one.
+//
+// The registration is read as a shape and not by the registering package's name,
+// so a condition registered in any package resolves the same way.
+func readShortCodes(m *moduleSource) shortCodes {
+	codes := shortCodes{funcs: map[string]string{}, vars: map[string]string{}}
+	for _, p := range m.Files {
+		scope := m.packageDirsInScope(p.File)
+		for _, decl := range p.File.Decls {
+			switch d := decl.(type) {
+			case *ast.GenDecl:
+				for _, spec := range d.Specs {
+					vs, ok := spec.(*ast.ValueSpec)
+					if !ok {
+						continue
+					}
+					for i, value := range vs.Values {
+						if i >= len(vs.Names) {
+							continue
+						}
+						if code := registeredShortCode(value); code != "" {
+							codes.vars[p.Dir+"::"+vs.Names[i].Name] = code
+						}
+					}
+				}
+			case *ast.FuncDecl:
+				if d.Recv != nil || d.Body == nil || len(d.Body.List) != 1 {
+					continue
+				}
+				ret, ok := d.Body.List[0].(*ast.ReturnStmt)
+				if !ok || len(ret.Results) != 1 {
+					continue
+				}
+				switch r := ret.Results[0].(type) {
+				case *ast.Ident:
+					codes.funcs[p.Dir+"::"+d.Name.Name] = p.Dir + "::" + r.Name
+				case *ast.CallExpr:
+					if len(r.Args) == 0 {
+						if key, named := namedFunction(r.Fun, p.Dir, scope); named {
+							codes.funcs[p.Dir+"::"+d.Name.Name] = key
+						}
+					}
+				}
+			}
+		}
+	}
+	return codes
+}
+
+// registeredShortCode is the short code a registration expression carries: a call
+// with a composite literal argument holding a ShortCode key set to a string.
+func registeredShortCode(expr ast.Expr) string {
+	call, ok := expr.(*ast.CallExpr)
+	if !ok {
+		return ""
+	}
+	for _, arg := range call.Args {
+		lit, ok := arg.(*ast.CompositeLit)
+		if !ok {
+			continue
+		}
+		for _, elt := range lit.Elts {
+			kv, ok := elt.(*ast.KeyValueExpr)
+			if !ok || baseIdent(kv.Key) != "ShortCode" {
+				continue
+			}
+			if value, ok := kv.Value.(*ast.BasicLit); ok && value.Kind == token.STRING {
+				if code, err := strconv.Unquote(value.Value); err == nil {
+					return code
+				}
+			}
+		}
+	}
+	return ""
 }

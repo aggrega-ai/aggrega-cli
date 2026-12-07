@@ -154,9 +154,9 @@ func emitViewBases(c chain) ([]byte, error) {
 func writeRefusal(b *strings.Builder, base string, f factDecl, documentKind string) {
 	refusal := refusalSentence(f, documentKind)
 	b.WriteString("\n")
-	b.WriteString(wrapComment("", fmt.Sprintf("%s panics. %s.", accessorName(f.Name), capitalised(refusal))))
+	b.WriteString(wrapComment("", fmt.Sprintf("%s panics. %s; %s.", accessorName(f.Name), capitalised(refusal), refusalReasoning)))
 	fmt.Fprintf(b, "func (%s) %s(%s) %s {\n", base, accessorName(f.Name), paramList(f.Params), f.Returns)
-	fmt.Fprintf(b, "\tpanic(%q)\n", refusal)
+	fmt.Fprintf(b, "\tpanic(%q)\n", refusal+"; "+refusalReasoning)
 	b.WriteString("}\n")
 }
 
@@ -175,6 +175,20 @@ func writeFactMethods(b *strings.Builder, name string, fs []factDecl) {
 	}
 	b.WriteString("}\n")
 }
+
+// refusalReasoning is why a base refuses a fact instead of answering it, stated
+// once here and carried by every generated refusal, in the panic message and in
+// the method's godoc.
+//
+// It is the one home of this reasoning. A presentation that answered an
+// accessor it does not carry would answer with an empty result, and an empty
+// result is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart: a rule invoked once per item
+// over an empty set reads as having run and approved. A hand-kept restatement
+// beside an embedding type would be a second copy of this sentence.
+const refusalReasoning = "it refuses instead of answering empty, because an empty result is also " +
+	"the truthful answer for a document that declares none, so nothing downstream could tell the " +
+	"two apart and a rule invoked once per item over an empty set would read as having run and approved"
 
 // refusalSentence is what a base's method says when it is reached: which fact
 // this view does not carry, and what does carry it.

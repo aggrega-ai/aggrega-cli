@@ -654,7 +654,7 @@ func run() { _ = doSomething(nil) }
 				t.Fatalf("parse the fixture: %v", err)
 			}
 
-			gotChecks := declaredChecksIn("d", file)
+			gotChecks := declaredChecksIn("d", file, nil, shortCodes{})
 			if !reflect.DeepEqual(gotChecks, tc.wantChecks) {
 				t.Errorf("declared checks:\n got %+v\nwant %+v", gotChecks, tc.wantChecks)
 			}

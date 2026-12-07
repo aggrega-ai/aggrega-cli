@@ -8,6 +8,7 @@ import (
 	"go/ast"
 	"go/token"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -72,6 +73,12 @@ type callEdge struct {
 	// function must leave the call unresolved rather than pointing at a key nothing
 	// declares.
 	ViaValue bool
+
+	// Method is the name a call through a selector on a value carries, set when
+	// the call is unresolved and its target is a method on some receiver. It is
+	// what the catalog-holder hop reads: the call's own expression names the
+	// method and not the type it is called on.
+	Method string
 }
 
 // valueBinding is what one name a body binds to a function value can hold at a
@@ -144,6 +151,9 @@ type funcNode struct {
 
 	// Cuts are the early returns it takes on a value its caller supplied.
 	Cuts []conditionalCut
+
+	// Builds are the names of the types it builds a composite literal of.
+	Builds []string
 }
 
 // callState is the production call graph.
@@ -230,7 +240,119 @@ func walkCallState() (*callState, error) {
 			}
 		}
 	}
+	c, err := deriveChain()
+	if err != nil {
+		return nil, err
+	}
+	modelCatalogHolderHop(s, catalogLookupTypes(c))
 	return s, nil
+}
+
+// catalogLookupTypes names the types the catalog stage's facts read, derived from
+// the registry: the type segment of every source field of the form
+// package.Type.Member at the stage that follows the root stage, where the
+// catalog is first reachable.
+//
+// The stage is found by its position on the chain and the types by the shape of
+// the registry's own source fields, so neither a stage name nor a type name is
+// written here.
+func catalogLookupTypes(c chain) map[string]bool {
+	out := map[string]bool{}
+	if len(c.order) < 2 {
+		return out
+	}
+	for _, f := range c.facts[c.order[1].Name] {
+		parts := strings.Split(f.SourceField, ".")
+		if len(parts) == 3 && parts[1] != "" && parts[1][0] >= 'A' && parts[1][0] <= 'Z' {
+			out[parts[1]] = true
+		}
+	}
+	return out
+}
+
+// modelCatalogHolderHop adds the calls a method on the type that holds the
+// catalog makes into the package declaring a rule.
+//
+// A rule that reads the catalog is declared beside the facts it reads, in one
+// package, while the catalog itself lives in another and is handed over through
+// a lookup the holder builds. The holder's method builds that lookup and calls
+// into the rule's package, and its callers reach the method by selector on a
+// value, which the call read otherwise follows nowhere — so the rule would be
+// invoked and attributed to no surface.
+//
+// A holder method is one that builds a composite literal of a lookup type and
+// calls a function declared in another package; the holder type is its
+// receiver. A selector call through a value is then read as a call into the
+// holder's method of that name, but only when no other production type declares
+// a method of that name, so a method sharing a name with an unrelated type is
+// never attributed. The unresolved edge stays beside the added one, because the
+// value may be some other type this read cannot see.
+func modelCatalogHolderHop(graph *callState, lookupTypes map[string]bool) {
+	holderMethods := map[string][]string{}
+	declaredOn := map[string]map[string]bool{}
+	for _, key := range graph.Order {
+		node := graph.Nodes[key]
+		recv, method, ok := strings.Cut(node.Name, ".")
+		if !ok {
+			continue
+		}
+		if declaredOn[method] == nil {
+			declaredOn[method] = map[string]bool{}
+		}
+		declaredOn[method][node.Dir+"::"+recv] = true
+	}
+	holders := map[string]bool{}
+	for _, key := range graph.Order {
+		node := graph.Nodes[key]
+		recv, _, ok := strings.Cut(node.Name, ".")
+		if !ok || !buildsOneOf(node, lookupTypes) || !callsIntoAnotherPackage(node) {
+			continue
+		}
+		holders[node.Dir+"::"+recv] = true
+	}
+	for _, key := range graph.Order {
+		node := graph.Nodes[key]
+		recv, method, ok := strings.Cut(node.Name, ".")
+		if !ok || !holders[node.Dir+"::"+recv] || len(declaredOn[method]) != 1 {
+			continue
+		}
+		holderMethods[method] = append(holderMethods[method], key)
+	}
+	for _, key := range graph.Order {
+		node := graph.Nodes[key]
+		var added []callEdge
+		for _, e := range node.Calls {
+			if e.Target != "" || e.Method == "" {
+				continue
+			}
+			for _, target := range holderMethods[e.Method] {
+				added = append(added, callEdge{Target: target, Pos: e.Pos})
+			}
+		}
+		node.Calls = append(node.Calls, added...)
+	}
+}
+
+// buildsOneOf reports whether a function builds a composite literal of any of the
+// named types.
+func buildsOneOf(node *funcNode, types map[string]bool) bool {
+	for _, built := range node.Builds {
+		if types[built] {
+			return true
+		}
+	}
+	return false
+}
+
+// callsIntoAnotherPackage reports whether a function makes a resolved call into a
+// package other than its own.
+func callsIntoAnotherPackage(node *funcNode) bool {
+	for _, e := range node.Calls {
+		if e.Target != "" && targetDir(e.Target) != node.Dir {
+			return true
+		}
+	}
+	return false
 }
 
 // declaredName is a function declaration's name, a method's qualified by its
@@ -277,6 +399,10 @@ func collectCalls(body *ast.BlockStmt, dir string, scope map[string]string, para
 			if field, ok := callerControlledCut(v, params); ok {
 				node.Cuts = append(node.Cuts, conditionalCut{Field: field, Pos: v.Pos()})
 			}
+		case *ast.CompositeLit:
+			if built := baseIdent(v.Type); built != "" {
+				node.Builds = append(node.Builds, built)
+			}
 		case *ast.CallExpr:
 			name := baseIdent(v.Fun)
 			if entries[name] {
@@ -308,7 +434,11 @@ func collectCalls(body *ast.BlockStmt, dir string, scope map[string]string, para
 					return true
 				}
 			}
-			node.Calls = append(node.Calls, callEdge{Target: resolveTarget(v.Fun, dir, scope), Pos: v.Pos()})
+			edge := callEdge{Target: resolveTarget(v.Fun, dir, scope), Pos: v.Pos()}
+			if sel, ok := stripTypeArgs(v.Fun).(*ast.SelectorExpr); ok && edge.Target == "" {
+				edge.Method = sel.Sel.Name
+			}
+			node.Calls = append(node.Calls, edge)
 		}
 		return true
 	})

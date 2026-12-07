@@ -32,379 +32,613 @@ import "github.com/aggrega-ai/aggrega-cli/pkg/types"
 type AggregateDocumentBase struct{}
 
 // EntityAssertionNameSet panics. This view does not carry
-// entity-assertion-name-set, which a Component document carries.
+// entity-assertion-name-set, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) EntityAssertionNameSet(document string) []string {
-	panic("this view does not carry entity-assertion-name-set, which a Component document carries")
+	panic("this view does not carry entity-assertion-name-set, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionDeclaringEntity panics. This view does not carry
-// entity-assertion-declaring-entity, which a Component document carries.
+// entity-assertion-declaring-entity, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (AggregateDocumentBase) EntityAssertionDeclaringEntity(document string, assertion string) (string, bool) {
-	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries")
+	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSchemaPillarKeys panics. This view does not carry
-// component-schema-pillar-keys, which a Component document carries.
+// component-schema-pillar-keys, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ComponentSchemaPillarKeys(document string) []string {
-	panic("this view does not carry component-schema-pillar-keys, which a Component document carries")
+	panic("this view does not carry component-schema-pillar-keys, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSchemaPillarKeys panics. This view does not carry
-// feature-schema-pillar-keys, which a Feature document carries.
+// feature-schema-pillar-keys, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) FeatureSchemaPillarKeys(document string) []string {
-	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAssertionNames panics. This view does not carry
-// component-assertion-names, which a Component document carries.
+// component-assertion-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ComponentAssertionNames(document string) []string {
-	panic("this view does not carry component-assertion-names, which a Component document carries")
+	panic("this view does not carry component-assertion-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAttachmentSlotNames panics. This view does not carry
-// component-attachment-slot-names, which a Component document carries.
+// component-attachment-slot-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ComponentAttachmentSlotNames(document string) []string {
-	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAssertionNames panics. This view does not carry
-// feature-assertion-names, which a Feature document carries.
+// feature-assertion-names, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) FeatureAssertionNames(document string) []string {
-	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+	panic("this view does not carry feature-assertion-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAttachmentSlotNames panics. This view does not carry
-// feature-attachment-slot-names, which a Feature document carries.
+// feature-attachment-slot-names, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) FeatureAttachmentSlotNames(document string) []string {
-	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSelectorImportKeyTerms panics. This view does not carry
-// feature-selector-import-key-terms, which a Feature document carries.
+// feature-selector-import-key-terms, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
-	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
-// component-socket-selectors, which a Component document carries.
+// component-socket-selectors, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ComponentSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-socket-selectors, which a Component document carries")
+	panic("this view does not carry component-socket-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSlotSelectors panics. This view does not carry
-// component-slot-selectors, which a Component document carries.
+// component-slot-selectors, which a Component document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) ComponentSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-slot-selectors, which a Component document carries")
+	panic("this view does not carry component-slot-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSocketSelectors panics. This view does not carry
-// feature-socket-selectors, which a Feature document carries.
+// feature-socket-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) FeatureSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-socket-selectors, which a Feature document carries")
+	panic("this view does not carry feature-socket-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSlotSelectors panics. This view does not carry
-// feature-slot-selectors, which a Feature document carries.
+// feature-slot-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) FeatureSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-slot-selectors, which a Feature document carries")
+	panic("this view does not carry feature-slot-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainCycleEdge panics. This view does not carry
-// component-extends-chain-cycle-edge, which a Component document carries.
+// component-extends-chain-cycle-edge, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (AggregateDocumentBase) ComponentExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries")
+	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainLength panics. This view does not carry
-// component-extends-chain-length, which a Component document carries.
+// component-extends-chain-length, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ComponentExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry component-extends-chain-length, which a Component document carries")
+	panic("this view does not carry component-extends-chain-length, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainCycleEdge panics. This view does not carry
-// feature-extends-chain-cycle-edge, which a Feature document carries.
+// feature-extends-chain-cycle-edge, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) FeatureExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainLength panics. This view does not carry
-// feature-extends-chain-length, which a Feature document carries.
+// feature-extends-chain-length, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) FeatureExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry feature-extends-chain-length, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-length, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainCycleEdge panics. This view does not carry
-// manifest-extends-chain-cycle-edge, which a Manifest document carries.
+// manifest-extends-chain-cycle-edge, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ManifestExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainLength panics. This view does not carry
-// manifest-extends-chain-length, which a Manifest document carries.
+// manifest-extends-chain-length, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ManifestExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainCycleEdge panics. This view does not carry
-// release-extends-chain-cycle-edge, which a Release document carries.
+// release-extends-chain-cycle-edge, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ReleaseExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries")
+	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainLength panics. This view does not carry
-// release-extends-chain-length, which a Release document carries.
+// release-extends-chain-length, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ReleaseExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry release-extends-chain-length, which a Release document carries")
+	panic("this view does not carry release-extends-chain-length, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainBoundariesDeclaredBy panics. This view does not carry
 // release-extends-chain-boundaries-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (AggregateDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainComponentsDeclaredBy panics. This view does not carry
 // release-extends-chain-components-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (AggregateDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseInstanceImportKeyBlocks panics. This view does not carry
-// release-instance-import-key-blocks, which a Release document carries.
+// release-instance-import-key-blocks, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
 // not carry release-extends-chain-inherited-literal-directories, which a
-// Release document carries.
+// Release document carries; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (AggregateDocumentBase) ReleaseExtendsChainInheritedLiteralDirectories(document string) []string {
-	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries")
+	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingKeys panics. This view does not carry
-// manifest-annotation-binding-keys, which a Manifest document carries.
+// manifest-annotation-binding-keys, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ManifestAnnotationBindingKeys(document string) []string {
-	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingFeature panics. This view does not carry
-// manifest-annotation-binding-feature, which a Manifest document carries.
+// manifest-annotation-binding-feature, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (AggregateDocumentBase) ManifestAnnotationBindingFeature(document string, binding string) (string, bool) {
-	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingRoutes panics. This view does not carry
-// manifest-annotation-binding-routes, which a Manifest document carries.
+// manifest-annotation-binding-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (AggregateDocumentBase) ManifestAnnotationBindingRoutes(document string, binding string) []AnnotationBindingRoute {
-	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingSubkeyTarget panics. This view does not carry
-// annotation-binding-subkey-target, which a Manifest document carries.
+// annotation-binding-subkey-target, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) AnnotationBindingSubkeyTarget(binding string, subkey string) (AnnotationSubkeyTarget, bool) {
-	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingDeclaredRoutes panics. This view does not carry
-// annotation-binding-declared-routes, which a Manifest document carries.
+// annotation-binding-declared-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (AggregateDocumentBase) AnnotationBindingDeclaredRoutes(binding string) ([]AnnotationBindingRoute, bool) {
-	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeValuesMappingDeclared panics. This view does not carry
-// recipe-values-mapping-declared, which a Recipe document carries.
+// recipe-values-mapping-declared, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) RecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceDeclared panics. This view does not carry
-// recipe-source-declared, which a Recipe document carries.
+// recipe-source-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) RecipeSourceDeclared(document string) bool {
-	panic("this view does not carry recipe-source-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-source-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceEntryWritten panics. This view does not carry
-// recipe-source-entry-written, which a Recipe document carries.
+// recipe-source-entry-written, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) RecipeSourceEntryWritten(document string) bool {
-	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries")
+	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeWorkloadDeclared panics. This view does not carry
-// recipe-workload-declared, which a Recipe document carries.
+// recipe-workload-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) RecipeWorkloadDeclared(document string) bool {
-	panic("this view does not carry recipe-workload-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-workload-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeArtifactsDeclared panics. This view does not carry
-// recipe-artifacts-declared, which a Recipe document carries.
+// recipe-artifacts-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) RecipeArtifactsDeclared(document string) bool {
-	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceKind panics. This view does not carry
-// recipe-authored-source-kind, which a Recipe document carries.
+// recipe-authored-source-kind, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) RecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindServed panics. This view does not carry
-// recipe-source-kind-served, which a Recipe document carries.
+// recipe-source-kind-served, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) RecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceField panics. This view does not carry
-// recipe-authored-source-field, which a Recipe document carries.
+// recipe-authored-source-field, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) RecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindOciModule panics. This view does not carry
-// recipe-source-kind-oci-module, which a Recipe document carries.
+// recipe-source-kind-oci-module, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) RecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceReference panics. This view does not carry
-// recipe-authored-source-reference, which a Recipe document carries.
+// recipe-authored-source-reference, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) RecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputLabelKeys panics. This view does not carry
-// recipe-output-label-keys, which a Recipe document carries.
+// recipe-output-label-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) RecipeOutputLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputComponentLabelKeys panics. This view does not carry
-// recipe-output-component-label-keys, which a Recipe document carries.
+// recipe-output-component-label-keys, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) RecipeOutputComponentLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipePipelineStepIds panics. This view does not carry
-// recipe-pipeline-step-ids, which a Recipe document carries.
+// recipe-pipeline-step-ids, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) RecipePipelineStepIds(document string) []string {
-	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
+	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAssertionNames panics. This view does not carry
-// recipe-assertion-names, which a Recipe document carries.
+// recipe-assertion-names, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) RecipeAssertionNames(document string) []string {
-	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeProvidesKeys panics. This view does not carry
-// recipe-provides-keys, which a Recipe document carries.
+// recipe-provides-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) RecipeProvidesKeys(document string) []string {
-	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeLocalNames panics. This view does not carry recipe-local-names,
-// which a Recipe document carries.
+// which a Recipe document carries; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (AggregateDocumentBase) RecipeLocalNames(document string) []string {
-	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+	panic("this view does not carry recipe-local-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingEntries panics. This view does not carry
-// manifest-recipe-mapping-entries, which a Manifest document carries.
+// manifest-recipe-mapping-entries, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
-	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingReference panics. This view does not carry
-// manifest-recipe-mapping-reference, which a Manifest document carries.
+// manifest-recipe-mapping-reference, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ManifestRecipeMappingReference(document string, tier string, axis string, key string) (string, bool) {
-	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceDeclared panics. This view does not carry
-// feature-recipe-source-declared, which a FeatureRecipe document carries.
+// feature-recipe-source-declared, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (AggregateDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
 // feature-recipe-values-mapping-declared, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (AggregateDocumentBase) FeatureRecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceKind panics. This view does not carry
 // feature-recipe-authored-source-kind, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (AggregateDocumentBase) FeatureRecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindServed panics. This view does not carry
 // feature-recipe-source-kind-served, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (AggregateDocumentBase) FeatureRecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceField panics. This view does not carry
 // feature-recipe-authored-source-field, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (AggregateDocumentBase) FeatureRecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindOciModule panics. This view does not carry
 // feature-recipe-source-kind-oci-module, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (AggregateDocumentBase) FeatureRecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceReference panics. This view does not carry
 // feature-recipe-authored-source-reference, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (AggregateDocumentBase) FeatureRecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipePipelineStepIds panics. This view does not carry
 // feature-recipe-pipeline-step-ids, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (AggregateDocumentBase) FeatureRecipePipelineStepIds(document string) []string {
-	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAssertionNames panics. This view does not carry
-// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+// feature-recipe-assertion-names, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (AggregateDocumentBase) FeatureRecipeAssertionNames(document string) []string {
-	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeProvidesKeys panics. This view does not carry
-// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+// feature-recipe-provides-keys, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
-	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeLocalNames panics. This view does not carry
-// feature-recipe-local-names, which a FeatureRecipe document carries.
+// feature-recipe-local-names, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) FeatureRecipeLocalNames(document string) []string {
-	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PluginRuntimeConfigKeys panics. This view does not carry
-// plugin-runtime-config-keys, which a Plugin document carries.
+// plugin-runtime-config-keys, which a Plugin document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (AggregateDocumentBase) PluginRuntimeConfigKeys(document string) []string {
-	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseBoundaryPlacements panics. This view does not carry
-// release-boundary-placements, which a Release document carries.
+// release-boundary-placements, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (AggregateDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
-	panic("this view does not carry release-boundary-placements, which a Release document carries")
+	panic("this view does not carry release-boundary-placements, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentDocumentBase is a base for an implementation of DocumentView
@@ -424,350 +658,563 @@ func (AggregateDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
 type ComponentDocumentBase struct{}
 
 // RawAggregateText panics. This view does not carry raw-aggregate-text,
-// which an Aggregate document carries.
+// which an Aggregate document carries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (ComponentDocumentBase) RawAggregateText(document string) []byte {
-	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries")
+	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DeclaredParameterKeys panics. This view does not carry
-// declared-parameter-keys, which an Aggregate document carries.
+// declared-parameter-keys, which an Aggregate document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) DeclaredParameterKeys(document string) []string {
-	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
+	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateExportedComponentNames panics. This view does not carry
-// aggregate-exported-component-names, which an Aggregate document carries.
+// aggregate-exported-component-names, which an Aggregate document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ComponentDocumentBase) AggregateExportedComponentNames(document string) []string {
-	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateInstanceImportKeyBlocks panics. This view does not carry
 // aggregate-instance-import-key-blocks, which an Aggregate document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ComponentDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSchemaPillarKeys panics. This view does not carry
-// feature-schema-pillar-keys, which a Feature document carries.
+// feature-schema-pillar-keys, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) FeatureSchemaPillarKeys(document string) []string {
-	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAssertionNames panics. This view does not carry
-// feature-assertion-names, which a Feature document carries.
+// feature-assertion-names, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) FeatureAssertionNames(document string) []string {
-	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+	panic("this view does not carry feature-assertion-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAttachmentSlotNames panics. This view does not carry
-// feature-attachment-slot-names, which a Feature document carries.
+// feature-attachment-slot-names, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) FeatureAttachmentSlotNames(document string) []string {
-	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSelectorImportKeyTerms panics. This view does not carry
-// feature-selector-import-key-terms, which a Feature document carries.
+// feature-selector-import-key-terms, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
-	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSocketSelectors panics. This view does not carry
-// feature-socket-selectors, which a Feature document carries.
+// feature-socket-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) FeatureSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-socket-selectors, which a Feature document carries")
+	panic("this view does not carry feature-socket-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSlotSelectors panics. This view does not carry
-// feature-slot-selectors, which a Feature document carries.
+// feature-slot-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) FeatureSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-slot-selectors, which a Feature document carries")
+	panic("this view does not carry feature-slot-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainCycleEdge panics. This view does not carry
-// feature-extends-chain-cycle-edge, which a Feature document carries.
+// feature-extends-chain-cycle-edge, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) FeatureExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainLength panics. This view does not carry
-// feature-extends-chain-length, which a Feature document carries.
+// feature-extends-chain-length, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) FeatureExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry feature-extends-chain-length, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-length, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainCycleEdge panics. This view does not carry
-// manifest-extends-chain-cycle-edge, which a Manifest document carries.
+// manifest-extends-chain-cycle-edge, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) ManifestExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainLength panics. This view does not carry
-// manifest-extends-chain-length, which a Manifest document carries.
+// manifest-extends-chain-length, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) ManifestExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainCycleEdge panics. This view does not carry
-// release-extends-chain-cycle-edge, which a Release document carries.
+// release-extends-chain-cycle-edge, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) ReleaseExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries")
+	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainLength panics. This view does not carry
-// release-extends-chain-length, which a Release document carries.
+// release-extends-chain-length, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) ReleaseExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry release-extends-chain-length, which a Release document carries")
+	panic("this view does not carry release-extends-chain-length, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainBoundariesDeclaredBy panics. This view does not carry
 // release-extends-chain-boundaries-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ComponentDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainComponentsDeclaredBy panics. This view does not carry
 // release-extends-chain-components-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ComponentDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseInstanceImportKeyBlocks panics. This view does not carry
-// release-instance-import-key-blocks, which a Release document carries.
+// release-instance-import-key-blocks, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
 // not carry release-extends-chain-inherited-literal-directories, which a
-// Release document carries.
+// Release document carries; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (ComponentDocumentBase) ReleaseExtendsChainInheritedLiteralDirectories(document string) []string {
-	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries")
+	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingKeys panics. This view does not carry
-// manifest-annotation-binding-keys, which a Manifest document carries.
+// manifest-annotation-binding-keys, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) ManifestAnnotationBindingKeys(document string) []string {
-	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingFeature panics. This view does not carry
-// manifest-annotation-binding-feature, which a Manifest document carries.
+// manifest-annotation-binding-feature, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ComponentDocumentBase) ManifestAnnotationBindingFeature(document string, binding string) (string, bool) {
-	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingRoutes panics. This view does not carry
-// manifest-annotation-binding-routes, which a Manifest document carries.
+// manifest-annotation-binding-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ComponentDocumentBase) ManifestAnnotationBindingRoutes(document string, binding string) []AnnotationBindingRoute {
-	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingSubkeyTarget panics. This view does not carry
-// annotation-binding-subkey-target, which a Manifest document carries.
+// annotation-binding-subkey-target, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) AnnotationBindingSubkeyTarget(binding string, subkey string) (AnnotationSubkeyTarget, bool) {
-	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingDeclaredRoutes panics. This view does not carry
-// annotation-binding-declared-routes, which a Manifest document carries.
+// annotation-binding-declared-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ComponentDocumentBase) AnnotationBindingDeclaredRoutes(binding string) ([]AnnotationBindingRoute, bool) {
-	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeValuesMappingDeclared panics. This view does not carry
-// recipe-values-mapping-declared, which a Recipe document carries.
+// recipe-values-mapping-declared, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) RecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceDeclared panics. This view does not carry
-// recipe-source-declared, which a Recipe document carries.
+// recipe-source-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) RecipeSourceDeclared(document string) bool {
-	panic("this view does not carry recipe-source-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-source-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceEntryWritten panics. This view does not carry
-// recipe-source-entry-written, which a Recipe document carries.
+// recipe-source-entry-written, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) RecipeSourceEntryWritten(document string) bool {
-	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries")
+	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeWorkloadDeclared panics. This view does not carry
-// recipe-workload-declared, which a Recipe document carries.
+// recipe-workload-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) RecipeWorkloadDeclared(document string) bool {
-	panic("this view does not carry recipe-workload-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-workload-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeArtifactsDeclared panics. This view does not carry
-// recipe-artifacts-declared, which a Recipe document carries.
+// recipe-artifacts-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) RecipeArtifactsDeclared(document string) bool {
-	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceKind panics. This view does not carry
-// recipe-authored-source-kind, which a Recipe document carries.
+// recipe-authored-source-kind, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) RecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindServed panics. This view does not carry
-// recipe-source-kind-served, which a Recipe document carries.
+// recipe-source-kind-served, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) RecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceField panics. This view does not carry
-// recipe-authored-source-field, which a Recipe document carries.
+// recipe-authored-source-field, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) RecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindOciModule panics. This view does not carry
-// recipe-source-kind-oci-module, which a Recipe document carries.
+// recipe-source-kind-oci-module, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) RecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceReference panics. This view does not carry
-// recipe-authored-source-reference, which a Recipe document carries.
+// recipe-authored-source-reference, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) RecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputLabelKeys panics. This view does not carry
-// recipe-output-label-keys, which a Recipe document carries.
+// recipe-output-label-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) RecipeOutputLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputComponentLabelKeys panics. This view does not carry
-// recipe-output-component-label-keys, which a Recipe document carries.
+// recipe-output-component-label-keys, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) RecipeOutputComponentLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipePipelineStepIds panics. This view does not carry
-// recipe-pipeline-step-ids, which a Recipe document carries.
+// recipe-pipeline-step-ids, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) RecipePipelineStepIds(document string) []string {
-	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
+	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAssertionNames panics. This view does not carry
-// recipe-assertion-names, which a Recipe document carries.
+// recipe-assertion-names, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) RecipeAssertionNames(document string) []string {
-	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeProvidesKeys panics. This view does not carry
-// recipe-provides-keys, which a Recipe document carries.
+// recipe-provides-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) RecipeProvidesKeys(document string) []string {
-	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeLocalNames panics. This view does not carry recipe-local-names,
-// which a Recipe document carries.
+// which a Recipe document carries; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (ComponentDocumentBase) RecipeLocalNames(document string) []string {
-	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+	panic("this view does not carry recipe-local-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingEntries panics. This view does not carry
-// manifest-recipe-mapping-entries, which a Manifest document carries.
+// manifest-recipe-mapping-entries, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
-	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingReference panics. This view does not carry
-// manifest-recipe-mapping-reference, which a Manifest document carries.
+// manifest-recipe-mapping-reference, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) ManifestRecipeMappingReference(document string, tier string, axis string, key string) (string, bool) {
-	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceDeclared panics. This view does not carry
-// feature-recipe-source-declared, which a FeatureRecipe document carries.
+// feature-recipe-source-declared, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ComponentDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
 // feature-recipe-values-mapping-declared, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ComponentDocumentBase) FeatureRecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceKind panics. This view does not carry
 // feature-recipe-authored-source-kind, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ComponentDocumentBase) FeatureRecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindServed panics. This view does not carry
 // feature-recipe-source-kind-served, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ComponentDocumentBase) FeatureRecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceField panics. This view does not carry
 // feature-recipe-authored-source-field, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ComponentDocumentBase) FeatureRecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindOciModule panics. This view does not carry
 // feature-recipe-source-kind-oci-module, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ComponentDocumentBase) FeatureRecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceReference panics. This view does not carry
 // feature-recipe-authored-source-reference, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ComponentDocumentBase) FeatureRecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipePipelineStepIds panics. This view does not carry
 // feature-recipe-pipeline-step-ids, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ComponentDocumentBase) FeatureRecipePipelineStepIds(document string) []string {
-	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAssertionNames panics. This view does not carry
-// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+// feature-recipe-assertion-names, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ComponentDocumentBase) FeatureRecipeAssertionNames(document string) []string {
-	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeProvidesKeys panics. This view does not carry
-// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+// feature-recipe-provides-keys, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
-	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeLocalNames panics. This view does not carry
-// feature-recipe-local-names, which a FeatureRecipe document carries.
+// feature-recipe-local-names, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) FeatureRecipeLocalNames(document string) []string {
-	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PluginRuntimeConfigKeys panics. This view does not carry
-// plugin-runtime-config-keys, which a Plugin document carries.
+// plugin-runtime-config-keys, which a Plugin document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ComponentDocumentBase) PluginRuntimeConfigKeys(document string) []string {
-	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseBoundaryPlacements panics. This view does not carry
-// release-boundary-placements, which a Release document carries.
+// release-boundary-placements, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ComponentDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
-	panic("this view does not carry release-boundary-placements, which a Release document carries")
+	panic("this view does not carry release-boundary-placements, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureDocumentBase is a base for an implementation of DocumentView that
@@ -787,356 +1234,573 @@ func (ComponentDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
 type FeatureDocumentBase struct{}
 
 // RawAggregateText panics. This view does not carry raw-aggregate-text,
-// which an Aggregate document carries.
+// which an Aggregate document carries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (FeatureDocumentBase) RawAggregateText(document string) []byte {
-	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries")
+	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DeclaredParameterKeys panics. This view does not carry
-// declared-parameter-keys, which an Aggregate document carries.
+// declared-parameter-keys, which an Aggregate document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureDocumentBase) DeclaredParameterKeys(document string) []string {
-	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
+	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateExportedComponentNames panics. This view does not carry
-// aggregate-exported-component-names, which an Aggregate document carries.
+// aggregate-exported-component-names, which an Aggregate document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureDocumentBase) AggregateExportedComponentNames(document string) []string {
-	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateInstanceImportKeyBlocks panics. This view does not carry
 // aggregate-instance-import-key-blocks, which an Aggregate document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (FeatureDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionNameSet panics. This view does not carry
-// entity-assertion-name-set, which a Component document carries.
+// entity-assertion-name-set, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) EntityAssertionNameSet(document string) []string {
-	panic("this view does not carry entity-assertion-name-set, which a Component document carries")
+	panic("this view does not carry entity-assertion-name-set, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionDeclaringEntity panics. This view does not carry
-// entity-assertion-declaring-entity, which a Component document carries.
+// entity-assertion-declaring-entity, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureDocumentBase) EntityAssertionDeclaringEntity(document string, assertion string) (string, bool) {
-	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries")
+	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSchemaPillarKeys panics. This view does not carry
-// component-schema-pillar-keys, which a Component document carries.
+// component-schema-pillar-keys, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ComponentSchemaPillarKeys(document string) []string {
-	panic("this view does not carry component-schema-pillar-keys, which a Component document carries")
+	panic("this view does not carry component-schema-pillar-keys, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAssertionNames panics. This view does not carry
-// component-assertion-names, which a Component document carries.
+// component-assertion-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ComponentAssertionNames(document string) []string {
-	panic("this view does not carry component-assertion-names, which a Component document carries")
+	panic("this view does not carry component-assertion-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAttachmentSlotNames panics. This view does not carry
-// component-attachment-slot-names, which a Component document carries.
+// component-attachment-slot-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ComponentAttachmentSlotNames(document string) []string {
-	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
-// component-socket-selectors, which a Component document carries.
+// component-socket-selectors, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ComponentSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-socket-selectors, which a Component document carries")
+	panic("this view does not carry component-socket-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSlotSelectors panics. This view does not carry
-// component-slot-selectors, which a Component document carries.
+// component-slot-selectors, which a Component document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureDocumentBase) ComponentSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-slot-selectors, which a Component document carries")
+	panic("this view does not carry component-slot-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainCycleEdge panics. This view does not carry
-// component-extends-chain-cycle-edge, which a Component document carries.
+// component-extends-chain-cycle-edge, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureDocumentBase) ComponentExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries")
+	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainLength panics. This view does not carry
-// component-extends-chain-length, which a Component document carries.
+// component-extends-chain-length, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ComponentExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry component-extends-chain-length, which a Component document carries")
+	panic("this view does not carry component-extends-chain-length, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainCycleEdge panics. This view does not carry
-// manifest-extends-chain-cycle-edge, which a Manifest document carries.
+// manifest-extends-chain-cycle-edge, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ManifestExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainLength panics. This view does not carry
-// manifest-extends-chain-length, which a Manifest document carries.
+// manifest-extends-chain-length, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ManifestExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainCycleEdge panics. This view does not carry
-// release-extends-chain-cycle-edge, which a Release document carries.
+// release-extends-chain-cycle-edge, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ReleaseExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries")
+	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainLength panics. This view does not carry
-// release-extends-chain-length, which a Release document carries.
+// release-extends-chain-length, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ReleaseExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry release-extends-chain-length, which a Release document carries")
+	panic("this view does not carry release-extends-chain-length, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainBoundariesDeclaredBy panics. This view does not carry
 // release-extends-chain-boundaries-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (FeatureDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainComponentsDeclaredBy panics. This view does not carry
 // release-extends-chain-components-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (FeatureDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseInstanceImportKeyBlocks panics. This view does not carry
-// release-instance-import-key-blocks, which a Release document carries.
+// release-instance-import-key-blocks, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
 // not carry release-extends-chain-inherited-literal-directories, which a
-// Release document carries.
+// Release document carries; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (FeatureDocumentBase) ReleaseExtendsChainInheritedLiteralDirectories(document string) []string {
-	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries")
+	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingKeys panics. This view does not carry
-// manifest-annotation-binding-keys, which a Manifest document carries.
+// manifest-annotation-binding-keys, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ManifestAnnotationBindingKeys(document string) []string {
-	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingFeature panics. This view does not carry
-// manifest-annotation-binding-feature, which a Manifest document carries.
+// manifest-annotation-binding-feature, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureDocumentBase) ManifestAnnotationBindingFeature(document string, binding string) (string, bool) {
-	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingRoutes panics. This view does not carry
-// manifest-annotation-binding-routes, which a Manifest document carries.
+// manifest-annotation-binding-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureDocumentBase) ManifestAnnotationBindingRoutes(document string, binding string) []AnnotationBindingRoute {
-	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingSubkeyTarget panics. This view does not carry
-// annotation-binding-subkey-target, which a Manifest document carries.
+// annotation-binding-subkey-target, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) AnnotationBindingSubkeyTarget(binding string, subkey string) (AnnotationSubkeyTarget, bool) {
-	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingDeclaredRoutes panics. This view does not carry
-// annotation-binding-declared-routes, which a Manifest document carries.
+// annotation-binding-declared-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureDocumentBase) AnnotationBindingDeclaredRoutes(binding string) ([]AnnotationBindingRoute, bool) {
-	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeValuesMappingDeclared panics. This view does not carry
-// recipe-values-mapping-declared, which a Recipe document carries.
+// recipe-values-mapping-declared, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) RecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceDeclared panics. This view does not carry
-// recipe-source-declared, which a Recipe document carries.
+// recipe-source-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureDocumentBase) RecipeSourceDeclared(document string) bool {
-	panic("this view does not carry recipe-source-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-source-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceEntryWritten panics. This view does not carry
-// recipe-source-entry-written, which a Recipe document carries.
+// recipe-source-entry-written, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureDocumentBase) RecipeSourceEntryWritten(document string) bool {
-	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries")
+	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeWorkloadDeclared panics. This view does not carry
-// recipe-workload-declared, which a Recipe document carries.
+// recipe-workload-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureDocumentBase) RecipeWorkloadDeclared(document string) bool {
-	panic("this view does not carry recipe-workload-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-workload-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeArtifactsDeclared panics. This view does not carry
-// recipe-artifacts-declared, which a Recipe document carries.
+// recipe-artifacts-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureDocumentBase) RecipeArtifactsDeclared(document string) bool {
-	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceKind panics. This view does not carry
-// recipe-authored-source-kind, which a Recipe document carries.
+// recipe-authored-source-kind, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureDocumentBase) RecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindServed panics. This view does not carry
-// recipe-source-kind-served, which a Recipe document carries.
+// recipe-source-kind-served, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureDocumentBase) RecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceField panics. This view does not carry
-// recipe-authored-source-field, which a Recipe document carries.
+// recipe-authored-source-field, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) RecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindOciModule panics. This view does not carry
-// recipe-source-kind-oci-module, which a Recipe document carries.
+// recipe-source-kind-oci-module, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) RecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceReference panics. This view does not carry
-// recipe-authored-source-reference, which a Recipe document carries.
+// recipe-authored-source-reference, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) RecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputLabelKeys panics. This view does not carry
-// recipe-output-label-keys, which a Recipe document carries.
+// recipe-output-label-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureDocumentBase) RecipeOutputLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputComponentLabelKeys panics. This view does not carry
-// recipe-output-component-label-keys, which a Recipe document carries.
+// recipe-output-component-label-keys, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) RecipeOutputComponentLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipePipelineStepIds panics. This view does not carry
-// recipe-pipeline-step-ids, which a Recipe document carries.
+// recipe-pipeline-step-ids, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureDocumentBase) RecipePipelineStepIds(document string) []string {
-	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
+	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAssertionNames panics. This view does not carry
-// recipe-assertion-names, which a Recipe document carries.
+// recipe-assertion-names, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureDocumentBase) RecipeAssertionNames(document string) []string {
-	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeProvidesKeys panics. This view does not carry
-// recipe-provides-keys, which a Recipe document carries.
+// recipe-provides-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureDocumentBase) RecipeProvidesKeys(document string) []string {
-	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeLocalNames panics. This view does not carry recipe-local-names,
-// which a Recipe document carries.
+// which a Recipe document carries; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (FeatureDocumentBase) RecipeLocalNames(document string) []string {
-	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+	panic("this view does not carry recipe-local-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingEntries panics. This view does not carry
-// manifest-recipe-mapping-entries, which a Manifest document carries.
+// manifest-recipe-mapping-entries, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
-	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingReference panics. This view does not carry
-// manifest-recipe-mapping-reference, which a Manifest document carries.
+// manifest-recipe-mapping-reference, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ManifestRecipeMappingReference(document string, tier string, axis string, key string) (string, bool) {
-	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceDeclared panics. This view does not carry
-// feature-recipe-source-declared, which a FeatureRecipe document carries.
+// feature-recipe-source-declared, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
 // feature-recipe-values-mapping-declared, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (FeatureDocumentBase) FeatureRecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceKind panics. This view does not carry
 // feature-recipe-authored-source-kind, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (FeatureDocumentBase) FeatureRecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindServed panics. This view does not carry
 // feature-recipe-source-kind-served, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (FeatureDocumentBase) FeatureRecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceField panics. This view does not carry
 // feature-recipe-authored-source-field, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (FeatureDocumentBase) FeatureRecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindOciModule panics. This view does not carry
 // feature-recipe-source-kind-oci-module, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (FeatureDocumentBase) FeatureRecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceReference panics. This view does not carry
 // feature-recipe-authored-source-reference, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (FeatureDocumentBase) FeatureRecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipePipelineStepIds panics. This view does not carry
 // feature-recipe-pipeline-step-ids, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (FeatureDocumentBase) FeatureRecipePipelineStepIds(document string) []string {
-	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAssertionNames panics. This view does not carry
-// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+// feature-recipe-assertion-names, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureDocumentBase) FeatureRecipeAssertionNames(document string) []string {
-	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeProvidesKeys panics. This view does not carry
-// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+// feature-recipe-provides-keys, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
-	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeLocalNames panics. This view does not carry
-// feature-recipe-local-names, which a FeatureRecipe document carries.
+// feature-recipe-local-names, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) FeatureRecipeLocalNames(document string) []string {
-	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PluginRuntimeConfigKeys panics. This view does not carry
-// plugin-runtime-config-keys, which a Plugin document carries.
+// plugin-runtime-config-keys, which a Plugin document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureDocumentBase) PluginRuntimeConfigKeys(document string) []string {
-	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseBoundaryPlacements panics. This view does not carry
-// release-boundary-placements, which a Release document carries.
+// release-boundary-placements, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
-	panic("this view does not carry release-boundary-placements, which a Release document carries")
+	panic("this view does not carry release-boundary-placements, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestDocumentBase is a base for an implementation of DocumentView
@@ -1156,350 +1820,563 @@ func (FeatureDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
 type ManifestDocumentBase struct{}
 
 // RawAggregateText panics. This view does not carry raw-aggregate-text,
-// which an Aggregate document carries.
+// which an Aggregate document carries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (ManifestDocumentBase) RawAggregateText(document string) []byte {
-	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries")
+	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DeclaredParameterKeys panics. This view does not carry
-// declared-parameter-keys, which an Aggregate document carries.
+// declared-parameter-keys, which an Aggregate document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) DeclaredParameterKeys(document string) []string {
-	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
+	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateExportedComponentNames panics. This view does not carry
-// aggregate-exported-component-names, which an Aggregate document carries.
+// aggregate-exported-component-names, which an Aggregate document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ManifestDocumentBase) AggregateExportedComponentNames(document string) []string {
-	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateInstanceImportKeyBlocks panics. This view does not carry
 // aggregate-instance-import-key-blocks, which an Aggregate document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ManifestDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionNameSet panics. This view does not carry
-// entity-assertion-name-set, which a Component document carries.
+// entity-assertion-name-set, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) EntityAssertionNameSet(document string) []string {
-	panic("this view does not carry entity-assertion-name-set, which a Component document carries")
+	panic("this view does not carry entity-assertion-name-set, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionDeclaringEntity panics. This view does not carry
-// entity-assertion-declaring-entity, which a Component document carries.
+// entity-assertion-declaring-entity, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ManifestDocumentBase) EntityAssertionDeclaringEntity(document string, assertion string) (string, bool) {
-	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries")
+	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSchemaPillarKeys panics. This view does not carry
-// component-schema-pillar-keys, which a Component document carries.
+// component-schema-pillar-keys, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) ComponentSchemaPillarKeys(document string) []string {
-	panic("this view does not carry component-schema-pillar-keys, which a Component document carries")
+	panic("this view does not carry component-schema-pillar-keys, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSchemaPillarKeys panics. This view does not carry
-// feature-schema-pillar-keys, which a Feature document carries.
+// feature-schema-pillar-keys, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) FeatureSchemaPillarKeys(document string) []string {
-	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAssertionNames panics. This view does not carry
-// component-assertion-names, which a Component document carries.
+// component-assertion-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) ComponentAssertionNames(document string) []string {
-	panic("this view does not carry component-assertion-names, which a Component document carries")
+	panic("this view does not carry component-assertion-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAttachmentSlotNames panics. This view does not carry
-// component-attachment-slot-names, which a Component document carries.
+// component-attachment-slot-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) ComponentAttachmentSlotNames(document string) []string {
-	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAssertionNames panics. This view does not carry
-// feature-assertion-names, which a Feature document carries.
+// feature-assertion-names, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) FeatureAssertionNames(document string) []string {
-	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+	panic("this view does not carry feature-assertion-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAttachmentSlotNames panics. This view does not carry
-// feature-attachment-slot-names, which a Feature document carries.
+// feature-attachment-slot-names, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) FeatureAttachmentSlotNames(document string) []string {
-	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSelectorImportKeyTerms panics. This view does not carry
-// feature-selector-import-key-terms, which a Feature document carries.
+// feature-selector-import-key-terms, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
-	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
-// component-socket-selectors, which a Component document carries.
+// component-socket-selectors, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) ComponentSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-socket-selectors, which a Component document carries")
+	panic("this view does not carry component-socket-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSlotSelectors panics. This view does not carry
-// component-slot-selectors, which a Component document carries.
+// component-slot-selectors, which a Component document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) ComponentSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-slot-selectors, which a Component document carries")
+	panic("this view does not carry component-slot-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSocketSelectors panics. This view does not carry
-// feature-socket-selectors, which a Feature document carries.
+// feature-socket-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) FeatureSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-socket-selectors, which a Feature document carries")
+	panic("this view does not carry feature-socket-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSlotSelectors panics. This view does not carry
-// feature-slot-selectors, which a Feature document carries.
+// feature-slot-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) FeatureSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-slot-selectors, which a Feature document carries")
+	panic("this view does not carry feature-slot-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainCycleEdge panics. This view does not carry
-// component-extends-chain-cycle-edge, which a Component document carries.
+// component-extends-chain-cycle-edge, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ManifestDocumentBase) ComponentExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries")
+	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainLength panics. This view does not carry
-// component-extends-chain-length, which a Component document carries.
+// component-extends-chain-length, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) ComponentExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry component-extends-chain-length, which a Component document carries")
+	panic("this view does not carry component-extends-chain-length, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainCycleEdge panics. This view does not carry
-// feature-extends-chain-cycle-edge, which a Feature document carries.
+// feature-extends-chain-cycle-edge, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) FeatureExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainLength panics. This view does not carry
-// feature-extends-chain-length, which a Feature document carries.
+// feature-extends-chain-length, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) FeatureExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry feature-extends-chain-length, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-length, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainCycleEdge panics. This view does not carry
-// release-extends-chain-cycle-edge, which a Release document carries.
+// release-extends-chain-cycle-edge, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) ReleaseExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries")
+	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainLength panics. This view does not carry
-// release-extends-chain-length, which a Release document carries.
+// release-extends-chain-length, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) ReleaseExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry release-extends-chain-length, which a Release document carries")
+	panic("this view does not carry release-extends-chain-length, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainBoundariesDeclaredBy panics. This view does not carry
 // release-extends-chain-boundaries-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ManifestDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainComponentsDeclaredBy panics. This view does not carry
 // release-extends-chain-components-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ManifestDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseInstanceImportKeyBlocks panics. This view does not carry
-// release-instance-import-key-blocks, which a Release document carries.
+// release-instance-import-key-blocks, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
 // not carry release-extends-chain-inherited-literal-directories, which a
-// Release document carries.
+// Release document carries; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (ManifestDocumentBase) ReleaseExtendsChainInheritedLiteralDirectories(document string) []string {
-	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries")
+	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeValuesMappingDeclared panics. This view does not carry
-// recipe-values-mapping-declared, which a Recipe document carries.
+// recipe-values-mapping-declared, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) RecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceDeclared panics. This view does not carry
-// recipe-source-declared, which a Recipe document carries.
+// recipe-source-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) RecipeSourceDeclared(document string) bool {
-	panic("this view does not carry recipe-source-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-source-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceEntryWritten panics. This view does not carry
-// recipe-source-entry-written, which a Recipe document carries.
+// recipe-source-entry-written, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) RecipeSourceEntryWritten(document string) bool {
-	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries")
+	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeWorkloadDeclared panics. This view does not carry
-// recipe-workload-declared, which a Recipe document carries.
+// recipe-workload-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) RecipeWorkloadDeclared(document string) bool {
-	panic("this view does not carry recipe-workload-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-workload-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeArtifactsDeclared panics. This view does not carry
-// recipe-artifacts-declared, which a Recipe document carries.
+// recipe-artifacts-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) RecipeArtifactsDeclared(document string) bool {
-	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceKind panics. This view does not carry
-// recipe-authored-source-kind, which a Recipe document carries.
+// recipe-authored-source-kind, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) RecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindServed panics. This view does not carry
-// recipe-source-kind-served, which a Recipe document carries.
+// recipe-source-kind-served, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) RecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceField panics. This view does not carry
-// recipe-authored-source-field, which a Recipe document carries.
+// recipe-authored-source-field, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) RecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindOciModule panics. This view does not carry
-// recipe-source-kind-oci-module, which a Recipe document carries.
+// recipe-source-kind-oci-module, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) RecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceReference panics. This view does not carry
-// recipe-authored-source-reference, which a Recipe document carries.
+// recipe-authored-source-reference, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) RecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputLabelKeys panics. This view does not carry
-// recipe-output-label-keys, which a Recipe document carries.
+// recipe-output-label-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) RecipeOutputLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputComponentLabelKeys panics. This view does not carry
-// recipe-output-component-label-keys, which a Recipe document carries.
+// recipe-output-component-label-keys, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) RecipeOutputComponentLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipePipelineStepIds panics. This view does not carry
-// recipe-pipeline-step-ids, which a Recipe document carries.
+// recipe-pipeline-step-ids, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) RecipePipelineStepIds(document string) []string {
-	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
+	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAssertionNames panics. This view does not carry
-// recipe-assertion-names, which a Recipe document carries.
+// recipe-assertion-names, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) RecipeAssertionNames(document string) []string {
-	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeProvidesKeys panics. This view does not carry
-// recipe-provides-keys, which a Recipe document carries.
+// recipe-provides-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) RecipeProvidesKeys(document string) []string {
-	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeLocalNames panics. This view does not carry recipe-local-names,
-// which a Recipe document carries.
+// which a Recipe document carries; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (ManifestDocumentBase) RecipeLocalNames(document string) []string {
-	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+	panic("this view does not carry recipe-local-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceDeclared panics. This view does not carry
-// feature-recipe-source-declared, which a FeatureRecipe document carries.
+// feature-recipe-source-declared, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ManifestDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
 // feature-recipe-values-mapping-declared, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ManifestDocumentBase) FeatureRecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceKind panics. This view does not carry
 // feature-recipe-authored-source-kind, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ManifestDocumentBase) FeatureRecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindServed panics. This view does not carry
 // feature-recipe-source-kind-served, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ManifestDocumentBase) FeatureRecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceField panics. This view does not carry
 // feature-recipe-authored-source-field, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ManifestDocumentBase) FeatureRecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindOciModule panics. This view does not carry
 // feature-recipe-source-kind-oci-module, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ManifestDocumentBase) FeatureRecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceReference panics. This view does not carry
 // feature-recipe-authored-source-reference, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ManifestDocumentBase) FeatureRecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipePipelineStepIds panics. This view does not carry
 // feature-recipe-pipeline-step-ids, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ManifestDocumentBase) FeatureRecipePipelineStepIds(document string) []string {
-	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAssertionNames panics. This view does not carry
-// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+// feature-recipe-assertion-names, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ManifestDocumentBase) FeatureRecipeAssertionNames(document string) []string {
-	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeProvidesKeys panics. This view does not carry
-// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+// feature-recipe-provides-keys, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
-	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeLocalNames panics. This view does not carry
-// feature-recipe-local-names, which a FeatureRecipe document carries.
+// feature-recipe-local-names, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) FeatureRecipeLocalNames(document string) []string {
-	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PluginRuntimeConfigKeys panics. This view does not carry
-// plugin-runtime-config-keys, which a Plugin document carries.
+// plugin-runtime-config-keys, which a Plugin document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ManifestDocumentBase) PluginRuntimeConfigKeys(document string) []string {
-	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseBoundaryPlacements panics. This view does not carry
-// release-boundary-placements, which a Release document carries.
+// release-boundary-placements, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ManifestDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
-	panic("this view does not carry release-boundary-placements, which a Release document carries")
+	panic("this view does not carry release-boundary-placements, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseDocumentBase is a base for an implementation of DocumentView that
@@ -1519,359 +2396,583 @@ func (ManifestDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
 type ReleaseDocumentBase struct{}
 
 // RawAggregateText panics. This view does not carry raw-aggregate-text,
-// which an Aggregate document carries.
+// which an Aggregate document carries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (ReleaseDocumentBase) RawAggregateText(document string) []byte {
-	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries")
+	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DeclaredParameterKeys panics. This view does not carry
-// declared-parameter-keys, which an Aggregate document carries.
+// declared-parameter-keys, which an Aggregate document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) DeclaredParameterKeys(document string) []string {
-	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
+	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateExportedComponentNames panics. This view does not carry
-// aggregate-exported-component-names, which an Aggregate document carries.
+// aggregate-exported-component-names, which an Aggregate document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) AggregateExportedComponentNames(document string) []string {
-	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateInstanceImportKeyBlocks panics. This view does not carry
 // aggregate-instance-import-key-blocks, which an Aggregate document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionNameSet panics. This view does not carry
-// entity-assertion-name-set, which a Component document carries.
+// entity-assertion-name-set, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) EntityAssertionNameSet(document string) []string {
-	panic("this view does not carry entity-assertion-name-set, which a Component document carries")
+	panic("this view does not carry entity-assertion-name-set, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionDeclaringEntity panics. This view does not carry
-// entity-assertion-declaring-entity, which a Component document carries.
+// entity-assertion-declaring-entity, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) EntityAssertionDeclaringEntity(document string, assertion string) (string, bool) {
-	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries")
+	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSchemaPillarKeys panics. This view does not carry
-// component-schema-pillar-keys, which a Component document carries.
+// component-schema-pillar-keys, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) ComponentSchemaPillarKeys(document string) []string {
-	panic("this view does not carry component-schema-pillar-keys, which a Component document carries")
+	panic("this view does not carry component-schema-pillar-keys, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSchemaPillarKeys panics. This view does not carry
-// feature-schema-pillar-keys, which a Feature document carries.
+// feature-schema-pillar-keys, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) FeatureSchemaPillarKeys(document string) []string {
-	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAssertionNames panics. This view does not carry
-// component-assertion-names, which a Component document carries.
+// component-assertion-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) ComponentAssertionNames(document string) []string {
-	panic("this view does not carry component-assertion-names, which a Component document carries")
+	panic("this view does not carry component-assertion-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAttachmentSlotNames panics. This view does not carry
-// component-attachment-slot-names, which a Component document carries.
+// component-attachment-slot-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) ComponentAttachmentSlotNames(document string) []string {
-	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAssertionNames panics. This view does not carry
-// feature-assertion-names, which a Feature document carries.
+// feature-assertion-names, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) FeatureAssertionNames(document string) []string {
-	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+	panic("this view does not carry feature-assertion-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAttachmentSlotNames panics. This view does not carry
-// feature-attachment-slot-names, which a Feature document carries.
+// feature-attachment-slot-names, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureAttachmentSlotNames(document string) []string {
-	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSelectorImportKeyTerms panics. This view does not carry
-// feature-selector-import-key-terms, which a Feature document carries.
+// feature-selector-import-key-terms, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
-	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
-// component-socket-selectors, which a Component document carries.
+// component-socket-selectors, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) ComponentSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-socket-selectors, which a Component document carries")
+	panic("this view does not carry component-socket-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSlotSelectors panics. This view does not carry
-// component-slot-selectors, which a Component document carries.
+// component-slot-selectors, which a Component document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) ComponentSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-slot-selectors, which a Component document carries")
+	panic("this view does not carry component-slot-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSocketSelectors panics. This view does not carry
-// feature-socket-selectors, which a Feature document carries.
+// feature-socket-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) FeatureSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-socket-selectors, which a Feature document carries")
+	panic("this view does not carry feature-socket-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSlotSelectors panics. This view does not carry
-// feature-slot-selectors, which a Feature document carries.
+// feature-slot-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) FeatureSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-slot-selectors, which a Feature document carries")
+	panic("this view does not carry feature-slot-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainCycleEdge panics. This view does not carry
-// component-extends-chain-cycle-edge, which a Component document carries.
+// component-extends-chain-cycle-edge, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) ComponentExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries")
+	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainLength panics. This view does not carry
-// component-extends-chain-length, which a Component document carries.
+// component-extends-chain-length, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) ComponentExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry component-extends-chain-length, which a Component document carries")
+	panic("this view does not carry component-extends-chain-length, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainCycleEdge panics. This view does not carry
-// feature-extends-chain-cycle-edge, which a Feature document carries.
+// feature-extends-chain-cycle-edge, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainLength panics. This view does not carry
-// feature-extends-chain-length, which a Feature document carries.
+// feature-extends-chain-length, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry feature-extends-chain-length, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-length, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainCycleEdge panics. This view does not carry
-// manifest-extends-chain-cycle-edge, which a Manifest document carries.
+// manifest-extends-chain-cycle-edge, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) ManifestExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainLength panics. This view does not carry
-// manifest-extends-chain-length, which a Manifest document carries.
+// manifest-extends-chain-length, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) ManifestExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingKeys panics. This view does not carry
-// manifest-annotation-binding-keys, which a Manifest document carries.
+// manifest-annotation-binding-keys, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) ManifestAnnotationBindingKeys(document string) []string {
-	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingFeature panics. This view does not carry
-// manifest-annotation-binding-feature, which a Manifest document carries.
+// manifest-annotation-binding-feature, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) ManifestAnnotationBindingFeature(document string, binding string) (string, bool) {
-	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingRoutes panics. This view does not carry
-// manifest-annotation-binding-routes, which a Manifest document carries.
+// manifest-annotation-binding-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) ManifestAnnotationBindingRoutes(document string, binding string) []AnnotationBindingRoute {
-	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingSubkeyTarget panics. This view does not carry
-// annotation-binding-subkey-target, which a Manifest document carries.
+// annotation-binding-subkey-target, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) AnnotationBindingSubkeyTarget(binding string, subkey string) (AnnotationSubkeyTarget, bool) {
-	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingDeclaredRoutes panics. This view does not carry
-// annotation-binding-declared-routes, which a Manifest document carries.
+// annotation-binding-declared-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) AnnotationBindingDeclaredRoutes(binding string) ([]AnnotationBindingRoute, bool) {
-	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeValuesMappingDeclared panics. This view does not carry
-// recipe-values-mapping-declared, which a Recipe document carries.
+// recipe-values-mapping-declared, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) RecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceDeclared panics. This view does not carry
-// recipe-source-declared, which a Recipe document carries.
+// recipe-source-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) RecipeSourceDeclared(document string) bool {
-	panic("this view does not carry recipe-source-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-source-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceEntryWritten panics. This view does not carry
-// recipe-source-entry-written, which a Recipe document carries.
+// recipe-source-entry-written, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) RecipeSourceEntryWritten(document string) bool {
-	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries")
+	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeWorkloadDeclared panics. This view does not carry
-// recipe-workload-declared, which a Recipe document carries.
+// recipe-workload-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) RecipeWorkloadDeclared(document string) bool {
-	panic("this view does not carry recipe-workload-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-workload-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeArtifactsDeclared panics. This view does not carry
-// recipe-artifacts-declared, which a Recipe document carries.
+// recipe-artifacts-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) RecipeArtifactsDeclared(document string) bool {
-	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceKind panics. This view does not carry
-// recipe-authored-source-kind, which a Recipe document carries.
+// recipe-authored-source-kind, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) RecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindServed panics. This view does not carry
-// recipe-source-kind-served, which a Recipe document carries.
+// recipe-source-kind-served, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) RecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceField panics. This view does not carry
-// recipe-authored-source-field, which a Recipe document carries.
+// recipe-authored-source-field, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) RecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindOciModule panics. This view does not carry
-// recipe-source-kind-oci-module, which a Recipe document carries.
+// recipe-source-kind-oci-module, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) RecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceReference panics. This view does not carry
-// recipe-authored-source-reference, which a Recipe document carries.
+// recipe-authored-source-reference, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) RecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputLabelKeys panics. This view does not carry
-// recipe-output-label-keys, which a Recipe document carries.
+// recipe-output-label-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) RecipeOutputLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputComponentLabelKeys panics. This view does not carry
-// recipe-output-component-label-keys, which a Recipe document carries.
+// recipe-output-component-label-keys, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) RecipeOutputComponentLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipePipelineStepIds panics. This view does not carry
-// recipe-pipeline-step-ids, which a Recipe document carries.
+// recipe-pipeline-step-ids, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) RecipePipelineStepIds(document string) []string {
-	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
+	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAssertionNames panics. This view does not carry
-// recipe-assertion-names, which a Recipe document carries.
+// recipe-assertion-names, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) RecipeAssertionNames(document string) []string {
-	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeProvidesKeys panics. This view does not carry
-// recipe-provides-keys, which a Recipe document carries.
+// recipe-provides-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) RecipeProvidesKeys(document string) []string {
-	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeLocalNames panics. This view does not carry recipe-local-names,
-// which a Recipe document carries.
+// which a Recipe document carries; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (ReleaseDocumentBase) RecipeLocalNames(document string) []string {
-	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+	panic("this view does not carry recipe-local-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingEntries panics. This view does not carry
-// manifest-recipe-mapping-entries, which a Manifest document carries.
+// manifest-recipe-mapping-entries, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
-	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingReference panics. This view does not carry
-// manifest-recipe-mapping-reference, which a Manifest document carries.
+// manifest-recipe-mapping-reference, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) ManifestRecipeMappingReference(document string, tier string, axis string, key string) (string, bool) {
-	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceDeclared panics. This view does not carry
-// feature-recipe-source-declared, which a FeatureRecipe document carries.
+// feature-recipe-source-declared, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
 // feature-recipe-values-mapping-declared, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureRecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceKind panics. This view does not carry
 // feature-recipe-authored-source-kind, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureRecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindServed panics. This view does not carry
 // feature-recipe-source-kind-served, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureRecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceField panics. This view does not carry
 // feature-recipe-authored-source-field, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureRecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindOciModule panics. This view does not carry
 // feature-recipe-source-kind-oci-module, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureRecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceReference panics. This view does not carry
 // feature-recipe-authored-source-reference, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureRecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipePipelineStepIds panics. This view does not carry
 // feature-recipe-pipeline-step-ids, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureRecipePipelineStepIds(document string) []string {
-	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAssertionNames panics. This view does not carry
-// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+// feature-recipe-assertion-names, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureRecipeAssertionNames(document string) []string {
-	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeProvidesKeys panics. This view does not carry
-// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+// feature-recipe-provides-keys, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
-	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeLocalNames panics. This view does not carry
-// feature-recipe-local-names, which a FeatureRecipe document carries.
+// feature-recipe-local-names, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (ReleaseDocumentBase) FeatureRecipeLocalNames(document string) []string {
-	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PluginRuntimeConfigKeys panics. This view does not carry
-// plugin-runtime-config-keys, which a Plugin document carries.
+// plugin-runtime-config-keys, which a Plugin document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (ReleaseDocumentBase) PluginRuntimeConfigKeys(document string) []string {
-	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeDocumentBase is a base for an implementation of DocumentView that
@@ -1891,308 +2992,493 @@ func (ReleaseDocumentBase) PluginRuntimeConfigKeys(document string) []string {
 type RecipeDocumentBase struct{}
 
 // RawAggregateText panics. This view does not carry raw-aggregate-text,
-// which an Aggregate document carries.
+// which an Aggregate document carries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (RecipeDocumentBase) RawAggregateText(document string) []byte {
-	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries")
+	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DeclaredParameterKeys panics. This view does not carry
-// declared-parameter-keys, which an Aggregate document carries.
+// declared-parameter-keys, which an Aggregate document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (RecipeDocumentBase) DeclaredParameterKeys(document string) []string {
-	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
+	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateExportedComponentNames panics. This view does not carry
-// aggregate-exported-component-names, which an Aggregate document carries.
+// aggregate-exported-component-names, which an Aggregate document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (RecipeDocumentBase) AggregateExportedComponentNames(document string) []string {
-	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateInstanceImportKeyBlocks panics. This view does not carry
 // aggregate-instance-import-key-blocks, which an Aggregate document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (RecipeDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionNameSet panics. This view does not carry
-// entity-assertion-name-set, which a Component document carries.
+// entity-assertion-name-set, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) EntityAssertionNameSet(document string) []string {
-	panic("this view does not carry entity-assertion-name-set, which a Component document carries")
+	panic("this view does not carry entity-assertion-name-set, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionDeclaringEntity panics. This view does not carry
-// entity-assertion-declaring-entity, which a Component document carries.
+// entity-assertion-declaring-entity, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (RecipeDocumentBase) EntityAssertionDeclaringEntity(document string, assertion string) (string, bool) {
-	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries")
+	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSchemaPillarKeys panics. This view does not carry
-// component-schema-pillar-keys, which a Component document carries.
+// component-schema-pillar-keys, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ComponentSchemaPillarKeys(document string) []string {
-	panic("this view does not carry component-schema-pillar-keys, which a Component document carries")
+	panic("this view does not carry component-schema-pillar-keys, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSchemaPillarKeys panics. This view does not carry
-// feature-schema-pillar-keys, which a Feature document carries.
+// feature-schema-pillar-keys, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (RecipeDocumentBase) FeatureSchemaPillarKeys(document string) []string {
-	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAssertionNames panics. This view does not carry
-// component-assertion-names, which a Component document carries.
+// component-assertion-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ComponentAssertionNames(document string) []string {
-	panic("this view does not carry component-assertion-names, which a Component document carries")
+	panic("this view does not carry component-assertion-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAttachmentSlotNames panics. This view does not carry
-// component-attachment-slot-names, which a Component document carries.
+// component-attachment-slot-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ComponentAttachmentSlotNames(document string) []string {
-	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAssertionNames panics. This view does not carry
-// feature-assertion-names, which a Feature document carries.
+// feature-assertion-names, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (RecipeDocumentBase) FeatureAssertionNames(document string) []string {
-	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+	panic("this view does not carry feature-assertion-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAttachmentSlotNames panics. This view does not carry
-// feature-attachment-slot-names, which a Feature document carries.
+// feature-attachment-slot-names, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) FeatureAttachmentSlotNames(document string) []string {
-	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSelectorImportKeyTerms panics. This view does not carry
-// feature-selector-import-key-terms, which a Feature document carries.
+// feature-selector-import-key-terms, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
-	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
-// component-socket-selectors, which a Component document carries.
+// component-socket-selectors, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ComponentSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-socket-selectors, which a Component document carries")
+	panic("this view does not carry component-socket-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSlotSelectors panics. This view does not carry
-// component-slot-selectors, which a Component document carries.
+// component-slot-selectors, which a Component document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (RecipeDocumentBase) ComponentSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-slot-selectors, which a Component document carries")
+	panic("this view does not carry component-slot-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSocketSelectors panics. This view does not carry
-// feature-socket-selectors, which a Feature document carries.
+// feature-socket-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (RecipeDocumentBase) FeatureSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-socket-selectors, which a Feature document carries")
+	panic("this view does not carry feature-socket-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSlotSelectors panics. This view does not carry
-// feature-slot-selectors, which a Feature document carries.
+// feature-slot-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (RecipeDocumentBase) FeatureSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-slot-selectors, which a Feature document carries")
+	panic("this view does not carry feature-slot-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainCycleEdge panics. This view does not carry
-// component-extends-chain-cycle-edge, which a Component document carries.
+// component-extends-chain-cycle-edge, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (RecipeDocumentBase) ComponentExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries")
+	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainLength panics. This view does not carry
-// component-extends-chain-length, which a Component document carries.
+// component-extends-chain-length, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ComponentExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry component-extends-chain-length, which a Component document carries")
+	panic("this view does not carry component-extends-chain-length, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainCycleEdge panics. This view does not carry
-// feature-extends-chain-cycle-edge, which a Feature document carries.
+// feature-extends-chain-cycle-edge, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) FeatureExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainLength panics. This view does not carry
-// feature-extends-chain-length, which a Feature document carries.
+// feature-extends-chain-length, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) FeatureExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry feature-extends-chain-length, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-length, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainCycleEdge panics. This view does not carry
-// manifest-extends-chain-cycle-edge, which a Manifest document carries.
+// manifest-extends-chain-cycle-edge, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ManifestExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainLength panics. This view does not carry
-// manifest-extends-chain-length, which a Manifest document carries.
+// manifest-extends-chain-length, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ManifestExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainCycleEdge panics. This view does not carry
-// release-extends-chain-cycle-edge, which a Release document carries.
+// release-extends-chain-cycle-edge, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ReleaseExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries")
+	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainLength panics. This view does not carry
-// release-extends-chain-length, which a Release document carries.
+// release-extends-chain-length, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ReleaseExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry release-extends-chain-length, which a Release document carries")
+	panic("this view does not carry release-extends-chain-length, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainBoundariesDeclaredBy panics. This view does not carry
 // release-extends-chain-boundaries-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (RecipeDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainComponentsDeclaredBy panics. This view does not carry
 // release-extends-chain-components-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (RecipeDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseInstanceImportKeyBlocks panics. This view does not carry
-// release-instance-import-key-blocks, which a Release document carries.
+// release-instance-import-key-blocks, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
 // not carry release-extends-chain-inherited-literal-directories, which a
-// Release document carries.
+// Release document carries; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (RecipeDocumentBase) ReleaseExtendsChainInheritedLiteralDirectories(document string) []string {
-	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries")
+	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingKeys panics. This view does not carry
-// manifest-annotation-binding-keys, which a Manifest document carries.
+// manifest-annotation-binding-keys, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ManifestAnnotationBindingKeys(document string) []string {
-	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingFeature panics. This view does not carry
-// manifest-annotation-binding-feature, which a Manifest document carries.
+// manifest-annotation-binding-feature, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (RecipeDocumentBase) ManifestAnnotationBindingFeature(document string, binding string) (string, bool) {
-	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingRoutes panics. This view does not carry
-// manifest-annotation-binding-routes, which a Manifest document carries.
+// manifest-annotation-binding-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (RecipeDocumentBase) ManifestAnnotationBindingRoutes(document string, binding string) []AnnotationBindingRoute {
-	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingSubkeyTarget panics. This view does not carry
-// annotation-binding-subkey-target, which a Manifest document carries.
+// annotation-binding-subkey-target, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) AnnotationBindingSubkeyTarget(binding string, subkey string) (AnnotationSubkeyTarget, bool) {
-	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingDeclaredRoutes panics. This view does not carry
-// annotation-binding-declared-routes, which a Manifest document carries.
+// annotation-binding-declared-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (RecipeDocumentBase) AnnotationBindingDeclaredRoutes(binding string) ([]AnnotationBindingRoute, bool) {
-	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingEntries panics. This view does not carry
-// manifest-recipe-mapping-entries, which a Manifest document carries.
+// manifest-recipe-mapping-entries, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
-	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingReference panics. This view does not carry
-// manifest-recipe-mapping-reference, which a Manifest document carries.
+// manifest-recipe-mapping-reference, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ManifestRecipeMappingReference(document string, tier string, axis string, key string) (string, bool) {
-	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceDeclared panics. This view does not carry
-// feature-recipe-source-declared, which a FeatureRecipe document carries.
+// feature-recipe-source-declared, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (RecipeDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
 // feature-recipe-values-mapping-declared, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (RecipeDocumentBase) FeatureRecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceKind panics. This view does not carry
 // feature-recipe-authored-source-kind, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (RecipeDocumentBase) FeatureRecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindServed panics. This view does not carry
 // feature-recipe-source-kind-served, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (RecipeDocumentBase) FeatureRecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceField panics. This view does not carry
 // feature-recipe-authored-source-field, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (RecipeDocumentBase) FeatureRecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindOciModule panics. This view does not carry
 // feature-recipe-source-kind-oci-module, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (RecipeDocumentBase) FeatureRecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceReference panics. This view does not carry
 // feature-recipe-authored-source-reference, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (RecipeDocumentBase) FeatureRecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipePipelineStepIds panics. This view does not carry
 // feature-recipe-pipeline-step-ids, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (RecipeDocumentBase) FeatureRecipePipelineStepIds(document string) []string {
-	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAssertionNames panics. This view does not carry
-// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+// feature-recipe-assertion-names, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (RecipeDocumentBase) FeatureRecipeAssertionNames(document string) []string {
-	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeProvidesKeys panics. This view does not carry
-// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+// feature-recipe-provides-keys, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
-	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeLocalNames panics. This view does not carry
-// feature-recipe-local-names, which a FeatureRecipe document carries.
+// feature-recipe-local-names, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) FeatureRecipeLocalNames(document string) []string {
-	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PluginRuntimeConfigKeys panics. This view does not carry
-// plugin-runtime-config-keys, which a Plugin document carries.
+// plugin-runtime-config-keys, which a Plugin document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (RecipeDocumentBase) PluginRuntimeConfigKeys(document string) []string {
-	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseBoundaryPlacements panics. This view does not carry
-// release-boundary-placements, which a Release document carries.
+// release-boundary-placements, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (RecipeDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
-	panic("this view does not carry release-boundary-placements, which a Release document carries")
+	panic("this view does not carry release-boundary-placements, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeDocumentBase is a base for an implementation of
@@ -2213,331 +3499,543 @@ func (RecipeDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
 type FeatureRecipeDocumentBase struct{}
 
 // RawAggregateText panics. This view does not carry raw-aggregate-text,
-// which an Aggregate document carries.
+// which an Aggregate document carries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (FeatureRecipeDocumentBase) RawAggregateText(document string) []byte {
-	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries")
+	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DeclaredParameterKeys panics. This view does not carry
-// declared-parameter-keys, which an Aggregate document carries.
+// declared-parameter-keys, which an Aggregate document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) DeclaredParameterKeys(document string) []string {
-	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
+	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateExportedComponentNames panics. This view does not carry
-// aggregate-exported-component-names, which an Aggregate document carries.
+// aggregate-exported-component-names, which an Aggregate document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureRecipeDocumentBase) AggregateExportedComponentNames(document string) []string {
-	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateInstanceImportKeyBlocks panics. This view does not carry
 // aggregate-instance-import-key-blocks, which an Aggregate document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (FeatureRecipeDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionNameSet panics. This view does not carry
-// entity-assertion-name-set, which a Component document carries.
+// entity-assertion-name-set, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) EntityAssertionNameSet(document string) []string {
-	panic("this view does not carry entity-assertion-name-set, which a Component document carries")
+	panic("this view does not carry entity-assertion-name-set, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionDeclaringEntity panics. This view does not carry
-// entity-assertion-declaring-entity, which a Component document carries.
+// entity-assertion-declaring-entity, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureRecipeDocumentBase) EntityAssertionDeclaringEntity(document string, assertion string) (string, bool) {
-	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries")
+	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSchemaPillarKeys panics. This view does not carry
-// component-schema-pillar-keys, which a Component document carries.
+// component-schema-pillar-keys, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ComponentSchemaPillarKeys(document string) []string {
-	panic("this view does not carry component-schema-pillar-keys, which a Component document carries")
+	panic("this view does not carry component-schema-pillar-keys, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSchemaPillarKeys panics. This view does not carry
-// feature-schema-pillar-keys, which a Feature document carries.
+// feature-schema-pillar-keys, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) FeatureSchemaPillarKeys(document string) []string {
-	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAssertionNames panics. This view does not carry
-// component-assertion-names, which a Component document carries.
+// component-assertion-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ComponentAssertionNames(document string) []string {
-	panic("this view does not carry component-assertion-names, which a Component document carries")
+	panic("this view does not carry component-assertion-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAttachmentSlotNames panics. This view does not carry
-// component-attachment-slot-names, which a Component document carries.
+// component-attachment-slot-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ComponentAttachmentSlotNames(document string) []string {
-	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAssertionNames panics. This view does not carry
-// feature-assertion-names, which a Feature document carries.
+// feature-assertion-names, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) FeatureAssertionNames(document string) []string {
-	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+	panic("this view does not carry feature-assertion-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAttachmentSlotNames panics. This view does not carry
-// feature-attachment-slot-names, which a Feature document carries.
+// feature-attachment-slot-names, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) FeatureAttachmentSlotNames(document string) []string {
-	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSelectorImportKeyTerms panics. This view does not carry
-// feature-selector-import-key-terms, which a Feature document carries.
+// feature-selector-import-key-terms, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
-	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
-// component-socket-selectors, which a Component document carries.
+// component-socket-selectors, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ComponentSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-socket-selectors, which a Component document carries")
+	panic("this view does not carry component-socket-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSlotSelectors panics. This view does not carry
-// component-slot-selectors, which a Component document carries.
+// component-slot-selectors, which a Component document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) ComponentSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-slot-selectors, which a Component document carries")
+	panic("this view does not carry component-slot-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSocketSelectors panics. This view does not carry
-// feature-socket-selectors, which a Feature document carries.
+// feature-socket-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) FeatureSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-socket-selectors, which a Feature document carries")
+	panic("this view does not carry feature-socket-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSlotSelectors panics. This view does not carry
-// feature-slot-selectors, which a Feature document carries.
+// feature-slot-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) FeatureSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-slot-selectors, which a Feature document carries")
+	panic("this view does not carry feature-slot-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainCycleEdge panics. This view does not carry
-// component-extends-chain-cycle-edge, which a Component document carries.
+// component-extends-chain-cycle-edge, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ComponentExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries")
+	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainLength panics. This view does not carry
-// component-extends-chain-length, which a Component document carries.
+// component-extends-chain-length, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ComponentExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry component-extends-chain-length, which a Component document carries")
+	panic("this view does not carry component-extends-chain-length, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainCycleEdge panics. This view does not carry
-// feature-extends-chain-cycle-edge, which a Feature document carries.
+// feature-extends-chain-cycle-edge, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) FeatureExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainLength panics. This view does not carry
-// feature-extends-chain-length, which a Feature document carries.
+// feature-extends-chain-length, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) FeatureExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry feature-extends-chain-length, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-length, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainCycleEdge panics. This view does not carry
-// manifest-extends-chain-cycle-edge, which a Manifest document carries.
+// manifest-extends-chain-cycle-edge, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ManifestExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainLength panics. This view does not carry
-// manifest-extends-chain-length, which a Manifest document carries.
+// manifest-extends-chain-length, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ManifestExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainCycleEdge panics. This view does not carry
-// release-extends-chain-cycle-edge, which a Release document carries.
+// release-extends-chain-cycle-edge, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ReleaseExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries")
+	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainLength panics. This view does not carry
-// release-extends-chain-length, which a Release document carries.
+// release-extends-chain-length, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ReleaseExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry release-extends-chain-length, which a Release document carries")
+	panic("this view does not carry release-extends-chain-length, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainBoundariesDeclaredBy panics. This view does not carry
 // release-extends-chain-boundaries-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainComponentsDeclaredBy panics. This view does not carry
 // release-extends-chain-components-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseInstanceImportKeyBlocks panics. This view does not carry
-// release-instance-import-key-blocks, which a Release document carries.
+// release-instance-import-key-blocks, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
 // not carry release-extends-chain-inherited-literal-directories, which a
-// Release document carries.
+// Release document carries; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ReleaseExtendsChainInheritedLiteralDirectories(document string) []string {
-	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries")
+	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingKeys panics. This view does not carry
-// manifest-annotation-binding-keys, which a Manifest document carries.
+// manifest-annotation-binding-keys, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ManifestAnnotationBindingKeys(document string) []string {
-	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingFeature panics. This view does not carry
-// manifest-annotation-binding-feature, which a Manifest document carries.
+// manifest-annotation-binding-feature, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ManifestAnnotationBindingFeature(document string, binding string) (string, bool) {
-	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingRoutes panics. This view does not carry
-// manifest-annotation-binding-routes, which a Manifest document carries.
+// manifest-annotation-binding-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ManifestAnnotationBindingRoutes(document string, binding string) []AnnotationBindingRoute {
-	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingSubkeyTarget panics. This view does not carry
-// annotation-binding-subkey-target, which a Manifest document carries.
+// annotation-binding-subkey-target, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) AnnotationBindingSubkeyTarget(binding string, subkey string) (AnnotationSubkeyTarget, bool) {
-	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingDeclaredRoutes panics. This view does not carry
-// annotation-binding-declared-routes, which a Manifest document carries.
+// annotation-binding-declared-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (FeatureRecipeDocumentBase) AnnotationBindingDeclaredRoutes(binding string) ([]AnnotationBindingRoute, bool) {
-	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeValuesMappingDeclared panics. This view does not carry
-// recipe-values-mapping-declared, which a Recipe document carries.
+// recipe-values-mapping-declared, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceDeclared panics. This view does not carry
-// recipe-source-declared, which a Recipe document carries.
+// recipe-source-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeSourceDeclared(document string) bool {
-	panic("this view does not carry recipe-source-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-source-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceEntryWritten panics. This view does not carry
-// recipe-source-entry-written, which a Recipe document carries.
+// recipe-source-entry-written, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeSourceEntryWritten(document string) bool {
-	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries")
+	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeWorkloadDeclared panics. This view does not carry
-// recipe-workload-declared, which a Recipe document carries.
+// recipe-workload-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeWorkloadDeclared(document string) bool {
-	panic("this view does not carry recipe-workload-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-workload-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeArtifactsDeclared panics. This view does not carry
-// recipe-artifacts-declared, which a Recipe document carries.
+// recipe-artifacts-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeArtifactsDeclared(document string) bool {
-	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceKind panics. This view does not carry
-// recipe-authored-source-kind, which a Recipe document carries.
+// recipe-authored-source-kind, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindServed panics. This view does not carry
-// recipe-source-kind-served, which a Recipe document carries.
+// recipe-source-kind-served, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceField panics. This view does not carry
-// recipe-authored-source-field, which a Recipe document carries.
+// recipe-authored-source-field, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindOciModule panics. This view does not carry
-// recipe-source-kind-oci-module, which a Recipe document carries.
+// recipe-source-kind-oci-module, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceReference panics. This view does not carry
-// recipe-authored-source-reference, which a Recipe document carries.
+// recipe-authored-source-reference, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputLabelKeys panics. This view does not carry
-// recipe-output-label-keys, which a Recipe document carries.
+// recipe-output-label-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeOutputLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputComponentLabelKeys panics. This view does not carry
-// recipe-output-component-label-keys, which a Recipe document carries.
+// recipe-output-component-label-keys, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeOutputComponentLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipePipelineStepIds panics. This view does not carry
-// recipe-pipeline-step-ids, which a Recipe document carries.
+// recipe-pipeline-step-ids, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipePipelineStepIds(document string) []string {
-	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
+	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAssertionNames panics. This view does not carry
-// recipe-assertion-names, which a Recipe document carries.
+// recipe-assertion-names, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeAssertionNames(document string) []string {
-	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeProvidesKeys panics. This view does not carry
-// recipe-provides-keys, which a Recipe document carries.
+// recipe-provides-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) RecipeProvidesKeys(document string) []string {
-	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeLocalNames panics. This view does not carry recipe-local-names,
-// which a Recipe document carries.
+// which a Recipe document carries; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (FeatureRecipeDocumentBase) RecipeLocalNames(document string) []string {
-	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+	panic("this view does not carry recipe-local-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingEntries panics. This view does not carry
-// manifest-recipe-mapping-entries, which a Manifest document carries.
+// manifest-recipe-mapping-entries, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
-	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingReference panics. This view does not carry
-// manifest-recipe-mapping-reference, which a Manifest document carries.
+// manifest-recipe-mapping-reference, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ManifestRecipeMappingReference(document string, tier string, axis string, key string) (string, bool) {
-	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PluginRuntimeConfigKeys panics. This view does not carry
-// plugin-runtime-config-keys, which a Plugin document carries.
+// plugin-runtime-config-keys, which a Plugin document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (FeatureRecipeDocumentBase) PluginRuntimeConfigKeys(document string) []string {
-	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseBoundaryPlacements panics. This view does not carry
-// release-boundary-placements, which a Release document carries.
+// release-boundary-placements, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (FeatureRecipeDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
-	panic("this view does not carry release-boundary-placements, which a Release document carries")
+	panic("this view does not carry release-boundary-placements, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PluginDocumentBase is a base for an implementation of DocumentView that
@@ -2557,398 +4055,643 @@ func (FeatureRecipeDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement
 type PluginDocumentBase struct{}
 
 // RawAggregateText panics. This view does not carry raw-aggregate-text,
-// which an Aggregate document carries.
+// which an Aggregate document carries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (PluginDocumentBase) RawAggregateText(document string) []byte {
-	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries")
+	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DeclaredParameterKeys panics. This view does not carry
-// declared-parameter-keys, which an Aggregate document carries.
+// declared-parameter-keys, which an Aggregate document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) DeclaredParameterKeys(document string) []string {
-	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
+	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateExportedComponentNames panics. This view does not carry
-// aggregate-exported-component-names, which an Aggregate document carries.
+// aggregate-exported-component-names, which an Aggregate document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (PluginDocumentBase) AggregateExportedComponentNames(document string) []string {
-	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateInstanceImportKeyBlocks panics. This view does not carry
 // aggregate-instance-import-key-blocks, which an Aggregate document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (PluginDocumentBase) AggregateInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionNameSet panics. This view does not carry
-// entity-assertion-name-set, which a Component document carries.
+// entity-assertion-name-set, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) EntityAssertionNameSet(document string) []string {
-	panic("this view does not carry entity-assertion-name-set, which a Component document carries")
+	panic("this view does not carry entity-assertion-name-set, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionDeclaringEntity panics. This view does not carry
-// entity-assertion-declaring-entity, which a Component document carries.
+// entity-assertion-declaring-entity, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (PluginDocumentBase) EntityAssertionDeclaringEntity(document string, assertion string) (string, bool) {
-	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries")
+	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSchemaPillarKeys panics. This view does not carry
-// component-schema-pillar-keys, which a Component document carries.
+// component-schema-pillar-keys, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ComponentSchemaPillarKeys(document string) []string {
-	panic("this view does not carry component-schema-pillar-keys, which a Component document carries")
+	panic("this view does not carry component-schema-pillar-keys, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSchemaPillarKeys panics. This view does not carry
-// feature-schema-pillar-keys, which a Feature document carries.
+// feature-schema-pillar-keys, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) FeatureSchemaPillarKeys(document string) []string {
-	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAssertionNames panics. This view does not carry
-// component-assertion-names, which a Component document carries.
+// component-assertion-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ComponentAssertionNames(document string) []string {
-	panic("this view does not carry component-assertion-names, which a Component document carries")
+	panic("this view does not carry component-assertion-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAttachmentSlotNames panics. This view does not carry
-// component-attachment-slot-names, which a Component document carries.
+// component-attachment-slot-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ComponentAttachmentSlotNames(document string) []string {
-	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAssertionNames panics. This view does not carry
-// feature-assertion-names, which a Feature document carries.
+// feature-assertion-names, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) FeatureAssertionNames(document string) []string {
-	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+	panic("this view does not carry feature-assertion-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAttachmentSlotNames panics. This view does not carry
-// feature-attachment-slot-names, which a Feature document carries.
+// feature-attachment-slot-names, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) FeatureAttachmentSlotNames(document string) []string {
-	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSelectorImportKeyTerms panics. This view does not carry
-// feature-selector-import-key-terms, which a Feature document carries.
+// feature-selector-import-key-terms, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) FeatureSelectorImportKeyTerms(document string) []string {
-	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
-// component-socket-selectors, which a Component document carries.
+// component-socket-selectors, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ComponentSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-socket-selectors, which a Component document carries")
+	panic("this view does not carry component-socket-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSlotSelectors panics. This view does not carry
-// component-slot-selectors, which a Component document carries.
+// component-slot-selectors, which a Component document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) ComponentSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-slot-selectors, which a Component document carries")
+	panic("this view does not carry component-slot-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSocketSelectors panics. This view does not carry
-// feature-socket-selectors, which a Feature document carries.
+// feature-socket-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) FeatureSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-socket-selectors, which a Feature document carries")
+	panic("this view does not carry feature-socket-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSlotSelectors panics. This view does not carry
-// feature-slot-selectors, which a Feature document carries.
+// feature-slot-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) FeatureSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-slot-selectors, which a Feature document carries")
+	panic("this view does not carry feature-slot-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainCycleEdge panics. This view does not carry
-// component-extends-chain-cycle-edge, which a Component document carries.
+// component-extends-chain-cycle-edge, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (PluginDocumentBase) ComponentExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries")
+	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainLength panics. This view does not carry
-// component-extends-chain-length, which a Component document carries.
+// component-extends-chain-length, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ComponentExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry component-extends-chain-length, which a Component document carries")
+	panic("this view does not carry component-extends-chain-length, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainCycleEdge panics. This view does not carry
-// feature-extends-chain-cycle-edge, which a Feature document carries.
+// feature-extends-chain-cycle-edge, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) FeatureExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainLength panics. This view does not carry
-// feature-extends-chain-length, which a Feature document carries.
+// feature-extends-chain-length, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) FeatureExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry feature-extends-chain-length, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-length, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainCycleEdge panics. This view does not carry
-// manifest-extends-chain-cycle-edge, which a Manifest document carries.
+// manifest-extends-chain-cycle-edge, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ManifestExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainLength panics. This view does not carry
-// manifest-extends-chain-length, which a Manifest document carries.
+// manifest-extends-chain-length, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ManifestExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainCycleEdge panics. This view does not carry
-// release-extends-chain-cycle-edge, which a Release document carries.
+// release-extends-chain-cycle-edge, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ReleaseExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries")
+	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainLength panics. This view does not carry
-// release-extends-chain-length, which a Release document carries.
+// release-extends-chain-length, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ReleaseExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry release-extends-chain-length, which a Release document carries")
+	panic("this view does not carry release-extends-chain-length, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainBoundariesDeclaredBy panics. This view does not carry
 // release-extends-chain-boundaries-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (PluginDocumentBase) ReleaseExtendsChainBoundariesDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainComponentsDeclaredBy panics. This view does not carry
 // release-extends-chain-components-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (PluginDocumentBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseInstanceImportKeyBlocks panics. This view does not carry
-// release-instance-import-key-blocks, which a Release document carries.
+// release-instance-import-key-blocks, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ReleaseInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
 // not carry release-extends-chain-inherited-literal-directories, which a
-// Release document carries.
+// Release document carries; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (PluginDocumentBase) ReleaseExtendsChainInheritedLiteralDirectories(document string) []string {
-	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries")
+	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingKeys panics. This view does not carry
-// manifest-annotation-binding-keys, which a Manifest document carries.
+// manifest-annotation-binding-keys, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ManifestAnnotationBindingKeys(document string) []string {
-	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingFeature panics. This view does not carry
-// manifest-annotation-binding-feature, which a Manifest document carries.
+// manifest-annotation-binding-feature, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (PluginDocumentBase) ManifestAnnotationBindingFeature(document string, binding string) (string, bool) {
-	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingRoutes panics. This view does not carry
-// manifest-annotation-binding-routes, which a Manifest document carries.
+// manifest-annotation-binding-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (PluginDocumentBase) ManifestAnnotationBindingRoutes(document string, binding string) []AnnotationBindingRoute {
-	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingSubkeyTarget panics. This view does not carry
-// annotation-binding-subkey-target, which a Manifest document carries.
+// annotation-binding-subkey-target, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) AnnotationBindingSubkeyTarget(binding string, subkey string) (AnnotationSubkeyTarget, bool) {
-	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingDeclaredRoutes panics. This view does not carry
-// annotation-binding-declared-routes, which a Manifest document carries.
+// annotation-binding-declared-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (PluginDocumentBase) AnnotationBindingDeclaredRoutes(binding string) ([]AnnotationBindingRoute, bool) {
-	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeValuesMappingDeclared panics. This view does not carry
-// recipe-values-mapping-declared, which a Recipe document carries.
+// recipe-values-mapping-declared, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) RecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceDeclared panics. This view does not carry
-// recipe-source-declared, which a Recipe document carries.
+// recipe-source-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) RecipeSourceDeclared(document string) bool {
-	panic("this view does not carry recipe-source-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-source-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceEntryWritten panics. This view does not carry
-// recipe-source-entry-written, which a Recipe document carries.
+// recipe-source-entry-written, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) RecipeSourceEntryWritten(document string) bool {
-	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries")
+	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeWorkloadDeclared panics. This view does not carry
-// recipe-workload-declared, which a Recipe document carries.
+// recipe-workload-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) RecipeWorkloadDeclared(document string) bool {
-	panic("this view does not carry recipe-workload-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-workload-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeArtifactsDeclared panics. This view does not carry
-// recipe-artifacts-declared, which a Recipe document carries.
+// recipe-artifacts-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) RecipeArtifactsDeclared(document string) bool {
-	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceKind panics. This view does not carry
-// recipe-authored-source-kind, which a Recipe document carries.
+// recipe-authored-source-kind, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) RecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindServed panics. This view does not carry
-// recipe-source-kind-served, which a Recipe document carries.
+// recipe-source-kind-served, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) RecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceField panics. This view does not carry
-// recipe-authored-source-field, which a Recipe document carries.
+// recipe-authored-source-field, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) RecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindOciModule panics. This view does not carry
-// recipe-source-kind-oci-module, which a Recipe document carries.
+// recipe-source-kind-oci-module, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) RecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceReference panics. This view does not carry
-// recipe-authored-source-reference, which a Recipe document carries.
+// recipe-authored-source-reference, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) RecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputLabelKeys panics. This view does not carry
-// recipe-output-label-keys, which a Recipe document carries.
+// recipe-output-label-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) RecipeOutputLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputComponentLabelKeys panics. This view does not carry
-// recipe-output-component-label-keys, which a Recipe document carries.
+// recipe-output-component-label-keys, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) RecipeOutputComponentLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipePipelineStepIds panics. This view does not carry
-// recipe-pipeline-step-ids, which a Recipe document carries.
+// recipe-pipeline-step-ids, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) RecipePipelineStepIds(document string) []string {
-	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
+	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAssertionNames panics. This view does not carry
-// recipe-assertion-names, which a Recipe document carries.
+// recipe-assertion-names, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) RecipeAssertionNames(document string) []string {
-	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeProvidesKeys panics. This view does not carry
-// recipe-provides-keys, which a Recipe document carries.
+// recipe-provides-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (PluginDocumentBase) RecipeProvidesKeys(document string) []string {
-	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeLocalNames panics. This view does not carry recipe-local-names,
-// which a Recipe document carries.
+// which a Recipe document carries; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (PluginDocumentBase) RecipeLocalNames(document string) []string {
-	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+	panic("this view does not carry recipe-local-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingEntries panics. This view does not carry
-// manifest-recipe-mapping-entries, which a Manifest document carries.
+// manifest-recipe-mapping-entries, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
-	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingReference panics. This view does not carry
-// manifest-recipe-mapping-reference, which a Manifest document carries.
+// manifest-recipe-mapping-reference, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ManifestRecipeMappingReference(document string, tier string, axis string, key string) (string, bool) {
-	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceDeclared panics. This view does not carry
-// feature-recipe-source-declared, which a FeatureRecipe document carries.
+// feature-recipe-source-declared, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (PluginDocumentBase) FeatureRecipeSourceDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
 // feature-recipe-values-mapping-declared, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (PluginDocumentBase) FeatureRecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceKind panics. This view does not carry
 // feature-recipe-authored-source-kind, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (PluginDocumentBase) FeatureRecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindServed panics. This view does not carry
 // feature-recipe-source-kind-served, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (PluginDocumentBase) FeatureRecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceField panics. This view does not carry
 // feature-recipe-authored-source-field, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (PluginDocumentBase) FeatureRecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindOciModule panics. This view does not carry
 // feature-recipe-source-kind-oci-module, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (PluginDocumentBase) FeatureRecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceReference panics. This view does not carry
 // feature-recipe-authored-source-reference, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (PluginDocumentBase) FeatureRecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipePipelineStepIds panics. This view does not carry
 // feature-recipe-pipeline-step-ids, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (PluginDocumentBase) FeatureRecipePipelineStepIds(document string) []string {
-	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAssertionNames panics. This view does not carry
-// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+// feature-recipe-assertion-names, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (PluginDocumentBase) FeatureRecipeAssertionNames(document string) []string {
-	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeProvidesKeys panics. This view does not carry
-// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+// feature-recipe-provides-keys, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) FeatureRecipeProvidesKeys(document string) []string {
-	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeLocalNames panics. This view does not carry
-// feature-recipe-local-names, which a FeatureRecipe document carries.
+// feature-recipe-local-names, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) FeatureRecipeLocalNames(document string) []string {
-	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseBoundaryPlacements panics. This view does not carry
-// release-boundary-placements, which a Release document carries.
+// release-boundary-placements, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (PluginDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
-	panic("this view does not carry release-boundary-placements, which a Release document carries")
+	panic("this view does not carry release-boundary-placements, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // CatalogViewBase is a base for an implementation of CatalogView.
@@ -2971,404 +4714,653 @@ func (PluginDocumentBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
 type CatalogViewBase struct{}
 
 // RawAggregateText panics. This view does not carry raw-aggregate-text,
-// which an Aggregate document carries.
+// which an Aggregate document carries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (CatalogViewBase) RawAggregateText(document string) []byte {
-	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries")
+	panic("this view does not carry raw-aggregate-text, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DeclaredParameterKeys panics. This view does not carry
-// declared-parameter-keys, which an Aggregate document carries.
+// declared-parameter-keys, which an Aggregate document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) DeclaredParameterKeys(document string) []string {
-	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries")
+	panic("this view does not carry declared-parameter-keys, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateExportedComponentNames panics. This view does not carry
-// aggregate-exported-component-names, which an Aggregate document carries.
+// aggregate-exported-component-names, which an Aggregate document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (CatalogViewBase) AggregateExportedComponentNames(document string) []string {
-	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries")
+	panic("this view does not carry aggregate-exported-component-names, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateInstanceImportKeyBlocks panics. This view does not carry
 // aggregate-instance-import-key-blocks, which an Aggregate document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (CatalogViewBase) AggregateInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries")
+	panic("this view does not carry aggregate-instance-import-key-blocks, which an Aggregate document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionNameSet panics. This view does not carry
-// entity-assertion-name-set, which a Component document carries.
+// entity-assertion-name-set, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) EntityAssertionNameSet(document string) []string {
-	panic("this view does not carry entity-assertion-name-set, which a Component document carries")
+	panic("this view does not carry entity-assertion-name-set, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EntityAssertionDeclaringEntity panics. This view does not carry
-// entity-assertion-declaring-entity, which a Component document carries.
+// entity-assertion-declaring-entity, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (CatalogViewBase) EntityAssertionDeclaringEntity(document string, assertion string) (string, bool) {
-	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries")
+	panic("this view does not carry entity-assertion-declaring-entity, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSchemaPillarKeys panics. This view does not carry
-// component-schema-pillar-keys, which a Component document carries.
+// component-schema-pillar-keys, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ComponentSchemaPillarKeys(document string) []string {
-	panic("this view does not carry component-schema-pillar-keys, which a Component document carries")
+	panic("this view does not carry component-schema-pillar-keys, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSchemaPillarKeys panics. This view does not carry
-// feature-schema-pillar-keys, which a Feature document carries.
+// feature-schema-pillar-keys, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) FeatureSchemaPillarKeys(document string) []string {
-	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries")
+	panic("this view does not carry feature-schema-pillar-keys, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAssertionNames panics. This view does not carry
-// component-assertion-names, which a Component document carries.
+// component-assertion-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ComponentAssertionNames(document string) []string {
-	panic("this view does not carry component-assertion-names, which a Component document carries")
+	panic("this view does not carry component-assertion-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentAttachmentSlotNames panics. This view does not carry
-// component-attachment-slot-names, which a Component document carries.
+// component-attachment-slot-names, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ComponentAttachmentSlotNames(document string) []string {
-	panic("this view does not carry component-attachment-slot-names, which a Component document carries")
+	panic("this view does not carry component-attachment-slot-names, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAssertionNames panics. This view does not carry
-// feature-assertion-names, which a Feature document carries.
+// feature-assertion-names, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) FeatureAssertionNames(document string) []string {
-	panic("this view does not carry feature-assertion-names, which a Feature document carries")
+	panic("this view does not carry feature-assertion-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAttachmentSlotNames panics. This view does not carry
-// feature-attachment-slot-names, which a Feature document carries.
+// feature-attachment-slot-names, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) FeatureAttachmentSlotNames(document string) []string {
-	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries")
+	panic("this view does not carry feature-attachment-slot-names, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSelectorImportKeyTerms panics. This view does not carry
-// feature-selector-import-key-terms, which a Feature document carries.
+// feature-selector-import-key-terms, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) FeatureSelectorImportKeyTerms(document string) []string {
-	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries")
+	panic("this view does not carry feature-selector-import-key-terms, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSocketSelectors panics. This view does not carry
-// component-socket-selectors, which a Component document carries.
+// component-socket-selectors, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ComponentSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-socket-selectors, which a Component document carries")
+	panic("this view does not carry component-socket-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentSlotSelectors panics. This view does not carry
-// component-slot-selectors, which a Component document carries.
+// component-slot-selectors, which a Component document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) ComponentSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry component-slot-selectors, which a Component document carries")
+	panic("this view does not carry component-slot-selectors, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSocketSelectors panics. This view does not carry
-// feature-socket-selectors, which a Feature document carries.
+// feature-socket-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) FeatureSocketSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-socket-selectors, which a Feature document carries")
+	panic("this view does not carry feature-socket-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureSlotSelectors panics. This view does not carry
-// feature-slot-selectors, which a Feature document carries.
+// feature-slot-selectors, which a Feature document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) FeatureSlotSelectors(document string) []DeclaredSelector {
-	panic("this view does not carry feature-slot-selectors, which a Feature document carries")
+	panic("this view does not carry feature-slot-selectors, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainCycleEdge panics. This view does not carry
-// component-extends-chain-cycle-edge, which a Component document carries.
+// component-extends-chain-cycle-edge, which a Component document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (CatalogViewBase) ComponentExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries")
+	panic("this view does not carry component-extends-chain-cycle-edge, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentExtendsChainLength panics. This view does not carry
-// component-extends-chain-length, which a Component document carries.
+// component-extends-chain-length, which a Component document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ComponentExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry component-extends-chain-length, which a Component document carries")
+	panic("this view does not carry component-extends-chain-length, which a Component document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainCycleEdge panics. This view does not carry
-// feature-extends-chain-cycle-edge, which a Feature document carries.
+// feature-extends-chain-cycle-edge, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) FeatureExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-cycle-edge, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureExtendsChainLength panics. This view does not carry
-// feature-extends-chain-length, which a Feature document carries.
+// feature-extends-chain-length, which a Feature document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) FeatureExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry feature-extends-chain-length, which a Feature document carries")
+	panic("this view does not carry feature-extends-chain-length, which a Feature document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainCycleEdge panics. This view does not carry
-// manifest-extends-chain-cycle-edge, which a Manifest document carries.
+// manifest-extends-chain-cycle-edge, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ManifestExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-cycle-edge, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestExtendsChainLength panics. This view does not carry
-// manifest-extends-chain-length, which a Manifest document carries.
+// manifest-extends-chain-length, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ManifestExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries")
+	panic("this view does not carry manifest-extends-chain-length, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainCycleEdge panics. This view does not carry
-// release-extends-chain-cycle-edge, which a Release document carries.
+// release-extends-chain-cycle-edge, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ReleaseExtendsChainCycleEdge(document string) (ExtendsChainCycleEdge, bool) {
-	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries")
+	panic("this view does not carry release-extends-chain-cycle-edge, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainLength panics. This view does not carry
-// release-extends-chain-length, which a Release document carries.
+// release-extends-chain-length, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ReleaseExtendsChainLength(document string) (int, bool) {
-	panic("this view does not carry release-extends-chain-length, which a Release document carries")
+	panic("this view does not carry release-extends-chain-length, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainBoundariesDeclaredBy panics. This view does not carry
 // release-extends-chain-boundaries-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (CatalogViewBase) ReleaseExtendsChainBoundariesDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-boundaries-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainComponentsDeclaredBy panics. This view does not carry
 // release-extends-chain-components-declared-by, which a Release document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (CatalogViewBase) ReleaseExtendsChainComponentsDeclaredBy(document string) (string, bool) {
-	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries")
+	panic("this view does not carry release-extends-chain-components-declared-by, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseInstanceImportKeyBlocks panics. This view does not carry
-// release-instance-import-key-blocks, which a Release document carries.
+// release-instance-import-key-blocks, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ReleaseInstanceImportKeyBlocks(document string) []string {
-	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries")
+	panic("this view does not carry release-instance-import-key-blocks, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseExtendsChainInheritedLiteralDirectories panics. This view does
 // not carry release-extends-chain-inherited-literal-directories, which a
-// Release document carries.
+// Release document carries; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (CatalogViewBase) ReleaseExtendsChainInheritedLiteralDirectories(document string) []string {
-	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries")
+	panic("this view does not carry release-extends-chain-inherited-literal-directories, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingKeys panics. This view does not carry
-// manifest-annotation-binding-keys, which a Manifest document carries.
+// manifest-annotation-binding-keys, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ManifestAnnotationBindingKeys(document string) []string {
-	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-keys, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingFeature panics. This view does not carry
-// manifest-annotation-binding-feature, which a Manifest document carries.
+// manifest-annotation-binding-feature, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (CatalogViewBase) ManifestAnnotationBindingFeature(document string, binding string) (string, bool) {
-	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-feature, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestAnnotationBindingRoutes panics. This view does not carry
-// manifest-annotation-binding-routes, which a Manifest document carries.
+// manifest-annotation-binding-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (CatalogViewBase) ManifestAnnotationBindingRoutes(document string, binding string) []AnnotationBindingRoute {
-	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries")
+	panic("this view does not carry manifest-annotation-binding-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingSubkeyTarget panics. This view does not carry
-// annotation-binding-subkey-target, which a Manifest document carries.
+// annotation-binding-subkey-target, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) AnnotationBindingSubkeyTarget(binding string, subkey string) (AnnotationSubkeyTarget, bool) {
-	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-subkey-target, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AnnotationBindingDeclaredRoutes panics. This view does not carry
-// annotation-binding-declared-routes, which a Manifest document carries.
+// annotation-binding-declared-routes, which a Manifest document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (CatalogViewBase) AnnotationBindingDeclaredRoutes(binding string) ([]AnnotationBindingRoute, bool) {
-	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries")
+	panic("this view does not carry annotation-binding-declared-routes, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeValuesMappingDeclared panics. This view does not carry
-// recipe-values-mapping-declared, which a Recipe document carries.
+// recipe-values-mapping-declared, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) RecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-values-mapping-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceDeclared panics. This view does not carry
-// recipe-source-declared, which a Recipe document carries.
+// recipe-source-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) RecipeSourceDeclared(document string) bool {
-	panic("this view does not carry recipe-source-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-source-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceEntryWritten panics. This view does not carry
-// recipe-source-entry-written, which a Recipe document carries.
+// recipe-source-entry-written, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) RecipeSourceEntryWritten(document string) bool {
-	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries")
+	panic("this view does not carry recipe-source-entry-written, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeWorkloadDeclared panics. This view does not carry
-// recipe-workload-declared, which a Recipe document carries.
+// recipe-workload-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) RecipeWorkloadDeclared(document string) bool {
-	panic("this view does not carry recipe-workload-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-workload-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeArtifactsDeclared panics. This view does not carry
-// recipe-artifacts-declared, which a Recipe document carries.
+// recipe-artifacts-declared, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) RecipeArtifactsDeclared(document string) bool {
-	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries")
+	panic("this view does not carry recipe-artifacts-declared, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceKind panics. This view does not carry
-// recipe-authored-source-kind, which a Recipe document carries.
+// recipe-authored-source-kind, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) RecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-kind, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindServed panics. This view does not carry
-// recipe-source-kind-served, which a Recipe document carries.
+// recipe-source-kind-served, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) RecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-served, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceField panics. This view does not carry
-// recipe-authored-source-field, which a Recipe document carries.
+// recipe-authored-source-field, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) RecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-field, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeSourceKindOciModule panics. This view does not carry
-// recipe-source-kind-oci-module, which a Recipe document carries.
+// recipe-source-kind-oci-module, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) RecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries")
+	panic("this view does not carry recipe-source-kind-oci-module, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAuthoredSourceReference panics. This view does not carry
-// recipe-authored-source-reference, which a Recipe document carries.
+// recipe-authored-source-reference, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) RecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries")
+	panic("this view does not carry recipe-authored-source-reference, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputLabelKeys panics. This view does not carry
-// recipe-output-label-keys, which a Recipe document carries.
+// recipe-output-label-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) RecipeOutputLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeOutputComponentLabelKeys panics. This view does not carry
-// recipe-output-component-label-keys, which a Recipe document carries.
+// recipe-output-component-label-keys, which a Recipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) RecipeOutputComponentLabelKeys(document string) []string {
-	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-output-component-label-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipePipelineStepIds panics. This view does not carry
-// recipe-pipeline-step-ids, which a Recipe document carries.
+// recipe-pipeline-step-ids, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) RecipePipelineStepIds(document string) []string {
-	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries")
+	panic("this view does not carry recipe-pipeline-step-ids, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeAssertionNames panics. This view does not carry
-// recipe-assertion-names, which a Recipe document carries.
+// recipe-assertion-names, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) RecipeAssertionNames(document string) []string {
-	panic("this view does not carry recipe-assertion-names, which a Recipe document carries")
+	panic("this view does not carry recipe-assertion-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeProvidesKeys panics. This view does not carry
-// recipe-provides-keys, which a Recipe document carries.
+// recipe-provides-keys, which a Recipe document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) RecipeProvidesKeys(document string) []string {
-	panic("this view does not carry recipe-provides-keys, which a Recipe document carries")
+	panic("this view does not carry recipe-provides-keys, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeLocalNames panics. This view does not carry recipe-local-names,
-// which a Recipe document carries.
+// which a Recipe document carries; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (CatalogViewBase) RecipeLocalNames(document string) []string {
-	panic("this view does not carry recipe-local-names, which a Recipe document carries")
+	panic("this view does not carry recipe-local-names, which a Recipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingEntries panics. This view does not carry
-// manifest-recipe-mapping-entries, which a Manifest document carries.
+// manifest-recipe-mapping-entries, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ManifestRecipeMappingEntries(document string) []ManifestRecipeMapping {
-	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-entries, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ManifestRecipeMappingReference panics. This view does not carry
-// manifest-recipe-mapping-reference, which a Manifest document carries.
+// manifest-recipe-mapping-reference, which a Manifest document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ManifestRecipeMappingReference(document string, tier string, axis string, key string) (string, bool) {
-	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries")
+	panic("this view does not carry manifest-recipe-mapping-reference, which a Manifest document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceDeclared panics. This view does not carry
-// feature-recipe-source-declared, which a FeatureRecipe document carries.
+// feature-recipe-source-declared, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (CatalogViewBase) FeatureRecipeSourceDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeValuesMappingDeclared panics. This view does not carry
 // feature-recipe-values-mapping-declared, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (CatalogViewBase) FeatureRecipeValuesMappingDeclared(document string) bool {
-	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-values-mapping-declared, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceKind panics. This view does not carry
 // feature-recipe-authored-source-kind, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (CatalogViewBase) FeatureRecipeAuthoredSourceKind(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-kind, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindServed panics. This view does not carry
 // feature-recipe-source-kind-served, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (CatalogViewBase) FeatureRecipeSourceKindServed(kind string) bool {
-	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-served, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceField panics. This view does not carry
 // feature-recipe-authored-source-field, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (CatalogViewBase) FeatureRecipeAuthoredSourceField(document string, key string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-field, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeSourceKindOciModule panics. This view does not carry
 // feature-recipe-source-kind-oci-module, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (CatalogViewBase) FeatureRecipeSourceKindOciModule(kind string) (bool, bool) {
-	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-source-kind-oci-module, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAuthoredSourceReference panics. This view does not carry
 // feature-recipe-authored-source-reference, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (CatalogViewBase) FeatureRecipeAuthoredSourceReference(document string) (string, bool) {
-	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-authored-source-reference, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipePipelineStepIds panics. This view does not carry
 // feature-recipe-pipeline-step-ids, which a FeatureRecipe document
-// carries.
+// carries; it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (CatalogViewBase) FeatureRecipePipelineStepIds(document string) []string {
-	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-pipeline-step-ids, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeAssertionNames panics. This view does not carry
-// feature-recipe-assertion-names, which a FeatureRecipe document carries.
+// feature-recipe-assertion-names, which a FeatureRecipe document carries;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (CatalogViewBase) FeatureRecipeAssertionNames(document string) []string {
-	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-assertion-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeProvidesKeys panics. This view does not carry
-// feature-recipe-provides-keys, which a FeatureRecipe document carries.
+// feature-recipe-provides-keys, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) FeatureRecipeProvidesKeys(document string) []string {
-	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-provides-keys, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureRecipeLocalNames panics. This view does not carry
-// feature-recipe-local-names, which a FeatureRecipe document carries.
+// feature-recipe-local-names, which a FeatureRecipe document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) FeatureRecipeLocalNames(document string) []string {
-	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries")
+	panic("this view does not carry feature-recipe-local-names, which a FeatureRecipe document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PluginRuntimeConfigKeys panics. This view does not carry
-// plugin-runtime-config-keys, which a Plugin document carries.
+// plugin-runtime-config-keys, which a Plugin document carries; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (CatalogViewBase) PluginRuntimeConfigKeys(document string) []string {
-	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries")
+	panic("this view does not carry plugin-runtime-config-keys, which a Plugin document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseBoundaryPlacements panics. This view does not carry
-// release-boundary-placements, which a Release document carries.
+// release-boundary-placements, which a Release document carries; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (CatalogViewBase) ReleaseBoundaryPlacements() []BoundaryPlacement {
-	panic("this view does not carry release-boundary-placements, which a Release document carries")
+	panic("this view does not carry release-boundary-placements, which a Release document carries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NormalizedViewBase is a base for an implementation of NormalizedView.
@@ -3397,30 +5389,46 @@ type NormalizedViewBase struct {
 
 // MappedRecipeImplements panics. This view does not carry
 // mapped-recipe-implements, which is read from
-// resolver.MappedRecipeImplements(catalog, tier, reference).
+// resolver.MappedRecipeImplements(catalog, tier, reference); it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (NormalizedViewBase) MappedRecipeImplements(tier string, reference string) (string, bool) {
-	panic("this view does not carry mapped-recipe-implements, which is read from resolver.MappedRecipeImplements(catalog, tier, reference)")
+	panic("this view does not carry mapped-recipe-implements, which is read from resolver.MappedRecipeImplements(catalog, tier, reference); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // MappedTypeExtendsAncestry panics. This view does not carry
 // mapped-type-extends-ancestry, which is read from
-// resolver.CatalogLookup.ComponentAncestry(componentType).
+// resolver.CatalogLookup.ComponentAncestry(componentType); it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (NormalizedViewBase) MappedTypeExtendsAncestry(componentType string) ([]string, bool) {
-	panic("this view does not carry mapped-type-extends-ancestry, which is read from resolver.CatalogLookup.ComponentAncestry(componentType)")
+	panic("this view does not carry mapped-type-extends-ancestry, which is read from resolver.CatalogLookup.ComponentAncestry(componentType); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // CatalogFeaturePresent panics. This view does not carry
 // catalog-feature-present, which is read from
-// resolver.CatalogLookup.Feature(featureType).
+// resolver.CatalogLookup.Feature(featureType); it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (NormalizedViewBase) CatalogFeaturePresent(featureType string) bool {
-	panic("this view does not carry catalog-feature-present, which is read from resolver.CatalogLookup.Feature(featureType)")
+	panic("this view does not carry catalog-feature-present, which is read from resolver.CatalogLookup.Feature(featureType); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // CompiledFeatureSchema panics. This view does not carry
 // compiled-feature-schema, which is read from
-// resolver.CompileFeatureSchema(catalog, featureType).
+// resolver.CompileFeatureSchema(catalog, featureType); it refuses instead
+// of answering empty, because an empty result is also the truthful answer
+// for a document that declares none, so nothing downstream could tell the
+// two apart and a rule invoked once per item over an empty set would read
+// as having run and approved.
 func (NormalizedViewBase) CompiledFeatureSchema(featureType string) (map[string]any, bool) {
-	panic("this view does not carry compiled-feature-schema, which is read from resolver.CompileFeatureSchema(catalog, featureType)")
+	panic("this view does not carry compiled-feature-schema, which is read from resolver.CompileFeatureSchema(catalog, featureType); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // TopologyViewBase is a base for an implementation of TopologyView.
@@ -3449,422 +5457,666 @@ type TopologyViewBase struct {
 
 // InstanceComponentType panics. This view does not carry
 // instance-component-type, which is read from
-// types.ComponentInstance.Type.
+// types.ComponentInstance.Type; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) InstanceComponentType(node string) (string, bool) {
-	panic("this view does not carry instance-component-type, which is read from types.ComponentInstance.Type")
+	panic("this view does not carry instance-component-type, which is read from types.ComponentInstance.Type; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // SocketRequired panics. This view does not carry socket-required, which
-// is read from types.UsesSchemaEntry.Required.
+// is read from types.UsesSchemaEntry.Required; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) SocketRequired(componentType string, socket string) bool {
-	panic("this view does not carry socket-required, which is read from types.UsesSchemaEntry.Required")
+	panic("this view does not carry socket-required, which is read from types.UsesSchemaEntry.Required; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // SocketInjectMechanismNames panics. This view does not carry
 // socket-inject-mechanism-names, which is read from
-// types.UsesSchemaEntry.Inject.
+// types.UsesSchemaEntry.Inject; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) SocketInjectMechanismNames(componentType string, socket string) []string {
-	panic("this view does not carry socket-inject-mechanism-names, which is read from types.UsesSchemaEntry.Inject")
+	panic("this view does not carry socket-inject-mechanism-names, which is read from types.UsesSchemaEntry.Inject; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // SocketDeclaredSlotNames panics. This view does not carry
 // socket-declared-slot-names, which is read from
-// types.UsesSchemaEntry.FeaturesSchema.
+// types.UsesSchemaEntry.FeaturesSchema; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) SocketDeclaredSlotNames(componentType string, socket string) []string {
-	panic("this view does not carry socket-declared-slot-names, which is read from types.UsesSchemaEntry.FeaturesSchema")
+	panic("this view does not carry socket-declared-slot-names, which is read from types.UsesSchemaEntry.FeaturesSchema; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentSocketInjectMechanismNames panics. This view does not carry
 // attachment-socket-inject-mechanism-names, which is read from
-// types.UsesSchemaEntry.Inject.
+// types.UsesSchemaEntry.Inject; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AttachmentSocketInjectMechanismNames(featureType string, socket string) []string {
-	panic("this view does not carry attachment-socket-inject-mechanism-names, which is read from types.UsesSchemaEntry.Inject")
+	panic("this view does not carry attachment-socket-inject-mechanism-names, which is read from types.UsesSchemaEntry.Inject; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PerEdgeTarget panics. This view does not carry per-edge-target, which is
-// read from types.VerboseUsesEntry.Target.
+// read from types.VerboseUsesEntry.Target; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) PerEdgeTarget(node string, socket string, alias string) string {
-	panic("this view does not carry per-edge-target, which is read from types.VerboseUsesEntry.Target")
+	panic("this view does not carry per-edge-target, which is read from types.VerboseUsesEntry.Target; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PerEdgeValues panics. This view does not carry per-edge-values, which is
-// read from types.VerboseUsesEntry.Values.
+// read from types.VerboseUsesEntry.Values; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) PerEdgeValues(node string, socket string, alias string) types.OrderedMap[any] {
-	panic("this view does not carry per-edge-values, which is read from types.VerboseUsesEntry.Values")
+	panic("this view does not carry per-edge-values, which is read from types.VerboseUsesEntry.Values; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PerEdgeAttachmentNames panics. This view does not carry
 // per-edge-attachment-names, which is read from
-// types.VerboseUsesEntry.Features.
+// types.VerboseUsesEntry.Features; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) PerEdgeAttachmentNames(node string, socket string, alias string) []string {
-	panic("this view does not carry per-edge-attachment-names, which is read from types.VerboseUsesEntry.Features")
+	panic("this view does not carry per-edge-attachment-names, which is read from types.VerboseUsesEntry.Features; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredPerEdgeInject panics. This view does not carry
 // authored-per-edge-inject, which is read from
-// types.VerboseUsesEntry.Inject.
+// types.VerboseUsesEntry.Inject; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AuthoredPerEdgeInject(node string, socket string, alias string) types.OrderedMap[any] {
-	panic("this view does not carry authored-per-edge-inject, which is read from types.VerboseUsesEntry.Inject")
+	panic("this view does not carry authored-per-edge-inject, which is read from types.VerboseUsesEntry.Inject; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // CompactSocketTargets panics. This view does not carry
 // compact-socket-targets, which is read from
-// types.UsesSocketValue.Compact.
+// types.UsesSocketValue.Compact; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) CompactSocketTargets(node string, socket string) []string {
-	panic("this view does not carry compact-socket-targets, which is read from types.UsesSocketValue.Compact")
+	panic("this view does not carry compact-socket-targets, which is read from types.UsesSocketValue.Compact; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredUsesSocketConnections panics. This view does not carry
 // authored-uses-socket-connections, which is read from
-// types.ComponentInstance.Uses.
+// types.ComponentInstance.Uses; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AuthoredUsesSocketConnections(node string) types.OrderedMap[int] {
-	panic("this view does not carry authored-uses-socket-connections, which is read from types.ComponentInstance.Uses")
+	panic("this view does not carry authored-uses-socket-connections, which is read from types.ComponentInstance.Uses; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredUsesSocketEntryAliases panics. This view does not carry
 // authored-uses-socket-entry-aliases, which is read from
-// types.ComponentInstance.Uses.
+// types.ComponentInstance.Uses; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AuthoredUsesSocketEntryAliases(node string, socket string) []string {
-	panic("this view does not carry authored-uses-socket-entry-aliases, which is read from types.ComponentInstance.Uses")
+	panic("this view does not carry authored-uses-socket-entry-aliases, which is read from types.ComponentInstance.Uses; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredAttachmentNames panics. This view does not carry
 // authored-attachment-names, which is read from
-// types.ComponentInstance.Features.
+// types.ComponentInstance.Features; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AuthoredAttachmentNames(node string) []string {
-	panic("this view does not carry authored-attachment-names, which is read from types.ComponentInstance.Features")
+	panic("this view does not carry authored-attachment-names, which is read from types.ComponentInstance.Features; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredAttachmentType panics. This view does not carry
-// authored-attachment-type, which is read from types.FeatureInstance.Type.
+// authored-attachment-type, which is read from types.FeatureInstance.Type;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (TopologyViewBase) AuthoredAttachmentType(node string, attachment string) (string, bool) {
-	panic("this view does not carry authored-attachment-type, which is read from types.FeatureInstance.Type")
+	panic("this view does not carry authored-attachment-type, which is read from types.FeatureInstance.Type; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentAuthoredUsesSocketNames panics. This view does not carry
 // attachment-authored-uses-socket-names, which is read from
-// types.FeatureInstance.Uses.
+// types.FeatureInstance.Uses; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AttachmentAuthoredUsesSocketNames(node string, attachment string) []string {
-	panic("this view does not carry attachment-authored-uses-socket-names, which is read from types.FeatureInstance.Uses")
+	panic("this view does not carry attachment-authored-uses-socket-names, which is read from types.FeatureInstance.Uses; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // SubsystemAttachmentDeclaration panics. This view does not carry
 // subsystem-attachment-declaration, which is read from
-// types.Subsystem.Features.
+// types.Subsystem.Features; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (TopologyViewBase) SubsystemAttachmentDeclaration(subsystem string, attachment string) (AttachmentDeclaration, bool) {
-	panic("this view does not carry subsystem-attachment-declaration, which is read from types.Subsystem.Features")
+	panic("this view does not carry subsystem-attachment-declaration, which is read from types.Subsystem.Features; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredAnnotationSubvalue panics. This view does not carry
-// authored-annotation-subvalue, which is read from types.AnnotationValue.
+// authored-annotation-subvalue, which is read from types.AnnotationValue;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (TopologyViewBase) AuthoredAnnotationSubvalue(document string, scope string, component string, key string, subkey string) (any, bool) {
-	panic("this view does not carry authored-annotation-subvalue, which is read from types.AnnotationValue")
+	panic("this view does not carry authored-annotation-subvalue, which is read from types.AnnotationValue; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // SlotRequired panics. This view does not carry slot-required, which is
-// read from types.AttachmentSlot.Required.
+// read from types.AttachmentSlot.Required; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) SlotRequired(componentType string, slot string) bool {
-	panic("this view does not carry slot-required, which is read from types.AttachmentSlot.Required")
+	panic("this view does not carry slot-required, which is read from types.AttachmentSlot.Required; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // SocketSlotRequired panics. This view does not carry
-// socket-slot-required, which is read from types.AttachmentSlot.Required.
+// socket-slot-required, which is read from types.AttachmentSlot.Required;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (TopologyViewBase) SocketSlotRequired(componentType string, socket string, slot string) bool {
-	panic("this view does not carry socket-slot-required, which is read from types.AttachmentSlot.Required")
+	panic("this view does not carry socket-slot-required, which is read from types.AttachmentSlot.Required; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredInjectBlockPresent panics. This view does not carry
 // authored-inject-block-present, which is read from
-// types.ComponentInstance.Inject.
+// types.ComponentInstance.Inject; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AuthoredInjectBlockPresent(node string) bool {
-	panic("this view does not carry authored-inject-block-present, which is read from types.ComponentInstance.Inject")
+	panic("this view does not carry authored-inject-block-present, which is read from types.ComponentInstance.Inject; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredInjectMechanismNames panics. This view does not carry
 // authored-inject-mechanism-names, which is read from
-// types.ComponentInstance.Inject.
+// types.ComponentInstance.Inject; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AuthoredInjectMechanismNames(node string) []string {
-	panic("this view does not carry authored-inject-mechanism-names, which is read from types.ComponentInstance.Inject")
+	panic("this view does not carry authored-inject-mechanism-names, which is read from types.ComponentInstance.Inject; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredInjectDeliveryKeys panics. This view does not carry
 // authored-inject-delivery-keys, which is read from
-// types.ComponentInstance.Inject.
+// types.ComponentInstance.Inject; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AuthoredInjectDeliveryKeys(node string, mechanism string) []string {
-	panic("this view does not carry authored-inject-delivery-keys, which is read from types.ComponentInstance.Inject")
+	panic("this view does not carry authored-inject-delivery-keys, which is read from types.ComponentInstance.Inject; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredInjectProvidesReference panics. This view does not carry
 // authored-inject-provides-reference, which is read from
-// types.ComponentInstance.Inject.
+// types.ComponentInstance.Inject; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AuthoredInjectProvidesReference(node string, mechanism string, deliveryKey string) (string, bool) {
-	panic("this view does not carry authored-inject-provides-reference, which is read from types.ComponentInstance.Inject")
+	panic("this view does not carry authored-inject-provides-reference, which is read from types.ComponentInstance.Inject; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredInjectDelivery panics. This view does not carry
-// authored-inject-delivery, which is read from types.InjectBlock.
+// authored-inject-delivery, which is read from types.InjectBlock; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (TopologyViewBase) AuthoredInjectDelivery(document string, block string, mechanism string) any {
-	panic("this view does not carry authored-inject-delivery, which is read from types.InjectBlock")
+	panic("this view does not carry authored-inject-delivery, which is read from types.InjectBlock; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredInjectBlockAttachment panics. This view does not carry
 // authored-inject-block-attachment, which is read from
-// types.FeatureInstance.Inject.
+// types.FeatureInstance.Inject; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AuthoredInjectBlockAttachment(document string, block string) string {
-	panic("this view does not carry authored-inject-block-attachment, which is read from types.FeatureInstance.Inject")
+	panic("this view does not carry authored-inject-block-attachment, which is read from types.FeatureInstance.Inject; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredValuesPillar panics. This view does not carry
 // authored-values-pillar, which is read from
-// types.ComponentInstance.Values.
+// types.ComponentInstance.Values; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AuthoredValuesPillar(node string, pillar string) types.OrderedMap[any] {
-	panic("this view does not carry authored-values-pillar, which is read from types.ComponentInstance.Values")
+	panic("this view does not carry authored-values-pillar, which is read from types.ComponentInstance.Values; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredAttachmentBlock panics. This view does not carry
 // authored-attachment-block, which is read from
-// types.ComponentInstance.Features.
+// types.ComponentInstance.Features; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AuthoredAttachmentBlock(node string) types.OrderedMap[types.FeatureInstance] {
-	panic("this view does not carry authored-attachment-block, which is read from types.ComponentInstance.Features")
+	panic("this view does not carry authored-attachment-block, which is read from types.ComponentInstance.Features; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // SocketSelector panics. This view does not carry socket-selector, which
-// is read from types.UsesSchemaEntry.Selector.
+// is read from types.UsesSchemaEntry.Selector; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) SocketSelector(componentType string, socket string) string {
-	panic("this view does not carry socket-selector, which is read from types.UsesSchemaEntry.Selector")
+	panic("this view does not carry socket-selector, which is read from types.UsesSchemaEntry.Selector; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentSocketSelector panics. This view does not carry
 // attachment-socket-selector, which is read from
-// types.UsesSchemaEntry.Selector.
+// types.UsesSchemaEntry.Selector; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AttachmentSocketSelector(featureType string, socket string) string {
-	panic("this view does not carry attachment-socket-selector, which is read from types.UsesSchemaEntry.Selector")
+	panic("this view does not carry attachment-socket-selector, which is read from types.UsesSchemaEntry.Selector; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // SlotSelector panics. This view does not carry slot-selector, which is
-// read from types.AttachmentSlot.Selector.
+// read from types.AttachmentSlot.Selector; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) SlotSelector(componentType string, slot string) string {
-	panic("this view does not carry slot-selector, which is read from types.AttachmentSlot.Selector")
+	panic("this view does not carry slot-selector, which is read from types.AttachmentSlot.Selector; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // SocketSlotSelector panics. This view does not carry
-// socket-slot-selector, which is read from types.AttachmentSlot.Selector.
+// socket-slot-selector, which is read from types.AttachmentSlot.Selector;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (TopologyViewBase) SocketSlotSelector(componentType string, socket string, slot string) string {
-	panic("this view does not carry socket-slot-selector, which is read from types.AttachmentSlot.Selector")
+	panic("this view does not carry socket-slot-selector, which is read from types.AttachmentSlot.Selector; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // SlotInjectMechanismNames panics. This view does not carry
 // slot-inject-mechanism-names, which is read from
-// types.AttachmentSlot.Inject.
+// types.AttachmentSlot.Inject; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) SlotInjectMechanismNames(componentType string, slot string) []string {
-	panic("this view does not carry slot-inject-mechanism-names, which is read from types.AttachmentSlot.Inject")
+	panic("this view does not carry slot-inject-mechanism-names, which is read from types.AttachmentSlot.Inject; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAppliesTo panics. This view does not carry feature-applies-to,
-// which is read from types.FeatureSpec.AppliesTo.
+// which is read from types.FeatureSpec.AppliesTo; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) FeatureAppliesTo(featureType string) string {
-	panic("this view does not carry feature-applies-to, which is read from types.FeatureSpec.AppliesTo")
+	panic("this view does not carry feature-applies-to, which is read from types.FeatureSpec.AppliesTo; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureAppliesToAnyOf panics. This view does not carry
 // feature-applies-to-any-of, which is read from
-// types.FeatureSpec.AppliesToAnyOf.
+// types.FeatureSpec.AppliesToAnyOf; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) FeatureAppliesToAnyOf(featureType string) []types.SelectorTerm {
-	panic("this view does not carry feature-applies-to-any-of, which is read from types.FeatureSpec.AppliesToAnyOf")
+	panic("this view does not carry feature-applies-to-any-of, which is read from types.FeatureSpec.AppliesToAnyOf; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FeatureConflictsWith panics. This view does not carry
 // feature-conflicts-with, which is read from
-// types.Interoperability.ConflictsWith.
+// types.Interoperability.ConflictsWith; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) FeatureConflictsWith(featureType string) []string {
-	panic("this view does not carry feature-conflicts-with, which is read from types.Interoperability.ConflictsWith")
+	panic("this view does not carry feature-conflicts-with, which is read from types.Interoperability.ConflictsWith; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentFeatureLabels panics. This view does not carry
 // attachment-feature-labels, which is read from
-// types.FeatureMetadata.Labels.
+// types.FeatureMetadata.Labels; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AttachmentFeatureLabels(featureType string) types.OrderedMap[string] {
-	panic("this view does not carry attachment-feature-labels, which is read from types.FeatureMetadata.Labels")
+	panic("this view does not carry attachment-feature-labels, which is read from types.FeatureMetadata.Labels; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RequiredAttachmentMandates panics. This view does not carry
 // required-attachment-mandates, which is read from
-// types.RequiredAttachmentTypes(annotations).
+// types.RequiredAttachmentTypes(annotations); it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) RequiredAttachmentMandates(componentType string) []types.RequiredAttachmentType {
-	panic("this view does not carry required-attachment-mandates, which is read from types.RequiredAttachmentTypes(annotations)")
+	panic("this view does not carry required-attachment-mandates, which is read from types.RequiredAttachmentTypes(annotations); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DeclaredSocketNames panics. This view does not carry
 // declared-socket-names, which is read from
-// types.ComponentSpec.UsesSchema.
+// types.ComponentSpec.UsesSchema; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) DeclaredSocketNames(componentType string) []string {
-	panic("this view does not carry declared-socket-names, which is read from types.ComponentSpec.UsesSchema")
+	panic("this view does not carry declared-socket-names, which is read from types.ComponentSpec.UsesSchema; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DeclaredInjectMechanismNames panics. This view does not carry
 // declared-inject-mechanism-names, which is read from
-// types.ComponentSpec.Inject.
+// types.ComponentSpec.Inject; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) DeclaredInjectMechanismNames(componentType string) []string {
-	panic("this view does not carry declared-inject-mechanism-names, which is read from types.ComponentSpec.Inject")
+	panic("this view does not carry declared-inject-mechanism-names, which is read from types.ComponentSpec.Inject; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentDeclaredSocketNames panics. This view does not carry
 // attachment-declared-socket-names, which is read from
-// types.FeatureSpec.UsesSchema.
+// types.FeatureSpec.UsesSchema; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AttachmentDeclaredSocketNames(featureType string) []string {
-	panic("this view does not carry attachment-declared-socket-names, which is read from types.FeatureSpec.UsesSchema")
+	panic("this view does not carry attachment-declared-socket-names, which is read from types.FeatureSpec.UsesSchema; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DeclaredSlotNames panics. This view does not carry declared-slot-names,
-// which is read from types.ComponentSpec.FeaturesSchema.
+// which is read from types.ComponentSpec.FeaturesSchema; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (TopologyViewBase) DeclaredSlotNames(componentType string) []string {
-	panic("this view does not carry declared-slot-names, which is read from types.ComponentSpec.FeaturesSchema")
+	panic("this view does not carry declared-slot-names, which is read from types.ComponentSpec.FeaturesSchema; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // CatalogComponentPresent panics. This view does not carry
 // catalog-component-present, which is read from
-// resolver.CatalogLookup.Component(componentType).
+// resolver.CatalogLookup.Component(componentType); it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) CatalogComponentPresent(componentType string) bool {
-	panic("this view does not carry catalog-component-present, which is read from resolver.CatalogLookup.Component(componentType)")
+	panic("this view does not carry catalog-component-present, which is read from resolver.CatalogLookup.Component(componentType); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleasePerEdgeTarget panics. This view does not carry
 // release-per-edge-target, which is read from
-// types.ReleaseUsesEntry.Target.
+// types.ReleaseUsesEntry.Target; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) ReleasePerEdgeTarget(node string, socket string, alias string) string {
-	panic("this view does not carry release-per-edge-target, which is read from types.ReleaseUsesEntry.Target")
+	panic("this view does not carry release-per-edge-target, which is read from types.ReleaseUsesEntry.Target; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleasePerEdgeInfra panics. This view does not carry
-// release-per-edge-infra, which is read from types.ReleaseUsesEntry.Infra.
+// release-per-edge-infra, which is read from types.ReleaseUsesEntry.Infra;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (TopologyViewBase) ReleasePerEdgeInfra(node string, socket string, alias string) types.OrderedMap[any] {
-	panic("this view does not carry release-per-edge-infra, which is read from types.ReleaseUsesEntry.Infra")
+	panic("this view does not carry release-per-edge-infra, which is read from types.ReleaseUsesEntry.Infra; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleasePerEdgeAttachmentNames panics. This view does not carry
 // release-per-edge-attachment-names, which is read from
-// types.ReleaseUsesEntry.Features.
+// types.ReleaseUsesEntry.Features; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) ReleasePerEdgeAttachmentNames(node string, socket string, alias string) []string {
-	panic("this view does not carry release-per-edge-attachment-names, which is read from types.ReleaseUsesEntry.Features")
+	panic("this view does not carry release-per-edge-attachment-names, which is read from types.ReleaseUsesEntry.Features; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleasePerEdgeAttachmentType panics. This view does not carry
 // release-per-edge-attachment-type, which is read from
-// types.ReleaseConnectionAttachment.Type.
+// types.ReleaseConnectionAttachment.Type; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) ReleasePerEdgeAttachmentType(node string, socket string, alias string, attachment string) (string, bool) {
-	panic("this view does not carry release-per-edge-attachment-type, which is read from types.ReleaseConnectionAttachment.Type")
+	panic("this view does not carry release-per-edge-attachment-type, which is read from types.ReleaseConnectionAttachment.Type; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseAuthoredUsesSocketConnections panics. This view does not carry
 // release-authored-uses-socket-connections, which is read from
-// types.BoundaryComponent.Uses.
+// types.BoundaryComponent.Uses; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) ReleaseAuthoredUsesSocketConnections(node string) types.OrderedMap[int] {
-	panic("this view does not carry release-authored-uses-socket-connections, which is read from types.BoundaryComponent.Uses")
+	panic("this view does not carry release-authored-uses-socket-connections, which is read from types.BoundaryComponent.Uses; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseAuthoredUsesSocketEntryAliases panics. This view does not carry
 // release-authored-uses-socket-entry-aliases, which is read from
-// types.BoundaryComponent.Uses.
+// types.BoundaryComponent.Uses; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) ReleaseAuthoredUsesSocketEntryAliases(node string, socket string) []string {
-	panic("this view does not carry release-authored-uses-socket-entry-aliases, which is read from types.BoundaryComponent.Uses")
+	panic("this view does not carry release-authored-uses-socket-entry-aliases, which is read from types.BoundaryComponent.Uses; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseComponentEntryPresent panics. This view does not carry
 // release-component-entry-present, which is read from
-// types.Boundary.Components.
+// types.Boundary.Components; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) ReleaseComponentEntryPresent(node string) bool {
-	panic("this view does not carry release-component-entry-present, which is read from types.Boundary.Components")
+	panic("this view does not carry release-component-entry-present, which is read from types.Boundary.Components; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseComponentInfra panics. This view does not carry
 // release-component-infra, which is read from
-// types.BoundaryComponent.Infra.
+// types.BoundaryComponent.Infra; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) ReleaseComponentInfra(node string) types.OrderedMap[any] {
-	panic("this view does not carry release-component-infra, which is read from types.BoundaryComponent.Infra")
+	panic("this view does not carry release-component-infra, which is read from types.BoundaryComponent.Infra; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentDeclaration panics. This view does not carry
 // boundary-attachment-declaration, which is read from
-// types.Boundary.Features.
+// types.Boundary.Features; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (TopologyViewBase) BoundaryAttachmentDeclaration(boundary string, attachment string) (AttachmentDeclaration, bool) {
-	panic("this view does not carry boundary-attachment-declaration, which is read from types.Boundary.Features")
+	panic("this view does not carry boundary-attachment-declaration, which is read from types.Boundary.Features; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseAttachmentType panics. This view does not carry
-// release-attachment-type, which is read from types.BoundaryFeature.Type.
+// release-attachment-type, which is read from types.BoundaryFeature.Type;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (TopologyViewBase) ReleaseAttachmentType(node string, attachment string) (string, bool) {
-	panic("this view does not carry release-attachment-type, which is read from types.BoundaryFeature.Type")
+	panic("this view does not carry release-attachment-type, which is read from types.BoundaryFeature.Type; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseAttachmentAuthoredUsesSocketNames panics. This view does not
 // carry release-attachment-authored-uses-socket-names, which is read from
-// types.BoundaryFeature.Uses.
+// types.BoundaryFeature.Uses; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) ReleaseAttachmentAuthoredUsesSocketNames(node string, attachment string) []string {
-	panic("this view does not carry release-attachment-authored-uses-socket-names, which is read from types.BoundaryFeature.Uses")
+	panic("this view does not carry release-attachment-authored-uses-socket-names, which is read from types.BoundaryFeature.Uses; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredComponentSchemaText panics. This view does not carry
 // authored-component-schema-text, which is read from
-// types.ComponentSpec.Schema.
+// types.ComponentSpec.Schema; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (TopologyViewBase) AuthoredComponentSchemaText(componentType string) []byte {
-	panic("this view does not carry authored-component-schema-text, which is read from types.ComponentSpec.Schema")
+	panic("this view does not carry authored-component-schema-text, which is read from types.ComponentSpec.Schema; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // SocketValueSchemaText panics. This view does not carry
 // socket-value-schema-text, which is read from
-// types.UsesSchemaEntry.ValueSchema.
+// types.UsesSchemaEntry.ValueSchema; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) SocketValueSchemaText(componentType string, socket string) []byte {
-	panic("this view does not carry socket-value-schema-text, which is read from types.UsesSchemaEntry.ValueSchema")
+	panic("this view does not carry socket-value-schema-text, which is read from types.UsesSchemaEntry.ValueSchema; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // SocketInfraSchemaText panics. This view does not carry
 // socket-infra-schema-text, which is read from
-// types.UsesSchemaEntry.InfraSchema.
+// types.UsesSchemaEntry.InfraSchema; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) SocketInfraSchemaText(componentType string, socket string) []byte {
-	panic("this view does not carry socket-infra-schema-text, which is read from types.UsesSchemaEntry.InfraSchema")
+	panic("this view does not carry socket-infra-schema-text, which is read from types.UsesSchemaEntry.InfraSchema; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // HeldBackDetail panics. This view does not carry held-back-detail, which
-// is read from resolver.CatalogLookup.HeldBackDetail.
+// is read from resolver.CatalogLookup.HeldBackDetail; it refuses instead
+// of answering empty, because an empty result is also the truthful answer
+// for a document that declares none, so nothing downstream could tell the
+// two apart and a rule invoked once per item over an empty set would read
+// as having run and approved.
 func (TopologyViewBase) HeldBackDetail(componentType string, pillar string, path string) []HeldBackNote {
-	panic("this view does not carry held-back-detail, which is read from resolver.CatalogLookup.HeldBackDetail")
+	panic("this view does not carry held-back-detail, which is read from resolver.CatalogLookup.HeldBackDetail; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // CompiledComponentSchema panics. This view does not carry
 // compiled-component-schema, which is read from
-// resolver.CompileComponentSchema(catalog, componentType).
+// resolver.CompileComponentSchema(catalog, componentType); it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (TopologyViewBase) CompiledComponentSchema(componentType string) (map[string]any, bool) {
-	panic("this view does not carry compiled-component-schema, which is read from resolver.CompileComponentSchema(catalog, componentType)")
+	panic("this view does not carry compiled-component-schema, which is read from resolver.CompileComponentSchema(catalog, componentType); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // CompiledSocketValueSchema panics. This view does not carry
 // compiled-socket-value-schema, which is read from
 // resolver.CompileSocketPillarSchema(catalog, componentType, socket,
-// "values").
+// "values"); it refuses instead of answering empty, because an empty
+// result is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (TopologyViewBase) CompiledSocketValueSchema(componentType string, socket string) (map[string]any, bool) {
-	panic("this view does not carry compiled-socket-value-schema, which is read from resolver.CompileSocketPillarSchema(catalog, componentType, socket, \"values\")")
+	panic("this view does not carry compiled-socket-value-schema, which is read from resolver.CompileSocketPillarSchema(catalog, componentType, socket, \"values\"); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // CompiledSocketInfraSchema panics. This view does not carry
 // compiled-socket-infra-schema, which is read from
 // resolver.CompileSocketPillarSchema(catalog, componentType, socket,
-// "infra").
+// "infra"); it refuses instead of answering empty, because an empty result
+// is also the truthful answer for a document that declares none, so
+// nothing downstream could tell the two apart and a rule invoked once per
+// item over an empty set would read as having run and approved.
 func (TopologyViewBase) CompiledSocketInfraSchema(componentType string, socket string) (map[string]any, bool) {
-	panic("this view does not carry compiled-socket-infra-schema, which is read from resolver.CompileSocketPillarSchema(catalog, componentType, socket, \"infra\")")
+	panic("this view does not carry compiled-socket-infra-schema, which is read from resolver.CompileSocketPillarSchema(catalog, componentType, socket, \"infra\"); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DeclaredProvidesKeys panics. This view does not carry
 // declared-provides-keys, which is read from
-// resolver.ComponentProvidesKeys(component, libraries).
+// resolver.ComponentProvidesKeys(component, libraries); it refuses instead
+// of answering empty, because an empty result is also the truthful answer
+// for a document that declares none, so nothing downstream could tell the
+// two apart and a rule invoked once per item over an empty set would read
+// as having run and approved.
 func (TopologyViewBase) DeclaredProvidesKeys(componentType string) []string {
-	panic("this view does not carry declared-provides-keys, which is read from resolver.ComponentProvidesKeys(component, libraries)")
+	panic("this view does not carry declared-provides-keys, which is read from resolver.ComponentProvidesKeys(component, libraries); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ResolvedParameterContext panics. This view does not carry
 // resolved-parameter-context, which is read from
-// resolver.ApplyParameterDefaults(contract, params).
+// resolver.ApplyParameterDefaults(contract, params); it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (TopologyViewBase) ResolvedParameterContext(document string) map[string]any {
-	panic("this view does not carry resolved-parameter-context, which is read from resolver.ApplyParameterDefaults(contract, params)")
+	panic("this view does not carry resolved-parameter-context, which is read from resolver.ApplyParameterDefaults(contract, params); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // GraphViewBase is a base for an implementation of GraphView.
@@ -3891,175 +6143,275 @@ type GraphViewBase struct {
 
 // FlattenedNodeComponentType panics. This view does not carry
 // flattened-node-component-type, which is read from
-// topology.TopologyNode.ComponentType.
+// topology.TopologyNode.ComponentType; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) FlattenedNodeComponentType(node string) (string, bool) {
-	panic("this view does not carry flattened-node-component-type, which is read from topology.TopologyNode.ComponentType")
+	panic("this view does not carry flattened-node-component-type, which is read from topology.TopologyNode.ComponentType; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FlattenedNodes panics. This view does not carry flattened-nodes, which
-// is read from topology.TopologyResult.Nodes.
+// is read from topology.TopologyResult.Nodes; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) FlattenedNodes() []string {
-	panic("this view does not carry flattened-nodes, which is read from topology.TopologyResult.Nodes")
+	panic("this view does not carry flattened-nodes, which is read from topology.TopologyResult.Nodes; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeMappedRecipeReference panics. This view does not carry
 // node-mapped-recipe-reference, which is read from
-// resolver.NodeRecipeResolution.Reference.
+// resolver.NodeRecipeResolution.Reference; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) NodeMappedRecipeReference(node string) (string, bool) {
-	panic("this view does not carry node-mapped-recipe-reference, which is read from resolver.NodeRecipeResolution.Reference")
+	panic("this view does not carry node-mapped-recipe-reference, which is read from resolver.NodeRecipeResolution.Reference; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeRecipeMappingAmbiguousKeys panics. This view does not carry
 // node-recipe-mapping-ambiguous-keys, which is read from
-// resolver.NodeRecipeResolution.AmbiguousKeys.
+// resolver.NodeRecipeResolution.AmbiguousKeys; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) NodeRecipeMappingAmbiguousKeys(node string) []string {
-	panic("this view does not carry node-recipe-mapping-ambiguous-keys, which is read from resolver.NodeRecipeResolution.AmbiguousKeys")
+	panic("this view does not carry node-recipe-mapping-ambiguous-keys, which is read from resolver.NodeRecipeResolution.AmbiguousKeys; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeMappedRecipePresent panics. This view does not carry
 // node-mapped-recipe-present, which is read from
-// resolver.NodeRecipeResolution.Present.
+// resolver.NodeRecipeResolution.Present; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) NodeMappedRecipePresent(node string) bool {
-	panic("this view does not carry node-mapped-recipe-present, which is read from resolver.NodeRecipeResolution.Present")
+	panic("this view does not carry node-mapped-recipe-present, which is read from resolver.NodeRecipeResolution.Present; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeRecipePinCandidates panics. This view does not carry
 // node-recipe-pin-candidates, which is read from
-// resolver.NodeRecipeResolution.PinCandidates.
+// resolver.NodeRecipeResolution.PinCandidates; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) NodeRecipePinCandidates(node string) []string {
-	panic("this view does not carry node-recipe-pin-candidates, which is read from resolver.NodeRecipeResolution.PinCandidates")
+	panic("this view does not carry node-recipe-pin-candidates, which is read from resolver.NodeRecipeResolution.PinCandidates; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeRecipePinCandidatesFromPinsAlone panics. This view does not carry
 // node-recipe-pin-candidates-from-pins-alone, which is read from
-// resolver.NodeRecipeResolution.PinCandidatesFromPinsAlone.
+// resolver.NodeRecipeResolution.PinCandidatesFromPinsAlone; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (GraphViewBase) NodeRecipePinCandidatesFromPinsAlone(node string) bool {
-	panic("this view does not carry node-recipe-pin-candidates-from-pins-alone, which is read from resolver.NodeRecipeResolution.PinCandidatesFromPinsAlone")
+	panic("this view does not carry node-recipe-pin-candidates-from-pins-alone, which is read from resolver.NodeRecipeResolution.PinCandidatesFromPinsAlone; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeRecipeBaseTypeCandidates panics. This view does not carry
 // node-recipe-base-type-candidates, which is read from
-// resolver.NodeRecipeResolution.BaseTypeCandidates.
+// resolver.NodeRecipeResolution.BaseTypeCandidates; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) NodeRecipeBaseTypeCandidates(node string) []string {
-	panic("this view does not carry node-recipe-base-type-candidates, which is read from resolver.NodeRecipeResolution.BaseTypeCandidates")
+	panic("this view does not carry node-recipe-base-type-candidates, which is read from resolver.NodeRecipeResolution.BaseTypeCandidates; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeRecipeMappingTypeKey panics. This view does not carry
 // node-recipe-mapping-type-key, which is read from
-// resolver.NodeRecipeResolution.TypeKey.
+// resolver.NodeRecipeResolution.TypeKey; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) NodeRecipeMappingTypeKey(node string) (string, bool) {
-	panic("this view does not carry node-recipe-mapping-type-key, which is read from resolver.NodeRecipeResolution.TypeKey")
+	panic("this view does not carry node-recipe-mapping-type-key, which is read from resolver.NodeRecipeResolution.TypeKey; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeResolvedComponentType panics. This view does not carry
 // node-resolved-component-type, which is read from
-// resolver.NodeRecipeResolution.ResolvedType.
+// resolver.NodeRecipeResolution.ResolvedType; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) NodeResolvedComponentType(node string) string {
-	panic("this view does not carry node-resolved-component-type, which is read from resolver.NodeRecipeResolution.ResolvedType")
+	panic("this view does not carry node-resolved-component-type, which is read from resolver.NodeRecipeResolution.ResolvedType; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ResolvedParameter panics. This view does not carry resolved-parameter,
-// which is read from topology.TopologyNode.ResolvedParameters.
+// which is read from topology.TopologyNode.ResolvedParameters; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (GraphViewBase) ResolvedParameter(node string, name string) (any, bool) {
-	panic("this view does not carry resolved-parameter, which is read from topology.TopologyNode.ResolvedParameters")
+	panic("this view does not carry resolved-parameter, which is read from topology.TopologyNode.ResolvedParameters; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ResolvedUsesSocketConnections panics. This view does not carry
 // resolved-uses-socket-connections, which is read from
-// topology.TopologyResult.Edges.
+// topology.TopologyResult.Edges; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (GraphViewBase) ResolvedUsesSocketConnections(node string) types.OrderedMap[int] {
-	panic("this view does not carry resolved-uses-socket-connections, which is read from topology.TopologyResult.Edges")
+	panic("this view does not carry resolved-uses-socket-connections, which is read from topology.TopologyResult.Edges; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FlattenedConnectionAttachmentNames panics. This view does not carry
 // flattened-connection-attachment-names, which is read from
-// topology.TopologyNode.Uses.
+// topology.TopologyNode.Uses; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (GraphViewBase) FlattenedConnectionAttachmentNames(node string) types.OrderedMap[types.OrderedMap[[]string]] {
-	panic("this view does not carry flattened-connection-attachment-names, which is read from topology.TopologyNode.Uses")
+	panic("this view does not carry flattened-connection-attachment-names, which is read from topology.TopologyNode.Uses; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // FlattenedConnectionAttachmentType panics. This view does not carry
 // flattened-connection-attachment-type, which is read from
-// types.ConnectionAttachment.Type.
+// types.ConnectionAttachment.Type; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (GraphViewBase) FlattenedConnectionAttachmentType(node string, socket string, alias string, attachment string) (string, bool) {
-	panic("this view does not carry flattened-connection-attachment-type, which is read from types.ConnectionAttachment.Type")
+	panic("this view does not carry flattened-connection-attachment-type, which is read from types.ConnectionAttachment.Type; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PerEdgeAuthoredTarget panics. This view does not carry
 // per-edge-authored-target, which is read from
-// topology.NormalizedEdge.AuthoredTarget.
+// topology.NormalizedEdge.AuthoredTarget; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) PerEdgeAuthoredTarget(node string, socket string, alias string) string {
-	panic("this view does not carry per-edge-authored-target, which is read from topology.NormalizedEdge.AuthoredTarget")
+	panic("this view does not carry per-edge-authored-target, which is read from topology.NormalizedEdge.AuthoredTarget; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PerEdgeAddressedTarget panics. This view does not carry
 // per-edge-addressed-target, which is read from
-// topology.NormalizedEdge.AddressedTarget.
+// topology.NormalizedEdge.AddressedTarget; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) PerEdgeAddressedTarget(node string, socket string, alias string) string {
-	panic("this view does not carry per-edge-addressed-target, which is read from topology.NormalizedEdge.AddressedTarget")
+	panic("this view does not carry per-edge-addressed-target, which is read from topology.NormalizedEdge.AddressedTarget; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PerEdgeConnectionDrawn panics. This view does not carry
 // per-edge-connection-drawn, which is read from
-// topology.TopologyResult.Edges.
+// topology.TopologyResult.Edges; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (GraphViewBase) PerEdgeConnectionDrawn(node string, socket string, alias string) bool {
-	panic("this view does not carry per-edge-connection-drawn, which is read from topology.TopologyResult.Edges")
+	panic("this view does not carry per-edge-connection-drawn, which is read from topology.TopologyResult.Edges; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ReleaseAuthoredEdgeConfigurations panics. This view does not carry
 // release-authored-edge-configurations, which is read from
-// types.BoundaryComponent.Uses.
+// types.BoundaryComponent.Uses; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (GraphViewBase) ReleaseAuthoredEdgeConfigurations() []ReleaseEdgeConfiguration {
-	panic("this view does not carry release-authored-edge-configurations, which is read from types.BoundaryComponent.Uses")
+	panic("this view does not carry release-authored-edge-configurations, which is read from types.BoundaryComponent.Uses; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeBoundaryPlacement panics. This view does not carry
 // node-boundary-placement, which is read from
-// topology.TopologyNode.BoundaryPath.
+// topology.TopologyNode.BoundaryPath; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) NodeBoundaryPlacement(node string) (string, bool) {
-	panic("this view does not carry node-boundary-placement, which is read from topology.TopologyNode.BoundaryPath")
+	panic("this view does not carry node-boundary-placement, which is read from topology.TopologyNode.BoundaryPath; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeDeclaringSubsystems panics. This view does not carry
 // node-declaring-subsystems, which is read from
-// topology.TopologyResult.DeclaringSubsystems.
+// topology.TopologyResult.DeclaringSubsystems; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) NodeDeclaringSubsystems(node string) []string {
-	panic("this view does not carry node-declaring-subsystems, which is read from topology.TopologyResult.DeclaringSubsystems")
+	panic("this view does not carry node-declaring-subsystems, which is read from topology.TopologyResult.DeclaringSubsystems; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ModuleContributedNodes panics. This view does not carry
 // module-contributed-nodes, which is read from
-// topology.TopologyNode.SourceAggregate.
+// topology.TopologyNode.SourceAggregate; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) ModuleContributedNodes(module string) []string {
-	panic("this view does not carry module-contributed-nodes, which is read from topology.TopologyNode.SourceAggregate")
+	panic("this view does not carry module-contributed-nodes, which is read from topology.TopologyNode.SourceAggregate; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ModuleExportedAliases panics. This view does not carry
 // module-exported-aliases, which is read from
-// topology.ModuleDeclaration.Exports.
+// topology.ModuleDeclaration.Exports; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) ModuleExportedAliases(module string) ([]string, bool) {
-	panic("this view does not carry module-exported-aliases, which is read from topology.ModuleDeclaration.Exports")
+	panic("this view does not carry module-exported-aliases, which is read from topology.ModuleDeclaration.Exports; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentDeactivated panics. This view does not carry
 // component-deactivated, which is read from
-// topology.TopologyResult.Pruned.
+// topology.TopologyResult.Pruned; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (GraphViewBase) ComponentDeactivated(node string) bool {
-	panic("this view does not carry component-deactivated, which is read from topology.TopologyResult.Pruned")
+	panic("this view does not carry component-deactivated, which is read from topology.TopologyResult.Pruned; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryDeclaredComponentReferences panics. This view does not carry
 // boundary-declared-component-references, which is read from
-// types.Boundary.Components.
+// types.Boundary.Components; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (GraphViewBase) BoundaryDeclaredComponentReferences() []string {
-	panic("this view does not carry boundary-declared-component-references, which is read from types.Boundary.Components")
+	panic("this view does not carry boundary-declared-component-references, which is read from types.Boundary.Components; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentReachedNodes panics. This view does not carry
 // boundary-attachment-reached-nodes, which is read from
-// topology.TopologyNode.BoundaryPath.
+// topology.TopologyNode.BoundaryPath; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (GraphViewBase) BoundaryAttachmentReachedNodes(boundary string, attachment string) []string {
-	panic("this view does not carry boundary-attachment-reached-nodes, which is read from topology.TopologyNode.BoundaryPath")
+	panic("this view does not carry boundary-attachment-reached-nodes, which is read from topology.TopologyNode.BoundaryPath; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DescribedViewBase is a base for an implementation of DescribedView.
@@ -4088,93 +6440,146 @@ type DescribedViewBase struct {
 
 // PerLeafAttachmentProvenance panics. This view does not carry
 // per-leaf-attachment-provenance, which is read from
-// types.IRFeatureEntry.ValuesProvenance and .InfraProvenance.
+// types.IRFeatureEntry.ValuesProvenance and .InfraProvenance; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (DescribedViewBase) PerLeafAttachmentProvenance(node string, attachment string, pillar string, leaf string) LeafProvenance {
-	panic("this view does not carry per-leaf-attachment-provenance, which is read from types.IRFeatureEntry.ValuesProvenance and .InfraProvenance")
+	panic("this view does not carry per-leaf-attachment-provenance, which is read from types.IRFeatureEntry.ValuesProvenance and .InfraProvenance; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PerLeafAttachmentAuthoredComponent panics. This view does not carry
 // per-leaf-attachment-authored-component, which is read from
-// ir.AttachmentSites.
+// ir.AttachmentSites; it refuses instead of answering empty, because an
+// empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (DescribedViewBase) PerLeafAttachmentAuthoredComponent(node string, attachment string, pillar string, leaf string) string {
-	panic("this view does not carry per-leaf-attachment-authored-component, which is read from ir.AttachmentSites")
+	panic("this view does not carry per-leaf-attachment-authored-component, which is read from ir.AttachmentSites; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeLabels panics. This view does not carry node-labels, which is read
-// from types.IRNode.Labels.
+// from types.IRNode.Labels; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (DescribedViewBase) NodeLabels(node string) types.OrderedMap[string] {
-	panic("this view does not carry node-labels, which is read from types.IRNode.Labels")
+	panic("this view does not carry node-labels, which is read from types.IRNode.Labels; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PerEdgeOriginFeatureType panics. This view does not carry
 // per-edge-origin-feature-type, which is read from
-// types.IREdge.OriginFeature.
+// types.IREdge.OriginFeature; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (DescribedViewBase) PerEdgeOriginFeatureType(node string, socket string, alias string) string {
-	panic("this view does not carry per-edge-origin-feature-type, which is read from types.IREdge.OriginFeature")
+	panic("this view does not carry per-edge-origin-feature-type, which is read from types.IREdge.OriginFeature; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PerEdgeResolvedTarget panics. This view does not carry
-// per-edge-resolved-target, which is read from types.IREdge.Target.
+// per-edge-resolved-target, which is read from types.IREdge.Target; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (DescribedViewBase) PerEdgeResolvedTarget(node string, socket string, alias string) string {
-	panic("this view does not carry per-edge-resolved-target, which is read from types.IREdge.Target")
+	panic("this view does not carry per-edge-resolved-target, which is read from types.IREdge.Target; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentResolvedType panics. This view does not carry
-// attachment-resolved-type, which is read from types.IRFeatureEntry.Type.
+// attachment-resolved-type, which is read from types.IRFeatureEntry.Type;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (DescribedViewBase) AttachmentResolvedType(node string, attachment string) string {
-	panic("this view does not carry attachment-resolved-type, which is read from types.IRFeatureEntry.Type")
+	panic("this view does not carry attachment-resolved-type, which is read from types.IRFeatureEntry.Type; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // MergedAttachmentNames panics. This view does not carry
 // merged-attachment-names, which is read from
-// types.IRSpec.FeatureValuesMapping.
+// types.IRSpec.FeatureValuesMapping; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (DescribedViewBase) MergedAttachmentNames(node string) []string {
-	panic("this view does not carry merged-attachment-names, which is read from types.IRSpec.FeatureValuesMapping")
+	panic("this view does not carry merged-attachment-names, which is read from types.IRSpec.FeatureValuesMapping; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentTypes panics. This view does not carry
 // boundary-attachment-types, which is read from
-// types.IRSpec.BoundaryFeatures.
+// types.IRSpec.BoundaryFeatures; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (DescribedViewBase) BoundaryAttachmentTypes() []BoundaryAttachmentType {
-	panic("this view does not carry boundary-attachment-types, which is read from types.IRSpec.BoundaryFeatures")
+	panic("this view does not carry boundary-attachment-types, which is read from types.IRSpec.BoundaryFeatures; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentContributions panics. This view does not carry
-// attachment-contributions, which is read from ir.AttachmentSites.
+// attachment-contributions, which is read from ir.AttachmentSites; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (DescribedViewBase) AttachmentContributions(node string, attachment string) []AttachmentContribution {
-	panic("this view does not carry attachment-contributions, which is read from ir.AttachmentSites")
+	panic("this view does not carry attachment-contributions, which is read from ir.AttachmentSites; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentConnection panics. This view does not carry
 // attachment-connection, which is read from
-// types.IRFeatureEntry.Connection.
+// types.IRFeatureEntry.Connection; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (DescribedViewBase) AttachmentConnection(node string, attachment string) (AttachmentConnection, bool) {
-	panic("this view does not carry attachment-connection, which is read from types.IRFeatureEntry.Connection")
+	panic("this view does not carry attachment-connection, which is read from types.IRFeatureEntry.Connection; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // UsesInjectDeliverySockets panics. This view does not carry
-// uses-inject-delivery-sockets, which is read from types.IREdge.Inject.
+// uses-inject-delivery-sockets, which is read from types.IREdge.Inject; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (DescribedViewBase) UsesInjectDeliverySockets(node string, mechanism string, key string) []string {
-	panic("this view does not carry uses-inject-delivery-sockets, which is read from types.IREdge.Inject")
+	panic("this view does not carry uses-inject-delivery-sockets, which is read from types.IREdge.Inject; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PerEdgeInject panics. This view does not carry per-edge-inject, which is
-// read from types.IREdge.Inject.
+// read from types.IREdge.Inject; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (DescribedViewBase) PerEdgeInject(node string, socket string, alias string) types.OrderedMap[types.OrderedMap[string]] {
-	panic("this view does not carry per-edge-inject, which is read from types.IREdge.Inject")
+	panic("this view does not carry per-edge-inject, which is read from types.IREdge.Inject; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // OriginatedConnectionAuthoredDelivery panics. This view does not carry
 // originated-connection-authored-delivery, which is read from
-// ir.OriginatedConnections.
+// ir.OriginatedConnections; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (DescribedViewBase) OriginatedConnectionAuthoredDelivery(node string, origin string, attachment string, socket string, alias string, target string) []types.OrderedMap[any] {
-	panic("this view does not carry originated-connection-authored-delivery, which is read from ir.OriginatedConnections")
+	panic("this view does not carry originated-connection-authored-delivery, which is read from ir.OriginatedConnections; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeDrawnConnections panics. This view does not carry
-// node-drawn-connections, which is read from ir.OriginatedConnections.
+// node-drawn-connections, which is read from ir.OriginatedConnections; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (DescribedViewBase) NodeDrawnConnections(node string) []NodeConnection {
-	panic("this view does not carry node-drawn-connections, which is read from ir.OriginatedConnections")
+	panic("this view does not carry node-drawn-connections, which is read from ir.OriginatedConnections; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // HydratedViewBase is a base for an implementation of HydratedView.
@@ -4203,345 +6608,542 @@ type HydratedViewBase struct {
 
 // StepPluginCompatibleCapabilities panics. This view does not carry
 // step-plugin-compatible-capabilities, which is read from
-// wasm.PluginDescriptor.Capabilities.
+// wasm.PluginDescriptor.Capabilities; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) StepPluginCompatibleCapabilities(node string, step string) []string {
-	panic("this view does not carry step-plugin-compatible-capabilities, which is read from wasm.PluginDescriptor.Capabilities")
+	panic("this view does not carry step-plugin-compatible-capabilities, which is read from wasm.PluginDescriptor.Capabilities; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // StepExportScope panics. This view does not carry step-export-scope,
-// which is read from wasm.PluginExport.Scope.
+// which is read from wasm.PluginExport.Scope; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) StepExportScope(node string, step string) string {
-	panic("this view does not carry step-export-scope, which is read from wasm.PluginExport.Scope")
+	panic("this view does not carry step-export-scope, which is read from wasm.PluginExport.Scope; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ProviderBoundaryAssembly panics. This view does not carry
 // provider-boundary-assembly, which is read from
-// wasm.ProviderContract.BoundaryAssembly.
+// wasm.ProviderContract.BoundaryAssembly; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) ProviderBoundaryAssembly(node string) string {
-	panic("this view does not carry provider-boundary-assembly, which is read from wasm.ProviderContract.BoundaryAssembly")
+	panic("this view does not carry provider-boundary-assembly, which is read from wasm.ProviderContract.BoundaryAssembly; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ProviderCrossBoundaryLinking panics. This view does not carry
 // provider-cross-boundary-linking, which is read from
-// wasm.ProviderContract.CrossBoundaryLinking.
+// wasm.ProviderContract.CrossBoundaryLinking; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) ProviderCrossBoundaryLinking(node string) bool {
-	panic("this view does not carry provider-cross-boundary-linking, which is read from wasm.ProviderContract.CrossBoundaryLinking")
+	panic("this view does not carry provider-cross-boundary-linking, which is read from wasm.ProviderContract.CrossBoundaryLinking; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeDeclaresAuthoredSource panics. This view does not carry
 // node-declares-authored-source, which is read from
-// types.RecipeSpec.Source.
+// types.RecipeSpec.Source; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (HydratedViewBase) NodeDeclaresAuthoredSource(node string) bool {
-	panic("this view does not carry node-declares-authored-source, which is read from types.RecipeSpec.Source")
+	panic("this view does not carry node-declares-authored-source, which is read from types.RecipeSpec.Source; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeRenderedName panics. This view does not carry node-rendered-name,
-// which is read from rendercore.RenderedNameOutput.Name.
+// which is read from rendercore.RenderedNameOutput.Name; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (HydratedViewBase) NodeRenderedName(node string) string {
-	panic("this view does not carry node-rendered-name, which is read from rendercore.RenderedNameOutput.Name")
+	panic("this view does not carry node-rendered-name, which is read from rendercore.RenderedNameOutput.Name; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeRenderingProvider panics. This view does not carry
-// node-rendering-provider, which is read from types.RecipeSpec.Capability.
+// node-rendering-provider, which is read from types.RecipeSpec.Capability;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (HydratedViewBase) NodeRenderingProvider(node string) string {
-	panic("this view does not carry node-rendering-provider, which is read from types.RecipeSpec.Capability")
+	panic("this view does not carry node-rendering-provider, which is read from types.RecipeSpec.Capability; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentRenderingProvider panics. This view does not carry
 // attachment-rendering-provider, which is read from
-// types.FeatureRecipeSpec.Capability.
+// types.FeatureRecipeSpec.Capability; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) AttachmentRenderingProvider(node string, attachment string) string {
-	panic("this view does not carry attachment-rendering-provider, which is read from types.FeatureRecipeSpec.Capability")
+	panic("this view does not carry attachment-rendering-provider, which is read from types.FeatureRecipeSpec.Capability; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentExecutionScope panics. This view does not carry
 // attachment-execution-scope, which is read from
-// types.FeatureRecipeSpec.ExecutionScope.
+// types.FeatureRecipeSpec.ExecutionScope; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) AttachmentExecutionScope(node string, attachment string) string {
-	panic("this view does not carry attachment-execution-scope, which is read from types.FeatureRecipeSpec.ExecutionScope")
+	panic("this view does not carry attachment-execution-scope, which is read from types.FeatureRecipeSpec.ExecutionScope; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentReadsCallerRenderFacts panics. This view does not carry
 // attachment-reads-caller-render-facts, which is read from
-// types.FeatureRecipeSpec.ReadsCallerRenderFacts.
+// types.FeatureRecipeSpec.ReadsCallerRenderFacts; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) AttachmentReadsCallerRenderFacts(node string, attachment string) bool {
-	panic("this view does not carry attachment-reads-caller-render-facts, which is read from types.FeatureRecipeSpec.ReadsCallerRenderFacts")
+	panic("this view does not carry attachment-reads-caller-render-facts, which is read from types.FeatureRecipeSpec.ReadsCallerRenderFacts; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentReadsTargetRenderFacts panics. This view does not carry
 // attachment-reads-target-render-facts, which is read from
-// types.FeatureRecipeSpec.ReadsTargetRenderFacts.
+// types.FeatureRecipeSpec.ReadsTargetRenderFacts; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) AttachmentReadsTargetRenderFacts(node string, attachment string) bool {
-	panic("this view does not carry attachment-reads-target-render-facts, which is read from types.FeatureRecipeSpec.ReadsTargetRenderFacts")
+	panic("this view does not carry attachment-reads-target-render-facts, which is read from types.FeatureRecipeSpec.ReadsTargetRenderFacts; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentStepPluginCompatibleCapabilities panics. This view does not
 // carry attachment-step-plugin-compatible-capabilities, which is read from
-// wasm.PluginDescriptor.Capabilities.
+// wasm.PluginDescriptor.Capabilities; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) AttachmentStepPluginCompatibleCapabilities(node string, attachment string, step string) []string {
-	panic("this view does not carry attachment-step-plugin-compatible-capabilities, which is read from wasm.PluginDescriptor.Capabilities")
+	panic("this view does not carry attachment-step-plugin-compatible-capabilities, which is read from wasm.PluginDescriptor.Capabilities; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentStepExportScope panics. This view does not carry
 // attachment-step-export-scope, which is read from
-// wasm.PluginExport.Scope.
+// wasm.PluginExport.Scope; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (HydratedViewBase) AttachmentStepExportScope(node string, attachment string, step string) string {
-	panic("this view does not carry attachment-step-export-scope, which is read from wasm.PluginExport.Scope")
+	panic("this view does not carry attachment-step-export-scope, which is read from wasm.PluginExport.Scope; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentRenderingProvider panics. This view does not carry
 // boundary-attachment-rendering-provider, which is read from
-// types.FeatureRecipeSpec.Capability.
+// types.FeatureRecipeSpec.Capability; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) BoundaryAttachmentRenderingProvider(boundary string, attachment string) string {
-	panic("this view does not carry boundary-attachment-rendering-provider, which is read from types.FeatureRecipeSpec.Capability")
+	panic("this view does not carry boundary-attachment-rendering-provider, which is read from types.FeatureRecipeSpec.Capability; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentStepPluginCompatibleCapabilities panics. This view
 // does not carry boundary-attachment-step-plugin-compatible-capabilities,
-// which is read from wasm.PluginDescriptor.Capabilities.
+// which is read from wasm.PluginDescriptor.Capabilities; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (HydratedViewBase) BoundaryAttachmentStepPluginCompatibleCapabilities(boundary string, attachment string, step string) []string {
-	panic("this view does not carry boundary-attachment-step-plugin-compatible-capabilities, which is read from wasm.PluginDescriptor.Capabilities")
+	panic("this view does not carry boundary-attachment-step-plugin-compatible-capabilities, which is read from wasm.PluginDescriptor.Capabilities; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentStepExportScope panics. This view does not carry
 // boundary-attachment-step-export-scope, which is read from
-// wasm.PluginExport.Scope.
+// wasm.PluginExport.Scope; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (HydratedViewBase) BoundaryAttachmentStepExportScope(boundary string, attachment string, step string) string {
-	panic("this view does not carry boundary-attachment-step-export-scope, which is read from wasm.PluginExport.Scope")
+	panic("this view does not carry boundary-attachment-step-export-scope, which is read from wasm.PluginExport.Scope; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredNodeProvides panics. This view does not carry
-// authored-node-provides, which is read from types.RecipeSpec.Provides.
+// authored-node-provides, which is read from types.RecipeSpec.Provides; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (HydratedViewBase) AuthoredNodeProvides(node string, key string) string {
-	panic("this view does not carry authored-node-provides, which is read from types.RecipeSpec.Provides")
+	panic("this view does not carry authored-node-provides, which is read from types.RecipeSpec.Provides; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DeclaredLocalsKeys panics. This view does not carry
-// declared-locals-keys, which is read from types.RecipeSpec.Locals.
+// declared-locals-keys, which is read from types.RecipeSpec.Locals; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (HydratedViewBase) DeclaredLocalsKeys(node string) []string {
-	panic("this view does not carry declared-locals-keys, which is read from types.RecipeSpec.Locals")
+	panic("this view does not carry declared-locals-keys, which is read from types.RecipeSpec.Locals; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredNodeLocals panics. This view does not carry
-// authored-node-locals, which is read from types.RecipeSpec.Locals.
+// authored-node-locals, which is read from types.RecipeSpec.Locals; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (HydratedViewBase) AuthoredNodeLocals(node string, key string) string {
-	panic("this view does not carry authored-node-locals, which is read from types.RecipeSpec.Locals")
+	panic("this view does not carry authored-node-locals, which is read from types.RecipeSpec.Locals; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentDeclaredLocalsKeys panics. This view does not carry
 // attachment-declared-locals-keys, which is read from
-// types.FeatureRecipeSpec.Locals.
+// types.FeatureRecipeSpec.Locals; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) AttachmentDeclaredLocalsKeys(node string, attachment string) []string {
-	panic("this view does not carry attachment-declared-locals-keys, which is read from types.FeatureRecipeSpec.Locals")
+	panic("this view does not carry attachment-declared-locals-keys, which is read from types.FeatureRecipeSpec.Locals; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentAuthoredLocals panics. This view does not carry
 // attachment-authored-locals, which is read from
-// types.FeatureRecipeSpec.Locals.
+// types.FeatureRecipeSpec.Locals; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) AttachmentAuthoredLocals(node string, attachment string, key string) string {
-	panic("this view does not carry attachment-authored-locals, which is read from types.FeatureRecipeSpec.Locals")
+	panic("this view does not carry attachment-authored-locals, which is read from types.FeatureRecipeSpec.Locals; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentDeclaredLocalsKeys panics. This view does not carry
 // boundary-attachment-declared-locals-keys, which is read from
-// types.FeatureRecipeSpec.Locals.
+// types.FeatureRecipeSpec.Locals; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) BoundaryAttachmentDeclaredLocalsKeys(boundary string, attachment string) []string {
-	panic("this view does not carry boundary-attachment-declared-locals-keys, which is read from types.FeatureRecipeSpec.Locals")
+	panic("this view does not carry boundary-attachment-declared-locals-keys, which is read from types.FeatureRecipeSpec.Locals; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentAuthoredLocals panics. This view does not carry
 // boundary-attachment-authored-locals, which is read from
-// types.FeatureRecipeSpec.Locals.
+// types.FeatureRecipeSpec.Locals; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) BoundaryAttachmentAuthoredLocals(boundary string, attachment string, key string) string {
-	panic("this view does not carry boundary-attachment-authored-locals, which is read from types.FeatureRecipeSpec.Locals")
+	panic("this view does not carry boundary-attachment-authored-locals, which is read from types.FeatureRecipeSpec.Locals; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentExecutionScope panics. This view does not carry
 // boundary-attachment-execution-scope, which is read from
-// types.FeatureRecipeSpec.ExecutionScope.
+// types.FeatureRecipeSpec.ExecutionScope; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) BoundaryAttachmentExecutionScope(boundary string, attachment string) string {
-	panic("this view does not carry boundary-attachment-execution-scope, which is read from types.FeatureRecipeSpec.ExecutionScope")
+	panic("this view does not carry boundary-attachment-execution-scope, which is read from types.FeatureRecipeSpec.ExecutionScope; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AuthoredNodeTemplateText panics. This view does not carry
 // authored-node-template-text, which is read from
-// renderer.RecipeTemplateFields(recipe).
+// renderer.RecipeTemplateFields(recipe); it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) AuthoredNodeTemplateText(node string, field string) string {
-	panic("this view does not carry authored-node-template-text, which is read from renderer.RecipeTemplateFields(recipe)")
+	panic("this view does not carry authored-node-template-text, which is read from renderer.RecipeTemplateFields(recipe); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentAuthoredTemplateText panics. This view does not carry
 // attachment-authored-template-text, which is read from
-// renderer.AttachmentTemplateFields(fr).
+// renderer.AttachmentTemplateFields(fr); it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) AttachmentAuthoredTemplateText(node string, attachment string, field string) string {
-	panic("this view does not carry attachment-authored-template-text, which is read from renderer.AttachmentTemplateFields(fr)")
+	panic("this view does not carry attachment-authored-template-text, which is read from renderer.AttachmentTemplateFields(fr); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentAuthoredTemplateText panics. This view does not carry
 // boundary-attachment-authored-template-text, which is read from
-// renderer.BoundaryScopeFRTemplateFields(fr).
+// renderer.BoundaryScopeFRTemplateFields(fr); it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) BoundaryAttachmentAuthoredTemplateText(boundary string, attachment string, field string) string {
-	panic("this view does not carry boundary-attachment-authored-template-text, which is read from renderer.BoundaryScopeFRTemplateFields(fr)")
+	panic("this view does not carry boundary-attachment-authored-template-text, which is read from renderer.BoundaryScopeFRTemplateFields(fr); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAuthoredPathTemplateText panics. This view does not carry
 // boundary-authored-path-template-text, which is read from
-// renderer.BoundaryPathTemplateFields(b).
+// renderer.BoundaryPathTemplateFields(b); it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) BoundaryAuthoredPathTemplateText(boundary string, field string) string {
-	panic("this view does not carry boundary-authored-path-template-text, which is read from renderer.BoundaryPathTemplateFields(b)")
+	panic("this view does not carry boundary-authored-path-template-text, which is read from renderer.BoundaryPathTemplateFields(b); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ProviderArtifactTemplateDelimiters panics. This view does not carry
 // provider-artifact-template-delimiters, which is read from
-// wasm.ProviderContract.ArtifactDelimiters.
+// wasm.ProviderContract.ArtifactDelimiters; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) ProviderArtifactTemplateDelimiters(node string) ArtifactTemplateDelimiters {
-	panic("this view does not carry provider-artifact-template-delimiters, which is read from wasm.ProviderContract.ArtifactDelimiters")
+	panic("this view does not carry provider-artifact-template-delimiters, which is read from wasm.ProviderContract.ArtifactDelimiters; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentProviderArtifactTemplateDelimiters panics. This view does not
 // carry attachment-provider-artifact-template-delimiters, which is read
-// from wasm.ProviderContract.ArtifactDelimiters.
+// from wasm.ProviderContract.ArtifactDelimiters; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) AttachmentProviderArtifactTemplateDelimiters(node string, attachment string) ArtifactTemplateDelimiters {
-	panic("this view does not carry attachment-provider-artifact-template-delimiters, which is read from wasm.ProviderContract.ArtifactDelimiters")
+	panic("this view does not carry attachment-provider-artifact-template-delimiters, which is read from wasm.ProviderContract.ArtifactDelimiters; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentProviderArtifactTemplateDelimiters panics. This view
 // does not carry
 // boundary-attachment-provider-artifact-template-delimiters, which is read
-// from wasm.ProviderContract.ArtifactDelimiters.
+// from wasm.ProviderContract.ArtifactDelimiters; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) BoundaryAttachmentProviderArtifactTemplateDelimiters(boundary string, attachment string) ArtifactTemplateDelimiters {
-	panic("this view does not carry boundary-attachment-provider-artifact-template-delimiters, which is read from wasm.ProviderContract.ArtifactDelimiters")
+	panic("this view does not carry boundary-attachment-provider-artifact-template-delimiters, which is read from wasm.ProviderContract.ArtifactDelimiters; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ProviderHonoursOmits panics. This view does not carry
-// provider-honours-omits, which is read from wasm.ProviderContract.Omits.
+// provider-honours-omits, which is read from wasm.ProviderContract.Omits;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (HydratedViewBase) ProviderHonoursOmits(node string) (bool, bool) {
-	panic("this view does not carry provider-honours-omits, which is read from wasm.ProviderContract.Omits")
+	panic("this view does not carry provider-honours-omits, which is read from wasm.ProviderContract.Omits; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentProviderHonoursOmits panics. This view does not carry
 // attachment-provider-honours-omits, which is read from
-// wasm.ProviderContract.Omits.
+// wasm.ProviderContract.Omits; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) AttachmentProviderHonoursOmits(node string, attachment string) (bool, bool) {
-	panic("this view does not carry attachment-provider-honours-omits, which is read from wasm.ProviderContract.Omits")
+	panic("this view does not carry attachment-provider-honours-omits, which is read from wasm.ProviderContract.Omits; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentProviderHonoursOmits panics. This view does not carry
 // boundary-attachment-provider-honours-omits, which is read from
-// wasm.ProviderContract.Omits.
+// wasm.ProviderContract.Omits; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) BoundaryAttachmentProviderHonoursOmits(boundary string, attachment string) (bool, bool) {
-	panic("this view does not carry boundary-attachment-provider-honours-omits, which is read from wasm.ProviderContract.Omits")
+	panic("this view does not carry boundary-attachment-provider-honours-omits, which is read from wasm.ProviderContract.Omits; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeDeclaresOmits panics. This view does not carry node-declares-omits,
-// which is read from types.RecipeSpec.Omits.
+// which is read from types.RecipeSpec.Omits; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) NodeDeclaresOmits(node string) bool {
-	panic("this view does not carry node-declares-omits, which is read from types.RecipeSpec.Omits")
+	panic("this view does not carry node-declares-omits, which is read from types.RecipeSpec.Omits; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentDeclaresOmits panics. This view does not carry
 // attachment-declares-omits, which is read from
-// types.FeatureRecipeSpec.Omits.
+// types.FeatureRecipeSpec.Omits; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) AttachmentDeclaresOmits(node string, attachment string) bool {
-	panic("this view does not carry attachment-declares-omits, which is read from types.FeatureRecipeSpec.Omits")
+	panic("this view does not carry attachment-declares-omits, which is read from types.FeatureRecipeSpec.Omits; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentDeclaresOmits panics. This view does not carry
 // boundary-attachment-declares-omits, which is read from
-// types.FeatureRecipeSpec.Omits.
+// types.FeatureRecipeSpec.Omits; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) BoundaryAttachmentDeclaresOmits(boundary string, attachment string) bool {
-	panic("this view does not carry boundary-attachment-declares-omits, which is read from types.FeatureRecipeSpec.Omits")
+	panic("this view does not carry boundary-attachment-declares-omits, which is read from types.FeatureRecipeSpec.Omits; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ProviderAcceptsBoundaryArtifacts panics. This view does not carry
 // provider-accepts-boundary-artifacts, which is read from
-// wasm.ProviderContract.BoundaryArtifacts.
+// wasm.ProviderContract.BoundaryArtifacts; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) ProviderAcceptsBoundaryArtifacts(node string) (bool, bool) {
-	panic("this view does not carry provider-accepts-boundary-artifacts, which is read from wasm.ProviderContract.BoundaryArtifacts")
+	panic("this view does not carry provider-accepts-boundary-artifacts, which is read from wasm.ProviderContract.BoundaryArtifacts; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeBoundaryArtifactsDeclared panics. This view does not carry
 // recipe-boundary-artifacts-declared, which is read from
-// types.RecipeSpec.Boundary.
+// types.RecipeSpec.Boundary; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) RecipeBoundaryArtifactsDeclared(node string, block string) bool {
-	panic("this view does not carry recipe-boundary-artifacts-declared, which is read from types.RecipeSpec.Boundary")
+	panic("this view does not carry recipe-boundary-artifacts-declared, which is read from types.RecipeSpec.Boundary; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ArtifactsEntryImportReference panics. This view does not carry
 // artifacts-entry-import-reference, which is read from
-// types.RecipeSpec.Artifacts.
+// types.RecipeSpec.Artifacts; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) ArtifactsEntryImportReference(node string, entry string) string {
-	panic("this view does not carry artifacts-entry-import-reference, which is read from types.RecipeSpec.Artifacts")
+	panic("this view does not carry artifacts-entry-import-reference, which is read from types.RecipeSpec.Artifacts; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ArtifactsEntryLibraryDeclared panics. This view does not carry
 // artifacts-entry-library-declared, which is read from
-// renderer.RenderInput.ArtifactLibraries.
+// renderer.RenderInput.ArtifactLibraries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) ArtifactsEntryLibraryDeclared(node string, entry string) bool {
-	panic("this view does not carry artifacts-entry-library-declared, which is read from renderer.RenderInput.ArtifactLibraries")
+	panic("this view does not carry artifacts-entry-library-declared, which is read from renderer.RenderInput.ArtifactLibraries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ArtifactsEntryBundleDeclared panics. This view does not carry
 // artifacts-entry-bundle-declared, which is read from
-// renderer.RenderInput.ArtifactLibraries.
+// renderer.RenderInput.ArtifactLibraries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) ArtifactsEntryBundleDeclared(node string, entry string) bool {
-	panic("this view does not carry artifacts-entry-bundle-declared, which is read from renderer.RenderInput.ArtifactLibraries")
+	panic("this view does not carry artifacts-entry-bundle-declared, which is read from renderer.RenderInput.ArtifactLibraries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ArtifactsEntryBundleFileNames panics. This view does not carry
 // artifacts-entry-bundle-file-names, which is read from
-// types.ArtifactLibraryEntry.Files.
+// types.ArtifactLibraryEntry.Files; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) ArtifactsEntryBundleFileNames(node string, entry string) []string {
-	panic("this view does not carry artifacts-entry-bundle-file-names, which is read from types.ArtifactLibraryEntry.Files")
+	panic("this view does not carry artifacts-entry-bundle-file-names, which is read from types.ArtifactLibraryEntry.Files; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ArtifactsEntryBundleNestedImportFiles panics. This view does not carry
 // artifacts-entry-bundle-nested-import-files, which is read from
-// types.ArtifactLibraryEntry.Files.
+// types.ArtifactLibraryEntry.Files; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) ArtifactsEntryBundleNestedImportFiles(node string, entry string) []string {
-	panic("this view does not carry artifacts-entry-bundle-nested-import-files, which is read from types.ArtifactLibraryEntry.Files")
+	panic("this view does not carry artifacts-entry-bundle-nested-import-files, which is read from types.ArtifactLibraryEntry.Files; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeValuesMappingImportReference panics. This view does not carry
 // recipe-values-mapping-import-reference, which is read from
-// types.RecipeSpec.ValuesMapping.
+// types.RecipeSpec.ValuesMapping; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) RecipeValuesMappingImportReference(node string, field string) string {
-	panic("this view does not carry recipe-values-mapping-import-reference, which is read from types.RecipeSpec.ValuesMapping")
+	panic("this view does not carry recipe-values-mapping-import-reference, which is read from types.RecipeSpec.ValuesMapping; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeValuesMappingLibraryDeclared panics. This view does not carry
 // recipe-values-mapping-library-declared, which is read from
-// renderer.RenderInput.MappingLibraries.
+// renderer.RenderInput.MappingLibraries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) RecipeValuesMappingLibraryDeclared(node string, field string) bool {
-	panic("this view does not carry recipe-values-mapping-library-declared, which is read from renderer.RenderInput.MappingLibraries")
+	panic("this view does not carry recipe-values-mapping-library-declared, which is read from renderer.RenderInput.MappingLibraries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeValuesMappingEntryDeclared panics. This view does not carry
 // recipe-values-mapping-entry-declared, which is read from
-// renderer.RenderInput.MappingLibraries.
+// renderer.RenderInput.MappingLibraries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) RecipeValuesMappingEntryDeclared(node string, field string) bool {
-	panic("this view does not carry recipe-values-mapping-entry-declared, which is read from renderer.RenderInput.MappingLibraries")
+	panic("this view does not carry recipe-values-mapping-entry-declared, which is read from renderer.RenderInput.MappingLibraries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeWorkloadImportReference panics. This view does not carry
 // recipe-workload-import-reference, which is read from
-// types.RecipeSpec.Workload.
+// types.RecipeSpec.Workload; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (HydratedViewBase) RecipeWorkloadImportReference(node string, field string) string {
-	panic("this view does not carry recipe-workload-import-reference, which is read from types.RecipeSpec.Workload")
+	panic("this view does not carry recipe-workload-import-reference, which is read from types.RecipeSpec.Workload; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeWorkloadLibraryDeclared panics. This view does not carry
 // recipe-workload-library-declared, which is read from
-// renderer.RenderInput.WorkloadLibraries.
+// renderer.RenderInput.WorkloadLibraries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) RecipeWorkloadLibraryDeclared(node string, field string) bool {
-	panic("this view does not carry recipe-workload-library-declared, which is read from renderer.RenderInput.WorkloadLibraries")
+	panic("this view does not carry recipe-workload-library-declared, which is read from renderer.RenderInput.WorkloadLibraries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RecipeWorkloadEntryDeclared panics. This view does not carry
 // recipe-workload-entry-declared, which is read from
-// renderer.RenderInput.WorkloadLibraries.
+// renderer.RenderInput.WorkloadLibraries; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (HydratedViewBase) RecipeWorkloadEntryDeclared(node string, field string) bool {
-	panic("this view does not carry recipe-workload-entry-declared, which is read from renderer.RenderInput.WorkloadLibraries")
+	panic("this view does not carry recipe-workload-entry-declared, which is read from renderer.RenderInput.WorkloadLibraries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // EmittedViewBase is a base for an implementation of EmittedView.
@@ -4569,160 +7171,251 @@ type EmittedViewBase struct {
 }
 
 // ResolvedNodeProvides panics. This view does not carry
-// resolved-node-provides, which is read from renderer.NodeProvides.
+// resolved-node-provides, which is read from renderer.NodeProvides; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
 func (EmittedViewBase) ResolvedNodeProvides(node string, key string) (string, bool) {
-	panic("this view does not carry resolved-node-provides, which is read from renderer.NodeProvides")
+	panic("this view does not carry resolved-node-provides, which is read from renderer.NodeProvides; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ValuesMappingTemplateRefs panics. This view does not carry
 // values-mapping-template-refs, which is read from
-// gotmpl.CollectTemplateFieldAccesses(valuesMapping.Inline).
+// gotmpl.CollectTemplateFieldAccesses(valuesMapping.Inline); it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (EmittedViewBase) ValuesMappingTemplateRefs(node string) ([]string, bool) {
-	panic("this view does not carry values-mapping-template-refs, which is read from gotmpl.CollectTemplateFieldAccesses(valuesMapping.Inline)")
+	panic("this view does not carry values-mapping-template-refs, which is read from gotmpl.CollectTemplateFieldAccesses(valuesMapping.Inline); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ResolvedNodeSourceDeclared panics. This view does not carry
 // resolved-node-source-declared, which is read from
-// types.RecipeSpec.Source.
+// types.RecipeSpec.Source; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (EmittedViewBase) ResolvedNodeSourceDeclared(node string) bool {
-	panic("this view does not carry resolved-node-source-declared, which is read from types.RecipeSpec.Source")
+	panic("this view does not carry resolved-node-source-declared, which is read from types.RecipeSpec.Source; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ParsedNodeWorkloadPresent panics. This view does not carry
 // parsed-node-workload-present, which is read from
-// renderer.PhaseBState.ParsedWorkload.
+// renderer.PhaseBState.ParsedWorkload; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (EmittedViewBase) ParsedNodeWorkloadPresent(node string) bool {
-	panic("this view does not carry parsed-node-workload-present, which is read from renderer.PhaseBState.ParsedWorkload")
+	panic("this view does not carry parsed-node-workload-present, which is read from renderer.PhaseBState.ParsedWorkload; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ParsedNodeWorkloadEnvironmentNames panics. This view does not carry
 // parsed-node-workload-environment-names, which is read from
-// renderer.PhaseBState.ParsedWorkload.
+// renderer.PhaseBState.ParsedWorkload; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (EmittedViewBase) ParsedNodeWorkloadEnvironmentNames(node string) []ContainerEnvironmentNames {
-	panic("this view does not carry parsed-node-workload-environment-names, which is read from renderer.PhaseBState.ParsedWorkload")
+	panic("this view does not carry parsed-node-workload-environment-names, which is read from renderer.PhaseBState.ParsedWorkload; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeInjectDeliveries panics. This view does not carry
-// node-inject-deliveries, which is read from types.InjectPipe.
+// node-inject-deliveries, which is read from types.InjectPipe; it refuses
+// instead of answering empty, because an empty result is also the truthful
+// answer for a document that declares none, so nothing downstream could
+// tell the two apart and a rule invoked once per item over an empty set
+// would read as having run and approved.
 func (EmittedViewBase) NodeInjectDeliveries(node string) []InjectDelivery {
-	panic("this view does not carry node-inject-deliveries, which is read from types.InjectPipe")
+	panic("this view does not carry node-inject-deliveries, which is read from types.InjectPipe; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentInjectMappingMechanisms panics. This view does not carry
 // attachment-inject-mapping-mechanisms, which is read from
-// types.FeatureRecipeSpec.InjectMapping.
+// types.FeatureRecipeSpec.InjectMapping; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (EmittedViewBase) AttachmentInjectMappingMechanisms(node string, attachment string) []InjectMappingMechanism {
-	panic("this view does not carry attachment-inject-mapping-mechanisms, which is read from types.FeatureRecipeSpec.InjectMapping")
+	panic("this view does not carry attachment-inject-mapping-mechanisms, which is read from types.FeatureRecipeSpec.InjectMapping; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentInjectMappingUndeliveredKeys panics. This view does not carry
 // attachment-inject-mapping-undelivered-keys, which is read from
-// types.FeatureRecipeSpec.InjectMapping.
+// types.FeatureRecipeSpec.InjectMapping; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (EmittedViewBase) AttachmentInjectMappingUndeliveredKeys(node string, attachment string) []InjectMappingUndeliveredKey {
-	panic("this view does not carry attachment-inject-mapping-undelivered-keys, which is read from types.FeatureRecipeSpec.InjectMapping")
+	panic("this view does not carry attachment-inject-mapping-undelivered-keys, which is read from types.FeatureRecipeSpec.InjectMapping; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ArtifactTemplateText panics. This view does not carry
-// artifact-template-text, which is read from types.RecipeSpec.Artifacts.
+// artifact-template-text, which is read from types.RecipeSpec.Artifacts;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (EmittedViewBase) ArtifactTemplateText(node string, artifact string) string {
-	panic("this view does not carry artifact-template-text, which is read from types.RecipeSpec.Artifacts")
+	panic("this view does not carry artifact-template-text, which is read from types.RecipeSpec.Artifacts; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ArtifactRecordedContentPin panics. This view does not carry
 // artifact-recorded-content-pin, which is read from
-// recipepin.Lock.ArtifactDigests.
+// recipepin.Lock.ArtifactDigests; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (EmittedViewBase) ArtifactRecordedContentPin(node string, artifact string) (string, bool) {
-	panic("this view does not carry artifact-recorded-content-pin, which is read from recipepin.Lock.ArtifactDigests")
+	panic("this view does not carry artifact-recorded-content-pin, which is read from recipepin.Lock.ArtifactDigests; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ArtifactImportedPath panics. This view does not carry
-// artifact-imported-path, which is read from types.RecipeSpec.Artifacts.
+// artifact-imported-path, which is read from types.RecipeSpec.Artifacts;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
 func (EmittedViewBase) ArtifactImportedPath(node string, artifact string) string {
-	panic("this view does not carry artifact-imported-path, which is read from types.RecipeSpec.Artifacts")
+	panic("this view does not carry artifact-imported-path, which is read from types.RecipeSpec.Artifacts; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentResolvedSourceDeclared panics. This view does not carry
 // attachment-resolved-source-declared, which is read from
-// types.FeatureRecipeSpec.Source.
+// types.FeatureRecipeSpec.Source; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (EmittedViewBase) AttachmentResolvedSourceDeclared(node string, attachment string) bool {
-	panic("this view does not carry attachment-resolved-source-declared, which is read from types.FeatureRecipeSpec.Source")
+	panic("this view does not carry attachment-resolved-source-declared, which is read from types.FeatureRecipeSpec.Source; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentParsedWorkloadPresent panics. This view does not carry
 // attachment-parsed-workload-present, which is read from
-// types.FeatureRecipeSpec.Workload.
+// types.FeatureRecipeSpec.Workload; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (EmittedViewBase) AttachmentParsedWorkloadPresent(node string, attachment string) bool {
-	panic("this view does not carry attachment-parsed-workload-present, which is read from types.FeatureRecipeSpec.Workload")
+	panic("this view does not carry attachment-parsed-workload-present, which is read from types.FeatureRecipeSpec.Workload; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentParsedWorkloadEnvironmentNames panics. This view does not
 // carry attachment-parsed-workload-environment-names, which is read from
-// types.FeatureRecipeSpec.Workload.
+// types.FeatureRecipeSpec.Workload; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (EmittedViewBase) AttachmentParsedWorkloadEnvironmentNames(node string, attachment string) []ContainerEnvironmentNames {
-	panic("this view does not carry attachment-parsed-workload-environment-names, which is read from types.FeatureRecipeSpec.Workload")
+	panic("this view does not carry attachment-parsed-workload-environment-names, which is read from types.FeatureRecipeSpec.Workload; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentArtifactTemplateText panics. This view does not carry
 // attachment-artifact-template-text, which is read from
-// types.FeatureRecipeSpec.Artifacts.
+// types.FeatureRecipeSpec.Artifacts; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (EmittedViewBase) AttachmentArtifactTemplateText(node string, attachment string, artifact string) string {
-	panic("this view does not carry attachment-artifact-template-text, which is read from types.FeatureRecipeSpec.Artifacts")
+	panic("this view does not carry attachment-artifact-template-text, which is read from types.FeatureRecipeSpec.Artifacts; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentArtifactRecordedContentPin panics. This view does not carry
 // attachment-artifact-recorded-content-pin, which is read from
-// recipepin.Lock.ArtifactDigests.
+// recipepin.Lock.ArtifactDigests; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (EmittedViewBase) AttachmentArtifactRecordedContentPin(node string, attachment string, artifact string) (string, bool) {
-	panic("this view does not carry attachment-artifact-recorded-content-pin, which is read from recipepin.Lock.ArtifactDigests")
+	panic("this view does not carry attachment-artifact-recorded-content-pin, which is read from recipepin.Lock.ArtifactDigests; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentArtifactImportedPath panics. This view does not carry
 // attachment-artifact-imported-path, which is read from
-// types.FeatureRecipeSpec.Artifacts.
+// types.FeatureRecipeSpec.Artifacts; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (EmittedViewBase) AttachmentArtifactImportedPath(node string, attachment string, artifact string) string {
-	panic("this view does not carry attachment-artifact-imported-path, which is read from types.FeatureRecipeSpec.Artifacts")
+	panic("this view does not carry attachment-artifact-imported-path, which is read from types.FeatureRecipeSpec.Artifacts; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentResolvedSourceDeclared panics. This view does not
 // carry boundary-attachment-resolved-source-declared, which is read from
-// types.FeatureRecipeSpec.Source.
+// types.FeatureRecipeSpec.Source; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (EmittedViewBase) BoundaryAttachmentResolvedSourceDeclared(boundary string, attachment string) bool {
-	panic("this view does not carry boundary-attachment-resolved-source-declared, which is read from types.FeatureRecipeSpec.Source")
+	panic("this view does not carry boundary-attachment-resolved-source-declared, which is read from types.FeatureRecipeSpec.Source; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentParsedWorkloadPresent panics. This view does not carry
 // boundary-attachment-parsed-workload-present, which is read from
-// types.FeatureRecipeSpec.Workload.
+// types.FeatureRecipeSpec.Workload; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
 func (EmittedViewBase) BoundaryAttachmentParsedWorkloadPresent(boundary string, attachment string) bool {
-	panic("this view does not carry boundary-attachment-parsed-workload-present, which is read from types.FeatureRecipeSpec.Workload")
+	panic("this view does not carry boundary-attachment-parsed-workload-present, which is read from types.FeatureRecipeSpec.Workload; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentParsedWorkloadEnvironmentNames panics. This view does
 // not carry boundary-attachment-parsed-workload-environment-names, which
-// is read from types.FeatureRecipeSpec.Workload.
+// is read from types.FeatureRecipeSpec.Workload; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (EmittedViewBase) BoundaryAttachmentParsedWorkloadEnvironmentNames(boundary string, attachment string) []ContainerEnvironmentNames {
-	panic("this view does not carry boundary-attachment-parsed-workload-environment-names, which is read from types.FeatureRecipeSpec.Workload")
+	panic("this view does not carry boundary-attachment-parsed-workload-environment-names, which is read from types.FeatureRecipeSpec.Workload; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentArtifactTemplateText panics. This view does not carry
 // boundary-attachment-artifact-template-text, which is read from
-// types.FeatureRecipeSpec.Artifacts.
+// types.FeatureRecipeSpec.Artifacts; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (EmittedViewBase) BoundaryAttachmentArtifactTemplateText(boundary string, attachment string, artifact string) string {
-	panic("this view does not carry boundary-attachment-artifact-template-text, which is read from types.FeatureRecipeSpec.Artifacts")
+	panic("this view does not carry boundary-attachment-artifact-template-text, which is read from types.FeatureRecipeSpec.Artifacts; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentArtifactRecordedContentPin panics. This view does not
 // carry boundary-attachment-artifact-recorded-content-pin, which is read
-// from recipepin.Lock.ArtifactDigests.
+// from recipepin.Lock.ArtifactDigests; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (EmittedViewBase) BoundaryAttachmentArtifactRecordedContentPin(boundary string, attachment string, artifact string) (string, bool) {
-	panic("this view does not carry boundary-attachment-artifact-recorded-content-pin, which is read from recipepin.Lock.ArtifactDigests")
+	panic("this view does not carry boundary-attachment-artifact-recorded-content-pin, which is read from recipepin.Lock.ArtifactDigests; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentArtifactImportedPath panics. This view does not carry
 // boundary-attachment-artifact-imported-path, which is read from
-// types.FeatureRecipeSpec.Artifacts.
+// types.FeatureRecipeSpec.Artifacts; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (EmittedViewBase) BoundaryAttachmentArtifactImportedPath(boundary string, attachment string, artifact string) string {
-	panic("this view does not carry boundary-attachment-artifact-imported-path, which is read from types.FeatureRecipeSpec.Artifacts")
+	panic("this view does not carry boundary-attachment-artifact-imported-path, which is read from types.FeatureRecipeSpec.Artifacts; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // DispatchedViewBase is a base for an implementation of DispatchedView.
@@ -4751,23 +7444,35 @@ type DispatchedViewBase struct {
 
 // EmittedFileOriginSet panics. This view does not carry
 // emitted-file-origin-set, which is read from
-// renderer.PhaseBState.EmittedFiles.
+// renderer.PhaseBState.EmittedFiles; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (DispatchedViewBase) EmittedFileOriginSet(node string, path string) []string {
-	panic("this view does not carry emitted-file-origin-set, which is read from renderer.PhaseBState.EmittedFiles")
+	panic("this view does not carry emitted-file-origin-set, which is read from renderer.PhaseBState.EmittedFiles; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AttachmentEmittedFileOriginSet panics. This view does not carry
 // attachment-emitted-file-origin-set, which is read from
-// renderer.PhaseBState.EmittedFiles.
+// renderer.PhaseBState.EmittedFiles; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (DispatchedViewBase) AttachmentEmittedFileOriginSet(node string, attachment string, path string) []string {
-	panic("this view does not carry attachment-emitted-file-origin-set, which is read from renderer.PhaseBState.EmittedFiles")
+	panic("this view does not carry attachment-emitted-file-origin-set, which is read from renderer.PhaseBState.EmittedFiles; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentEmittedFileOriginSet panics. This view does not carry
 // boundary-attachment-emitted-file-origin-set, which is read from
-// renderer.PhaseBState.EmittedFiles.
+// renderer.PhaseBState.EmittedFiles; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (DispatchedViewBase) BoundaryAttachmentEmittedFileOriginSet(boundary string, attachment string, path string) []string {
-	panic("this view does not carry boundary-attachment-emitted-file-origin-set, which is read from renderer.PhaseBState.EmittedFiles")
+	panic("this view does not carry boundary-attachment-emitted-file-origin-set, which is read from renderer.PhaseBState.EmittedFiles; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // RenderedViewBase is a base for an implementation of RenderedView.
@@ -4796,72 +7501,111 @@ type RenderedViewBase struct {
 
 // AssemblyGroupProviderSet panics. This view does not carry
 // assembly-group-provider-set, which is read from
-// renderer.AssemblyContribution.Provider.
+// renderer.AssemblyContribution.Provider; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (RenderedViewBase) AssemblyGroupProviderSet(assemblyPath string) []string {
-	panic("this view does not carry assembly-group-provider-set, which is read from renderer.AssemblyContribution.Provider")
+	panic("this view does not carry assembly-group-provider-set, which is read from renderer.AssemblyContribution.Provider; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AssemblyGroupBoundarySet panics. This view does not carry
 // assembly-group-boundary-set, which is read from
-// renderer.AssemblyContribution.Boundaries.
+// renderer.AssemblyContribution.Boundaries; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (RenderedViewBase) AssemblyGroupBoundarySet(assemblyPath string, provider string) []string {
-	panic("this view does not carry assembly-group-boundary-set, which is read from renderer.AssemblyContribution.Boundaries")
+	panic("this view does not carry assembly-group-boundary-set, which is read from renderer.AssemblyContribution.Boundaries; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AssemblyGroupProviderAssembly panics. This view does not carry
 // assembly-group-provider-assembly, which is read from
-// wasm.ProviderContract.BoundaryAssembly.
+// wasm.ProviderContract.BoundaryAssembly; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (RenderedViewBase) AssemblyGroupProviderAssembly(assemblyPath string, provider string) string {
-	panic("this view does not carry assembly-group-provider-assembly, which is read from wasm.ProviderContract.BoundaryAssembly")
+	panic("this view does not carry assembly-group-provider-assembly, which is read from wasm.ProviderContract.BoundaryAssembly; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AssemblyGroupAssemblerProvided panics. This view does not carry
 // assembly-group-assembler-provided, which is read from
-// types.PluginSpec.Exports.
+// types.PluginSpec.Exports; it refuses instead of answering empty, because
+// an empty result is also the truthful answer for a document that declares
+// none, so nothing downstream could tell the two apart and a rule invoked
+// once per item over an empty set would read as having run and approved.
 func (RenderedViewBase) AssemblyGroupAssemblerProvided(assemblyPath string, provider string) bool {
-	panic("this view does not carry assembly-group-assembler-provided, which is read from types.PluginSpec.Exports")
+	panic("this view does not carry assembly-group-assembler-provided, which is read from types.PluginSpec.Exports; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AssemblyGroupAssemblyNameAnnotation panics. This view does not carry
 // assembly-group-assembly-name-annotation, which is read from
-// wasm.ProviderContract.AssemblyNameAnnotation.
+// wasm.ProviderContract.AssemblyNameAnnotation; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (RenderedViewBase) AssemblyGroupAssemblyNameAnnotation(assemblyPath string, provider string) (string, bool) {
-	panic("this view does not carry assembly-group-assembly-name-annotation, which is read from wasm.ProviderContract.AssemblyNameAnnotation")
+	panic("this view does not carry assembly-group-assembly-name-annotation, which is read from wasm.ProviderContract.AssemblyNameAnnotation; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AssemblyGroupBoundaryAssemblyNames panics. This view does not carry
 // assembly-group-boundary-assembly-names, which is read from
-// resolver.ResolveResult.BoundaryAnnotations.
+// resolver.ResolveResult.BoundaryAnnotations; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (RenderedViewBase) AssemblyGroupBoundaryAssemblyNames(assemblyPath string, provider string) types.OrderedMap[string] {
-	panic("this view does not carry assembly-group-boundary-assembly-names, which is read from resolver.ResolveResult.BoundaryAnnotations")
+	panic("this view does not carry assembly-group-boundary-assembly-names, which is read from resolver.ResolveResult.BoundaryAnnotations; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AssemblyGroupDerivedNames panics. This view does not carry
 // assembly-group-derived-names, which is read from
-// rendercore.RenderNodeOutput.DerivedKeys.
+// rendercore.RenderNodeOutput.DerivedKeys; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (RenderedViewBase) AssemblyGroupDerivedNames(assemblyPath string, provider string) []DerivedNameDeclaration {
-	panic("this view does not carry assembly-group-derived-names, which is read from rendercore.RenderNodeOutput.DerivedKeys")
+	panic("this view does not carry assembly-group-derived-names, which is read from rendercore.RenderNodeOutput.DerivedKeys; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AssemblyGroupBoundaryPathDeclarations panics. This view does not carry
 // assembly-group-boundary-path-declarations, which is read from
-// renderer.pendingDispatch.pathDeclarations.
+// renderer.pendingDispatch.pathDeclarations; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (RenderedViewBase) AssemblyGroupBoundaryPathDeclarations(assemblyPath string, provider string) []BoundaryPathDeclaration {
-	panic("this view does not carry assembly-group-boundary-path-declarations, which is read from renderer.pendingDispatch.pathDeclarations")
+	panic("this view does not carry assembly-group-boundary-path-declarations, which is read from renderer.pendingDispatch.pathDeclarations; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AssemblyGroupContributorDirectories panics. This view does not carry
 // assembly-group-contributor-directories, which is read from
-// renderer.pendingDispatch.nodeProducer.
+// renderer.pendingDispatch.nodeProducer; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (RenderedViewBase) AssemblyGroupContributorDirectories(assemblyPath string, provider string) []ContributorDirectory {
-	panic("this view does not carry assembly-group-contributor-directories, which is read from renderer.pendingDispatch.nodeProducer")
+	panic("this view does not carry assembly-group-contributor-directories, which is read from renderer.pendingDispatch.nodeProducer; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // BoundaryAttachmentOutputRouting panics. This view does not carry
 // boundary-attachment-output-routing, which is read from
-// renderer.pendingDispatch.intermediates.
+// renderer.pendingDispatch.intermediates; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
 func (RenderedViewBase) BoundaryAttachmentOutputRouting(boundary string, attachment string) (AttachmentOutputRouting, bool) {
-	panic("this view does not carry boundary-attachment-output-routing, which is read from renderer.pendingDispatch.intermediates")
+	panic("this view does not carry boundary-attachment-output-routing, which is read from renderer.pendingDispatch.intermediates; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // AggregateDocumentFacts are the document-stage facts an Aggregate

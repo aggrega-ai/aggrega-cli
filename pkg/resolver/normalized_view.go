@@ -52,11 +52,10 @@ import (
 //
 // Every fact of one authored document is refused here rather than answered,
 // because this presents a compilation and not one of the documents it was
-// compiled from. An empty result would be the truthful answer for a document
-// that declares none, so nothing downstream could tell that answer apart from a
-// presentation with nothing to project: the value would be plausible, permanent
-// and wrong. Those refusals come from the embedded base rather than being
-// written here.
+// compiled from. Those refusals come from the embedded base rather than being
+// written here, and each states why it refuses instead of answering empty in the
+// generated text of the base itself (viewbases_gen.go in the constraint
+// package), which is the one place that reasoning is written.
 //
 // The parameter names the Aggregate's contract declares are the one such fact
 // this could answer and does not. They survive normalization, so the value is
