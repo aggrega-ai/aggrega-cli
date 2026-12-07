@@ -23,7 +23,10 @@ name: Checks
 #            checks those repositories out.
 #   scripts  the repository's read-only checks: the version recipe has one home
 #            (scripts/check-version-single-source.sh), the third-party
-#            attribution is current (scripts/check-third-party-licenses.sh), no
+#            attribution is current (scripts/check-third-party-licenses.sh), the
+#            core-plugin catalog generator refuses to rewrite a version
+#            directory whose content would change
+#            (scripts/test-gen-core-plugin-catalog-refusal.sh), no
 #            job of the release workflow or of the Store dispatch workflow
 #            that can reach a credential runs third-party code
 #            (scripts/check-release-job-isolation.sh, run once for each, which
@@ -150,7 +153,7 @@ jobs:
           go test -count=1 -timeout 15m "${packages[@]}"
 
   scripts:
-    name: Check the version recipe, the attribution, the release jobs and the skills repository
+    name: Check the version recipe, the attribution, the catalog refusal, the release jobs and the skills repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -192,6 +195,9 @@ jobs:
 
       - name: Check that the third-party attribution is current
         run: aggrega-cli/scripts/check-third-party-licenses.sh
+
+      - name: Check that regenerating the core-plugin catalog refuses to rewrite a version directory whose content would change
+        run: aggrega-cli/scripts/test-gen-core-plugin-catalog-refusal.sh
 
       - name: Check that no job of the release workflow or the Store dispatch workflow that can reach a credential runs third-party code
         run: |
