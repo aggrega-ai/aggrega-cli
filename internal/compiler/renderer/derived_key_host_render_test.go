@@ -88,8 +88,8 @@ type hostLabelEngine struct {
 	declare map[string]map[string][]string
 }
 
-func (hostLabelEngine) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (hostLabelEngine) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 func (e hostLabelEngine) Render(_ context.Context, _ map[string]any, nodeCtx renderer.NodeRenderContext) ([]renderer.RenderedFile, error) {

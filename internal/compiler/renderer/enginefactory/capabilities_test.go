@@ -40,7 +40,7 @@ func TestContractFor_ReadsEntityClaim(t *testing.T) {
 	if !ok {
 		t.Fatal(`ContractFor("helm-chart"): ok=false; want the entity claim`)
 	}
-	if want := (renderer.ProviderContract{Sourced: true}); caps != want {
+	if want := (renderer.ProviderInputKinds{Sourced: true}); caps != want {
 		t.Errorf("ContractFor(helm-chart) = %+v; want %+v", caps, want)
 	}
 
@@ -48,7 +48,7 @@ func TestContractFor_ReadsEntityClaim(t *testing.T) {
 	if !ok {
 		t.Fatal(`ContractFor("compose"): ok=false; want the entity claim`)
 	}
-	if want := (renderer.ProviderContract{Sourced: true, Synthesized: true}); caps != want {
+	if want := (renderer.ProviderInputKinds{Sourced: true, Synthesized: true}); caps != want {
 		t.Errorf("ContractFor(compose) = %+v; want %+v", caps, want)
 	}
 

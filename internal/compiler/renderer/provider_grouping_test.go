@@ -48,8 +48,8 @@ func (a *versionedAssembler) Render(_ context.Context, _ map[string]any, nodeCtx
 	return []renderer.RenderedFile{{Path: "manifest.yaml", Content: []byte(b.String())}}, nil
 }
 
-func (a *versionedAssembler) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (a *versionedAssembler) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 // BoundaryAssembly marks this synthetic provider as a fragment-merging

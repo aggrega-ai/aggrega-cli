@@ -20,7 +20,7 @@ import (
 // That assertion is not the check deciding whether a provider may synthesize.
 // Which input kinds a provider may be handed is settled once per node, before any
 // render dispatch, by the central input-kind gate reading the provider's own
-// declared [ProviderContract]; a provider that does not claim synthesized input is
+// declared [ProviderInputKinds]; a provider that does not claim synthesized input is
 // refused there. The assertion cannot refuse a provider this host ships at all,
 // because the host renders through a single provider adapter which satisfies this
 // interface by compile-time assertion whatever its guest declares.

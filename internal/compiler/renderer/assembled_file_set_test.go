@@ -283,7 +283,7 @@ type layoutEngine struct {
 func (layoutEngine) Render(context.Context, map[string]any, NodeRenderContext) ([]RenderedFile, error) {
 	return nil, nil
 }
-func (layoutEngine) Contract() ProviderContract { return ProviderContract{} }
+func (layoutEngine) Contract() ProviderInputKinds { return ProviderInputKinds{} }
 func (e layoutEngine) BoundaryAssembly() string { return e.mode }
 func (layoutEngine) AssembleBoundary(context.Context, BoundaryInfo) (map[string]AssembledFile, error) {
 	return nil, nil

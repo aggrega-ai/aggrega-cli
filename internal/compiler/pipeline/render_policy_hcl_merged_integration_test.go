@@ -35,8 +35,8 @@ func (a *mergeFormatAssembler) Render(_ context.Context, _ map[string]any, _ ren
 	return []renderer.RenderedFile{{Path: "fragment.yaml", Content: []byte("x: 1\n")}}, nil
 }
 
-func (a *mergeFormatAssembler) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (a *mergeFormatAssembler) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 func (a *mergeFormatAssembler) BoundaryAssembly() string { return "merge" }

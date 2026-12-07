@@ -3739,7 +3739,7 @@ func routeNodeInputDiagnostics(subject diagnosticSubject, providerName string, d
 // price of that: the early detector's boundary prints no head, so the clause is
 // the only statement of the fault a reader gets there and cannot be reduced to
 // occurrence values alone.
-func unsupportedInputKindError(subject diagnosticSubject, providerName, mode string, caps ProviderContract) error {
+func unsupportedInputKindError(subject diagnosticSubject, providerName, mode string, caps ProviderInputKinds) error {
 	return cerrors.Wrap(ErrUnsupportedInputKind(), cerrors.CatalogError,
 		subject.sourceLocation(),
 		cerrors.ComposeMessage(ErrUnsupportedInputKind(),
@@ -3755,7 +3755,7 @@ func unsupportedInputKindError(subject diagnosticSubject, providerName, mode str
 // mandatory" semantic opinion (Invariant 1). Callers prefix it with the
 // offending entity: the gate with the flattened node id, the lint detector with
 // the Recipe/FeatureRecipe identity.
-func UnsupportedInputKindMessage(providerName, mode string, caps ProviderContract) string {
+func UnsupportedInputKindMessage(providerName, mode string, caps ProviderInputKinds) string {
 	return fmt.Sprintf(
 		"provider %q does not support %s recipes (this provider supports: %s); "+
 			"declare one of the supported input kinds, or target a provider that supports %s",
@@ -3766,7 +3766,7 @@ func UnsupportedInputKindMessage(providerName, mode string, caps ProviderContrac
 // diagnostic, in source → synthesized → artifacts-only order. Returns "none"
 // when the provider supports no input kind (not expected for a rendering
 // provider).
-func supportedKindsList(caps ProviderContract) string {
+func supportedKindsList(caps ProviderInputKinds) string {
 	var kinds []string
 	for _, kind := range []struct {
 		scope     string

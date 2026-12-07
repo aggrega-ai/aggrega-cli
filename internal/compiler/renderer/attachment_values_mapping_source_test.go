@@ -24,8 +24,8 @@ func (e valuesCaptureEngine) Render(_ context.Context, values map[string]any, _ 
 	return nil, nil
 }
 
-func (e valuesCaptureEngine) Contract() ProviderContract {
-	return ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (e valuesCaptureEngine) Contract() ProviderInputKinds {
+	return ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 // TestAttachmentValuesMappingReadsItsOwnSource drives a per-component attachment's

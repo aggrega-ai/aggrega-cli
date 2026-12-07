@@ -36,8 +36,8 @@ func (e *collisionProvider) Render(_ context.Context, _ map[string]any, _ render
 	return out, nil
 }
 
-func (e *collisionProvider) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (e *collisionProvider) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 // collisionAssemblerProvider adds boundary assembly to collisionProvider: it returns

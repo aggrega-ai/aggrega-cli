@@ -27,13 +27,13 @@ import (
 // serving provider Plugin resolves, the resolution errors, or the resolved Plugin
 // carries no render-behavior contract: an input-kind check skips rather than
 // flags, leaving the render-time gate as the authoritative backstop.
-func ContractFor(providerPlugin func(ref string) (types.Plugin, bool, error), providerName string) (renderer.ProviderContract, bool) {
+func ContractFor(providerPlugin func(ref string) (types.Plugin, bool, error), providerName string) (renderer.ProviderInputKinds, bool) {
 	if providerPlugin == nil {
-		return renderer.ProviderContract{}, false
+		return renderer.ProviderInputKinds{}, false
 	}
 	plugin, ok, err := providerPlugin(providerName)
 	if err != nil || !ok || plugin.Spec.Provider.Contract.IsZero() {
-		return renderer.ProviderContract{}, false
+		return renderer.ProviderInputKinds{}, false
 	}
 	// Returned whole, not copied field-by-field: the gate's contract type is an
 	// alias of the entity's input-kind type, so this carries every kind the home

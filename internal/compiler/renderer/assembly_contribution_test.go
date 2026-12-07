@@ -53,8 +53,8 @@ func (e *contributionProvider) Render(_ context.Context, _ map[string]any, nodeC
 	}}, nil
 }
 
-func (e *contributionProvider) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (e *contributionProvider) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 // contributionAssemblerProvider adds boundary assembly to contributionProvider,

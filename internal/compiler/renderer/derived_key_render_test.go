@@ -127,8 +127,8 @@ func (e *declaringEngine) Render(_ context.Context, _ map[string]any, nodeCtx re
 	}, nil
 }
 
-func (e *declaringEngine) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (e *declaringEngine) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 // runDeclaringRender drives the full pipeline over the named component instances,

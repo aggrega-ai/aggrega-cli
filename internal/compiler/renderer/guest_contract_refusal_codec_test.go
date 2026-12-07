@@ -83,7 +83,7 @@ func (e codecOnlyEngine) Render(context.Context, map[string]any, NodeRenderConte
 	return nil, errors.New("codecOnlyEngine renders nothing; it exists to supply a codec")
 }
 
-func (e codecOnlyEngine) Contract() ProviderContract { return ProviderContract{} }
+func (e codecOnlyEngine) Contract() ProviderInputKinds { return ProviderInputKinds{} }
 
 // PipelineCodec satisfies CodecProvider, which is the interface the executor
 // checks the engine against.

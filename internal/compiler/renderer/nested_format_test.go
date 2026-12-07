@@ -28,8 +28,8 @@ func (nestFormatAssembler) Render(_ context.Context, _ map[string]any, _ rendere
 	}, nil
 }
 
-func (nestFormatAssembler) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (nestFormatAssembler) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 func (nestFormatAssembler) BoundaryAssembly() string { return "nest" }

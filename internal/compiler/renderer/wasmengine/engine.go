@@ -141,13 +141,13 @@ func New(lookup pluginpath.Lookup, pluginURI string, loader *wasm.Loader) *Engin
 // copy; the field-set guard in internal/wasm fails when the generated shape and the
 // home type stop agreeing, which is what turns a forgotten line into a red. Do not
 // declare another three-boolean struct.
-func (e *Engine) Contract() renderer.ProviderContract {
+func (e *Engine) Contract() renderer.ProviderInputKinds {
 	desc, err := e.describe()
 	if err != nil || desc.Contract == nil {
-		return renderer.ProviderContract{}
+		return renderer.ProviderInputKinds{}
 	}
 	ik := desc.Contract.InputKinds
-	return renderer.ProviderContract{
+	return renderer.ProviderInputKinds{
 		Sourced:             ik.Sourced,
 		Synthesized:         ik.Synthesized,
 		ArtifactsStandalone: ik.ArtifactsStandalone,

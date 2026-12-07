@@ -313,7 +313,7 @@ func (e omitsClaimEngine) Render(context.Context, map[string]any, NodeRenderCont
 	return nil, nil
 }
 
-func (e omitsClaimEngine) Contract() ProviderContract { return ProviderContract{Sourced: true} }
+func (e omitsClaimEngine) Contract() ProviderInputKinds { return ProviderInputKinds{Sourced: true} }
 
 func (e omitsClaimEngine) HonoursOmits() bool {
 	*e.reads++
@@ -327,7 +327,7 @@ func (claimlessEngine) Render(context.Context, map[string]any, NodeRenderContext
 	return nil, nil
 }
 
-func (claimlessEngine) Contract() ProviderContract { return ProviderContract{Sourced: true} }
+func (claimlessEngine) Contract() ProviderInputKinds { return ProviderInputKinds{Sourced: true} }
 
 // TestTheTemplateFieldEnumerationsCarryEachOmitsField holds both template-field
 // enumerations to the omits fields: each field of each entry, its gate first, under

@@ -32,8 +32,8 @@ func (e *describedRenderEngine) Render(
 	}}, nil
 }
 
-func (e *describedRenderEngine) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (e *describedRenderEngine) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 func (e *describedRenderEngine) SynthesizeWorkload(

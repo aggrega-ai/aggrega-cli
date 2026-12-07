@@ -39,8 +39,8 @@ func (r *dispatchRecorder) Render(context.Context, map[string]any, renderer.Node
 	return nil, nil
 }
 
-func (r *dispatchRecorder) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (r *dispatchRecorder) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 func (r *dispatchRecorder) SynthesizeWorkload(

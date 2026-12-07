@@ -30,7 +30,7 @@ type Provider interface {
 	// the Go analog of the Wasm provider plugin's describe() ABI — each engine
 	// self-reports, so the central input-kind gate (orchestrator) reads a
 	// provider's support from the engine itself rather than a hardcoded table.
-	Contract() ProviderContract
+	Contract() ProviderInputKinds
 }
 
 // NodeInputValidator is the optional capability a provider engine implements to
@@ -116,7 +116,7 @@ func linksCrossBoundary(engine Provider) bool {
 	return false
 }
 
-// ProviderContract declares which of the three Recipe input kinds a
+// ProviderInputKinds declares which of the three Recipe input kinds a
 // provider engine can render. This is the INPUT-KIND axis only — it is
 // orthogonal to the output-assembly axis ([BoundaryAssembler] and
 // [BoundaryAssemblyReporter], which describe how a node's output is assembled,
@@ -155,20 +155,20 @@ func linksCrossBoundary(engine Provider) bool {
 // input-kind claim is one fact about one provider and has one home; an alias means
 // a claim read off a Plugin entity reaches this gate without a field copy, so no
 // copy can drop a kind between the entity and the gate that reads it. The local
-// name is kept because the gate's vocabulary is a provider's contract rather than
-// entity authoring.
+// name says it carries the input kinds only; the full provider contract is the
+// entity's [types.ProviderContract].
 //
 // Adding a kind means adding a field to the home type. Do not declare a second
 // three-boolean struct here or anywhere else: nothing makes that fail to compile,
 // so the only thing standing between a new shape and a capability this gate
 // silently stops reading is the field-set guard in internal/wasm and this comment.
-type ProviderContract = types.PluginInputKinds
+type ProviderInputKinds = types.PluginInputKinds
 
-// Compiles only while ProviderContract really is an alias. Two DISTINCT named
+// Compiles only while ProviderInputKinds really is an alias. Two DISTINCT named
 // struct types are never assignable to one another in Go however identical their
 // fields, so re-expanding the alias into a struct of its own breaks the build here
 // — which makes this the one rung on this path that a reader cannot walk past.
-var _ ProviderContract = types.PluginInputKinds{}
+var _ ProviderInputKinds = types.PluginInputKinds{}
 
 // EngineFactory returns the Provider implementation for a given provider name
 // (from `recipe.spec.capability`). Returning an error halts the build.

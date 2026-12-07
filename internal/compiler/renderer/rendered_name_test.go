@@ -192,7 +192,7 @@ func (r *recordingRenderedNamer) Render(context.Context, map[string]any, NodeRen
 	return nil, nil
 }
 
-func (r *recordingRenderedNamer) Contract() ProviderContract { return ProviderContract{} }
+func (r *recordingRenderedNamer) Contract() ProviderInputKinds { return ProviderInputKinds{} }
 
 func (r *recordingRenderedNamer) RenderedName(_ context.Context, in RenderedNameInput) (RenderedNameOutput, error) {
 	r.asked = append(r.asked, in)

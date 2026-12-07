@@ -29,8 +29,8 @@ type nondeterministicEngine struct{}
 // whichever input kind the case under test declares. The gate is not what these
 // cases exercise; the category a non-determinism halt carries out of the render
 // is.
-func (nondeterministicEngine) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (nondeterministicEngine) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 func (nondeterministicEngine) halt(nodeID string) error {
@@ -174,8 +174,8 @@ containers:
 // would otherwise look identical to a change that moved the intended one.
 type artifactsUnawareEngine struct{}
 
-func (artifactsUnawareEngine) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (artifactsUnawareEngine) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 func (artifactsUnawareEngine) Render(context.Context, map[string]any, renderer.NodeRenderContext) ([]renderer.RenderedFile, error) {

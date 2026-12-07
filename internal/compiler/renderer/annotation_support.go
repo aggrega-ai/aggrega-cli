@@ -76,7 +76,7 @@ func declaredNodeInputKinds(hasSource, hasWorkload, hasArtifacts bool) []nodeInp
 // claimedBy reports whether a provider's render-behavior contract claims to
 // render this input kind. An input kind the contract does not name reports true,
 // so a kind this classification does not model never fabricates a refusal.
-func (k nodeInputKind) claimedBy(caps ProviderContract) bool {
+func (k nodeInputKind) claimedBy(caps ProviderInputKinds) bool {
 	switch k.Scope {
 	case types.WellKnownAnnotationScopeSourced:
 		return caps.Sourced

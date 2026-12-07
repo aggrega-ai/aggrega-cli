@@ -395,12 +395,12 @@ func TestInputKindWordsHaveOneHome(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		scope string
-		caps  ProviderContract
+		caps  ProviderInputKinds
 		alone [3]bool
 	}{
-		{types.WellKnownAnnotationScopeSourced, ProviderContract{Sourced: true}, [3]bool{true, false, false}},
-		{types.WellKnownAnnotationScopeSynthesized, ProviderContract{Synthesized: true}, [3]bool{false, true, false}},
-		{types.WellKnownAnnotationScopeArtifactsStandalone, ProviderContract{ArtifactsStandalone: true}, [3]bool{false, false, true}},
+		{types.WellKnownAnnotationScopeSourced, ProviderInputKinds{Sourced: true}, [3]bool{true, false, false}},
+		{types.WellKnownAnnotationScopeSynthesized, ProviderInputKinds{Synthesized: true}, [3]bool{false, true, false}},
+		{types.WellKnownAnnotationScopeArtifactsStandalone, ProviderInputKinds{ArtifactsStandalone: true}, [3]bool{false, false, true}},
 	} {
 		word, ok := types.InputKindWord(tc.scope)
 		if !ok || word == "" {
@@ -426,17 +426,17 @@ func TestNodeInputKind_ClaimedBy(t *testing.T) {
 	synthesized := inputKindForScope(types.WellKnownAnnotationScopeSynthesized)
 	artifacts := inputKindForScope(types.WellKnownAnnotationScopeArtifactsStandalone)
 
-	only := ProviderContract{Sourced: true}
+	only := ProviderInputKinds{Sourced: true}
 	if !sourced.claimedBy(only) {
 		t.Error("sourced.claimedBy({Sourced:true}) = false, want true")
 	}
 	if synthesized.claimedBy(only) || artifacts.claimedBy(only) {
 		t.Error("a contract claiming only sourced must not claim the other kinds")
 	}
-	if !synthesized.claimedBy(ProviderContract{Synthesized: true}) {
+	if !synthesized.claimedBy(ProviderInputKinds{Synthesized: true}) {
 		t.Error("synthesized.claimedBy({Synthesized:true}) = false, want true")
 	}
-	if !artifacts.claimedBy(ProviderContract{ArtifactsStandalone: true}) {
+	if !artifacts.claimedBy(ProviderInputKinds{ArtifactsStandalone: true}) {
 		t.Error("artifacts-only.claimedBy({ArtifactsStandalone:true}) = false, want true")
 	}
 }
@@ -448,11 +448,11 @@ func TestNodeInputKind_ClaimedBy(t *testing.T) {
 // than an implementation detail.
 type contractProvider struct {
 	noopEngine
-	caps  ProviderContract
+	caps  ProviderInputKinds
 	reads int
 }
 
-func (e *contractProvider) Contract() ProviderContract {
+func (e *contractProvider) Contract() ProviderInputKinds {
 	e.reads++
 	return e.caps
 }
@@ -506,7 +506,7 @@ func TestDeclaredNodeInputKinds_EveryCell(t *testing.T) {
 // makes the artifacts-ride-through cell observable at the gate rather than only in
 // the enumeration.
 func TestGateInputKind_RefusesEveryDeclaredKind(t *testing.T) {
-	sourcedOnly := ProviderContract{Sourced: true}
+	sourcedOnly := ProviderInputKinds{Sourced: true}
 
 	for _, tc := range []struct {
 		name                              string
@@ -551,7 +551,7 @@ func TestGateInputKind_RefusesEveryDeclaredKind(t *testing.T) {
 // be passed without the contract being consulted at all, or the gate would load a
 // guest for a node that renders nothing.
 func TestGateInputKind_NoInputKindNeverReadsTheContract(t *testing.T) {
-	engine := &contractProvider{caps: ProviderContract{Sourced: true}}
+	engine := &contractProvider{caps: ProviderInputKinds{Sourced: true}}
 
 	if err := gateInputKind(nodeSubject("node-1"), "p", engine, false, false, false); err != nil {
 		t.Fatalf("a node declaring no input kind must pass: %v", err)

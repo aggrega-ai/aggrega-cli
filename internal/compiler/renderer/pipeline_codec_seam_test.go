@@ -42,7 +42,7 @@ type codecProviderEngine struct {
 func (e codecProviderEngine) Render(context.Context, map[string]any, NodeRenderContext) ([]RenderedFile, error) {
 	return nil, nil
 }
-func (e codecProviderEngine) Contract() ProviderContract { return ProviderContract{} }
+func (e codecProviderEngine) Contract() ProviderInputKinds { return ProviderInputKinds{} }
 
 // PipelineCodec satisfies CodecProvider: it reports a marker codec, standing in
 // for any provider whose guest advertises the carve/reassemble exports.
@@ -57,7 +57,7 @@ type plainEngine struct{}
 func (plainEngine) Render(context.Context, map[string]any, NodeRenderContext) ([]RenderedFile, error) {
 	return nil, nil
 }
-func (plainEngine) Contract() ProviderContract { return ProviderContract{} }
+func (plainEngine) Contract() ProviderInputKinds { return ProviderInputKinds{} }
 
 // TestSelectCodec_PicksProviderCodec asserts selectCodec returns a provider's
 // own codec when its engine implements CodecProvider, and the stock codec

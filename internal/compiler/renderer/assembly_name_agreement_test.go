@@ -37,8 +37,8 @@ func (namingAssemblerProvider) Render(_ context.Context, _ map[string]any, nodeC
 	}}, nil
 }
 
-func (namingAssemblerProvider) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (namingAssemblerProvider) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 func (namingAssemblerProvider) BoundaryAssembly() string { return "nest" }

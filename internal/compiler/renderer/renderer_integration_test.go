@@ -352,8 +352,8 @@ func (c *captureComposerEngine) Render(_ context.Context, _ map[string]any, _ re
 // actually claims, and which provider still declines standalone artifacts, is
 // asserted against the real guests in the orchestrator's artifacts-only pair —
 // nothing here stands in for that.
-func (c *captureComposerEngine) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (c *captureComposerEngine) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 func (c *captureComposerEngine) AssembleBoundary(_ context.Context, info renderer.BoundaryInfo) (map[string]renderer.AssembledFile, error) {

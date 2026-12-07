@@ -488,6 +488,6 @@ func (noopEngine) Render(ctx context.Context, _ map[string]any, _ NodeRenderCont
 	return nil, nil
 }
 
-func (noopEngine) Contract() ProviderContract {
-	return ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (noopEngine) Contract() ProviderInputKinds {
+	return ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }

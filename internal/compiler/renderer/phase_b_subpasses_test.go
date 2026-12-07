@@ -641,7 +641,7 @@ func TestFeatureRecipeInputKindRefusalNamesTheCapabilityWithoutItsPin(t *testing
 	fr.Spec.Artifacts.Set("policy.yaml", types.ArtifactEntry{})
 
 	_, _, err := renderFeatureRecipeFiles(
-		context.Background(), &contractProvider{caps: ProviderContract{}}, fr, &types.TemplateContext{},
+		context.Background(), &contractProvider{caps: ProviderInputKinds{}}, fr, &types.TemplateContext{},
 		NodeRenderContext{NodeID: "web"}, nil, nil, "", recipepin.Pins{}, attachmentIdentity{}, nodeSubject("web"), nil,
 		types.OrderedMap[types.AttachmentSlot]{}, nil, nil, types.OrderedMap[string]{}, nil, nil, redact.Keys{},
 	)

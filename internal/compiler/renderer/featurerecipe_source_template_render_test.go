@@ -22,8 +22,8 @@ func (e attachmentSourceCapture) Render(_ context.Context, _ map[string]any, nod
 	return nil, nil
 }
 
-func (e attachmentSourceCapture) Contract() renderer.ProviderContract {
-	return renderer.ProviderContract{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
+func (e attachmentSourceCapture) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
 // attachmentCaptureFactory routes the attachment's own capability to the capture
