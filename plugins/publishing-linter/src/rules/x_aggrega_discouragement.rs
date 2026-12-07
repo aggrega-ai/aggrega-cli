@@ -21,13 +21,15 @@
 //! `aggrega-cli/pkg/validator/x_aggrega_equivalence_test.go`. Both
 //! implementations emit one finding per occurrence with the
 //! offending key's RFC 6901 JSON Pointer location within the
-//! entity's `spec.schema` tree.
+//! entity's `spec.schema` tree. The Wasm finding also carries that
+//! pointer as `location.key_path`; the value is a JSON Pointer, not a
+//! dotted path, and the location carries no span.
 //!
 //! Default: ON. Per-workspace opt-out:
 //! `allow_direct_x_aggrega_extensions: true` under
 //! `lint.publishing_discipline` in `.aggrega-config.yaml`.
 
-use aggrega_pdk_rust::{Diagnostic, LinterInput};
+use aggrega_pdk_rust::{Diagnostic, LinterInput, Location};
 use serde_json::Value;
 
 use crate::raw;
@@ -73,6 +75,10 @@ fn collect_x_aggrega_occurrences(
                     // in the equivalence test can capture YAML keys
                     // containing spaces.
                     findings.push(Diagnostic {
+                        location: Some(Box::new(Location {
+                            key_path: child_pointer.clone(),
+                            ..Default::default()
+                        })),
                         rule_id: "x-aggrega-discouragement".to_string(),
                         severity: "halt".to_string(),
                         message: format!(

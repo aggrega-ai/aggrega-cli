@@ -236,3 +236,31 @@ fn dynamic_refs_message_includes_json_pointer() {
     assert!(findings[0].message.contains(" at /$defs/Inner"),
         "message should include RFC 6901 pointer; got {:?}", findings[0].message);
 }
+
+#[test]
+fn dynamic_refs_reports_the_key_path_of_the_offending_keyword() {
+    let input = fixture(
+        json!({
+            "Probe": {
+                "type": "object",
+                "properties": {"a": {"$dynamicRef": "#node"}}
+            }
+        }),
+        None,
+    );
+    let findings = dynamic_refs::classify(&input);
+    assert_eq!(findings.len(), 1);
+    let location = findings[0].location.as_ref().expect("finding carries a location");
+    assert_eq!(location.key_path, "/properties/a");
+    assert!(location.span.is_none());
+}
+
+#[test]
+fn dynamic_refs_reports_an_empty_key_path_at_the_entry_root() {
+    let input = fixture(json!({"Probe": {"$dynamicAnchor": "node"}}), None);
+    let findings = dynamic_refs::classify(&input);
+    assert_eq!(findings.len(), 1);
+    let location = findings[0].location.as_ref().expect("finding carries a location");
+    assert_eq!(location.key_path, "");
+    assert!(location.span.is_none());
+}

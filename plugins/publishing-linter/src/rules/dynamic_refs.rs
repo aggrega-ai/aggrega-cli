@@ -26,7 +26,7 @@
 //! `allow_dynamic_refs: true` under `lint.publishing_discipline` in
 //! `.aggrega-config.yaml`.
 
-use aggrega_pdk_rust::{Diagnostic, LinterInput};
+use aggrega_pdk_rust::{Diagnostic, LinterInput, Location};
 use serde_json::Value;
 
 use crate::rules::schema_library_walker::visit_schemas_recursive;
@@ -35,7 +35,10 @@ use crate::rules::schema_library_walker::visit_schemas_recursive;
 /// into JSON Schema 2020-12 sub-schema positions via the shared
 /// walker. Each visited node is checked for `$dynamicAnchor` or
 /// `$dynamicRef`; one finding per occurrence. `rule_id:
-/// "dynamic-refs"`, `severity: "halt"`, no classification.
+/// "dynamic-refs"`, `severity: "halt"`, no classification. The
+/// finding's `location.key_path` is the JSON Pointer (not a dotted
+/// path) of the sub-schema holding the keyword; it is empty at an
+/// entry's root and carries no span.
 ///
 /// Returns an empty vector when the per-workspace flag
 /// `allow_dynamic_refs` is true OR when no offending construct is
@@ -58,6 +61,10 @@ pub fn classify(input: &LinterInput) -> Vec<Diagnostic> {
                         format!(" at {pointer}")
                     };
                     findings.push(Diagnostic {
+                        location: Some(Box::new(Location {
+                            key_path: pointer.to_string(),
+                            ..Default::default()
+                        })),
                         rule_id: "dynamic-refs".to_string(),
                         severity: "halt".to_string(),
                         message: format!(

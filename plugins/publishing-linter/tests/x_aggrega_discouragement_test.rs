@@ -152,3 +152,20 @@ fn discouragement_pointer_escapes_slash_in_key() {
         findings[0].message
     );
 }
+
+#[test]
+fn discouragement_reports_the_key_path_of_the_offending_key() {
+    let input = fixture(
+        json!({
+            "properties": {
+                "x-aggrega-a/b": {"type": "string"}
+            }
+        }),
+        None,
+    );
+    let findings = x_aggrega_discouragement::classify(&input);
+    assert_eq!(findings.len(), 1);
+    let location = findings[0].location.as_ref().expect("finding carries a location");
+    assert_eq!(location.key_path, "/properties/x-aggrega-a~1b");
+    assert!(location.span.is_none());
+}
