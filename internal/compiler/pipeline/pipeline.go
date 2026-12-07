@@ -917,6 +917,12 @@ func ResolveAndValidate(
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	// The workspace configuration comes first: the annotation-transform role below
+	// reads its attachment list from it, so a run without one cannot proceed and
+	// is refused by the same function the graph entry uses.
+	if err := requireWorkspaceConfig(inputs, "resolve"); err != nil {
+		return err
+	}
 	// The same refusal the graph entry makes, made here for the same reason: this
 	// is the other entry a caller can reach the plugin resolver through, by way of
 	// the annotation-transform role below. The pins address the versioned cache
@@ -1428,10 +1434,8 @@ func buildGraphCollectingFindings(
 	// same run — and only one of them is a run anybody asked for. Refusing here
 	// rather than at each caller is what makes a caller added later inherit the
 	// obligation instead of having to remember it.
-	if inputs.WorkspaceConfig == nil {
-		return stderrors.New("graph build: no workspace configuration was supplied; " +
-			"the label-transform and annotation-transform roles are read from it, so a " +
-			"graph built without one silently skips them")
+	if err := requireWorkspaceConfig(inputs, "graph build"); err != nil {
+		return err
 	}
 	// The same shape one field over, and refused for the same reason. The pins
 	// address the versioned cache slot a plugin's bytes live in, so a run that
@@ -2232,4 +2236,23 @@ func RunPipeline(
 		return Outcome{result: &Result{Advisories: inputs.AdvisoryLog.Entries()}, reachedRender: reachedRender}, err
 	}
 	return Outcome{result: result, finished: true, reachedRender: reachedRender}, nil
+}
+
+// errNoWorkspaceConfig is the refusal both pipeline entries make for a run that
+// supplied no workspace configuration. It is held as a value so a caller and a
+// test match the condition through errors.Is rather than through its text.
+var errNoWorkspaceConfig = stderrors.New("no workspace configuration was supplied")
+
+// requireWorkspaceConfig refuses a run whose inputs carry no workspace
+// configuration, naming the entry that refused. It is the one home of that
+// refusal: the roles that shape the graph and the annotation-transform role read
+// their attachment lists off the configuration and treat an empty list as
+// "nothing attached", so an absent configuration and an empty one would produce
+// the same run, and only one of them is a run anybody asked for.
+func requireWorkspaceConfig(inputs Inputs, entry string) error {
+	if inputs.WorkspaceConfig != nil {
+		return nil
+	}
+	return fmt.Errorf("%s: %w; the label-transform and annotation-transform roles are read from it, "+
+		"so a run without one silently skips them", entry, errNoWorkspaceConfig)
 }
