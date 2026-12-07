@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/lintops"
+	"github.com/aggrega-ai/aggrega-cli/pkg/entitykind"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -173,5 +174,32 @@ func TestLintToolReleaseScopeCoreParity(t *testing.T) {
 	}
 	if mcpDiag.String() != coreDiag.String() {
 		t.Errorf("diagnostics diverged:\n mcp:  %q\n core: %q", mcpDiag.String(), coreDiag.String())
+	}
+}
+
+// TestLintToolKindsAreTheConventionsLintedKindsPlusRelease pins the lint tool's
+// advertised kinds to the kind index: the kinds the conventions linter examines,
+// plus release, whose mode validates a Release's closure.
+func TestLintToolKindsAreTheConventionsLintedKindsPlusRelease(t *testing.T) {
+	want := map[string]bool{"release": true}
+	for _, k := range entitykind.ConventionsLinted() {
+		want[entitykind.Segment(k)] = true
+	}
+	got := map[string]bool{}
+	for _, k := range lintToolSpec.kinds {
+		if got[k] {
+			t.Errorf("kind %q listed twice", k)
+		}
+		got[k] = true
+	}
+	for k := range want {
+		if !got[k] {
+			t.Errorf("kind %q is linted but not advertised", k)
+		}
+	}
+	for k := range got {
+		if !want[k] {
+			t.Errorf("kind %q is advertised but not linted", k)
+		}
 	}
 }

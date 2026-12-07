@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/lintops"
+	"github.com/aggrega-ai/aggrega-cli/pkg/entitykind"
 )
 
 // lintRequest is the in-process lint operation's argument shape, translated from
@@ -130,8 +131,21 @@ type lintLocationPayload struct {
 	lintops.FindingLocation
 }
 
+// lintToolKinds is the kinds the lint tool accepts: the kinds the conventions
+// linter examines, read from the kind index, then release, whose mode validates
+// a Release's closure. Only this tool's list reads the index; each other tool
+// states the kinds its own axis serves.
+func lintToolKinds() []string {
+	linted := entitykind.ConventionsLinted()
+	out := make([]string, 0, len(linted)+1)
+	for _, k := range linted {
+		out = append(out, entitykind.Segment(k))
+	}
+	return append(out, "release")
+}
+
 var lintToolSpec = toolSpec{
-	kinds:   []string{"aggregate", "component", "feature", "featurerecipe", "manifest", "mappinglibrary", "plugin", "recipe", "release", "schemalibrary"},
+	kinds:   lintToolKinds(),
 	summary: "Checks catalog publishing conventions over one entity or a whole Release.",
 	description: "Run the publishing-discipline linter over a catalog entity, or validate a Release's resolved " +
 		"dependency closure, driving the compiler's own lint operation and writing nothing. Two modes: pass `entity` (a catalog entity YAML " +
