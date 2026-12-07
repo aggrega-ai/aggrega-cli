@@ -26,10 +26,10 @@ var errMappingImportShape = cerrors.Register("mapping-import-shape", cerrors.Met
 //
 // A values-mapping reference naming a library nothing publishes is refused as the
 // Release's dependencies are resolved, under the condition raised for a reference
-// the catalog holds no entity for — and that resolution precedes the render on
-// every surface that renders at all. So a rule declared over the authored
-// reference could not be invoked ahead of the resolution that already refuses it,
-// and the declaration would read as enforcement while nothing could reach it.
+// the catalog holds no entity for. That holds on the surfaces that resolve
+// dependencies before they render. A render that skips resolution reaches this
+// condition at the arms named below, so no rule over the authored reference is
+// declared here.
 //
 // The arms that raise this condition stay where they are: they are the refusal for
 // the values mapping a FeatureRecipe carries, for a reference lifted out of a
@@ -104,10 +104,9 @@ var errArtifactLibraryEntryNotFound = cerrors.Register("artifact-library-entry-n
 // or FeatureRecipe carrying an `oci://` prefix at any of its three $import
 // positions is refused when its document envelope is validated as the catalog
 // loads, because no entity schema admits one there. That file is skipped, so the
-// catalog holds nothing under the identity it declares, and every surface that
-// renders then fails resolving the reference to it — ahead of any render. A rule
-// declared over the authored reference could not be invoked ahead of that, and
-// the declaration would read as enforcement while nothing could reach it.
+// catalog holds nothing under the identity it declares. On the surfaces that
+// resolve dependencies, the reference then fails to resolve ahead of any render,
+// so no rule over the authored reference is declared for it here.
 //
 // What still reaches this sentinel is the reference no entity schema describes:
 // one lifted out of a library entry's own body by the recursion the mapping and

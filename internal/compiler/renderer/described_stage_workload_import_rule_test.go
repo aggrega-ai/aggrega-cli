@@ -184,8 +184,8 @@ func workloadImportCases() []workloadImportCase {
 			ref:          "Absent#/workloads/Stateless",
 			wantResolved: ErrWorkloadLibraryNotFound(),
 			why: "a reference naming a library nothing publishes is refused as the Release's " +
-				"dependencies are resolved, which precedes the render on every surface that " +
-				"renders — so no rule over it is declared at this stage, and the entry rule " +
+				"dependencies are resolved on the surfaces that resolve before they render — " +
+				"so no rule over it is declared at this stage, and the entry rule " +
 				"declines rather than reporting an entry inside a library that is not there",
 		},
 		{
