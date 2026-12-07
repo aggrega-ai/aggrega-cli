@@ -256,7 +256,13 @@ func dispatchBuildWithDiag(ctx context.Context, rw *workspaceconfig.ResolvedWork
 	// total) before the stdout summary so the progress surface never lingers
 	// beside the final output. The deferred finish is idempotent.
 	progress.finish()
-	fmt.Fprintf(out, "%s\n", formatTotalBuildTimeLine(formatPhaseElapsed(time.Since(buildStart))))
+	// A dry run's standard output is a function of the Release alone, so the
+	// wall-clock total goes to the diagnostics stream there.
+	timing := out
+	if run.DryRun {
+		timing = diagOut
+	}
+	fmt.Fprintf(timing, "%s\n", formatTotalBuildTimeLine(formatPhaseElapsed(time.Since(buildStart))))
 	fmt.Fprintln(out, result.Summary)
 	return nil
 }

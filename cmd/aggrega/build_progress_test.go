@@ -1225,3 +1225,34 @@ func TestFormatTotalBuildTimeLine_LongValueFallsBackToSingleSpace(t *testing.T) 
 		t.Errorf("long-value line = %q, want single-space separator %q", line, want)
 	}
 }
+
+// TestDryRunStdoutCarriesNoElapsedTime pins that a dry run's standard output is a function of the
+// Release alone: two dry runs of one Release write byte-identical stdout, and neither carries the
+// build-time line, which depends on the clock and belongs on the diagnostics stream.
+func TestDryRunStdoutCarriesNoElapsedTime(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	releasePath, catalogDir := dryRunFixture(t, root, "")
+	primeDryRunLockfile(t, root, releasePath, catalogDir)
+
+	ws := resolveTempWorkspace(t, tempWorkspaceOptions{Root: root})
+	run := rootedBuildOptions(t, root, buildops.RunOptions{})
+	run.DryRun = true
+
+	var first, second bytes.Buffer
+	for _, out := range []*bytes.Buffer{&first, &second} {
+		var diag bytes.Buffer
+		if err := dispatchBuildWithDiag(context.Background(), ws, releasePath, []string{catalogDir}, false,
+			buildDiagOptions{}, run, &diag, out); err != nil {
+			t.Fatalf("dry run: %v\ndiagnostics:\n%s", err, diag.String())
+		}
+	}
+	if first.String() != second.String() {
+		t.Errorf("two dry runs of one Release wrote different stdout:\nfirst:\n%s\nsecond:\n%s", first.String(), second.String())
+	}
+	for i, out := range []string{first.String(), second.String()} {
+		if strings.Contains(out, "Total build time:") {
+			t.Errorf("dry run %d stdout carries the build-time line; it belongs on diagnostics:\n%s", i+1, out)
+		}
+	}
+}
