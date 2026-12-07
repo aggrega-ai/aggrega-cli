@@ -216,9 +216,10 @@ func explainFixtureWorkspace(t *testing.T) string {
 
 // explainBundleStore publishes a documentation bundle carrying the fixture pages
 // to an in-memory store, tagged at this binary's own version, and returns the
-// store.
+// store. The case runs as a release-stamped build, so that version composes a tag.
 func explainBundleStore(t *testing.T, pages map[string]string) *memory.Store {
 	t.Helper()
+	stampReleaseVersion(t)
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)

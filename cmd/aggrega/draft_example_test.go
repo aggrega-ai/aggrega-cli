@@ -59,11 +59,13 @@ type exampleFixture struct {
 	reg           *docsbundletest.Registry
 }
 
-// newExampleFixture publishes members at this binary's own version, signed by
+// newExampleFixture runs the case as a release-stamped build and publishes
+// members at that version, signed by
 // signer where it is not nil, and returns a workspace whose default registry is
 // the fixture's and whose policy requires a signature verifying under trusted.
 func newExampleFixture(t *testing.T, members []docsbundletest.Member, signer, trusted *docsbundletest.Signer) *exampleFixture {
 	t.Helper()
+	stampReleaseVersion(t)
 	f := &exampleFixture{ws: t.TempDir(), cacheRoot: t.TempDir(), reg: docsbundletest.NewRegistry()}
 	f.reg.Publish(t, provenanceCompilerVersion(), docsbundletest.Bundle(t, members), signer)
 	docsbundletest.WriteTrustingWorkspace(t, f.ws, exampleRegistryHost, trusted)
