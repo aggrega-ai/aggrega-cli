@@ -145,7 +145,7 @@ func TestBuildPreviewReplacesTheBuildDiagnosticLayer(t *testing.T) {
 	srv := newPinIsolationServer(t, ws, &in, &out, 1)
 
 	stale := filepath.Join(ws, "app-agg.yaml")
-	srv.setRenderDiagnostics(map[string][]Diagnostic{
+	srv.setBuildDiagnostics(map[string][]Diagnostic{
 		stale: {{Line: 1, Column: 1, Severity: editorSeverityWarning, Message: "an advisory from an earlier render"}},
 	}, nil)
 	if got := srv.snapshotDiagnostics(stale); len(got) != 1 {

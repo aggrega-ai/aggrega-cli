@@ -261,7 +261,7 @@ func (s *Server) artifactPostureRender(ctx context.Context, release string, fill
 		// empty layer. That is what makes the sentence above true of the failure path
 		// and not only of the success one.
 		advisories := preview.PipelineOutcome().Advisories()
-		s.publishRenderDiagnostics(ctx, preview.Resolved.AggregatePath, advisories,
+		s.publishBuildDiagnostics(ctx, preview.Resolved.AggregatePath, advisories,
 			externalInputDivergenceDiagnostics(declined, releasePath),
 			preview.Resolved.AggBytes, envelope.renderRefusal())
 	}

@@ -1252,22 +1252,22 @@ type Server struct {
 	diagMu      sync.Mutex
 	diagnostics map[string]semanticEntry
 
-	// renderDiags is the second diagnostic layer, guarded by the same diagMu:
+	// buildDiags is the second diagnostic layer, guarded by the same diagMu:
 	// the coded advisories the render step raises, keyed by the file they are
 	// attributed to. It is kept apart from diagnostics rather than merged into it
 	// because the two layers refresh on different events — the semantic layer on
 	// every buffer validation, the render layer only when an inspection actually
 	// renders — so one overwriting the other would make each request erase the
 	// other's findings. Reads compose every layer; writes only ever touch one.
-	renderDiags map[string][]Diagnostic
+	buildDiags map[string][]Diagnostic
 
-	// renderRefusals holds, per file and guarded by the same diagMu, the entries
-	// of renderDiags that are a refusal's findings rather than advisories. It is
-	// replaced in the same call and under the same lock as renderDiags, so the two
+	// buildRefusals holds, per file and guarded by the same diagMu, the entries
+	// of buildDiags that are a refusal's findings rather than advisories. It is
+	// replaced in the same call and under the same lock as buildDiags, so the two
 	// never describe different builds. It is read only by the composition, which
 	// does not report a document's own finding again where one of these already
 	// reports it — see snapshotDiagnostics.
-	renderRefusals map[string][]Diagnostic
+	buildRefusals map[string][]Diagnostic
 
 	// operationRefusals holds, per Release and guarded by the same diagMu, the
 	// refusal the latest answer to a build, a preview or a graph request for that
@@ -1275,7 +1275,7 @@ type Server struct {
 	// one refusal of those requests a client files on a document itself, because
 	// it is answered and never published. Each answer for the Release replaces it,
 	// and it is forgotten with what the client was told at the handshake. Like
-	// renderRefusals it is read only by the composition.
+	// buildRefusals it is read only by the composition.
 	operationRefusals map[string]operationRefusal
 
 	// validations records which of this workspace's files are being validated
@@ -1625,7 +1625,7 @@ func (s *session) heldWorkspace(held *workspaceconfig.HeldWorkspace) *Server {
 		lazyCatalog:     heldCatalog,
 		parseCache:      newCache(0, 0),
 		diagnostics:     map[string]semanticEntry{},
-		renderDiags:     map[string][]Diagnostic{},
+		buildDiags:      map[string][]Diagnostic{},
 		conventionDiags: map[string][]Diagnostic{},
 		published:       map[string][]Diagnostic{},
 	}
@@ -1678,7 +1678,7 @@ func (s *session) newWorkspace(resolved *workspaceconfig.ResolvedWorkspace) *Ser
 		releaseCatalogs:   newReleaseCatalogs(sessionNamed, sessionNamed, sessionCatalog),
 		parseCache:        newCache(cfg.ParseCache.MaxEntries, cfg.ParseCache.MaxBytes),
 		diagnostics:       map[string]semanticEntry{},
-		renderDiags:       map[string][]Diagnostic{},
+		buildDiags:        map[string][]Diagnostic{},
 		conventionDiags:   map[string][]Diagnostic{},
 		published:         map[string][]Diagnostic{},
 	}
@@ -1955,7 +1955,7 @@ func (s *Server) validatedDiagnostics(file string, held checkedText) (diags []Di
 // under the same hold is compared in exactly the terms a publication carries.
 func (s *Server) composedLocked(key string) []Diagnostic {
 	semantic := withoutRestatedFaults(s.diagnostics[key].diags, s.buildRefusalsOnLocked(key))
-	render := s.renderDiags[key]
+	render := s.buildDiags[key]
 	conventions := s.conventionDiags[key]
 	if len(semantic)+len(render)+len(conventions) == 0 {
 		return nil
@@ -1967,7 +1967,7 @@ func (s *Server) composedLocked(key string) []Diagnostic {
 	return out
 }
 
-// setRenderDiagnostics replaces the whole build-advisory layer with byFile and
+// setBuildDiagnostics replaces the whole build-advisory layer with byFile and
 // returns the sorted set of files whose entry the replacement touched — the union
 // of the files that had an advisory on this layer and the files that now do.
 // Whole-layer replacement is what a whole-closure build calls for: a per-file
@@ -1985,8 +1985,7 @@ func (s *Server) composedLocked(key string) []Diagnostic {
 // comparison is the mistake its result is shaped to invite.
 //
 // The layer carries every advisory a build raised, not the render's alone, which
-// is what the source it publishes under names. Read the layer's contents from the
-// source it publishes under rather than from this identifier.
+// is what the source it publishes under names.
 //
 // Each incoming key is canonicalised, so this layer and the semantic one are
 // keyed alike however an advisory was attributed. The returned file set is
@@ -1995,12 +1994,12 @@ func (s *Server) composedLocked(key string) []Diagnostic {
 // string, rather than two spellings of one document.
 //
 // refusals names, per file, which of byFile's entries are a refusal's findings,
-// and replaces the record of them in the same step — see renderRefusals.
-func (s *Server) setRenderDiagnostics(byFile, refusals map[string][]Diagnostic) []string {
+// and replaces the record of them in the same step — see buildRefusals.
+func (s *Server) setBuildDiagnostics(byFile, refusals map[string][]Diagnostic) []string {
 	s.diagMu.Lock()
 	defer s.diagMu.Unlock()
 	touched := map[string]bool{}
-	for f := range s.renderDiags {
+	for f := range s.buildDiags {
 		touched[f] = true
 	}
 	next := make(map[string][]Diagnostic, len(byFile))
@@ -2012,7 +2011,7 @@ func (s *Server) setRenderDiagnostics(byFile, refusals map[string][]Diagnostic) 
 		next[key] = stampSource(d, DiagnosticSourceBuild)
 		touched[key] = true
 	}
-	s.renderDiags = next
+	s.buildDiags = next
 	nextRefusals := make(map[string][]Diagnostic, len(refusals))
 	for f, d := range refusals {
 		if len(d) == 0 {
@@ -2020,7 +2019,7 @@ func (s *Server) setRenderDiagnostics(byFile, refusals map[string][]Diagnostic) 
 		}
 		nextRefusals[s.canonicalFile(f)] = stampSource(d, DiagnosticSourceBuild)
 	}
-	s.renderRefusals = nextRefusals
+	s.buildRefusals = nextRefusals
 	files := make([]string, 0, len(touched))
 	for f := range touched {
 		files = append(files, f)
@@ -2037,11 +2036,11 @@ func (s *Server) setRenderDiagnostics(byFile, refusals map[string][]Diagnostic) 
 func (s *Server) diagnosticsFiles() []string {
 	s.diagMu.Lock()
 	defer s.diagMu.Unlock()
-	seen := make(map[string]bool, len(s.diagnostics)+len(s.renderDiags)+len(s.conventionDiags))
+	seen := make(map[string]bool, len(s.diagnostics)+len(s.buildDiags)+len(s.conventionDiags))
 	for f := range s.diagnostics {
 		seen[f] = true
 	}
-	for f := range s.renderDiags {
+	for f := range s.buildDiags {
 		seen[f] = true
 	}
 	for f := range s.conventionDiags {

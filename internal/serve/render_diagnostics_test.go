@@ -42,7 +42,7 @@ func layeredServer() *Server {
 		session:       sess,
 		workspaceRoot: layeredWorkspaceRoot,
 		diagnostics:   map[string]semanticEntry{},
-		renderDiags:   map[string][]Diagnostic{},
+		buildDiags:    map[string][]Diagnostic{},
 	}
 }
 
@@ -67,7 +67,7 @@ func TestDiagnosticLayers_ComposeAndSurviveEachOther(t *testing.T) {
 	const file = "/w/aggregate.yaml"
 
 	s.setDiagnostics(file, checkedText{}, []Diagnostic{{Line: 3, Column: 5, Severity: "error", Message: "semantic"}})
-	s.setRenderDiagnostics(map[string][]Diagnostic{
+	s.setBuildDiagnostics(map[string][]Diagnostic{
 		file: {{Line: 1, Column: 1, Severity: "warning", Message: "render"}},
 	}, nil)
 
@@ -82,7 +82,7 @@ func TestDiagnosticLayers_ComposeAndSurviveEachOther(t *testing.T) {
 	}
 
 	// A fresh render rewrites the render layer; the semantic finding stands.
-	s.setRenderDiagnostics(map[string][]Diagnostic{
+	s.setBuildDiagnostics(map[string][]Diagnostic{
 		file: {{Line: 1, Column: 1, Severity: "warning", Message: "render-2"}},
 	}, nil)
 	if got, want := messages(s.snapshotDiagnostics(file)), []string{"semantic-2", "render-2"}; !reflect.DeepEqual(got, want) {
@@ -90,24 +90,24 @@ func TestDiagnosticLayers_ComposeAndSurviveEachOther(t *testing.T) {
 	}
 }
 
-// TestSetRenderDiagnostics_ClearsAndReportsTouchedFiles pins the clearing half.
+// TestSetBuildDiagnostics_ClearsAndReportsTouchedFiles pins the clearing half.
 // A render that raises nothing must retract what the previous render published,
 // and the returned file set must name the retracted file so the caller pushes
 // the now-empty state rather than leaving a stale advisory in the editor.
-func TestSetRenderDiagnostics_ClearsAndReportsTouchedFiles(t *testing.T) {
+func TestSetBuildDiagnostics_ClearsAndReportsTouchedFiles(t *testing.T) {
 	t.Parallel()
 	s := layeredServer()
 	const a = "/w/a.yaml"
 	const b = "/w/b.yaml"
 
-	touched := s.setRenderDiagnostics(map[string][]Diagnostic{
+	touched := s.setBuildDiagnostics(map[string][]Diagnostic{
 		a: {{Line: 1, Column: 1, Severity: "warning", Message: "one"}},
 	}, nil)
 	if !reflect.DeepEqual(touched, []string{a}) {
 		t.Fatalf("first publish touched %v, want %v", touched, []string{a})
 	}
 
-	touched = s.setRenderDiagnostics(map[string][]Diagnostic{
+	touched = s.setBuildDiagnostics(map[string][]Diagnostic{
 		b: {{Line: 1, Column: 1, Severity: "warning", Message: "two"}},
 	}, nil)
 	if !reflect.DeepEqual(touched, []string{a, b}) {
@@ -120,7 +120,7 @@ func TestSetRenderDiagnostics_ClearsAndReportsTouchedFiles(t *testing.T) {
 		t.Errorf("file b = %v, want %v", got, want)
 	}
 
-	touched = s.setRenderDiagnostics(nil, nil)
+	touched = s.setBuildDiagnostics(nil, nil)
 	if !reflect.DeepEqual(touched, []string{b}) {
 		t.Errorf("clearing publish touched %v, want %v", touched, []string{b})
 	}
@@ -136,7 +136,7 @@ func TestDiagnosticsFiles_WalksBothLayers(t *testing.T) {
 	t.Parallel()
 	s := layeredServer()
 	s.setDiagnostics("/w/a.yaml", checkedText{}, []Diagnostic{{Message: "semantic"}})
-	s.setRenderDiagnostics(map[string][]Diagnostic{
+	s.setBuildDiagnostics(map[string][]Diagnostic{
 		"/w/a.yaml": {{Message: "render"}},
 		"/w/b.yaml": {{Message: "render-only"}},
 	}, nil)
@@ -161,7 +161,7 @@ func TestDiagnosticSource_BothLayersInOnePayload(t *testing.T) {
 	const file = "/w/aggregate.yaml"
 
 	s.setDiagnostics(file, checkedText{}, []Diagnostic{{Line: 3, Column: 5, Severity: "error", Message: "semantic"}})
-	s.setRenderDiagnostics(map[string][]Diagnostic{
+	s.setBuildDiagnostics(map[string][]Diagnostic{
 		file: {{Line: 1, Column: 1, Severity: "warning", Message: "render"}},
 	}, nil)
 
@@ -183,7 +183,7 @@ func TestDiagnosticSource_BothLayersInOnePayload(t *testing.T) {
 	// The layer is authoritative: an entry constructed with some other source is
 	// overwritten by the layer that publishes it, so a construction site cannot
 	// mislabel which layer a finding came from.
-	s.setRenderDiagnostics(map[string][]Diagnostic{
+	s.setBuildDiagnostics(map[string][]Diagnostic{
 		file: {{Line: 1, Column: 1, Severity: "warning", Message: "render", Source: "something-else"}},
 	}, nil)
 	for _, d := range s.snapshotDiagnostics(file) {
@@ -234,12 +234,12 @@ func TestEditorSeverity_TranslatesTheTwoVocabularies(t *testing.T) {
 	}
 }
 
-// TestPublishRenderDiagnostics_TranslatesRatherThanCopies drives the bridge end to
+// TestPublishBuildDiagnostics_TranslatesRatherThanCopies drives the bridge end to
 // end: a plugin-wire advisory goes in and the published editor entry must carry the
 // editor wire's own spelling, not the plugin wire's. It reads the published layer
 // rather than the helper, so a future refactor that bypasses the translation at the
 // construction site fails here.
-func TestPublishRenderDiagnostics_TranslatesRatherThanCopies(t *testing.T) {
+func TestPublishBuildDiagnostics_TranslatesRatherThanCopies(t *testing.T) {
 	t.Parallel()
 	// The bridge publishes a notification on its way out, so it runs under the
 	// production serializer path rather than a bypass. The assertion reads the
@@ -249,7 +249,7 @@ func TestPublishRenderDiagnostics_TranslatesRatherThanCopies(t *testing.T) {
 	ctx, flush := serializerContext(t, &out)
 	const file = "/w/aggregate.yaml"
 
-	s.publishRenderDiagnostics(ctx, file, []renderer.Diagnostic{
+	s.publishBuildDiagnostics(ctx, file, []renderer.Diagnostic{
 		{Severity: abi.SeverityWarn, Message: "values.legacyPort is deprecated"},
 	}, nil, nil, nil)
 	flush()
@@ -264,13 +264,13 @@ func TestPublishRenderDiagnostics_TranslatesRatherThanCopies(t *testing.T) {
 	}
 }
 
-// TestPublishRenderDiagnostics_CarriesUnhonorableAnnotationAdvisory proves the
+// TestPublishBuildDiagnostics_CarriesUnhonorableAnnotationAdvisory proves the
 // advisory raised for an authored platform annotation the target cannot act on
 // reaches the editor's problem list, not the terminal alone. It drives the bridge
 // with the diagnostic the render's own constructor builds — located as the render
 // locates it — and reads the published layer, so the assertion covers the whole
 // crossing rather than the formatter in isolation.
-func TestPublishRenderDiagnostics_CarriesUnhonorableAnnotationAdvisory(t *testing.T) {
+func TestPublishBuildDiagnostics_CarriesUnhonorableAnnotationAdvisory(t *testing.T) {
 	t.Parallel()
 	s := layeredServer()
 	var out bytes.Buffer
@@ -279,7 +279,7 @@ func TestPublishRenderDiagnostics_CarriesUnhonorableAnnotationAdvisory(t *testin
 
 	d := rendercore.UnhonorableAnnotationDiagnostic("helm-chart", "aggrega.ai/namespace", "sourced")
 	d.Location = &renderer.DiagnosticLocation{Instance: "frontend", Kind: "helm-chart"}
-	s.publishRenderDiagnostics(ctx, file, []renderer.Diagnostic{d}, nil, nil, nil)
+	s.publishBuildDiagnostics(ctx, file, []renderer.Diagnostic{d}, nil, nil, nil)
 	flush()
 
 	got := s.snapshotDiagnostics(file)
@@ -298,7 +298,7 @@ func TestPublishRenderDiagnostics_CarriesUnhonorableAnnotationAdvisory(t *testin
 	}
 }
 
-// TestPublishRenderDiagnostics_CarriesEveryDeclaredInputKindOfTheAdvisory is the
+// TestPublishBuildDiagnostics_CarriesEveryDeclaredInputKindOfTheAdvisory is the
 // editor-surface half of the per-kind reading. A node whose Recipe declares more
 // than one input kind is described by all of them, and the editor is where a false
 // "and ignored it" is most likely to be believed and acted on, because it sits
@@ -308,7 +308,7 @@ func TestPublishRenderDiagnostics_CarriesUnhonorableAnnotationAdvisory(t *testin
 // The single-kind case is asserted in the same table as the control on the other
 // side: a bridge that appended every kind name would satisfy a multi-kind
 // assertion while describing every ordinary node wrongly.
-func TestPublishRenderDiagnostics_CarriesEveryDeclaredInputKindOfTheAdvisory(t *testing.T) {
+func TestPublishBuildDiagnostics_CarriesEveryDeclaredInputKindOfTheAdvisory(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name     string
@@ -341,7 +341,7 @@ func TestPublishRenderDiagnostics_CarriesEveryDeclaredInputKindOfTheAdvisory(t *
 
 			d := tc.diag
 			d.Location = &renderer.DiagnosticLocation{Instance: "backend", Kind: "helm"}
-			s.publishRenderDiagnostics(ctx, file, []renderer.Diagnostic{d}, nil, nil, nil)
+			s.publishBuildDiagnostics(ctx, file, []renderer.Diagnostic{d}, nil, nil, nil)
 			flush()
 
 			got := s.snapshotDiagnostics(file)
@@ -365,7 +365,7 @@ func TestPublishRenderDiagnostics_CarriesEveryDeclaredInputKindOfTheAdvisory(t *
 	}
 }
 
-// TestPublishRenderDiagnostics_ForwardsTheAdvisoryCodeVerbatim is the acceptance
+// TestPublishBuildDiagnostics_ForwardsTheAdvisoryCodeVerbatim is the acceptance
 // for the code on the render layer. An advisory arrives already carrying a
 // machine-matchable code, and before the forward existed the published entry
 // dropped it — a client saw a code that was available one hop upstream and
@@ -379,7 +379,7 @@ func TestPublishRenderDiagnostics_CarriesEveryDeclaredInputKindOfTheAdvisory(t *
 // unchanged rather than mapped, which no assertion over a fixed class can show:
 // a translation table that happened to cover both real classes would satisfy
 // them and fail here.
-func TestPublishRenderDiagnostics_ForwardsTheAdvisoryCodeVerbatim(t *testing.T) {
+func TestPublishBuildDiagnostics_ForwardsTheAdvisoryCodeVerbatim(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name     string
@@ -409,7 +409,7 @@ func TestPublishRenderDiagnostics_ForwardsTheAdvisoryCodeVerbatim(t *testing.T) 
 			ctx, flush := serializerContext(t, &out)
 			const file = "/w/release.yaml"
 
-			s.publishRenderDiagnostics(ctx, file, []renderer.Diagnostic{tc.diag}, nil, nil, nil)
+			s.publishBuildDiagnostics(ctx, file, []renderer.Diagnostic{tc.diag}, nil, nil, nil)
 			flush()
 
 			got := s.snapshotDiagnostics(file)
@@ -438,7 +438,7 @@ func TestPublishRenderDiagnostics_ForwardsTheAdvisoryCodeVerbatim(t *testing.T) 
 	}
 }
 
-// TestPublishRenderDiagnostics_CarriesTheRenderAdvisoriesThatCarryNoClass is the
+// TestPublishBuildDiagnostics_CarriesTheRenderAdvisoriesThatCarryNoClass is the
 // arrival end of the render's uncoded advisory stream.
 //
 // That stream used to reach the terminal and stop there: the pipeline result had
@@ -451,7 +451,7 @@ func TestPublishRenderDiagnostics_ForwardsTheAdvisoryCodeVerbatim(t *testing.T) 
 // is published, that its text is the line the terminal shows for it, and that it
 // is a warning rather than an error — an advisory that stopped no build must not
 // arrive as one that did.
-func TestPublishRenderDiagnostics_CarriesTheRenderAdvisoriesThatCarryNoClass(t *testing.T) {
+func TestPublishBuildDiagnostics_CarriesTheRenderAdvisoriesThatCarryNoClass(t *testing.T) {
 	t.Parallel()
 	s := layeredServer()
 	var out bytes.Buffer
@@ -461,7 +461,7 @@ func TestPublishRenderDiagnostics_CarriesTheRenderAdvisoriesThatCarryNoClass(t *
 
 	// One entry per shape the uncoded stream produces: a node position alone, a
 	// node and provider, and an element named as the source reference.
-	s.publishRenderDiagnostics(ctx, file, []renderer.Diagnostic{
+	s.publishBuildDiagnostics(ctx, file, []renderer.Diagnostic{
 		{
 			Severity:  abi.SeverityWarn,
 			Message:   `.infra key "cpu" is read by no template in recipe "ghost-recipe" — correct the spelling, or remove the key`,
@@ -514,12 +514,12 @@ func TestPublishRenderDiagnostics_CarriesTheRenderAdvisoriesThatCarryNoClass(t *
 	}
 }
 
-// TestPublishRenderDiagnostics_OmitsTheKeyWhenTheAdvisoryCarriesNoCode pins the
+// TestPublishBuildDiagnostics_OmitsTheKeyWhenTheAdvisoryCarriesNoCode pins the
 // omission half of the published contract. An advisory whose raiser assigned no
 // code must leave the key off the wire entirely rather than send it empty: the
 // documented posture is that a client branches on the key only when it is
 // present, and an empty string is a value a client would branch on.
-func TestPublishRenderDiagnostics_OmitsTheKeyWhenTheAdvisoryCarriesNoCode(t *testing.T) {
+func TestPublishBuildDiagnostics_OmitsTheKeyWhenTheAdvisoryCarriesNoCode(t *testing.T) {
 	t.Parallel()
 	s := layeredServer()
 	var out bytes.Buffer
@@ -528,7 +528,7 @@ func TestPublishRenderDiagnostics_OmitsTheKeyWhenTheAdvisoryCarriesNoCode(t *tes
 
 	defer flush()
 
-	s.publishRenderDiagnostics(ctx, file, []renderer.Diagnostic{
+	s.publishBuildDiagnostics(ctx, file, []renderer.Diagnostic{
 		{Severity: abi.SeverityWarn, Message: "an advisory naming no class"},
 	}, nil, nil, nil)
 
@@ -549,7 +549,7 @@ func TestPublishRenderDiagnostics_OmitsTheKeyWhenTheAdvisoryCarriesNoCode(t *tes
 	// The needle: the same assertion over an advisory that DOES carry a code must
 	// find the key, so the absence above is a fact about the payload rather than
 	// about the way it is being read.
-	s.publishRenderDiagnostics(ctx, file, []renderer.Diagnostic{
+	s.publishBuildDiagnostics(ctx, file, []renderer.Diagnostic{
 		{Severity: abi.SeverityWarn, Message: "an advisory naming a class", Code: "some-class"},
 	}, nil, nil, nil)
 	coded, err := json.Marshal(publishDiagnosticsParams{File: file, Diagnostics: s.snapshotDiagnostics(file)})

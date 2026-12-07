@@ -194,7 +194,7 @@ func (s *Server) advisoryPositionSource(content []byte) (*yaml.Node, yamlpos.Lin
 	return &doc, yamlpos.BuildLineIndexWithEncoding(content, s.positionEncoding())
 }
 
-// publishRenderDiagnostics replaces the build diagnostic layer with the
+// publishBuildDiagnostics replaces the build diagnostic layer with the
 // advisories this run raised, attributed to file, and pushes every file the
 // replacement touched so a cleared advisory disappears from the editor as
 // reliably as a new one appears.
@@ -229,7 +229,7 @@ func (s *Server) advisoryPositionSource(content []byte) (*yaml.Node, yamlpos.Lin
 // The refusal's entries are handed to the layer as refusals as well as entries,
 // because a document's own validation does not report again what one of them
 // already reports — see snapshotDiagnostics.
-func (s *Server) publishRenderDiagnostics(ctx context.Context, file string, diags []renderer.Diagnostic, extra []Diagnostic, content []byte, refusal *renderRefusalReport) {
+func (s *Server) publishBuildDiagnostics(ctx context.Context, file string, diags []renderer.Diagnostic, extra []Diagnostic, content []byte, refusal *renderRefusalReport) {
 	byFile := map[string][]Diagnostic{}
 	if file != "" && len(diags)+len(extra) > 0 {
 		doc, idx := s.advisoryPositionSource(content)
@@ -249,7 +249,7 @@ func (s *Server) publishRenderDiagnostics(ctx context.Context, file string, diag
 		byFile[key] = append(byFile[key], entry.diagnostic)
 		refusals[key] = append(refusals[key], entry.diagnostic)
 	}
-	for _, f := range s.setRenderDiagnostics(byFile, refusals) {
+	for _, f := range s.setBuildDiagnostics(byFile, refusals) {
 		_ = s.publishDiagnostics(ctx, f)
 	}
 }

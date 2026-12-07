@@ -25,7 +25,7 @@ type operationRefusal struct {
 // key: the refusal findings on the build layer there, and each Release's
 // latest dependency refusal filed there. diagMu must be held.
 func (s *Server) buildRefusalsOnLocked(key string) []Diagnostic {
-	out := append([]Diagnostic(nil), s.renderRefusals[key]...)
+	out := append([]Diagnostic(nil), s.buildRefusals[key]...)
 	for _, refusal := range s.operationRefusals {
 		if refusal.file == key {
 			out = append(out, refusal.diagnostic)

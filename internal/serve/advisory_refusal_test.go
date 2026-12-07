@@ -179,7 +179,7 @@ func TestGraphRefusalRepublishesTheLayerFromWhatTheRunReached(t *testing.T) {
 	// refusing run reaches exactly what the seeding run reached.
 	const staleEntry = "a stale entry no run raised"
 	pushCtx, flushPush := serializerContext(t, &out)
-	for _, f := range srv.setRenderDiagnostics(map[string][]Diagnostic{
+	for _, f := range srv.setBuildDiagnostics(map[string][]Diagnostic{
 		aggPath: {{Line: 1, Column: 1, Severity: editorSeverityWarning, Message: staleEntry}},
 	}, nil) {
 		_ = srv.publishDiagnostics(pushCtx, f)

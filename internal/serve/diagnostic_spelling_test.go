@@ -156,7 +156,7 @@ func TestDiagnosticsAnswerTheFileHoweverTheRequestSpelledIt(t *testing.T) {
 			advisory := rendercore.UnhonorableAnnotationDiagnostic(
 				"helm", "aggrega.ai/namspace", "synthesized")
 			advisory.Location = &renderer.DiagnosticLocation{Instance: "app", Kind: "helm"}
-			srv.publishRenderDiagnostics(ctx, pick(tc.renderRelative),
+			srv.publishBuildDiagnostics(ctx, pick(tc.renderRelative),
 				[]renderer.Diagnostic{advisory}, nil, nil, nil)
 			flush()
 
@@ -223,7 +223,7 @@ func TestRenderPushCarriesTheAbsolutePathTheClientResolves(t *testing.T) {
 	advisory := rendercore.UnhonorableAnnotationDiagnostic(
 		"helm", "aggrega.ai/namspace", "synthesized")
 	advisory.Location = &renderer.DiagnosticLocation{Instance: "app", Kind: "helm"}
-	srv.publishRenderDiagnostics(ctx, relSpelling, []renderer.Diagnostic{advisory}, nil, nil, nil)
+	srv.publishBuildDiagnostics(ctx, relSpelling, []renderer.Diagnostic{advisory}, nil, nil, nil)
 	flush()
 
 	body := pushed.String()

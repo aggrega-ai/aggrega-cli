@@ -623,7 +623,7 @@ func (s *Server) snapshotAllDiagnostics() map[string]int {
 	for file, entry := range s.diagnostics {
 		out["semantic:"+file] = len(entry.diags)
 	}
-	for file, diags := range s.renderDiags {
+	for file, diags := range s.buildDiags {
 		out["render:"+file] = len(diags)
 	}
 	return out

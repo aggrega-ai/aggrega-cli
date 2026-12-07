@@ -97,7 +97,7 @@ func TestDivergenceAdvisoryReachesTheEditor(t *testing.T) {
 	const file = "/w/app-agg.yaml"
 	const url = "https://example.com/not-pinned.yaml"
 
-	s.publishRenderDiagnostics(ctx, file,
+	s.publishBuildDiagnostics(ctx, file,
 		[]renderer.Diagnostic{{Severity: abi.SeverityWarn, Message: "a render advisory"}},
 		externalInputDivergenceDiagnostics([]string{url}, "app-release.yaml"), nil, nil)
 	flush()

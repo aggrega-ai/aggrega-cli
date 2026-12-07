@@ -1549,7 +1549,7 @@ func (s *Server) publishPreviewAdvisories(ctx context.Context, preview *releaseP
 	// the phases ahead of it raised, and a run that finished publishes the same
 	// set it returned.
 	advisories := preview.pipeline.Advisories()
-	s.publishRenderDiagnostics(ctx, preview.resolved.AggregatePath, advisories,
+	s.publishBuildDiagnostics(ctx, preview.resolved.AggregatePath, advisories,
 		externalInputDivergenceDiagnostics(preview.fetchSeam.Declined(), preview.releasePath),
 		preview.resolved.AggBytes, refusal)
 }

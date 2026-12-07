@@ -12,7 +12,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 )
 
-// TestPublishRenderDiagnostics_CarriesSensitivityNotConveyedAdvisory proves the
+// TestPublishBuildDiagnostics_CarriesSensitivityNotConveyedAdvisory proves the
 // advisory raised for a sensitivity declaration a node's render cannot convey
 // reaches the editor's problem list, not the terminal alone. It drives the
 // bridge with the diagnostic the render's own constructor builds — located as
@@ -22,7 +22,7 @@ import (
 // The editor is where this class matters most: it is the surface an author has
 // open while writing the declaration the advisory is about, which is the moment
 // the finding can still change what they write.
-func TestPublishRenderDiagnostics_CarriesSensitivityNotConveyedAdvisory(t *testing.T) {
+func TestPublishBuildDiagnostics_CarriesSensitivityNotConveyedAdvisory(t *testing.T) {
 	t.Parallel()
 	s := layeredServer()
 	var out bytes.Buffer
@@ -31,7 +31,7 @@ func TestPublishRenderDiagnostics_CarriesSensitivityNotConveyedAdvisory(t *testi
 
 	d := rendercore.SensitivityNotConveyedDiagnostic("sens-mapped", "values.dbPassword")
 	d.Location = &renderer.DiagnosticLocation{Instance: "mapped", Kind: "helm"}
-	s.publishRenderDiagnostics(ctx, file, []renderer.Diagnostic{d}, nil, nil, nil)
+	s.publishBuildDiagnostics(ctx, file, []renderer.Diagnostic{d}, nil, nil, nil)
 	flush()
 
 	got := s.snapshotDiagnostics(file)

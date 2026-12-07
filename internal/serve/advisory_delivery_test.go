@@ -166,7 +166,7 @@ func TestPublishedAdvisoriesRecoverAKeyPathAndFallBackWithoutOne(t *testing.T) {
 	const file = "/w/aggregate.yaml"
 	content := []byte("spec:\n  components:\n    db:\n      features:\n        pw: {}\n")
 
-	s.publishRenderDiagnostics(ctx, file, []renderer.Diagnostic{
+	s.publishBuildDiagnostics(ctx, file, []renderer.Diagnostic{
 		{
 			Severity: abi.SeverityWarn,
 			Message:  "an advisory that named an authoring key",
@@ -400,7 +400,7 @@ func TestPublishedAdvisoriesFallBackWhenTheDocumentDoesNotParse(t *testing.T) {
 	ctx, flush := serializerContext(t, &out)
 	const file = "/w/aggregate.yaml"
 
-	s.publishRenderDiagnostics(ctx, file, []renderer.Diagnostic{{
+	s.publishBuildDiagnostics(ctx, file, []renderer.Diagnostic{{
 		Severity: abi.SeverityWarn,
 		Message:  "an advisory about a document that will not parse",
 		Location: &renderer.DiagnosticLocation{KeyPath: ".spec.components.db"},
