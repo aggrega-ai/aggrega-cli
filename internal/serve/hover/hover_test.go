@@ -11,8 +11,8 @@ import (
 )
 
 // parseEntity parses src into an Entity for renderer tests. Inline
-// fixtures (rather than testdata files) keep per-kind tests
-// self-contained and avoid golden-file infrastructure.
+// fixtures keep the per-kind intent tests self-contained; the byte-for-byte
+// goldens live in hover_golden_test.go.
 func parseEntity(t *testing.T, src string) Entity {
 	t.Helper()
 	var doc yaml.Node

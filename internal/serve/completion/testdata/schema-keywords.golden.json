@@ -1,0 +1,240 @@
+[
+  {
+    "Label": "$id",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "$id"
+  },
+  {
+    "Label": "$ref",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "$ref"
+  },
+  {
+    "Label": "$schema",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "$schema"
+  },
+  {
+    "Label": "additionalProperties",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "additionalProperties"
+  },
+  {
+    "Label": "allOf",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "allOf"
+  },
+  {
+    "Label": "anyOf",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "anyOf"
+  },
+  {
+    "Label": "const",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "const"
+  },
+  {
+    "Label": "description",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "description"
+  },
+  {
+    "Label": "else",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "else"
+  },
+  {
+    "Label": "enum",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "enum"
+  },
+  {
+    "Label": "format",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "format"
+  },
+  {
+    "Label": "if",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "if"
+  },
+  {
+    "Label": "items",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "items"
+  },
+  {
+    "Label": "maxLength",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "maxLength"
+  },
+  {
+    "Label": "maximum",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "maximum"
+  },
+  {
+    "Label": "minLength",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "minLength"
+  },
+  {
+    "Label": "minimum",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "minimum"
+  },
+  {
+    "Label": "not",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "not"
+  },
+  {
+    "Label": "oneOf",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "oneOf"
+  },
+  {
+    "Label": "pattern",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "pattern"
+  },
+  {
+    "Label": "properties",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "properties"
+  },
+  {
+    "Label": "required",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "required"
+  },
+  {
+    "Label": "then",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "then"
+  },
+  {
+    "Label": "type",
+    "Kind": 14,
+    "Detail": "JSON Schema 2020-12 keyword",
+    "Documentation": "",
+    "SortText": "type"
+  },
+  {
+    "Label": "x-aggrega-anything-at-all",
+    "Kind": 14,
+    "Detail": "Aggrega schema extension",
+    "Documentation": "",
+    "SortText": "z x-aggrega-anything-at-all"
+  },
+  {
+    "Label": "x-aggrega-extensions",
+    "Kind": 14,
+    "Detail": "Aggrega schema extension",
+    "Documentation": "",
+    "SortText": "z x-aggrega-extensions"
+  },
+  {
+    "Label": "x-aggrega-inject",
+    "Kind": 14,
+    "Detail": "Aggrega schema extension",
+    "Documentation": "",
+    "SortText": "z x-aggrega-inject"
+  },
+  {
+    "Label": "x-aggrega-narrowed-from",
+    "Kind": 14,
+    "Detail": "Aggrega schema extension",
+    "Documentation": "",
+    "SortText": "z x-aggrega-narrowed-from"
+  },
+  {
+    "Label": "x-aggrega-selector",
+    "Kind": 14,
+    "Detail": "Aggrega schema extension",
+    "Documentation": "",
+    "SortText": "z x-aggrega-selector"
+  },
+  {
+    "Label": "x-aggrega-sensitive",
+    "Kind": 14,
+    "Detail": "Aggrega schema extension",
+    "Documentation": "",
+    "SortText": "z x-aggrega-sensitive"
+  },
+  {
+    "Label": "x-aggrega-source",
+    "Kind": 14,
+    "Detail": "Aggrega schema extension",
+    "Documentation": "",
+    "SortText": "z x-aggrega-source"
+  },
+  {
+    "Label": "x-aggrega-source-chain",
+    "Kind": 14,
+    "Detail": "Aggrega schema extension",
+    "Documentation": "",
+    "SortText": "z x-aggrega-source-chain"
+  },
+  {
+    "Label": "x-aggrega-validate",
+    "Kind": 14,
+    "Detail": "Aggrega schema extension",
+    "Documentation": "",
+    "SortText": "z x-aggrega-validate"
+  },
+  {
+    "Label": "x-aggrega-violator",
+    "Kind": 14,
+    "Detail": "Aggrega schema extension",
+    "Documentation": "",
+    "SortText": "z x-aggrega-violator"
+  }
+]

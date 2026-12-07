@@ -1,0 +1,51 @@
+[
+  {
+    "Label": "object",
+    "Kind": 13,
+    "Detail": "JSON Schema primitive type",
+    "Documentation": "",
+    "SortText": "000 object"
+  },
+  {
+    "Label": "string",
+    "Kind": 13,
+    "Detail": "JSON Schema primitive type",
+    "Documentation": "",
+    "SortText": "001 string"
+  },
+  {
+    "Label": "integer",
+    "Kind": 13,
+    "Detail": "JSON Schema primitive type",
+    "Documentation": "",
+    "SortText": "002 integer"
+  },
+  {
+    "Label": "number",
+    "Kind": 13,
+    "Detail": "JSON Schema primitive type",
+    "Documentation": "",
+    "SortText": "003 number"
+  },
+  {
+    "Label": "boolean",
+    "Kind": 13,
+    "Detail": "JSON Schema primitive type",
+    "Documentation": "",
+    "SortText": "004 boolean"
+  },
+  {
+    "Label": "array",
+    "Kind": 13,
+    "Detail": "JSON Schema primitive type",
+    "Documentation": "",
+    "SortText": "005 array"
+  },
+  {
+    "Label": "null",
+    "Kind": 13,
+    "Detail": "JSON Schema primitive type",
+    "Documentation": "",
+    "SortText": "006 null"
+  }
+]

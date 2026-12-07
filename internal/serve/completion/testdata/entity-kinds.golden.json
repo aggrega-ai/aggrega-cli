@@ -1,0 +1,86 @@
+[
+  {
+    "Label": "Aggregate",
+    "Kind": 7,
+    "Detail": "Aggrega entity kind",
+    "Documentation": "",
+    "SortText": "000 Aggregate"
+  },
+  {
+    "Label": "Manifest",
+    "Kind": 7,
+    "Detail": "Aggrega entity kind",
+    "Documentation": "",
+    "SortText": "001 Manifest"
+  },
+  {
+    "Label": "Release",
+    "Kind": 7,
+    "Detail": "Aggrega entity kind",
+    "Documentation": "",
+    "SortText": "002 Release"
+  },
+  {
+    "Label": "Component",
+    "Kind": 7,
+    "Detail": "Aggrega entity kind",
+    "Documentation": "",
+    "SortText": "003 Component"
+  },
+  {
+    "Label": "Feature",
+    "Kind": 7,
+    "Detail": "Aggrega entity kind",
+    "Documentation": "",
+    "SortText": "004 Feature"
+  },
+  {
+    "Label": "Recipe",
+    "Kind": 7,
+    "Detail": "Aggrega entity kind",
+    "Documentation": "",
+    "SortText": "005 Recipe"
+  },
+  {
+    "Label": "FeatureRecipe",
+    "Kind": 7,
+    "Detail": "Aggrega entity kind",
+    "Documentation": "",
+    "SortText": "006 FeatureRecipe"
+  },
+  {
+    "Label": "SchemaLibrary",
+    "Kind": 7,
+    "Detail": "Aggrega entity kind",
+    "Documentation": "",
+    "SortText": "007 SchemaLibrary"
+  },
+  {
+    "Label": "MappingLibrary",
+    "Kind": 7,
+    "Detail": "Aggrega entity kind",
+    "Documentation": "",
+    "SortText": "008 MappingLibrary"
+  },
+  {
+    "Label": "WorkloadLibrary",
+    "Kind": 7,
+    "Detail": "Aggrega entity kind",
+    "Documentation": "",
+    "SortText": "009 WorkloadLibrary"
+  },
+  {
+    "Label": "ArtifactLibrary",
+    "Kind": 7,
+    "Detail": "Aggrega entity kind",
+    "Documentation": "",
+    "SortText": "010 ArtifactLibrary"
+  },
+  {
+    "Label": "Plugin",
+    "Kind": 7,
+    "Detail": "Aggrega entity kind",
+    "Documentation": "",
+    "SortText": "011 Plugin"
+  }
+]
