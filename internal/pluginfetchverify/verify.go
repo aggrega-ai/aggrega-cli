@@ -88,13 +88,11 @@ func (in Fetched) AsksRegistryForSignature() bool {
 // What a caller does with the result is thus the caller's choice, not a second
 // function.
 //
-// The pinned closure's signature pass keeps its batching across the entity and
-// artifact axes, coupled to deprecation-marker discovery, lockfile-fact folding and
-// bundle caching; it does not yet collapse into this call. That collapse is deferred
-// until a live signed-registry verification lane exists: this repository's test
-// environment cannot exercise a registry signature check end to end, so a collapse
-// cannot be shown non-regressive here. The guard that keeps every fetch tier on this
-// home is TestPluginFetchVerificationChokepoint in internal/pullops.
+// The pinned closure's signature pass batches its entities across the entity and
+// artifact axes and calls pullverify.Verify directly, not this function; its
+// deprecation-marker discovery, lockfile-fact folding and bundle caching run around
+// that batch. The guard that keeps every fetch tier on this home is
+// TestPluginFetchVerificationChokepoint in internal/pullops.
 func Verify(ctx context.Context, in Fetched, wsCfg workspaceconfig.Config, targetFor pullverify.TargetFor, diagOut io.Writer) (*pullverify.Result, error) {
 	var verified *pullverify.Result
 	// An explicitly requested verify does not silently skip the network when the
