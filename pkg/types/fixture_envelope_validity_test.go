@@ -24,7 +24,9 @@ const negativeFixtureMarker = "negative fixture:"
 
 // envelopeFixtureRefusals returns one report per yaml.Unmarshal call in src
 // whose document names an apiVersion and a kind and is refused by the envelope
-// schema, unless the line above the call carries the negative-fixture marker.
+// schema, unless the line above the call carries the negative-fixture marker,
+// and one report per marked call whose document the schema accepts, since a
+// marker outliving its fault would hide a later regression.
 // The call's argument is a string literal, a []byte of one, or an identifier
 // bound to one earlier in the enclosing function or at package level.
 func envelopeFixtureRefusals(t *testing.T, filename string, src any) []string {
@@ -63,12 +65,14 @@ func envelopeFixtureRefusals(t *testing.T, filename string, src any) []string {
 		}
 		kind, _ := head["kind"].(string)
 		line := fset.Position(call.Pos()).Line
-		if markerLines[line-1] || markerLines[line] {
-			return
-		}
-		if _, err := envelope.ValidateBytes(envelope.Kind(kind), []byte(doc), filename); err != nil {
+		marked := markerLines[line-1] || markerLines[line]
+		_, err := envelope.ValidateBytes(envelope.Kind(kind), []byte(doc), filename)
+		switch {
+		case err != nil && !marked:
 			first, _, _ := strings.Cut(err.Error(), "\n")
 			out = append(out, filename+":"+strconv.Itoa(line)+": "+first)
+		case err == nil && marked:
+			out = append(out, filename+":"+strconv.Itoa(line)+": the envelope accepts this document, so the marker's fault is gone: drop the marker")
 		}
 	}
 	for _, d := range file.Decls {
@@ -183,6 +187,10 @@ func TestEnvelopeFixtureCheckerReportsRefusedLiteral(t *testing.T) {
 	}
 	if got := envelopeFixtureRefusals(t, "marked.go", marked); len(got) != 0 {
 		t.Fatalf("marked negative fixture reported: %v", got)
+	}
+	staleMarker := prelude + "src := `\napiVersion: aggrega.ai/v1beta1\nkind: Workload\ncontainers: {main: {image: app}}\n`\n// negative fixture: planted\n_ = yaml.Unmarshal([]byte(src), &v)\n}\n"
+	if got := envelopeFixtureRefusals(t, "stale.go", staleMarker); len(got) != 1 || !strings.Contains(got[0], "stale.go:") || !strings.Contains(got[0], "drop the marker") {
+		t.Fatalf("marker on a schema-valid literal reports = %v; want exactly one, naming the file and asking to drop the marker", got)
 	}
 }
 
