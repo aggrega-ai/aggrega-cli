@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -74,26 +75,34 @@ func TestValidateSchemaPillars_RefusesAnUnknownKeyOnBothAuthoredKinds(t *testing
 	}
 }
 
-// TestValidateSchemaPillars_ReportsTheFirstOffendingKeyTheAuthorWrote pins which
-// of several offending keys reaches a caller that reads one error.
+// TestValidateSchemaPillars_ReportsEveryOffendingKeyInAuthoredOrder pins the order
+// in which several offending keys are reported.
 //
-// The rule is invoked once per key and reports each, so which one a caller sees is
-// the order the keys were authored in rather than an artifact of the walk. The
+// The rule is invoked once per key and reports each, so the order of the findings
+// is the order the keys were authored in rather than an artifact of the walk. The
 // fixture writes the two in an order the alphabet reverses, so a reading that
-// sorted would report the other one.
-func TestValidateSchemaPillars_ReportsTheFirstOffendingKeyTheAuthorWrote(t *testing.T) {
+// sorted would report the other one first.
+func TestValidateSchemaPillars_ReportsEveryOffendingKeyInAuthoredOrder(t *testing.T) {
 	t.Parallel()
 	node := parseSchemaBody(t, "zebra:\n  host: { type: string }\nalpha:\n  port: { type: integer }\n")
 	err := ValidateSchemaPillars("Component", "core/two-bad", "fixtures/two.yaml", "", node, nil)
 	if err == nil {
 		t.Fatal("a schema block with two keys naming no pillar must be refused; got nil")
 	}
-	msg := err.Error()
-	if !strings.Contains(msg, ".spec.schema.zebra") {
-		t.Errorf("the first key the author wrote should be reported; got: %s", msg)
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		t.Fatalf("the two findings must reach the caller as a join; got %T", err)
 	}
-	if strings.Contains(msg, "alpha") {
-		t.Errorf("only one finding reaches a caller that reads one error; got: %s", msg)
+	var locators []string
+	for _, el := range joined.Unwrap() {
+		var ce *cerrors.CompilerError
+		if !errors.As(el, &ce) {
+			t.Fatalf("a finding is no envelope: %v", el)
+		}
+		locators = append(locators, ce.Source().Locator)
+	}
+	if len(locators) != 2 || !strings.HasSuffix(locators[0], "zebra") || !strings.HasSuffix(locators[1], "alpha") {
+		t.Errorf("findings must follow the authored order zebra, alpha; got locators %v", locators)
 	}
 }
 

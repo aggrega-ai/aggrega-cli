@@ -2191,7 +2191,7 @@ func parsePluginEntity(data []byte, path string) (types.Plugin, error) {
 		return types.Plugin{}, cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{File: path}, "unmarshal Plugin")
 	}
 	if err := types.ValidateWellKnownAnnotationScopes(e); err != nil {
-		return types.Plugin{}, cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{File: path}, err.Error())
+		return types.Plugin{}, types.WellKnownAnnotationScopeRefusal(err, path)
 	}
 	return e, nil
 }

@@ -431,3 +431,42 @@ func TestSpecSchemaRefAtBlockPositionIsRefusedNamingItsPosition(t *testing.T) {
 		t.Errorf("the refusal must name the position %q; got %q", want, ce.Source().Locator)
 	}
 }
+
+// TestUnknownSchemaPillarKeysReportEveryKey holds the pillar check to naming every
+// key that is no pillar, each as a finding positioned at its own key, in the order
+// the author wrote them.
+func TestUnknownSchemaPillarKeysReportEveryKey(t *testing.T) {
+	node := parseSchemaBody(t, `alpha: {}
+values: {}
+beta: {}
+gamma: {}
+`)
+	err := ValidateSchemaPillars("Feature", "core/x", "fixtures/x.yaml", "", node, nil)
+	if err == nil {
+		t.Fatal("three unknown pillar keys were accepted")
+	}
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		t.Fatalf("the result is not a join of its findings: %T", err)
+	}
+	elements := joined.Unwrap()
+	keys := []string{"alpha", "beta", "gamma"}
+	if len(elements) != len(keys) {
+		t.Fatalf("got %d findings, want %d: %v", len(elements), len(keys), err)
+	}
+	for i, el := range elements {
+		var ce *cerrors.CompilerError
+		if !errors.As(el, &ce) {
+			t.Fatalf("finding %d is no envelope: %v", i, el)
+		}
+		if !strings.Contains(ce.Source().Locator, keys[i]) {
+			t.Errorf("finding %d is positioned at %q, want the locator of key %q", i, ce.Source().Locator, keys[i])
+		}
+		if ce.Source().File != "fixtures/x.yaml" {
+			t.Errorf("finding %d names file %q", i, ce.Source().File)
+		}
+		if !errors.Is(el, ErrUnknownSchemaPillar()) {
+			t.Errorf("finding %d does not match the unknown-pillar condition", i)
+		}
+	}
+}

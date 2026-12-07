@@ -4,6 +4,7 @@
 package types
 
 import (
+	"errors"
 	"fmt"
 
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
@@ -73,19 +74,46 @@ var errWellKnownAnnotationScope = cerrors.Register("well-known-annotation-scope"
 // An entity that is not a provider needs no guard of its own: it carries a zero
 // provider block, whose annotation list is empty, so the walk below reports
 // nothing without having to ask first whether a block is there.
+//
+// Every offending entry and scope is reported, in authored order, so an author
+// fixes them all from one run. One offender returns its error as is; several
+// return a join in which each element names its own key and scope and matches
+// ErrWellKnownAnnotationScope.
 func ValidateWellKnownAnnotationScopes(p Plugin) error {
+	var offences []error
 	for _, a := range p.Spec.Provider.WellKnownAnnotations {
 		for _, scope := range a.Scope {
 			field, claimed := inputKindClaim(p.Spec.Provider.Contract, scope)
 			if field == "" || claimed {
 				continue
 			}
-			return fmt.Errorf(
+			offences = append(offences, fmt.Errorf(
 				"provider %q declares well-known annotation %q at scope %q, but its contract.inputKinds.%s is not claimed; declare the key only at a scope the provider renders, or claim the input kind: %w",
-				p.Metadata.Name, a.Key, scope, field, ErrWellKnownAnnotationScope())
+				p.Metadata.Name, a.Key, scope, field, ErrWellKnownAnnotationScope()))
 		}
 	}
-	return nil
+	switch len(offences) {
+	case 0:
+		return nil
+	case 1:
+		return offences[0]
+	}
+	return errors.Join(offences...)
+}
+
+// WellKnownAnnotationScopeRefusal wraps the refusal ValidateWellKnownAnnotationScopes
+// returned into the catalog error naming the Plugin file at path, the one shape
+// every surface reading a Plugin entity reports it in.
+//
+// A single offender's own sentence is the envelope's message. Several are a join
+// whose elements the rendering lists beneath the envelope, so the message states
+// only how many there are rather than repeating each one above its own listing.
+func WellKnownAnnotationScopeRefusal(err error, path string) *cerrors.CompilerError {
+	message := err.Error()
+	if multi, ok := err.(interface{ Unwrap() []error }); ok {
+		message = fmt.Sprintf("%d well-known annotation scopes are declared where the provider's contract does not render them", len(multi.Unwrap()))
+	}
+	return cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{File: path}, message)
 }
 
 // WellKnownAnnotationHonoured reports whether a provider's own support claim

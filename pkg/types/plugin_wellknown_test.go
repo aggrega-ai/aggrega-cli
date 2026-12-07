@@ -161,3 +161,38 @@ func TestValidateWellKnownAnnotationScopesDoesNotPanicOnAnEmptyEntity(t *testing
 		t.Fatalf("a zero entity declares nothing and must be accepted: %v", err)
 	}
 }
+
+// TestWellKnownAnnotationScopesReportsEveryOffender holds the check to naming
+// every unclaimed key-and-scope pair in one run, in authored order, each as an
+// element of its own matching the condition.
+func TestWellKnownAnnotationScopesReportsEveryOffender(t *testing.T) {
+	p := plugin(types.PluginInputKinds{},
+		types.WellKnownAnnotationScopeSourced,
+		types.WellKnownAnnotationScopeSynthesized,
+		types.WellKnownAnnotationScopeArtifactsStandalone)
+	err := types.ValidateWellKnownAnnotationScopes(p)
+	if err == nil {
+		t.Fatal("three unclaimed scopes were accepted")
+	}
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		t.Fatalf("the result is not a join of its offenders: %T", err)
+	}
+	if !errors.Is(err, types.ErrWellKnownAnnotationScope()) {
+		t.Fatalf("the join does not match the condition: %v", err)
+	}
+	elements := joined.Unwrap()
+	scopes := []string{
+		types.WellKnownAnnotationScopeSourced,
+		types.WellKnownAnnotationScopeSynthesized,
+		types.WellKnownAnnotationScopeArtifactsStandalone,
+	}
+	if len(elements) != len(scopes) {
+		t.Fatalf("got %d elements, want %d: %v", len(elements), len(scopes), err)
+	}
+	for i, el := range elements {
+		if !strings.Contains(el.Error(), `"aggrega.ai/probe"`) || !strings.Contains(el.Error(), `scope "`+scopes[i]+`"`) {
+			t.Errorf("element %d does not name its own key and scope %q: %v", i, scopes[i], el)
+		}
+	}
+}

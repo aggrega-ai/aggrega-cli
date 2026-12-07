@@ -579,7 +579,9 @@ func validatePluginEntity(res *EntityResult, path string, data []byte) error {
 		return fmt.Errorf("parse Plugin at %q: %w", path, err)
 	}
 	if err := types.ValidateWellKnownAnnotationScopes(p); err != nil {
-		return fmt.Errorf("shape: %w", err)
+		// The file travels in the envelope, as the catalog load wraps the same
+		// refusal, so a verdict on one file names that file.
+		return types.WellKnownAnnotationScopeRefusal(err, path)
 	}
 	res.Diagnostics = append(res.Diagnostics, "Shape:  valid")
 	res.Valid = true

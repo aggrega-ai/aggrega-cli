@@ -4,6 +4,7 @@
 package validator
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -173,11 +174,9 @@ func ValidateSchemaPillars(
 // its authoring shapes is in hand. Passing the settled node is what keeps that
 // settling in one place.
 //
-// It returns the FIRST finding rather than the set, because the caller returns one
-// error and a block with two offending keys is two renames the author makes from
-// the same file. The rule is invoked once per key regardless, so which finding is
-// first is the order the author wrote the keys in rather than an artifact of the
-// walk.
+// It returns every finding, so a block with two offending keys is told about both
+// renames in one run. One finding is returned as is and several as a join, in the
+// order the author wrote the keys rather than an artifact of the walk.
 //
 // The finding is positioned at the file AND at the key: the file is what a reader
 // opens, and the key is what they change. The two travel in separate fields of one
@@ -232,13 +231,21 @@ func unknownSchemaPillarFailure(entityKind, entityName, filePath string, mapping
 		return nil
 	}
 	// The conversion renders one failure per objection in the order they were
-	// raised, so the first failure and the first objection are about one key.
-	return cerrors.Wrap(
-		failures[0],
-		cerrors.CatalogError,
-		cerrors.SourceLocation{File: filePath, Locator: objections[0].Locator()},
-		failures[0].Error(),
-	)
+	// raised, so failure i and objection i are about one key. Each key's finding
+	// carries its own locator; several keys return a join of them.
+	findings := make([]error, 0, len(failures))
+	for i, failure := range failures {
+		findings = append(findings, cerrors.Wrap(
+			failure,
+			cerrors.CatalogError,
+			cerrors.SourceLocation{File: filePath, Locator: objections[i].Locator()},
+			failure.Error(),
+		))
+	}
+	if len(findings) == 1 {
+		return findings[0]
+	}
+	return errors.Join(findings...)
 }
 
 // UnusableContract is one declared schema contract nothing can be measured
