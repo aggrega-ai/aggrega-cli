@@ -5,7 +5,9 @@ package pluginpath
 
 import (
 	"bufio"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -210,6 +212,72 @@ func TestColocatedCatalogGeneratorSpellingAgrees(t *testing.T) {
 			t.Errorf("plugin %s/%s: the co-located catalog generator writes %q, the resolver reads %q",
 				socket, name, script, got)
 		}
+	}
+}
+
+// TestPluginPublishScriptSpellingAgrees holds the plugin publishing script's
+// guest filename to the resolver's derivation.
+//
+// aggrega-plugins/lib/build-artifact.sh spells each guest's filename flat,
+// because a guest builds from that checkout alone and no binary is there to ask.
+// For every embedded plugin the script's plugin_artifact_leaf has to print the
+// filename PluginLeaf reads. A part the flat spelling is not exact for, such as
+// a name with a hyphen before "z", has to make the script refuse with status 1
+// where the resolver would encode it into a different filename.
+//
+// The script is read from the aggrega-plugins checkout, a sibling of the
+// umbrella: ../../../aggrega-plugins/lib/build-artifact.sh relative to this
+// package. The test skips, naming that path, when the checkout is absent.
+func TestPluginPublishScriptSpellingAgrees(t *testing.T) {
+	script, err := filepath.Abs(filepath.Join("..", "..", "..", "aggrega-plugins", "lib", "build-artifact.sh"))
+	if err != nil {
+		t.Fatalf("resolve the publishing script path: %v", err)
+	}
+	if _, err := os.Stat(script); err != nil {
+		t.Skipf("the publishing script %s is absent (the aggrega-plugins checkout is not beside this one): %v", script, err)
+	}
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skipf("bash is not on PATH, so the publishing script cannot run: %v", err)
+	}
+	leaf := func(socket, name string) (string, int) {
+		t.Helper()
+		cmd := exec.Command(bash, "-c", `source "$1" && plugin_artifact_leaf "$2" "$3"`, "bash", script, socket, name)
+		out, err := cmd.Output()
+		if err == nil {
+			return strings.TrimSuffix(string(out), "\n"), 0
+		}
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) {
+			t.Fatalf("run the publishing script for %s/%s: %v", socket, name, err)
+		}
+		return string(out), exit.ExitCode()
+	}
+
+	rows := embeddedPluginManifestRows(t)
+	if len(rows) == 0 {
+		t.Fatal("embedded-plugin manifest yielded no rows; the agreement is unproven, not established")
+	}
+	for _, row := range rows {
+		socket, name := row[0], row[1]
+		got, code := leaf(socket, name)
+		if code != 0 {
+			t.Errorf("plugin %s/%s: the publishing script refuses it (status %d), the resolver reads %q",
+				socket, name, code, PluginLeaf(socket+"/"+name))
+			continue
+		}
+		if want := PluginLeaf(socket + "/" + name); got != want {
+			t.Errorf("plugin %s/%s: the publishing script writes %q, the resolver reads %q", socket, name, got, want)
+		}
+	}
+
+	const socket, name = "policy", "a-zeta"
+	flat := socket + "--" + name + guestFileSuffix
+	if PluginLeaf(socket+"/"+name) == flat {
+		t.Fatalf("%s/%s: the resolver reads the flat spelling %q, so this case no longer tests a refusal", socket, name, flat)
+	}
+	if out, code := leaf(socket, name); code != 1 {
+		t.Errorf("%s/%s: the publishing script exits %d with %q, want a refusal with status 1", socket, name, code, out)
 	}
 }
 
