@@ -238,6 +238,61 @@ func TestStepDescriptorRetentionSpansTheWholeRender(t *testing.T) {
 		perPresentation, sharedCrossings)
 }
 
+// TestStepDescriptorRetentionCountsOnePluginCrossingAcrossTheWholeRender drives
+// RenderAll itself, with the described stage enabled, over graphs whose nodes
+// each carry one pipeline step naming the same plugin, and counts every
+// resolution of that plugin. A node's step is resolved once to run it, and the
+// plugin's self-report is read once for the whole render: one node costs two
+// resolutions and a second node adds only its run. A per-node read would add a
+// second, which the view-level control in
+// TestStepDescriptorRetentionSpansTheWholeRender shows as the larger count.
+func TestStepDescriptorRetentionCountsOnePluginCrossingAcrossTheWholeRender(t *testing.T) {
+	lookup := refPluginLookup(t)
+	t.Parallel()
+
+	const plugin = "frp-step-patch-rust.wasm"
+	renderCrossings := func(nodeIDs ...string) int64 {
+		t.Helper()
+		recipes := map[string]*types.Recipe{}
+		for _, id := range nodeIDs {
+			recipe := sourceRecipe("pipeline-"+id, nil)
+			recipe.Spec.Capability = "helm"
+			recipe.Spec.Pipeline = []types.PipelineStep{{ID: "patch", Plugin: plugin, Function: "step"}}
+			recipes[id] = recipe
+		}
+		input, recipeLookup, factory := corpusFromRecipes(recipes)
+		// Each node sits in a boundary of its own, so the step's fixed output path
+		// does not collide between them.
+		for _, id := range nodeIDs {
+			node, _ := input.Graph.Spec.Nodes.Get(id)
+			node.BoundaryPath = "prod/" + id
+			input.Graph.Spec.Nodes.Set(id, node)
+		}
+		var crossings int64
+		input.PluginPathLookup = countingLookup(lookup, &crossings)
+		input.GraphView = stubGraphFacts{}
+		input = WithGraphEnumerationForTest(input)
+		if _, err := RenderAll(context.Background(), input, recipeLookup, factory); err != nil {
+			t.Fatalf("RenderAll over %v: %+v", nodeIDs, err)
+		}
+		return atomic.LoadInt64(&crossings)
+	}
+
+	one := renderCrossings("node-a")
+	two := renderCrossings("node-a", "node-b")
+
+	// Anti-needle: a render that never reached the plugin counts nothing and
+	// would make the difference below vacuous.
+	if one == 0 {
+		t.Fatal("the one-node render never resolved the plugin; the counts describe nothing")
+	}
+	if got := two - one; got != 1 {
+		t.Fatalf("the second node added %d resolutions of the shared plugin (%d for one node, %d for two), want 1: its own run, with the descriptor already retained",
+			got, one, two)
+	}
+	t.Logf("resolutions of one plugin: %d for one node, %d for two", one, two)
+}
+
 // stubGraphFacts stands in for the presentation the graph finalisation produces,
 // which the presentation under test embeds and these proofs never read from. It
 // carries no value behind the interface, so a read of it panics here rather than
