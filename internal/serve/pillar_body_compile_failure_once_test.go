@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
 )
 
 // TestTheEntityCheckStatesAPillarBodyCompileFailureOnce holds the editor's entry
@@ -35,6 +37,9 @@ func TestTheEntityCheckStatesAPillarBodyCompileFailureOnce(t *testing.T) {
 	}
 	if len(carrying) != 1 {
 		t.Fatalf("want one entry for the body that does not compile; the answer carries %q", diagMessages(res.Diagnostics))
+	}
+	if want := conditionCodesOf(validator.ErrSchemaPillarBodyCompile()).Code; want == "" || carrying[0].Code != want {
+		t.Errorf("the entry names condition %q, want the refusal's own %q", carrying[0].Code, want)
 	}
 	if n := strings.Count(carrying[0].Message, failure); n != 1 {
 		t.Errorf("the entry states the compact-form failure %d times, want once:\n%s", n, carrying[0].Message)

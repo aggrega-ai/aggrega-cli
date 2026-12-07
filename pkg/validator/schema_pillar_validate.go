@@ -426,6 +426,13 @@ func yamlNodeKindName(k yaml.Kind) string {
 // names the refusal's condition to errors.Is and unwraps to the compact-form
 // failure, and its text is that failure alone, so a chain rendering that finds
 // the refusal's sentence already stating it prints it once.
+//
+// It also answers errors.As for a [cerrors.CodedError] with the refusal's own
+// identity. The compact-form failure it unwraps to carries an identity of its
+// own, and a read of the first identity in the chain, which is what names the
+// condition in a diagnostic's head, an editor's entry and a tool's result, would
+// otherwise find that one and report the failure's condition in place of the
+// refusal's.
 type pillarBodyCompileFailure struct{ cause error }
 
 func (f pillarBodyCompileFailure) Error() string { return f.cause.Error() }
@@ -433,3 +440,15 @@ func (f pillarBodyCompileFailure) Error() string { return f.cause.Error() }
 func (f pillarBodyCompileFailure) Unwrap() error { return f.cause }
 
 func (f pillarBodyCompileFailure) Is(target error) bool { return target == errSchemaPillarBodyCompile }
+
+// As gives a *[cerrors.CodedError] target the refusal's identity, so the first
+// identity a chain walk meets is the refusal's. Any other target is left to the
+// walk to unwrap.
+func (f pillarBodyCompileFailure) As(target any) bool {
+	coded, ok := target.(*cerrors.CodedError)
+	if !ok {
+		return false
+	}
+	*coded = errSchemaPillarBodyCompile
+	return true
+}
