@@ -15,6 +15,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredshape"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	"github.com/aggrega-ai/aggrega-cli/internal/yamlsplice"
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -277,7 +278,7 @@ func SpliceCommands(data []byte, commands []wasm.PluginCLICommand) ([]byte, bool
 		if err := yaml.Unmarshal(data, &existing); err != nil {
 			return nil, false, fmt.Errorf("parse entity for command comparison: %w", err)
 		}
-		if wasm.CommandMirrorsEqual(EntityCommandMirror(existing), commands) {
+		if wasm.CommandMirrorsEqual(resolver.EntityCommandMirror(existing), commands) {
 			return data, false, nil
 		}
 	}
@@ -419,43 +420,6 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 		return err
 	}
 	return os.Rename(tmpName, path)
-}
-
-// EntityCommandMirror maps a Plugin entity's machine-owned command record into
-// the neutral command shape the mirror comparison reads. An entity that records
-// no commands field yields an empty slice, which the comparison treats as equal
-// to a plugin that describes no commands.
-func EntityCommandMirror(entity types.Plugin) []wasm.PluginCLICommand {
-	mirror := make([]wasm.PluginCLICommand, len(entity.Spec.Commands))
-	for i, c := range entity.Spec.Commands {
-		mirror[i] = wasm.PluginCLICommand{
-			Name:        c.Name,
-			Description: c.Description,
-			Flags:       entityCommandFlags(c.Flags),
-		}
-	}
-	return mirror
-}
-
-// entityCommandFlags projects an entity command's authored flag mirror into the
-// neutral flag shape the command-mirror comparison reads, preserving declared
-// order. A command that records no flags yields a nil slice, which the comparison
-// treats as equal to a described command that declares no flags.
-func entityCommandFlags(flags []types.PluginCommandFlag) []wasm.PluginCommandFlag {
-	if len(flags) == 0 {
-		return nil
-	}
-	out := make([]wasm.PluginCommandFlag, len(flags))
-	for i, f := range flags {
-		out[i] = wasm.PluginCommandFlag{
-			Name:        f.Name,
-			Shorthand:   f.Shorthand,
-			Description: f.Description,
-			Type:        f.Type,
-			Default:     f.Default,
-		}
-	}
-	return out
 }
 
 // CanonicalHostFunctionsEqual reports whether two host-function sets are equal as

@@ -42,18 +42,20 @@ func PluginEntityInputs(entity types.Plugin) *wasm.EntityInputs {
 	}
 	return &wasm.EntityInputs{
 		Claim:          claim,
-		CommandMirror:  entityCommandMirror(entity),
+		CommandMirror:  EntityCommandMirror(entity),
 		HostFunctions:  hostFunctions,
 		CuratedSurface: ProjectCuratedSurface(entity),
 		Version:        entity.Metadata.Version,
 	}
 }
 
-// entityCommandMirror projects a Plugin entity's machine-owned command record
-// into the neutral command shape the mirror comparison reads, preserving
-// declared order. An entity that records no commands yields an empty slice,
-// which the comparison treats as equal to a binary describing no commands.
-func entityCommandMirror(entity types.Plugin) []wasm.PluginCLICommand {
+// EntityCommandMirror maps a Plugin entity's machine-owned command record into
+// the neutral command shape the mirror comparison reads, preserving declared
+// order. An entity that records no commands field yields an empty slice, which
+// the comparison treats as equal to a plugin that describes no commands. It is
+// the single home of this projection: the publish-side cross-check and the
+// record alignment in internal/pluginops both call it.
+func EntityCommandMirror(entity types.Plugin) []wasm.PluginCLICommand {
 	mirror := make([]wasm.PluginCLICommand, len(entity.Spec.Commands))
 	for i, c := range entity.Spec.Commands {
 		mirror[i] = wasm.PluginCLICommand{

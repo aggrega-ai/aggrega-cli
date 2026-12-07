@@ -20,6 +20,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm/embedded"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm/entitysynth"
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -181,7 +182,7 @@ spec:
 // embedded guest contributes commands today, so the mapping is exercised directly
 // over a command-bearing descriptor: descriptorCommands maps the describe()
 // command set onto the entity's machine-owned record in describe()-declared
-// order, and pluginops.EntityCommandMirror maps it back; the two must agree under the same
+// order, and resolver.EntityCommandMirror maps it back; the two must agree under the same
 // full-equality rule publish enforces, with order preserved element-wise.
 func TestGenCatalogCommandMirrorRoundTrips(t *testing.T) {
 	described := []wasm.PluginCLICommand{
@@ -204,9 +205,9 @@ func TestGenCatalogCommandMirrorRoundTrips(t *testing.T) {
 	// Stamp the mapping onto an entity and re-derive the mirror the way publish
 	// does; the round-trip must be equal under the shared equality rule.
 	entity := types.Plugin{Spec: types.PluginSpec{Commands: mapped}}
-	if !wasm.CommandMirrorsEqual(pluginops.EntityCommandMirror(entity), described) {
+	if !wasm.CommandMirrorsEqual(resolver.EntityCommandMirror(entity), described) {
 		t.Errorf("round-trip mirror diverges: entity records %s, describe reports %s",
-			wasm.FormatCommandMirror(pluginops.EntityCommandMirror(entity)), wasm.FormatCommandMirror(described))
+			wasm.FormatCommandMirror(resolver.EntityCommandMirror(entity)), wasm.FormatCommandMirror(described))
 	}
 
 	// Empty describe() set yields an omitted (nil) field, which the mirror
@@ -215,7 +216,7 @@ func TestGenCatalogCommandMirrorRoundTrips(t *testing.T) {
 		t.Errorf("entitysynth.DescriptorCommands(nil) = %v, want nil", got)
 	}
 	empty := types.Plugin{}
-	if !wasm.CommandMirrorsEqual(pluginops.EntityCommandMirror(empty), nil) {
+	if !wasm.CommandMirrorsEqual(resolver.EntityCommandMirror(empty), nil) {
 		t.Errorf("empty entity command mirror is not equal to an empty described set")
 	}
 }
@@ -244,9 +245,9 @@ func TestGenCatalogMergeStampsCommandMirror(t *testing.T) {
 	if entity.Metadata.Version != "v0.0.0-test" {
 		t.Errorf("entity version = %q, want the guest's describe() version %q", entity.Metadata.Version, "v0.0.0-test")
 	}
-	if !wasm.CommandMirrorsEqual(pluginops.EntityCommandMirror(entity), desc.Commands) {
+	if !wasm.CommandMirrorsEqual(resolver.EntityCommandMirror(entity), desc.Commands) {
 		t.Errorf("entity command mirror diverges from describe(): entity records %s, describe reports %s",
-			wasm.FormatCommandMirror(pluginops.EntityCommandMirror(entity)), wasm.FormatCommandMirror(desc.Commands))
+			wasm.FormatCommandMirror(resolver.EntityCommandMirror(entity)), wasm.FormatCommandMirror(desc.Commands))
 	}
 	// Order preserved element-wise.
 	for i, c := range desc.Commands {

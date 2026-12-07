@@ -17,6 +17,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/pluginops"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -107,9 +108,9 @@ func TestSpliceCommands_CarriesFlags(t *testing.T) {
 	if err := yaml.Unmarshal(out, &wp); err != nil {
 		t.Fatalf("re-parse: %v", err)
 	}
-	if !wasm.CommandMirrorsEqual(pluginops.EntityCommandMirror(wp), described) {
+	if !wasm.CommandMirrorsEqual(resolver.EntityCommandMirror(wp), described) {
 		t.Errorf("round-tripped mirror diverges from the described commands;\n got %s\nwant %s",
-			wasm.FormatCommandMirror(pluginops.EntityCommandMirror(wp)), wasm.FormatCommandMirror(described))
+			wasm.FormatCommandMirror(resolver.EntityCommandMirror(wp)), wasm.FormatCommandMirror(described))
 	}
 
 	second, changed, err := pluginops.SpliceCommands(out, described)
