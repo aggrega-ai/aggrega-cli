@@ -894,3 +894,77 @@ func TestViewsFileHeaderStatesItsSingleImport(t *testing.T) {
 		}
 	}
 }
+
+// enumeratedCoordinate derives the coordinate a name-set fact enumerates from
+// the source field it reads: the field's last element, in kebab-case, singular.
+// A field named Assertions enumerates the "assertion" coordinate.
+func enumeratedCoordinate(sourceField string) string {
+	last := sourceField[strings.LastIndex(sourceField, ".")+1:]
+	var b strings.Builder
+	for i, r := range last {
+		if i > 0 && r >= 'A' && r <= 'Z' {
+			b.WriteByte('-')
+		}
+		b.WriteRune(r)
+	}
+	return strings.TrimSuffix(strings.ToLower(b.String()), "s")
+}
+
+// nameSetKeyingViolations returns the name of every set-returning fact whose
+// enumerated coordinate is some fact's innermost subject entry while its own
+// innermost entry is another coordinate: the rule written on factDecl.Subject.
+func nameSetKeyingViolations(fs []factDecl) []string {
+	innermost := map[string]bool{}
+	for _, f := range fs {
+		if len(f.Subject) > 0 {
+			innermost[f.Subject[len(f.Subject)-1]] = true
+		}
+	}
+	var out []string
+	for _, f := range fs {
+		if f.Returns != "[]string" || len(f.Subject) == 0 {
+			continue
+		}
+		coordinate := enumeratedCoordinate(f.SourceField)
+		if innermost[coordinate] && f.Subject[len(f.Subject)-1] != coordinate {
+			out = append(out, f.Name)
+		}
+	}
+	return out
+}
+
+// TestNameSetFactsAreKeyedByOneRule holds every set-returning fact to the one
+// keying rule written on factDecl.Subject.
+//
+// The detector is calibrated on the declarations as they stood when two keyings
+// coexisted: the four assertion name sets keyed by their document alone must be
+// reported, or an empty result over the registry would mean nothing.
+func TestNameSetFactsAreKeyedByOneRule(t *testing.T) {
+	t.Parallel()
+
+	assertionSets := map[string]bool{
+		"component-assertion-names":      true,
+		"feature-assertion-names":        true,
+		"recipe-assertion-names":         true,
+		"feature-recipe-assertion-names": true,
+	}
+	planted := make([]factDecl, len(facts))
+	copy(planted, facts)
+	for i := range planted {
+		if assertionSets[planted[i].Name] {
+			planted[i].Subject = []string{"document"}
+		}
+	}
+	got := nameSetKeyingViolations(planted)
+	sort.Strings(got)
+	want := []string{"component-assertion-names", "feature-assertion-names", "feature-recipe-assertion-names", "recipe-assertion-names"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("the detector reported %v over the planted outer-only declarations, want %v", got, want)
+	}
+
+	if bad := nameSetKeyingViolations(facts); len(bad) > 0 {
+		t.Errorf("these set-returning facts enumerate a coordinate another fact is keyed by innermost, "+
+			"but are not keyed by it themselves: %v. Key them with that coordinate innermost, as "+
+			"entity-assertion-name-set is.", bad)
+	}
+}

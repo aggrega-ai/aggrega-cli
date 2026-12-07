@@ -1106,9 +1106,10 @@ type DocumentView interface {
 	// declaring no assertions declares none.
 	//
 	// Subject coordinates: a check reading this fact is invoked once per
-	// document. These are not the accessor's parameters, which are document:
-	// the arguments the accessor is handed in order to answer for that
-	// subject, and which may be a projection of one of its coordinates.
+	// (document, assertion). These are not the accessor's parameters, which
+	// are document: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
 	//
 	// source-field: types.ComponentSpec.Assertions
 	ComponentAssertionNames(document string) []string
@@ -1133,9 +1134,10 @@ type DocumentView interface {
 	// kind; what it reads is what the Component's fact states.
 	//
 	// Subject coordinates: a check reading this fact is invoked once per
-	// document. These are not the accessor's parameters, which are document:
-	// the arguments the accessor is handed in order to answer for that
-	// subject, and which may be a projection of one of its coordinates.
+	// (document, assertion). These are not the accessor's parameters, which
+	// are document: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
 	//
 	// source-field: types.FeatureSpec.Assertions
 	FeatureAssertionNames(document string) []string
@@ -1931,9 +1933,10 @@ type DocumentView interface {
 	// none.
 	//
 	// Subject coordinates: a check reading this fact is invoked once per
-	// document. These are not the accessor's parameters, which are document:
-	// the arguments the accessor is handed in order to answer for that
-	// subject, and which may be a projection of one of its coordinates.
+	// (document, assertion). These are not the accessor's parameters, which
+	// are document: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
 	//
 	// source-field: types.RecipeSpec.Assertions
 	RecipeAssertionNames(document string) []string
@@ -2169,9 +2172,10 @@ type DocumentView interface {
 	// filed under exactly one document kind.
 	//
 	// Subject coordinates: a check reading this fact is invoked once per
-	// document. These are not the accessor's parameters, which are document:
-	// the arguments the accessor is handed in order to answer for that
-	// subject, and which may be a projection of one of its coordinates.
+	// (document, assertion). These are not the accessor's parameters, which
+	// are document: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
 	//
 	// source-field: types.FeatureRecipeSpec.Assertions
 	FeatureRecipeAssertionNames(document string) []string

@@ -212,6 +212,17 @@ type factDecl struct {
 	// Subject is the coordinate list the fact is keyed by, outermost first —
 	// so {"node", "socket"} means the fact is asked once per socket per node.
 	// The subject-kind set is derived from these lists and from nothing else.
+	//
+	// A fact returning the set of names a source field enumerates carries, as
+	// its innermost entry, the coordinate that enumeration is, whenever some
+	// declared fact is already keyed by that coordinate as its innermost entry:
+	// the fact answering for an entity's assertions is keyed
+	// {"document", "assertion"}, so every fact whose source field is some
+	// document's assertions is keyed that way too. A name-set fact whose
+	// enumerated coordinate is no fact's innermost entry is keyed by its outer
+	// coordinates alone, because giving it the coordinate would derive a new
+	// subject kind, and that is a decision of its own. The rule is held by
+	// TestNameSetFactsAreKeyedByOneRule.
 	Subject []string
 
 	// Params are the accessor's arguments. They are declared separately from

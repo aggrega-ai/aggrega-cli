@@ -945,7 +945,7 @@ var facts = []factDecl{
 		Name:        "component-assertion-names",
 		Stage:       "document",
 		SourceField: "types.ComponentSpec.Assertions",
-		Subject:     []string{"document"},
+		Subject:     []string{"document", "assertion"},
 		Params:      []paramDecl{{Name: "document", Type: "string"}},
 		Returns:     "[]string",
 		Doc: "ComponentAssertionNames are the assertion names the presented " +
@@ -970,7 +970,7 @@ var facts = []factDecl{
 		Name:        "feature-assertion-names",
 		Stage:       "document",
 		SourceField: "types.FeatureSpec.Assertions",
-		Subject:     []string{"document"},
+		Subject:     []string{"document", "assertion"},
 		Params:      []paramDecl{{Name: "document", Type: "string"}},
 		Returns:     "[]string",
 		Doc: "FeatureAssertionNames are the assertion names the presented Feature's " +
@@ -1680,7 +1680,7 @@ var facts = []factDecl{
 		Name:        "recipe-assertion-names",
 		Stage:       "document",
 		SourceField: "types.RecipeSpec.Assertions",
-		Subject:     []string{"document"},
+		Subject:     []string{"document", "assertion"},
 		Params:      []paramDecl{{Name: "document", Type: "string"}},
 		Returns:     "[]string",
 		Doc: "RecipeAssertionNames are the assertion names the presented Recipe " +
@@ -1959,7 +1959,7 @@ var facts = []factDecl{
 		Name:        "feature-recipe-assertion-names",
 		Stage:       "document",
 		SourceField: "types.FeatureRecipeSpec.Assertions",
-		Subject:     []string{"document"},
+		Subject:     []string{"document", "assertion"},
 		Params:      []paramDecl{{Name: "document", Type: "string"}},
 		Returns:     "[]string",
 		Doc: "FeatureRecipeAssertionNames are the assertion names the presented " +
