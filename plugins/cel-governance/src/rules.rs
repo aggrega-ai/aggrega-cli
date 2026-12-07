@@ -27,11 +27,16 @@
 //! ```yaml
 //! - key: labels
 //!   expression: input.compilation_context.environment == "production"
-//!   message:
+//!   report:
 //!     node: app
 //!     key: compliance.example.com/tier
 //!     value: gold
 //! ```
+//!
+//! A rule writes what it reports under `report` or under `message`, never both:
+//! the two keys are read the same way at every role, `report` reads naturally for
+//! a decision's fields and `message` for a verdict's text, and a rule naming both
+//! or neither is refused.
 //!
 //! Which of the two a rule writes is decided by the rule alone — there is no
 //! setting that selects it — and a rule writing the wrong one for its key is
@@ -107,10 +112,12 @@ const RULES_DOCUMENT_SUFFIXES: [&str; 2] = [".yaml", ".yml"];
 
 /// The decision key a rule reaches, its condition, and what it reports.
 ///
-/// Every field is required and none may be empty. A rule that reports nothing when
-/// it fires cannot be observed; a rule with no expression has no condition to
-/// decide on; a rule with no decision key reaches nothing. Each of those is an
-/// unfinished rule rather than a rule that allows, so each is refused.
+/// A rule names its decision key, its condition and exactly one of `report` and
+/// `message`, and none may be empty. A rule that reports nothing when it fires
+/// cannot be observed; a rule with no expression has no condition to decide on; a
+/// rule with no decision key reaches nothing. Each of those is an unfinished rule
+/// rather than a rule that allows, so each is refused. `report` and `message` read
+/// the same way; `report` is the spelling that suits a decision's fields.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Rule {
@@ -122,11 +129,27 @@ struct Rule {
     /// carries. It decides whether the rule is reached; it does not produce what
     /// is reported.
     expression: String,
-    /// What is reported when the expression holds. Read as a value rather than as
-    /// text, because what a decision key collects is text at a verdict role and a
-    /// decision's own fields at a role that shapes the build — and a refusal
-    /// naming which of the two was written is more use than one naming a type.
-    message: serde_yaml_ng::Value,
+    /// What is reported when the expression holds, written as `message`. Read as
+    /// a value rather than as text, because what a decision key collects is text
+    /// at a verdict role and a decision's own fields at a role that shapes the
+    /// build — and a refusal naming which of the two was written is more use than
+    /// one naming a type. An explicit null is kept as a value, so that it is
+    /// refused as an empty report rather than read as an absent key.
+    #[serde(default, deserialize_with = "present")]
+    message: Option<serde_yaml_ng::Value>,
+    /// What is reported when the expression holds, written as `report`; read
+    /// exactly as `message` is.
+    #[serde(default, deserialize_with = "present")]
+    report: Option<serde_yaml_ng::Value>,
+}
+
+/// Reads a key that is present as `Some`, even when its value is null, so that an
+/// absent key is the only way to be `None`.
+fn present<'de, D>(deserializer: D) -> Result<Option<serde_yaml_ng::Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    serde_yaml_ng::Value::deserialize(deserializer).map(Some)
 }
 
 /// What one rule reports when its expression holds.
@@ -179,13 +202,13 @@ pub fn expression_source(path: &str, content: &str) -> anyhow::Result<String> {
         anyhow::anyhow!(
             "rules document {path:?} could not be read: a rules document is a list of rules, each \
              naming the decision key it reaches, the expression that decides whether it is \
-             reached, and the message reported when it is. {err}"
+             reached, and what it reports when it is, under `report` or `message`. {err}"
         )
     })?;
     if rules.is_empty() {
         anyhow::bail!(
             "rules document {path:?} declares no rules, so it decides nothing. A rules document \
-             is a list of rules, each naming a decision key, an expression and a message."
+             is a list of rules, each naming a decision key, an expression and a `report` or `message`."
         );
     }
     let prepared = rules
@@ -237,7 +260,22 @@ fn prepare<'a>(path: &str, position: usize, rule: &'a Rule) -> anyhow::Result<Pr
 /// number or nothing at all has not said what it reports, and guessing would put a
 /// value into a decision the author never wrote.
 fn reported(path: &str, position: usize, rule: &Rule) -> anyhow::Result<Reported> {
-    match &rule.message {
+    let (name, value) = match (&rule.report, &rule.message) {
+        (Some(value), None) => ("report", value),
+        (None, Some(value)) => ("message", value),
+        (Some(_), Some(_)) => anyhow::bail!(
+            "rule {position} of rules document {path:?}, under decision key {key:?}, names both \
+             \"message\" and \"report\"; a rule reports through one of them.",
+            key = rule.key
+        ),
+        (None, None) => anyhow::bail!(
+            "rule {position} of rules document {path:?}, under decision key {key:?}, names \
+             neither \"message\" nor \"report\"; a rule names what is reported when it is \
+             reached.",
+            key = rule.key
+        ),
+    };
+    match value {
         serde_yaml_ng::Value::String(text) if !text.trim().is_empty() => {
             Ok(Reported::Message(text.clone()))
         }
@@ -268,23 +306,27 @@ fn reported(path: &str, position: usize, rule: &Rule) -> anyhow::Result<Reported
              rule reports either the message a verdict carries, written as text, or the fields of \
              one decision, written as a mapping.",
             key = rule.key,
-            fault = fault(other)
+            fault = fault(name, other)
         ),
     }
 }
 
 /// Says what is wrong with what a rule reported, for the refusal above.
 ///
-/// Every phrasing names the field, because the author's next act is to open their
+/// Every phrasing names the key the rule wrote, `message` or `report`, because the author's next act is to open their
 /// own document and read that line.
-fn fault(value: &serde_yaml_ng::Value) -> &'static str {
+fn fault(name: &str, value: &serde_yaml_ng::Value) -> String {
     match value {
-        serde_yaml_ng::Value::String(_) | serde_yaml_ng::Value::Null => "leaves message empty",
-        serde_yaml_ng::Value::Mapping(_) => "names message as a decision with no fields in it",
-        serde_yaml_ng::Value::Sequence(_) => "names message as a list",
-        serde_yaml_ng::Value::Number(_) => "names message as a number",
-        serde_yaml_ng::Value::Bool(_) => "names message as a true or false value",
-        serde_yaml_ng::Value::Tagged(_) => "names message as a tagged value",
+        serde_yaml_ng::Value::String(_) | serde_yaml_ng::Value::Null => {
+            format!("leaves {name} empty")
+        }
+        serde_yaml_ng::Value::Mapping(_) => {
+            format!("names {name} as a decision with no fields in it")
+        }
+        serde_yaml_ng::Value::Sequence(_) => format!("names {name} as a list"),
+        serde_yaml_ng::Value::Number(_) => format!("names {name} as a number"),
+        serde_yaml_ng::Value::Bool(_) => format!("names {name} as a true or false value"),
+        serde_yaml_ng::Value::Tagged(_) => format!("names {name} as a tagged value"),
     }
 }
 
@@ -698,6 +740,68 @@ mod tests {
                 ("value".to_string(), "gold".to_string()),
             ]]
         );
+    }
+
+    #[test]
+    fn report_key_reads_like_message() {
+        // `report` and `message` carry the same thing, text at a verdict role and a
+        // decision's fields at a role that shapes the build, so a rule written
+        // under either evaluates to the same decision.
+        let under = |name: &str, key: &str, body: &str| {
+            let document = format!("- key: {key}\n  expression: \"true\"\n  {name}:{body}\n");
+            expression_source("policy.yaml", &document).expect("the rule is read")
+        };
+        let mapping = "\n    node: app\n    key: tier\n    value: gold";
+        assert_eq!(
+            under("report", "labels", mapping),
+            under("message", "labels", mapping)
+        );
+        assert_eq!(
+            collected_decisions(&evaluated(&under("report", "labels", mapping)), "labels"),
+            vec![vec![
+                ("key".to_string(), "tier".to_string()),
+                ("node".to_string(), "app".to_string()),
+                ("value".to_string(), "gold".to_string()),
+            ]]
+        );
+        assert_eq!(
+            under("report", "deny", " too many"),
+            under("message", "deny", " too many")
+        );
+    }
+
+    #[test]
+    fn a_rule_naming_both_is_refused() {
+        let err = expression_source(
+            "policy.yaml",
+            "- key: deny\n  expression: \"true\"\n  message: a\n  report: b\n",
+        )
+        .expect_err("a rule reports through one key");
+        let text = err.to_string();
+        assert!(text.contains("rule 1"), "{text}");
+        assert!(text.contains("\"message\""), "{text}");
+        assert!(text.contains("\"report\""), "{text}");
+    }
+
+    #[test]
+    fn a_rule_naming_neither_is_refused() {
+        let err = expression_source("policy.yaml", "- key: deny\n  expression: \"true\"\n")
+            .expect_err("a rule reports something");
+        let text = err.to_string();
+        assert!(text.contains("rule 1"), "{text}");
+        assert!(text.contains("\"message\""), "{text}");
+        assert!(text.contains("\"report\""), "{text}");
+    }
+
+    #[test]
+    fn a_fault_in_a_report_names_the_key_the_rule_wrote() {
+        let err = expression_source(
+            "policy.yaml",
+            "- key: deny\n  expression: \"true\"\n  report: 3\n",
+        )
+        .expect_err("a number is neither a message nor a decision");
+        let text = err.to_string();
+        assert!(text.contains("names report as a number"), "{text}");
     }
 
     #[test]
