@@ -64,7 +64,7 @@ spec:
 	loader := func(string, map[string]any) (*types.Aggregate, string, map[string]any, error) {
 		return &mod, "mod.yaml", nil, nil
 	}
-	flat, err := flattenAggregate(types.Normalize(&root), "", "", "root.yaml", loader, map[string]bool{}, 0, nil)
+	flat, err := flattenAggregate(types.Normalize(&root), "", "root.yaml", loader, map[string]bool{}, 0, nil)
 	if err != nil {
 		t.Fatalf("flatten: %v", err)
 	}

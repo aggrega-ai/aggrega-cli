@@ -521,7 +521,7 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 	// relies on — components live under subsystems — is carried by the value
 	// rather than assumed of the caller. Normalize is idempotent, so an Aggregate
 	// that already came through the parse core is passed through unchanged.
-	flat, err := flattenAggregate(types.Normalize(agg), "", "", cfg.RootAggregateFile, cfg.LoadSubAggregate, map[string]bool{}, 0, nil)
+	flat, err := flattenAggregate(types.Normalize(agg), "", cfg.RootAggregateFile, cfg.LoadSubAggregate, map[string]bool{}, 0, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -256,7 +256,6 @@ func plainParams(m types.OrderedMap[any]) map[string]any {
 func flattenAggregate(
 	na types.NormalizedAggregate,
 	prefix string,
-	subsystemPath string,
 	sourceFile string,
 	loader SubAggregateLoader,
 	visited map[string]bool,
@@ -281,7 +280,7 @@ func flattenAggregate(
 	agg := na.Aggregate()
 
 	// Walk subsystems in author order (recursive)
-	if err := flattenSubsystems(result, prefix, subsystemPath, sourceFile, na, params); err != nil {
+	if err := flattenSubsystems(result, prefix, "", sourceFile, na, params); err != nil {
 		return nil, err
 	}
 
@@ -348,7 +347,7 @@ func flattenAggregate(
 				parameters: childParams,
 				sourceFile: childSourceFile,
 			})
-			childResult, err := flattenAggregate(childDocument, childPrefix, "", childSourceFile, loader, childVisited, depth+1, childParams)
+			childResult, err := flattenAggregate(childDocument, childPrefix, childSourceFile, loader, childVisited, depth+1, childParams)
 			if err != nil {
 				return nil, err
 			}

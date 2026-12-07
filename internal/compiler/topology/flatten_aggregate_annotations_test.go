@@ -100,7 +100,7 @@ spec:
 		return nil, "", nil, fmt.Errorf("unknown: %s", typeName)
 	}
 
-	result, err := flattenAggregate(types.Normalize(root), "", "", "", loader, map[string]bool{}, 0, nil)
+	result, err := flattenAggregate(types.Normalize(root), "", "", loader, map[string]bool{}, 0, nil)
 	if err != nil {
 		t.Fatalf("flattenAggregate: %v", err)
 	}

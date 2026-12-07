@@ -60,7 +60,7 @@ func TestFlatten_ActivePresentVsPruned(t *testing.T) {
 
 	// active resolved to true → present.
 	on := &types.Aggregate{Spec: types.AggregateSpec{Components: comps([2]string{"api", "true"}, [2]string{"cache", ""})}}
-	res, err := flattenAggregate(types.Normalize(on), "", "", "", nil, map[string]bool{}, 0, nil)
+	res, err := flattenAggregate(types.Normalize(on), "", "", nil, map[string]bool{}, 0, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -73,7 +73,7 @@ func TestFlatten_ActivePresentVsPruned(t *testing.T) {
 
 	// active resolved to false → pruned, recorded in Pruned, absent from Nodes.
 	off := &types.Aggregate{Spec: types.AggregateSpec{Components: comps([2]string{"api", "true"}, [2]string{"cache", "false"})}}
-	res2, err := flattenAggregate(types.Normalize(off), "", "", "", nil, map[string]bool{}, 0, nil)
+	res2, err := flattenAggregate(types.Normalize(off), "", "", nil, map[string]bool{}, 0, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestFlatten_ActiveDeterministic(t *testing.T) {
 	build := func() []string {
 		agg := &types.Aggregate{Spec: types.AggregateSpec{Components: comps(
 			[2]string{"a", "true"}, [2]string{"b", "false"}, [2]string{"c", ""}, [2]string{"d", "false"})}}
-		res, err := flattenAggregate(types.Normalize(agg), "", "", "", nil, map[string]bool{}, 0, nil)
+		res, err := flattenAggregate(types.Normalize(agg), "", "", nil, map[string]bool{}, 0, nil)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -120,7 +120,7 @@ func TestFlatten_ActiveOmittedIsPresent(t *testing.T) {
 	// identically: present, nothing pruned — the additive no-op default.
 	for _, v := range []string{"", "true"} {
 		agg := &types.Aggregate{Spec: types.AggregateSpec{Components: comps([2]string{"api", v})}}
-		res, err := flattenAggregate(types.Normalize(agg), "", "", "", nil, map[string]bool{}, 0, nil)
+		res, err := flattenAggregate(types.Normalize(agg), "", "", nil, map[string]bool{}, 0, nil)
 		if err != nil {
 			t.Fatalf("active=%q: unexpected error: %v", v, err)
 		}
@@ -140,7 +140,7 @@ func TestFlatten_ActiveNonBooleanHalts(t *testing.T) {
 		components := types.OrderedMap[types.ComponentInstance]{}
 		components.Set("api", types.ComponentInstance{Type: "core/compute/api-server", Active: activeFlag(bad)})
 		agg := &types.Aggregate{Spec: types.AggregateSpec{Components: components}}
-		_, err := flattenAggregate(types.Normalize(agg), "", "", "", nil, map[string]bool{}, 0, nil)
+		_, err := flattenAggregate(types.Normalize(agg), "", "", nil, map[string]bool{}, 0, nil)
 		if !errors.Is(err, ErrInvalidActive()) {
 			t.Errorf("active=%q: expected ErrInvalidActive, got %v", bad, err)
 		}
@@ -166,7 +166,7 @@ func TestFlatten_SubAggregateActiveFalsePrunesModule(t *testing.T) {
 		Aggregates: aggregates,
 	}}
 
-	res, err := flattenAggregate(types.Normalize(root), "", "", "", loader, map[string]bool{}, 0, nil)
+	res, err := flattenAggregate(types.Normalize(root), "", "", loader, map[string]bool{}, 0, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -302,7 +302,7 @@ func flattenAuthored(t *testing.T, aggYAML string, params map[string]any) (*flat
 	if err := yaml.Unmarshal(interpolated, &agg); err != nil {
 		t.Fatalf("decoding the interpolated document: %v\n%s", err, interpolated)
 	}
-	return flattenAggregate(types.Normalize(&agg), "", "", "", nil, map[string]bool{}, 0, nil)
+	return flattenAggregate(types.Normalize(&agg), "", "", nil, map[string]bool{}, 0, nil)
 }
 
 // TestActiveToggleThroughTheProducerChain separates a toggle the author omitted
@@ -466,7 +466,7 @@ spec:
 		if err := yaml.Unmarshal(interpolated, &agg); err != nil {
 			t.Fatalf("decoding the interpolated document: %v\n%s", err, interpolated)
 		}
-		return flattenAggregate(types.Normalize(&agg), "", "", "", loader, map[string]bool{}, 0, nil)
+		return flattenAggregate(types.Normalize(&agg), "", "", loader, map[string]bool{}, 0, nil)
 	}
 
 	t.Run("an unfulfilled parameter halts rather than composing the module", func(t *testing.T) {

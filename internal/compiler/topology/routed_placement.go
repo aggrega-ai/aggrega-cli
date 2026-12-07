@@ -136,7 +136,7 @@ func (m *ModuleLoads) PlaceRoutedComponents(na types.NormalizedAggregate, releas
 	if m == nil || release == nil || !routesAnyModule(release.Spec.Boundaries) {
 		return
 	}
-	composed, err := flattenAggregate(na, "", "", "", m.recordingLoader(), map[string]bool{}, 0, nil)
+	composed, err := flattenAggregate(na, "", "", m.recordingLoader(), map[string]bool{}, 0, nil)
 	if err != nil {
 		return
 	}
