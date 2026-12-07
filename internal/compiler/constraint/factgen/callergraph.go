@@ -53,9 +53,11 @@ import (
 // What cannot be resolved is a call through a value the read cannot name that way:
 // a method on a receiver, a function held in a field, one supplied as a parameter,
 // or one reached through an interface. Such an edge is recorded as unresolved and
-// followed nowhere. A reach derived from this read is a lower bound on what an
-// entry can touch, never an upper one; the caller-coverage page states the wiring
-// rule that follows from it once, and lists the invoked checks it leaves unreached.
+// followed nowhere, except through the one hop modelCatalogHolderHop adds. Apart
+// from that hop a reach derived from this read is a lower bound on what an entry
+// can touch, never an upper one; what the hop adds rests on a method name being
+// unique and is an estimate. The caller-coverage page states the wiring rule that
+// follows from it once, and lists the invoked checks it leaves unreached.
 
 // callEdge is one call a function makes.
 type callEdge struct {

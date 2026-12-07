@@ -70,9 +70,12 @@ import (
 // attributed to the operation the source names where a body holds that operation
 // in a variable. A call through any other value — a method on a receiver, a
 // function held in a field, one supplied as a parameter, one reached through an
-// interface, one through a name bound to a closure — is followed nowhere, so a
+// interface, one through a name bound to a closure — is followed nowhere, except
+// one hop: a selector call into a method of the type that holds the catalog, when
+// no other production type declares a method of that name. Apart from that hop a
 // reported reach is a lower bound: a surface may touch a stage this read does not
-// attribute to it, and never fewer.
+// attribute to it, and never fewer. The hop rests on the name being unique and
+// not on the value's type, so what it adds is an estimate.
 
 // stageSite is one production function invoking rules, and what it invokes.
 type stageSite struct {
@@ -814,27 +817,40 @@ func writeCallerCoverageSection(b *strings.Builder, c chain) error {
 	b.WriteString("than to the nearest declaration above it.\n\n")
 
 	b.WriteString("Three bounds, stated rather than left for a reader to discover. **A reach is a\n")
-	b.WriteString("lower bound.** It follows calls this read can resolve — a bare call into the\n")
-	b.WriteString("calling file's own package, a package-qualified call resolved through that\n")
-	b.WriteString("file's imports, and a call through a name the same body binds to one of those,\n")
-	b.WriteString("which is what keeps a surface attributed to the operation its own source names\n")
-	b.WriteString("when it holds that operation in a variable. It follows no call through any\n")
-	b.WriteString("other value, so a method on a receiver, a function held in a field, one\n")
-	b.WriteString("supplied as a parameter and one reached through an interface are each followed\n")
-	b.WriteString("nowhere; and a name a body binds to such a value as well as to a function\n")
-	b.WriteString("carries that call as unresolved beside the function it names, rather than\n")
-	b.WriteString("resting on the binding this read could see. So a surface may touch a stage no\n")
-	b.WriteString("row here attributes to it, and never fewer. How many calls the read left\n")
-	b.WriteString("unresolved is printed by the generator when it runs and is deliberately absent\n")
-	b.WriteString("here: it moves with every file added anywhere in the module, and a drift-gated\n")
-	b.WriteString("page that churns on unrelated edits trains its readers to regenerate without\n")
+	b.WriteString("lower bound, apart from one hop.** It follows calls this read can resolve — a\n")
+	b.WriteString("bare call into the calling file's own package, a package-qualified call\n")
+	b.WriteString("resolved through that file's imports, and a call through a name the same body\n")
+	b.WriteString("binds to one of those, which is what keeps a surface attributed to the\n")
+	b.WriteString("operation its own source names when it holds that operation in a variable. Bar\n")
+	b.WriteString("that hop, it follows no call through any other value, so a method on a\n")
+	b.WriteString("receiver, a function held in a field, one supplied as a parameter and one\n")
+	b.WriteString("reached through an interface are each followed nowhere; and a name a body\n")
+	b.WriteString("binds to such a value as well as to a function carries that call as unresolved\n")
+	b.WriteString("beside the function it names, rather than resting on the binding this read\n")
+	b.WriteString("could see. So, bar that hop, a surface may touch a stage no row here\n")
+	b.WriteString("attributes to it, and never fewer. How many calls the read left unresolved is\n")
+	b.WriteString("printed by the generator when it runs and is deliberately absent here: it\n")
+	b.WriteString("moves with every file added anywhere in the module, and a drift-gated page\n")
+	b.WriteString("that churns on unrelated edits trains its readers to regenerate without\n")
 	b.WriteString("reading.\n\n")
+	b.WriteString("**The one hop.** A rule that reads the catalog is declared beside the facts it\n")
+	b.WriteString("reads while the catalog lives in another package, which hands the rule's\n")
+	b.WriteString("package a lookup. A type holds the catalog when one of its methods builds the\n")
+	b.WriteString("lookup the catalog stage's facts read and calls into another package. A\n")
+	b.WriteString("selector call through a value is followed into a method of such a type when no\n")
+	b.WriteString("other production type declares a method of that name; the unresolved call\n")
+	b.WriteString("stays beside it. This read cannot see the type of the value the call is made\n")
+	b.WriteString("on, so the edge rests on the name being unique: a value of a type this read\n")
+	b.WriteString("does not see, with a method of the same name, would be attributed a reach it\n")
+	b.WriteString("does not have. What the hop adds is therefore an estimate and not a lower\n")
+	b.WriteString("bound.\n\n")
 	b.WriteString("**The wiring rule.** A check is attributed to a surface only when its rule site\n")
 	b.WriteString("is reachable from a compiler entry through the calls above. A rule whose\n")
-	b.WriteString("traversal call sits in a method on a receiver, behind a function held in a\n")
-	b.WriteString("field, or behind a helper reached through a parameter or an interface is\n")
-	b.WriteString("invoked yet unattributed, and is named in the list below; wire a new check\n")
-	b.WriteString("through a plain function an entry calls to have its reach read here.\n\n")
+	b.WriteString("traversal call sits in a method on a receiver the hop does not reach, behind a\n")
+	b.WriteString("function held in a field, or behind a helper reached through a parameter or an\n")
+	b.WriteString("interface is invoked yet unattributed, and is named in the list below; wire a\n")
+	b.WriteString("new check through a plain function an entry calls to have its reach read\n")
+	b.WriteString("here.\n\n")
 	b.WriteString("**A stage a value decides is reported as such, naming the value**, because a row\n")
 	b.WriteString("claiming it plainly would assert a depth the code does not fix. **And a surface\n")
 	b.WriteString("that reaches no stage is a row reading so, never an omission** — an omitted\n")

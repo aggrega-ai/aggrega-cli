@@ -218,3 +218,32 @@ func Entry(c *Catalog) { c.Verify() }
 			"the holder calls into")
 	}
 }
+
+// TestCallerPageStatesTheCatalogHolderHop pins that the generated page names the
+// one call the read follows through a value, says what that edge rests on, and no
+// longer claims a plain lower bound or that every method call is followed nowhere.
+func TestCallerPageStatesTheCatalogHolderHop(t *testing.T) {
+	t.Parallel()
+
+	out, err := generateFor("constraint-placement-table.md")
+	if err != nil {
+		t.Fatalf("generate the placement table: %v", err)
+	}
+	page := strings.Join(strings.Fields(string(out)), " ")
+	for _, want := range []string{
+		"**The one hop.**",
+		"no other production type declares a method of that name",
+		"rests on the name being unique",
+		"an estimate and not a lower bound",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page's bounds text does not say %q", want)
+		}
+	}
+	if strings.Contains(page, "in a variable. It follows no call through any other value") {
+		t.Errorf("the page still says every method on a receiver is followed nowhere")
+	}
+	if strings.Contains(page, "**A reach is a lower bound.**") {
+		t.Errorf("the page still claims a plain lower bound")
+	}
+}
