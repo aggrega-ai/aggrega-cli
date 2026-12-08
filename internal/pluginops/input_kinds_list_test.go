@@ -10,10 +10,10 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 )
 
-// TestInputKindsListIsFixedOrderAndKeepsTheShippedStandaloneValue pins the
-// value `plugin list` reports for every combination of claims: the first two
-// kinds read the shared words, the third keeps the value the JSON shipped with.
-func TestInputKindsListIsFixedOrderAndKeepsTheShippedStandaloneValue(t *testing.T) {
+// TestInputKindsListIsFixedOrderAndListsBothStandaloneWords pins the value
+// `plugin list` reports for every combination of claims: the first two kinds
+// read the shared words, and standalone artifacts list both words in order.
+func TestInputKindsListIsFixedOrderAndListsBothStandaloneWords(t *testing.T) {
 	for _, tc := range []struct {
 		kinds wasm.InputKinds
 		want  []string
@@ -21,9 +21,9 @@ func TestInputKindsListIsFixedOrderAndKeepsTheShippedStandaloneValue(t *testing.
 		{wasm.InputKinds{}, nil},
 		{wasm.InputKinds{Sourced: true}, []string{"sourced"}},
 		{wasm.InputKinds{Synthesized: true}, []string{"synthesized"}},
-		{wasm.InputKinds{ArtifactsStandalone: true}, []string{"artifacts-standalone"}},
+		{wasm.InputKinds{ArtifactsStandalone: true}, []string{"artifacts-only", "artifacts-standalone"}},
 		{wasm.InputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true},
-			[]string{"sourced", "synthesized", "artifacts-standalone"}},
+			[]string{"sourced", "synthesized", "artifacts-only", "artifacts-standalone"}},
 	} {
 		if got := InputKindsList(tc.kinds); !slices.Equal(got, tc.want) {
 			t.Errorf("InputKindsList(%+v) = %v, want %v", tc.kinds, got, tc.want)

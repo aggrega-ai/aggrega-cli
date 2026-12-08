@@ -11,14 +11,16 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
-// standaloneArtifactsListed is the value `plugin list` carries in its JSON
-// inputKinds for the standalone-artifacts kind. It is the word that output
-// shipped with, and stays as it is for the readers of that JSON; the other two
-// kinds read the shared input-kind table.
-const standaloneArtifactsListed = "artifacts-standalone"
+// standaloneArtifactsWireWord is the second word a standalone-artifacts claim
+// is listed under. The listing carries it beside the shared word for the same
+// kind, so readers of the existing JSON and the MCP plugins tool keep the value
+// they already parse while the shared word reaches them too.
+const standaloneArtifactsWireWord = "artifacts-standalone"
 
 // InputKindsList renders a provider's input-kind claim as `plugin list` reports
-// it, in source, workload, artifacts order, or nil when it claims none. The
+// it, in source, workload, artifacts order, or nil when it claims none. A
+// standalone-artifacts claim is listed under two words: first the shared word
+// every other surface uses for that kind, then standaloneArtifactsWireWord. The
 // command-line listing and the MCP listing both call it, so the two surfaces
 // carry one value for one descriptor.
 func InputKindsList(k wasm.InputKinds) []string {
@@ -32,7 +34,8 @@ func InputKindsList(k wasm.InputKinds) []string {
 		parts = append(parts, word)
 	}
 	if k.ArtifactsStandalone {
-		parts = append(parts, standaloneArtifactsListed)
+		word, _ := types.InputKindWord(types.WellKnownAnnotationScopeArtifactsStandalone)
+		parts = append(parts, word, standaloneArtifactsWireWord)
 	}
 	return parts
 }
