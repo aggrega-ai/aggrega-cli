@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
+	"github.com/aggrega-ai/aggrega-cli/internal/sourceref"
 	"github.com/aggrega-ai/aggrega-cli/pkg/egress"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
@@ -227,7 +228,7 @@ func hostFromSourceErr(err error) string {
 	if end > 0 {
 		rest = rest[:end]
 	}
-	for _, scheme := range []string{"oci://", "https://", "http://", "git+ssh://", "git://", "ssh://"} {
+	for _, scheme := range sourceref.TransportSchemes {
 		if strings.HasPrefix(rest, scheme) {
 			body := strings.TrimPrefix(rest, scheme)
 			if slash := strings.Index(body, "/"); slash > 0 {

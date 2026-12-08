@@ -37,6 +37,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/sourceref"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
 	"github.com/aggrega-ai/aggrega-cli/pkg/registryhost"
@@ -275,12 +276,9 @@ func splitURL(sourceURL string) (host, urlPath string) {
 	host = registryhost.Of(sourceURL)
 
 	trimmed := sourceURL
-	trimmed = strings.TrimPrefix(trimmed, "oci://")
-	trimmed = strings.TrimPrefix(trimmed, "https://")
-	trimmed = strings.TrimPrefix(trimmed, "http://")
-	trimmed = strings.TrimPrefix(trimmed, "git+ssh://")
-	trimmed = strings.TrimPrefix(trimmed, "ssh://")
-	trimmed = strings.TrimPrefix(trimmed, "git://")
+	for _, scheme := range sourceref.TransportSchemes {
+		trimmed = strings.TrimPrefix(trimmed, scheme)
+	}
 
 	idx := strings.Index(trimmed, "/")
 	if idx < 0 {

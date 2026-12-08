@@ -232,6 +232,20 @@ func NeedsFetch(source any) bool {
 	return Declared(source) && !IsLocal(source)
 }
 
+// TransportSchemes lists, in order, the URL prefixes that mark a source
+// reference as remote rather than a path the workspace holds. Callers that
+// read the scheme of a remote reference iterate this list instead of spelling
+// their own.
+var TransportSchemes = [...]string{
+	"oci://",
+	"https://",
+	"http://",
+	"git+ssh://",
+	"git+https://",
+	"ssh://",
+	"git://",
+}
+
 // IsLocalURL reports whether a single source reference names something the
 // workspace already holds.
 //
@@ -243,19 +257,12 @@ func IsLocalURL(ref string) bool {
 	if ref == "" {
 		return false
 	}
-	switch {
-	case strings.HasPrefix(ref, "oci://"),
-		strings.HasPrefix(ref, "https://"),
-		strings.HasPrefix(ref, "http://"),
-		strings.HasPrefix(ref, "git+ssh://"),
-		strings.HasPrefix(ref, "git+https://"),
-		strings.HasPrefix(ref, "git://"),
-		strings.HasPrefix(ref, "ssh://"),
-		strings.HasSuffix(ref, ".git"):
-		return false
-	default:
-		return true
+	for _, scheme := range TransportSchemes {
+		if strings.HasPrefix(ref, scheme) {
+			return false
+		}
 	}
+	return !strings.HasSuffix(ref, ".git")
 }
 
 // IsTemplated reports whether a source reference is still template text rather
