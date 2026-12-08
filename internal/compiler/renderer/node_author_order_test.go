@@ -79,3 +79,36 @@ func TestDeferredPatchReplayFollowsAuthorOrder(t *testing.T) {
 		t.Errorf("deferred pipelines replayed for %v, want authored order %v; warnings: %v", got, authored, res.Warnings)
 	}
 }
+
+// orderCapturingAssembler records the BoundaryInfo its group hands it.
+type orderCapturingAssembler struct {
+	collisionAssemblerProvider
+
+	seen *renderer.BoundaryInfo
+}
+
+func (e *orderCapturingAssembler) AssembleBoundary(ctx context.Context, info renderer.BoundaryInfo) (map[string]renderer.AssembledFile, error) {
+	e.seen = &info
+	return e.collisionAssemblerProvider.AssembleBoundary(ctx, info)
+}
+
+// TestAssemblerIsHandedItsContributorsInAuthoredOrder renders nodes authored in
+// an order that is not alphabetical through an assembling provider and reads the
+// contributor order the group hands the assembler.
+func TestAssemblerIsHandedItsContributorsInAuthoredOrder(t *testing.T) {
+	t.Parallel()
+	authored := []string{"zeta", "alpha", "mid"}
+	provider := &orderCapturingAssembler{collisionAssemblerProvider: collisionAssemblerProvider{
+		collisionProvider: collisionProvider{emit: []renderer.RenderedFile{{Path: "f.yaml", Content: []byte("a: 1\n")}}},
+		merged:            map[string]renderer.AssembledFile{"merged.yaml": {Content: []byte("a: 1\n")}},
+	}}
+	if _, err := runCollisionRender(authored, provider); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	if provider.seen == nil {
+		t.Fatal("the assembler was never called")
+	}
+	if got := strings.Join(provider.seen.ContributorOrder, ","); got != strings.Join(authored, ",") {
+		t.Errorf("contributor order %q, want authored order %q", got, strings.Join(authored, ","))
+	}
+}

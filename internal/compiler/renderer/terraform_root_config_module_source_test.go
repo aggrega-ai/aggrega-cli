@@ -140,14 +140,14 @@ func terraformRootConfigCases() []terraformRootConfigCase {
 	return []terraformRootConfigCase{
 		{
 			name:              "an attachment declared on a component is called beside its host",
-			wantModuleSources: []string{"./modules/api--aux", "./modules/api"},
-			wantModuleNames:   []string{"api--aux", "api"},
+			wantModuleSources: []string{"./modules/api", "./modules/api--aux"},
+			wantModuleNames:   []string{"api", "api--aux"},
 		},
 		{
 			name:              "an attachment declared on a boundary is called beside the component",
 			boundaryScope:     true,
-			wantModuleSources: []string{"./modules/aux", "./modules/api"},
-			wantModuleNames:   []string{"aux", "api"},
+			wantModuleSources: []string{"./modules/api", "./modules/aux"},
+			wantModuleNames:   []string{"api", "aux"},
 		},
 	}
 }

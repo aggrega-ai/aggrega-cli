@@ -111,31 +111,7 @@ func NewAssemblerContext(ctx context.Context, lookup pluginpath.Lookup, pluginUR
 // key order for the determinism contract. A provider that does not project
 // sub-charts contributes none of these fields.
 func (e *AssemblerEngine) AssembleBoundary(ctx context.Context, info renderer.BoundaryInfo) (map[string]renderer.AssembledFile, error) {
-	seen := map[string]struct{}{}
-	nodeIDs := make([]string, 0, len(info.IntermediatesByNode)+len(info.PlacedByNode)+len(info.NodeOutputDirectory))
-	for _, byNode := range []map[string][]renderer.EmittedFile{info.IntermediatesByNode, info.PlacedByNode} {
-		for id := range byNode {
-			if _, dup := seen[id]; dup {
-				continue
-			}
-			seen[id] = struct{}{}
-			nodeIDs = append(nodeIDs, id)
-		}
-	}
-	// A contributor whose files the group keyed inside another contributor's
-	// position holds no key in either file map, so the positions the group
-	// composed are what name it. Read after both file maps rather than instead of
-	// them: it is filled only by a group that places its contributors under
-	// positions of their own, so a folding group's contributor list comes entirely
-	// from the maps above.
-	for id := range info.NodeOutputDirectory {
-		if _, dup := seen[id]; dup {
-			continue
-		}
-		seen[id] = struct{}{}
-		nodeIDs = append(nodeIDs, id)
-	}
-	sort.Strings(nodeIDs)
+	nodeIDs := contributorIDs(info)
 
 	renderedNodes := make([]renderer.RenderedNode, 0, len(nodeIDs))
 	for _, id := range nodeIDs {
@@ -379,4 +355,43 @@ func orderedAnnotations(anns map[string]string) types.OrderedMap[string] {
 		om.Set(k, anns[k])
 	}
 	return om
+}
+
+// contributorIDs lists the dispatch group's contributors for the assembler.
+//
+// The set is every identity the group holds fragments, placed files or an output
+// directory for. It is listed in the order info.ContributorOrder gives, which is
+// the order the group received its contributors in (a Release's own nodes in the
+// order it authored them), so the assembler sees them as the author ordered them.
+// A member that order does not name follows, sorted by identity, because nothing
+// authored a position for it.
+func contributorIDs(info renderer.BoundaryInfo) []string {
+	members := map[string]struct{}{}
+	for _, byNode := range []map[string][]renderer.EmittedFile{info.IntermediatesByNode, info.PlacedByNode} {
+		for id := range byNode {
+			members[id] = struct{}{}
+		}
+	}
+	// A contributor whose files the group keyed inside another contributor's
+	// position holds no key in either file map, so the positions the group
+	// composed are what name it. Read after both file maps rather than instead of
+	// them: it is filled only by a group that places its contributors under
+	// positions of their own, so a folding group's contributor list comes entirely
+	// from the maps above.
+	for id := range info.NodeOutputDirectory {
+		members[id] = struct{}{}
+	}
+	ids := make([]string, 0, len(members))
+	for _, id := range info.ContributorOrder {
+		if _, ok := members[id]; ok {
+			ids = append(ids, id)
+			delete(members, id)
+		}
+	}
+	rest := make([]string, 0, len(members))
+	for id := range members {
+		rest = append(rest, id)
+	}
+	sort.Strings(rest)
+	return append(ids, rest...)
 }

@@ -510,6 +510,11 @@ type pendingDispatch struct {
 	engineByNode           map[string]Provider
 	contributingBoundaries []string
 	pathDeclarations       []boundaryPathDeclaration
+	// contributorOrder lists the group's contributors in the order each first
+	// reached it: a Release's own nodes in the order it authored them, then the
+	// attachments in the order they were routed. It is what an assembler lists its
+	// contributors by; see [BoundaryInfo.ContributorOrder].
+	contributorOrder []string
 	// boundaryFiles are the files this group's contributors declared for the
 	// boundary's shared output, in node-processing order, each with the label of
 	// the contributor that declared it. They are written in the group's own
@@ -877,6 +882,14 @@ func (pd *pendingDispatch) contributorKeys() map[string]struct{} {
 		keys[id] = struct{}{}
 	}
 	return keys
+}
+
+// noteContributor records that id is a contributor of the group, at the position
+// it first reaches the group; a second call for the same id changes nothing.
+func (pd *pendingDispatch) noteContributor(id string) {
+	if !slices.Contains(pd.contributorOrder, id) {
+		pd.contributorOrder = append(pd.contributorOrder, id)
+	}
 }
 
 // producerOf is the recorded label for one of a dispatch group's per-node keys.
@@ -1663,6 +1676,7 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 				dispatch[key].nodeValues[contrib.nodeID] = contrib.values
 				dispatch[key].nodeValuesMapped[contrib.nodeID] = true
 			}
+			dispatch[key].noteContributor(contrib.nodeID)
 			if len(contrib.fragments) > 0 {
 				dispatch[key].intermediates[contrib.nodeID] = append(dispatch[key].intermediates[contrib.nodeID], contrib.fragments...)
 			}
@@ -2674,6 +2688,7 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 			dispatch[key].contributingBoundaries = append(dispatch[key].contributingBoundaries, bp)
 		}
 		dispatch[key].recordPathDeclaration(bp, pathEval)
+		dispatch[key].noteContributor(nodeID)
 		nodeFileMap := make(map[string][]byte, len(state.EmittedFiles))
 		nodeFormatMap := map[string]string{}
 		for _, f := range state.EmittedFiles {
@@ -3067,6 +3082,7 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 				placedOwn = append(placedOwn, f)
 			}
 		}
+		dispatch[dKey].noteContributor(syntheticNodeID)
 		if len(intermediates) > 0 {
 			dispatch[dKey].intermediates[syntheticNodeID] = append(dispatch[dKey].intermediates[syntheticNodeID], intermediates...)
 		}
@@ -3323,6 +3339,7 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 				}
 			}
 			info := BoundaryInfo{
+				ContributorOrder:       pd.contributorOrder,
 				BoundaryPath:           key.Path,
 				AggregateName:          graph.Metadata.AggregateName,
 				YAMLIndent:             input.YAMLIndent,
