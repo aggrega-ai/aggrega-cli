@@ -22,7 +22,7 @@ func TestPluginListCarriesTheSharedInputKindsValue(t *testing.T) {
 			}},
 		},
 	})
-	want := []string{"sourced", "synthesized", "artifacts-standalone"}
+	want := []string{"sourced", "synthesized", "artifacts-only", "artifacts-standalone"}
 	if !slices.Equal(doc.InputKinds, want) {
 		t.Errorf("inputKinds = %v, want %v", doc.InputKinds, want)
 	}
