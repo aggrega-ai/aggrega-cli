@@ -12,7 +12,7 @@ import (
 
 // TestBoundaryContributorsFollowTheOrderTheGroupReceivedThem pins that the
 // contributor list handed to an assembler follows the order the group carries,
-// which the orchestrator fills in the order the Release authored its nodes, and
+// which the orchestrator fills in the order the Aggregate declares its components, and
 // is not alphabetical. A contributor named only by its output directory is
 // listed too, and one the order does not name follows the rest in sorted order.
 func TestBoundaryContributorsFollowTheOrderTheGroupReceivedThem(t *testing.T) {

@@ -24,8 +24,8 @@ import (
 type recipeAssertionStage struct {
 	graph *types.IRGraph
 
-	// nodeIDs is the graph's node identities in the order the Release authored
-	// them — the order every walk over this graph visits nodes in.
+	// nodeIDs is the graph's node identities in the order the Aggregate declares its components,
+	// the order every walk over this graph visits nodes in.
 	nodeIDs []string
 
 	// recipes is the Recipe bound to each node, by node identity. A node no Recipe

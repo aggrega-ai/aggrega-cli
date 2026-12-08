@@ -621,7 +621,7 @@ func boundaryAssemblyCombines(mode string) bool {
 // path-derived naming.
 type BoundaryInfo struct {
 	// ContributorOrder lists the group's contributors in the order they reached it,
-	// which for a Release's own nodes is the order the Release authored them. An
+	// which for the graph's own nodes is the order the Aggregate declares their components. An
 	// assembler lists its contributors in this order; a contributor the list does
 	// not name follows those it does, sorted by identity.
 	ContributorOrder    []string

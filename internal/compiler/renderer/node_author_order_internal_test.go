@@ -22,7 +22,7 @@ func authoredFaultyNodes() *types.IRGraph {
 }
 
 // TestComponentAssertionsHaltOnTheFirstAuthoredNode pins that, when two nodes
-// both fail the Component's assertion, the halt names the node the Release lists
+// both fail the Component's assertion, the halt names the node the Aggregate declares
 // first.
 func TestComponentAssertionsHaltOnTheFirstAuthoredNode(t *testing.T) {
 	t.Parallel()
@@ -54,7 +54,7 @@ func TestRecipeAssertionsHaltOnTheFirstAuthoredNode(t *testing.T) {
 }
 
 // TestProvidesHaltOnTheFirstAuthoredNode pins that, when two nodes both carry a
-// locals template that fails, the halt names the node the Release lists first.
+// locals template that fails, the halt names the node the Aggregate declares first.
 func TestProvidesHaltOnTheFirstAuthoredNode(t *testing.T) {
 	t.Parallel()
 	recipe := &types.Recipe{

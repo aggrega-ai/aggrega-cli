@@ -176,7 +176,7 @@ func askRenderedName(ctx context.Context, engine any, in RenderedNameInput) (str
 //
 // # Determinism
 //
-// Nodes are walked in the order the Release authored them, so a guest that is
+// Nodes are walked in the order the Aggregate declares its components, so a guest that is
 // asked about several nodes is asked in the same order on every run of identical
 // input. The
 // answers are keyed by node, so the map's content is order-independent; the walk

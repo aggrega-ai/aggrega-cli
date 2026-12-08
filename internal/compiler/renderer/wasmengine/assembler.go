@@ -361,8 +361,8 @@ func orderedAnnotations(anns map[string]string) types.OrderedMap[string] {
 //
 // The set is every identity the group holds fragments, placed files or an output
 // directory for. It is listed in the order info.ContributorOrder gives, which is
-// the order the group received its contributors in (a Release's own nodes in the
-// order it authored them), so the assembler sees them as the author ordered them.
+// the order the group received its contributors in (the graph's own nodes in the
+// order the Aggregate declares their components), so the assembler sees them as the author ordered them.
 // A member that order does not name follows, sorted by identity, because nothing
 // authored a position for it.
 func contributorIDs(info renderer.BoundaryInfo) []string {

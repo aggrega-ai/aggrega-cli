@@ -50,8 +50,8 @@ func EvaluateRecipeAndFeatureRecipeAssertions(
 	if graph == nil {
 		return nil
 	}
-	// Nodes are visited in the order the Release authored them, so when several
-	// fail, the halt names the one listed first.
+	// Nodes are visited in the order the Aggregate declares its components, so when several
+	// fail, the halt names the one declared first.
 	nodeIDs := graph.Spec.Nodes.Keys()
 
 	for _, nodeID := range nodeIDs {

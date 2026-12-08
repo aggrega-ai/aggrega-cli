@@ -18,7 +18,7 @@ import (
 // assembling provider, each carrying a Recipe pipeline that defers to the
 // post-assembly replay, with the nodes authored in an order that is not
 // alphabetical. With no plugin resolver the replay reports one notice per record,
-// in replay order, so the notices name the nodes in the order the Release listed
+// in replay order, so the notices name the nodes in the order the Aggregate declared
 // them.
 func TestDeferredPatchReplayFollowsAuthorOrder(t *testing.T) {
 	t.Parallel()
