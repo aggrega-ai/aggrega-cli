@@ -72,6 +72,9 @@ func TestInspectFeatureShowsBaseValuesThroughExtends(t *testing.T) {
 					t.Errorf("output missing %q; got:\n%s", want, out)
 				}
 			}
+			if strings.Contains(out, "__source_origin") {
+				t.Errorf("output carries merge provenance, which is not schema; got:\n%s", out)
+			}
 		})
 	}
 

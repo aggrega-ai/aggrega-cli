@@ -13,6 +13,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredshape"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
+	"github.com/aggrega-ai/aggrega-cli/pkg/validator/merger"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -128,7 +129,7 @@ func renderComposedFeatureSchema(ctx context.Context, rw *workspaceconfig.Resolv
 		return err
 	}
 	if composed, ok := resolver.CompileFeatureSchema(lookup, identifier); ok && sameAuthoredFeatureSchema(lookup, identifier, feat) {
-		out, err := yaml.Marshal(composed)
+		out, err := yaml.Marshal(merger.WithoutProvenance(composed))
 		if err != nil {
 			return fmt.Errorf("render composed schema: %w", err)
 		}

@@ -290,3 +290,45 @@ func applyProvenance(s *jsonschema.Schema, path string, provenance map[string]ma
 		applyProvenance(sub, joinPath(path, "definitions."+k), provenance)
 	}
 }
+
+// WithoutProvenance returns a deep copy of a compiled schema with every
+// provenance entry removed: the reserved key the merge attaches to each node it
+// attributes to a contributing schema. The input is not modified. A reader that
+// shows a merged schema as a contract, rather than as a record of where each
+// keyword came from, prints this copy so merge bookkeeping is not mistaken for
+// schema. Maps and lists nest to any depth; other values are shared with the
+// input.
+func WithoutProvenance(schema map[string]any) map[string]any {
+	if schema == nil {
+		return nil
+	}
+	return withoutProvenance(schema).(map[string]any)
+}
+
+func withoutProvenance(v any) any {
+	switch t := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		for k, val := range t {
+			if k == provenanceKey {
+				continue
+			}
+			out[k] = withoutProvenance(val)
+		}
+		return out
+	case []any:
+		out := make([]any, len(t))
+		for i, val := range t {
+			out[i] = withoutProvenance(val)
+		}
+		return out
+	case []map[string]any:
+		out := make([]map[string]any, len(t))
+		for i, val := range t {
+			out[i] = withoutProvenance(val).(map[string]any)
+		}
+		return out
+	default:
+		return v
+	}
+}
