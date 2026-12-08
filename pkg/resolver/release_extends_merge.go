@@ -4,10 +4,10 @@
 package resolver
 
 import (
-	"fmt"
 	"sort"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -72,7 +72,7 @@ func ResolveReleaseExtends(
 	var shapeView constraint.DocumentView = shapeFacts
 	if refusals := FindingsFromObjections(
 		constraint.RunOnDocument("", shapeView, releaseChainComposesOneRoutingShape),
-		fmt.Sprintf("Release %s", child.Path),
+		cerrors.EntityLabel("Release", child.Path),
 	); len(refusals) > 0 {
 		// The rule is invoked once and objects about the composition as a whole,
 		// so the first refusal is the only one there can be.
@@ -89,7 +89,7 @@ func ResolveReleaseExtends(
 	advisories := FindingsFromObjections(
 		constraint.RunOnDocument("", advisoryView,
 			inheritedBoundaryDirectoryResolvesWhereItsParentWrites),
-		fmt.Sprintf("Release %s", child.Path),
+		cerrors.EntityLabel("Release", child.Path),
 	)
 	out := make([]error, 0, len(advisories))
 	for _, advisory := range advisories {

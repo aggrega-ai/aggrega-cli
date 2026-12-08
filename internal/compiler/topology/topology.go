@@ -9,6 +9,7 @@ import (
 	"fmt"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -1108,9 +1109,9 @@ func guardSubAggregateNodes(flat *flattenResult, edges []NormalizedEdge, cfg Bui
 	if catalog.Component == nil {
 		return nil
 	}
-	entity := "Aggregate"
+	entity := cerrors.EntityLabel("Aggregate", "")
 	if cfg.ResolveResult != nil && cfg.ResolveResult.Aggregate != nil {
-		entity = fmt.Sprintf("Aggregate %s", cfg.ResolveResult.Aggregate.Metadata.Name)
+		entity = cerrors.EntityLabel("Aggregate", cfg.ResolveResult.Aggregate.Metadata.Name)
 	}
 	var release *types.Release
 	releasePath := ""
@@ -1509,10 +1510,10 @@ func guardModuleDocuments(
 // A document whose name is empty is named by its kind alone, which keeps a
 // diagnostic from carrying a trailing space where a name should be.
 func releaseEntityName(release *types.Release) string {
-	if release == nil || release.Metadata.Name == "" {
-		return "Release"
+	if release == nil {
+		return cerrors.EntityLabel("Release", "")
 	}
-	return "Release " + release.Metadata.Name
+	return cerrors.EntityLabel("Release", release.Metadata.Name)
 }
 
 // authoredAttachments re-projects the per-node attachment slice flattening

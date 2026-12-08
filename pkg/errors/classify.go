@@ -92,3 +92,16 @@ func ClassifyEntityCategory(entity string) (Category, bool) {
 	}
 	return ClassifyEntityKind(parts[0])
 }
+
+// EntityLabel builds the "<Kind> <metadata.name>" reference a finding's entity
+// carries: the kind word, a space and the name, or the kind alone when the name
+// is empty, so a label never ends in a space. It is the one constructor of that
+// shape and the counterpart of [ClassifyEntityCategory], which reads the kind
+// word back out of it; a finding site builds its label here rather than
+// spelling the kind and the separator itself.
+func EntityLabel(kind, name string) string {
+	if name == "" {
+		return kind
+	}
+	return kind + " " + name
+}

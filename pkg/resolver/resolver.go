@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator/envelope"
 	"go.yaml.in/yaml/v3"
@@ -290,7 +291,7 @@ func resolveFromInputs(ctx context.Context, in ResolveInputs) (*ResolveResult, e
 	// is also what the reader opens.
 	if refusals := FindingsFromObjections(
 		constraint.RunOnDocument(in.AggregatePath, presented, aggregateTextParsesAsATemplate),
-		fmt.Sprintf("Aggregate %s", in.AggregatePath),
+		cerrors.EntityLabel("Aggregate", in.AggregatePath),
 	); len(refusals) > 0 {
 		// The rule is invoked once per document and objects about the document as
 		// a whole, so the first refusal is the only one there can be.
@@ -349,7 +350,7 @@ func resolveFromInputs(ctx context.Context, in ResolveInputs) (*ResolveResult, e
 			presented,
 			declaredParameterRead,
 		),
-		fmt.Sprintf("Aggregate %s", agg.Metadata.Name),
+		cerrors.EntityLabel("Aggregate", agg.Metadata.Name),
 	)
 
 	// The components a routing entry routes in without naming them are named under

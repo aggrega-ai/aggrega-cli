@@ -6,11 +6,11 @@ package ir
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
 	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -313,11 +313,11 @@ func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, Fea
 	declaredComponentLeaves := topology.DeclaredComponentLeaves(cfg.CatalogLookup)
 	var attachmentErrs []*resolver.ResolverError
 	var attachmentParams map[string]any
-	attachmentEntity := "Aggregate"
+	attachmentEntity := cerrors.EntityLabel("Aggregate", "")
 	if res != nil {
 		attachmentParams = res.Parameters
 		if res.Aggregate != nil {
-			attachmentEntity = fmt.Sprintf("Aggregate %s", res.Aggregate.Metadata.Name)
+			attachmentEntity = cerrors.EntityLabel("Aggregate", res.Aggregate.Metadata.Name)
 		}
 	}
 

@@ -4,9 +4,8 @@
 package resolver
 
 import (
-	"fmt"
-
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -91,7 +90,7 @@ func RunModuleGuards(
 // components once flattened, so a reader comparing two findings about one module
 // reads the same document named the same way.
 func ModuleDocumentEntity(agg *types.Aggregate) string {
-	return fmt.Sprintf("Aggregate %s", agg.Metadata.Name)
+	return cerrors.EntityLabel("Aggregate", agg.Metadata.Name)
 }
 
 // runModuleRules asks the rules [RunModuleGuards] states, over one module's

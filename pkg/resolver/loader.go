@@ -10,6 +10,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/pkg/digest"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator/envelope"
 	"go.yaml.in/yaml/v3"
@@ -269,10 +270,7 @@ func rejectDuplicateBoundaryComponents(rel *types.Release, path string) error {
 	if rel == nil {
 		return nil
 	}
-	entity := "Release"
-	if rel.Metadata.Name != "" {
-		entity = fmt.Sprintf("Release %s", rel.Metadata.Name)
-	}
+	entity := cerrors.EntityLabel("Release", rel.Metadata.Name)
 	presented := newReleaseDocumentView(path, rel)
 	objections, err := constraint.RunOnBoundaryPlacements(
 		nil,

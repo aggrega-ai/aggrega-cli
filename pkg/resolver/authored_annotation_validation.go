@@ -5,9 +5,9 @@ package resolver
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -271,7 +271,7 @@ func annotationInjectedBy(result *ResolveResult, entry constraint.AuthoredAnnota
 // to it raises.
 func aggregateDocumentName(aggregate *types.Aggregate) string {
 	if aggregate == nil {
-		return "Aggregate"
+		return cerrors.EntityLabel("Aggregate", "")
 	}
-	return fmt.Sprintf("Aggregate %s", aggregate.Metadata.Name)
+	return cerrors.EntityLabel("Aggregate", aggregate.Metadata.Name)
 }

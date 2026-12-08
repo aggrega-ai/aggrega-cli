@@ -4,9 +4,8 @@
 package resolver
 
 import (
-	"fmt"
-
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -86,7 +85,7 @@ func RunAdvisories(
 	// or the separation that keeps an advisory advisory goes with it.
 	contracts := newNormalizedView(na, release, catalog, parameters)
 	return runDeclaredAdvisories(cancelled, contracts, recipeFor,
-		fmt.Sprintf("Aggregate %s", agg.Metadata.Name))
+		cerrors.EntityLabel("Aggregate", agg.Metadata.Name))
 }
 
 // runDeclaredAdvisories asks every advisory rule whose facts are complete before

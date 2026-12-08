@@ -8,6 +8,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -401,7 +402,7 @@ func RunGuards(
 	contracts := newNormalizedView(na, release, catalog, parameters)
 
 	errs, err := runDeclaredRules(cancelled, contracts, releaseSource,
-		fmt.Sprintf("Aggregate %s", agg.Metadata.Name), releaseDocumentName(release))
+		cerrors.EntityLabel("Aggregate", agg.Metadata.Name), releaseDocumentName(release))
 	if err != nil {
 		return nil, err
 	}
@@ -429,7 +430,7 @@ func contractCompileFailures(v *normalizedView) []*ResolverError {
 	out := make([]*ResolverError, 0, len(failures))
 	for _, f := range failures {
 		out = append(out, &ResolverError{
-			Entity:  fmt.Sprintf("Component %s", f.ComponentType),
+			Entity:  cerrors.EntityLabel("Component", f.ComponentType),
 			Field:   contractField(f),
 			Message: f.Err.Error(),
 			Advice:  ContractCompileFailureAdvice,
@@ -471,9 +472,9 @@ func contractField(f ContractResolutionFailure) string {
 // about exists, so no rule attributed to it raises.
 func releaseDocumentName(release *types.Release) string {
 	if release == nil {
-		return "Release"
+		return cerrors.EntityLabel("Release", "")
 	}
-	return fmt.Sprintf("Release %s", release.Metadata.Name)
+	return cerrors.EntityLabel("Release", release.Metadata.Name)
 }
 
 // runDeclaredRules asks every rule declared over the two pre-flatten documents.
