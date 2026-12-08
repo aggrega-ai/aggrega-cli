@@ -83,17 +83,17 @@ func TestInvokeExportUndeclared(t *testing.T) {
 }
 
 // TestLoadAndDescribeFixture exercises the live gate end-to-end against
-// the frp-step Go fixture: load, describe(), validate, then dispatch the
+// the pipeline-step Go fixture: load, describe(), validate, then dispatch the
 // declared step export. Skips cleanly when the PDK source or the TinyGo
 // toolchain is absent.
 func TestLoadAndDescribeFixture(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 
 	loader := &Loader{}
 	ctx := context.Background()
 
 	plugin, desc, err := loader.LoadAndDescribe(ctx, PluginSpec{
-		Name: "frp-step-go",
+		Name: "pipeline-step-go",
 		Path: pluginPath,
 	})
 	if err != nil {

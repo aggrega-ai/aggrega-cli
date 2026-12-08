@@ -48,7 +48,7 @@ import (
 // point instead of taking the caller's, and the withdrawn arm validates exactly
 // as the control does.
 func TestAPluginValidationWhoseContextHasAlreadyEndedLoadsNoGuest(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 
 	// The declared type is the one the fixture's own describe() reports. Naming a
 	// different one would fail both arms at the type cross-check, before the load,

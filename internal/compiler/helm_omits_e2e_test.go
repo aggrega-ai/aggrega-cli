@@ -210,7 +210,7 @@ func TestHelmOmits_ALeftOutDocumentReachesNoDuplicateNameCheck(t *testing.T) {
 // step that removes nothing cannot have been handed what the output lacks.
 func TestHelmOmits_APipelineStepIsNeverHandedALeftOutDocument(t *testing.T) {
 	catalogPaths := stageColocatedCatalog(t, []string{"testdata/helm-omits/catalog"}, map[string]string{
-		"pipeline-step/patch": "frp-step-patch-rust.wasm",
+		"pipeline-step/patch": "pipeline-step-patch-rust.wasm",
 	})
 	t.Parallel()
 

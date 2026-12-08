@@ -15,7 +15,7 @@ import (
 // describe(): a list equal to what the plugin reports passes; a narrowed list
 // passes and draws the under-declaration notice; a list naming a capability the
 // plugin does not report halts with ErrWasmContractMismatch naming that
-// capability. The frp-step-go fixture is a pipeline step reporting helm and
+// capability. The pipeline-step-go fixture is a pipeline step reporting helm and
 // helm-chart.
 func TestValidatePlugin_CapabilityListNamesOnlyReportedCapabilities(t *testing.T) {
 	wasmBytes := loadFrpStepGoBytes(t)

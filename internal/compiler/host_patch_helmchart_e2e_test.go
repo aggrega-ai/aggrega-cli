@@ -73,7 +73,7 @@ func TestHostPatchHelmchart_PerNodeHostPatch(t *testing.T) {
 
 	// PATCH landed: the guest content-selected the host values.yaml and added
 	// the env var under the environment block.
-	if !strings.Contains(got, "INJECTED_BY_FEATURE: frp-step-host-patch") {
+	if !strings.Contains(got, "INJECTED_BY_FEATURE: pipeline-step-host-patch") {
 		t.Errorf("host values.yaml missing the injected env var; got:\n%s", got)
 	}
 	// Byte-faithful node-span surgery: the leading comment and the pre-existing

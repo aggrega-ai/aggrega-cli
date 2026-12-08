@@ -437,14 +437,14 @@ func TestDispatchPublishingLinterBatch(t *testing.T) {
 
 // TestDispatchPublishingLinterRejectsNonLinter proves the linter socket halts a
 // guest whose describe() reports a non-linter plugin type. The dispatcher declares
-// the expected linter type on the spec, so loading the frp-step guest — a
+// the expected linter type on the spec, so loading the pipeline-step guest — a
 // well-formed guest that otherwise loads and describes cleanly — at the linter
 // socket fails the shared load gate's type-match check with
 // ErrWasmPluginTypeMismatch rather than proceeding to invoke a lint_ export the
 // guest does not declare. Exercises a real non-linter guest; skips cleanly when the
 // toolchain is absent.
 func TestDispatchPublishingLinterRejectsNonLinter(t *testing.T) {
-	nonLinter := wasmtest.EnsureFixtureBytes(t, "frp-step-go.wasm")
+	nonLinter := wasmtest.EnsureFixtureBytes(t, "pipeline-step-go.wasm")
 	_, err := validator.DispatchPublishingLinter(context.Background(), linterSpec(nonLinter), "", validator.LinterInput{
 		RuleID:     "name-shape",
 		EntityKind: "Component",

@@ -171,7 +171,7 @@ func requireWarmRepullIsServedFromTheCache(t *testing.T, reg *stoppableRegistry,
 // fill a build performs, and with the registry stopped. Every one of them must
 // write the lockfile the cold pull wrote, byte for byte.
 func TestIntegration_WarmRePullWritesTheColdPullsLockfile(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	std := standardCatalogDir(t)
 	reg := startStoppableRegistry(t)
 
@@ -225,7 +225,7 @@ func TestIntegration_WarmRePullWritesTheColdPullsLockfile(t *testing.T) {
 // required and cannot be looked up halts a pull, so a re-pull that still sent the
 // cached .wasm to the signature pass would fail outright.
 func TestIntegration_WarmRePullKeepsTheSignatureFact(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	std := standardCatalogDir(t)
 	privPEM, pubPEM, err := signing.GenerateKeyedPEM()
 	if err != nil {

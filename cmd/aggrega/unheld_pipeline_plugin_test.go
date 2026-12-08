@@ -249,7 +249,7 @@ func TestAPullAndItsBuildRefuseAPipelinePluginNoSourceHolds(t *testing.T) {
 	})
 
 	t.Run("the Plugin sits in a catalog directory, then is removed", func(t *testing.T) {
-		guest, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm"))
+		guest, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm"))
 		if err != nil {
 			t.Fatalf("read the guest fixture: %v", err)
 		}

@@ -56,7 +56,7 @@ func hostPatchHelmchartCatalog(t *testing.T) []string {
 		"testdata/host-patch-helmchart/catalog/base",
 		"testdata/host-patch-helmchart/catalog/recipes/helm-chart",
 	}, map[string]string{
-		"pipeline-step/host-patch": "frp-step-host-patch-rust.wasm",
+		"pipeline-step/host-patch": "pipeline-step-host-patch-rust.wasm",
 	})
 }
 
@@ -78,7 +78,7 @@ func TestBoundaryDeclaredComponentScopeAttachment_HostPatchReachesHost(t *testin
 	// The /host PATCH ran against the component the boundary holds: the host
 	// chart's values.yaml carries the injected env var.
 	values := string(findArtifactBySuffix(t, result.Artifacts, "charts/api/values.yaml"))
-	if !strings.Contains(values, "INJECTED_BY_FEATURE: frp-step-host-patch") {
+	if !strings.Contains(values, "INJECTED_BY_FEATURE: pipeline-step-host-patch") {
 		t.Errorf("the boundary-declared attachment's /host PATCH did not reach the host's "+
 			"rendered values; got:\n%s", values)
 	}

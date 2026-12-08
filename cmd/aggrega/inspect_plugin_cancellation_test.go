@@ -39,7 +39,7 @@ import (
 // instead of taking the caller's, and the withdrawn arm prints the same export
 // contract the control does.
 func TestAnInspectWhoseRunHasAlreadyEndedDescribesNoGuest(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 
 	var live bytes.Buffer
 	if err := inspectRawPlugin(context.Background(), &live, pluginPath); err != nil {

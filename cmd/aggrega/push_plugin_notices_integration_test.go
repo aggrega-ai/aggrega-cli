@@ -29,7 +29,7 @@ import (
 // verifies the publication under the pinned key.
 func TestIntegration_PluginNoticesAndSBOM_RoundTrip_OverHTTP(t *testing.T) {
 	ctx := context.Background()
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	host := startRegistry(t, nil)
 	notices, sbom := writeNoticesFiles(t)
 

@@ -592,7 +592,7 @@ func TestIntegration_Capstone_LintAndExample(t *testing.T) {
 // by content digest. spec.plugin is the digest-free artifact identity
 // (oci://<host>/plugin/<pluginType>/<name>); the version comes from
 // metadata.version, so the version tag resolves to both the entity and the .wasm
-// at once. The entity's authored exports agree with the committed frp-step-go
+// at once. The entity's authored exports agree with the committed pipeline-step-go
 // fixture's describe() (export "step", operates=patch, scope=own), so the
 // publish-time cross-check passes. name is the plugin's BARE metadata.name (e.g.
 // "patch-server"); the socket is pipelineStepPluginType. pluginPath is the pre-built
@@ -672,7 +672,7 @@ spec:
 func TestIntegration_PipelinePluginPinning_RoundTrip(t *testing.T) {
 	// Resolve the committed .wasm fixture BEFORE any chdir (fixture resolution
 	// walks up from cwd); a clean skip if the toolchain is absent.
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 
 	// The helm PROVIDER-rendering plugin is core infrastructure: its entity ships
 	// in the standard catalog and its .wasm is embedded in the binary. It is
@@ -697,7 +697,7 @@ func TestIntegration_PipelinePluginPinning_RoundTrip(t *testing.T) {
 
 	// A controlled fixture catalog: a Component implemented by a pipeline-bearing
 	// Recipe, and a (secret) Feature implemented by a pipeline-bearing FeatureRecipe.
-	// The committed frp-step-go fixture self-describes as a helm/helm-chart
+	// The committed pipeline-step-go fixture self-describes as a helm/helm-chart
 	// compatible pipeline-step plugin that content-selects a Deployment, PATCHes an
 	// own-scope annotation, and EMITs an own-scope ConfigMap. So the fixture
 	// catalog renders under the helm provider: the Recipe produces a Deployment the
@@ -1040,7 +1040,7 @@ func assertSinglePluginManifest(t *testing.T, host, name, version, wantWasmDiges
 // consumer workspace (aggregate / manifest / release / workspace config) wired to
 // build that Component over the registry at host. The step's guest must
 // self-describe as a helm-compatible pipeline-step plugin (export "step", patch,
-// own-scope), as the frp-step-go fixture and the spinning-step guest both do, so
+// own-scope), as the pipeline-step-go fixture and the spinning-step guest both do, so
 // the Recipe renders under the helm provider and the build invokes the plugin.
 // Returns the consumer workspace path (not yet chdir'd into).
 //
@@ -1171,7 +1171,7 @@ spec:
 // guest's language runtime; that halt names the same authored ceiling and is the
 // same proof.
 //
-// The success arm publishes the frp-step-go fixture against the SAME catalog +
+// The success arm publishes the pipeline-step-go fixture against the SAME catalog +
 // workspace shape with a generous runtime.timeoutMs, and the build completes: an
 // authored runtime block travels publish → pull → build without disturbing a
 // build whose guest Calls meet it. The arms differ in their guest as well as in
@@ -1183,7 +1183,7 @@ func TestIntegration_PipelinePlugin_RuntimeTimeoutFlowsToBuild(t *testing.T) {
 	// directory. The fixture skips cleanly if its toolchain is absent; the
 	// spinning guest is plain Go targeting wasip1, which ships with every Go
 	// distribution, so it has no skip path.
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	spinningSrc, err := filepath.Abs(filepath.Join("..", "..", "internal", "wasm", "testdata", "spinning-step"))
 	if err != nil {
 		t.Fatalf("resolve guest source: %v", err)

@@ -37,7 +37,7 @@ import (
 // comparison must report the artifact missing there; if it did not, agreement
 // below would say nothing about whether the reconstruction can see the rows.
 func TestIntegration_RegistryPipelinePlugin_PullAndReconstructionAgree(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	std := standardCatalogDir(t)
 	f := writeRegistryPluginFixture(t, startRegistry(t, nil), pluginPath, std, true)
 	t.Chdir(f.root)

@@ -20,7 +20,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator/envelope"
 )
 
-// versionedStepEntity renders the Plugin entity the frp-step-go fixture agrees
+// versionedStepEntity renders the Plugin entity the pipeline-step-go fixture agrees
 // with (export "step", operates patch, scope own) at the given metadata.version.
 // withABI false omits spec.abiVersion, a field the Plugin schema requires, and
 // changes nothing else.
@@ -46,15 +46,15 @@ spec:
 `, version, abi)
 }
 
-// stepGuest returns the frp-step-go fixture reporting version through
+// stepGuest returns the pipeline-step-go fixture reporting version through
 // describe(): the unstamped fixture where version is the one it reports by
 // default, and a build stamped with version otherwise.
 func stepGuest(t *testing.T, version string) string {
 	t.Helper()
 	if version == "1.0.0" {
-		return wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+		return wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	}
-	return wasmtest.EnsureStampedFixtureBuilt(t, "frp-step-go.wasm", version)
+	return wasmtest.EnsureStampedFixtureBuilt(t, "pipeline-step-go.wasm", version)
 }
 
 // publishBothWays publishes entityYAML over the guest at pluginPath through the

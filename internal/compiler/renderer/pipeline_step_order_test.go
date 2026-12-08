@@ -32,7 +32,7 @@ import (
 // channel iterates its keys alphabetically by design, so the order is read from
 // the channel itself, and the later step proves each value reached a template.
 func TestPipelineStep_TypeScriptStepKeepsTheAuthoredOrder(t *testing.T) {
-	path := wasmtest.EnsureFixtureBuilt(t, "frp-typescript.wasm")
+	path := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-typescript.wasm")
 	lookup := pluginpath.NewResolver(
 		pluginpath.ResolutionContext{Override: path}, pluginpath.PinPostureNone, pluginpath.PinMaps{}).Resolve
 
@@ -41,8 +41,8 @@ func TestPipelineStep_TypeScriptStepKeepsTheAuthoredOrder(t *testing.T) {
 	own.Set("svc.yaml", frp.Unit{Token: "svc.yaml", MediaType: "application/yaml", Tree: json.RawMessage(`{"kind":"Service","metadata":{"name":"web"}}`)})
 
 	steps := []types.PipelineStep{
-		{ID: "echo", Plugin: "frp-typescript.wasm", Function: "step", With: "zeta: z\n\"10\": ten\nalpha: a\n"},
-		{ID: "read", Plugin: "frp-typescript.wasm", Function: "step",
+		{ID: "echo", Plugin: "pipeline-step-typescript.wasm", Function: "step", With: "zeta: z\n\"10\": ten\nalpha: a\n"},
+		{ID: "read", Plugin: "pipeline-step-typescript.wasm", Function: "step",
 			With: "first: \"{{ .steps.echo.outputs.zeta }}\"\nsecond: \"{{ index .steps.echo.outputs \"10\" }}\"\nthird: \"{{ .steps.echo.outputs.alpha }}\"\n"},
 	}
 	eval := func(name, text string, data any) (string, error) {

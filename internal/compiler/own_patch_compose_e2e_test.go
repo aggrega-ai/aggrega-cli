@@ -29,7 +29,7 @@ func ownPatchComposeFixtureInput(t *testing.T) pipelinetest.Input {
 		"testdata/own-patch-compose/catalog/base",
 		"testdata/own-patch-compose/catalog/recipes/compose",
 	}, map[string]string{
-		"pipeline-step/own-patch-compose": "frp-step-own-patch-compose-rust.wasm",
+		"pipeline-step/own-patch-compose": "pipeline-step-own-patch-compose-rust.wasm",
 	})
 	return pipelinetest.Input{
 		ReleasePath:  "testdata/own-patch-compose/release.yaml",
@@ -57,7 +57,7 @@ func TestOwnPatchCompose_PostAssemblyOwnPatch(t *testing.T) {
 	// PATCH landed post-assembly: the guest content-selected the merged compose
 	// document and added the env var under the component service's environment
 	// block — at OWN scope (the Recipe patching its own output).
-	if !strings.Contains(got, "INJECTED_BY_OWN_PIPELINE: frp-step-own-patch-compose") {
+	if !strings.Contains(got, "INJECTED_BY_OWN_PIPELINE: pipeline-step-own-patch-compose") {
 		t.Errorf("merged docker-compose.yaml missing the own-scope injected env var; got:\n%s", got)
 	}
 	// Byte-faithful node-span surgery: the pre-existing env var the recipe's

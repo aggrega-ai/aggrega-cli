@@ -217,7 +217,7 @@ func signedPluginWorkspaceConfigBody(host string, pinnedPubPEM []byte) string {
 func TestIntegration_PullCommandVerifiesSignedPlugin_Keyed(t *testing.T) {
 	// Resolve the committed .wasm fixture BEFORE any chdir (fixture discovery
 	// walks up from cwd); a clean skip if the toolchain is absent.
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 
 	// The core helm PROVIDER-rendering plugin ships in the standard catalog with
 	// its .wasm embedded in the binary; supply it locally (resolved before any

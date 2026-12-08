@@ -54,7 +54,7 @@ Two classes of fixture exercise the firewall:
   `policy-validator-rust.wasm` (Cargo `wasm32-unknown-unknown`). These
   emit zero WASI imports and load with no import-firewall work.
 - **WASI-importing fixtures** — `label-transform-go.wasm`,
-  `policy-validator-go.wasm`, `frp-step-go.wasm` (standard Go
+  `policy-validator-go.wasm`, `pipeline-step-go.wasm` (standard Go
   `GOOS=wasip1` reactors), `label-transform-typescript.wasm`,
   `policy-validator-typescript.wasm` (extism-js + QuickJS runtime), and
   `wasi-probe-rust.wasm` (Cargo `wasm32-wasip1`). Each imports a subset

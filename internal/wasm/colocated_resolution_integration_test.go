@@ -24,7 +24,7 @@ import (
 // + describes through the gate. It proves the co-located resolution → verified
 // bytes → load path a no-embed (aggrega-light) binary relies on.
 func TestColocatedResolvedPluginLoadsThroughGate(t *testing.T) {
-	src := ensureFixtureBuilt(t, "frp-step-patch-rust.wasm")
+	src := ensureFixtureBuilt(t, "pipeline-step-patch-rust.wasm")
 	content, err := os.ReadFile(src)
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)
@@ -32,11 +32,11 @@ func TestColocatedResolvedPluginLoadsThroughGate(t *testing.T) {
 
 	// A non-OCI artifact reference so a miss falls through to the exhaustion
 	// halt rather than the OCI-not-wired hint.
-	const ref = "frp-step-patch:1.0.0"
+	const ref = "pipeline-step-patch:1.0.0"
 	// The co-located dir mirrors the unpacked-artifact layout: the entity and its
 	// module sit together. The resolver reads only the module; the entity beside
 	// it documents the layout the catalog loader indexes.
-	dir := filepath.Join(t.TempDir(), "plugin", "frp-step-patch", "1.0.0")
+	dir := filepath.Join(t.TempDir(), "plugin", "pipeline-step-patch", "1.0.0")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestColocatedResolvedPluginLoadsThroughGate(t *testing.T) {
 
 	loader := &wasm.Loader{}
 	plugin, desc, err := loader.LoadAndDescribe(context.Background(), wasm.PluginSpec{
-		Name:  "frp-step-patch",
+		Name:  "pipeline-step-patch",
 		Bytes: resolved.Bytes,
 	})
 	if err != nil {
@@ -87,8 +87,8 @@ func TestColocatedResolvedPluginLoadsThroughGate(t *testing.T) {
 // message tells the author to place the module beside its Plugin entity in the
 // directory the reference is mapped to.
 func TestColocatedMissFallsThroughToExhaustionHalt(t *testing.T) {
-	const ref = "frp-step-patch:1.0.0"
-	emptyDir := filepath.Join(t.TempDir(), "plugin", "frp-step-patch", "1.0.0")
+	const ref = "pipeline-step-patch:1.0.0"
+	emptyDir := filepath.Join(t.TempDir(), "plugin", "pipeline-step-patch", "1.0.0")
 	if err := os.MkdirAll(emptyDir, 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
@@ -113,8 +113,8 @@ func TestColocatedMissFallsThroughToExhaustionHalt(t *testing.T) {
 // from the lockfile pin halts at resolution — the drifted bytes never reach the
 // loader.
 func TestColocatedPinMismatchHaltsBeforeLoad(t *testing.T) {
-	const ref = "frp-step-patch:1.0.0"
-	dir := filepath.Join(t.TempDir(), "plugin", "frp-step-patch", "1.0.0")
+	const ref = "pipeline-step-patch:1.0.0"
+	dir := filepath.Join(t.TempDir(), "plugin", "pipeline-step-patch", "1.0.0")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}

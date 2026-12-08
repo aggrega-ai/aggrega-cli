@@ -36,7 +36,7 @@ const soakForcedGCEvery = 500
 const soakTimeout = 90 * time.Second
 
 // TestFRPStepGCSoakDeterministicAndNoHang is the sustained-load canary
-// for the std-Go wasip1 frp-step guest through the real loader. It
+// for the std-Go wasip1 pipeline-step guest through the real loader. It
 // loads one plugin instance and invokes step soakCallCount times over
 // the same input, forcing host GC periodically, and asserts:
 //
@@ -52,14 +52,14 @@ const soakTimeout = 90 * time.Second
 // so the fixture build does not skip for a missing toolchain (it skips
 // only when the PDK source itself is absent).
 func TestFRPStepGCSoakDeterministicAndNoHang(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 
 	ctx, cancel := context.WithTimeout(context.Background(), soakTimeout)
 	defer cancel()
 
 	loader := &wasm.Loader{}
 	plugin, desc, err := loader.LoadAndDescribe(ctx, wasm.PluginSpec{
-		Name: "frp-step-go",
+		Name: "pipeline-step-go",
 		Path: pluginPath,
 	})
 	if err != nil {

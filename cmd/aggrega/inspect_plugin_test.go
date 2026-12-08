@@ -17,11 +17,11 @@ import (
 // inspect --plugin <path> reads a raw .wasm and prints the host functions it
 // imports via the single derivation primitive, labelled as derived from the
 // binary and not yet recorded, naming the command that records it. The
-// frp-step-go fixture imports no custom host functions, so the view reports none
+// pipeline-step-go fixture imports no custom host functions, so the view reports none
 // — exercising the derive path against a real toolchain-built binary.
 func TestInspectRawPlugin_DerivesFromBinary(t *testing.T) {
 	t.Parallel()
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	if _, err := os.Stat(pluginPath); err != nil {
 		t.Fatalf("fixture missing: %v", err)
 	}
@@ -32,7 +32,7 @@ func TestInspectRawPlugin_DerivesFromBinary(t *testing.T) {
 	out := buf.String()
 	const want = "\nhostFunctions (derived from binary, not yet recorded by aggrega plugin sync): (none)\n"
 	if !strings.Contains(out, want) {
-		t.Errorf("the frp-step-go fixture imports no custom host functions, so the view should print the whole line %q; got:\n%s", want, out)
+		t.Errorf("the pipeline-step-go fixture imports no custom host functions, so the view should print the whole line %q; got:\n%s", want, out)
 	}
 }
 

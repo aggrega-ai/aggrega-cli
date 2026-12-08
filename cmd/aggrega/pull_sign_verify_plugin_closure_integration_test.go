@@ -99,7 +99,7 @@ func fetchPublishedPlugin(t *testing.T, host, name, version string) signedPlugin
 // signed once — the single signature transitively covers the .wasm.
 func publishSignedPluginToRegistry(t *testing.T, signer signing.Signer) signedPluginPublication {
 	t.Helper()
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	host := startRegistry(t, nil)
 
 	const name = "patch-server"
@@ -129,7 +129,7 @@ func publishSignedPluginToRegistry(t *testing.T, signer signing.Signer) signedPl
 // publishSignedPluginToRegistry.
 func publishUnsignedPluginToRegistry(t *testing.T) signedPluginPublication {
 	t.Helper()
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	host := startRegistry(t, nil)
 
 	const name = "patch-server"

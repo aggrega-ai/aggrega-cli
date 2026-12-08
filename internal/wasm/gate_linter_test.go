@@ -21,7 +21,7 @@ import (
 // describe(), validate the returned descriptor against the host
 // contract, then dispatch the declared lint_rules export. It is the
 // linter counterpart to TestLoadAndDescribeFixture (which covers the
-// frp-step fixture); together they prove the gate over two of the
+// pipeline-step fixture); together they prove the gate over two of the
 // three plugin types against real guests.
 //
 // The lint_rules invocation is the Pattern B handshake: the host

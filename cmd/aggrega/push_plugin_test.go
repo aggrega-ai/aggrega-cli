@@ -46,7 +46,7 @@ func (p *memStorePuller) Pull(ctx context.Context, reference, tag string) (*oci.
 func (p *memStorePuller) RegistryPrefix() string { return "hub.aggrega.ai" }
 
 // agreeingPluginEntity is a Plugin entity whose authored export claim
-// agrees with the frp-step-go fixture's describe() (export "step",
+// agrees with the pipeline-step-go fixture's describe() (export "step",
 // operates=patch, scope=own, no custom host functions). Its bare identity
 // (metadata.name) is its artifact reference; the entity carries no separate
 // artifact field.
@@ -67,14 +67,14 @@ spec:
       scope: own
 `
 
-// writeAgreeingPlugin builds the frp-step-go fixture, writes the agreeing
+// writeAgreeingPlugin builds the pipeline-step-go fixture, writes the agreeing
 // entity into a fresh tempdir, chdirs into it, and returns that directory (so
 // the caller can declare it as the workspace it resolves), the entity path, the
 // .wasm path, and the .wasm content digest. Skips cleanly when the Wasm
 // toolchain is absent.
 func writeAgreeingPlugin(t *testing.T) (wsRoot, entityPath, pluginPath, contentDigest string) {
 	t.Helper()
-	pluginPath = wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath = wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	wasmBytes, err := os.ReadFile(pluginPath)
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)
@@ -83,7 +83,7 @@ func writeAgreeingPlugin(t *testing.T) (wsRoot, entityPath, pluginPath, contentD
 
 	root := t.TempDir()
 	t.Chdir(root)
-	entityPath = filepath.Join(root, "frp-step-patch.yaml")
+	entityPath = filepath.Join(root, "pipeline-step-patch.yaml")
 	writeEntityFixture(t, entityPath, agreeingPluginEntity)
 	return root, entityPath, pluginPath, contentDigest
 }
@@ -173,7 +173,7 @@ func TestPushPluginPublishedEntityReloadsClean(t *testing.T) {
 func TestPushPluginRequiresPluginFlag(t *testing.T) {
 	root := t.TempDir()
 	t.Chdir(root)
-	entityPath := filepath.Join(root, "frp-step-patch.yaml")
+	entityPath := filepath.Join(root, "pipeline-step-patch.yaml")
 	writeEntityFixture(t, entityPath, agreeingPluginEntity)
 	store := memory.New()
 
@@ -196,11 +196,11 @@ func TestPushPluginRequiresPluginFlag(t *testing.T) {
 // .wasm's describe() halts with ErrWasmContractMismatch and pushes NO bytes.
 func TestPushPluginDescribeMismatchHaltsNoBytes(t *testing.T) {
 	ctx := context.Background()
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 
 	root := t.TempDir()
 	t.Chdir(root)
-	entityPath := filepath.Join(root, "frp-step-patch.yaml")
+	entityPath := filepath.Join(root, "pipeline-step-patch.yaml")
 	// scope=host disagrees with the fixture's describe() (scope=own).
 	writeEntityFixture(t, entityPath, `apiVersion: aggrega.ai/v1beta1
 kind: Plugin

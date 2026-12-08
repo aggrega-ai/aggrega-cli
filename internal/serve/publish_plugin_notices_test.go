@@ -49,7 +49,7 @@ spec:
 func pluginNoticesFixture(t *testing.T) (*Server, string) {
 	t.Helper()
 	srv, root := publishFixture(t, defaultRegistryWorkspace)
-	wasm, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm"))
+	wasm, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm"))
 	if err != nil {
 		t.Fatal(err)
 	}

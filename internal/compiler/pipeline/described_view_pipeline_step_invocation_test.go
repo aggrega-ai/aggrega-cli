@@ -71,7 +71,7 @@ const (
 	// build's entities declare, so an admitted build is admitted because the
 	// declaration matches rather than because nothing was read.
 	stepPluginURI      = "pipeline-step/patch:1.0.0"
-	stepPluginArtifact = "frp-step-patch-rust.wasm"
+	stepPluginArtifact = "pipeline-step-patch-rust.wasm"
 
 	// The component the sub-module contributes, under the identity the composed
 	// graph gives it. Spelled here so a fixture that stopped contributing it fails

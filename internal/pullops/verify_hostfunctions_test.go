@@ -32,15 +32,15 @@ func (l *stubPluginLoader) LoadPlugin(uri string) (*types.Plugin, error) {
 	return nil, errors.New("plugin not found: " + uri)
 }
 
-// cachePluginArtifact builds the frp-step-go fixture, writes its bytes into the
+// cachePluginArtifact builds the pipeline-step-go fixture, writes its bytes into the
 // (uri, contentDigest) cache slot the artifact descent would populate, and returns
 // the workspace root, cache dir, the digest-free artifact URI, the content digest
-// pin, and the derived (canonical) host-function set. The frp-step-go fixture
+// pin, and the derived (canonical) host-function set. The pipeline-step-go fixture
 // imports no custom host functions, so the derived set is empty — the
 // no-host-function scenario.
 func cachePluginArtifact(t *testing.T) (workspaceRoot, cacheDir, artifactURI, contentDigest string, derived []string) {
 	t.Helper()
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	wasmBytes, err := os.ReadFile(pluginPath)
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)
@@ -106,7 +106,7 @@ func TestVerifyPluginHostFunctions_StampDivergesHalts(t *testing.T) {
 	t.Parallel()
 	workspaceRoot, cacheDir, artifactURI, contentDigest, _ := cachePluginArtifact(t)
 	const entityURI = "frp/patch:1.0.0"
-	// Stamp a host function the binary does not import: the frp-step-go fixture
+	// Stamp a host function the binary does not import: the pipeline-step-go fixture
 	// imports none, so a stamped [aggrega_log] is a divergence.
 	loader := &stubPluginLoader{byURI: map[string]*types.Plugin{
 		entityURI: pluginEntity(artifactURI, []string{"aggrega_log"}),

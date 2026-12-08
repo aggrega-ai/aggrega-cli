@@ -49,7 +49,7 @@ func (f *failsFirstUpload) Push(ctx context.Context, desc ocispec.Descriptor, r 
 }
 
 // retriedPluginEntity is a Plugin entity whose authored claims agree with the
-// frp-step-go fixture's own report, so its publication reaches the registry.
+// pipeline-step-go fixture's own report, so its publication reaches the registry.
 const retriedPluginEntity = `apiVersion: aggrega.ai/v1beta1
 kind: Plugin
 metadata:
@@ -72,7 +72,7 @@ spec:
 // toolchain the fixture needs is absent.
 func writeRetriedPlugin(t *testing.T) (entityPath, pluginPath string) {
 	t.Helper()
-	pluginPath = wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath = wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	entityPath = filepath.Join(t.TempDir(), "1.0.0", "plugin.yaml")
 	if err := os.MkdirAll(filepath.Dir(entityPath), 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)

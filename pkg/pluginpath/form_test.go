@@ -25,7 +25,7 @@ func TestClassifyReference(t *testing.T) {
 		{"/abs/plugins/foo.wasm", FormLocalPath},
 		{"oci://hub.aggrega.ai/plugin/frp/patch:1.0.0", FormArtifact},
 		{"foo.wasm", FormArtifact},
-		{"frp-step-patch-rust.wasm", FormArtifact},
+		{"pipeline-step-patch-rust.wasm", FormArtifact},
 		{"core/frp/patch@sha256:0000000000000000000000000000000000000000000000000000000000000000", FormArtifact},
 		{"helm-renderer:0.4.1", FormEntityURI},
 		{"core/helm-renderer:0.4.1", FormEntityURI},

@@ -27,7 +27,7 @@ func hostPatchComposeFixtureInput(t *testing.T) pipelinetest.Input {
 		"testdata/host-patch-compose/catalog/base",
 		"testdata/host-patch-compose/catalog/recipes/compose",
 	}, map[string]string{
-		"pipeline-step/host-patch-compose": "frp-step-host-patch-compose-rust.wasm",
+		"pipeline-step/host-patch-compose": "pipeline-step-host-patch-compose-rust.wasm",
 	})
 	return pipelinetest.Input{
 		ReleasePath:  "testdata/host-patch-compose/release.yaml",
@@ -55,7 +55,7 @@ func TestHostPatchCompose_PostAssemblyHostPatch(t *testing.T) {
 
 	// PATCH landed post-assembly: the guest content-selected the merged compose
 	// document and added the env var under the host service's environment block.
-	if !strings.Contains(got, "INJECTED_BY_FEATURE: frp-step-host-patch-compose") {
+	if !strings.Contains(got, "INJECTED_BY_FEATURE: pipeline-step-host-patch-compose") {
 		t.Errorf("merged docker-compose.yaml missing the injected env var; got:\n%s", got)
 	}
 	// Byte-faithful node-span surgery: the pre-existing env var the recipe's

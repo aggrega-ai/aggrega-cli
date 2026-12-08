@@ -21,7 +21,7 @@ import (
 // URI to the built artifact.
 func refPluginLookup(t *testing.T) pluginpath.Lookup {
 	t.Helper()
-	path := wasmtest.EnsureFixtureBuilt(t, "frp-step-patch-rust.wasm")
+	path := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-patch-rust.wasm")
 	return pluginpath.NewResolver(pluginpath.ResolutionContext{Override: path}, pluginpath.PinPostureNone, pluginpath.PinMaps{}).Resolve
 }
 
@@ -60,7 +60,7 @@ func TestRunNodePipeline_MultiDocSiblingPreserved(t *testing.T) {
 	t.Parallel()
 
 	own := []EmittedFile{{Name: "bundle.yaml", Origin: EmitOriginWorkload, Body: []byte(multiDocOwn)}}
-	steps := []types.PipelineStep{{ID: "patch", Plugin: "frp-step-patch-rust.wasm", Function: "step"}}
+	steps := []types.PipelineStep{{ID: "patch", Plugin: "pipeline-step-patch-rust.wasm", Function: "step"}}
 
 	res, err := runNodePipeline(context.Background(), steps, own, nil, false, "helm", "",
 		renderctx.RenderContext{}, &types.TemplateContext{}, redact.Keys{},
@@ -124,7 +124,7 @@ func TestRunNodePipeline_AssemblerOwnPatchHalts(t *testing.T) {
 		Body:         []byte("apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  annotations: {}\n"),
 		Intermediate: true,
 	}}
-	steps := []types.PipelineStep{{ID: "patch", Plugin: "frp-step-patch-rust.wasm", Function: "step"}}
+	steps := []types.PipelineStep{{ID: "patch", Plugin: "pipeline-step-patch-rust.wasm", Function: "step"}}
 
 	_, err := runNodePipeline(context.Background(), steps, frag, nil, false, "helm", "",
 		renderctx.RenderContext{}, &types.TemplateContext{}, redact.Keys{},
@@ -152,7 +152,7 @@ func TestRunNodePipeline_HostEmitWhenHostPresent(t *testing.T) {
 
 	own := []EmittedFile{{Name: "deployment.yaml", Origin: EmitOriginWorkload, Body: []byte("kind: Deployment\nmetadata:\n  annotations: {}\n")}}
 	host := []EmittedFile{{Name: "host-deployment.yaml", Origin: EmitOriginWorkload, Body: []byte("kind: Deployment\nmetadata:\n  annotations: {}\n")}}
-	steps := []types.PipelineStep{{ID: "patch", Plugin: "frp-step-patch-rust.wasm", Function: "step"}}
+	steps := []types.PipelineStep{{ID: "patch", Plugin: "pipeline-step-patch-rust.wasm", Function: "step"}}
 
 	res, err := runNodePipeline(context.Background(), steps, own, host, false, "helm", "helm",
 		renderctx.RenderContext{}, &types.TemplateContext{}, redact.Keys{},

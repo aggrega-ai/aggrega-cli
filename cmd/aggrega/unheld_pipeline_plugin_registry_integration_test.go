@@ -35,7 +35,7 @@ import (
 // refusing every registry Plugin would fail. Each row asserts the registry was asked
 // for the manifest, so neither passes without having reached it.
 func TestIntegration_APullRefusesAPipelinePluginNoRegistryServes(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	const pluginName = "gateway-step"
 	artifactURI := types.PluginCoordinate(pipelineStepPluginType, pluginName)
 	manifestPath := "/v2/plugin/" + artifactURI + "/manifests/1.0.0"

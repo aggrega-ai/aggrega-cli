@@ -98,11 +98,11 @@ spec:
 // kind, the socket type (metadata.pluginType), and the capabilities (in author
 // order) land on the published manifest, and a plugin carries no category.
 func TestPushStampsPluginSearchableAnnotations(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 
 	root := t.TempDir()
 	t.Chdir(root)
-	entityPath := filepath.Join(root, "frp-step-patch.yaml")
+	entityPath := filepath.Join(root, "pipeline-step-patch.yaml")
 	writeEntityFixture(t, entityPath, `apiVersion: aggrega.ai/v1beta1
 kind: Plugin
 metadata:

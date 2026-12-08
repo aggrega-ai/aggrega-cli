@@ -69,7 +69,7 @@ func TestEntityLookup_BareWasmHaltsLoudly(t *testing.T) {
 		return "", nil, nil, nil, false
 	}, cascade, SurfaceEntityOnly)
 
-	const bareWasm = "frp-step-patch-rust.wasm"
+	const bareWasm = "pipeline-step-patch-rust.wasm"
 	_, err := front(bareWasm)
 	if err == nil {
 		t.Fatalf("expected a loud halt for a bare-.wasm reference; got nil")
@@ -179,7 +179,7 @@ func TestUnresolvedEntitySaysWhatTheReferenceIs(t *testing.T) {
 		{"entity-only: a registry-qualified reference", SurfaceEntityOnly, "localhost:5000/pipeline-step/nowhere", ErrPluginEntityNotFound(), malformedEntitySentence},
 		{"entity-only: an empty scope reads as an absolute path", SurfaceEntityOnly, "/nowhere:1.0.0", ErrPluginEntityNotFound(), "is a filesystem path"},
 		{"entity-only: an empty name", SurfaceEntityOnly, "pipeline-step/:1.0.0", ErrPluginEntityNotFound(), malformedEntitySentence},
-		{"permissive: an artifact reference", SurfacePermissive, "frp-step-patch-rust.wasm", ErrPluginEntityNotFound(), malformedEntitySentence},
+		{"permissive: an artifact reference", SurfacePermissive, "pipeline-step-patch-rust.wasm", ErrPluginEntityNotFound(), malformedEntitySentence},
 		{"permissive: a malformed pin keeps the not-found condition", SurfacePermissive, "pipeline-step/nowhere:^garbage", ErrPluginEntityNotFound(), malformedEntitySentence},
 		{"entity-only: a filesystem path is refused for its form", SurfaceEntityOnly, "./nowhere.wasm", ErrPluginEntityNotFound(), "is a filesystem path"},
 		{"entity-only: an artifact reference is refused for its form", SurfaceEntityOnly, "nowhere.wasm", ErrPluginEntityNotFound(), "is an artifact reference"},

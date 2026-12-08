@@ -421,7 +421,7 @@ const stepPayload = `{"documents":{"own":{"deploy.yaml":{"token":"deploy.yaml","
 // an independent statement of the bytes, rather than decoded back.
 func TestRunLocal_StepExport(t *testing.T) {
 	t.Parallel()
-	guest := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	guest := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 
 	out, err := runLocal(t, "--plugin", guest, "--type", "pipeline-step",
 		"--export", wasm.StepExport.Name(), "--with", stepPayload)
@@ -438,7 +438,7 @@ func TestRunLocal_StepExport(t *testing.T) {
 			Kind: "emit_file", Scope: "own",
 			File: &abi.SideEffectFile{
 				Path:    "pipeline-configmap.yaml",
-				Content: "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: pipeline-emitted\ndata:\n  source: frp-step-go\n",
+				Content: "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: pipeline-emitted\ndata:\n  source: pipeline-step-go\n",
 			},
 		}},
 	})

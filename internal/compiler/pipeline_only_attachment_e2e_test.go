@@ -31,7 +31,7 @@ func pipelineOnlyAttachmentInput(t *testing.T, releasePath string) pipelinetest.
 		"testdata/pipeline-only-attachment/catalog/base",
 		"testdata/pipeline-only-attachment/catalog/recipes/helm-chart",
 	}, map[string]string{
-		"pipeline-step/host-patch": "frp-step-host-patch-rust.wasm",
+		"pipeline-step/host-patch": "pipeline-step-host-patch-rust.wasm",
 	})
 	return pipelinetest.Input{
 		ReleasePath:  releasePath,
@@ -43,7 +43,7 @@ func pipelineOnlyAttachmentInput(t *testing.T, releasePath string) pipelinetest.
 // on the host component's own rendered document. Nothing in the fixture's
 // authored chart carries it, so its presence is attributable to the pipeline
 // alone.
-const injectedByPipeline = "INJECTED_BY_FEATURE: frp-step-host-patch"
+const injectedByPipeline = "INJECTED_BY_FEATURE: pipeline-step-host-patch"
 
 // TestPipelineOnlyAttachment_PipelineRuns compiles the fixture and asserts the
 // pipeline of an attachment that emits no resource of its own actually ran: the

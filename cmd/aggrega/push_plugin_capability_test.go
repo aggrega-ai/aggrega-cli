@@ -21,14 +21,14 @@ import (
 // refuses a Plugin entity whose capability list names a capability the .wasm's
 // describe() does not report, naming that capability and pushing no bytes, while
 // the same entity with the list narrowed to one reported capability publishes.
-// The frp-step-go fixture is a pipeline step reporting helm and helm-chart.
+// The pipeline-step-go fixture is a pipeline step reporting helm and helm-chart.
 func TestPushPluginCapabilityTheBinaryDoesNotReportHaltsNoBytes(t *testing.T) {
 	ctx := context.Background()
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 
 	root := t.TempDir()
 	t.Chdir(root)
-	entityPath := filepath.Join(root, "frp-step-patch.yaml")
+	entityPath := filepath.Join(root, "pipeline-step-patch.yaml")
 	writeEntityFixture(t, entityPath, strings.Replace(agreeingPluginEntity,
 		"    capabilities:\n      - helm\n",
 		"    capabilities:\n      - helm\n      - compose\n", 1))

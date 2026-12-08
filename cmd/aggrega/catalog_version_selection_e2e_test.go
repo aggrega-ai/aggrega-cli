@@ -52,7 +52,7 @@ func multiVersionWorkspaceConfig(offline bool) string {
 func writeMultiVersionWorkspace(t *testing.T) (root string, digests map[string]string) {
 	t.Helper()
 	root = t.TempDir()
-	guest, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm"))
+	guest, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm"))
 	if err != nil {
 		t.Fatalf("read the guest fixture: %v", err)
 	}

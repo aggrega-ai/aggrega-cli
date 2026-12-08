@@ -86,7 +86,7 @@ const (
 	// The step plugin both builds bind, and the artifact behind it. Its
 	// self-report declares the host document root and one compatible provider.
 	hostScopePluginURI      = "pipeline-step/host-patch:1.0.0"
-	hostScopePluginArtifact = "frp-step-host-patch-rust.wasm"
+	hostScopePluginArtifact = "pipeline-step-host-patch-rust.wasm"
 
 	// The coordinates the authored documents carry. Spelled here so a workspace
 	// that stopped carrying them fails loudly rather than leaving a proof

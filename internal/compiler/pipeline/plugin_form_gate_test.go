@@ -36,7 +36,7 @@ func TestBuildEntityPluginLookup_EntityOnlyFormGate(t *testing.T) {
 	// catalog for an entity.
 	for _, ref := range []string{
 		"oci://hub.aggrega.ai/plugin/frp/patch:1.0.0",
-		"frp-step-patch-rust.wasm",
+		"pipeline-step-patch-rust.wasm",
 		"./plugins/frp.wasm",
 	} {
 		entityConsulted = false

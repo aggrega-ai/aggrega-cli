@@ -70,7 +70,7 @@ func readForTest(t *testing.T, path string) []byte {
 // would report the plugin as no longer used by the Release and exit non-zero over a
 // lockfile that is correct.
 func TestIntegration_RegistryPipelinePlugin_OfflineVerifyAfterPull(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	std := standardCatalogDir(t)
 	f := writeRegistryPluginFixture(t, startRegistry(t, nil), pluginPath, std, true)
 	t.Chdir(f.root)
@@ -105,7 +105,7 @@ func TestIntegration_RegistryPipelinePlugin_OfflineVerifyAfterPull(t *testing.T)
 // optional capability the production puller offers, and one that dropped a
 // capability would change the resolution under test.
 func TestIntegration_RegistryPipelinePlugin_OnlineVerifyAsksNothingOfTheCachedPlugin(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	std := standardCatalogDir(t)
 	var log requestLog
 	f := writeRegistryPluginFixture(t, startRegistry(t, log.wrap), pluginPath, std, true)

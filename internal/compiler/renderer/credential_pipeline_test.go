@@ -25,7 +25,7 @@ func credentialPipelineInput(t *testing.T) (renderer.RendererInput, renderer.Rec
 
 	input := testInput()
 	input.PluginPathLookup = pluginpath.NewResolver(
-		pluginpath.ResolutionContext{Override: wasmtest.EnsureFixtureBuilt(t, "frp-step-patch-rust.wasm")},
+		pluginpath.ResolutionContext{Override: wasmtest.EnsureFixtureBuilt(t, "pipeline-step-patch-rust.wasm")},
 		pluginpath.PinPostureNone,
 		pluginpath.PinMaps{},
 	).Resolve
@@ -85,7 +85,7 @@ stringData:
 					Implements: "core/db-password",
 					Artifacts:  art,
 					Pipeline: []types.PipelineStep{
-						{ID: "patch", Plugin: "frp-step-patch-rust.wasm", Function: "step"},
+						{ID: "patch", Plugin: "pipeline-step-patch-rust.wasm", Function: "step"},
 					},
 				},
 			}, true
@@ -140,7 +140,7 @@ func TestRenderAll_CredentialFeatureRecipePipelineExecutes(t *testing.T) {
 
 	if hostEmit == "" {
 		t.Errorf("credential FeatureRecipe pipeline host-scope emit missing; rendered keys:\n%s", strings.Join(keys, "\n"))
-	} else if body := string(result.Files[hostEmit].Content); !strings.Contains(body, "injected-by: frp-step-patch") {
+	} else if body := string(result.Files[hostEmit].Content); !strings.Contains(body, "injected-by: pipeline-step-patch") {
 		t.Errorf("host-scope emit %q carries unexpected content:\n%s", hostEmit, body)
 	}
 }

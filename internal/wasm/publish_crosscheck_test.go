@@ -15,12 +15,12 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
 )
 
-// loadFrpStepGoBytes builds the frp-step-go fixture (export "step",
+// loadFrpStepGoBytes builds the pipeline-step-go fixture (export "step",
 // operates=patch, scope=own, no custom host-function imports) and returns its
 // bytes. Skips cleanly when the Wasm toolchain is absent.
 func loadFrpStepGoBytes(t *testing.T) []byte {
 	t.Helper()
-	path := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	path := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)

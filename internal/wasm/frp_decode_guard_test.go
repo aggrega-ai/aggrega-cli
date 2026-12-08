@@ -73,13 +73,13 @@ func frpStepInputPayload(t *testing.T) []byte {
 //
 // Skips cleanly when the PDK source or the Go wasip1 toolchain is absent.
 func TestFRPDecodeGuard(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 
 	loader := &wasm.Loader{}
 	ctx := context.Background()
 
 	plugin, desc, err := loader.LoadAndDescribe(ctx, wasm.PluginSpec{
-		Name: "frp-step-go",
+		Name: "pipeline-step-go",
 		Path: pluginPath,
 	})
 	if err != nil {

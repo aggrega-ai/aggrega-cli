@@ -268,7 +268,7 @@ func (f registryPluginFixture) assertPluginPinned(t *testing.T, lf *lockfile.Loc
 // frozen build refused the lockfile the pull had just written, naming both
 // plugin rows as no longer used.
 func TestIntegration_RegistryPipelinePlugin_PullThenFrozenBuild(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	std := standardCatalogDir(t)
 	f := writeRegistryPluginFixture(t, startRegistry(t, nil), pluginPath, std, true)
 	t.Chdir(f.root)
@@ -295,7 +295,7 @@ func TestIntegration_RegistryPipelinePlugin_PullThenFrozenBuild(t *testing.T) {
 // the plugin descent walks every recipe the closure reaches, so the build must
 // still reconstruct it.
 func TestIntegration_RegistryPipelinePlugin_MappedUnattachedFrozenBuild(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	std := standardCatalogDir(t)
 	f := writeRegistryPluginFixture(t, startRegistry(t, nil), pluginPath, std, false)
 	t.Chdir(f.root)
@@ -315,7 +315,7 @@ func TestIntegration_RegistryPipelinePlugin_MappedUnattachedFrozenBuild(t *testi
 // same reconstruction the command line does, so each refused, or warned, where
 // the command line refused.
 func TestIntegration_RegistryPipelinePlugin_DaemonAndToolBuildTheLockfile(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	std := standardCatalogDir(t)
 	f := writeRegistryPluginFixture(t, startRegistry(t, nil), pluginPath, std, true)
 	t.Chdir(f.root)

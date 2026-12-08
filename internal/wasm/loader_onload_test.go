@@ -17,31 +17,31 @@ import (
 // constructs a guest. The progress surface relies on this to report plugin
 // compilation.
 func TestLoader_OnLoad_FiresOnConstruction(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 
 	var seen []string
 	loader := &Loader{OnLoad: func(name string) { seen = append(seen, name) }}
 	ctx := context.Background()
 
-	plugin, err := loader.Load(ctx, PluginSpec{Name: "frp-step-go", Path: pluginPath})
+	plugin, err := loader.Load(ctx, PluginSpec{Name: "pipeline-step-go", Path: pluginPath})
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
 	defer plugin.Close(ctx)
 
-	if len(seen) != 1 || seen[0] != "frp-step-go" {
-		t.Fatalf("OnLoad: got %v, want one call naming %q", seen, "frp-step-go")
+	if len(seen) != 1 || seen[0] != "pipeline-step-go" {
+		t.Fatalf("OnLoad: got %v, want one call naming %q", seen, "pipeline-step-go")
 	}
 }
 
 // TestLoader_NilOnLoad_Safe confirms the zero-value observer is inert: a Loader
 // with a nil OnLoad loads a guest without panicking.
 func TestLoader_NilOnLoad_Safe(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 
 	loader := &Loader{}
 	ctx := context.Background()
-	plugin, err := loader.Load(ctx, PluginSpec{Name: "frp-step-go", Path: pluginPath})
+	plugin, err := loader.Load(ctx, PluginSpec{Name: "pipeline-step-go", Path: pluginPath})
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}

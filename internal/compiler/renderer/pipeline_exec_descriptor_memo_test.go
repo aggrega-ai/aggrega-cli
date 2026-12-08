@@ -58,7 +58,7 @@ func TestStepDescriptorRetentionCrossesOnceForOnePlugin(t *testing.T) {
 	t.Parallel()
 
 	const reads = 4
-	step := types.PipelineStep{ID: "patch", Plugin: "frp-step-patch-rust.wasm", Function: "step"}
+	step := types.PipelineStep{ID: "patch", Plugin: "pipeline-step-patch-rust.wasm", Function: "step"}
 	ctx := context.Background()
 
 	var unretainedCrossings int64
@@ -107,7 +107,7 @@ func TestStepDescriptorRetentionCrossesOnceForOnePlugin(t *testing.T) {
 	// answered every URI with whatever it stored first.
 	var secondCrossings int64
 	perPlugin := stepDescriberOver(newStepDescriptorMemo(), countingLookup(lookup, &secondCrossings))
-	for _, uri := range []string{"frp-step-patch-rust.wasm", "a-second-plugin.wasm"} {
+	for _, uri := range []string{"pipeline-step-patch-rust.wasm", "a-second-plugin.wasm"} {
 		if _, err := perPlugin(ctx, types.PipelineStep{ID: "s", Plugin: uri, Function: "step"}); err != nil {
 			t.Fatalf("read of %q: %v", uri, err)
 		}
@@ -189,7 +189,7 @@ func TestStepDescriptorRetentionSpansTheWholeRender(t *testing.T) {
 	lookup := refPluginLookup(t)
 	t.Parallel()
 
-	const plugin = "frp-step-patch-rust.wasm"
+	const plugin = "pipeline-step-patch-rust.wasm"
 	recipes := map[string]*types.Recipe{
 		"node-a": {Spec: types.RecipeSpec{Pipeline: []types.PipelineStep{{ID: "patch", Plugin: plugin, Function: "step"}}}},
 		"node-b": {Spec: types.RecipeSpec{Pipeline: []types.PipelineStep{{ID: "patch", Plugin: plugin, Function: "step"}}}},
@@ -250,7 +250,7 @@ func TestStepDescriptorRetentionCountsOnePluginCrossingAcrossTheWholeRender(t *t
 	lookup := refPluginLookup(t)
 	t.Parallel()
 
-	const plugin = "frp-step-patch-rust.wasm"
+	const plugin = "pipeline-step-patch-rust.wasm"
 	renderCrossings := func(nodeIDs ...string) int64 {
 		t.Helper()
 		recipes := map[string]*types.Recipe{}
@@ -390,7 +390,7 @@ func TestRetainedDescriptorSurvivesAReadersMutation(t *testing.T) {
 	t.Parallel()
 
 	describe := stepDescriberOver(newStepDescriptorMemo(), lookup)
-	step := types.PipelineStep{ID: "patch", Plugin: "frp-step-patch-rust.wasm", Function: "step"}
+	step := types.PipelineStep{ID: "patch", Plugin: "pipeline-step-patch-rust.wasm", Function: "step"}
 	ctx := context.Background()
 
 	first, err := describe(ctx, step)

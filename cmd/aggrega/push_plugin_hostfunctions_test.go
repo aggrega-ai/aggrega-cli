@@ -250,7 +250,7 @@ func TestStampPluginFile_WritesHostFunctionsAndCommands(t *testing.T) {
 	}
 }
 
-// pushVerifyEntity is an agreeing frp-step-go Plugin entity (its authored exports
+// pushVerifyEntity is an agreeing pipeline-step-go Plugin entity (its authored exports
 // match the fixture's describe()) with the given trailing runtime block, so a
 // push exercises the host-function verify — the fixture imports no custom host
 // functions, so an empty or absent record is in sync and a non-empty record is
@@ -277,10 +277,10 @@ spec:
 // before any bytes land, and the error names the entity file and the re-record
 // command.
 func TestPushPluginHostFunctionsOutOfSyncHalts(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	root := t.TempDir()
 	t.Chdir(root)
-	entityPath := filepath.Join(root, "frp-step-patch.yaml")
+	entityPath := filepath.Join(root, "pipeline-step-patch.yaml")
 	// The fixture imports no custom host functions; a committed [aggrega_log] is
 	// therefore out of sync with the binary.
 	writeEntityFixture(t, entityPath, pushVerifyEntity+"  runtime:\n    hostFunctions:\n      - aggrega_log\n")
@@ -311,10 +311,10 @@ func TestPushPluginHostFunctionsOutOfSyncHalts(t *testing.T) {
 // committed record matches the .wasm — an explicit empty list for a binary that
 // imports no custom host functions — and publishes the on-disk bytes verbatim.
 func TestPushPluginHostFunctionsInSyncProceeds(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	root := t.TempDir()
 	t.Chdir(root)
-	entityPath := filepath.Join(root, "frp-step-patch.yaml")
+	entityPath := filepath.Join(root, "pipeline-step-patch.yaml")
 	writeEntityFixture(t, entityPath, pushVerifyEntity+"  runtime:\n    hostFunctions: []\n")
 
 	store := memory.New()

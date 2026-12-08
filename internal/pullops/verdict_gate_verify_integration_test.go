@@ -118,11 +118,11 @@ func TestVerdictGateSignatureHaltsAtPull(t *testing.T) {
 // content-verified .wasm, and passes when they match. The workspace is offline
 // so the signature branch is skipped and the host-function check is isolated.
 //
-// The frp-step-go fixture imports no custom host functions, so its derived set
+// The pipeline-step-go fixture imports no custom host functions, so its derived set
 // is empty; a stamped [aggrega_log] is a divergence the digest pin alone would
 // not catch.
 func TestVerdictGateHostFunctionStampHaltsAtSharedHome(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	wasmBytes, err := os.ReadFile(pluginPath)
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)

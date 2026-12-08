@@ -28,7 +28,7 @@ import (
 // — read from the executable's slot, or refused against the wrong digest — and the
 // re-pull would refuse or record the entity row at another digest.
 func TestIntegration_APluginNamedByItsCoordinateAndItsExecutableKeepTheirOwnPins(t *testing.T) {
-	pluginPath := wasmtest.EnsureFixtureBuilt(t, "frp-step-go.wasm")
+	pluginPath := wasmtest.EnsureFixtureBuilt(t, "pipeline-step-go.wasm")
 	std := standardCatalogDir(t)
 	f := writeRegistryPluginFixtureNaming(t, startRegistry(t, nil), pluginPath, std, true, true)
 	t.Chdir(f.root)
