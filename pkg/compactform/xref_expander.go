@@ -141,7 +141,8 @@ func canonicalRefKey(library, entry string) string {
 }
 
 // refShapeCommentAdvice is the sentence a `$ref:` shape refusal ends with. The
-// value of a `$ref:` line is always a library reference, and YAML reads a space
+// value reaching this refusal does not start with `#` (an in-document reference
+// takes another path), so it is a library reference. YAML reads a space
 // followed by `#` as the start of a comment, so a value written as
 // `Library #/schemas/Entry` reaches the expander as `Library` alone.
 const refShapeCommentAdvice = "a space before `#` starts a YAML comment, so write the reference with no space before `#`, or quote it"
