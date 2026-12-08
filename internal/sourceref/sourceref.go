@@ -233,9 +233,10 @@ func NeedsFetch(source any) bool {
 }
 
 // TransportSchemes lists, in order, the URL prefixes that mark a source
-// reference as remote rather than a path the workspace holds. Callers that
-// read the scheme of a remote reference iterate this list instead of spelling
-// their own.
+// reference as remote rather than a path the workspace holds. A caller that
+// needs only that distinction, or the host a prefix is followed by, iterates
+// this list. A caller that maps a scheme to a source kind spells its own
+// mapping, since one scheme can serve more than one kind.
 var TransportSchemes = [...]string{
 	"oci://",
 	"https://",

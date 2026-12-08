@@ -1086,6 +1086,7 @@ func classifyKindFromScheme(url, recipeURI string) (string, error) {
 	case strings.HasPrefix(url, "https://") && strings.HasSuffix(strings.ToLower(url), ".yml"):
 		return sourcekind.ComposeHTTPSFragment, nil
 	case strings.HasPrefix(url, "git+ssh://"),
+		strings.HasPrefix(url, "git+https://"),
 		strings.HasPrefix(url, "git://"),
 		strings.HasPrefix(url, "ssh://"),
 		strings.HasSuffix(url, ".git"):

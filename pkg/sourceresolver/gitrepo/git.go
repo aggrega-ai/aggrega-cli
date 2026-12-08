@@ -44,7 +44,8 @@
 // reaches no clone. Over SSH, go-git authenticates through the SSH agent
 // and no netrc file is read. No gitconfig credential helper is read. The adapter passes
 // spec.URL through to git.PlainCloneContext unchanged, so the URL shapes go-git accepts
-// work (https://, http://, ssh://, git://); git+ssh:// is not one of them.
+// work (https://, http://, ssh://, git://, file://); a URL whose scheme is none of
+// them, git+ssh:// and git+https:// among them, is refused before any clone.
 package gitrepo
 
 import (
@@ -198,6 +199,10 @@ func (a *adapter) Resolve(ctx context.Context, spec sourceresolver.SourceSpec) (
 		return nil, fmt.Errorf("git-repository: %w", err)
 	}
 
+	if err := checkReadableScheme(spec.URL); err != nil {
+		return nil, err
+	}
+
 	auth, err := netrcAuth(spec)
 	if err != nil {
 		return nil, err
@@ -344,7 +349,51 @@ func mapGitError(spec sourceresolver.SourceSpec, err error) error {
 		strings.Contains(msg, "i/o timeout") {
 		return sourceresolver.Wrap(spec, sourceresolver.ErrFetchNetworkUnreachable(), err)
 	}
-	return sourceresolver.Wrap(spec, sourceresolver.ErrFetchNetworkUnreachable(), err)
+	// Any other failure is returned with the source's kind, url and version and
+	// stays matchable through errors.Is, claiming no fetch condition.
+	return fmt.Errorf("kind=%s url=%s version=%s: %w", spec.Kind, spec.URL, spec.Version, err)
+}
+
+// readableSchemes lists, in the order a refusal names them, the URL schemes
+// the clone reads: each has a transport go-git registers.
+var readableSchemes = [...]string{"https", "http", "ssh", "git", "file"}
+
+// UnreadableSchemeError reports a repository URL whose scheme no transport the
+// clone uses reads, so the clone is never started.
+type UnreadableSchemeError struct {
+	// URL is the repository URL as the source wrote it.
+	URL string
+	// Scheme is the scheme the URL carries.
+	Scheme string
+	// Readable lists the schemes the adapter reads, in the order the message names them.
+	Readable []string
+}
+
+// Error names the scheme and the schemes the adapter reads.
+func (e *UnreadableSchemeError) Error() string {
+	named := make([]string, len(e.Readable))
+	for i, s := range e.Readable {
+		named[i] = s + "://"
+	}
+	return fmt.Sprintf("the URL scheme %q is not one the git adapter reads; it reads %s (url=%s)",
+		e.Scheme, strings.Join(named, ", "), e.URL)
+}
+
+// checkReadableScheme refuses a URL whose scheme is none of readableSchemes.
+// It asks the endpoint reading the clone itself uses, so a scheme-less path and
+// an scp-style address keep the transport they have always had; a URL that
+// reading cannot parse is left for the clone to report.
+func checkReadableScheme(url string) error {
+	endpoint, err := transport.NewEndpoint(url)
+	if err != nil {
+		return nil
+	}
+	for _, s := range readableSchemes {
+		if endpoint.Protocol == s {
+			return nil
+		}
+	}
+	return &UnreadableSchemeError{URL: url, Scheme: endpoint.Protocol, Readable: readableSchemes[:]}
 }
 
 func init() {
