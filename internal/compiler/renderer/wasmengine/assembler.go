@@ -269,11 +269,11 @@ func (e *AssemblerEngine) invokeAssemble(ctx context.Context, input renderer.Ass
 	if err := wasm.DecodeGuestOutputCBOR(export.Name(), raw, &out); err != nil {
 		return renderer.AssembleBoundaryOutput{}, err
 	}
-	if err := wasm.GuestReturnedError(e.pluginURI, export.Name(), wasm.GuestFailure{
+	if err := guestFailure(e.pluginURI, export.Name(), wasm.GuestFailure{
 		Message:   out.Error,
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
-	}); err != nil {
+	}, plugin.FetchRefusals()); err != nil {
 		return renderer.AssembleBoundaryOutput{}, err
 	}
 	if err := wasm.GuestDiagnosticSeverities(e.pluginURI, export.Name(), out.Diagnostics); err != nil {

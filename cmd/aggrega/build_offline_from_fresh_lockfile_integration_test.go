@@ -552,6 +552,11 @@ func TestIncompleteLockfileFailsTheOfflineBuild(t *testing.T) {
 		// gate preempting this one cannot leave the row passing while covering
 		// nothing.
 		halted func(err error) bool
+		// declineHeads marks the row whose halt a plugin relays: the printed
+		// diagnostic's head carries the decline's own code, and the first
+		// caused-by line opens with the missing reference and the step that pins
+		// it, ahead of the plugin's failure.
+		declineHeads bool
 	}{
 		{
 			name: "external input",
@@ -564,15 +569,13 @@ func TestIncompleteLockfileFailsTheOfflineBuild(t *testing.T) {
 			// The unpinned-input refusal is raised where the render asks for the
 			// document, which is inside the guest. The guest receives it as text —
 			// here inside the chart library's own message about the schema it could
-			// not load — and fails the render under a condition it reports itself,
-			// so the host's error carries that condition and this one only as text,
-			// and an identity comparison cannot match. The condition's own message,
-			// read from its exported accessor rather than transcribed, is therefore
-			// the strongest form available at this boundary; it moves with the
-			// declaration instead of drifting from it.
+			// not load — and fails the render under a condition it reports itself.
+			// The host relays that failure headed by the refusal it made during the
+			// render, so the condition is matched by identity here too.
 			halted: func(err error) bool {
-				return cerrors.ChainContains(err, externalinputs.ErrAcquisitionDisabled().Error())
+				return errors.Is(err, externalinputs.ErrAcquisitionDisabled())
 			},
+			declineHeads: true,
 		},
 		{
 			name: "source artifact",
@@ -630,7 +633,39 @@ func TestIncompleteLockfileFailsTheOfflineBuild(t *testing.T) {
 			if !strings.Contains(printed, "aggrega pull") {
 				t.Errorf("the printed diagnostic does not name the step that pins the missing %s, aggrega pull:\n%s", tc.name, printed)
 			}
+			if tc.declineHeads {
+				assertDeclineHeadsPrinted(t, printed, missing)
+			}
 			t.Logf("halt on a lockfile missing %s %q: %v", tc.name, missing, err)
 		})
+	}
+}
+
+// assertDeclineHeadsPrinted requires a printed diagnostic relaying a plugin's
+// failure after the host declined the unpinned reference missing to lead with the
+// decline: its first line carries the decline's own code, unqualified by the
+// plugin, and its first caused-by line opens with the reference and the step that
+// pins it, ahead of the condition's sentence and so of the plugin's failure.
+func assertDeclineHeadsPrinted(t *testing.T, printed, missing string) {
+	t.Helper()
+	code, _ := cerrors.ShortCodeOf(externalinputs.ErrAcquisitionDisabled())
+	first, _, _ := strings.Cut(printed, "\n")
+	if want := cerrors.Head(cerrors.TranslationError, code); !strings.HasPrefix(first, want) {
+		t.Errorf("the printed diagnostic's first line does not open with %s:\n%s", want, printed)
+	}
+	_, causedBy, found := strings.Cut(printed, "caused by: ")
+	if !found {
+		t.Fatalf("the printed diagnostic has no caused-by line:\n%s", printed)
+	}
+	causedBy, _, _ = strings.Cut(causedBy, "\n")
+	opening, _, found := strings.Cut(causedBy, externalinputs.ErrAcquisitionDisabled().Error())
+	if !found {
+		t.Fatalf("the first caused-by line does not carry the decline's sentence:\n%s", printed)
+	}
+	if !strings.HasPrefix(strings.TrimPrefix(opening, `"`), missing) {
+		t.Errorf("the first caused-by line does not open with the missing reference %q:\n%s", missing, printed)
+	}
+	if !strings.Contains(opening, "aggrega pull") {
+		t.Errorf("the first caused-by line does not name aggrega pull ahead of the plugin's failure:\n%s", printed)
 	}
 }

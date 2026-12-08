@@ -7,6 +7,7 @@ package wasm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -193,5 +194,44 @@ func TestFetchPropagationConformanceFailsAMaskingGuest(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "rendered successfully although its fetch was refused") {
 		t.Errorf("the masking guest failed the check for another reason: %v", err)
+	}
+}
+
+// TestFetchRefusalsDescribeOneCall loads the guest that renders on whatever its
+// fetch returns, under a frozen service that pins nothing, and requires the
+// refusal its render met to be kept as the declining error, and a later call on
+// the same instance whose fetch is served to keep none of it.
+func TestFetchRefusalsDescribeOneCall(t *testing.T) {
+	src, err := filepath.Abs(filepath.Join("testdata", "fetching-provider"))
+	if err != nil {
+		t.Fatalf("resolve guest source: %v", err)
+	}
+	b, err := os.ReadFile(wasmfixture.EnsureLocalGuestBuilt(t, src, "fetching-provider.wasm"))
+	if err != nil {
+		t.Fatalf("read fetching guest: %v", err)
+	}
+	loader := &Loader{ExternalInputs: externalinputs.NewService(t.TempDir(), false, nil, nil)}
+	plugin, err := loader.Load(context.Background(), PluginSpec{Name: "fetching-provider", Bytes: b, MaxMemoryPages: 4096})
+	if err != nil {
+		t.Fatalf("load fetching guest: %v", err)
+	}
+	t.Cleanup(func() { _ = plugin.Close(context.Background()) })
+	render := func() {
+		t.Helper()
+		if err := renderNodeFailure(t, plugin, rendercore.RenderNodeInput{Node: rendercore.IRNodeProjection{ID: "refusals"}}); err != nil {
+			t.Fatalf("the fetching guest failed its render: %v", err)
+		}
+	}
+
+	render()
+	refusals := plugin.FetchRefusals()
+	if len(refusals) != 1 || !errors.Is(refusals[0], externalinputs.ErrAcquisitionDisabled()) {
+		t.Fatalf("a call whose fetch the frozen service declined kept %v, want the one decline", refusals)
+	}
+
+	plugin.externalInputs = &fakeFetchService{payload: []byte("served")}
+	render()
+	if got := plugin.FetchRefusals(); got != nil {
+		t.Errorf("a call whose fetch was served kept the previous call's refusals: %v", got)
 	}
 }

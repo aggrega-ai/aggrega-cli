@@ -17,6 +17,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/sourcewalk"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+	"github.com/aggrega-ai/aggrega-cli/pkg/externalinputs"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -693,11 +694,11 @@ func (e *Engine) invoke(ctx context.Context, input renderer.RenderNodeInput, sou
 	if err := wasm.DecodeGuestOutputCBOR(export.Name(), raw, &out); err != nil {
 		return renderer.RenderNodeOutput{}, err
 	}
-	if err := wasm.GuestReturnedError(e.pluginURI, export.Name(), wasm.GuestFailure{
+	if err := guestFailure(e.pluginURI, export.Name(), wasm.GuestFailure{
 		Message:   out.Error,
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
-	}); err != nil {
+	}, plugin.FetchRefusals()); err != nil {
 		return renderer.RenderNodeOutput{}, err
 	}
 	if err := wasm.GuestDiagnosticSeverities(e.pluginURI, export.Name(), out.Diagnostics); err != nil {
@@ -712,6 +713,18 @@ func (e *Engine) invoke(ctx context.Context, input renderer.RenderNodeInput, sou
 		out.Diagnostics = append(out.Diagnostics, renderer.Diagnostic{Severity: abi.SeverityWarn, Message: w})
 	}
 	return out, nil
+}
+
+// guestFailure maps the failure a guest reported on a crossing onto the host
+// taxonomy, as wasm.GuestReturnedError does, and heads it with every external
+// input the host declined for want of a pin during that crossing; refusals is
+// what the host's fetches returned to the guest then, read off the instance
+// after the call. The guest meets a decline as message text and fails with a
+// failure of its own, so without the heading the declined reference and the
+// step that pins it would reach a reader only inside the guest's own wording.
+// It returns nil when the guest reported no failure.
+func guestFailure(pluginURI, export string, f wasm.GuestFailure, refusals []error) error {
+	return externalinputs.HeadedByDeclines(wasm.GuestReturnedError(pluginURI, export, f), refusals)
 }
 
 // verifyRenderDeterminism renders the node a second time through the same
@@ -921,11 +934,11 @@ func (e *Engine) invokeValidate(ctx context.Context, input renderer.RenderNodeIn
 	if err := wasm.DecodeGuestOutputCBOR(export.Name(), raw, &out); err != nil {
 		return nil, err
 	}
-	if err := wasm.GuestReturnedError(e.pluginURI, export.Name(), wasm.GuestFailure{
+	if err := guestFailure(e.pluginURI, export.Name(), wasm.GuestFailure{
 		Message:   out.Error,
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
-	}); err != nil {
+	}, plugin.FetchRefusals()); err != nil {
 		return nil, err
 	}
 	if err := wasm.GuestDiagnosticSeverities(e.pluginURI, export.Name(), out.Diagnostics); err != nil {
@@ -984,11 +997,11 @@ func (e *Engine) NameBound(ctx context.Context, in renderer.NameBoundInput) (ren
 	if err := wasm.DecodeGuestOutputCBOR(export.Name(), raw, &out); err != nil {
 		return renderer.NameBoundOutput{}, err
 	}
-	if err := wasm.GuestReturnedError(e.pluginURI, export.Name(), wasm.GuestFailure{
+	if err := guestFailure(e.pluginURI, export.Name(), wasm.GuestFailure{
 		Message:   out.Error,
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
-	}); err != nil {
+	}, plugin.FetchRefusals()); err != nil {
 		return renderer.NameBoundOutput{}, err
 	}
 	return out, nil
@@ -1040,11 +1053,11 @@ func (e *Engine) RenderedName(ctx context.Context, in renderer.RenderedNameInput
 	if err := wasm.DecodeGuestOutputCBOR(export.Name(), raw, &out); err != nil {
 		return renderer.RenderedNameOutput{}, err
 	}
-	if err := wasm.GuestReturnedError(e.pluginURI, export.Name(), wasm.GuestFailure{
+	if err := guestFailure(e.pluginURI, export.Name(), wasm.GuestFailure{
 		Message:   out.Error,
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
-	}); err != nil {
+	}, plugin.FetchRefusals()); err != nil {
 		return renderer.RenderedNameOutput{}, err
 	}
 	return out, nil
@@ -1101,11 +1114,11 @@ func (e *Engine) LinkPublish(ctx context.Context, in renderer.LinkPublishInput) 
 	if err := wasm.DecodeGuestOutputCBOR(export.Name(), raw, &out); err != nil {
 		return renderer.LinkPublishOutput{}, err
 	}
-	if err := wasm.GuestReturnedError(e.pluginURI, export.Name(), wasm.GuestFailure{
+	if err := guestFailure(e.pluginURI, export.Name(), wasm.GuestFailure{
 		Message:   out.Error,
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
-	}); err != nil {
+	}, plugin.FetchRefusals()); err != nil {
 		return renderer.LinkPublishOutput{}, err
 	}
 	return out, nil
@@ -1149,11 +1162,11 @@ func (e *Engine) LinkResolve(ctx context.Context, in renderer.LinkResolveInput) 
 	if err := wasm.DecodeGuestOutputCBOR(export.Name(), raw, &out); err != nil {
 		return renderer.LinkResolveOutput{}, err
 	}
-	if err := wasm.GuestReturnedError(e.pluginURI, export.Name(), wasm.GuestFailure{
+	if err := guestFailure(e.pluginURI, export.Name(), wasm.GuestFailure{
 		Message:   out.Error,
 		Code:      out.ConditionCode,
 		ShortCode: out.ConditionShortCode,
-	}); err != nil {
+	}, plugin.FetchRefusals()); err != nil {
 		return renderer.LinkResolveOutput{}, err
 	}
 	return out, nil

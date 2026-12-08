@@ -7,6 +7,7 @@ import (
 	"context"
 	stderrors "errors"
 	"sort"
+	"strings"
 	"sync"
 )
 
@@ -27,11 +28,12 @@ type Fetcher interface {
 //
 // Recording here rather than reading it back off the render's failure is not a
 // preference. A guest asks for the input, so the refusal travels back out
-// through the guest, which reports a failure of its own — the registered
-// condition does not survive that crossing, and only its rendered text does. A
-// caller matching on the returned error would therefore be matching on message
-// text that a guest happens to have copied through, and would go silently blind
-// the moment a guest worded its own failure differently.
+// through the guest, which decides what the render does next: it may fail with
+// a failure of its own, which names the refusal only where a caller relaying it
+// heads it with the refusal again (see HeadedByDeclines), or it may carry on
+// and render without the input, which leaves no failure to read at all. The
+// recorder sees every decline whichever the guest chose, because the decline is
+// the host's own act.
 //
 // Every method is safe for concurrent use: nodes render in parallel, so the
 // callbacks arrive from several goroutines.
@@ -56,7 +58,7 @@ func NewDeclineRecorder(inner Fetcher) *DeclineRecorder {
 // identically.
 func (f *DeclineRecorder) Fetch(ctx context.Context, url string, requiredBy string) ([]byte, error) {
 	b, err := f.inner.Fetch(ctx, url, requiredBy)
-	if err != nil && stderrors.Is(err, ErrAcquisitionDisabled()) {
+	if isDecline(err) {
 		f.mu.Lock()
 		if f.declined == nil {
 			f.declined = map[string]bool{}
@@ -80,3 +82,75 @@ func (f *DeclineRecorder) Declined() []string {
 	sort.Strings(out)
 	return out
 }
+
+// isDecline reports whether err is the refusal of a reference for want of a
+// pin, as opposed to any other failure a fetch can return.
+func isDecline(err error) bool {
+	return err != nil && stderrors.Is(err, ErrAcquisitionDisabled())
+}
+
+// HeadedByDeclines returns failure headed by the references refusals declined
+// for want of a pin, and failure unchanged where refusals holds no such decline.
+// A nil failure returns nil.
+//
+// It is for a caller relaying the failure of a call whose plugin asked the host
+// for external inputs, with refusals being what the host's fetches returned
+// during that call. The plugin meets a decline as message text and fails with a
+// failure of its own, which names the plugin's condition and carries the decline
+// only as text, wherever the plugin's own wording put it. A decline among
+// refusals is the error the host raised, naming the reference and the pull step
+// that pins it, so heading the failure with it puts both where a reader meets
+// the failure first.
+//
+// The returned error reports this condition: errors.Is matches
+// ErrAcquisitionDisabled, the condition's identifiers and registered sentence
+// are read off it, and its text opens with each distinct decline, in the order
+// the plugin met them, followed by the plugin's failure. errors.Is goes on
+// matching every condition the plugin's failure names. A refusal of any other
+// kind stays inside the failure the plugin reported.
+func HeadedByDeclines(failure error, refusals []error) error {
+	if failure == nil {
+		return nil
+	}
+	var declines []error
+	seen := map[string]bool{}
+	for _, refusal := range refusals {
+		if !isDecline(refusal) || seen[refusal.Error()] {
+			continue
+		}
+		seen[refusal.Error()] = true
+		declines = append(declines, refusal)
+	}
+	if len(declines) == 0 {
+		return failure
+	}
+	return &declineHeadedFailure{declines: declines, failure: failure}
+}
+
+// declineHeadedFailure is a plugin's failure headed by the declines the plugin
+// met before it failed.
+//
+// Unwrap reaches the first decline, so the condition a reader is told about is
+// the decline's, with the decline's own identifiers and sentence, and the
+// failure's plugin qualifies nothing: the host raised the decline. Is answers
+// for the failure, so a caller classifying the plugin's report goes on matching
+// it. The two are split across an unwrap and a match rather than unwrapped
+// together because a diagnostic's rendering walks past a frame that unwraps to
+// several errors, and would drop this frame's own text, which is the only place
+// the plugin's failure is said.
+type declineHeadedFailure struct {
+	declines []error
+	failure  error
+}
+
+func (e *declineHeadedFailure) Error() string {
+	texts := make([]string, 0, len(e.declines))
+	for _, decline := range e.declines {
+		texts = append(texts, decline.Error())
+	}
+	return strings.Join(texts, "; ") + ": " + e.failure.Error()
+}
+
+func (e *declineHeadedFailure) Unwrap() error { return e.declines[0] }
+
+func (e *declineHeadedFailure) Is(target error) bool { return stderrors.Is(e.failure, target) }

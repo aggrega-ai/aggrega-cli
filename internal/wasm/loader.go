@@ -630,6 +630,12 @@ type Plugin struct {
 	// function; copied from the constructing Loader's ExternalInputs
 	// field. Nil yields in-band not-available error envelopes.
 	externalInputs FetchService
+	// refusals holds every error externalInputs returned to a fetch the guest
+	// made during this instance's latest call, in the order the guest asked,
+	// guarded by refusalsMu. A call clears it as it starts, so a reused instance
+	// never carries one call's refusals into the next call's failure.
+	refusalsMu sync.Mutex
+	refusals   []error
 	// hostFunctions is the host-function set derived from this guest's
 	// .wasm import section at load — canonical (sorted, de-duplicated) and,
 	// because Load admits only allowlisted imports, wholly within the
@@ -771,6 +777,41 @@ func (p *Plugin) appendWarning(formatted string) {
 	p.warningsMu.Lock()
 	p.warnings = append(p.warnings, formatted)
 	p.warningsMu.Unlock()
+}
+
+// FetchRefusals returns the errors the external-input service returned to the
+// fetches the guest made during this instance's latest call, in the order the
+// guest made them, or nil when that call had no fetch refused.
+//
+// The guest receives each refusal as message text, so a failure it reports
+// afterwards names a condition of its own and carries the refusal only as text,
+// wherever its own wording put it. These are the refusals as the service raised
+// them, conditions intact, for a caller relaying that failure that has to say
+// what the host refused during the call. The next call clears them.
+func (p *Plugin) FetchRefusals() []error {
+	p.refusalsMu.Lock()
+	defer p.refusalsMu.Unlock()
+	if len(p.refusals) == 0 {
+		return nil
+	}
+	out := make([]error, len(p.refusals))
+	copy(out, p.refusals)
+	return out
+}
+
+// recordFetchRefusal keeps err, which the external-input service returned to a
+// fetch the guest made during the running call.
+func (p *Plugin) recordFetchRefusal(err error) {
+	p.refusalsMu.Lock()
+	p.refusals = append(p.refusals, err)
+	p.refusalsMu.Unlock()
+}
+
+// clearFetchRefusals forgets the refusals of the previous call.
+func (p *Plugin) clearFetchRefusals() {
+	p.refusalsMu.Lock()
+	p.refusals = nil
+	p.refusalsMu.Unlock()
 }
 
 // Load constructs a Plugin from a PluginSpec. The flow:
@@ -1555,8 +1596,10 @@ func (p *Plugin) call(ctx context.Context, funcName string, input []byte) ([]byt
 // callers differ only in how they treat a clean non-zero exit.
 func (p *Plugin) callRaw(ctx context.Context, funcName string, input []byte) (exitCode uint32, output []byte, err error) {
 	// This is the one site that runs guest code, so it is where the host functions
-	// bound into the compiled form learn which instance they are serving.
+	// bound into the compiled form learn which instance they are serving, and
+	// where the refusals a call's fetches meet start describing that call alone.
 	ctx = contextWithCallingPlugin(ctx, p)
+	p.clearFetchRefusals()
 	err = p.callUnderGuestTimeCap(ctx, funcName, func(ctx context.Context) error {
 		var callErr error
 		output, callErr = callWithPanicRecovery(p.name, funcName, func() ([]byte, error) {

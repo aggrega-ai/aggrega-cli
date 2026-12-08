@@ -573,10 +573,11 @@ func hostFunctionAggregaFetchExternalInput() extism.HostFunction {
 // Every failure — a memory read failure, no external-input service
 // configured for this plugin, or a fetch error — produces an error
 // envelope rather than a trap, and records the same message on the
-// plugin's warning channel. The no-service case covers every loader
-// whose ExternalInputs field is nil (the zero-value Loader): the guest
-// receives a clear "not available in this context" message instead of
-// a panic.
+// plugin's warning channel. A fetch error is also kept, as the error the
+// service returned, among the call's [Plugin.FetchRefusals]. The
+// no-service case covers every loader whose ExternalInputs field is nil
+// (the zero-value Loader): the guest receives a clear "not available in
+// this context" message instead of a panic.
 func (p *Plugin) handleAggregaFetchExternalInput(ctx context.Context, reader pluginMemoryReader, writer pluginMemoryWriter, stack []uint64) {
 	rawURL, err := reader.ReadString(stack[0])
 	if err != nil {
@@ -592,6 +593,7 @@ func (p *Plugin) handleAggregaFetchExternalInput(ctx context.Context, reader plu
 	}
 	payload, err := p.externalInputs.Fetch(ctx, rawURL, p.name)
 	if err != nil {
+		p.recordFetchRefusal(err)
 		stack[0] = p.writeFetchFailure(writer, err.Error(), abi.CodeFetchFailed)
 		return
 	}

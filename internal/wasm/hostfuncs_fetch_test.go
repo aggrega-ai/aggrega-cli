@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -285,5 +286,35 @@ func TestHostFunctionsForDeclaredIncludesFetch(t *testing.T) {
 	functions := hostFunctionsForDeclared([]string{"aggrega_fetch_external_input"})
 	if len(functions) != 1 {
 		t.Fatalf("expected one bound host function, got %d", len(functions))
+	}
+}
+
+// TestHandleFetchExternalInputKeepsTheServiceRefusal pins that a fetch the
+// service refuses is kept as the error the service returned, so a caller relaying
+// the guest's later failure can say what the host refused, while a served fetch
+// and a fetch no service could answer keep nothing.
+func TestHandleFetchExternalInputKeepsTheServiceRefusal(t *testing.T) {
+	t.Parallel()
+	refusal := errors.New("the service refused this fetch")
+	for _, tc := range []struct {
+		name string
+		svc  FetchService
+		want []error
+	}{
+		{"refused", &fakeFetchService{err: refusal}, []error{refusal}},
+		{"served", &fakeFetchService{payload: []byte("served bytes")}, nil},
+		{"no service", nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			p := &Plugin{name: "fetch-refusal-plugin", externalInputs: tc.svc}
+			reader := &fakeMemoryReader{stringsByOffset: map[uint64]string{7: "https://example.com/refused"}}
+
+			p.handleAggregaFetchExternalInput(context.Background(), reader, &fakeMemoryWriter{}, []uint64{7})
+
+			if got := p.FetchRefusals(); !slices.Equal(got, tc.want) {
+				t.Errorf("FetchRefusals() = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
