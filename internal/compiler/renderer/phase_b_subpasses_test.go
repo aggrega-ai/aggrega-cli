@@ -252,6 +252,41 @@ containers:
 	}
 }
 
+// TestPhaseB2_WorkloadTemplateUnknownPortKeyReportsWorkloadValidation pins that a
+// container port written as a map carrying a key the port form does not name
+// halts under the Workload validation condition, so the halt prints its short
+// code, and that the printed cause still names the key.
+func TestPhaseB2_WorkloadTemplateUnknownPortKeyReportsWorkloadValidation(t *testing.T) {
+	t.Parallel()
+	ctx := minimalCtx()
+	r := minimalRecipe("test")
+	r.Spec.Workload = types.WorkloadTemplate{Inline: `apiVersion: aggrega.ai/v1beta1
+kind: Workload
+containers:
+  main:
+    image: app:1.0
+    ports:
+      web:
+        port: 8080
+        range: 8000-8010
+`}
+	state := NewPhaseBState(r, "test", "default", "recipe.yaml")
+	emptySlots := validator.WorkloadSlots{}
+
+	emptyLocals := types.OrderedMap[string]{}
+	_ = phaseB0(ctx, state, emptyLocals)
+	_ = phaseB1(ctx, state)
+
+	err := phaseB2(ctx, state, emptySlots)
+	if !errors.Is(err, validator.ErrWorkloadValidation()) {
+		t.Fatalf("expected ErrWorkloadValidation for an unknown key in a port map, got %v", err)
+	}
+	var wve *validator.WorkloadValidationError
+	if !errors.As(err, &wve) || len(wve.Findings) != 1 || !strings.Contains(wve.Findings[0].Constraint, "range") {
+		t.Errorf("the finding must carry the decode cause naming the key; got %#v", wve)
+	}
+}
+
 // TestPhaseB2_WorkloadTemplateEmptyRequiredValueFails pins the complementary
 // direction: a value the document carries as an explicit empty string satisfies
 // the schema in the document and vanishes when the document is decoded into the

@@ -238,7 +238,8 @@ func phaseB2(ctx *types.TemplateContext, state *PhaseBState, slots validator.Wor
 		return state.atWorkloadEntry(cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{File: state.RecipePath}, fmt.Sprintf("recipe %q workload template", state.Recipe.Metadata.Name)))
 	}
 	if decodeErr != nil {
-		return state.atWorkloadEntry(cerrors.Wrap(decodeErr, cerrors.CatalogError, cerrors.SourceLocation{File: state.RecipePath}, fmt.Sprintf("recipe %q workload template output is not valid YAML", state.Recipe.Metadata.Name)))
+		return state.atWorkloadEntry(validator.NewWorkloadPipelineError(state.RecipePath, state.RecipeName, state.RecipeVersion,
+			"the workload template's output is not valid YAML: "+decodeErr.Error()))
 	}
 
 	// Whether the document the checks below judge was produced from a value an

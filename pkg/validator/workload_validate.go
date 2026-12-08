@@ -219,6 +219,16 @@ func workloadPipelineError(recipePath, recipeName, recipeVersion, constraint str
 	}
 }
 
+// NewWorkloadPipelineError reports a Workload failure that has no per-field
+// findings under the Workload validation condition, with the whole reason
+// carried as one finding's constraint text. A caller that fails before a
+// Workload exists to validate, such as a rendered document that will not decode
+// into the typed model, reports through it so the halt prints that condition's
+// short code.
+func NewWorkloadPipelineError(recipePath, recipeName, recipeVersion, constraint string) error {
+	return workloadPipelineError(recipePath, recipeName, recipeVersion, constraint)
+}
+
 // findingsToWorkloadFindings adapts validator Findings into the
 // WorkloadValidationFinding shape. FieldPath converts from the
 // validator's instance-relative dot-delimited form ("containers.main.health")
