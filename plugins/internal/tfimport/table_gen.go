@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the terraform Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "4205fe3cb101878032c4b84eb2efe62e3532d114"
+const TableRevision = "4eb165ee47c22b6a8be97089c128a39f75dc11b6"
 
 // generatedRows are the mapping table's rows read from the hub's terraform Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -263,7 +263,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"task_definition", "task_role_arn"}, Key: "task_role_arn"},
 			{From: []string{"network_configuration", "assign_public_ip"}, Key: "assign_public_ip", NonString: true},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/server-ecs/1.3.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/server-ecs/1.3.1/recipe.yaml",
 	},
 	{
 		Key:       "aws_ecs_task_definition",
@@ -490,7 +490,7 @@ var generatedRows = []cloudimport.Row{
 		Provides: []cloudimport.Placement{
 			{From: []string{"databricks_workspace_url"}, Key: "host"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/azure-databricks/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-databricks/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "Azure/avm-res-datafactory-factory/azurerm",
@@ -511,7 +511,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"enable_telemetry"}, Key: "enable_telemetry", NonString: true},
 			{From: []string{"tags"}, Key: "tags", NonString: true},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/azure-data-factory/1.0.1/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-data-factory/1.0.2/recipe.yaml",
 	},
 	{
 		Key:       "Azure/avm-res-dbforpostgresql-flexibleserver/azurerm",
@@ -567,7 +567,7 @@ var generatedRows = []cloudimport.Row{
 		Provides: []cloudimport.Placement{
 			{From: []string{"endpoint"}, Key: "endpoint"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/cosmos-db/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/cosmos-db/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "Azure/avm-res-documentdb-mongocluster/azurerm",
@@ -592,7 +592,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"enable_telemetry"}, Key: "enable_telemetry", NonString: true},
 			{From: []string{"tags"}, Key: "tags", NonString: true},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/azure-documentdb/1.0.1/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-documentdb/1.0.2/recipe.yaml",
 	},
 	{
 		Key:       "Azure/avm-res-logic-workflow/azurerm",
@@ -638,7 +638,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"enable_telemetry"}, Key: "enable_telemetry", NonString: true},
 			{From: []string{"tags"}, Key: "tags", NonString: true},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/azure-ai-search/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-ai-search/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "Azure/avm-res-servicebus-namespace/azurerm",
@@ -658,7 +658,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"enable_telemetry"}, Key: "enable_telemetry", NonString: true},
 			{From: []string{"tags"}, Key: "tags", NonString: true},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/azure-service-bus/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-service-bus/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "Azure/avm-res-sql-server/azurerm",
@@ -678,7 +678,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"enable_telemetry"}, Key: "enable_telemetry", NonString: true},
 			{From: []string{"tags"}, Key: "tags", NonString: true},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/sql-server-azure-sql-database/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/sql-server-azure-sql-database/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "azurerm_application_insights",
@@ -702,7 +702,7 @@ var generatedRows = []cloudimport.Row{
 		Provides: []cloudimport.Placement{
 			{From: []string{"connection_string"}, Key: "connection_string"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/azure-application-insights/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-application-insights/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "azurerm_cognitive_deployment",
@@ -833,7 +833,7 @@ var generatedRows = []cloudimport.Row{
 		Provides: []cloudimport.Placement{
 			{From: []string{"endpoint"}, Key: "endpoint"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/azure-event-grid/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-event-grid/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "azurerm_eventhub_namespace",
@@ -852,7 +852,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"capacity"}, Key: "sku_capacity", NonString: true},
 			{From: []string{"public_network_access_enabled"}, Key: "public_network_access_enabled", NonString: true},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/azure-event-hubs/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-event-hubs/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "azurerm_key_vault",
@@ -876,7 +876,7 @@ var generatedRows = []cloudimport.Row{
 		Provides: []cloudimport.Placement{
 			{From: []string{"vault_uri"}, Key: "endpoint"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/azure-key-vault/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-key-vault/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "azurerm_linux_function_app",
@@ -961,7 +961,7 @@ var generatedRows = []cloudimport.Row{
 		Provides: []cloudimport.Placement{
 			{From: []string{"fqdn"}, Key: "host"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/sql-server-azure-sql-managed-instance/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/sql-server-azure-sql-managed-instance/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "azurerm_mysql_flexible_server",
@@ -1014,7 +1014,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"primary_blob_endpoint"}, Key: "endpoint"},
 			{From: []string{"primary_dfs_endpoint"}, Key: "dfs_endpoint"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/azure-blob-storage/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/azure-blob-storage/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "cloudflare_ai_gateway",
@@ -1125,7 +1125,7 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"template", "vpc_access", "network_interfaces", "tags"}, Key: "network_tags", NonString: true},
 			{From: []string{"deletion_protection"}, Key: "deletion_protection", NonString: true},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/server-cloud-run/1.3.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/server-cloud-run/1.3.1/recipe.yaml",
 	},
 	{
 		Key:       "google_cloud_run_v2_worker_pool",
@@ -2013,7 +2013,7 @@ var generatedRows = []cloudimport.Row{
 		Requires: []cloudimport.Requirement{
 			{Key: "values.bucket", Type: "string"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/s3-object-store-amazon-s3/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/s3-object-store-amazon-s3/1.1.0/recipe.yaml",
 	},
 	{
 		Key:       "terraform-aws-modules/sns/aws",
@@ -2176,7 +2176,7 @@ var generatedRows = []cloudimport.Row{
 		Provides: []cloudimport.Placement{
 			{From: []string{"private_address"}, Key: "host"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/sql-server-cloud-sql/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/sql-server-cloud-sql/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "terraform-google-modules/sql-db/google//modules/mysql",
@@ -2240,7 +2240,7 @@ var generatedRows = []cloudimport.Row{
 		Provides: []cloudimport.Placement{
 			{From: []string{"private_ip_address"}, Key: "host"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/postgres-cloud-sql/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/postgres-cloud-sql/1.0.1/recipe.yaml",
 	},
 }
 

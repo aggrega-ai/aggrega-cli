@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the cloudformation Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "4205fe3cb101878032c4b84eb2efe62e3532d114"
+const TableRevision = "4eb165ee47c22b6a8be97089c128a39f75dc11b6"
 
 // generatedRows are the mapping table's rows read from the hub's cloudformation Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -720,13 +720,10 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"Properties", "StorageEncrypted"}, Key: "StorageEncrypted"},
 			{From: []string{"Properties", "KmsKeyId"}, Key: "KmsKeyId"},
 		},
-		Provides: []cloudimport.Placement{
-			{From: []string{"Endpoint", "Address"}, Key: "host"},
-		},
 		Requires: []cloudimport.Requirement{
 			{Key: "values.database", Type: "string"},
 		},
-		Origin: "generated aggrega-catalog/recipe/cloudformation/mariadb-rds/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/cloudformation/mariadb-rds/1.1.0/recipe.yaml",
 	},
 	{
 		Key:       "AWS::RDS::DBInstance",
