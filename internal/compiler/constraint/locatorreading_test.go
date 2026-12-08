@@ -164,7 +164,9 @@ func TestALeafPathKeepsItsDepth(t *testing.T) {
 }
 
 // TestADroppedKeyStillReachesTheReaderInTheDetail is the other half of the
-// truncation: what a locator gives up, a rule's detail has to supply.
+// truncation: what a locator gives up, the finding's detail supplies — here from
+// a rule that names the key itself, which reads it once and not a second time in
+// its kind's caption.
 //
 // The delivery-key axis is where this is reachable in an ordinary document rather
 // than a contrived one. What a delivery key spells is the mechanism's own
@@ -177,8 +179,8 @@ func TestALeafPathKeepsItsDepth(t *testing.T) {
 // traversal contributes, so a traversal that stopped contributing it would leave
 // this passing against an assembly nothing performs.
 //
-// INVARIANT: a coordinate the locator cannot address reaches the author as a value
-// the rule raises.
+// INVARIANT: a coordinate the locator cannot address reaches the author in the
+// finding's detail, once.
 // CONSEQUENCE: without it the author is given a block and left to search it, which
 // is the position they were already at when they read the file.
 func TestADroppedKeyStillReachesTheReaderInTheDetail(t *testing.T) {
@@ -340,14 +342,15 @@ var (
 // legible. A composed component's own block, in its own document, is keyed by the
 // short name that document wrote, so it does not truncate at all; and an entry
 // written scope-wide names no component, so it does not either. One axis, three
-// shapes, and only one of them loses anything — which is why a rule over this kind
-// names what it lost whether or not this particular invocation lost it.
+// shapes, and only one of them loses anything — which is why what was lost is
+// decided from the locator's own segments, where the shape is known, rather than
+// by a rule, which cannot see which shape it was invoked over.
 //
 // INVARIANT: a locator names a path the authored document spells, and stops rather
 // than spelling one it does not.
 // CONSEQUENCE: without the stop the position reads as a walk through keys the file
-// does not contain; with it, three coordinates go unnamed unless the rule names
-// them, which is what the message assertion below is for.
+// does not contain; with it, three coordinates go unnamed unless the finding names
+// them, which is what the message assertions that follow are for.
 func TestAComposedComponentKeyLeavesTheLocatorAtTheBlock(t *testing.T) {
 	t.Parallel()
 
@@ -416,10 +419,10 @@ func TestAComposedComponentKeyLeavesTheLocatorAtTheBlock(t *testing.T) {
 // arrive as a row of quoted strings that says nothing — which is a message every
 // value-by-value assertion passes.
 //
-// Both shapes are driven with one rule, so the assertion is that the rule names
-// the same coordinates either way. It cannot see which shape it is in, and a rule
-// that named them only when they were lost would be deciding from its own locator
-// what the framework already decided.
+// Both shapes are driven with one rule that names every coordinate itself, in its
+// own order and ahead of the annotation's site, so the assertion is that the
+// message is the same either way: the coordinates the composed key gave up are
+// read once, in the rule's words, and not a second time in their kind's.
 func TestTheDroppedCoordinatesReachTheReaderCaptioned(t *testing.T) {
 	t.Parallel()
 

@@ -770,6 +770,15 @@ func recordedAttachmentSite(sites AttachmentSiteEnumerator, node, attachment str
 // node's file and with no document — the shape for an enumeration that knows
 // only the component's own block, and the one an attachment keeps where no site
 // was recorded for the annotation that produced it.
+//
+// A Release names its attachments as its author chooses, and the name may carry
+// the locator dialect's separator; so may the key a Release writes for a component
+// a composition contributed. Either way the locator names the block holding the
+// key and stops, and the attachment is named in every finding about it, captioned
+// by this kind, unless the rule named it already — see [provenance.naming]. The
+// kinds reached through the same site, over the sockets an attachment wires, the
+// slot it fills and the leaves of its configuration, name what their positions
+// give up the same way.
 func RunOnNodeAttachments[V View](
 	cancelled Cancellation,
 	nodes NodeEnumerator,
@@ -960,14 +969,11 @@ func RunOnNodeMechanisms[V View](
 // that can carry the dialect's separator. A key that does carries it as ONE
 // authored key, which the dialect cannot address, so the locator names the
 // mechanism's block and stops. The key still reaches the author, as the subject's
-// coordinate and as a value a rule over this kind has to raise: a locator naming
-// the block is a position an author can follow, and the key is what says which
-// entry inside it. Which of a rule's values carries a caption and which stands
-// bare is in [DetailValue].
-//
-// A rule raises the key whether or not this particular one carries the separator,
-// because the rule cannot see which case it is in and a reader told the same thing
-// twice is better served than one told it never.
+// coordinate and in every finding about it: a locator naming the block is a
+// position an author can follow, and the key is what says which entry inside it.
+// Where the locator gave the key up and the rule did not name it, the framework
+// names it, captioned by this kind — see [provenance.naming] — so a rule names the
+// key only where its own wording needs it.
 func RunOnNodeMechanismDeliveryKeys[V View](
 	cancelled Cancellation,
 	nodes NodeEnumerator,
@@ -1145,23 +1151,18 @@ func pillarNesting(pillar string) (scopeNesting, bool) {
 // nothing — a component's own block is keyed by the short name its own document
 // wrote, and an entry written scope-wide names no component at all.
 //
-// So a rule over this kind names the attachment, the pillar and the leaf in its
-// detail, captioned, because on that shape the locator carries none of them and
-// the block alone cannot say which entry under it is at fault. It names them
-// whether or not this particular component key carries the separator: the rule
-// cannot see which case it is in, and a reader told the same thing twice is
-// better served than one told it never. Which of a rule's values carries a
-// caption is in [DetailValue].
+// So a finding on that shape names the attachment, the pillar and the leaf,
+// captioned by this kind, because the locator carries none of them and the block
+// alone cannot say which entry under it is at fault. The framework names them
+// wherever the locator gave them up and the rule did not name them itself — see
+// [provenance.naming] — and a dotted attachment name a Release wrote costs the
+// position the same coordinates and is completed the same way.
 //
-// The component key itself is not among what a rule can name here. It is not a
-// coordinate this kind carries — the coordinates are the node, the attachment,
-// the pillar and the leaf — and a kind exposes one accessor per coordinate and
-// no more, so the authored key the entry sits under is read as a fact keyed by
-// those coordinates or not at all.
-//
-// What a rule does name is a requirement on the rule and not something the
-// framework supplies. What a rule's registered wording already names is the
-// rule's own, so which of its values still needs saying is too.
+// The component key itself is not among what the framework can name here. It is
+// not a coordinate this kind carries — the coordinates are the node, the
+// attachment, the pillar and the leaf — and a kind exposes one accessor per
+// coordinate and no more, so the authored key the entry sits under is read as a
+// fact keyed by those coordinates or not at all, by a rule that names it.
 func RunOnNodeAttachmentPillarLeaves[V View](
 	cancelled Cancellation,
 	nodes NodeEnumerator,
@@ -1742,13 +1743,11 @@ func RunOnBoundaryAttachmentPipelineSteps[V View](
 // unchanged, because it follows from what an artifacts key IS and not from when
 // the key is read: an inline entry's key is already the output filename, so the
 // authored key carries the separator exactly as the composed output name does.
-// A rule over this kind therefore owes exactly what a rule over that one owes —
-// it names the entry in its detail, CAPTIONED, because the block says where to
-// look and only the detail can say which entry inside it, and a filename standing
-// bare beside another quoted value is not something a reader can tell apart from
-// it. See [DetailValue] for which of a rule's values carries a caption.
-//
-// That is a requirement on the rule and not something the framework can supply.
+// A finding over this kind is therefore completed exactly as one over that kind
+// is: it names the entry, captioned, because the block says where to look and
+// only the detail can say which entry inside it, and a filename standing bare
+// beside another quoted value is not something a reader can tell apart from it.
+// The framework names it where the rule did not — see [provenance.naming].
 //
 // The axis is the authored block and not the projected outputs, and that is the
 // whole reason this entry stands beside [RunOnNodeArtifacts] rather than being
@@ -1861,17 +1860,18 @@ func RunOnNodeRecipeBoundaryBlocks[V View](
 //
 // An output name is a filename, so on this axis the name ordinarily carries the
 // dialect's separator — and it carries it as ONE authored key, which the dialect
-// cannot address. The locator then names the artifacts block and stops, which is
-// what a rule over this kind has to make up for: it names the artifact in its
-// detail, because the block says where to look and only the detail can say which
-// artifact inside it, since the position is a path and a filename is a name. It
-// names it CAPTIONED, because a filename standing bare beside another quoted
-// value is not something a reader can tell apart from it — see [DetailValue] for
-// which of a rule's values carries a caption.
+// cannot address. The locator then names the artifacts block and stops, and the
+// finding makes up for it: it names the artifact, because the block says where to
+// look and only the detail can say which artifact inside it, since the position
+// is a path and a filename is a name. It names it CAPTIONED, because a filename
+// standing bare beside another quoted value is not something a reader can tell
+// apart from it — see [DetailValue] for which of a rule's values carries a
+// caption.
 //
-// That is a requirement on the rule and not something the framework can supply.
-// What a rule's registered wording already names is the rule's own, so which of
-// its values still needs saying is too.
+// The framework names the artifact, captioned by this kind, wherever the locator
+// gave it up and the rule did not name it itself — see [provenance.naming]. What
+// a rule's registered wording already names is the rule's own, so which of its
+// values still needs saying is too.
 func RunOnNodeArtifacts[V View](
 	cancelled Cancellation,
 	nodes NodeEnumerator,
@@ -1905,10 +1905,11 @@ func RunOnNodeArtifacts[V View](
 // carries the locator dialect's separator, and it carries it as ONE authored key
 // the dialect cannot address. The locator then names the artifacts block and stops
 // — the same constraint [RunOnNodeArtifacts] carries and for the same reason, and
-// this kind inherits it rather than reaching for a deeper path. So a rule over
-// this kind owes the same thing a rule over the node's own artifacts owes: it
-// names the artifact in its detail, captioned, because the block says where to
-// look and only the detail can say which artifact inside it.
+// this kind inherits it rather than reaching for a deeper path. So a finding over
+// this kind is completed as one over the node's own artifacts is: it names the
+// artifact, captioned, because the block says where to look and only the detail
+// can say which artifact inside it, and the framework names it where the rule did
+// not.
 //
 // The attachment reaches the subject as a coordinate without reaching the locator,
 // and that is not an inconsistency: the locator names the document the author
@@ -1960,8 +1961,9 @@ func RunOnNodeAttachmentArtifacts[V View](
 //
 // The name is the output name the entry resolves to, so the locator names the
 // artifacts block and stops, exactly as it does on the two node-rooted artifact
-// kinds. A rule over this kind therefore owes the artifact in its detail,
-// captioned, for the reason set out at [RunOnNodeArtifacts].
+// kinds. A finding over this kind therefore names the artifact, captioned, for
+// the reason set out at [RunOnNodeArtifacts], and the framework names it where the
+// rule did not.
 func RunOnBoundaryAttachmentArtifacts[V View](
 	cancelled Cancellation,
 	boundaries BoundaryEnumerator,

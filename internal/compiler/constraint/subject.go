@@ -83,6 +83,13 @@ type provenance struct {
 	// site that already carries the document — never derived from the file, which
 	// names a path and not what kind of document lives at it.
 	document string
+
+	// givenUp are the coordinates the subject's kind spells on its locator path
+	// whose keys the locator could not hold, each captioned by the kind, in the
+	// order the kind declares them. It is empty for a locator that holds every
+	// key it was built from, and for a kind that declares none. See
+	// [provenance.naming].
+	givenUp []DetailValue
 }
 
 func (provenance) sealed() {}
@@ -113,6 +120,70 @@ func newProvenance(sourceFile string, segments ...string) provenance {
 func (p provenance) writtenIn(document string) provenance {
 	p.document = document
 	return p
+}
+
+// spelledCoordinate is one coordinate a subject kind carries whose value the
+// author wrote as keys on the subject's locator path: the value, the caption the
+// kind names it by, and the keys it is spelled as among the segments.
+//
+// The keys are one authored key for almost every coordinate. A configuration leaf
+// is the exception, spelled one key per level of its path — the split
+// [pillarLeafSegments] makes at the traversal holding it — so its keys are that
+// split and not the value whole.
+type spelledCoordinate struct {
+	caption string
+	value   string
+	keys    []string
+}
+
+// spelledKey is the coordinate a kind spells as one authored key.
+func spelledKey(caption, value string) spelledCoordinate {
+	return spelledCoordinate{caption: caption, value: value, keys: []string{value}}
+}
+
+// spelledLeaf is a configuration leaf, spelled as one key per level of its path.
+func spelledLeaf(caption, leafPath string) spelledCoordinate {
+	return spelledCoordinate{caption: caption, value: leafPath, keys: pillarLeafSegments(leafPath)}
+}
+
+// naming is p for a subject kind that declares the coordinates it spells on its
+// locator path. It records which of them the locator could not hold, so every
+// objection raised about the subject names them — see [provenance.RaiseWithAdvice].
+//
+// A locator stops at the first key the dialect cannot address and gives up that
+// key and every key after it, for the reason [authoredLocator] states. A
+// coordinate spelled among the keys given up is one the position no longer says,
+// so the reader learns it only if the finding names it; and which coordinates
+// those are is decided here, from the segments the locator was assembled from,
+// rather than by each rule — a rule cannot see whether its own subject's locator
+// stopped short, and a rule that forgot to name what it lost would lose it
+// silently.
+//
+// A coordinate whose keys the locator holds is not recorded, so a whole position
+// costs a finding nothing. Neither is one whose value is empty, nor one whose keys
+// the segments do not spell at all — a value the site writes under another key,
+// or under no key on this path, was never part of the position and so was not
+// given up by it.
+func (p provenance) naming(coordinates ...spelledCoordinate) provenance {
+	given := p.segments[addressableLength(p.segments):]
+	p.givenUp = nil
+	for _, c := range coordinates {
+		if c.value == "" || !spelledWithin(given, c.keys) {
+			continue
+		}
+		p.givenUp = append(p.givenUp, Captioned(c.caption, c.value))
+	}
+	return p
+}
+
+// spelledWithin reports whether keys occur, one after the next, among segments.
+func spelledWithin(segments, keys []string) bool {
+	for start := 0; start+len(keys) <= len(segments); start++ {
+		if slices.Equal(segments[start:start+len(keys)], keys) {
+			return true
+		}
+	}
+	return false
 }
 
 // Raise, RaiseWith and RaiseWithAdvice are three signatures over one
@@ -158,13 +229,35 @@ func (p provenance) RaiseWith(sentinel error, detail ...DetailValue) Objection {
 // It is reached for only by a rule whose remedy is a property of the occurrence.
 // A rule whose registered sentence already says what to do supplies none, and the
 // message it composes is unchanged by the parameter existing.
+//
+// It is also where a coordinate the locator gave up joins the finding, which is
+// why every raise reaches it: whichever form a rule called, the coordinates the
+// subject's kind recorded as given up travel with the objection. A rule that
+// names one of them itself — under its own caption or bare, because its registered
+// wording names it — is not handed a second copy: the comparison is between the
+// value a coordinate carries and the values the rule supplied, read from the
+// detail as the rule built it rather than from any rendering of it.
 func (p provenance) RaiseWithAdvice(sentinel error, advice string, detail ...DetailValue) Objection {
 	o := Objection{sentinel: sentinel, file: p.file, document: p.document, locator: p.locator, advice: advice}
 	if len(detail) > 0 {
 		o.detail = make([]DetailValue, len(detail))
 		copy(o.detail, detail)
 	}
+	o.givenUp = unnamedIn(detail, p.givenUp)
 	return o
+}
+
+// unnamedIn returns the coordinates whose value none of detail carries, in their
+// own order. It is nil where every coordinate is named, or none was given up.
+func unnamedIn(detail, coordinates []DetailValue) []DetailValue {
+	var out []DetailValue
+	for _, c := range coordinates {
+		named := slices.ContainsFunc(detail, func(d DetailValue) bool { return d.value == c.value })
+		if !named {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // RaiseAt is the raise for a rule whose objection is about a named element
@@ -274,9 +367,11 @@ const locatorSeparator = "."
 //
 // A locator is a position and not an identifier, which is why the dropped value
 // is not spelled here in some escaped form. The element's own name reaches the
-// reader as a coordinate the subject carries and as the detail a rule raises
-// with — the same division [RunOnAssemblyPathProviders] draws for a value that
-// is legitimate as a coordinate and refused as a segment.
+// reader as a coordinate the subject carries and in the finding's detail — named
+// by the framework, captioned by the subject's kind, wherever the kind spells that
+// coordinate on its path and the rule did not name it ([provenance.naming]) — the
+// same division [RunOnAssemblyPathProviders] draws for a value that is legitimate
+// as a coordinate and refused as a segment.
 //
 // It returns the empty string when no authored segment remains, which is the
 // mechanical form of not inventing a locator: a container the compiler
@@ -295,13 +390,11 @@ const locatorSeparator = "."
 // stated, because it falls by one with each such check and a stated count would
 // go stale while still reading as current.
 func authoredLocator(segments ...string) string {
-	authored := make([]string, 0, len(segments))
-	for _, s := range segments {
+	addressable := segments[:addressableLength(segments)]
+	authored := make([]string, 0, len(addressable))
+	for _, s := range addressable {
 		if s == "" {
 			continue
-		}
-		if strings.Contains(s, locatorSeparator) {
-			break
 		}
 		authored = append(authored, s)
 	}
@@ -309,4 +402,21 @@ func authoredLocator(segments ...string) string {
 		return ""
 	}
 	return locatorSeparator + strings.Join(authored, locatorSeparator)
+}
+
+// addressableLength is how many of segments, counted from the first, a locator
+// can hold: up to the first segment carrying the separator, or all of them where
+// none does. An empty segment carries nothing and does not stop the count.
+//
+// It is the one statement of where a locator stops, read both by
+// [authoredLocator], which assembles the segments before that point, and by
+// [provenance.naming], which reads the ones after it — so the keys a position
+// gives up and the keys a finding then names cannot come to disagree.
+func addressableLength(segments []string) int {
+	for i, s := range segments {
+		if strings.Contains(s, locatorSeparator) {
+			return i
+		}
+	}
+	return len(segments)
 }

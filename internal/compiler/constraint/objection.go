@@ -47,6 +47,11 @@ type Objection struct {
 	// this reference resolve — has no single sentence to register, and a
 	// registered one would be wrong at whichever class it did not describe.
 	advice string
+
+	// givenUp are the subject's coordinates its locator could not hold and the
+	// check's detail does not name, each captioned by the subject's kind. The
+	// framework supplies them, not the check; see [Objection.RenderedDetail].
+	givenUp []DetailValue
 }
 
 // DetailValue is one value a check supplied, and the caption naming what that
@@ -70,6 +75,14 @@ type Objection struct {
 // vocabulary the author of the offending document reads — the key they typed,
 // the block they wrote it in — and never a name for something only the compiler
 // can see.
+//
+// One kind of value is not the rule's to supply: a coordinate of the subject that
+// its locator could not hold. Which coordinates those are is decided where the
+// locator is assembled, and the framework names them after the rule's own values,
+// captioned by the subject's kind — so a rule names what its wording needs, and a
+// coordinate the position gave up reaches the reader whether or not the rule
+// thought of it. A rule that names such a coordinate itself is not handed a second
+// copy. See [Objection.RenderedDetail].
 //
 // Its fields are unexported and there is no literal form, so a value reaches a
 // message only through one of the two constructors. That is the same seal the
@@ -183,6 +196,12 @@ func (o Objection) Advice() string { return o.advice }
 // captions reads [Objection.RenderedDetail], which spells them the way a message
 // does; the two accessors are the two questions and neither substitutes for the
 // other.
+//
+// It carries the check's values only. A coordinate the framework names because
+// the subject's locator could not hold it is not among them: it is part of how
+// the finding reads, which [Objection.RenderedDetail] answers, and a structural
+// reader taking the check's values by position would otherwise find one more
+// value than the rule supplied.
 func (o Objection) Detail() []string {
 	if len(o.detail) == 0 {
 		return nil
@@ -197,7 +216,8 @@ func (o Objection) Detail() []string {
 // RenderedDetail returns the check's detail values spelled as a message reads
 // them: each value quoted, with the rule's caption ahead of it where the rule
 // supplied one. The result is a copy, so a caller cannot reach back into the
-// objection, and it is nil when the check supplied no detail.
+// objection, and it is nil when the check supplied no detail and the subject's
+// position gave up no coordinate.
 //
 // It exists for a boundary that composes its own diagnostic AROUND the rule's
 // registered wording rather than taking the whole rendered message. Such a
@@ -215,8 +235,15 @@ func (o Objection) Detail() []string {
 // has to place its advice too, from [Objection.Advice] — the two are separate
 // accessors because they land in separate parts of a sentence, and a boundary
 // reading only this one drops the remedy for a rule that carries one.
+//
+// After the check's values come the subject's coordinates its locator could not
+// hold and the check did not name, each captioned by the subject's kind. A
+// locator stops at the first key the dialect cannot address, so the position it
+// gives is the block holding the entry rather than the entry; these are what say
+// which entry, and they follow the rule's values because they are the framework's
+// completion of the position rather than part of what the rule found.
 func (o Objection) RenderedDetail() []string {
-	return RenderDetail(o.detail...)
+	return RenderDetail(slices.Concat(o.detail, o.givenUp)...)
 }
 
 // RenderDetail spells detail values as a message reads them: each value quoted,
@@ -244,10 +271,10 @@ func RenderDetail(values ...DetailValue) []string {
 }
 
 // sameFinding reports whether o and other are one finding to the author reading
-// them: raised under the same rule, carrying the same values and the same advice
-// — everything [ObjectionMessage] renders from, so they read as the same message —
-// and positioned at the same file and authored key, filed under the same
-// authoring document.
+// them: raised under the same rule, carrying the same values, the same advice and
+// the same coordinates given up by the position — everything [ObjectionMessage]
+// renders from, so they read as the same message — and positioned at the same
+// file and authored key, filed under the same authoring document.
 //
 // It compares what the message is rendered from rather than rendering it, so
 // deciding costs no rendering and two findings whose values differ in any way stay
@@ -263,6 +290,7 @@ func (o Objection) sameFinding(other Objection) bool {
 		o.document == other.document &&
 		o.advice == other.advice &&
 		slices.Equal(o.detail, other.detail) &&
+		slices.Equal(o.givenUp, other.givenUp) &&
 		errors.Is(o.sentinel, other.sentinel) && errors.Is(other.sentinel, o.sentinel)
 }
 
@@ -331,7 +359,14 @@ func BoundaryArtifactEntryLocator(entry string) string {
 // carries a caption and which does not. A rule that captions nothing renders
 // from the quoted values alone, so the convention costs such a rule nothing.
 //
-// A check that supplied no detail gets the registered wording alone, so a rule
+// A coordinate the subject's locator could not hold is captioned the same way:
+// the caption travels with it from the subject's kind, which declared it, so this
+// still holds no grammar of its own. It follows the rule's values, through
+// [Objection.RenderedDetail], and a rule naming the coordinate itself is not
+// followed by a second copy.
+//
+// A finding with no values — the check supplied none, and its subject's
+// position gave up no coordinate — gets the registered wording alone, so a rule
 // whose identity says the whole of it reads as a sentence rather than as one
 // with an empty parenthesis after it.
 //

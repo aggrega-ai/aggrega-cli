@@ -3402,8 +3402,10 @@ func TestNoTraversalNamesAMap(t *testing.T) {
 //
 // What is held is the comparison, both halves of it: a finding the same as one an
 // earlier node raised is accumulated once, and a finding differing in its rule or
-// its values is kept, as are two findings over two subjects of one node however
-// alike they read.
+// its values is kept, as are two findings one node raises however alike they
+// read. Two subjects of one node at one position do not read alike where their
+// kind names the coordinate the position gave up, which the artifacts entries
+// show with and without a rule naming them.
 func TestRunOverNodesAccumulatesAFindingSeveralNodesRaiseIdenticallyOnce(t *testing.T) {
 	t.Parallel()
 
@@ -3514,17 +3516,38 @@ func TestRunOverNodesAccumulatesAFindingSeveralNodesRaiseIdenticallyOnce(t *test
 			},
 		},
 		{
-			name: "two entries of one node that read alike are two findings",
+			// The locator stops at the artifacts block for both entries, so the
+			// kind names each where the rule named neither: the transcript is the
+			// one the row above reads, with no rule writing it.
+			name: "artifacts entries a rule leaves unnamed, named by their kind",
 			run: func() ([]Objection, error) {
 				return artifactsEntries(func(s NodeArtifactsEntrySubject) Objection {
 					return s.Raise(errRuleBroken)
 				})
 			},
 			want: []string{
-				`recipes/app.yaml|.spec.artifacts|rule broken`,
-				`recipes/app.yaml|.spec.artifacts|rule broken`,
-				`recipes/other.yaml|.spec.artifacts|rule broken`,
-				`recipes/other.yaml|.spec.artifacts|rule broken`,
+				`recipes/app.yaml|.spec.artifacts|rule broken (artifacts entry "conf/a.yaml")`,
+				`recipes/app.yaml|.spec.artifacts|rule broken (artifacts entry "conf/b.yaml")`,
+				`recipes/other.yaml|.spec.artifacts|rule broken (artifacts entry "conf/a.yaml")`,
+				`recipes/other.yaml|.spec.artifacts|rule broken (artifacts entry "conf/b.yaml")`,
+			},
+		},
+		{
+			name: "two findings one node raises alike are two findings",
+			run: func() ([]Objection, error) {
+				return RunOnNodeRecipeImportFields(nil, fixture, fixture, traversalView{},
+					Check[traversalView, NodeRecipeImportFieldSubject]{
+						Sentinel: errRuleBroken, Severity: SeverityFatal,
+						Run: func(_ traversalView, s NodeRecipeImportFieldSubject) []Objection {
+							return []Objection{s.Raise(errRuleBroken), s.Raise(errRuleBroken)}
+						},
+					})
+			},
+			want: []string{
+				`recipes/app.yaml|.spec.workload|rule broken`,
+				`recipes/app.yaml|.spec.workload|rule broken`,
+				`recipes/other.yaml|.spec.workload|rule broken`,
+				`recipes/other.yaml|.spec.workload|rule broken`,
 			},
 		},
 	} {

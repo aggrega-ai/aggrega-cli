@@ -941,9 +941,11 @@ func contributionPlace(place constraint.AttachmentContribution) []constraint.Det
 // the separator the locator dialect divides its segments with — so on those
 // surfaces the position stops at the block above the offending key and gives up
 // everything written under it at once. Naming what it gave up is what turns a
-// finding about a block into a finding about a key. They are named whether or not
-// the position actually gave them up: the rule cannot see which case it is in,
-// and a reader told the same thing twice is better served than one told it never.
+// finding about a block into a finding about a key. The framework names a
+// coordinate the position gave up wherever a rule did not, after the rule's own
+// values; this rule names them itself, whether or not the position gave them up,
+// so they read in its order — ahead of the annotation's site — on every shape, and
+// the framework, finding them named, adds no second copy.
 //
 // # What the rule names, and what it leaves to the position
 //

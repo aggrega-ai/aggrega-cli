@@ -106,6 +106,14 @@
 // positioning rather than to a plausible-looking path the source file does
 // not contain.
 //
+// Nor does it spell a key the dialect cannot address: a locator stops at the
+// first key carrying its separator. What it gives up is completed in the
+// finding instead. A kind declares the coordinates it spells on its path, and
+// every objection raised about a subject names, after the check's own values
+// and captioned by the kind, each of them the locator gave up and the check did
+// not name — so a rule over such a kind loses no coordinate, whether or not it
+// thought to name one.
+//
 // # Traversal is push as well as pull
 //
 // Most subject kinds are reached by the framework walking a collection. A

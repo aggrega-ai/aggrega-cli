@@ -80,6 +80,34 @@ package constraint
 // marker, which a type declared outside this package cannot declare however many
 // exported methods the kind also carries.
 
+// The captions a kind names a coordinate by where the subject's locator could
+// not hold it; see [provenance.naming].
+//
+// A kind declares the coordinates it spells on its locator path wherever one of
+// them, or a key ahead of them on the same path, can carry the locator dialect's
+// separator: an attachment name a Release writes, a component key a Release
+// writes for a component a composition contributed, an artifact's filename, a
+// delivery key naming a mount path. A coordinate it declares is named in every
+// finding whose position gave it up, so a rule over the kind does not have to
+// remember to.
+//
+// A caption is chosen once per coordinate rather than per kind, so a coordinate
+// reads the same in a finding whichever kind carried it, and it is the word the
+// author of the document reads for what they wrote there, as [DetailValue] asks
+// of every caption. A configuration leaf and a delivery key are both a key the
+// author wrote inside a block, and the finding's position names that block.
+const (
+	captionAttachment     = "attachment"
+	captionSocket         = "socket"
+	captionSlot           = "slot"
+	captionPillar         = "pillar"
+	captionLeaf           = "key"
+	captionMechanism      = "mechanism"
+	captionDeliveryKey    = "key"
+	captionArtifact       = "artifact"
+	captionArtifactsEntry = "artifacts entry"
+)
+
 // DocumentParameterSubject is the subject of a check invoked once per parameter
 // the presented document's contract declares.
 //
@@ -696,6 +724,12 @@ type nodeAttachmentCoordinates struct {
 	attachment string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c nodeAttachmentCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{spelledKey(captionAttachment, c.attachment)}
+}
+
 func (nodeAttachmentSubject) nodeAttachment() {}
 
 func (s nodeAttachmentSubject) NodeID() string { return s.node }
@@ -715,7 +749,7 @@ func newNodeAttachmentSubjectWrittenIn(
 	document, sourceFile string, coordinates nodeAttachmentCoordinates, segments []string,
 ) NodeAttachmentSubject {
 	return nodeAttachmentSubject{
-		provenance:                newProvenance(sourceFile, segments...).writtenIn(document),
+		provenance:                newProvenance(sourceFile, segments...).writtenIn(document).naming(coordinates.spelled()...),
 		nodeAttachmentCoordinates: coordinates,
 	}
 }
@@ -1113,6 +1147,15 @@ type nodeAttachmentSocketCoordinates struct {
 	socket     string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c nodeAttachmentSocketCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{
+		spelledKey(captionAttachment, c.attachment),
+		spelledKey(captionSocket, c.socket),
+	}
+}
+
 func (nodeAttachmentSocketSubject) nodeAttachmentSocket() {}
 
 func (s nodeAttachmentSocketSubject) NodeID() string { return s.node }
@@ -1134,7 +1177,7 @@ func newNodeAttachmentSocketSubjectWrittenIn(
 	document, sourceFile string, coordinates nodeAttachmentSocketCoordinates, segments []string,
 ) NodeAttachmentSocketSubject {
 	return nodeAttachmentSocketSubject{
-		provenance:                      newProvenance(sourceFile, segments...).writtenIn(document),
+		provenance:                      newProvenance(sourceFile, segments...).writtenIn(document).naming(coordinates.spelled()...),
 		nodeAttachmentSocketCoordinates: coordinates,
 	}
 }
@@ -1168,6 +1211,12 @@ type nodeSlotCoordinates struct {
 	slot string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c nodeSlotCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{spelledKey(captionSlot, c.slot)}
+}
+
 func (nodeSlotSubject) nodeSlot() {}
 
 func (s nodeSlotSubject) NodeID() string { return s.node }
@@ -1186,7 +1235,7 @@ func newNodeSlotSubjectWrittenIn(
 	document, sourceFile string, coordinates nodeSlotCoordinates, segments []string,
 ) NodeSlotSubject {
 	return nodeSlotSubject{
-		provenance:          newProvenance(sourceFile, segments...).writtenIn(document),
+		provenance:          newProvenance(sourceFile, segments...).writtenIn(document).naming(coordinates.spelled()...),
 		nodeSlotCoordinates: coordinates,
 	}
 }
@@ -1260,6 +1309,15 @@ type nodeMechanismDeliveryKeyCoordinates struct {
 	key       string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c nodeMechanismDeliveryKeyCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{
+		spelledKey(captionMechanism, c.mechanism),
+		spelledKey(captionDeliveryKey, c.key),
+	}
+}
+
 func (nodeMechanismDeliveryKeySubject) nodeMechanismDeliveryKey() {}
 
 func (s nodeMechanismDeliveryKeySubject) NodeID() string { return s.node }
@@ -1272,7 +1330,7 @@ func newNodeMechanismDeliveryKeySubject(
 	sourceFile string, coordinates nodeMechanismDeliveryKeyCoordinates, segments []string,
 ) NodeMechanismDeliveryKeySubject {
 	return nodeMechanismDeliveryKeySubject{
-		provenance:                          newProvenance(sourceFile, segments...),
+		provenance:                          newProvenance(sourceFile, segments...).naming(coordinates.spelled()...),
 		nodeMechanismDeliveryKeyCoordinates: coordinates,
 	}
 }
@@ -1472,6 +1530,16 @@ type nodeAttachmentPillarLeafCoordinates struct {
 	leaf       string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c nodeAttachmentPillarLeafCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{
+		spelledKey(captionAttachment, c.attachment),
+		spelledKey(captionPillar, c.pillar),
+		spelledLeaf(captionLeaf, c.leaf),
+	}
+}
+
 func (nodeAttachmentPillarLeafSubject) nodeAttachmentPillarLeaf() {}
 
 func (s nodeAttachmentPillarLeafSubject) NodeID() string { return s.node }
@@ -1486,7 +1554,7 @@ func newNodeAttachmentPillarLeafSubject(
 	sourceFile string, coordinates nodeAttachmentPillarLeafCoordinates, segments []string,
 ) NodeAttachmentPillarLeafSubject {
 	return nodeAttachmentPillarLeafSubject{
-		provenance:                          newProvenance(sourceFile, segments...),
+		provenance:                          newProvenance(sourceFile, segments...).naming(coordinates.spelled()...),
 		nodeAttachmentPillarLeafCoordinates: coordinates,
 	}
 }
@@ -2435,6 +2503,12 @@ type boundaryAttachmentCoordinates struct {
 	attachment string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c boundaryAttachmentCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{spelledKey(captionAttachment, c.attachment)}
+}
+
 func (boundaryAttachmentSubject) boundaryAttachment() {}
 
 func (s boundaryAttachmentSubject) BoundaryPath() string { return s.boundary }
@@ -2445,7 +2519,7 @@ func newBoundaryAttachmentSubject(
 	sourceFile string, coordinates boundaryAttachmentCoordinates, segments []string,
 ) BoundaryAttachmentSubject {
 	return boundaryAttachmentSubject{
-		provenance:                    newProvenance(sourceFile, segments...),
+		provenance:                    newProvenance(sourceFile, segments...).naming(coordinates.spelled()...),
 		boundaryAttachmentCoordinates: coordinates,
 	}
 }
@@ -2546,6 +2620,12 @@ type nodeArtifactCoordinates struct {
 	artifact string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c nodeArtifactCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{spelledKey(captionArtifact, c.artifact)}
+}
+
 func (nodeArtifactSubject) nodeArtifact() {}
 
 func (s nodeArtifactSubject) NodeID() string { return s.node }
@@ -2556,7 +2636,7 @@ func newNodeArtifactSubject(
 	sourceFile string, coordinates nodeArtifactCoordinates, segments []string,
 ) NodeArtifactSubject {
 	return nodeArtifactSubject{
-		provenance:              newProvenance(sourceFile, segments...),
+		provenance:              newProvenance(sourceFile, segments...).naming(coordinates.spelled()...),
 		nodeArtifactCoordinates: coordinates,
 	}
 }
@@ -2582,7 +2662,7 @@ func newNodeArtifactSubject(
 // both ways would leave every fact declared over it answering about whichever
 // reading was asked last.
 //
-// # What the locator names, and what the rule owes because of it
+// # What the locator names, and what the finding names because of it
 //
 // A finding is positioned at .spec.artifacts.<key> in the Recipe's own file. An
 // authored artifacts key is the output's filename, so it ordinarily carries the
@@ -2590,9 +2670,9 @@ func newNodeArtifactSubject(
 // locator then names the artifacts block and stops — the same bound
 // [RunOnNodeArtifacts] carries and for the same reason, since the truncation is a
 // property of what an artifacts key IS rather than of when the key is read. So a
-// rule over this kind owes what a rule over that one owes: it names the entry in
-// its detail, CAPTIONED, because the block says where to look and only the detail
-// can say which entry inside it.
+// finding over this kind names the entry, CAPTIONED, because the block says where
+// to look and only the detail can say which entry inside it; the framework names
+// it wherever the rule did not, as it does on that kind.
 type NodeArtifactsEntrySubject interface {
 	Subject
 
@@ -2617,6 +2697,12 @@ type nodeArtifactsEntryCoordinates struct {
 	entry string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c nodeArtifactsEntryCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{spelledKey(captionArtifactsEntry, c.entry)}
+}
+
 func (nodeArtifactsEntrySubject) nodeArtifactsEntry() {}
 
 func (s nodeArtifactsEntrySubject) NodeID() string { return s.node }
@@ -2627,7 +2713,7 @@ func newNodeArtifactsEntrySubject(
 	sourceFile string, coordinates nodeArtifactsEntryCoordinates, segments []string,
 ) NodeArtifactsEntrySubject {
 	return nodeArtifactsEntrySubject{
-		provenance:                    newProvenance(sourceFile, segments...),
+		provenance:                    newProvenance(sourceFile, segments...).naming(coordinates.spelled()...),
 		nodeArtifactsEntryCoordinates: coordinates,
 	}
 }
@@ -2797,6 +2883,12 @@ type nodeAttachmentArtifactCoordinates struct {
 	artifact   string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c nodeAttachmentArtifactCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{spelledKey(captionArtifact, c.artifact)}
+}
+
 func (nodeAttachmentArtifactSubject) nodeAttachmentArtifact() {}
 
 func (s nodeAttachmentArtifactSubject) NodeID() string { return s.node }
@@ -2809,7 +2901,7 @@ func newNodeAttachmentArtifactSubject(
 	sourceFile string, coordinates nodeAttachmentArtifactCoordinates, segments []string,
 ) NodeAttachmentArtifactSubject {
 	return nodeAttachmentArtifactSubject{
-		provenance:                        newProvenance(sourceFile, segments...),
+		provenance:                        newProvenance(sourceFile, segments...).naming(coordinates.spelled()...),
 		nodeAttachmentArtifactCoordinates: coordinates,
 	}
 }
@@ -2861,6 +2953,12 @@ type boundaryAttachmentArtifactCoordinates struct {
 	artifact   string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c boundaryAttachmentArtifactCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{spelledKey(captionArtifact, c.artifact)}
+}
+
 func (boundaryAttachmentArtifactSubject) boundaryAttachmentArtifact() {}
 
 func (s boundaryAttachmentArtifactSubject) BoundaryPath() string { return s.boundary }
@@ -2873,7 +2971,7 @@ func newBoundaryAttachmentArtifactSubject(
 	sourceFile string, coordinates boundaryAttachmentArtifactCoordinates, segments []string,
 ) BoundaryAttachmentArtifactSubject {
 	return boundaryAttachmentArtifactSubject{
-		provenance:                            newProvenance(sourceFile, segments...),
+		provenance:                            newProvenance(sourceFile, segments...).naming(coordinates.spelled()...),
 		boundaryAttachmentArtifactCoordinates: coordinates,
 	}
 }
