@@ -713,7 +713,7 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 	// Determinism: nodes in flat.Nodes author order; sockets and aliases in
 	// OrderedMap author order; created edges append after the Aggregate/Feature
 	// edges.
-	if cfg.ResolveResult != nil && cfg.Release.Release() != nil {
+	if cfg.Release.Release() != nil {
 		for nodeID, node := range flat.Nodes.All() {
 			ruses, ok := releaseComponentUses(cfg.Release.Release().Spec.Boundaries, node.BoundaryPath, nodeID)
 			if !ok {
@@ -884,187 +884,185 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 		result.StageCoordinates = stageView
 	}
 
-	if cfg.ResolveResult != nil {
-		subErrs := guardSubAggregateNodes(flat, edges, cfg)
-		// The rules over what an authoring document declares, asked of each
-		// sub-module's own document — the half of those rules the reading of the
-		// Aggregate before flattening could not ask, because a module's document is
-		// loaded only here. Their findings join the sub-aggregate group: both are the
-		// module-side counterpart of a check the Aggregate's own components meet.
-		moduleErrs, err := guardModuleDocuments(ctx.Err, flat, cfg.CatalogLookup)
-		if err != nil {
-			return nil, err
+	subErrs := guardSubAggregateNodes(flat, edges, cfg)
+	// The rules over what an authoring document declares, asked of each
+	// sub-module's own document — the half of those rules the reading of the
+	// Aggregate before flattening could not ask, because a module's document is
+	// loaded only here. Their findings join the sub-aggregate group: both are the
+	// module-side counterpart of a check the Aggregate's own components meet.
+	moduleErrs, err := guardModuleDocuments(ctx.Err, flat, cfg.CatalogLookup)
+	if err != nil {
+		return nil, err
+	}
+	subErrs = append(subErrs, moduleErrs...)
+	if len(subErrs) > 0 {
+		// Return the fully-built topology alongside the halt: the graph is
+		// complete at this final guard, and a resilient-inspection caller
+		// that tolerates the catalog-view-inconsistency class needs the
+		// graph it just validated. Halting callers check err first and
+		// discard the result, so the non-nil graph never leaks into a
+		// halt path.
+		return result, &resolver.MultiResolverError{
+			Entity:     "sub-aggregate conformance",
+			Summary:    fmt.Sprintf("%d sub-aggregate refusal(s)", len(subErrs)),
+			Violations: subErrs,
 		}
-		subErrs = append(subErrs, moduleErrs...)
-		if len(subErrs) > 0 {
-			// Return the fully-built topology alongside the halt: the graph is
-			// complete at this final guard, and a resilient-inspection caller
-			// that tolerates the catalog-view-inconsistency class needs the
-			// graph it just validated. Halting callers check err first and
-			// discard the result, so the non-nil graph never leaks into a
-			// halt path.
-			return result, &resolver.MultiResolverError{
-				Entity:     "sub-aggregate conformance",
-				Summary:    fmt.Sprintf("%d sub-aggregate refusal(s)", len(subErrs)),
-				Violations: subErrs,
-			}
-		}
+	}
 
-		// The three placement rules are asked together and their groups returned
-		// together, so a document faulting in more than one class is told about
-		// every class in one build. They read the same flattened composition and
-		// the placement written onto it, and none reads another's findings, so
-		// each can be asked whether or not another objected.
-		//
-		// The sub-module rule asks of every sub-module the composition brought
-		// in. It is expressed as a declared check rather than as a guard written
-		// here, so where it runs follows from the facts it reads instead of from
-		// this call site: the facts are complete at this stage and nowhere
-		// earlier, because a module's node set exists only once the composition
-		// is flattened and a node's placement is written after that.
-		var placementGroups []error
-		placementErrs, err := guardSubModulePlacement(ctx.Err, cfg, stageView)
-		if err != nil {
-			return nil, err
-		}
-		if len(placementErrs) > 0 {
-			// One rule produced every finding, so one sentence states the fault
-			// of all of them, and each finding carries the fix on its own raise.
-			// The group is therefore a condition and declares that condition's
-			// identity, which is what lets its header open with the registered
-			// sentence instead of a count.
-			placementGroups = append(placementGroups, &resolver.MultiResolverError{
-				Entity:     "sub-module placement",
-				Summary:    fmt.Sprintf("%d sub-module placement violation(s)", len(placementErrs)),
-				Sentinel:   ErrUnplacedSubModule(),
-				Violations: placementErrs,
-			})
-		}
+	// The three placement rules are asked together and their groups returned
+	// together, so a document faulting in more than one class is told about
+	// every class in one build. They read the same flattened composition and
+	// the placement written onto it, and none reads another's findings, so
+	// each can be asked whether or not another objected.
+	//
+	// The sub-module rule asks of every sub-module the composition brought
+	// in. It is expressed as a declared check rather than as a guard written
+	// here, so where it runs follows from the facts it reads instead of from
+	// this call site: the facts are complete at this stage and nowhere
+	// earlier, because a module's node set exists only once the composition
+	// is flattened and a node's placement is written after that.
+	var placementGroups []error
+	placementErrs, err := guardSubModulePlacement(ctx.Err, cfg, stageView)
+	if err != nil {
+		return nil, err
+	}
+	if len(placementErrs) > 0 {
+		// One rule produced every finding, so one sentence states the fault
+		// of all of them, and each finding carries the fix on its own raise.
+		// The group is therefore a condition and declares that condition's
+		// identity, which is what lets its header open with the registered
+		// sentence instead of a count.
+		placementGroups = append(placementGroups, &resolver.MultiResolverError{
+			Entity:     "sub-module placement",
+			Summary:    fmt.Sprintf("%d sub-module placement violation(s)", len(placementErrs)),
+			Sentinel:   ErrUnplacedSubModule(),
+			Violations: placementErrs,
+		})
+	}
 
-		// The same rule one coordinate in, asked of every component the
-		// composition holds. It reads the placement written onto the flattened
-		// node set, and it is asked over the whole node set rather than the
-		// module-contributed part, which is why it is not folded into the
-		// sub-aggregate guard above.
-		componentErrs, err := guardComponentPlacement(ctx.Err, cfg, stageView)
-		if err != nil {
-			return nil, err
-		}
-		if len(componentErrs) > 0 {
-			// A condition for its neighbour's reason: one rule, one sentence
-			// stating every finding's fault, the fix carried by each finding.
-			placementGroups = append(placementGroups, &resolver.MultiResolverError{
-				Entity:     "component placement",
-				Summary:    fmt.Sprintf("%d component placement violation(s)", len(componentErrs)),
-				Sentinel:   ErrUnplacedComponent(),
-				Violations: componentErrs,
-			})
-		}
+	// The same rule one coordinate in, asked of every component the
+	// composition holds. It reads the placement written onto the flattened
+	// node set, and it is asked over the whole node set rather than the
+	// module-contributed part, which is why it is not folded into the
+	// sub-aggregate guard above.
+	componentErrs, err := guardComponentPlacement(ctx.Err, cfg, stageView)
+	if err != nil {
+		return nil, err
+	}
+	if len(componentErrs) > 0 {
+		// A condition for its neighbour's reason: one rule, one sentence
+		// stating every finding's fault, the fix carried by each finding.
+		placementGroups = append(placementGroups, &resolver.MultiResolverError{
+			Entity:     "component placement",
+			Summary:    fmt.Sprintf("%d component placement violation(s)", len(componentErrs)),
+			Sentinel:   ErrUnplacedComponent(),
+			Violations: componentErrs,
+		})
+	}
 
-		// The same relation read from its other end, asked of every component
-		// entry the Release wrote: those two ask whether anything placed a
-		// component, this asks whether anything answers to an entry. It reads the
-		// flattened node set, so it could not be asked before the composition
-		// was flattened either.
-		referenceErrs, err := guardBoundaryComponentResolution(ctx.Err, cfg, stageView)
-		if err != nil {
-			return nil, err
-		}
-		if len(referenceErrs) > 0 {
-			// A condition for the same reason as the two above: one rule, one
-			// sentence stating the fault of every entry it reported, and the fix
-			// carried by each entry.
-			placementGroups = append(placementGroups, &resolver.MultiResolverError{
-				Entity: "boundary component resolution",
-				Summary: fmt.Sprintf(
-					"%d unresolved boundary component reference(s)", len(referenceErrs)),
-				Sentinel:   ErrUnresolvedBoundaryComponent(),
-				Violations: referenceErrs,
-			})
-		}
-		// The groups are carried in the order above. A document faulting in one
-		// class halts as that class's group itself, so it is returned unwrapped
-		// and reads exactly as it did when the rules halted one at a time.
-		switch len(placementGroups) {
-		case 0:
-		case 1:
-			return result, placementGroups[0]
-		default:
-			return result, errors.Join(placementGroups...)
-		}
+	// The same relation read from its other end, asked of every component
+	// entry the Release wrote: those two ask whether anything placed a
+	// component, this asks whether anything answers to an entry. It reads the
+	// flattened node set, so it could not be asked before the composition
+	// was flattened either.
+	referenceErrs, err := guardBoundaryComponentResolution(ctx.Err, cfg, stageView)
+	if err != nil {
+		return nil, err
+	}
+	if len(referenceErrs) > 0 {
+		// A condition for the same reason as the two above: one rule, one
+		// sentence stating the fault of every entry it reported, and the fix
+		// carried by each entry.
+		placementGroups = append(placementGroups, &resolver.MultiResolverError{
+			Entity: "boundary component resolution",
+			Summary: fmt.Sprintf(
+				"%d unresolved boundary component reference(s)", len(referenceErrs)),
+			Sentinel:   ErrUnresolvedBoundaryComponent(),
+			Violations: referenceErrs,
+		})
+	}
+	// The groups are carried in the order above. A document faulting in one
+	// class halts as that class's group itself, so it is returned unwrapped
+	// and reads exactly as it did when the rules halted one at a time.
+	switch len(placementGroups) {
+	case 0:
+	case 1:
+		return result, placementGroups[0]
+	default:
+		return result, errors.Join(placementGroups...)
+	}
 
-		// The reach rule, asked of every entry the Release's per-edge `uses`
-		// surface wrote. It reads the connection set, which is final only once
-		// every surface that draws one has drawn it, and the consuming
-		// component's type, which a sub-module contributes only when its own
-		// document is loaded — so this is the earliest point holding its
-		// evidence.
-		//
-		// It is asked after the rules above because its evidence is complete only
-		// here, and the placement groups halt the build before it is asked. An
-		// entry on a component the composition does not hold is passed over by
-		// this rule, which finds no consuming type for it, so the boundary-resolution
-		// rule names that component at its own key whichever of the two is asked
-		// first.
-		configErrs, err := guardReleaseEdgeConfiguration(ctx.Err, cfg, stageView)
-		if err != nil {
-			return nil, err
+	// The reach rule, asked of every entry the Release's per-edge `uses`
+	// surface wrote. It reads the connection set, which is final only once
+	// every surface that draws one has drawn it, and the consuming
+	// component's type, which a sub-module contributes only when its own
+	// document is loaded — so this is the earliest point holding its
+	// evidence.
+	//
+	// It is asked after the rules above because its evidence is complete only
+	// here, and the placement groups halt the build before it is asked. An
+	// entry on a component the composition does not hold is passed over by
+	// this rule, which finds no consuming type for it, so the boundary-resolution
+	// rule names that component at its own key whichever of the two is asked
+	// first.
+	configErrs, err := guardReleaseEdgeConfiguration(ctx.Err, cfg, stageView)
+	if err != nil {
+		return nil, err
+	}
+	if len(configErrs) > 0 {
+		// A condition for its neighbours' reason: one rule, one sentence
+		// true of every finding, one fix to name.
+		return result, &resolver.MultiResolverError{
+			Entity: "release per-edge configuration",
+			Summary: fmt.Sprintf(
+				"%d unbound release per-edge configuration(s)", len(configErrs)),
+			Sentinel:   ErrUnboundReleaseEdgeConfig(),
+			Violations: configErrs,
 		}
-		if len(configErrs) > 0 {
-			// A condition for its neighbours' reason: one rule, one sentence
-			// true of every finding, one fix to name.
-			return result, &resolver.MultiResolverError{
-				Entity: "release per-edge configuration",
-				Summary: fmt.Sprintf(
-					"%d unbound release per-edge configuration(s)", len(configErrs)),
-				Sentinel:   ErrUnboundReleaseEdgeConfig(),
-				Violations: configErrs,
-			}
-		}
+	}
 
-		// The declared-slots rule for a connection's attachments, asked of the
-		// components a sub-module contributes — the half the reading of the
-		// authoring documents could not ask, because such a component's type is
-		// known only once its module has been read — and of every entry the
-		// Release writes, which this stage enumerates with the site each was
-		// written at.
-		//
-		// The group names no condition of its own: every finding it carries
-		// names the rule's condition already, and naming the condition here too
-		// would raise it from this function, outside the rule's own declaration.
-		slotErrs, err := guardConnectionAttachmentSlots(ctx.Err, cfg, stageView)
-		if err != nil {
-			return nil, err
+	// The declared-slots rule for a connection's attachments, asked of the
+	// components a sub-module contributes — the half the reading of the
+	// authoring documents could not ask, because such a component's type is
+	// known only once its module has been read — and of every entry the
+	// Release writes, which this stage enumerates with the site each was
+	// written at.
+	//
+	// The group names no condition of its own: every finding it carries
+	// names the rule's condition already, and naming the condition here too
+	// would raise it from this function, outside the rule's own declaration.
+	slotErrs, err := guardConnectionAttachmentSlots(ctx.Err, cfg, stageView)
+	if err != nil {
+		return nil, err
+	}
+	if len(slotErrs) > 0 {
+		return result, &resolver.MultiResolverError{
+			Entity:     "connection attachment slots",
+			Summary:    fmt.Sprintf("%d connection attachment(s) under a name no slot declares", len(slotErrs)),
+			Violations: slotErrs,
 		}
-		if len(slotErrs) > 0 {
-			return result, &resolver.MultiResolverError{
-				Entity:     "connection attachment slots",
-				Summary:    fmt.Sprintf("%d connection attachment(s) under a name no slot declares", len(slotErrs)),
-				Violations: slotErrs,
-			}
-		}
+	}
 
-		// The rules over what the Release writes about a component's connection
-		// attachments: a component-level or boundary-wide key spelling one, and an
-		// attachment only the Release makes naming no type. All read the
-		// developer's connection attachments, which a sub-module's component
-		// carries in its own document, so all are asked here. They follow the
-		// declared-slots rule because a name no slot declares is the earlier
-		// fault: an author fixes the name before the spelling or the type it is
-		// written with means anything.
-		//
-		// The group names no condition, for the declared-slots group's reason:
-		// each finding names its rule's condition already.
-		attachmentErrs, err := guardReleaseConnectionAttachments(ctx.Err, cfg, stageView)
-		if err != nil {
-			return nil, err
-		}
-		if len(attachmentErrs) > 0 {
-			return result, &resolver.MultiResolverError{
-				Entity:     "release connection attachments",
-				Summary:    fmt.Sprintf("%d release connection attachment violation(s)", len(attachmentErrs)),
-				Violations: attachmentErrs,
-			}
+	// The rules over what the Release writes about a component's connection
+	// attachments: a component-level or boundary-wide key spelling one, and an
+	// attachment only the Release makes naming no type. All read the
+	// developer's connection attachments, which a sub-module's component
+	// carries in its own document, so all are asked here. They follow the
+	// declared-slots rule because a name no slot declares is the earlier
+	// fault: an author fixes the name before the spelling or the type it is
+	// written with means anything.
+	//
+	// The group names no condition, for the declared-slots group's reason:
+	// each finding names its rule's condition already.
+	attachmentErrs, err := guardReleaseConnectionAttachments(ctx.Err, cfg, stageView)
+	if err != nil {
+		return nil, err
+	}
+	if len(attachmentErrs) > 0 {
+		return result, &resolver.MultiResolverError{
+			Entity:     "release connection attachments",
+			Summary:    fmt.Sprintf("%d release connection attachment violation(s)", len(attachmentErrs)),
+			Violations: attachmentErrs,
 		}
 	}
 
@@ -1109,16 +1107,9 @@ func guardSubAggregateNodes(flat *flattenResult, edges []NormalizedEdge, cfg Bui
 	if catalog.Component == nil {
 		return nil
 	}
-	entity := cerrors.EntityLabel("Aggregate", "")
-	if cfg.ResolveResult != nil && cfg.ResolveResult.Aggregate != nil {
-		entity = cerrors.EntityLabel("Aggregate", cfg.ResolveResult.Aggregate.Metadata.Name)
-	}
-	var release *types.Release
-	releasePath := ""
-	if cfg.ResolveResult != nil {
-		release = cfg.Release.Release()
-		releasePath = cfg.ResolveResult.ReleasePath
-	}
+	entity := cerrors.EntityLabel("Aggregate", cfg.ResolveResult.Aggregate.Metadata.Name)
+	release := cfg.Release.Release()
+	releasePath := cfg.ResolveResult.ReleasePath
 	releaseEntries := releaseComponentEntriesByNode(release)
 	moduleEntities := moduleDocumentEntities(flat)
 
