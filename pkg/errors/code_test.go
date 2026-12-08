@@ -8,10 +8,27 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
+
+// passSeq numbers the identifiers the tests below register from inside their
+// bodies. The registry is process-wide and refuses a repeated code or short
+// code, so a fixed identifier would be refused on the second pass of a
+// `-count=N` run. Each call returns a pair no earlier call in this process held.
+var passSeq atomic.Int64
+
+// freshIdentity returns a code and a short code unique to this process. The
+// short codes run from E5000 upward: that band is clear of the numbers this
+// package's tests hold (E9xxx) and of the retirement record (up to E0236). A
+// process would need more than a thousand such calls to run out of the band
+// (E5000 to E8999), and then the malformed-shape refusal would fail loudly.
+func freshIdentity(stem string) (code, short string) {
+	n := passSeq.Add(1) - 1
+	return fmt.Sprintf("%s/pass-%04d", stem, n), fmt.Sprintf("E%04d", 5000+n)
+}
 
 // The identities below are declared and published exactly as a consuming
 // package writes them: a registration bound to an unexported value, and an
@@ -29,14 +46,6 @@ const (
 	codeEmptyShortCode         = "empty-short-code-subject"
 	codeMalformedShortCode     = "malformed-short-code-subject"
 	codeDuplicateShortCode     = "duplicate-short-code-subject"
-	codeBlankDeclaredAhead     = "blank-declared-ahead-subject"
-	codeSetDeclaredAhead       = "set-declared-ahead-subject"
-
-	codeBlankRulePlaceReason    = "blank-rule-place-reason-subject"
-	codePlaceOverAuthoredInput  = "place-over-authored-input-subject"
-	codePlaceEvaluatedElsewhere = "place-evaluated-elsewhere-subject"
-	codePlaceNotARule           = "place-not-a-rule-subject"
-	codePlaceNoStageReaches     = "place-no-stage-reaches-subject"
 )
 
 // The short codes this file registers, distinct for the same reason the codes
@@ -52,17 +61,8 @@ const (
 	shortCyclicExtension        = "E9211"
 	shortSiblingCyclicExtension = "E9212"
 	shortDuplicate              = "E9213"
-	shortEmptyMessage           = "E9214"
 	shortMalformedSubject       = "E9215"
 	shortDuplicateSubject       = "E9216"
-	shortBlankDeclaredAhead     = "E9217"
-	shortSetDeclaredAhead       = "E9218"
-
-	shortBlankRulePlaceReason    = "E9222"
-	shortPlaceOverAuthoredInput  = "E9224"
-	shortPlaceEvaluatedElsewhere = "E9225"
-	shortPlaceNotARule           = "E9226"
-	shortPlaceNoStageReaches     = "E9227"
 )
 
 // The short code a malformed-value refusal is probed with, and the reason it is
@@ -352,14 +352,15 @@ func TestRegister_PanicsOnAnEmptyCode(t *testing.T) {
 func TestRegister_PanicsOnAnEmptyMessage(t *testing.T) {
 	t.Parallel()
 
+	code, short := freshIdentity("empty-message-subject")
 	v := panicValue(func() {
-		cerrors.Register(codeEmptyMessage, cerrors.Meta{ShortCode: shortEmptyMessage})
+		cerrors.Register(code, cerrors.Meta{ShortCode: short})
 	})
 	if v == nil {
 		t.Fatalf("registering an empty message did not panic")
 	}
-	if msg := fmt.Sprint(v); !strings.Contains(msg, codeEmptyMessage) {
-		t.Errorf("panic %q does not name the offending code %q", msg, codeEmptyMessage)
+	if msg := fmt.Sprint(v); !strings.Contains(msg, code) {
+		t.Errorf("panic %q does not name the offending code %q", msg, code)
 	}
 	// The refused registration must not have landed: a code rejected at the
 	// door is unregistered, so registering it properly still succeeds. If the
@@ -368,11 +369,11 @@ func TestRegister_PanicsOnAnEmptyMessage(t *testing.T) {
 	//
 	// It also proves the SHORT-code index was left untouched, which is the half a
 	// single-index check would miss: the refused call above claimed
-	// shortEmptyMessage, so re-using it here is refused as a duplicate short code
+	// its short code, so re-using it here is refused as a duplicate short code
 	// if the refusal wrote either index before finishing its checks.
 	if v := panicValue(func() {
-		cerrors.Register(codeEmptyMessage, cerrors.Meta{
-			ShortCode: shortEmptyMessage,
+		cerrors.Register(code, cerrors.Meta{
+			ShortCode: short,
 			Message:   "a message this time",
 		})
 	}); v != nil {
@@ -544,17 +545,23 @@ func TestRegister_IsSafeUnderConcurrentUse(t *testing.T) {
 	var wg sync.WaitGroup
 	got := make([]error, registrants)
 
+	// Both identifiers are fresh for every registrant, because both are indexed:
+	// a repeated short code would be refused as a duplicate rather than
+	// exercising the guard, and a repeated code on a second pass would too.
+	codes := make([]string, registrants)
+	shorts := make([]string, registrants)
+	for i := range registrants {
+		codes[i], shorts[i] = freshIdentity("concurrency/registrant")
+	}
+
 	for i := range registrants {
 		wg.Add(1)
 		go func(n int) {
 			defer wg.Done()
 			got[n] = cerrors.Register(
-				fmt.Sprintf("concurrency/registrant-%02d", n),
+				codes[n],
 				cerrors.Meta{
-					// Both identifiers vary with n, because both are indexed:
-					// a fixed short code across the registrants would be
-					// refused as a duplicate rather than exercising the guard.
-					ShortCode: fmt.Sprintf("E93%02d", n),
+					ShortCode: shorts[n],
 					Message:   fmt.Sprintf("registrant %02d", n),
 				},
 			)
@@ -576,17 +583,17 @@ func TestRegister_IsSafeUnderConcurrentUse(t *testing.T) {
 			t.Errorf("identity %d rendered %q; want %q", i, got[i].Error(), want)
 		}
 		code, ok := cerrors.CodeOf(got[i])
-		if !ok || code != fmt.Sprintf("concurrency/registrant-%02d", i) {
+		if !ok || code != codes[i] {
 			t.Errorf("identity %d reported code %q (found=%v); want %q",
-				i, code, ok, fmt.Sprintf("concurrency/registrant-%02d", i))
+				i, code, ok, codes[i])
 		}
 		// The short-code index is written under the same lock and is checked
 		// here for the same reason: an unsynchronised second map would corrupt
 		// or lose entries exactly as the first one would.
 		short, ok := cerrors.ShortCodeOf(got[i])
-		if !ok || short != fmt.Sprintf("E93%02d", i) {
+		if !ok || short != shorts[i] {
 			t.Errorf("identity %d reported short code %q (found=%v); want %q",
-				i, short, ok, fmt.Sprintf("E93%02d", i))
+				i, short, ok, shorts[i])
 		}
 	}
 }
@@ -615,9 +622,10 @@ func panicValue(fn func()) (v any) {
 func TestRegister_PanicsOnABlankDeclaredAheadNote(t *testing.T) {
 	t.Parallel()
 
+	code, short := freshIdentity("blank-declared-ahead-subject")
 	v := panicValue(func() {
-		cerrors.Register(codeBlankDeclaredAhead, cerrors.Meta{
-			ShortCode:     shortBlankDeclaredAhead,
+		cerrors.Register(code, cerrors.Meta{
+			ShortCode:     short,
 			Message:       "a message whose declared-ahead note says nothing",
 			DeclaredAhead: "   \t  ",
 		})
@@ -625,16 +633,16 @@ func TestRegister_PanicsOnABlankDeclaredAheadNote(t *testing.T) {
 	if v == nil {
 		t.Fatalf("registering a blank declared-ahead note did not panic")
 	}
-	if msg := fmt.Sprint(v); !strings.Contains(msg, codeBlankDeclaredAhead) {
-		t.Errorf("panic %q does not name the offending code %q", msg, codeBlankDeclaredAhead)
+	if msg := fmt.Sprint(v); !strings.Contains(msg, code) {
+		t.Errorf("panic %q does not name the offending code %q", msg, code)
 	}
 
 	// The refused registration must not have landed in either index, for the
 	// reason the empty-message refusal checks the same thing: a half-written
 	// entry would make the repaired declaration fail as a duplicate.
 	if v := panicValue(func() {
-		cerrors.Register(codeBlankDeclaredAhead, cerrors.Meta{
-			ShortCode:     shortBlankDeclaredAhead,
+		cerrors.Register(code, cerrors.Meta{
+			ShortCode:     short,
 			Message:       "a message whose declared-ahead note says nothing",
 			DeclaredAhead: "It will report the condition once the work that raises it lands.",
 		})
@@ -651,9 +659,10 @@ func TestRegister_PanicsOnABlankDeclaredAheadNote(t *testing.T) {
 func TestRegister_AcceptsAnAbsentAndAWrittenDeclaredAheadNote(t *testing.T) {
 	t.Parallel()
 
+	code, short := freshIdentity("set-declared-ahead-subject")
 	if v := panicValue(func() {
-		cerrors.Register(codeSetDeclaredAhead, cerrors.Meta{
-			ShortCode:     shortSetDeclaredAhead,
+		cerrors.Register(code, cerrors.Meta{
+			ShortCode:     short,
 			Message:       "a message whose declared-ahead note names the work",
 			DeclaredAhead: "It will report the condition once the work that raises it lands.",
 		})
@@ -684,6 +693,9 @@ func TestRegister_AcceptsAnAbsentAndAWrittenDeclaredAheadNote(t *testing.T) {
 func TestRegister_PanicsOnARulePlaceWhoseReasonSaysNothing(t *testing.T) {
 	t.Parallel()
 
+	// Every refusal below panics before anything is written, so one pair serves
+	// all three refusals and the repaired declaration that follows them.
+	code, short := freshIdentity("blank-rule-place-reason-subject")
 	for _, tc := range []struct {
 		name  string
 		place cerrors.RulePlace
@@ -693,8 +705,8 @@ func TestRegister_PanicsOnARulePlaceWhoseReasonSaysNothing(t *testing.T) {
 		{"a rule no stage reaches", cerrors.RuleNoStageReaches(" \t ")},
 	} {
 		v := panicValue(func() {
-			cerrors.Register(codeBlankRulePlaceReason, cerrors.Meta{
-				ShortCode: shortBlankRulePlaceReason,
+			cerrors.Register(code, cerrors.Meta{
+				ShortCode: short,
 				Message:   "a message whose rule place carries no reason",
 				RulePlace: tc.place,
 			})
@@ -702,8 +714,8 @@ func TestRegister_PanicsOnARulePlaceWhoseReasonSaysNothing(t *testing.T) {
 		if v == nil {
 			t.Fatalf("registering %s with a blank reason did not panic", tc.name)
 		}
-		if msg := fmt.Sprint(v); !strings.Contains(msg, codeBlankRulePlaceReason) {
-			t.Errorf("panic %q for %s does not name the offending code %q", msg, tc.name, codeBlankRulePlaceReason)
+		if msg := fmt.Sprint(v); !strings.Contains(msg, code) {
+			t.Errorf("panic %q for %s does not name the offending code %q", msg, tc.name, code)
 		}
 	}
 
@@ -711,8 +723,8 @@ func TestRegister_PanicsOnARulePlaceWhoseReasonSaysNothing(t *testing.T) {
 	// reason every refusal above checks the same thing: a half-written entry
 	// would make the repaired declaration fail as a duplicate.
 	if v := panicValue(func() {
-		cerrors.Register(codeBlankRulePlaceReason, cerrors.Meta{
-			ShortCode: shortBlankRulePlaceReason,
+		cerrors.Register(code, cerrors.Meta{
+			ShortCode: short,
 			Message:   "a message whose rule place carries no reason",
 			RulePlace: cerrors.NotARule("A registry answered the request; nothing anybody authored decides it."),
 		})
@@ -737,39 +749,35 @@ func TestRegister_AcceptsEachOfTheFourPlaces(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
-		name      string
-		code      string
-		shortCode string
-		place     cerrors.RulePlace
+		name  string
+		stem  string
+		place cerrors.RulePlace
 	}{
 		{
-			name:      "a rule over authored input",
-			code:      codePlaceOverAuthoredInput,
-			shortCode: shortPlaceOverAuthoredInput,
-			place:     cerrors.RuleOverAuthoredInput(),
+			name:  "a rule over authored input",
+			stem:  "place-over-authored-input-subject",
+			place: cerrors.RuleOverAuthoredInput(),
 		},
 		{
-			name:      "a rule another evaluator owns",
-			code:      codePlaceEvaluatedElsewhere,
-			shortCode: shortPlaceEvaluatedElsewhere,
-			place:     cerrors.RuleEvaluatedElsewhere("A plugin guest evaluates the rule, so no dispatch invokes it."),
+			name:  "a rule another evaluator owns",
+			stem:  "place-evaluated-elsewhere-subject",
+			place: cerrors.RuleEvaluatedElsewhere("A plugin guest evaluates the rule, so no dispatch invokes it."),
 		},
 		{
-			name:      "a rule no stage reaches",
-			code:      codePlaceNoStageReaches,
-			shortCode: shortPlaceNoStageReaches,
-			place:     cerrors.RuleNoStageReaches("A catalog directory load reads it, and no stage holds those facts."),
+			name:  "a rule no stage reaches",
+			stem:  "place-no-stage-reaches-subject",
+			place: cerrors.RuleNoStageReaches("A catalog directory load reads it, and no stage holds those facts."),
 		},
 		{
-			name:      "not a rule at all",
-			code:      codePlaceNotARule,
-			shortCode: shortPlaceNotARule,
-			place:     cerrors.NotARule("A registry answered the request; nothing anybody authored decides it."),
+			name:  "not a rule at all",
+			stem:  "place-not-a-rule-subject",
+			place: cerrors.NotARule("A registry answered the request; nothing anybody authored decides it."),
 		},
 	} {
+		code, short := freshIdentity(tc.stem)
 		if v := panicValue(func() {
-			cerrors.Register(tc.code, cerrors.Meta{
-				ShortCode: tc.shortCode,
+			cerrors.Register(code, cerrors.Meta{
+				ShortCode: short,
 				Message:   "a message declaring " + tc.name,
 				RulePlace: tc.place,
 			})
