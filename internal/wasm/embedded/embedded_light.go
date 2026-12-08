@@ -44,3 +44,8 @@ func EntityURIs() []string { return nil }
 // caller compiles for a light build. A light binary embeds no plugins, so it
 // returns no digests.
 func ContentDigests() []string { return nil }
+
+// MissingGuests mirrors the default-host signature so the command line's check
+// for an incomplete embed tier compiles for a light build. A light binary embeds
+// no guests by design, so it lacks none.
+func MissingGuests() []string { return nil }

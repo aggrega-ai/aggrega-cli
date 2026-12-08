@@ -5,10 +5,10 @@ name: Checks
 # pull request cancels the run it supersedes.
 #
 # Nothing here builds the WebAssembly guests the binary embeds: a test binary
-# that links internal/wasm/embedded stops at start-up when the guests are not
-# built, so the packages whose tests link it run in full-checks.yml, after the
-# guests are built. The jobs run side by side, each from an empty module and
-# build cache:
+# that links internal/wasm/embedded finds none of the guests its tests run when
+# they are not built, so the packages whose tests link it run in
+# full-checks.yml, after the guests are built. The jobs run side by side, each
+# from an empty module and build cache:
 #
 #   build    go build of every package, and of every package as the light
 #            binary builds it (-tags light), whose files the default build

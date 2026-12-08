@@ -9,6 +9,11 @@ package embedded
 // host build; each build file declares only its own registry and descriptorRegistry
 // maps (populated at init in the default build, empty in the light build).
 
+// PackageDir is this package's directory relative to the module root. The
+// default build embeds its plugins' guests from under it, and `go generate` run
+// on it writes them there.
+const PackageDir = "internal/wasm/embedded"
+
 // Lookup returns the embedded bytes for uri and whether the URI is embedded.
 // A hit yields a defensive copy so a caller cannot mutate the embedded bytes
 // backing every future resolution of the same URI.

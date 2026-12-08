@@ -229,7 +229,16 @@ func Execute() {
 // ctx becomes every command's starting context, which the root's
 // PersistentPreRunE then wraps rather than replaces, so a command body reading
 // cmd.Context() reads a descendant of this one and observes its withdrawal.
+//
+// A binary compiled without some of the guests it embeds runs nothing, not even
+// help or version: before any command is dispatched it prints the refusal that
+// names the absent guests and how to build a binary with them, and exits 1
+// (incompleteBinaryError).
 func executeRoot(ctx context.Context, root *cobra.Command) int {
+	if err := incompleteBinaryError(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
 	cmd, err := root.ExecuteContextC(ctx)
 	if err == nil {
 		if strayPositionalOnParentCommand(cmd) {

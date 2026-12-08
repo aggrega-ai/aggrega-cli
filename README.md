@@ -89,6 +89,10 @@ shared render core it reuses, regenerate before building:
 go generate ./internal/wasm/embedded/... && go build ./cmd/aggrega
 ```
 
+A binary built without them runs no command: it names the guest files it lacks
+and the build above. A binary built by `go install` is one of them, because the
+module it fetches carries no guests.
+
 This repository's `scripts/check-embedded-guests.sh` helper reports any
 embedded guest that is older than its source.
 

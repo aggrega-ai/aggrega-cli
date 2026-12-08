@@ -38,13 +38,21 @@
 // the repository build script (scripts/build.sh at the workspace root), which
 // always regenerates the guests before the embedding compile. The sibling
 // check-embedded-guests.sh script flags any artifact older than its source.
+//
+// A binary compiled while some of these artifacts were absent — from a fresh
+// checkout before any build ran, or by a go install of the module, which carries
+// none of them — registers only the guests it found and reports the rest through
+// MissingGuests, and the command line refuses to run any command while one is
+// missing.
 package embedded
 
 import (
 	"bytes"
 	"compress/gzip"
 	"embed"
+	"errors"
 	"io"
+	"io/fs"
 	"sort"
 	"strings"
 
@@ -243,21 +251,50 @@ var descriptorRegistry = map[string][]byte{}
 // registerEntities.
 var entityRegistry = map[string][]byte{}
 
-// register binds embedded plugin bare identities to their bytes read from
-// pluginFS. It is the single place an embedded plugin's guest is wired: read its
-// artifact from pluginFS and assign it under its bare identity. The generated
-// artifacts are gzip-compressed, so register decompresses each once here.
+// missingGuests holds the paths, relative to this package, of the guests the
+// core-plugin list embeds that pluginFS did not hold when the binary was
+// compiled, in sorted order. It is filled at init by register and read through
+// MissingGuests.
+var missingGuests []string
+
+// register binds the bare identity of each plugin the core-plugin list manifest
+// embeds to its guest's bytes read from fsys. It is the single place an embedded
+// plugin's guest is wired: read its artifact from fsys and assign it under its
+// bare identity. The generated artifacts are gzip-compressed, so register
+// decompresses each once here.
 //
-// A read or decompression failure for a registered artifact is a
-// build-of-the-binary defect (the file is embedded at compile time), so
-// register panics rather than returning an error — there is no recoverable
-// runtime branch for a missing or corrupt embedded file.
-func register() map[string][]byte {
-	out := make(map[string][]byte, len(embeddedArtifacts()))
-	for _, a := range embeddedArtifacts() {
-		out[a.uri] = mustDecompress(a.wasmGz)
+// A guest fsys does not hold is left out of the registry, and its path is
+// returned in missing, sorted. A binary compiled before its guests were
+// generated holds none of them, and it must not quietly run without them: a
+// request for one of its plugins would fall through to a later resolution tier
+// instead. So register reports the absent guests rather than stopping the
+// process at start-up, and the command line refuses every command while any is
+// missing, naming them (MissingGuests).
+//
+// A guest that is present and cannot be read or is not valid gzip is a
+// build-of-the-binary defect of another kind, a damaged artifact rather than an
+// absent one, and register panics on it (mustDecompress).
+func register(fsys fs.FS, manifest []byte) (reg map[string][]byte, missing []string) {
+	artifacts := parseManifest(manifest)
+	reg = make(map[string][]byte, len(artifacts))
+	for _, a := range artifacts {
+		if _, err := fs.Stat(fsys, a.wasmGz); errors.Is(err, fs.ErrNotExist) {
+			missing = append(missing, a.wasmGz)
+			continue
+		}
+		reg[a.uri] = mustDecompress(fsys, a.wasmGz)
 	}
-	return out
+	sort.Strings(missing)
+	return reg, missing
+}
+
+// MissingGuests returns the paths, relative to PackageDir, of the guests the
+// core-plugin list embeds that this binary was compiled without, in sorted
+// order, or none when it carries every one. A binary missing any of them has an
+// incomplete embed tier, so a caller about to run plugins refuses rather than
+// letting a later tier answer for a plugin the binary should carry.
+func MissingGuests() []string {
+	return append([]string(nil), missingGuests...)
 }
 
 // registerDescriptors binds each embedded plugin's bare identity to the
@@ -331,7 +368,7 @@ func registerPublished() []PublishedPlugin {
 }
 
 func init() {
-	registry = register()
+	registry, missingGuests = register(pluginFS, manifestTSV)
 	descriptorRegistry = registerDescriptors()
 	entityRegistry = registerEntities()
 	publishedRegistry = registerPublished()
@@ -401,24 +438,26 @@ func ContentDigests() []string {
 	return out
 }
 
-// mustRead reads an embedded artifact or panics. A failure means the embed
-// directive and the registered path disagree, which is a compile-of-the-binary
-// defect with no recoverable runtime branch.
-func mustRead(name string) []byte {
-	b, err := pluginFS.ReadFile(name)
+// mustRead reads an embedded artifact from fsys or panics. register calls it
+// only for an artifact fsys holds, so a failure is a file the binary carries and
+// cannot read: a compile-of-the-binary defect no command can work around. An
+// absent guest never reaches it; register reports that one instead.
+func mustRead(fsys fs.FS, name string) []byte {
+	b, err := fs.ReadFile(fsys, name)
 	if err != nil {
 		panic("plugin/embedded: read embedded plugin " + name + ": " + err.Error())
 	}
 	return b
 }
 
-// mustDecompress reads a gzip-compressed embedded artifact and returns its
-// decompressed bytes, panicking on any read or decompression failure. A failure
-// means the embed directive and the registered path disagree, or the generated
-// artifact is not valid gzip — both are compile-of-the-binary defects with no
-// recoverable runtime branch, mirroring mustRead's contract.
-func mustDecompress(name string) []byte {
-	gz, err := gzip.NewReader(bytes.NewReader(mustRead(name)))
+// mustDecompress reads a gzip-compressed embedded artifact from fsys and returns
+// its decompressed bytes, panicking on any read or decompression failure. A
+// failure means a guest the binary carries cannot be read, or the generated
+// artifact is not valid gzip — both are compile-of-the-binary defects no command
+// can work around, mirroring mustRead's contract. An absent guest never reaches
+// it; register reports that one instead.
+func mustDecompress(fsys fs.FS, name string) []byte {
+	gz, err := gzip.NewReader(bytes.NewReader(mustRead(fsys, name)))
 	if err != nil {
 		panic("plugin/embedded: open gzip for embedded plugin " + name + ": " + err.Error())
 	}
