@@ -241,10 +241,17 @@ func findingsToWorkloadFindings(findings []jsonvalidator.Finding, instance any) 
 		} else {
 			path = "."
 		}
+		// A refused key is told nothing about quoting: its value is not the
+		// text-typed value the advice is about, and quoting it would not make
+		// the key admitted.
+		suggestion := ""
+		if !f.RefusesUnexpectedKey() {
+			suggestion = renderedScalarAdvice(instance, f.FieldPath)
+		}
 		out = append(out, WorkloadValidationFinding{
 			FieldPath:  path,
 			Constraint: f.Message,
-			Suggestion: renderedScalarAdvice(instance, f.FieldPath),
+			Suggestion: suggestion,
 		})
 	}
 	return out

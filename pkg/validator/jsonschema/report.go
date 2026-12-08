@@ -17,6 +17,17 @@ type Report struct {
 	Findings []Finding
 }
 
+// RefusesUnexpectedKey reports whether the finding is the refusal of a key the
+// position does not admit, as opposed to a constraint on a value the position
+// does admit. It reads the finding's Keyword, never its message.
+func (f Finding) RefusesUnexpectedKey() bool {
+	return f.Keyword == additionalPropertiesRefusalKeyword || f.Keyword == unevaluatedPropertiesKeyword
+}
+
+// additionalPropertiesRefusalKeyword is the keyword a closed position's
+// refusal of an unadmitted key reports, as a schema document spells it.
+const additionalPropertiesRefusalKeyword = "additionalProperties"
+
 // Finding is a single validation failure.
 type Finding struct {
 	// FieldPath names the location in the instance where the failure

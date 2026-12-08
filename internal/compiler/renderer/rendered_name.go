@@ -223,7 +223,7 @@ func CollectRenderedNames(
 		})
 		if err != nil {
 			return nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeID},
-				fmt.Sprintf("node %q rendered name", nodeID))
+				fmt.Sprintf("node %q rendered name: %v", nodeID, err))
 		}
 		if name == "" {
 			continue

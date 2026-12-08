@@ -5,10 +5,13 @@ package renderer
 
 import (
 	"context"
+	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/gotmpl"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -263,5 +266,44 @@ func TestCollectRenderedNamesAsksNothingWithoutAnEngineFactory(t *testing.T) {
 	}
 	if len(names) != 0 {
 		t.Errorf("reported %d name(s) with no engine factory: %v", len(names), names)
+	}
+}
+
+// failingRenderedNamer is a provider engine whose rendered-name question fails
+// with a known cause.
+type failingRenderedNamer struct {
+	recordingRenderedNamer
+	cause error
+}
+
+func (f *failingRenderedNamer) RenderedName(context.Context, RenderedNameInput) (RenderedNameOutput, error) {
+	return RenderedNameOutput{}, f.cause
+}
+
+// TestRenderedNameFailureKeepsCauseOnOneLine pins that a failed name question
+// reads, on a surface that prints one frame, as the node and the cause rather
+// than as a bare noun phrase, while the cause stays in the chain.
+func TestRenderedNameFailureKeepsCauseOnOneLine(t *testing.T) {
+	graph := &types.IRGraph{}
+	graph.Spec.Nodes.Set("api", types.IRNode{})
+	recipes := map[string]*types.Recipe{"api": {Spec: types.RecipeSpec{Capability: "helm"}}}
+	cause := errors.New("guest reported a name it could not derive")
+	engine := &failingRenderedNamer{cause: cause}
+	factory := func(string) (Provider, error) { return engine, nil }
+
+	_, err := CollectRenderedNames(t.Context(), graph, recipes, factory)
+	var ce *cerrors.CompilerError
+	if !errors.As(err, &ce) {
+		t.Fatalf("want a *CompilerError, got %T: %v", err, err)
+	}
+	if !errors.Is(err, cause) {
+		t.Errorf("the chain must keep the cause")
+	}
+	line := ce.Error()
+	if !strings.Contains(line, `node "api" rendered name`) {
+		t.Errorf("one frame must name the node; got %q", line)
+	}
+	if !strings.Contains(line, cause.Error()) {
+		t.Errorf("one frame must carry the cause %q; got %q", cause, line)
 	}
 }

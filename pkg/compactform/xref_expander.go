@@ -140,6 +140,12 @@ func canonicalRefKey(library, entry string) string {
 	return library + "#/schemas/" + entry
 }
 
+// refShapeCommentAdvice is the sentence a `$ref:` shape refusal ends with. The
+// value of a `$ref:` line is always a library reference, and YAML reads a space
+// followed by `#` as the start of a comment, so a value written as
+// `Library #/schemas/Entry` reaches the expander as `Library` alone.
+const refShapeCommentAdvice = "a space before `#` starts a YAML comment, so write the reference with no space before `#`, or quote it"
+
 // expandSchemaLibraryRef resolves a cross-document $ref to its target
 // SchemaLibrary entry's content. The caller (the cross-document branch
 // of the $ref dispatch arm) is responsible for compiling the returned
@@ -199,7 +205,7 @@ func expandSchemaLibraryRef(
 		return nil, "", "", &CompileError{
 			Path:    consumerFile,
 			Keyword: "$ref",
-			Message: "cross-document $ref shape must be `<LibraryName>#/schemas/<EntryName>`: " + refURI,
+			Message: "cross-document $ref shape must be `<LibraryName>#/schemas/<EntryName>`: " + refURI + "; " + refShapeCommentAdvice,
 			Err:     ErrReferenceUnresolvable(),
 		}
 	}

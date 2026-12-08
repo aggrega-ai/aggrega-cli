@@ -119,3 +119,37 @@ func TestWorkloadBytes_ARefusedTextValueCarriesNoQuotingAdvice(t *testing.T) {
 		t.Errorf("a value that is already text must carry no quoting advice; got:\n%s", message)
 	}
 }
+
+// TestUnexpectedWorkloadKeyCarriesNoQuotingAdvice pins that a key the Workload
+// does not admit is refused without advice about quoting. The key is not
+// text-typed, so quoting its number changes nothing, and the advice would send
+// the author to the wrong repair. The control in
+// TestWorkloadBytes_UnquotedSizingQuantityIsRefusedAndSaysWhatToChange keeps
+// the advice for a number given to an admitted text-typed key.
+func TestUnexpectedWorkloadKeyCarriesNoQuotingAdvice(t *testing.T) {
+	t.Parallel()
+	document := "apiVersion: aggrega.ai/v1beta1\n" +
+		"kind: Workload\n" +
+		"activeDeadlineSeconds: 60\n" +
+		"containers:\n" +
+		"  main:\n" +
+		"    image: app:1.0\n"
+	err := validator.ValidateWorkloadBytes([]byte(document), "recipe.yaml", "redis", "1.0.0")
+	var wve *validator.WorkloadValidationError
+	if !errors.As(err, &wve) {
+		t.Fatalf("an unadmitted key must be refused as a Workload validation error; got %v", err)
+	}
+	found := false
+	for _, f := range wve.Findings {
+		if f.FieldPath != ".activeDeadlineSeconds" {
+			continue
+		}
+		found = true
+		if f.Suggestion != "" {
+			t.Errorf("the unexpected-key finding must carry no advice; got %q", f.Suggestion)
+		}
+	}
+	if !found {
+		t.Fatalf("no finding at .activeDeadlineSeconds; findings: %+v", wve.Findings)
+	}
+}

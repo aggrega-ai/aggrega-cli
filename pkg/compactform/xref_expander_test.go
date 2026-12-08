@@ -965,3 +965,24 @@ func TestXRefFixture_BasicEndToEnd(t *testing.T) {
 		t.Errorf("invariant: locally-authored `volumeClaim` carried unexpected annotation %q", got)
 	}
 }
+
+// TestCrossDocRefShapeRefusalNamesYamlComment feeds the value a `$ref:` line
+// holds once YAML has read a space-then-`#` as the start of a comment: the
+// library name alone, with its fragment gone. The refusal still names the
+// shape, and it tells the author a space before `#` is what removed the rest.
+func TestCrossDocRefShapeRefusalNamesYamlComment(t *testing.T) {
+	_, _, _, err := expandSchemaLibraryRef("BaseSchemas", nil, nil, "consumer.yaml")
+	if !errors.Is(err, ErrReferenceUnresolvable()) {
+		t.Fatalf("want ErrReferenceUnresolvable, got %v", err)
+	}
+	var ce *CompileError
+	if !errors.As(err, &ce) {
+		t.Fatalf("want a *CompileError, got %T", err)
+	}
+	if !strings.Contains(ce.Message, "space before `#` starts a YAML comment") {
+		t.Errorf("the refusal must say a space before `#` starts a YAML comment; got %q", ce.Message)
+	}
+	if !strings.Contains(ce.Message, "BaseSchemas") {
+		t.Errorf("the refusal must still quote the value read; got %q", ce.Message)
+	}
+}

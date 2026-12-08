@@ -621,7 +621,7 @@ func (a *googleAdapter) reportUnmatchedKeys(pk *positionKeywords, unmatched []st
 	}
 
 	if pk.closed {
-		a.reportRefusedKeys(pk, unmatched, "additionalProperties", path, rpt)
+		a.reportRefusedKeys(pk, unmatched, additionalPropertiesRefusalKeyword, path, rpt)
 		return
 	}
 
@@ -630,7 +630,7 @@ func (a *googleAdapter) reportUnmatchedKeys(pk *positionKeywords, unmatched []st
 		return
 	}
 	if tail.closed {
-		a.reportRefusedKeys(pk, unmatched, "unevaluatedProperties", path, rpt)
+		a.reportRefusedKeys(pk, unmatched, unevaluatedPropertiesKeyword, path, rpt)
 		return
 	}
 	for _, key := range unmatched {
