@@ -76,14 +76,31 @@ type draftNeeds struct {
 // The drafts are decoded as the entity types a build decodes them as, and read
 // through the walks every other reader of those types takes — the subsystem and
 // boundary trees, the connection attachment enumerations, and the id and name
-// compositions — so the names recorded here are the ones a build addresses. A
-// module the catalog does not hold draws a warning and contributes nothing.
+// compositions — so the names recorded here are the ones a build addresses. The
+// Aggregate is decoded as a build decodes it: its text rendered first, against
+// the parameters the drafted Release fills and the defaults the Aggregate
+// declares for the rest, so a value written as a bare parameter reference — the
+// form a number or boolean parameter is drafted in — reads as the value it
+// stands for, and a reference to a parameter nothing fills reads as nothing.
+// Text that does not render halts with the finding a build gives. A module the
+// catalog does not hold draws a warning and contributes nothing.
 func readDraftNeeds(aggregateFile abi.ScaffoldFile, releaseFile *abi.ScaffoldFile, recipes RecipeIndex) (draftNeeds,
 	[]abi.Diagnostic, error) {
 	var needs draftNeeds
 	var diags []abi.Diagnostic
+	var release *types.Release
+	if releaseFile != nil {
+		release = new(types.Release)
+		if err := yaml.Unmarshal([]byte(releaseFile.Content), release); err != nil {
+			return needs, nil, fmt.Errorf("read the drafted Release %q to draft its Manifest: %w", releaseFile.Path, err)
+		}
+	}
+	rendered, err := renderDraftedAggregate(aggregateFile, release)
+	if err != nil {
+		return needs, nil, fmt.Errorf("render the drafted Aggregate %q to draft its Manifest: %w", aggregateFile.Path, err)
+	}
 	var aggregate types.Aggregate
-	if err := yaml.Unmarshal([]byte(aggregateFile.Content), &aggregate); err != nil {
+	if err := yaml.Unmarshal(rendered, &aggregate); err != nil {
 		return needs, nil, fmt.Errorf("read the drafted Aggregate %q to draft its Manifest: %w", aggregateFile.Path, err)
 	}
 	var lookup resolver.AggregateLookup
@@ -91,14 +108,30 @@ func readDraftNeeds(aggregateFile abi.ScaffoldFile, releaseFile *abi.ScaffoldFil
 		lookup = recipes.AggregateLookup()
 	}
 	needs.addAggregate(&aggregate, "", nil, lookup, &diags)
-	if releaseFile != nil {
-		var release types.Release
-		if err := yaml.Unmarshal([]byte(releaseFile.Content), &release); err != nil {
-			return needs, nil, fmt.Errorf("read the drafted Release %q to draft its Manifest: %w", releaseFile.Path, err)
-		}
-		needs.addRelease(&release)
+	if release != nil {
+		needs.addRelease(release)
 	}
 	return needs, diags, nil
+}
+
+// renderDraftedAggregate returns the text of the drafted Aggregate as a build
+// reads it: rendered by the resolver's own interpolation against the parameters
+// the drafted Release fills inline, with the defaults the Aggregate's contract
+// declares for the rest. release is nil where none was drafted. The contract is
+// not validated here — a parameter nothing fills renders as nothing — since a
+// draft is read for what it needs realized, not for whether it builds.
+func renderDraftedAggregate(aggregateFile abi.ScaffoldFile, release *types.Release) ([]byte, error) {
+	raw := []byte(aggregateFile.Content)
+	contract, err := resolver.LoadAggregateParameterContractFromBytes(raw, aggregateFile.Path)
+	if err != nil {
+		return nil, err
+	}
+	var filled types.ParametersBlock
+	if release != nil {
+		filled = release.Spec.Parameters
+	}
+	params := resolver.ApplyParameterDefaults(contract, resolver.MergeParameters(filled, nil))
+	return resolver.InterpolateParameters(raw, params)
 }
 
 // addAggregate records what agg's instances need — their types, their own

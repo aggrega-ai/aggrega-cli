@@ -468,15 +468,21 @@ func (r owedReader) pillarPlaceholders(compiled map[string]any, n *yaml.Node, da
 // parameterSchema is the drafted Aggregate's parameter declarations as the
 // reading reads a schema: each parameter a property carrying its declared type
 // and description, read through the one decoding of a declaration
-// ([types.DecodeParameterContract]). A declaration that does not decode is left
-// out; the build refuses it where it is written.
+// ([types.DecodeParameterContract]). Only the declarations are decoded, from the
+// authored text, so a value elsewhere in the Aggregate written as a bare
+// parameter reference does not hide them. A declaration that does not decode is
+// left out; the build refuses it where it is written.
 func parameterSchema(aggregateContent string) map[string]any {
-	var agg types.Aggregate
-	if err := yaml.Unmarshal([]byte(aggregateContent), &agg); err != nil {
+	var shell struct {
+		Spec struct {
+			Parameters types.OrderedMap[any] `yaml:"parameters"`
+		} `yaml:"spec"`
+	}
+	if err := yaml.Unmarshal([]byte(aggregateContent), &shell); err != nil {
 		return nil
 	}
 	props := map[string]any{}
-	for name, entry := range agg.Spec.Parameters.All() {
+	for name, entry := range shell.Spec.Parameters.All() {
 		pc, err := types.DecodeParameterContract(entry)
 		if err != nil {
 			continue
