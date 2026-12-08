@@ -66,7 +66,7 @@ type engineCloser interface {
 // idempotent and safe to call once per build.
 //
 // ctx is the context of the run the factory serves. Every engine the factory
-// hands out is bound to it (wasmengine.NewForRun), so a capability query that is
+// hands out is bound to it (wasmengine.NewContext), so a capability query that is
 // the first thing to reach a guest — a provider only a FeatureRecipe binds is
 // neither warmed nor asked for a rendered name — describes under the run's
 // context and a stop of the run reaches it. Handing an engine out describes and
@@ -186,9 +186,9 @@ func routeEngine(
 	// catalog-resolution check (!routed): a provider with no serving render_node
 	// plugin halts there.
 	if advertisesAssembleBoundary(plugin) {
-		return wasmengine.NewAssemblerForRun(ctx, pluginLookup, pluginKey, sharedLoader), pluginKey, nil
+		return wasmengine.NewAssemblerContext(ctx, pluginLookup, pluginKey, sharedLoader), pluginKey, nil
 	}
-	return wasmengine.NewForRun(ctx, pluginLookup, pluginKey, sharedLoader), pluginKey, nil
+	return wasmengine.NewContext(ctx, pluginLookup, pluginKey, sharedLoader), pluginKey, nil
 }
 
 // resolvePluginIdentity resolves providerRef to the provider-rendering Plugin

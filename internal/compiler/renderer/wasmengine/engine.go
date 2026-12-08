@@ -124,18 +124,18 @@ var (
 // nil-panic — rather than a supported zero value.
 //
 // No run is bound to the Engine New returns, so its capability queries describe
-// under a background context. A build hands its engines out through NewForRun.
+// under a background context. A build hands its engines out through NewContext.
 func New(lookup pluginpath.Lookup, pluginURI string, loader *wasm.Loader) *Engine {
-	return NewForRun(context.Background(), lookup, pluginURI, loader)
+	return NewContext(context.Background(), lookup, pluginURI, loader)
 }
 
-// NewForRun returns an Engine as New does, bound to the run whose context is
+// NewContext returns an Engine as New does, bound to the run whose context is
 // ctx: its capability queries describe under ctx, so a stop of the run reaches
 // a describe a capability query drives. Binding describes nothing; the guest is
 // first loaded by whichever query, crossing or warm reaches it first. The
 // Engine is the run's own and is dropped with it, so ctx must be the context of
 // the run that holds the Engine and of no longer-lived scope.
-func NewForRun(ctx context.Context, lookup pluginpath.Lookup, pluginURI string, loader *wasm.Loader) *Engine {
+func NewContext(ctx context.Context, lookup pluginpath.Lookup, pluginURI string, loader *wasm.Loader) *Engine {
 	return &Engine{lookup: lookup, pluginURI: pluginURI, loader: loader, run: ctx}
 }
 
@@ -266,7 +266,7 @@ func (e *Engine) NestSegment() string {
 // read through. A context argument would reshape that interface and every
 // implementation of it, including the doubles a test supplies, so a query
 // describes under the context the Engine was bound to when it was handed out
-// (NewForRun): the run's own. An Engine no run is bound to (New) describes under
+// (NewContext): the run's own. An Engine no run is bound to (New) describes under
 // a background context.
 //
 // The load is memoized, so it happens at most once per Engine: whichever caller

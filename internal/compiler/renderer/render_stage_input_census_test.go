@@ -61,6 +61,7 @@ var knownRenderCallersWithoutTheProducts = []string{
 	"TestABoundaryImportIsNotComparedAgainstAnArtifactsPinOfTheSameKey",
 	"TestABoundaryImportMatchingItsPinRenders",
 	"TestABoundaryImportThatNoLongerMatchesItsPinIsRefused",
+	"TestAStopDuringACapabilityQueryIsReportedAsTheStop",
 	"TestAssembledFileContentAnswersForTheGroupAndRefusesOtherwise",
 	"TestAssemblyContributionIsDeterministic",
 	"TestAssemblyContributionNamesEveryContributingBoundary",

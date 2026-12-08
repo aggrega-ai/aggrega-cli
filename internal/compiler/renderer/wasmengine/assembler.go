@@ -46,22 +46,22 @@ var _ renderer.BoundaryAssembler = (*AssemblerEngine)(nil)
 
 // NewAssembler returns an AssemblerEngine that assembles through the guest at
 // pluginURI, resolving its bytes via lookup and loading through the shared loader.
-// It builds its embedded render Engine through NewForRun, as New does, so plugin
+// It builds its embedded render Engine through NewContext, as New does, so plugin
 // identity and the describe()-sourced capabilities stay single-sourced across the
 // two adapters. The loader is shared across the build so its compilation cache
 // (when present) warms once; a nil loader is an injection-site bug rather than a
 // supported zero value, matching New's contract.
 //
 // No run is bound to the AssemblerEngine NewAssembler returns; a build hands its
-// assemblers out through NewAssemblerForRun.
+// assemblers out through NewAssemblerContext.
 func NewAssembler(lookup pluginpath.Lookup, pluginURI string, loader *wasm.Loader) *AssemblerEngine {
-	return NewAssemblerForRun(context.Background(), lookup, pluginURI, loader)
+	return NewAssemblerContext(context.Background(), lookup, pluginURI, loader)
 }
 
-// NewAssemblerForRun returns an AssemblerEngine as NewAssembler does, its
-// embedded render Engine bound to the run whose context is ctx (see NewForRun).
-func NewAssemblerForRun(ctx context.Context, lookup pluginpath.Lookup, pluginURI string, loader *wasm.Loader) *AssemblerEngine {
-	return &AssemblerEngine{Engine: NewForRun(ctx, lookup, pluginURI, loader)}
+// NewAssemblerContext returns an AssemblerEngine as NewAssembler does, its
+// embedded render Engine bound to the run whose context is ctx (see NewContext).
+func NewAssemblerContext(ctx context.Context, lookup pluginpath.Lookup, pluginURI string, loader *wasm.Loader) *AssemblerEngine {
+	return &AssemblerEngine{Engine: NewContext(ctx, lookup, pluginURI, loader)}
 }
 
 // AssembleBoundary projects the host BoundaryInfo onto the assemble_boundary wire

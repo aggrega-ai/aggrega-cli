@@ -181,7 +181,7 @@ var inlineCheckResidue = []inlineResidueEntry{
 	{
 		vehicle:     "ErrInstanceIDCollision",
 		vehicleKind: vehicleSentinel,
-		host:        "RenderAll",
+		host:        "renderAll",
 		file:        "internal/compiler/renderer/orchestrator.go",
 		disposition: dispositionLiftable,
 		reason: "A duplicate test over the identities one dispatch group holds, in three arms: a component " +
