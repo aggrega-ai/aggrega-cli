@@ -5,6 +5,7 @@ package closure_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
+	"go.yaml.in/yaml/v3"
 )
 
 // The Release below attaches a Feature at all four positions a boundary tree
@@ -193,24 +195,15 @@ func TestNestedBoundaryFeatureKindHintIsRecorded(t *testing.T) {
 	}
 }
 
-// TestDeeplyNestedBoundaryFeatureIsPinned exercises the descent well past any
-// depth a hand-authored Release would reach, so the traversal's only bound is the
-// document's own nesting.
-//
-// The descent carries no depth cap, and this is what stands in place of one. A
-// boundary holds the boundaries nested inside it by value, so a boundary tree that
-// has been decoded is finite and acyclic: each nested boundary is a distinct value
-// rather than a reference that could lead back to an ancestor. Depth is therefore
-// bounded by the size of the document that was read, and a cap would only decide,
-// arbitrarily, a depth past which Features silently stop being pinned.
-func TestDeeplyNestedBoundaryFeatureIsPinned(t *testing.T) {
-	t.Parallel()
-
-	const depth = 64
+// nestedBoundaryRelease returns a Release whose boundaries nest depth levels, each
+// boundary holding the next inside its own boundaries map, with one Feature
+// attached to the innermost boundary. It also returns the reference path the
+// Feature's type is recorded under.
+func nestedBoundaryRelease(depth int) (doc, wantPath string) {
 	var sb strings.Builder
 	sb.WriteString("apiVersion: aggrega.ai/v1beta1\nkind: Release\nmetadata:\n  name: prod\n  environment: prod\n  version: 1.0.0\nspec:\n  boundaries:\n")
 	indent := "    "
-	wantPath := "release.spec"
+	wantPath = "release.spec"
 	for i := 0; i < depth; i++ {
 		name := fmt.Sprintf("b%d", i)
 		sb.WriteString(indent + name + ":\n")
@@ -225,6 +218,51 @@ func TestDeeplyNestedBoundaryFeatureIsPinned(t *testing.T) {
 	sb.WriteString(indent + "  deep:\n")
 	sb.WriteString(indent + "    type: hub.aggrega.ai/feature/core/deep:1.0.0\n")
 	wantPath += ".features.deep.type"
+	return sb.String(), wantPath
+}
+
+// deepestReadableBoundaryDepth returns the largest boundary depth whose Release the
+// reader accepts, found by reading successively deeper documents until it halts
+// with the depth condition. The reader's own bound is therefore what sizes the
+// fixture, and it follows that bound wherever the bound moves.
+func deepestReadableBoundaryDepth(t *testing.T) int {
+	t.Helper()
+	const probeLimit = 1000
+	for depth := 1; depth <= probeLimit; depth++ {
+		doc, _ := nestedBoundaryRelease(depth)
+		var r types.Release
+		err := yaml.Unmarshal([]byte(doc), &r)
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, types.ErrOrderedMapDecodeDepthExceeded()) {
+			t.Fatalf("a Release with %d nested boundaries: want it read or refused with the depth condition, got %v", depth, err)
+		}
+		if depth == 1 {
+			t.Fatalf("a Release with one boundary is refused with the depth condition: %v", err)
+		}
+		return depth - 1
+	}
+	t.Fatalf("no Release up to %d nested boundaries was refused with the depth condition", probeLimit)
+	return 0
+}
+
+// TestDeeplyNestedBoundaryFeatureIsPinned exercises the descent at the deepest
+// boundary nesting a document can have and still be read, so the walk's only
+// bound is the document's own nesting.
+//
+// The walk carries no depth cap of its own. A boundary holds the boundaries nested
+// inside it by value, so a decoded boundary tree is finite and acyclic: each
+// nested boundary is a distinct value rather than a reference that could lead
+// back to an ancestor. A cap in the walk would only decide, arbitrarily, a depth
+// past which Features silently stop being pinned. The one limit is the reader's:
+// a document nested past it is refused at read with the depth condition and never
+// reaches the walk, so the walk never sees a partially read tree.
+func TestDeeplyNestedBoundaryFeatureIsPinned(t *testing.T) {
+	t.Parallel()
+
+	depth := deepestReadableBoundaryDepth(t)
+	doc, wantPath := nestedBoundaryRelease(depth)
 
 	lookup := &fakeLookup{
 		entities: map[string]closure.Resolution{
@@ -232,7 +270,7 @@ func TestDeeplyNestedBoundaryFeatureIsPinned(t *testing.T) {
 		},
 	}
 
-	rel := loadRelease(t, sb.String())
+	rel := loadRelease(t, doc)
 	c, err := closure.ComputeClosure(context.Background(), rel, nil, types.NormalizedAggregate{}, workspaceconfig.Default(), lookup)
 	if err != nil {
 		t.Fatalf("ComputeClosure: %v", err)
@@ -245,6 +283,20 @@ func TestDeeplyNestedBoundaryFeatureIsPinned(t *testing.T) {
 	}
 	if len(c.Entities[0].ReferencedFrom) != 1 || c.Entities[0].ReferencedFrom[0] != wantPath {
 		t.Errorf("reference path:\n  got:  %v\n  want: [%s]", c.Entities[0].ReferencedFrom, wantPath)
+	}
+}
+
+// TestBoundaryNestingPastTheReadDepthIsRefusedAtRead holds that a Release one
+// boundary deeper than the deepest readable one is refused at read with the depth
+// condition, so no partly read boundary tree reaches the walk.
+func TestBoundaryNestingPastTheReadDepthIsRefusedAtRead(t *testing.T) {
+	t.Parallel()
+
+	doc, _ := nestedBoundaryRelease(deepestReadableBoundaryDepth(t) + 1)
+	var r types.Release
+	err := yaml.Unmarshal([]byte(doc), &r)
+	if !errors.Is(err, types.ErrOrderedMapDecodeDepthExceeded()) {
+		t.Fatalf("a Release one boundary past the read depth: want the depth condition, got %v", err)
 	}
 }
 
