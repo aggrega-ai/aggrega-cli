@@ -8,15 +8,18 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/artifactout"
 	"github.com/aggrega-ai/aggrega-cli/internal/buildops"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 
@@ -46,6 +49,7 @@ type buildFlags struct {
 	unredacted              bool
 	assumeYes               bool
 	policyInput             string
+	outputParent            string
 }
 
 // helpPolicyInput is the --policy-input flag's help. The file names it states
@@ -59,6 +63,16 @@ const helpPolicyInput = "Write, into this directory, the payload each governance
 	"The files are written whether the build finishes or stops, and a build that stops before a role runs names each role it wrote no file for. " +
 	"Asking for them changes no artifact and no verdict. " +
 	"Combines with --dry-run, which then writes these files and nothing else: the output directory and the lockfile are left untouched"
+
+// flagOutputParent is the --output-parent flag's name, shared by its
+// registration and the refusal that names it.
+const flagOutputParent = "output-parent"
+
+// helpOutputParent is the --output-parent flag's help. The relative-path rule is
+// the one --policy-input, --release and --catalog share.
+const helpOutputParent = "The directory the output directory is created inside when a dry run prints each artifact's would-be path, so the paths are the ones a build below that directory would write. " +
+	"The output directory keeps its default name, so --output-parent `<dir>` names <dir>/dist. A relative path resolves against the directory you run the command in, not against the workspace root. " +
+	"Needs --dry-run: a build that writes takes no output parent"
 
 // Every command that renders offers the unsupported-field warning filter, so the
 // flag's name and help text are declared once here and shared by each
@@ -130,6 +144,7 @@ the rendered tree reviewable as a diff.`,
 	c.Flags().BoolVar(&opts.upgrade, "upgrade", false, "Make the auto-pull step a full refresh: discard the existing lockfile and re-resolve every dependency from current registry state, floating each to the highest available version instead of honoring existing pins. Implies --auto-pull — on its own it runs a full-refresh pull before the build. It takes no target, so it cannot be narrowed to one dependency: to adopt or drop a single pin, run aggrega pull --upgrade --release <release> <uri> instead, which holds every other pin unchanged. Because it drops every recorded pin it asks for confirmation first; --yes answers in advance, and on a non-interactive stdin it refuses rather than waiting for an answer nobody can give")
 	c.Flags().BoolVar(&opts.dryRun, "dry-run", false, "Render the Release and print what it would emit instead of writing it: each artifact's would-be path and its content go to stdout, and the output directory and the lockfile are left untouched. External inputs behave exactly as they do in an ordinary build — pinned inputs are served from the content-addressed store (and refilled by digest when the blob is missing), and a render that requests an unpinned external URL halts naming it — so what a dry run shows is what a build would write. Refuses to combine with --auto-pull, --upgrade or --trace, each of which writes — run the dependency fill, or a traced build, as its own step. Combines with --policy-input, whose files are then the one thing it writes")
 	c.Flags().StringVar(&opts.policyInput, "policy-input", "", helpPolicyInput)
+	c.Flags().StringVar(&opts.outputParent, flagOutputParent, "", helpOutputParent)
 	c.Flags().BoolVar(&opts.irGraph, flagIRGraph, false, helpIRGraph+". The artifacts are still written and the summary is still printed; the graph is written ahead of both")
 	c.Flags().BoolVar(&opts.unredacted, flagUnredacted, false, helpUnredacted+" Reaches the graph --"+flagIRGraph+" writes and nothing else, so it requires --"+flagIRGraph+"; the .trace/ files take --trace-unredacted instead")
 	c.Flags().BoolVar(&opts.assumeYes, "yes", false, "Answer the --upgrade confirmation in advance, for non-interactive use. It reaches that one prompt and nothing else: a build that does not refresh asks nothing, so passing it changes no behaviour there")
@@ -148,6 +163,9 @@ func runBuild(cmd *cobra.Command, args []string, opts *buildFlags) error {
 	// the confirmation below included: a question put ahead of a refusal of the
 	// same invocation is a question whose answer is thrown away.
 	if err := refuseUnpairedUnredacted(opts.irGraph, opts.unredacted); err != nil {
+		return err
+	}
+	if err := refuseOutputParentWithoutDryRun(opts); err != nil {
 		return err
 	}
 	// Build's --upgrade takes no target, so every use of it is the destructive
@@ -171,6 +189,19 @@ func runBuild(cmd *cobra.Command, args []string, opts *buildFlags) error {
 		buildRunOptions(opts), os.Stderr, os.Stdout)
 }
 
+// refuseOutputParentWithoutDryRun refuses --output-parent on a build that
+// writes: the flag moves where a dry run says artifacts would go, and a writing
+// build does not take an output parent. Like the --unredacted pairing it is
+// answered before anything is loaded, asked or written.
+func refuseOutputParentWithoutDryRun(opts *buildFlags) error {
+	if opts.outputParent == "" || opts.dryRun {
+		return nil
+	}
+	return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
+		fmt.Sprintf("--%s moves the paths a dry run prints, and no dry run was asked for; it needs --dry-run, or drop --%s",
+			flagOutputParent, flagOutputParent), nil)
+}
+
 // buildRunOptions composes the shared build layer's knobs from this command's
 // flag state, including the graph hand-back when the graph was asked for.
 //
@@ -187,6 +218,13 @@ func runBuild(cmd *cobra.Command, args []string, opts *buildFlags) error {
 // itself would pass while the command ignored the flag.
 func buildRunOptions(opts *buildFlags) buildops.RunOptions {
 	run := buildops.RunOptions{Detail: opts.detail, DisablePluginCache: opts.disablePluginCache, VerifyDeterminism: opts.verifyDeterminism, AutoPull: opts.autoPull, Upgrade: opts.upgrade, SuppressUnsupportedFieldWarnings: opts.noUnsupportedFieldWarns, TraceUnredacted: opts.traceUnredacted, DryRun: opts.dryRun, PolicyInputDir: opts.policyInput}
+	if opts.outputParent != "" {
+		parent := opts.outputParent
+		if abs, err := filepath.Abs(parent); err == nil {
+			parent = abs
+		}
+		run.OutDir = artifactout.DefaultOutputDirIn(parent)
+	}
 	if opts.irGraph {
 		unredacted := opts.unredacted
 		run.IRGraph = func(out io.Writer, graph *types.IRGraph) error {
