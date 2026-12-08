@@ -447,8 +447,7 @@ func bumpRefusal(header lintEntityHeader, previousVersion, proposedBump, verdict
 			"classified " + verdict,
 			previousVersion + " -> " + header.Metadata.Version,
 			"which is a " + proposedBump + " bump",
-		}, ""),
-		nil)
+		}, ""))
 }
 
 // downgradeRuleToWarning re-severitizes findings whose RuleID matches the given
@@ -1298,10 +1297,10 @@ func raiseFinding(f Finding, entityKind string) error {
 		if identity := f.Identity(); identity != "" {
 			message = identity + ": " + f.Message
 		}
-		return cerrors.Unidentified(category, source, message, nil, nil)
+		return cerrors.Unidentified(category, source, message, nil)
 	}
 	return cerrors.Raise(condition, category, source,
-		cerrors.ComposeMessage(condition, nil, f.Message), nil)
+		cerrors.ComposeMessage(condition, nil, f.Message))
 }
 
 // findingSource projects a finding's location onto the authoring locator a

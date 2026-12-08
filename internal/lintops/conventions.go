@@ -114,8 +114,7 @@ func RunCatalogWide(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, 
 func emptyCatalogRefusal(perRelease bool) error {
 	return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
 		fmt.Sprintf("whole-catalog conventions check needs catalog directories to scan; put the entities under `%s/` at the workspace root, pass --catalog, or set %s (or check a specific Release with --release)",
-			workspaceconfig.ConventionalCatalogDir, workspaceconfig.CatalogDirsSettingWords(perRelease)),
-		nil, nil)
+			workspaceconfig.ConventionalCatalogDir, workspaceconfig.CatalogDirsSettingWords(perRelease)), nil)
 }
 
 // lintCatalogPass is one pass of the whole-catalog conventions check: every

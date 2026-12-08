@@ -302,7 +302,7 @@ func (s *Source) inputsFor(importer types.Plugin, format string) ([]byte, []abi.
 				[]string{"format " + strconv.Quote(format), "importer " + strconv.Quote(importer.Coordinate()),
 					"directory " + strconv.Quote(s.name)},
 				"Import one of the directory's files on its own instead; the importer reads a directory once it "+
-					"declares the file patterns its files are named by"), nil)
+					"declares the file patterns its files are named by"))
 	}
 	selects := func(name string) bool { return selectsFile(importer, name) }
 	if err := s.judgeLinks(selects); err != nil {
@@ -325,7 +325,7 @@ func (s *Source) inputsFor(importer types.Plugin, format string) ([]byte, []abi.
 				[]string{"format " + strconv.Quote(format), "importer " + strconv.Quote(importer.Coordinate()),
 					"directory " + strconv.Quote(s.name), "file patterns " + quotedList(filePatternsOf(importer))},
 				"Name a directory holding a file one of those patterns matches, or the format of an importer whose "+
-					"patterns match the files this directory holds"), nil)
+					"patterns match the files this directory holds"))
 	}
 	return nil, sources, nil
 }
@@ -392,7 +392,7 @@ func mergeSources(read []abi.ImportSource, attached []attachedSource) ([]abi.Imp
 				cerrors.ComposeMessage(errImportSourceNameCollision,
 					[]string{"name " + strconv.Quote(a.source.Name), "the with.sources file " + strconv.Quote(a.path)},
 					"Each source reaches the importer under one name, so rename one of the two files, or leave the "+
-						"file out of the importer's with.sources"), nil)
+						"file out of the importer's with.sources"))
 		}
 		out = append(out, a.source)
 	}

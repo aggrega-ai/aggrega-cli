@@ -196,18 +196,17 @@ func ReadChartMetaBytes(data []byte, label string) (name, version string, err er
 		// header decodes into. The sentence is carried in the refusal's own message,
 		// as the one statement of what went wrong at this decode.
 		return "", "", cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: label},
-			fmt.Sprintf("helmchart sourced: parse Chart.yaml in %q: %s", label, authoredshape.DescribeYAMLDecodeErrorIn(err, data)),
-			nil, nil)
+			fmt.Sprintf("helmchart sourced: parse Chart.yaml in %q: %s", label, authoredshape.DescribeYAMLDecodeErrorIn(err, data)), nil)
 	}
 	var extra any
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
-		return "", "", cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: label}, fmt.Sprintf("helmchart sourced: Chart.yaml in %q contains multiple YAML documents; a chart's Chart.yaml must be a single document", label), nil, nil)
+		return "", "", cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: label}, fmt.Sprintf("helmchart sourced: Chart.yaml in %q contains multiple YAML documents; a chart's Chart.yaml must be a single document", label), nil)
 	}
 	if header.Name == "" {
-		return "", "", cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: label}, fmt.Sprintf("helmchart sourced: Chart.yaml in %q has empty name", label), nil, nil)
+		return "", "", cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: label}, fmt.Sprintf("helmchart sourced: Chart.yaml in %q has empty name", label), nil)
 	}
 	if header.Version == "" {
-		return "", "", cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: label}, fmt.Sprintf("helmchart sourced: Chart.yaml in %q has empty version", label), nil, nil)
+		return "", "", cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: label}, fmt.Sprintf("helmchart sourced: Chart.yaml in %q has empty version", label), nil)
 	}
 	return header.Name, header.Version, nil
 }
@@ -250,7 +249,7 @@ func ReadChartMetaBytes(data []byte, label string) (name, version string, err er
 // a second derivation that merely agrees with the chart it points at.
 func AssembleUmbrellaCore(boundaryName, aggregateName string, subs []CoreSubChart, chartNameOverride string, indent int) (map[string][]byte, error) {
 	if boundaryName == "" {
-		return nil, cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{}, "helmchart umbrella: empty boundary name", nil, nil)
+		return nil, cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{}, "helmchart umbrella: empty boundary name", nil)
 	}
 
 	// Sorted iteration for determinism
@@ -280,7 +279,7 @@ func AssembleUmbrellaCore(boundaryName, aggregateName string, subs []CoreSubChar
 	for _, sc := range subs {
 		if sc.OutputDirectory == "" {
 			return nil, cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{File: boundaryName},
-				fmt.Sprintf("helmchart umbrella: sub-chart %q carries no output directory, so the dependency has no directory to point at", sc.InstanceID), nil, nil)
+				fmt.Sprintf("helmchart umbrella: sub-chart %q carries no output directory, so the dependency has no directory to point at", sc.InstanceID), nil)
 		}
 		// A contributor whose render placed no manifest, and whose source the host
 		// read none from, is given a chart here, and from then on is read exactly as

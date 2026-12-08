@@ -54,5 +54,5 @@ func refuseWindowsName(name, segment, dir string) error {
 		"beneath " + dir,
 	}
 	return cerrors.Raise(errNameWindowsCannotHold, "", cerrors.SourceLocation{},
-		cerrors.ComposeMessage(ErrNameWindowsCannotHold(), values, windowsCannotHoldAdvice), nil)
+		cerrors.ComposeMessage(ErrNameWindowsCannotHold(), values, windowsCannotHoldAdvice))
 }

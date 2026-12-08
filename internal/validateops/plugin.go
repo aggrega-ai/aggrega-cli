@@ -103,7 +103,7 @@ func ValidatePluginBinary(ctx context.Context, pluginPath, declaredType, entityP
 		res.Binary = true
 		if declaredType == "" {
 			return res, cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
-				supply.missingTypeSentence(), nil, nil)
+				supply.missingTypeSentence(), nil)
 		}
 		res.PluginPath = pluginPath
 		res.DeclaredType = declaredType
@@ -154,8 +154,7 @@ func ValidatePluginBinary(ctx context.Context, pluginPath, declaredType, entityP
 	if declaredType != "" && declaredType != entity.Metadata.PluginType {
 		return res, cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
 			fmt.Sprintf("--type %q disagrees with the entity's metadata.pluginType %q; a Plugin has one declared type — drop --type or fix the entity",
-				declaredType, entity.Metadata.PluginType),
-			nil, nil)
+				declaredType, entity.Metadata.PluginType), nil)
 	}
 
 	// The same entity → EntityInputs mapping the publish path builds, so validate

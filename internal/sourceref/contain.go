@@ -155,5 +155,5 @@ func raiseContentOutside(documentPath string, values []string, remediation strin
 	condition := ErrContentOutsideEntityDirectory()
 	return cerrors.Raise(errContentOutsideEntityDirectory, cerrors.CatalogError,
 		cerrors.SourceLocation{File: documentPath},
-		cerrors.ComposeMessage(condition, values, remediation), nil)
+		cerrors.ComposeMessage(condition, values, remediation))
 }

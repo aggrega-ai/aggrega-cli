@@ -133,8 +133,7 @@ func decodeFragment(body []byte, nodeID, origin string) (ComposeFile, error) {
 	var frag ComposeFile
 	if err := doc.Decode(&frag); err != nil {
 		return ComposeFile{}, cerrors.Unidentified(cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeID},
-			fmt.Sprintf("compose: node %q %s: parse: %s", nodeID, origin, authoredshape.DescribeYAMLDecodeErrorIn(err, body)),
-			nil, nil)
+			fmt.Sprintf("compose: node %q %s: parse: %s", nodeID, origin, authoredshape.DescribeYAMLDecodeErrorIn(err, body)), nil)
 	}
 	return frag, nil
 }

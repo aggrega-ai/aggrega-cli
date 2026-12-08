@@ -101,7 +101,7 @@ func TestConditionUnderAnEnvelopeKeepsBothTokens(t *testing.T) {
 		t.Fatalf("the condition is not an identity a raise site could name: %T", condition)
 	}
 	raised := cerrors.Raise(identity, cerrors.CatalogError, cerrors.SourceLocation{File: "component.yaml"},
-		"an occurrence carried through an envelope", nil)
+		"an occurrence carried through an envelope")
 	got := formatCompilerError(raised)
 	t.Logf("rendered as a reader meets it:\n%s", got)
 

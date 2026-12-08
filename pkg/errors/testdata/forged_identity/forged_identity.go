@@ -25,5 +25,5 @@ func (forged) sealedIdentity() {}
 // Raised is the diagnostic the forgery would produce.
 func Raised() error {
 	return cerrors.Raise(forged{}, cerrors.CatalogError,
-		cerrors.SourceLocation{File: "recipes/api.yaml"}, "the recipe is at fault", nil)
+		cerrors.SourceLocation{File: "recipes/api.yaml"}, "the recipe is at fault")
 }

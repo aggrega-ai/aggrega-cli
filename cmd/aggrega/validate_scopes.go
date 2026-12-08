@@ -67,8 +67,7 @@ func validateCatalogWideFromWorkspace(ctx context.Context, rw *workspaceconfig.R
 		// reach a Release whose entry replaces it.
 		return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
 			fmt.Sprintf("whole-catalog validation needs catalog directories to scan; put the entities under `%s/` at the workspace root, pass --catalog, or set %s (or validate a specific Release with --release)",
-				workspaceconfig.ConventionalCatalogDir, workspaceconfig.CatalogDirsSettingWords(perRelease)),
-			nil, nil)
+				workspaceconfig.ConventionalCatalogDir, workspaceconfig.CatalogDirsSettingWords(perRelease)), nil)
 	}
 	if !perRelease {
 		return validateWorkspacePass(ctx, wsRoot, cacheDir, passes[0], catalogPassPinsIn(rw), os.Stderr, os.Stdout)

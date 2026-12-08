@@ -89,8 +89,7 @@ func (e *UndetectedFormatError) occurrence() *cerrors.CompilerError {
 				"Pass --format naming the import it is ("+formatExamples(e.Recorded, "--format ")+"): the record of "+
 					"what imports wrote beside the drafts holds an entry for each of several formats, and the entry an "+
 					"import reads names the published catalog it reads, so the source was tried against the importers "+
-					"of the workspace's catalog folders and the compiler's own alone"),
-			nil)
+					"of the workspace's catalog folders and the compiler's own alone"))
 	}
 	if e.Directory {
 		remedy := "Import one of the directory's files on its own; no importer in the workspace's catalog declares " +
@@ -102,14 +101,12 @@ func (e *UndetectedFormatError) occurrence() *cerrors.CompilerError {
 		}
 		return cerrors.Raise(errUnrecognisedImportFormat, "", cerrors.SourceLocation{},
 			cerrors.ComposeMessage(errUnrecognisedImportFormat,
-				[]string{"directory " + strconv.Quote(e.Source)}, remedy),
-			nil)
+				[]string{"directory " + strconv.Quote(e.Source)}, remedy))
 	}
 	return cerrors.Raise(errUnrecognisedImportFormat, "", cerrors.SourceLocation{},
 		cerrors.ComposeMessage(errUnrecognisedImportFormat,
 			[]string{"source " + strconv.Quote(e.Source)},
-			"Pass --format to name it explicitly ("+formatExamples(e.Advertised, "--format ")+")"),
-		nil)
+			"Pass --format to name it explicitly ("+formatExamples(e.Advertised, "--format ")+")"))
 }
 
 // Path returns the source path the detection could not classify, so a surface
@@ -174,8 +171,7 @@ func (e *AmbiguousFormatError) occurrence() *cerrors.CompilerError {
 	return cerrors.Raise(errAmbiguousImportFormat, "", cerrors.SourceLocation{},
 		cerrors.ComposeMessage(errAmbiguousImportFormat,
 			[]string{"source " + strconv.Quote(e.Source), "recognised as " + strings.Join(quoted, ", ")},
-			"Pass --format to name the one to read it as ("+formatExamples(e.Matched, "--format ")+")"),
-		nil)
+			"Pass --format to name the one to read it as ("+formatExamples(e.Matched, "--format ")+")"))
 }
 
 // formatExamples lists formats as examples of what to name, each behind prefix,

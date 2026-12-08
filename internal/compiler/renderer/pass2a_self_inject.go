@@ -218,7 +218,7 @@ func resolveSelfInjectEntry(
 	if from, ok := entry.providesKey(); ok {
 		val, ok := ownProvides.Get(from)
 		if !ok {
-			return "", cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{}, fmt.Sprintf("%s[%q]: from key %q not found in component provides", mechName, key, from), nil, nil)
+			return "", cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{}, fmt.Sprintf("%s[%q]: from key %q not found in component provides", mechName, key, from), nil)
 		}
 		return val, nil
 	}

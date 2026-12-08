@@ -5,9 +5,7 @@
 // CLI consumption.
 //
 // CompilerError carries a Category, a SourceLocation pointing at the
-// authoring artifact at fault, a human-facing Message, an optional
-// Expression (the failing template expression where applicable), and a
-// Context map (the per-pass pillar snapshot at the failure point).
+// authoring artifact at fault, and a human-facing Message.
 //
 // Categories partition the error surface by origin. Some name the authoring
 // artifact the operator must edit to fix the error; the rest name non-authoring

@@ -170,14 +170,14 @@ status is the same under either format.`,
 				// --entity target — they select different closures.
 				if path != "" {
 					return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
-						"--release is mutually exclusive with an entity argument; pass one or the other", nil, nil)
+						"--release is mutually exclusive with an entity argument; pass one or the other", nil)
 				}
 				// --pre-publish drives the single-entity registry-bump check; the
 				// release-closure pass never consults it. Halt loudly rather than
 				// silently ignore the flag.
 				if opts.prePublish {
 					return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
-						"--pre-publish is mutually exclusive with --release; --pre-publish applies to a single entity, --release checks a Release closure", nil, nil)
+						"--pre-publish is mutually exclusive with --release; --pre-publish applies to a single entity, --release checks a Release closure", nil)
 				}
 				return emit(lintops.RunRelease(cmd.Context(), rw, opts.releasePath, opts.catalogDirs, makeResolverFromCobra(cmd), opOut, os.Stderr, collect))
 			}
@@ -194,7 +194,7 @@ status is the same under either format.`,
 				// --baseline only shapes the pre-publish predecessor; forcing a
 				// baseline without the check it feeds is a mistake, so halt loudly.
 				return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
-					"--baseline requires --pre-publish", nil, nil)
+					"--baseline requires --pre-publish", nil)
 			}
 			return emit(lintops.RunEntity(cmd.Context(), lintops.Config{
 				EntityPath:     path,

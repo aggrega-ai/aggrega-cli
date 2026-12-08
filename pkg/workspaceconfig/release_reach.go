@@ -165,5 +165,5 @@ func (r *ResolvedWorkspace) requireReleaseFile(release string) error {
 // releaseArgumentRefusal is the refusal of a value that cannot name a Release
 // file, carrying the sentence that says why.
 func releaseArgumentRefusal(message string) error {
-	return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{}, message, nil, nil)
+	return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{}, message, nil)
 }

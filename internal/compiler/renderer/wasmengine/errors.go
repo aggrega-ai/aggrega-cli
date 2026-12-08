@@ -41,5 +41,5 @@ var errGuestReportedRenderError = cerrors.Register("guest-reported-render-error"
 func guestReportedRenderError(location cerrors.SourceLocation, where, messages []string) error {
 	head := cerrors.ComposeMessage(ErrGuestReportedRenderError(), where, "")
 	return cerrors.Raise(errGuestReportedRenderError, cerrors.CatalogError, location,
-		head+": "+strings.Join(messages, "; "), nil)
+		head+": "+strings.Join(messages, "; "))
 }

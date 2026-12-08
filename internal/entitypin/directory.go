@@ -188,7 +188,7 @@ func sharedDirectory(abs string, self entityPreamble, beside []neighbour) error 
 		files = append(files, n.file)
 	}
 	return cerrors.Raise(errEntitySharesItsDirectory, cerrors.CatalogError, cerrors.SourceLocation{File: abs},
-		cerrors.ComposeMessage(condition, values, sharedDirectoryRemediation(files)), nil)
+		cerrors.ComposeMessage(condition, values, sharedDirectoryRemediation(files)))
 }
 
 // sharedDirectoryRemediation is what the shared-directory halt tells its reader

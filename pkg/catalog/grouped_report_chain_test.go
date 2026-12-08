@@ -153,7 +153,6 @@ func TestGroupWithNoIdentityUnderneathReportsNoCode(t *testing.T) {
 		cerrors.CatalogError,
 		cerrors.SourceLocation{},
 		"a pass: 1 error(s)",
-		nil,
 		errors.Join(plain),
 	)
 	if code, ok := cerrors.ShortCodeOf(group); ok {

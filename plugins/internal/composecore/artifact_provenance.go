@@ -170,8 +170,7 @@ func listLabelsAsMapping(filename, serviceName string, service *yaml.Node) error
 		if entry.Kind != yaml.ScalarNode || entry.Tag != "!!str" {
 			return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: filename},
 				fmt.Sprintf("artifact %q services.%s.labels: entry %d is not text; a list-form label is written as key=value",
-					filename, serviceName, i+1),
-				nil, nil)
+					filename, serviceName, i+1), nil)
 		}
 		key, value, _ := strings.Cut(entry.Value, "=")
 		valueNode := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: value}

@@ -7,7 +7,6 @@ import (
 	stderrors "errors"
 	"fmt"
 	"reflect"
-	"sort"
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/analyzer"
@@ -18,12 +17,11 @@ import (
 )
 
 // formatCompilerError renders a CompilerError in the documented multi-line
-// shape (the bracketed head, source pointer, message, optional expression,
-// optional pillar snapshot). When err neither is nor wraps a *CompilerError but
-// still names a registered condition, it renders the same head with the short
-// code alone above the error's own text; when it names neither, it falls back
-// to err.Error() so non-CLI callers and unidentified errors retain their
-// existing presentation.
+// shape (the bracketed head, source pointer, message). When err neither is nor
+// wraps a *CompilerError but still names a registered condition, it renders the
+// same head with the short code alone above the error's own text; when it names
+// neither, it falls back to err.Error() so non-CLI callers and unidentified
+// errors retain their existing presentation.
 //
 // The bracketed head carries the category the failure was filed under and,
 // when the chain names a registered condition, that condition's short code
@@ -327,7 +325,7 @@ func formatCompilerErrorAt(err error, pos diagnosticPosition) string {
 // It exists for the duration of one render and is never returned to a caller, so
 // errors.Is, errors.As and the chain any command returns are untouched.
 func conditionOnlyEnvelope(err error) *cerrors.CompilerError {
-	return cerrors.Unidentified("", cerrors.SourceLocation{}, err.Error(), nil, nil)
+	return cerrors.Unidentified("", cerrors.SourceLocation{}, err.Error(), nil)
 }
 
 // headShortCode returns the short code the head of a diagnostic rendered at
@@ -512,16 +510,12 @@ func hasRenderableFrame(err error) bool {
 // frameRedundant reports whether a nested envelope adds no information
 // beyond the previously rendered frame: same category, same source
 // pointer, and a message the previous frame's message already contains
-// (equality included). Expression or pillar context on the nested frame
-// always counts as new information.
+// (equality included).
 //
 // A frame whose category differs from its parent's is information in its own
 // right: the chain re-attributes the failure, and that is shown. Changing the
 // category of a wrap therefore changes how many frames "caused by:" prints.
 func frameRedundant(prev, next *cerrors.CompilerError) bool {
-	if next.Expression() != "" || len(next.Context()) > 0 {
-		return false
-	}
 	return next.Category() == prev.Category() &&
 		next.Source().String() == prev.Source().String() &&
 		strings.Contains(prev.Message(), next.Message())
@@ -559,10 +553,9 @@ func indentCausedBy(block string, depth int) string {
 }
 
 // renderCompilerError formats a *CompilerError per the documented
-// multi-line shape: the bracketed head, source pointer, message, optional
-// expression, optional pillar snapshot. Extracted from the
-// formatCompilerError detection-and-render combo so the rendering stays
-// pure (no chain-walking) and the caller controls when rendering fires.
+// multi-line shape: the bracketed head, source pointer, message. Extracted from
+// the formatCompilerError detection-and-render combo so the rendering stays pure
+// (no chain-walking) and the caller controls when rendering fires.
 //
 // The bracketed head holds whichever of the two tokens the diagnostic has: the
 // category, and the condition's short code. Deciding whether the short code
@@ -598,20 +591,6 @@ func renderCompilerError(ce *cerrors.CompilerError, shortCode string) string {
 			b.WriteString("\n  ")
 		}
 		b.WriteString(ce.Message())
-	}
-	if ce.Expression() != "" {
-		fmt.Fprintf(&b, "\n  expression: %s", ce.Expression())
-	}
-	if pillars := ce.Context(); len(pillars) > 0 {
-		fmt.Fprintf(&b, "\n  active pillars:")
-		keys := make([]string, 0, len(pillars))
-		for k := range pillars {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			fmt.Fprintf(&b, "\n    %s", k)
-		}
 	}
 	return b.String()
 }

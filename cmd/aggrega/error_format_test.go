@@ -44,30 +44,31 @@ func headTag(t *testing.T, category cerrors.Category, condition error) string {
 }
 
 // TestFormatCompilerError_RichShape verifies the formatter renders the
-// documented multi-line shape for a CompilerError: category tag in
-// brackets, source pointer, message, expression, active pillars list.
+// documented multi-line shape for a registered condition's raise: the bracketed
+// head with category and short code, the source pointer, then the message, and
+// no line of the diagnostic's own beyond those (the condition's sentence follows
+// as a cause). The raise carries nothing a formatter could print beyond
+// those three, so an `expression:` or `active pillars:` line here would be
+// printed from a value no raise path writes.
 func TestFormatCompilerError_RichShape(t *testing.T) {
 	t.Parallel()
-	e := cerrors.Unidentified(
-		cerrors.CatalogError,
+	condition := headlessConditions()[0]
+	identity, ok := condition.(cerrors.Identity)
+	if !ok {
+		t.Fatalf("the condition is not an identity a raise site could name: %T", condition)
+	}
+	e := cerrors.Raise(identity, cerrors.CatalogError,
 		cerrors.SourceLocation{File: "recipes/api.yaml", Line: 12, Column: 3},
-		"FeatureRecipe template references per-component-only field",
-		map[string]any{
-			".values": "...",
-			".infra":  "...",
-		},
-		nil,
-	).WithExpression(".context.instance_id")
+		"FeatureRecipe template references per-component-only field")
 	got := formatCompilerError(e)
-	for _, want := range []string{
-		"[CATALOG_ERROR]",
-		"recipes/api.yaml:12:3",
-		"FeatureRecipe template references per-component-only field",
-		".context.instance_id",
-		"active pillars",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("formatted output missing substring %q\n--- got ---\n%s", want, got)
+	want := headTag(t, cerrors.CatalogError, condition) + " recipes/api.yaml:12:3\n" +
+		"  FeatureRecipe template references per-component-only field"
+	if !strings.HasPrefix(got, want) {
+		t.Errorf("formatted output does not open with the head, source and message\n--- want prefix ---\n%s\n--- got ---\n%s", want, got)
+	}
+	for _, line := range []string{"expression:", "active pillars"} {
+		if strings.Contains(got, line) {
+			t.Errorf("formatted output carries a %q line no raise path fills\n%s", line, got)
 		}
 	}
 }
@@ -242,7 +243,6 @@ func TestFormatCompilerError_TranslationCategory_RendersViaCompilerError(t *test
 		cerrors.SourceLocation{File: "internal/compiler/renderer/orchestrator.go"},
 		"chart name mismatch across boundaries",
 		nil,
-		nil,
 	)
 	got := formatCompilerError(ce)
 	if !strings.Contains(got, "[TRANSLATION_ERROR]") {
@@ -278,9 +278,9 @@ func TestFormatCompilerError_AnalysisError_RendersAsDeveloper(t *testing.T) {
 // CompilerError via errors.Join" depends on this rendering correctness.
 func TestFormatCompilerError_ErrorsJoin_RendersAll(t *testing.T) {
 	t.Parallel()
-	ce1 := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{Instance: "node-a"}, "violation a", nil, nil)
-	ce2 := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{Instance: "node-b"}, "violation b", nil, nil)
-	ce3 := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{Instance: "node-c"}, "violation c", nil, nil)
+	ce1 := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{Instance: "node-a"}, "violation a", nil)
+	ce2 := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{Instance: "node-b"}, "violation b", nil)
+	ce3 := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{Instance: "node-c"}, "violation c", nil)
 	joined := stderrors.Join(ce1, ce2, ce3)
 
 	got := formatCompilerError(joined)
@@ -367,7 +367,7 @@ func TestFormatCompilerError_LocatedFindings_DistinguishTwoComponentsOfOneType(t
 // its own ToCompilerError path; all three render.
 func TestFormatCompilerError_ErrorsJoin_MixedTypes(t *testing.T) {
 	t.Parallel()
-	ce := cerrors.Unidentified(cerrors.TranslationError, cerrors.SourceLocation{}, "translation msg", nil, nil)
+	ce := cerrors.Unidentified(cerrors.TranslationError, cerrors.SourceLocation{}, "translation msg", nil)
 	re := &resolver.ResolverError{Entity: "Aggregate my-app", Field: ".f", Message: "resolver msg", Err: resolver.ErrSchemaConformance()}
 	rve := validator.NewShapeRuleError(validator.ShapeRuleViolation{
 		Kind: envelope.KindRecipe,
@@ -404,9 +404,9 @@ func TestFormatCompilerError_ErrorsJoin_MixedTypes(t *testing.T) {
 // terminal rendering branch.
 func TestFormatCompilerError_ErrorsJoin_RecursionSafe(t *testing.T) {
 	t.Parallel()
-	ce1 := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{}, "leaf 1", nil, nil)
-	ce2 := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{}, "leaf 2", nil, nil)
-	ce3 := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{}, "leaf 3", nil, nil)
+	ce1 := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{}, "leaf 1", nil)
+	ce2 := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{}, "leaf 2", nil)
+	ce3 := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{}, "leaf 3", nil)
 	inner := stderrors.Join(ce1, ce2)
 	outer := stderrors.Join(inner, ce3)
 
@@ -577,9 +577,9 @@ func TestFormatCompilerError_SocketOutputShape_ReachesTheReader(t *testing.T) {
 // only what sits ABOVE the join, which is the whole subject of those guards.
 func joinOfThreeFindings() error {
 	return stderrors.Join(
-		cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "a.yaml", Line: 11}, "finding alpha", nil, nil),
-		cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "b.yaml", Line: 22}, "finding beta", nil, nil),
-		cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "c.yaml", Line: 33}, "finding gamma", nil, nil),
+		cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "a.yaml", Line: 11}, "finding alpha", nil),
+		cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "b.yaml", Line: 22}, "finding beta", nil),
+		cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "c.yaml", Line: 33}, "finding gamma", nil),
 	)
 }
 
@@ -739,7 +739,7 @@ func TestFormatCompilerError_NoJoinBeneath_RenderingUnchanged(t *testing.T) {
 	t.Run("plain wrap over a lone envelope", func(t *testing.T) {
 		t.Parallel()
 		got := formatCompilerError(fmt.Errorf("step: %w",
-			cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "a.yaml"}, "the only finding", nil, nil)))
+			cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "a.yaml"}, "the only finding", nil)))
 		if !strings.Contains(got, "the only finding") {
 			t.Errorf("a lone envelope under a wrap must still render\n--- got ---\n%s", got)
 		}
@@ -769,7 +769,7 @@ func TestFormatCompilerError_NoJoinBeneath_RenderingUnchanged(t *testing.T) {
 // tail, would never be printed.
 func TestHasRenderableFrame_StepsOverAClaimedFrame(t *testing.T) {
 	t.Parallel()
-	buried := cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{}, "buried envelope", nil, nil)
+	buried := cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{}, "buried envelope", nil)
 	claimedOverEnvelope := &resolver.ResolverError{
 		Entity:  "Aggregate my-app",
 		Field:   ".f",
@@ -889,7 +889,7 @@ func TestChainWalkKeepsTheTextOfAFrameAboveAJoin(t *testing.T) {
 	x := stderrors.New("member x failed")
 	y := stderrors.New("member y failed")
 	cause := fmt.Errorf("while reading the pack: %w", stderrors.Join(x, y))
-	head := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{}, "head message", nil, cause)
+	head := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{}, "head message", cause)
 
 	got := renderCompilerErrorChain(head, "")
 	if !strings.Contains(got, "caused by: while reading the pack") {

@@ -431,7 +431,7 @@ func (f *file) constructorName(call *ast.CallExpr) (string, bool) {
 //
 // Not "the first argument", because the message is not always first and a
 // positional rule would read the wrong argument in much of the corpus:
-// Raise(condition, category, source, message, context) carries it fourth,
+// Raise(condition, category, source, message) carries it fourth,
 // Wrap(err, category, source, message) fourth, Errorf(format, …) first — and in
 // every one of those it is the first argument that IS a literal, because a
 // condition, a category and a source location are not.

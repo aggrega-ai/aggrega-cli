@@ -519,7 +519,6 @@ func testCategorizedErrors_TagEmission(t *testing.T) {
 				cerrors.SourceLocation{File: "test.yaml"},
 				"sample message",
 				nil,
-				nil,
 			)
 			out := err.Error()
 			if !strings.HasPrefix(out, tc.wantTag) {

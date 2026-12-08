@@ -116,8 +116,7 @@ func ValidateSchemaPillars(
 				"%s %q: spec.schema must be a YAML map of pillars (%s), not a %s. "+
 					"Compact-form authoring uses inline YAML mapping, as vocabulary/compact-form-authoring.md describes.",
 				entityKind, entityName, renderSchemaPillars(schemaPillars, " / "), yamlNodeKindName(node.Kind),
-			),
-			nil, nil,
+			), nil,
 		)
 	}
 

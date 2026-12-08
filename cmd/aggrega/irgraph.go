@@ -53,8 +53,7 @@ func refuseUnpairedUnredacted(irGraph, unredacted bool) error {
 	}
 	return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
 		fmt.Sprintf("--%s reveals the values withheld from the graph --%s writes, and no graph was asked for; pass --%s with it, or drop --%s",
-			flagUnredacted, flagIRGraph, flagIRGraph, flagUnredacted),
-		nil, nil)
+			flagUnredacted, flagIRGraph, flagIRGraph, flagUnredacted), nil)
 }
 
 // writeIRGraph is the one place the command line serializes an IR graph. Every

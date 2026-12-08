@@ -160,7 +160,7 @@ func conditionFamilies() []conditionFamily {
 func familyFailureEnvelope(err error) (*cerrors.CompilerError, bool) {
 	for _, family := range conditionFamilies() {
 		if namesAnyCondition(err, family.conditions()) {
-			return cerrors.Unidentified(family.category, cerrors.SourceLocation{}, err.Error(), nil, nil), true
+			return cerrors.Unidentified(family.category, cerrors.SourceLocation{}, err.Error(), nil), true
 		}
 	}
 	return nil, false

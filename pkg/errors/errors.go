@@ -179,8 +179,7 @@ func (s SourceLocation) String() string {
 // CompilerError is the compiler's categorised-error type. A CompilerError
 // surfaces at CLI output through the build command's error path; the CLI
 // formatter renders it in the documented shape (category tag in brackets,
-// source pointer, message, optional template excerpt, optional pillar
-// snapshot).
+// source pointer, message).
 //
 // # Every field is private, and that is the enforcement rather than a style
 //
@@ -204,12 +203,10 @@ func (s SourceLocation) String() string {
 // hold, and Unwrap returns the wrapped chain so errors.Is and errors.As traverse
 // it transparently.
 type CompilerError struct {
-	category   Category
-	source     SourceLocation
-	message    string
-	expression string
-	context    map[string]any
-	wrap       error
+	category Category
+	source   SourceLocation
+	message  string
+	wrap     error
 }
 
 // Category returns the concern the failure was filed under, or the empty
@@ -238,29 +235,6 @@ func (e *CompilerError) Message() string {
 		return ""
 	}
 	return e.message
-}
-
-// Expression returns the failing template expression the occurrence carries, or
-// the empty string when it carries none.
-func (e *CompilerError) Expression() string {
-	if e == nil {
-		return ""
-	}
-	return e.expression
-}
-
-// Context returns the per-pass pillar snapshot taken at the failure point, or
-// nil when none was taken.
-//
-// The map is returned as it is held rather than copied, so a caller that writes
-// to it writes to the error's own snapshot. Nothing in the compiler does, and a
-// copy on every read would cost every rendering to guard against a caller that
-// has no reason to.
-func (e *CompilerError) Context() map[string]any {
-	if e == nil {
-		return nil
-	}
-	return e.context
 }
 
 // Error returns a single-line representation of the error suitable for
@@ -455,25 +429,6 @@ func (e *CompilerError) Unwrap() error {
 	return e.wrap
 }
 
-// WithExpression returns the envelope carrying expression as the failing
-// template expression a renderer reports, and returns the same envelope so the
-// call reads as part of the construction it decorates.
-//
-// It is a decoration rather than a constructor, and the distinction is what
-// keeps it outside the seal: it cannot bring an envelope into existence and so
-// cannot produce one that skipped the identity choice [Raise] and
-// [Unidentified] force. What it can do is fill the one field no constructor
-// takes, which is why it exists at all — the expression belongs to a template
-// failure and to nothing else, so a parameter for it on every constructor would
-// be a parameter almost every caller passes empty.
-func (e *CompilerError) WithExpression(expression string) *CompilerError {
-	if e == nil {
-		return nil
-	}
-	e.expression = expression
-	return e
-}
-
 // Raise builds the occurrence of a registered halting condition: the identity
 // says WHICH rule halted, and the arguments beside it say where and about what.
 //
@@ -498,7 +453,7 @@ func (e *CompilerError) WithExpression(expression string) *CompilerError {
 // the condition's short code beside the category.
 //
 // Pass an empty SourceLocation where the failure is not attributable to a
-// position, and nil for context where no pillar snapshot was taken.
+// position.
 //
 // A caller holding BOTH a condition and a separate cause composes the chain
 // itself — fmt.Errorf("%w: …", condition, …) — and passes the result to [Wrap].
@@ -515,12 +470,11 @@ func (e *CompilerError) WithExpression(expression string) *CompilerError {
 // right refusal, because the alternative is a diagnostic that names a condition
 // nobody registered — sending a reader to look up a code that resolves to
 // nothing, or to whichever condition happens to hold the number.
-func Raise(condition Identity, category Category, source SourceLocation, message string, context map[string]any) *CompilerError {
+func Raise(condition Identity, category Category, source SourceLocation, message string) *CompilerError {
 	return &CompilerError{
 		category: category,
 		source:   source,
 		message:  message,
-		context:  context,
 		wrap:     registeredCondition("Raise", condition),
 	}
 }
@@ -577,12 +531,11 @@ func registeredCondition(constructor string, condition Identity) *sealed {
 // parameter slot meaning "the condition" at some sites and "a cause" at others
 // and "nothing" at most, which no signature can tell apart and no reader can
 // either.
-func Unidentified(category Category, source SourceLocation, message string, context map[string]any, cause error) *CompilerError {
+func Unidentified(category Category, source SourceLocation, message string, cause error) *CompilerError {
 	return &CompilerError{
 		category: category,
 		source:   source,
 		message:  message,
-		context:  context,
 		wrap:     cause,
 	}
 }

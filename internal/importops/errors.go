@@ -193,6 +193,5 @@ func (r Result) Refusal() error {
 	}
 	return cerrors.Raise(errImportHalted, "", cerrors.SourceLocation{},
 		cerrors.ComposeMessage(errImportHalted, nil,
-			"The diagnostics reported above name what the importer could not translate."),
-		nil)
+			"The diagnostics reported above name what the importer could not translate."))
 }

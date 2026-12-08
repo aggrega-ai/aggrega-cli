@@ -128,7 +128,7 @@ func TestSourceLocation_String_NamesTheInstanceApartFromTheFile(t *testing.T) {
 			if got := c.in.String(); got != c.want {
 				t.Errorf("String() = %q, want %q", got, c.want)
 			}
-			e := cerrors.Unidentified(cerrors.TranslationError, c.in, "the occurrence's sentence", nil, nil)
+			e := cerrors.Unidentified(cerrors.TranslationError, c.in, "the occurrence's sentence", nil)
 			if got, want := e.Error(), "[TRANSLATION_ERROR] "+c.want+": the occurrence's sentence"; got != want {
 				t.Errorf("Error() = %q, want %q", got, want)
 			}
@@ -143,7 +143,6 @@ func TestCompilerError_Error_FormatWithSource(t *testing.T) {
 		cerrors.SourceLocation{File: "recipes/api.yaml", Line: 12, Column: 3},
 		"workload requires workloadSchema",
 		nil,
-		nil,
 	)
 	got := e.Error()
 	for _, want := range []string{"[CATALOG_ERROR]", "recipes/api.yaml:12:3", "workload requires workloadSchema"} {
@@ -155,7 +154,7 @@ func TestCompilerError_Error_FormatWithSource(t *testing.T) {
 
 func TestCompilerError_Error_FormatWithoutSource(t *testing.T) {
 	t.Parallel()
-	e := cerrors.Unidentified(cerrors.TranslationError, cerrors.SourceLocation{}, "compose service collision", nil, nil)
+	e := cerrors.Unidentified(cerrors.TranslationError, cerrors.SourceLocation{}, "compose service collision", nil)
 	got := e.Error()
 	if !strings.HasPrefix(got, "[TRANSLATION_ERROR]") {
 		t.Errorf("Error() = %q; expected to start with [TRANSLATION_ERROR]", got)
@@ -396,6 +395,6 @@ func TestRaise_AdmitsOnlyARegisteredIdentity(t *testing.T) {
 func raiseRecovering(condition cerrors.Identity) (recovered any, built *cerrors.CompilerError) {
 	defer func() { recovered = recover() }()
 	built = cerrors.Raise(condition, cerrors.CatalogError,
-		cerrors.SourceLocation{File: "recipes/api.yaml"}, "the recipe is at fault", nil)
+		cerrors.SourceLocation{File: "recipes/api.yaml"}, "the recipe is at fault")
 	return
 }

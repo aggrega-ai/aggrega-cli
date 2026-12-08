@@ -123,15 +123,13 @@ func newValidateCmd() *cobra.Command {
 			// verdict and silently dropping the document that was asked for.
 			if irGraph && releasePath == "" {
 				return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
-					fmt.Sprintf("--%s applies to the --release scope, the one scope that resolves a Release to a graph; pass --release <path-to-release.yaml>", flagIRGraph),
-					nil, nil)
+					fmt.Sprintf("--%s applies to the --release scope, the one scope that resolves a Release to a graph; pass --release <path-to-release.yaml>", flagIRGraph), nil)
 			}
 			// An entity beside --release is still the single-entity scope, checked
 			// in that Release's terms, and it resolves no closure and so no graph.
 			if irGraph && path != "" {
 				return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
-					fmt.Sprintf("--%s applies to a Release's dependency closure, and an entity argument checks that one entity in the Release's terms instead, resolving no graph; drop the entity argument to validate the Release's closure", flagIRGraph),
-					nil, nil)
+					fmt.Sprintf("--%s applies to a Release's dependency closure, and an entity argument checks that one entity in the Release's terms instead, resolving no graph; drop the entity argument to validate the Release's closure", flagIRGraph), nil)
 			}
 			// The reveal reaches the graph and nothing else this command writes,
 			// so without the graph it would change nothing and say nothing.
@@ -143,7 +141,7 @@ func newValidateCmd() *cobra.Command {
 			// silently no-ops on a catalog-, release-, or entity-scoped run.
 			if pluginType != "" && pluginPath == "" {
 				return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
-					"--type applies only with --plugin; pass --plugin <path-to-.wasm> to validate a binary", nil, nil)
+					"--type applies only with --plugin; pass --plugin <path-to-.wasm> to validate a binary", nil)
 			}
 			if pluginPath != "" {
 				// Binary/entity plugin validation is a distinct scope: it checks a
@@ -152,7 +150,7 @@ func newValidateCmd() *cobra.Command {
 				// neither the whole-catalog nor the release closure.
 				if releasePath != "" {
 					return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
-						"--plugin is mutually exclusive with --release; validate a .wasm binary or a Release closure, not both", nil, nil)
+						"--plugin is mutually exclusive with --release; validate a .wasm binary or a Release closure, not both", nil)
 				}
 				return validatePluginBinary(cmd.Context(), pluginPath, pluginType, path, cmd.OutOrStdout())
 			}

@@ -84,7 +84,7 @@ func checkTarget(target string, recorded bool, recipes RecipeIndex) error {
 		values = append(values, "the catalog's Recipes bind to "+quotedList(capabilities))
 	}
 	return cerrors.Raise(errImportTargetUnbound, "", cerrors.SourceLocation{},
-		cerrors.ComposeMessage(errImportTargetUnbound, values, advice), nil)
+		cerrors.ComposeMessage(errImportTargetUnbound, values, advice))
 }
 
 // defaultTarget is the target an import naming none takes from the importer it

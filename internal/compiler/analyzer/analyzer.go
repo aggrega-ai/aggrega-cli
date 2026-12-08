@@ -212,7 +212,6 @@ func (e *AnalysisError) ToCompilerError() *cerrors.CompilerError {
 		category,
 		pointer,
 		e.Error(),
-		nil,
 		e.Sentinel,
 	)
 }

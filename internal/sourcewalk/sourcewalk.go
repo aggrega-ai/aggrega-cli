@@ -90,7 +90,7 @@ func symbolicLink(abs, shown string) error {
 	condition := ErrSymbolicLinkInEntityFiles()
 	return cerrors.Raise(errSymbolicLinkInEntityFiles, cerrors.CatalogError,
 		cerrors.SourceLocation{File: abs},
-		cerrors.ComposeMessage(condition, []string{shown}, linkRemediation), nil)
+		cerrors.ComposeMessage(condition, []string{shown}, linkRemediation))
 }
 
 // RefuseLink returns the refusal for a symbolic link at abs, shown to the reader

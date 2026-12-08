@@ -527,7 +527,7 @@ func TestFormatCompilerError_ShortCode_EachTopLevelJoinElementCarriesItsOwn(t *t
 // the envelope over the finding itself.
 func TestOneMemberJoinRendersAsItsMember(t *testing.T) {
 	t.Parallel()
-	finding := cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "a.yaml", Line: 11}, "finding alpha", nil, nil)
+	finding := cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "a.yaml", Line: 11}, "finding alpha", nil)
 	wrap := func(cause error) error {
 		return cerrors.Wrap(cause, cerrors.CatalogError, cerrors.SourceLocation{}, "the pass found one thing")
 	}
@@ -545,8 +545,8 @@ func TestOneMemberJoinRendersAsItsMember(t *testing.T) {
 // envelope still states how many it holds.
 func TestTwoMemberJoinKeepsItsHeader(t *testing.T) {
 	t.Parallel()
-	a := cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "a.yaml", Line: 11}, "finding alpha", nil, nil)
-	b := cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "b.yaml", Line: 22}, "finding beta", nil, nil)
+	a := cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "a.yaml", Line: 11}, "finding alpha", nil)
+	b := cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: "b.yaml", Line: 22}, "finding beta", nil)
 	got := formatCompilerError(cerrors.Wrap(stderrors.Join(a, b), cerrors.CatalogError, cerrors.SourceLocation{}, "the pass found two things"))
 	if !strings.Contains(got, "caused by (2):") {
 		t.Errorf("a two-member join must keep its count header\n--- got ---\n%s", got)

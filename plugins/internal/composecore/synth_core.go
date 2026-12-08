@@ -436,8 +436,7 @@ func synthesizeInitServices(
 		if _, taken := frag.Services[serviceName]; taken {
 			return nil, cerrors.Unidentified(cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID},
 				fmt.Sprintf("compose: node %q init container %q needs the service name %q, which another container of the same workload already uses; give every entry of containers and initContainers a distinct name",
-					nodeCtx.NodeID, containerName, serviceName),
-				nil, nil)
+					nodeCtx.NodeID, containerName, serviceName), nil)
 		}
 
 		svc, cdiags, err := translateContainer(c, fmt.Sprintf("initContainers[%d]", i), w, nodeCtx, roleInit, mainServiceName)
@@ -550,8 +549,7 @@ func translateContainer(
 		svc.PullPolicy = "if_not_present"
 	default:
 		return Service{}, nil, cerrors.Unidentified(cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID},
-			fmt.Sprintf("compose: node %q unknown imagePullPolicy %q", nodeCtx.NodeID, c.ImagePullPolicy),
-			nil, nil)
+			fmt.Sprintf("compose: node %q unknown imagePullPolicy %q", nodeCtx.NodeID, c.ImagePullPolicy), nil)
 	}
 
 	// K8s command/args map to compose entrypoint/command, not one-to-one:

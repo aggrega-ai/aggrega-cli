@@ -129,8 +129,7 @@ func injectAggregaLabelsIntoServices(doc map[string]any, origins map[string]rend
 		merged, err := authoredServiceLabels(svc["labels"])
 		if err != nil {
 			return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: sourcePath},
-				fmt.Sprintf("compose: node %q: source %q: services.%s.labels: %s", nodeID, sourcePath, name, err.Error()),
-				nil, nil)
+				fmt.Sprintf("compose: node %q: source %q: services.%s.labels: %s", nodeID, sourcePath, name, err.Error()), nil)
 		}
 		for k, v := range buildAggregaLabels(origin) {
 			merged[k] = v

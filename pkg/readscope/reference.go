@@ -111,7 +111,7 @@ func CheckReference(workspaceRoot string, ref Reference) error {
 	}
 	return cerrors.Raise(errReferenceLeadsOutOfWorkspace, cerrors.OpsError,
 		cerrors.SourceLocation{File: ref.Document, Locator: ref.Key},
-		cerrors.ComposeMessage(ErrReferenceLeadsOutOfWorkspace(), values, referenceRemedyFor(absolute(root), namedOutside)), nil)
+		cerrors.ComposeMessage(ErrReferenceLeadsOutOfWorkspace(), values, referenceRemedyFor(absolute(root), namedOutside)))
 }
 
 // referenceRemedyFor is what the refusal tells its reader, in terms of what they

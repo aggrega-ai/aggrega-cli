@@ -52,7 +52,7 @@ func TestPrintedHeadNamesTheInstanceApartFromTheDocument(t *testing.T) {
 			guestErr := wasm.GuestReturnedError("provider/compose-provider", "render_node", wasm.GuestFailure{
 				Message: "compose: a failure naming no registered condition",
 			})
-			framed := cerrors.Unidentified(cerrors.TranslationError, c.at, "rendering node \"adminer\"", nil, guestErr)
+			framed := cerrors.Unidentified(cerrors.TranslationError, c.at, "rendering node \"adminer\"", guestErr)
 
 			got := formatCompilerError(framed)
 			head, _, _ := strings.Cut(got, "\n")

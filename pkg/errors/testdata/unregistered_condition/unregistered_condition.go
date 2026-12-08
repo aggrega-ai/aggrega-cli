@@ -24,5 +24,5 @@ func (invented) ErrorShortCode() string { return "E0000" }
 // short code that names nothing.
 func Raised() error {
 	return cerrors.Raise(invented{}, cerrors.CatalogError,
-		cerrors.SourceLocation{File: "recipes/api.yaml"}, "the recipe is at fault", nil)
+		cerrors.SourceLocation{File: "recipes/api.yaml"}, "the recipe is at fault")
 }

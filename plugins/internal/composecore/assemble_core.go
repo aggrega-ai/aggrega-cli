@@ -755,7 +755,7 @@ func reportNameCollisions(class collisionClass, colliding map[string][]sectionCo
 	if class.remedy != "" {
 		message += "; " + class.remedy
 	}
-	return cerrors.Unidentified(cerrors.TranslationError, cerrors.SourceLocation{}, message, nil, nil)
+	return cerrors.Unidentified(cerrors.TranslationError, cerrors.SourceLocation{}, message, nil)
 }
 
 // checkServiceCollisions walks contribsByService and returns

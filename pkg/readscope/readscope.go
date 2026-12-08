@@ -368,7 +368,7 @@ func checkRead(root, rootName, path string, remedy func(root string) string) err
 		fmt.Sprintf("the link %s leads to %s", name(res.Link), name(res.LinkLeadsTo)),
 	}
 	return cerrors.Raise(errReadLeadsOutOfWorkspace, "", cerrors.SourceLocation{File: name(res.Link)},
-		cerrors.ComposeMessage(ErrReadLeadsOutOfWorkspace(), values, remedy(rootNamed)), nil)
+		cerrors.ComposeMessage(ErrReadLeadsOutOfWorkspace(), values, remedy(rootNamed)))
 }
 
 // absolute is p made absolute against the working directory and cleaned, the

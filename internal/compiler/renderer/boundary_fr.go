@@ -894,8 +894,7 @@ func buildBoundaryFRTemplateContext(
 	boundaryCtx, err := buildBoundaryContext(allProvides, key.BoundaryPath, graph, release, boundaryAnnotations, assemblyPaths, ownAssemblyPath)
 	if err != nil {
 		return nil, cerrors.Unidentified("", cerrors.SourceLocation{File: key.BoundaryPath},
-			"internal error while building a boundary render context for a boundary-scope attachment"+atBoundary(key.BoundaryPath),
-			nil, err)
+			"internal error while building a boundary render context for a boundary-scope attachment"+atBoundary(key.BoundaryPath), err)
 	}
 	feat, found := lookupBoundaryFeatureAttachment(graph.Spec.BoundaryFeatures, key.BoundaryPath, frInstance)
 	if !found {

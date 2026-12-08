@@ -369,8 +369,7 @@ func publishedShape(archive bool) string {
 func refuseReleaseOnly(flag, subject, document string) error {
 	return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
 		fmt.Sprintf("--%s applies to a Release, and %s resolves to no %s; point inspect at a Release file to read one",
-			flag, subject, document),
-		nil, nil)
+			flag, subject, document), nil)
 }
 
 // refuseReleaseTerms reports --release given with a subject that is read as it
@@ -382,8 +381,7 @@ func refuseReleaseTerms(subject string) error {
 	return cerrors.Unidentified(cerrors.OpsError, cerrors.SourceLocation{},
 		fmt.Sprintf("--release applies to a catalog name, and %s is read as it stands rather than looked up "+
 			"through the catalog directories a Release reads; pass a catalog name with --release, or drop --release",
-			subject),
-		nil, nil)
+			subject), nil)
 }
 
 // refuseIRGraph reports a request for the IR graph made of a subject that

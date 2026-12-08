@@ -91,15 +91,13 @@ func RenderSourcedCore(baseComposeBytes []byte, sourcePath string, values map[st
 			// The sentence is carried in the refusal's own message, as the one
 			// statement of what went wrong at this decode.
 			return SourcedRender{}, cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: sourcePath},
-				fmt.Sprintf("compose: node %q: parse source %q: %s", nodeCtx.NodeID, sourcePath, authoredshape.DescribeYAMLDecodeErrorIn(err, baseComposeBytes)),
-				nil, nil)
+				fmt.Sprintf("compose: node %q: parse source %q: %s", nodeCtx.NodeID, sourcePath, authoredshape.DescribeYAMLDecodeErrorIn(err, baseComposeBytes)), nil)
 		}
 	}
 	var extra any
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
 		return SourcedRender{}, cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: sourcePath},
-			fmt.Sprintf("compose: node %q: source %q contains multiple YAML documents; a compose file must be a single document", nodeCtx.NodeID, sourcePath),
-			nil, nil)
+			fmt.Sprintf("compose: node %q: source %q contains multiple YAML documents; a compose file must be a single document", nodeCtx.NodeID, sourcePath), nil)
 	}
 	if base == nil {
 		base = map[string]any{}

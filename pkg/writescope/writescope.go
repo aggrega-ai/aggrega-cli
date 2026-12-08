@@ -282,7 +282,7 @@ func refusal(verb, root, path, link, leadsTo string) error {
 		fmt.Sprintf("the link %s leads to %s", link, leadsTo),
 	}
 	return cerrors.Raise(errWriteLeadsOutOfWorkspace, "", cerrors.SourceLocation{File: link},
-		cerrors.ComposeMessage(ErrWriteLeadsOutOfWorkspace(), values, remedyFor(inside)), nil)
+		cerrors.ComposeMessage(ErrWriteLeadsOutOfWorkspace(), values, remedyFor(inside)))
 }
 
 // absolute is p made absolute against the working directory and cleaned, the

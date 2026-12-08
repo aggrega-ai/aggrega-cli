@@ -178,7 +178,7 @@ func objectionsAsAdvisories(objections []constraint.Objection) []Diagnostic {
 // category is the state that says there is no authoring surface to route a
 // reader to. It names no registered condition for the same reason.
 func compilerFaultHalt(at cerrors.SourceLocation, message string) error {
-	return cerrors.Unidentified("", at, message, nil, nil)
+	return cerrors.Unidentified("", at, message, nil)
 }
 
 // incompleteInputsHalt is the halt a check returns when it is reached holding a
