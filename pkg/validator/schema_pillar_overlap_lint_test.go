@@ -42,7 +42,7 @@ infra:
   upstream:
     type: string
 `)
-	warnings := ValidateSchemaPillarOverlap("Feature", "core/test", "test.yaml", schema)
+	warnings := ValidateSchemaPillarOverlap("Feature", "core/test", "test.yaml", schema, nil)
 	if len(warnings) != 0 {
 		t.Errorf("expected no warnings; got %d: %v", len(warnings), warnings)
 	}
@@ -59,7 +59,7 @@ infra:
   port:
     type: integer
 `)
-	warnings := ValidateSchemaPillarOverlap("Feature", "core/test", "test.yaml", schema)
+	warnings := ValidateSchemaPillarOverlap("Feature", "core/test", "test.yaml", schema, nil)
 	if len(warnings) != 1 {
 		t.Fatalf("expected exactly 1 warning; got %d: %v", len(warnings), warnings)
 	}
@@ -86,7 +86,7 @@ infra:
     port:
       type: integer
 `)
-	warnings := ValidateSchemaPillarOverlap("Component", "core/api-server", "api-server.yaml", schema)
+	warnings := ValidateSchemaPillarOverlap("Component", "core/api-server", "api-server.yaml", schema, nil)
 	if len(warnings) != 1 {
 		t.Fatalf("expected exactly 1 nested warning; got %d: %v", len(warnings), warnings)
 	}
@@ -115,7 +115,7 @@ infra:
   charlie:
     type: string
 `)
-	warnings := ValidateSchemaPillarOverlap("Feature", "core/test", "test.yaml", schema)
+	warnings := ValidateSchemaPillarOverlap("Feature", "core/test", "test.yaml", schema, nil)
 	if len(warnings) != 3 {
 		t.Fatalf("expected 3 warnings (one per overlap); got %d: %v", len(warnings), warnings)
 	}
@@ -137,14 +137,14 @@ values:
   pool:
     type: string
 `)
-	warnings := ValidateSchemaPillarOverlap("Feature", "core/test", "test.yaml", schema)
+	warnings := ValidateSchemaPillarOverlap("Feature", "core/test", "test.yaml", schema, nil)
 	if len(warnings) != 0 {
 		t.Errorf("entity with only one pillar should produce no warnings; got: %v", warnings)
 	}
 
 	// Schema with no pillars at all — also no overlap; no crash.
 	emptySchema := parseSchema(t, `description: schema with no pillars`)
-	warnings = ValidateSchemaPillarOverlap("Feature", "core/empty", "empty.yaml", emptySchema)
+	warnings = ValidateSchemaPillarOverlap("Feature", "core/empty", "empty.yaml", emptySchema, nil)
 	if len(warnings) != 0 {
 		t.Errorf("entity with no pillars should produce no warnings; got: %v", warnings)
 	}
@@ -171,8 +171,83 @@ $jsonschema:
         upstream:
           type: string
 `)
-	warnings := ValidateSchemaPillarOverlap("Feature", "core/dynamic", "dynamic.yaml", schema)
+	warnings := ValidateSchemaPillarOverlap("Feature", "core/dynamic", "dynamic.yaml", schema, nil)
 	if len(warnings) != 0 {
 		t.Errorf("escape-hatch branch should produce no warnings; got: %v", warnings)
+	}
+}
+
+func TestSchemaPillarOverlap_DeclaredCrossPillarKey_NoWarning(t *testing.T) {
+	t.Parallel()
+	// Both pillars declare origin and the entity lists it in
+	// spec.crossPillarKeys: the overlap is declared deliberate, so the
+	// lint stays silent.
+	schema := parseSchema(t, `
+values:
+  origin:
+    type: string
+infra:
+  origin:
+    type: string
+`)
+	warnings := ValidateSchemaPillarOverlap("Feature", "core/test", "test.yaml", schema, []string{"origin"})
+	if len(warnings) != 0 {
+		t.Errorf("a key listed in crossPillarKeys should draw no warning; got %d: %v", len(warnings), warnings)
+	}
+}
+
+func TestSchemaPillarOverlap_OneOfTwoOverlapsDeclared_WarnsForTheOtherOnly(t *testing.T) {
+	t.Parallel()
+	// Both pillars declare origin and port; the entity lists origin only.
+	// The listed key is silenced and the other overlap is still reported.
+	schema := parseSchema(t, `
+values:
+  origin:
+    type: string
+  port:
+    type: integer
+infra:
+  origin:
+    type: string
+  port:
+    type: integer
+`)
+	warnings := ValidateSchemaPillarOverlap("Feature", "core/test", "test.yaml", schema, []string{"origin"})
+	if len(warnings) != 1 {
+		t.Fatalf("expected exactly 1 warning, for the unlisted key; got %d: %v", len(warnings), warnings)
+	}
+	if !strings.HasSuffix(warnings[0], "(path: port)") {
+		t.Errorf("the warning should name the unlisted key port: %s", warnings[0])
+	}
+}
+
+func TestSchemaPillarOverlap_DeclaredNestedKey_MatchesThePrintedPath(t *testing.T) {
+	t.Parallel()
+	// A nested overlap prints its dotted path from the pillar root, and a
+	// listed entry silences it only when it names that path.
+	src := `
+values:
+  ingress:
+    host:
+      type: string
+    port:
+      type: integer
+infra:
+  ingress:
+    port:
+      type: integer
+`
+	for _, tc := range []struct {
+		listed []string
+		want   int
+	}{
+		{listed: []string{"ingress.port"}, want: 0},
+		{listed: []string{"port"}, want: 1},
+		{listed: []string{"ingress"}, want: 1},
+	} {
+		warnings := ValidateSchemaPillarOverlap("Component", "core/api-server", "api-server.yaml", parseSchema(t, src), tc.listed)
+		if len(warnings) != tc.want {
+			t.Errorf("crossPillarKeys %v: expected %d warning(s); got %d: %v", tc.listed, tc.want, len(warnings), warnings)
+		}
 	}
 }

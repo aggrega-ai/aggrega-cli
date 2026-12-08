@@ -21,8 +21,8 @@ type FeatureLookup func(uri string) (types.Feature, bool)
 // ResolveComponentExtends returns a fully-merged Component after walking the
 // extends chain. Labels and Annotations merge per key, base entries first and
 // the child winning a shared key; every other Metadata field is the child's
-// verbatim, so identity and provenance never inherit. The Inject list is
-// concatenated and deduplicated, UsesSchema entries are
+// verbatim, so identity and provenance never inherit. The Inject and
+// CrossPillarKeys lists are concatenated and deduplicated, UsesSchema entries are
 // merged (child entry overrides parent on the same socket name), and
 // Assertions accumulate root-first with no per-name override. Returns the
 // original component unchanged when Spec.Extends == "".
@@ -195,6 +195,11 @@ func collectFeatureChain(child types.Feature, lookup FeatureLookup) ([]types.Fea
 // root's schema at every level, and the authored schema of a resolved Component
 // is the same object every enforcement path reads.
 //
+// Spec.CrossPillarKeys travels with the schema it annotates: the merged
+// Component carries the parent's list, base entries first, plus any key the
+// child lists, so the pillar-overlap lint reading the inherited schema reads
+// the overlaps its author declared deliberate.
+//
 // Spec.Assertions is the one surface with a rule of its own governing what a
 // child may declare — see mergeAssertions for why a shared name accumulates
 // rather than overriding, and entityAssertionNamesCarryOneRule for the rule that
@@ -208,6 +213,7 @@ func mergeComponent(parent, child types.Component) types.Component {
 	out.Spec.Schema = parent.Spec.Schema
 	out.Spec.FeaturesSchema = mergeFeaturesSchema(parent.Spec.FeaturesSchema, child.Spec.FeaturesSchema)
 	out.Spec.Inject = concatDedupeString(parent.Spec.Inject, child.Spec.Inject)
+	out.Spec.CrossPillarKeys = concatDedupeString(parent.Spec.CrossPillarKeys, child.Spec.CrossPillarKeys)
 	out.Spec.UsesSchema = mergeUsesSchema(parent.Spec.UsesSchema, child.Spec.UsesSchema)
 
 	out.Spec.Assertions = mergeAssertions(parent.Spec.Assertions, child.Spec.Assertions)

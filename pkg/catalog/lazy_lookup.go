@@ -3986,7 +3986,7 @@ func (l *LazyLookup) ClosureLintWarnings(ctx context.Context, cl closure.Closure
 			}
 			linted[entityBytesKey("Component", identity)] = true
 			out = append(out, validator.ValidateSchemaPillarOverlap(
-				"Component", comp.Metadata.Name, identity, comp.Spec.Schema)...)
+				"Component", comp.Metadata.Name, identity, comp.Spec.Schema, comp.Spec.CrossPillarKeys)...)
 			continue
 		}
 		if feat, ok := l.closureFeature(ctx, refs[key]); ok {
@@ -3996,7 +3996,7 @@ func (l *LazyLookup) ClosureLintWarnings(ctx context.Context, cl closure.Closure
 			}
 			linted[entityBytesKey("Feature", identity)] = true
 			out = append(out, validator.ValidateSchemaPillarOverlap(
-				"Feature", feat.Metadata.Name, identity, feat.Spec.Schema)...)
+				"Feature", feat.Metadata.Name, identity, feat.Spec.Schema, feat.Spec.CrossPillarKeys)...)
 		}
 	}
 	return out

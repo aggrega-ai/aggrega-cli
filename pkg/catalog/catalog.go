@@ -1012,6 +1012,7 @@ func (c *Catalog) validateSchemaPillarsPass() error {
 			name,
 			c.componentSources[name],
 			comp.Spec.Schema,
+			comp.Spec.CrossPillarKeys,
 		)...)
 	}
 
@@ -1046,6 +1047,7 @@ func (c *Catalog) validateSchemaPillarsPass() error {
 			name,
 			c.featureSources[name],
 			feat.Spec.Schema,
+			feat.Spec.CrossPillarKeys,
 		)...)
 	}
 

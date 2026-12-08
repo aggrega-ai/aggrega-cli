@@ -5,6 +5,7 @@ package validator
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
@@ -15,7 +16,8 @@ import (
 // Schema 2020-12 yaml.Node, authored in compact form, JSON Schema
 // YAML, or a mix of both) and emits an advisory warning for every
 // property name that appears in both the values: pillar subtree and
-// the infra: pillar subtree at the same nesting depth.
+// the infra: pillar subtree at the same nesting depth, except at a
+// path crossPillarKeys lists.
 //
 // The compiler accepts pillar-name overlaps — pillars are separate
 // namespaces by design, and an author who genuinely wants the same
@@ -23,6 +25,13 @@ import (
 // under infra) is supported. The lint surfaces the frequent authoring
 // smell where the overlap is accidental: readers and template authors
 // face "which pillar holds the foo I'm reading?" friction.
+//
+// crossPillarKeys is the entity's spec.crossPillarKeys: the overlaps its
+// author declares deliberate. Each entry is compared with the path a
+// warning prints, so a nested key is listed by its dotted path from the
+// pillar root, and a listed path draws no warning while every other
+// overlap still does. The lint reads the list and nothing else to decide
+// an overlap is deliberate.
 //
 // The walker is recursive: at every nesting depth of the
 // `properties:` tree under the values pillar and the parallel depth
@@ -35,7 +44,7 @@ import (
 // Returns the list of warning strings in deterministic order. The
 // caller (catalog pillar validation) aggregates them into the catalog's
 // lint-warnings surface.
-func ValidateSchemaPillarOverlap(entityKind, entityName, filePath string, schema yaml.Node) []string {
+func ValidateSchemaPillarOverlap(entityKind, entityName, filePath string, schema yaml.Node, crossPillarKeys []string) []string {
 	compiled, err := compactform.Compile(&schema)
 	if err != nil {
 		// Compile errors surface as schema-validation errors elsewhere
@@ -50,7 +59,7 @@ func ValidateSchemaPillarOverlap(entityKind, entityName, filePath string, schema
 		return nil
 	}
 	var out []string
-	walkPillarOverlap(entityKind, entityName, filePath, "", values, infra, &out)
+	walkPillarOverlap(entityKind, entityName, filePath, "", values, infra, crossPillarKeys, &out)
 	return out
 }
 
@@ -68,8 +77,9 @@ func ValidateSchemaPillarOverlap(entityKind, entityName, filePath string, schema
 //
 // Schema shapes that escape simple property-walk ($ref,
 // patternProperties, oneOf/anyOf/allOf, additionalProperties with a
-// schema body) terminate the recursion at that branch silently.
-func walkPillarOverlap(entityKind, entityName, filePath, currentPath string, valuesNode, infraNode map[string]any, out *[]string) {
+// schema body) terminate the recursion at that branch silently. A
+// terminal overlap at a path crossPillarKeys lists emits nothing.
+func walkPillarOverlap(entityKind, entityName, filePath, currentPath string, valuesNode, infraNode map[string]any, crossPillarKeys []string, out *[]string) {
 	if hasOverlapEscapeHatch(valuesNode) || hasOverlapEscapeHatch(infraNode) {
 		return
 	}
@@ -95,7 +105,11 @@ func walkPillarOverlap(entityKind, entityName, filePath, currentPath string, val
 			// Shared organizing namespace: descend without emitting at
 			// this level. A deeper terminal overlap, if any, fires
 			// through the recursive call.
-			walkPillarOverlap(entityKind, entityName, filePath, nextPath, vChild, iChild, out)
+			walkPillarOverlap(entityKind, entityName, filePath, nextPath, vChild, iChild, crossPillarKeys, out)
+			continue
+		}
+		if slices.Contains(crossPillarKeys, nextPath) {
+			// The entity declares this overlap deliberate.
 			continue
 		}
 		// Terminal overlap on at least one side: real property-name

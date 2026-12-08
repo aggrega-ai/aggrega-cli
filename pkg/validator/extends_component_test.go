@@ -988,3 +988,48 @@ func TestResolveFeatureExtends_InteroperabilityIsNotAliased(t *testing.T) {
 		t.Errorf("base list mutated through the resolved Feature: %q", baseBlock.ConflictsWith[0])
 	}
 }
+
+// TestResolveComponentExtends_CarriesCrossPillarKeysWithTheInheritedSchema pins
+// that an extending Component's crossPillarKeys list travels with the schema it
+// inherits: the merged Component carries its base's list, base entries first,
+// plus the keys it lists itself, so the pillar-overlap lint run over the merged
+// Component reads the overlaps the base declared deliberate.
+func TestResolveComponentExtends_CarriesCrossPillarKeysWithTheInheritedSchema(t *testing.T) {
+	t.Parallel()
+	parent := types.Component{
+		Metadata: types.ComponentMetadata{Name: "core/base", Version: "1.0.0"},
+		Spec: types.ComponentSpec{
+			CrossPillarKeys: []string{"origin"},
+			Schema: mustParseSchema(t, `values:
+  origin: { type: string }
+  port: { type: integer }
+infra:
+  origin: { type: string }
+  port: { type: integer }
+`),
+		},
+	}
+	child := types.Component{
+		Metadata: types.ComponentMetadata{Name: "core/derived", Version: "1.0.0"},
+		Spec: types.ComponentSpec{
+			Extends:         "core/base",
+			CrossPillarKeys: []string{"port"},
+			Schema:          mustParseSchema(t, InheritedSchemaMarker),
+		},
+	}
+	got, errs := ResolveComponentExtends(child, func(uri string) (types.Component, bool) {
+		if uri == "core/base" {
+			return parent, true
+		}
+		return types.Component{}, false
+	})
+	if len(errs) != 0 {
+		t.Fatalf("unexpected errors: %v", errs)
+	}
+	if want := []string{"origin", "port"}; !slices.Equal(got.Spec.CrossPillarKeys, want) {
+		t.Errorf("merged crossPillarKeys = %v; want %v", got.Spec.CrossPillarKeys, want)
+	}
+	if warnings := ValidateSchemaPillarOverlap("Component", got.Metadata.Name, "derived.yaml", got.Spec.Schema, got.Spec.CrossPillarKeys); len(warnings) != 0 {
+		t.Errorf("the merged Component's declared overlaps should draw no warning; got %v", warnings)
+	}
+}
