@@ -151,16 +151,13 @@ type RenderResult struct {
 
 	// RenderedView presents, as named facts, what this render produced: the output
 	// paths each provider wrote within each boundary, the bytes standing at one of
-	// them, the artifact names each node projected, and the bytes each of those
-	// artifacts evaluated to.
+	// them, and the contributors that placed a file at one.
 	//
-	// It is published here for the reason the presentations above are, reaching two
-	// retentions rather than one. The paths and their bytes are read from the
-	// attribution beside each assembled group, which the assembly that knew the
-	// boundary and the provider is the last thing to hold; the artifact facts are
-	// read from a per-node retention taken inside the artifacts walk, whose own
-	// state is dropped when each node's turn ends. Neither is reachable once the
-	// render returns except through this.
+	// It is published here for the reason the presentations above are. The paths,
+	// their bytes and their contributors are read from the attribution beside each
+	// assembled group, which the assembly that knew the boundary and the provider
+	// is the last thing to hold, and which is not reachable once the render returns
+	// except through this.
 	//
 	// It embeds the presentation of the state each node reached before its artifact
 	// bytes existed, so every fact complete earlier is readable through it.
@@ -191,17 +188,6 @@ type RenderResult struct {
 	// Out-of-band: it carries no content that reaches an emitted file, and the
 	// emitted bytes are the same whether it is populated or not.
 	emitted *emittedProjections
-
-	// artifacts is the render's retained set of per-node artifact projections.
-	//
-	// It is published here because the artifacts walk's own state is a loop-local
-	// and only the provider's returned files survive it: a reader asking which
-	// artifacts a node projected, or what one of them evaluated to, has this and
-	// nothing else.
-	//
-	// Out-of-band: it carries no content that reaches an emitted file, and the
-	// emitted bytes are the same whether it is populated or not.
-	artifacts *artifactProjections
 
 	// elections is the render's retained record of what each dispatch group's
 	// elected engine claimed about combining the group's output, and whether it
@@ -1339,16 +1325,8 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	input.hydrated = newHydratedProjections(allProvides)
 	result.hydrated = input.hydrated
 
-	// Install this render's retention of what each node's artifacts walk projects.
-	// It is installed beside the retention above and travels the same way — onto
-	// the travelling input, which reaches the recording site inside the walk, and
-	// onto the result, which outlives the node walk. It starts empty because its
-	// first content is produced by the walk rather than before it.
-	input.artifacts = newArtifactProjections()
-	result.artifacts = input.artifacts
-
 	// Install this render's retention of what each node's own render emits. It is
-	// installed beside the retentions above and travels the same way — onto the
+	// installed beside the retention above and travels the same way — onto the
 	// travelling input, which reaches the recording site inside the node walk, and
 	// onto the result, which outlives that walk. It starts empty because its first
 	// content is produced by the walk rather than before it.
@@ -1972,16 +1950,13 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		// resolves to the zero pins, which record nothing.
 		state.RecordedPins = input.RecordedPins.For(state.RecipePath)
 		state.Trace = traceWriter
-		// The retentions travel onto this node's own state so the artifacts walk can
-		// record each entry's template text where that text is resolved, and each
-		// entry's evaluated bytes where the entry becomes part of what the render
-		// projects. An attachment's render builds its own state and receives
-		// neither.
+		// The retention travels onto this node's own state so the artifacts walk can
+		// record each entry's template text where that text is resolved. An
+		// attachment's render builds its own state and does not receive it.
 		state.hydrated = input.hydrated
-		state.artifacts = input.artifacts
-		// The presentation over the first of those retentions travels with it, so
-		// the rule declared over the mid-render facts can be asked about an entry
-		// inside the same walk that records it. It is set here rather than derived
+		// The presentation over that retention travels with it, so the rule
+		// declared over the mid-render facts can be asked about an entry inside
+		// the same walk that records it. It is set here rather than derived
 		// at the asking site because it is built once for the whole render, above,
 		// and holds the retention by pointer — so one presentation answers every
 		// node from what the walk has recorded by then.
@@ -3204,9 +3179,7 @@ func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 
 	// Present how the grouping came out, with the facts complete earlier answered
 	// by the presentation built before the node walk.
-	result.DispatchedView = newDispatchedView(
-		result.EmittedView, assemblyGroups{result: result}, input.artifacts,
-	)
+	result.DispatchedView = newDispatchedView(result.EmittedView, assemblyGroups{result: result})
 
 	// The rules declared over the grouping are invoked here, against the directory
 	// and provider axes the attribution just recorded, and against the boundary

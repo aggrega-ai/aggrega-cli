@@ -67,28 +67,43 @@ func hydratedRenderFactory(string) (renderer.Provider, error) {
 	return &hydratedRenderEngine{}, nil
 }
 
-// artifactAxisOver builds the production artifact axis over one render, labelling
-// each coordinate with the file the node's Recipe was authored in.
+// authoredArtifactAxis enumerates each node's artifacts as the keys its bound
+// Recipe's artifacts block declares, each labelled with that Recipe's name.
 //
-// Both axes below come from the render itself rather than from an enumeration
-// assembled here, so what a rule is invoked for and what it then reads are one
-// reading of one build. The axis is the mid-render one: it enumerates every entry
-// whose text the walk recorded, which is the set a rule admitting or refusing
-// authoring has to see, because an entry such a rule refuses is exactly one whose
-// bytes are never produced.
-func artifactAxisOver(
-	t *testing.T, res *renderer.RenderResult, graph *types.IRGraph, lookup renderer.RecipeLookup,
-) *renderer.ArtifactAxis {
+// It is a local axis rather than a production one deliberately: the render asks
+// the pillar rule about one entry at a time, from inside its artifacts walk, so no
+// axis over a whole build exists for this file to reuse, and this file's subject
+// is whether the PRESENTATION answers from a compiled build.
+type authoredArtifactAxis map[string][]constraint.AuthoredCoordinate
+
+func (a authoredArtifactAxis) Artifacts(node string) []constraint.AuthoredCoordinate { return a[node] }
+
+// authoredArtifactAxisOver builds that axis over every node of the compiled graph.
+//
+// A key is the output name its entry resolves to when the entry is written inline,
+// which every entry of this fixture is. An entry of any other form fails here,
+// because this axis does not resolve one: a library bundle's entry, for one,
+// resolves to one output per file nested under its key, so the key itself names
+// no output, and a rule asked about it would read no text and raise nothing,
+// which reads as a rule that ran and approved.
+func authoredArtifactAxisOver(
+	t *testing.T, graph *types.IRGraph, lookup renderer.RecipeLookup,
+) authoredArtifactAxis {
 	t.Helper()
-	axis := res.HydratedArtifactAxis(func(node string) string {
+	axis := authoredArtifactAxis{}
+	for _, node := range graph.Spec.Nodes.Keys() {
 		recipe := recipeOfNode(graph, lookup, node)
 		if recipe == nil {
-			return ""
+			continue
 		}
-		return recipe.Metadata.Name
-	})
-	if axis == nil {
-		t.Fatal("the render retained no mid-render state, so no artifact axis can be built over it")
+		for _, name := range recipe.Spec.Artifacts.Keys() {
+			entry, _ := recipe.Spec.Artifacts.Get(name)
+			if entry.Inline == "" {
+				t.Fatalf("node %q's Recipe supplies artifact %q other than inline, so its key need not be the "+
+					"output name the render records it under", node, name)
+			}
+			axis[node] = append(axis[node], constraint.AuthoredCoordinate{Value: name, SourceFile: recipe.Metadata.Name})
+		}
 	}
 	return axis
 }
@@ -285,7 +300,7 @@ func TestHydratedPresentationAnswersFromTheCompiledBuild(t *testing.T) {
 		res := renderCompiledFixtureHydrated(t, out, catalogLookup, recipeLookup)
 
 		coordinates := coordinatesOf(t, out, catalogLookup)
-		artifacts := artifactAxisOver(t, res, out.IRGraph, recipeLookup)
+		artifacts := authoredArtifactAxisOver(t, out.IRGraph, recipeLookup)
 
 		// The traversal must actually visit something. A filter that selected no
 		// subject would report no objection and read exactly like a rule that ran
@@ -344,7 +359,7 @@ func TestHydratedPresentationAnswersFromTheCompiledBuild(t *testing.T) {
 			HydratedView: res.HydratedView, text: offending,
 		}
 		oneNode := singleNode(coordinates, node)
-		artifacts := artifactAxisOver(t, res, out.IRGraph, recipeLookup)
+		artifacts := authoredArtifactAxisOver(t, out.IRGraph, recipeLookup)
 		want := len(artifacts.Artifacts(node))
 		if want == 0 {
 			t.Fatal("the node projects no artifact; the traversal would visit nothing")

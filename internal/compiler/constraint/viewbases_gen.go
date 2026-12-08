@@ -7699,28 +7699,6 @@ func (RenderedViewBase) BoundaryAttachmentOutputRouting(boundary string, attachm
 	panic("this view does not carry boundary-attachment-output-routing, which is read from renderer.pendingDispatch.intermediates; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
-// ArtifactProjectionNameSet panics. This view does not carry
-// artifact-projection-name-set, which is read from
-// types.RecipeSpec.Artifacts; it refuses instead of answering empty,
-// because an empty result is also the truthful answer for a document that
-// declares none, so nothing downstream could tell the two apart and a rule
-// invoked once per item over an empty set would read as having run and
-// approved.
-func (RenderedViewBase) ArtifactProjectionNameSet(node string) []string {
-	panic("this view does not carry artifact-projection-name-set, which is read from types.RecipeSpec.Artifacts; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
-}
-
-// ArtifactProjectionContent panics. This view does not carry
-// artifact-projection-content, which is read from
-// types.RecipeSpec.Artifacts; it refuses instead of answering empty,
-// because an empty result is also the truthful answer for a document that
-// declares none, so nothing downstream could tell the two apart and a rule
-// invoked once per item over an empty set would read as having run and
-// approved.
-func (RenderedViewBase) ArtifactProjectionContent(node string, artifact string) []byte {
-	panic("this view does not carry artifact-projection-content, which is read from types.RecipeSpec.Artifacts; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
-}
-
 // AggregateDocumentFacts are the document-stage facts an Aggregate
 // carries.
 //
@@ -8227,8 +8205,6 @@ type DispatchedStageFacts interface {
 	AssemblyGroupBoundaryPathDeclarations(assemblyPath string, provider string) []BoundaryPathDeclaration
 	AssemblyGroupContributorDirectories(assemblyPath string, provider string) []ContributorDirectory
 	BoundaryAttachmentOutputRouting(boundary string, attachment string) (AttachmentOutputRouting, bool)
-	ArtifactProjectionNameSet(node string) []string
-	ArtifactProjectionContent(node string, artifact string) []byte
 }
 
 // RenderedStageFacts are the facts the rendered stage declares itself, and

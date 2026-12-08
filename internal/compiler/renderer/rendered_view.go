@@ -88,9 +88,7 @@ func (a assembledOutput) AssembledFileProducerSet(assemblyPath string, provider 
 // producers of a fact are free to disagree with nothing comparing them. That
 // presentation in turn embeds the one below it, so a rule
 // reading an earlier fact through this value reaches the same answer that
-// stage's own presentation gives. The artifact names each node projected and the
-// bytes each evaluated to are among them: the node walk's retention is complete
-// before any group assembles, so those facts are answered one stage earlier.
+// stage's own presentation gives.
 //
 // # Every fact comes from the attribution the assembly retains
 //

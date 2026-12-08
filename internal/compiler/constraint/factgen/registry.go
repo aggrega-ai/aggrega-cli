@@ -206,9 +206,7 @@ var stages = []stageDecl{
 			"contributors each group places under a directory of their own, " +
 			"the group each boundary-level attachment's output joined, and " +
 			"the names each group's contributors declared they derived inside " +
-			"their own output, and the artifact names each node projected with " +
-			"the bytes each evaluated to — all of it complete before any group " +
-			"assembles",
+			"their own output — all of it complete before any group assembles",
 		// Producing this stage's facts renders every node, which calls the
 		// rendering provider's guest across the boundary. The grouping itself
 		// reaches for nothing further: it evaluates each boundary's own path
@@ -6814,20 +6812,10 @@ var facts = []factDecl{
 		Returns: "string",
 		Doc: "ArtifactTemplateText is the template text standing at one of a " +
 			"node's artifacts, as it is before anything evaluates " +
-			"it.\n\nIt is a separate fact from the bytes that artifact " +
-			"projected to, and the pair is two questions rather than one " +
-			"question under two names. THIS ONE answers what the entry says, " +
-			"which a rule admitting or refusing authoring has to read, because " +
-			"a template such a rule refuses is exactly one whose bytes are " +
-			"never produced. THE OTHER answers what evaluating it produced, " +
-			"which is unanswerable until evaluation has run.\n\nThat " +
-			"distinction is worth stating here because nothing else states it. " +
-			"The two read the same authoring block at the same coordinates and " +
-			"differ in nothing but the stage and whether evaluation has " +
-			"happened — and the report of facts sharing a source field pairs them by " +
-			"stage, source field and subject together, so it does not pair these two " +
-			"and never will. A reader who suspects duplication has this " +
-			"paragraph and nothing else to settle it with.\n\nThe text is the " +
+			"it.\n\nIt is the text and not the bytes evaluating it produces, " +
+			"because a rule admitting or refusing authoring has to read what " +
+			"the entry says, and a template such a rule refuses is exactly one " +
+			"whose bytes are never produced.\n\nThe text is the " +
 			"entry's content whichever form the entry took: written inline, " +
 			"supplied by an imported file, or supplied by an entry of a library " +
 			"bundle. A rule asking what an artifact template may reference asks " +
@@ -7020,10 +7008,10 @@ var facts = []factDecl{
 			"is what tells one block from another, and a key carrying only the " +
 			"node and the artifact would answer for whichever was asked last.\n" +
 			"\nIt is the authored text and not the bytes the entry projected to, " +
-			"which is the same division the node-scoped pair draws: THIS ONE " +
-			"answers what the entry says, which a rule admitting or refusing " +
-			"authoring has to read, because a template such a rule refuses is " +
-			"exactly one whose bytes are never produced.\n\nThe text is the " +
+			"which is the same division the node-scoped form draws: a rule " +
+			"admitting or refusing authoring reads what the entry says, because " +
+			"a template such a rule refuses is exactly one whose bytes are never " +
+			"produced.\n\nThe text is the " +
 			"entry's content whichever form the entry took: written inline, " +
 			"supplied by an imported file, or supplied by an entry of a library " +
 			"bundle. A rule asking what an artifact template may reference asks " +
@@ -7791,38 +7779,5 @@ var facts = []factDecl{
 			"report a collision the output does not have. The names each render " +
 			"emitted before anything was grouped are a separate fact at an " +
 			"earlier stage, and neither is derivable from the other.",
-	},
-	{
-		Name:        "artifact-projection-name-set",
-		Stage:       "dispatched",
-		SourceField: "types.RecipeSpec.Artifacts",
-		Subject:     []string{"node", "artifact"},
-		Params:      []paramDecl{{Name: "node", Type: "string"}},
-		Returns:     "[]string",
-		Doc: "ArtifactProjectionNameSet are the artifact names a node " +
-			"projects, in author order.\n\nIt is a separate fact from " +
-			"the bytes one artifact projects to, and the pair is " +
-			"deliberate rather than one question under two names. This " +
-			"one answers which artifacts exist, which a rule needs in " +
-			"hand before it can ask about any single one; the other " +
-			"answers what stands in one, which is unanswerable until a " +
-			"name is in hand.\n\nThe fact is a name list and not the " +
-			"projected entries themselves. Handing back the entries " +
-			"would let a rule reach the projected bytes the framework " +
-			"already exposes as a fact of its own, so a rule could " +
-			"re-derive a declared fact from this one.",
-	},
-	{
-		Name:        "artifact-projection-content",
-		Stage:       "dispatched",
-		SourceField: "types.RecipeSpec.Artifacts",
-		Subject:     []string{"node", "artifact"},
-		Params: []paramDecl{
-			{Name: "node", Type: "string"},
-			{Name: "artifact", Type: "string"},
-		},
-		Returns: "[]byte",
-		Doc: "ArtifactProjectionContent is the bytes one of a node's artifacts " +
-			"projected to.",
 	},
 }

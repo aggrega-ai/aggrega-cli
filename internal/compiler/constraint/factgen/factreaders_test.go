@@ -31,9 +31,6 @@ import (
 // missing here, and on an entry whose fact gained a reader, so an entry leaves the
 // moment it stops being true.
 var factsRetainedWithoutReader = map[string]string{
-	"artifact-projection-content": "It answers what one artifact projected to, beside the name set the " +
-		"artifact axis enumerates; only tests of the retained projection read it, and no rule over an " +
-		"artifact's projected content has been placed.",
 	"authored-component-schema-text": "It answers a component type's configuration contract as written, " +
 		"for a rule over the written form rather than the compiled one; no such rule has been placed.",
 	"boundary-declared-component-references": "It is the only fact keyed by a boundary's component " +

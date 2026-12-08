@@ -607,34 +607,35 @@ func TestEveryOwnersDelimiterPairComesFromItsOwnProvider(t *testing.T) {
 		view.BoundaryAttachmentProviderArtifactTemplateDelimiters(ownerBoundaryPath, ownerBoundaryInstance))
 }
 
-// TestTheNodesOwnArtifactAxisStillEnumeratesOnlyItsOwnEntries holds the boundary
-// the attachment retention must not cross.
+// TestTheNodesOwnArtifactTextHoldsOnlyItsOwnEntries holds the boundary the
+// attachment retention must not cross.
 //
 // Every attachment's entries flow through the same artifacts walk as the node's
-// own, under the node's identity. Before this retention existed, what kept them
-// out of the node's own values was that an attachment's render carried no
-// retention at all; now it carries one, so the discriminator is which retention it
-// carries rather than whether it carries any. If an attachment's render were given
-// the per-node retention, its entries would be recorded under the host node — and
-// the axis enumerating that node's artifacts, which is what invokes a rule once
-// per entry, would present them as the node's own.
-func TestTheNodesOwnArtifactAxisStillEnumeratesOnlyItsOwnEntries(t *testing.T) {
+// own, under the node's identity. What keeps them out of the node's own values is
+// which retention an attachment's render carries: if it were given the per-node
+// retention, its entries would be recorded under the host node, and every fact
+// over that node's artifacts would answer for them as the node's own.
+func TestTheNodesOwnArtifactTextHoldsOnlyItsOwnEntries(t *testing.T) {
 	t.Parallel()
 
 	res := ownerRender(t)
 
-	names := res.hydrated.artifactNames(ownerNode)
+	projection, ok := res.hydrated.projection(ownerNode)
+	if !ok {
+		t.Fatal("the node's own render recorded nothing; the exclusion below would hold vacuously")
+	}
+	names := projection.ArtifactTemplateText.Keys()
 	if len(names) == 0 {
-		t.Fatal("the node's own artifacts walk recorded nothing; the exclusion below would hold vacuously")
+		t.Fatal("the node's own artifacts walk recorded no text; the exclusion below would hold vacuously")
 	}
 	wantOwn := map[string]bool{ownerSharedArtifactName: true, ownerHostArtifactName: true}
 	for _, name := range names {
 		if !wantOwn[name] {
-			t.Errorf("the node's own artifact axis enumerates %q, which no entry of its Recipe declares; "+
+			t.Errorf("the node's own artifact text is recorded under %q, which no entry of its Recipe declares; "+
 				"an attachment's entries have been recorded under the host node", name)
 		}
 	}
 	if len(names) != len(wantOwn) {
-		t.Errorf("the node's own artifact axis enumerates %v; want exactly the two entries its Recipe declares", names)
+		t.Errorf("the node's own artifact text is recorded under %v; want exactly the two entries its Recipe declares", names)
 	}
 }

@@ -62,7 +62,6 @@ func assembledOutputHolding(boundaries []string, provider string, files map[stri
 			OutputPaths:  outputPaths,
 		})
 	}
-	res.artifacts = newArtifactProjections()
 	return res
 }
 
@@ -231,7 +230,6 @@ func TestTheAssembledLinkPlaceholderRuleReportsEveryOffendingFile(t *testing.T) 
 		"stage/a.json": {Content: marked},
 		"stage/b.json": {Content: []byte(`{"host":"resolved"}`)},
 	}}
-	res.artifacts = newArtifactProjections()
 	res.Contributions = []AssemblyContribution{
 		{AssemblyPath: "prod", Provider: "cloudformation", Boundaries: []string{"prod"},
 			OutputPaths: []string{"prod/a.json", "prod/b.json"}},
@@ -384,7 +382,6 @@ func TestTheAssembledOutputEnumerationIsTheAttributionsOwn(t *testing.T) {
 		"shared/a.json": {Content: []byte(`{}`)},
 		"tf/main.tf":    {Content: []byte(``)},
 	}}
-	res.artifacts = newArtifactProjections()
 	res.Contributions = []AssemblyContribution{
 		{AssemblyPath: "shared", Provider: "cloudformation",
 			Boundaries: []string{"prod/eu", "prod/us"}, OutputPaths: []string{"shared/a.json"}},
@@ -462,7 +459,6 @@ func TestOneCollisionIsOneFindingHoweverManyBoundariesFedTheGroup(t *testing.T) 
 		"shared/monitor.yaml": {Content: []byte(`{}`)},
 		"shared/store.yaml":   {Content: []byte(`{}`)},
 	}}
-	res.artifacts = newArtifactProjections()
 	res.Contributions = []AssemblyContribution{{
 		AssemblyPath: "shared",
 		Provider:     "helm",

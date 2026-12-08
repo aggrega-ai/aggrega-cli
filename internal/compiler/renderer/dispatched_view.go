@@ -237,11 +237,6 @@ func (a assemblyGroups) BoundaryAttachmentOutputRouting(
 type dispatchedView struct {
 	constraint.EmittedView
 	assemblyGroupFacts
-
-	// projections is the render's retention of what each node's artifacts walk
-	// projected. It is held by pointer because the retention is filled as the
-	// node walk proceeds, and it is complete once every node has rendered.
-	projections *artifactProjections
 }
 
 // newDispatchedView presents how a render grouped its nodes for assembly, with
@@ -252,66 +247,18 @@ type dispatchedView struct {
 // grouping it reads is the render's own working state, so a caller outside this
 // package has nothing to construct it from and the bypass does not compile.
 //
-// The artifact facts are answered from the render's retention of what each node's
-// artifacts walk projected, which the node walk fills and which is complete at
-// this stage.
-//
-// It returns nil when the earlier presentation, the group seam or the retention is
-// absent. A presentation missing any of them would answer a whole class of facts
-// from nothing, and a presentation that answers emptily is worse than an absent
-// one, because a rule reading it cannot tell an empty answer from a real one.
+// It returns nil when the earlier presentation or the group seam is absent. A
+// presentation missing either would answer a whole class of facts from nothing,
+// and a presentation that answers emptily is worse than an absent one, because a
+// rule reading it cannot tell an empty answer from a real one.
 func newDispatchedView(
 	earlier constraint.EmittedView,
 	groups assemblyGroupFacts,
-	projections *artifactProjections,
 ) constraint.DispatchedView {
-	if earlier == nil || groups == nil || projections == nil {
+	if earlier == nil || groups == nil {
 		return nil
 	}
-	return &dispatchedView{EmittedView: earlier, assemblyGroupFacts: groups, projections: projections}
-}
-
-// ArtifactProjectionNameSet returns the artifact names a node projected, in
-// author order.
-//
-// Author order is the fact rather than an incidental property of it: the walk
-// reaches a Recipe's entries in the order that document declares them, and a
-// library bundle's files in the order the bundle declares them, so the order this
-// returns is the order somebody wrote. The names are the output names each entry
-// resolved to, whichever form the entry took: an entry written inline and one
-// supplied by an imported file each resolve to their own authored key, and one
-// supplied by a library bundle to a name per file the bundle holds, each nested
-// under that key — so there a single entry contributes several names and its
-// authored key is the prefix they share rather than any one of them.
-//
-// The set is the RENDER's rather than the Recipe's. An entry whose template
-// evaluated to nothing is not here, because the walk emits no file for it; a rule
-// reading this therefore asks about artifacts that exist in the output rather
-// than about entries that were declared.
-func (v *dispatchedView) ArtifactProjectionNameSet(node string) []string {
-	p, ok := v.projections.projection(node)
-	if !ok {
-		return nil
-	}
-	return p.ArtifactProjectionNameSet
-}
-
-// ArtifactProjectionContent returns the bytes one of a node's artifacts evaluated
-// to.
-//
-// The artifact is named by the output name the entry resolved to, which is the
-// name the name-set fact of this stage enumerates and the name the traversal
-// invoking a rule keys each subject by.
-//
-// An artifact the retention does not hold answers with no bytes, which is what a
-// node the render did not reach, an entry that evaluated to nothing, and an
-// artifact of an attachment rather than of the node's own Recipe all give.
-func (v *dispatchedView) ArtifactProjectionContent(node string, artifact string) []byte {
-	p, ok := v.projections.projection(node)
-	if !ok {
-		return nil
-	}
-	return p.ArtifactProjectionContent[artifact]
+	return &dispatchedView{EmittedView: earlier, assemblyGroupFacts: groups}
 }
 
 // selfReportRefusal reports the first plugin self-report the presentation this

@@ -61,9 +61,6 @@ var knownRenderCallersWithoutTheProducts = []string{
 	"TestABoundaryImportIsNotComparedAgainstAnArtifactsPinOfTheSameKey",
 	"TestABoundaryImportMatchingItsPinRenders",
 	"TestABoundaryImportThatNoLongerMatchesItsPinIsRefused",
-	"TestArtifactRetentionLeavesEmittedBytesUntouched",
-	"TestArtifactRetentionMemoryCost",
-	"TestArtifactRetentionRecordsEveryProjectedArtifact",
 	"TestAssembledFileContentAnswersForTheGroupAndRefusesOtherwise",
 	"TestAssemblyContributionIsDeterministic",
 	"TestAssemblyContributionNamesEveryContributingBoundary",
@@ -181,8 +178,6 @@ var knownRenderCallersWithoutTheProducts = []string{
 	"TestRenderAll_TerraformSourcedModuleNoValues",
 	"TestRenderAll_TerraformSourcedModuleWithValues",
 	"TestRenderNondeterministic_OneCategoryAcrossEveryCrossing",
-	"TestRetainedArtifactBytesAreTheEvaluatedOnes",
-	"TestRetainedArtifactKeySetIsTheRendersNotTheRecipes",
 	"TestRetainedProjectionMemoryCost",
 	"TestRetainedProjectionRecordsEveryNodeUnconditionally",
 	"TestRetainedProjectionRecordsResolvedArtifactText",
@@ -195,8 +190,6 @@ var knownRenderCallersWithoutTheProducts = []string{
 	"TestSensitiveRenderedKeys_WorkloadPathOverWorkedExample",
 	"TestTerraformRootConfigModuleBlocksArePinned",
 	"TestTerraformRootConfigNamesEveryContributorsOwnDirectory",
-	"TestTheArtifactAxisEnumeratesOutputNamesAndNotAuthoredKeys",
-	"TestTheProjectedArtifactAxisEnumeratesEveryExpandedOutput",
 	"TestTrace_NonBlockingContract_50Nodes",
 }
 

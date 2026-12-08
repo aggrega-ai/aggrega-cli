@@ -8,13 +8,11 @@ import (
 	"errors"
 	"slices"
 	"sort"
-	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
-	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
 // renderedCoordinates supplies the two axes a rule declared over assembled output
@@ -63,31 +61,6 @@ func (c renderedCoordinates) AssemblyGroupProviders(assemblyPath string) []strin
 	return c.byGroup[assemblyPath]
 }
 
-// projectedArtifactAxisOver builds the production artifact axis that enumerates
-// what a render actually projected, rather than what the Recipe declared.
-//
-// That distinction is the point of it. The set the Recipe declares and the set the
-// render projected are different: an entry whose template evaluates to nothing is
-// declared and never projected. An axis read from the Recipe would present such an
-// entry to a rule and the rule would ask about bytes that were never written,
-// which is precisely the over-reporting the name-set fact exists to avoid.
-func projectedArtifactAxisOver(
-	t *testing.T, res *renderer.RenderResult, graph *types.IRGraph, lookup renderer.RecipeLookup,
-) *renderer.ArtifactAxis {
-	t.Helper()
-	axis := res.RenderedArtifactAxis(func(node string) string {
-		recipe := recipeOfNode(graph, lookup, node)
-		if recipe == nil {
-			return ""
-		}
-		return recipe.Metadata.Name
-	})
-	if axis == nil {
-		t.Fatal("the render published no view, so no projected-artifact axis can be built over it")
-	}
-	return axis
-}
-
 // renderedContentSubstituted answers the assembled-file bytes with chosen content
 // and leaves every other fact to the presentation the render published.
 //
@@ -107,31 +80,14 @@ func (v renderedContentSubstituted) AssembledFileContent(_ string, _ string, _ s
 	return v.content
 }
 
-// aNodeThatProjectedArtifacts returns a node whose render actually projected at
-// least one artifact, read from the presentation rather than from the documents,
-// so the assertions below read facts the build produced.
-func aNodeThatProjectedArtifacts(
-	t *testing.T, graph *types.IRGraph, view constraint.RenderedView,
-) (string, []string) {
-	t.Helper()
-	for _, node := range graph.Spec.Nodes.Keys() {
-		if names := view.ArtifactProjectionNameSet(node); len(names) > 0 {
-			return node, names
-		}
-	}
-	t.Fatal("no node of the compiled graph projected an artifact; every artifact assertion below would be vacuous")
-	return "", nil
-}
-
 // TestRenderedPresentationAnswersFromTheCompiledBuild is the invocation proof for
 // the presentation of what a render produced.
 //
 // It compiles a real workspace, renders it, takes the presentation the render
-// itself published, and asks a declared rule of it. Two of the four facts this
-// stage declares are answered from the attribution the assembly retained and two
-// from the retention the artifacts walk fills, so a value that answered only one
-// pair, or answered emptily, would fail the assertions below before any rule was
-// asked anything.
+// itself published, and asks a declared rule of it. The facts this stage declares
+// are answered from the attribution the assembly retained, so a value that
+// answered emptily would fail the assertions below before any rule was asked
+// anything.
 func TestRenderedPresentationAnswersFromTheCompiledBuild(t *testing.T) {
 	t.Run("the view is built on the production path", func(t *testing.T) {
 		out, catalogLookup, recipeLookup := hydratedFixture(t)
@@ -176,29 +132,14 @@ func TestRenderedPresentationAnswersFromTheCompiledBuild(t *testing.T) {
 			t.Errorf("AssembledFileContent(%q, %q, %q) = %q, want the bytes the result holds %q", group, provider, path, content, want)
 		}
 
-		// The artifact facts, against what the render projected. The name set is
-		// read first because the content fact is unanswerable without a name.
-		node, names := aNodeThatProjectedArtifacts(t, out.IRGraph, view)
-		artifact := names[0]
-		projected := view.ArtifactProjectionContent(node, artifact)
-		if len(projected) == 0 {
-			t.Fatalf("ArtifactProjectionContent(%q, %q) is empty for an artifact the same node projected", node, artifact)
-		}
-		// The bytes are the EVALUATED ones, which is what separates this fact from
-		// the text an earlier stage carries. The fixture authors its artifact bodies
-		// as templates, so a presentation handing back the authored form would still
-		// be a plausible document — the assertion is that the template is gone.
-		authored := view.ArtifactTemplateText(node, artifact)
-		if !strings.Contains(authored, "{{") {
-			t.Fatalf("the fixture's %q entry is not a template, so the assertion below cannot separate evaluated from authored", artifact)
-		}
-		if strings.Contains(string(projected), "{{") {
-			t.Errorf("ArtifactProjectionContent(%q, %q) = %q, want the evaluated bytes rather than the authored template", node, artifact, projected)
-		}
-
 		// The embedded presentations answer here too, which is what makes this a
-		// stage view rather than a bag of this stage's own facts: the artifact text
-		// belongs to an earlier stage, the node's labels to the graph's own.
+		// stage view rather than a bag of this stage's own facts: the node's labels
+		// belong to the graph's own.
+		nodes := out.IRGraph.Spec.Nodes.Keys()
+		if len(nodes) == 0 {
+			t.Fatal("the compiled graph holds no node; the delegation below would be asserted over nothing")
+		}
+		node := nodes[0]
 		if labels := view.NodeLabels(node); labels.Len() == 0 {
 			t.Errorf("NodeLabels(%q) is empty; the graph view is not being delegated to", node)
 		}
@@ -211,15 +152,8 @@ func TestRenderedPresentationAnswersFromTheCompiledBuild(t *testing.T) {
 		if got := view.AssembledFileContent(group, provider, "no-such-path"); got != nil {
 			t.Errorf("AssembledFileContent(%q, %q, \"no-such-path\") = %q, want no bytes", group, provider, got)
 		}
-		if got := view.ArtifactProjectionNameSet("no-such-node"); got != nil {
-			t.Errorf("ArtifactProjectionNameSet(\"no-such-node\") = %v, want no names", got)
-		}
-		if got := view.ArtifactProjectionContent(node, "no-such-artifact"); got != nil {
-			t.Errorf("ArtifactProjectionContent(%q, \"no-such-artifact\") = %q, want no bytes", node, got)
-		}
 
-		t.Logf("view answers %d path(s) for %q/%q and %d artifact(s) for %q",
-			len(paths), group, provider, len(names), node)
+		t.Logf("view answers %d path(s) for %q/%q", len(paths), group, provider)
 	})
 
 	t.Run("a rule declared at that stage is invoked through it", func(t *testing.T) {
@@ -299,82 +233,5 @@ func TestRenderedPresentationAnswersFromTheCompiledBuild(t *testing.T) {
 				t.Errorf("objection detail = %v, want the provider and the emitted path", detail)
 			}
 		}
-	})
-
-	t.Run("the artifact name set drives a real traversal", func(t *testing.T) {
-		// The name-set fact is what a rule needs in hand before it can ask about any
-		// single artifact, so this invokes a declared rule over exactly the axis that
-		// fact enumerates. The rule reads through the same presentation, which is
-		// what makes this an invocation over the published value rather than over an
-		// axis assembled beside it.
-		out, catalogLookup, recipeLookup := hydratedFixture(t)
-		res := renderCompiledFixtureHydrated(t, out, catalogLookup, recipeLookup)
-		if res.RenderedView == nil {
-			t.Fatal("the render published no view")
-		}
-		coordinates := coordinatesOf(t, out, catalogLookup)
-		artifacts := projectedArtifactAxisOver(t, res, out.IRGraph, recipeLookup)
-
-		visited := 0
-		for _, n := range coordinates.Nodes() {
-			visited += len(artifacts.Artifacts(n.ID))
-		}
-		if visited == 0 {
-			t.Fatal("the name-set fact enumerated no artifact; a finding from the traversal would certify nothing")
-		}
-
-		// The rule is declared at an earlier stage, so the presentation is
-		// handed over as that stage's view. It is the same value either way — stage
-		// containment is what makes the narrower type satisfiable by the wider
-		// presentation — and naming the narrower one is what lets a rule declared
-		// earlier be invoked through a later stage's published presentation without
-		// either stage producing the other's fact.
-		var earlier constraint.HydratedView = res.RenderedView
-		objections, err := constraint.RunOnNodeArtifacts(
-			context.Background().Err, coordinates, artifacts, earlier,
-			renderer.ArtifactPillarDeclared,
-		)
-		if err != nil {
-			t.Fatalf("traversal: %v", err)
-		}
-		if len(objections) != 0 {
-			t.Fatalf("rule raised %d objection(s) over a build the render admitted: %v", len(objections), objections)
-		}
-		t.Logf("the name-set fact enumerated %d artifact(s) across %d node(s), each read through the published view",
-			visited, len(coordinates.Nodes()))
-	})
-
-	t.Run("the artifact content fact answers for every subject the production axis presents", func(t *testing.T) {
-		// The content fact is the one this stage declares for a reading's verdict
-		// rather than for its subject set, so what has to hold of it is containment:
-		// every subject the production axis presents is answerable by the fact a
-		// predicate would read. Both being read through one presentation is what makes
-		// the axis and the verdict one set — a reading invoked for an artifact it
-		// cannot then read is silent, and silence is indistinguishable from approval.
-		out, catalogLookup, recipeLookup := hydratedFixture(t)
-		res := renderCompiledFixtureHydrated(t, out, catalogLookup, recipeLookup)
-		if res.RenderedView == nil {
-			t.Fatal("the render published no view")
-		}
-		coordinates := coordinatesOf(t, out, catalogLookup)
-		artifacts := projectedArtifactAxisOver(t, res, out.IRGraph, recipeLookup)
-
-		visited := 0
-		for _, n := range coordinates.Nodes() {
-			for _, entry := range artifacts.Artifacts(n.ID) {
-				visited++
-				// This is the containment a narrowed axis breaks without raising
-				// anything, so it is asserted directly rather than inferred from any
-				// reading's silence.
-				if len(res.RenderedView.ArtifactProjectionContent(n.ID, entry.Value)) == 0 {
-					t.Errorf("ArtifactProjectionContent(%q, %q) answers nothing for a subject the axis presented", n.ID, entry.Value)
-				}
-			}
-		}
-		if visited == 0 {
-			t.Fatal("the axis presented no artifact; a finding from this assertion would certify nothing")
-		}
-		t.Logf("the content fact answered for %d artifact(s) across %d node(s), each read through the published view",
-			visited, len(coordinates.Nodes()))
 	})
 }
