@@ -483,6 +483,16 @@ func stopped(ctx context.Context) error {
 	return nil
 }
 
+// stopOr returns err unchanged unless it is the run's own withdrawal met inside a
+// call that observes the context, in which case it is the stop sentence from
+// stopped, so a withdrawal reads the same wherever the run meets it.
+func stopOr(ctx context.Context, err error) error {
+	if cause := ctx.Err(); cause != nil && errors.Is(err, cause) {
+		return stopped(ctx)
+	}
+	return err
+}
+
 // runContext returns the context one run of the resolution is carried out under:
 // the caller's, holding a live trust root of the run's own (livetrust.WithSharedRoot),
 // so every verification in the run shares one fetch of it and no root fetched for
@@ -691,13 +701,13 @@ func Run(ctx context.Context, cfg Config) (Result, error) {
 	// link over unread, and pinning around it could record another entity of the
 	// name it stands for.
 	if err := lazyView.CheckLinksContext(ctx); err != nil {
-		return Result{}, err
+		return Result{}, stopOr(ctx, err)
 	}
 	// Verify the Manifest's mapping table is consistent before the closure walk,
 	// so the run halts on a mismatched mapping with the same Loud Guardrail the
 	// build does (lock/build parity).
 	if err := lazyView.AssertManifestImplementsConsistency(ctx, manifest, manRes.Path); err != nil {
-		return Result{}, err
+		return Result{}, stopOr(ctx, err)
 	}
 
 	report.phase(PhaseDependencies)
@@ -724,7 +734,7 @@ func Run(ctx context.Context, cfg Config) (Result, error) {
 	}
 	aggRes, err := resolver.ResolveAggregate(workspaceRoot, releaseDir, cfg.ReleasePath, rel.Spec.Aggregate, lazyView.AggregateLookup(), registryFetch)
 	if err != nil {
-		return Result{}, fmt.Errorf("load aggregate: %w", err)
+		return Result{}, stopOr(ctx, fmt.Errorf("load aggregate: %w", err))
 	}
 	aggregate := aggRes.Aggregate
 
