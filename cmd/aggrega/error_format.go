@@ -448,6 +448,10 @@ func renderCompilerErrorChain(head *cerrors.CompilerError, shortCode string) str
 			}
 			break
 		}
+		if txt := wrapperText(link, next); txt != "" && !strings.Contains(b.String(), txt) {
+			depth++
+			b.WriteString(indentCausedBy(txt, depth))
+		}
 		link = next
 	}
 	return b.String()
@@ -460,6 +464,17 @@ func renderCompilerErrorChain(head *cerrors.CompilerError, shortCode string) str
 // readings would disagree about how many findings a refusal states. Its claimed
 // set is the detection branches of formatCompilerErrorAt, one for one, so a
 // branch added there is a kind added there.
+
+// wrapperText is the text a plain wrapper link adds to its cause: the link's
+// message with the cause's message and the ": " joining them removed. A link
+// whose message is only its cause's adds nothing, so the result is empty.
+func wrapperText(link, cause error) string {
+	own, found := strings.CutSuffix(link.Error(), cause.Error())
+	if !found {
+		return ""
+	}
+	return strings.TrimSpace(strings.TrimSuffix(own, ": "))
+}
 
 // hasRenderableFrame reports whether the chain rooted at err still reaches
 // a frame the chain walk renders on its own terms: a *CompilerError

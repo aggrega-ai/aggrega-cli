@@ -880,3 +880,27 @@ func TestFormatCompilerError_TypedNilArms_DoNotPanic(t *testing.T) {
 		})
 	}
 }
+
+// TestChainWalkKeepsTheTextOfAFrameAboveAJoin pins that a plain wrapper
+// standing between an envelope and a joined group keeps its own text: the
+// wrapper's prefix prints as a "caused by:" line above the joined members.
+func TestChainWalkKeepsTheTextOfAFrameAboveAJoin(t *testing.T) {
+	t.Parallel()
+	x := stderrors.New("member x failed")
+	y := stderrors.New("member y failed")
+	cause := fmt.Errorf("while reading the pack: %w", stderrors.Join(x, y))
+	head := cerrors.Unidentified(cerrors.DeveloperError, cerrors.SourceLocation{}, "head message", nil, cause)
+
+	got := renderCompilerErrorChain(head, "")
+	if !strings.Contains(got, "caused by: while reading the pack") {
+		t.Errorf("the wrapper's text is missing as a caused-by line\n--- got ---\n%s", got)
+	}
+	for _, want := range []string{"member x failed", "member y failed"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("joined member %q missing\n--- got ---\n%s", want, got)
+		}
+	}
+	if strings.Index(got, "while reading the pack") > strings.Index(got, "member x failed") {
+		t.Errorf("the wrapper's text must precede the joined members\n--- got ---\n%s", got)
+	}
+}
