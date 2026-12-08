@@ -53,7 +53,7 @@ import (
 // valid authoring paths — omit the field, or give it a real path — so the
 // correction is readable from the halt. Category: CATALOG_ERROR. Match with
 // errors.Is(err, ErrEmptySource()).
-func ErrEmptySource() error { return errEmptySource }
+func ErrEmptySource() cerrors.Identity { return errEmptySource }
 
 var errEmptySource = cerrors.Register("recipe-source-is-empty", cerrors.Meta{
 	ShortCode: "E0251",
@@ -62,7 +62,9 @@ var errEmptySource = cerrors.Register("recipe-source-is-empty", cerrors.Meta{
 })
 
 // ErrRecipeValuesMappingRequiresSource: valuesMapping requires source.
-func ErrRecipeValuesMappingRequiresSource() error { return errRecipeValuesMappingRequiresSource }
+func ErrRecipeValuesMappingRequiresSource() cerrors.Identity {
+	return errRecipeValuesMappingRequiresSource
+}
 
 var errRecipeValuesMappingRequiresSource = cerrors.Register("recipe-values-mapping-requires-source", cerrors.Meta{
 	ShortCode: "E0209",
@@ -71,7 +73,7 @@ var errRecipeValuesMappingRequiresSource = cerrors.Register("recipe-values-mappi
 })
 
 // ErrRecipeNoInputKind: at least one input kind must be present.
-func ErrRecipeNoInputKind() error { return errRecipeNoInputKind }
+func ErrRecipeNoInputKind() cerrors.Identity { return errRecipeNoInputKind }
 
 var errRecipeNoInputKind = cerrors.Register("recipe-no-input-kind", cerrors.Meta{
 	ShortCode: "E0210",
@@ -94,7 +96,7 @@ var errRecipeNoInputKind = cerrors.Register("recipe-no-input-kind", cerrors.Meta
 // the two blocks that met. Minting a second identity per document would present
 // a single fault as unrelated conditions, and the document a finding is about is
 // already carried by its own position and detail.
-func ErrRecipeFilenameCollisionAcrossInputKinds() error {
+func ErrRecipeFilenameCollisionAcrossInputKinds() cerrors.Identity {
 	return errRecipeFilenameCollisionAcrossInputKinds
 }
 
@@ -110,7 +112,9 @@ var errRecipeFilenameCollisionAcrossInputKinds = cerrors.Register("recipe-filena
 // them, which also keeps a validated output-label set disjoint from the
 // provenance set. Engine-agnostic: enforced at load, before any provider
 // consumes the labels.
-func ErrRecipeOutputLabelReservedNamespace() error { return errRecipeOutputLabelReservedNamespace }
+func ErrRecipeOutputLabelReservedNamespace() cerrors.Identity {
+	return errRecipeOutputLabelReservedNamespace
+}
 
 var errRecipeOutputLabelReservedNamespace = cerrors.Register("recipe-output-label-reserved-namespace", cerrors.Meta{
 	ShortCode: "E0208",
@@ -124,7 +128,9 @@ var errRecipeOutputLabelReservedNamespace = cerrors.Register("recipe-output-labe
 // would carry a value from two sources — the component's own label and the
 // literal written in place — with nothing to say which wins. Rejecting the
 // overlap at load keeps every stamped key traceable to exactly one source.
-func ErrRecipeOutputComponentLabelCollision() error { return errRecipeOutputComponentLabelCollision }
+func ErrRecipeOutputComponentLabelCollision() cerrors.Identity {
+	return errRecipeOutputComponentLabelCollision
+}
 
 var errRecipeOutputComponentLabelCollision = cerrors.Register("recipe-output-component-label-collision", cerrors.Meta{
 	ShortCode: "E0207",

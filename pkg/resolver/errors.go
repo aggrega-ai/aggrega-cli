@@ -16,7 +16,7 @@ import (
 
 // ErrInvalidParameterRef wraps a Go-template parse or execution error
 // surfaced during parameter interpolation.
-func ErrInvalidParameterRef() error { return errInvalidParameterRef }
+func ErrInvalidParameterRef() cerrors.Identity { return errInvalidParameterRef }
 
 var errInvalidParameterRef = cerrors.Register("invalid-parameter-ref", cerrors.Meta{
 	ShortCode: "E0158",
@@ -82,7 +82,7 @@ var errYAMLLoad = cerrors.Register("document-not-loadable", cerrors.Meta{
 // any custom domain for enterprise shortcuts). The rule is enforced
 // at Manifest load — the YAML parsed successfully but the binding
 // fails a semantic reservation check, distinct from ErrYAMLLoad.
-func ErrManifestReservedPrefix() error { return errManifestReservedPrefix }
+func ErrManifestReservedPrefix() cerrors.Identity { return errManifestReservedPrefix }
 
 var errManifestReservedPrefix = cerrors.Register("manifest-reserved-prefix", cerrors.Meta{
 	ShortCode: "E0161",
@@ -96,7 +96,9 @@ var errManifestReservedPrefix = cerrors.Register("manifest-reserved-prefix", cer
 // a given (path, pillar) pair per target Feature; multiple
 // bindings competing for the same routing slot cannot resolve
 // unambiguously at expansion time.
-func ErrManifestCrossBindingPillarCollision() error { return errManifestCrossBindingPillarCollision }
+func ErrManifestCrossBindingPillarCollision() cerrors.Identity {
+	return errManifestCrossBindingPillarCollision
+}
 
 var errManifestCrossBindingPillarCollision = cerrors.Register("manifest-cross-binding-pillar-collision", cerrors.Meta{
 	ShortCode: "E0160",
@@ -115,7 +117,7 @@ var errManifestCrossBindingPillarCollision = cerrors.Register("manifest-cross-bi
 // of a mis-shaped mapping has already taken.
 //
 // The accepted shape itself has a single home; see [RecipeReferenceSegments].
-func ErrMalformedRecipeReference() error { return errMalformedRecipeReference }
+func ErrMalformedRecipeReference() cerrors.Identity { return errMalformedRecipeReference }
 
 var errMalformedRecipeReference = cerrors.Register("malformed-recipe-reference", cerrors.Meta{
 	ShortCode: "E0095",
@@ -139,7 +141,7 @@ var errMalformedRecipeReference = cerrors.Register("malformed-recipe-reference",
 //
 // An attachment that names no type fires it too: without a Feature no feature
 // recipe can be chosen, whatever the Manifest maps.
-func ErrNoRecipeResolved() error { return errNoRecipeResolved }
+func ErrNoRecipeResolved() cerrors.Identity { return errNoRecipeResolved }
 
 var errNoRecipeResolved = cerrors.Register("no-recipe-resolved", cerrors.Meta{
 	ShortCode: "E0099",
@@ -164,7 +166,9 @@ var errNoRecipeResolved = cerrors.Register("no-recipe-resolved", cerrors.Meta{
 // question of a different authoring surface: this one reads what the Manifest
 // binding declares, that one reads the value an Aggregate or Release author
 // wrote through the binding.
-func ErrAnnotationBindingTargetUnresolved() error { return errAnnotationBindingTargetUnresolved }
+func ErrAnnotationBindingTargetUnresolved() cerrors.Identity {
+	return errAnnotationBindingTargetUnresolved
+}
 
 var errAnnotationBindingTargetUnresolved = cerrors.Register("annotation-binding-target-unresolved", cerrors.Meta{
 	ShortCode: "E0253",
@@ -186,7 +190,7 @@ var errAnnotationBindingTargetUnresolved = cerrors.Register("annotation-binding-
 // at catalog load, so reaching it here means the binding declares the path and
 // the schema does not carry it — the two reads disagree, and the value is
 // refused rather than routed.
-func ErrAnnotationSubkeyNotConforming() error { return errAnnotationSubkeyNotConforming }
+func ErrAnnotationSubkeyNotConforming() cerrors.Identity { return errAnnotationSubkeyNotConforming }
 
 var errAnnotationSubkeyNotConforming = cerrors.Register("annotation-subkey-not-conforming", cerrors.Meta{
 	ShortCode: "E0254",
@@ -207,7 +211,7 @@ var errAnnotationSubkeyNotConforming = cerrors.Register("annotation-subkey-not-c
 // route, that one a subkey it routes whose value the target Feature's schema does
 // not admit. An annotation key the Manifest declares no binding for routes nowhere
 // and contributes nothing, so it is neither condition's finding.
-func ErrAnnotationSubkeyNotBound() error { return errAnnotationSubkeyNotBound }
+func ErrAnnotationSubkeyNotBound() cerrors.Identity { return errAnnotationSubkeyNotBound }
 
 var errAnnotationSubkeyNotBound = cerrors.Register("annotation-subkey-not-bound", cerrors.Meta{
 	ShortCode: "E0363",
@@ -233,7 +237,7 @@ var errAnnotationSubkeyNotBound = cerrors.Register("annotation-subkey-not-bound"
 // holds exactly one path. Distinct from ErrAnnotationSubkeyNotBound, which refuses
 // a subkey of a structured value that the binding does not route: that value
 // names where it should go, and this one does not.
-func ErrAnnotationScalarNotRoutable() error { return errAnnotationScalarNotRoutable }
+func ErrAnnotationScalarNotRoutable() cerrors.Identity { return errAnnotationScalarNotRoutable }
 
 var errAnnotationScalarNotRoutable = cerrors.Register("annotation-scalar-not-routable", cerrors.Meta{
 	ShortCode: "E0367",
@@ -251,7 +255,7 @@ var errAnnotationScalarNotRoutable = cerrors.Register("annotation-scalar-not-rou
 // an operator's contributes infrastructure sizing, and an annotation that
 // crossed would let one surface author the other's pillar through a shortcut it
 // could not write directly.
-func ErrAnnotationSidePillarMismatch() error { return errAnnotationSidePillarMismatch }
+func ErrAnnotationSidePillarMismatch() cerrors.Identity { return errAnnotationSidePillarMismatch }
 
 var errAnnotationSidePillarMismatch = cerrors.Register("annotation-side-pillar-mismatch", cerrors.Meta{
 	ShortCode: "E0255",
@@ -271,7 +275,7 @@ var errAnnotationSidePillarMismatch = cerrors.Register("annotation-side-pillar-m
 // Aggregate-side annotation routing to it is refused at expansion time by
 // ErrAnnotationSidePillarMismatch. An author who wants both pillars routed
 // declares two bindings under two annotation keys.
-func ErrAnnotationBindingPillarOverlap() error { return errAnnotationBindingPillarOverlap }
+func ErrAnnotationBindingPillarOverlap() cerrors.Identity { return errAnnotationBindingPillarOverlap }
 
 var errAnnotationBindingPillarOverlap = cerrors.Register("annotation-binding-pillar-overlap", cerrors.Meta{
 	ShortCode: "E0256",
@@ -288,7 +292,7 @@ var errAnnotationBindingPillarOverlap = cerrors.Register("annotation-binding-pil
 // The registered wording names the source generically because one condition is
 // raised from all three surfaces, and each finding names its own source in its
 // detail, beside the keys that source does publish.
-func ErrInvalidInjectKey() error { return errInvalidInjectKey }
+func ErrInvalidInjectKey() cerrors.Identity { return errInvalidInjectKey }
 
 var errInvalidInjectKey = cerrors.Register("invalid-inject-key", cerrors.Meta{
 	ShortCode: "E0156",
@@ -308,7 +312,7 @@ var errInvalidInjectKey = cerrors.Register("invalid-inject-key", cerrors.Meta{
 // asked of every injection block either document writes while the documents are
 // resolved, and the build halts with one finding per offending mechanism,
 // positioned at that mechanism and naming each offending entry by its `in:`.
-func ErrInjectEntryAmbiguous() error { return errInjectEntryAmbiguous }
+func ErrInjectEntryAmbiguous() cerrors.Identity { return errInjectEntryAmbiguous }
 
 var errInjectEntryAmbiguous = cerrors.Register("inject-entry-ambiguous", cerrors.Meta{
 	ShortCode: "E0014",
@@ -328,7 +332,7 @@ var errInjectEntryAmbiguous = cerrors.Register("inject-entry-ambiguous", cerrors
 // contributes — once each connection's surface is known, and the build halts
 // with one finding per offending entry, positioned at the connection's own entry
 // and naming the mechanism and the entry's `in:`.
-func ErrUsesInjectValue() error { return errUsesInjectValue }
+func ErrUsesInjectValue() cerrors.Identity { return errUsesInjectValue }
 
 var errUsesInjectValue = cerrors.Register("uses-inject-value", cerrors.Meta{
 	ShortCode: "E0362",
@@ -351,7 +355,7 @@ var errUsesInjectValue = cerrors.Register("uses-inject-value", cerrors.Meta{
 // entry's mechanism inside the attachment's block and naming the mechanism and
 // the entry's `in:`. A block on a connection an attachment draws is the
 // connection rule's, [ErrUsesInjectValue].
-func ErrAttachmentInjectValue() error { return errAttachmentInjectValue }
+func ErrAttachmentInjectValue() cerrors.Identity { return errAttachmentInjectValue }
 
 var errAttachmentInjectValue = cerrors.Register("attachment-inject-value", cerrors.Meta{
 	ShortCode: "E0372",
@@ -373,7 +377,7 @@ var errAttachmentInjectValue = cerrors.Register("attachment-inject-value", cerro
 // document writes while the documents are resolved, and the build halts with
 // one finding per offending mechanism, positioned at that mechanism. A
 // mechanism carrying no value at all delivers nothing and is not refused.
-func ErrInjectDeliveryShape() error { return errInjectDeliveryShape }
+func ErrInjectDeliveryShape() cerrors.Identity { return errInjectDeliveryShape }
 
 var errInjectDeliveryShape = cerrors.Register("inject-delivery-shape", cerrors.Meta{
 	ShortCode: "E0355",
@@ -388,7 +392,7 @@ var errInjectDeliveryShape = cerrors.Register("inject-delivery-shape", cerrors.M
 // schema forbids). Validated during resolution, default-aware: a field the
 // schema supplies a default for is not "missing". Distinct from
 // monotonic-narrowing, which stays signal-only.
-func ErrSchemaConformance() error { return errSchemaConformance }
+func ErrSchemaConformance() cerrors.Identity { return errSchemaConformance }
 
 var errSchemaConformance = cerrors.Register("schema-conformance", cerrors.Meta{
 	ShortCode: "E0168",
@@ -469,7 +473,7 @@ var errSchemaContractCompileFailure = cerrors.Register(
 // It is a SHAPE sentinel only. Whether a slot declared `required: true`
 // ends up bound is a different question, asked of the attachment set a
 // node holds after the whole cascade, and it is never reported here.
-func ErrAttachmentSlotShape() error { return errAttachmentSlotShape }
+func ErrAttachmentSlotShape() cerrors.Identity { return errAttachmentSlotShape }
 
 var errAttachmentSlotShape = cerrors.Register("attachment-slot-shape", cerrors.Meta{
 	ShortCode: "E0150",
@@ -487,7 +491,7 @@ var errAttachmentSlotShape = cerrors.Register("attachment-slot-shape", cerrors.M
 // attachment's Feature satisfies: that pairing is a fill written under another
 // name rather than a mistyped free attachment, and it is judged, once every
 // scope has folded, by the rule reporting ErrMisnamedSlotFill.
-func ErrAttachmentSlotNearMiss() error { return errAttachmentSlotNearMiss }
+func ErrAttachmentSlotNearMiss() cerrors.Identity { return errAttachmentSlotNearMiss }
 
 var errAttachmentSlotNearMiss = cerrors.Register("attachment-slot-near-miss", cerrors.Meta{
 	ShortCode: "E0149",
@@ -514,7 +518,7 @@ var errAttachmentSlotNearMiss = cerrors.Register("attachment-slot-near-miss", ce
 // It is distinct from ErrAttachmentSlotNearMiss, which is an advisory about a
 // name one edit from a declared slot whose Feature does not fit it; where both
 // would describe one attachment, this is the one reported.
-func ErrMisnamedSlotFill() error { return errMisnamedSlotFill }
+func ErrMisnamedSlotFill() cerrors.Identity { return errMisnamedSlotFill }
 
 var errMisnamedSlotFill = cerrors.Register("misnamed-slot-fill", cerrors.Meta{
 	ShortCode: "E0328",
@@ -530,7 +534,7 @@ var errMisnamedSlotFill = cerrors.Register("misnamed-slot-fill", cerrors.Meta{
 // name a socket the catalog did not anticipate), so this sentinel never
 // reaches a build's verdict; it exists so a front end can recognise the
 // advisory class and render it as a warning.
-func ErrUsesSocketNearMiss() error { return errUsesSocketNearMiss }
+func ErrUsesSocketNearMiss() cerrors.Identity { return errUsesSocketNearMiss }
 
 var errUsesSocketNearMiss = cerrors.Register("uses-socket-near-miss", cerrors.Meta{
 	ShortCode: "E0174",
@@ -546,7 +550,7 @@ var errUsesSocketNearMiss = cerrors.Register("uses-socket-near-miss", cerrors.Me
 // recognise the advisory class and render it as a warning. The key is not
 // delivered across a uses edge, which reads the Component's declared contract,
 // and the advisory names that consequence where it is caused.
-func ErrProvidesKeyNotDeclared() error { return errProvidesKeyNotDeclared }
+func ErrProvidesKeyNotDeclared() cerrors.Identity { return errProvidesKeyNotDeclared }
 
 var errProvidesKeyNotDeclared = cerrors.Register("provides-key-not-declared", cerrors.Meta{
 	ShortCode: "E0167",
@@ -560,7 +564,7 @@ var errProvidesKeyNotDeclared = cerrors.Register("provides-key-not-declared", ce
 // which knobs an author exposes — so this sentinel never reaches a build's
 // verdict; it exists so a front end can recognise the advisory class and
 // render it as a warning.
-func ErrUnreadParameter() error { return errUnreadParameter }
+func ErrUnreadParameter() cerrors.Identity { return errUnreadParameter }
 
 var errUnreadParameter = cerrors.Register("unread-parameter", cerrors.Meta{
 	ShortCode: "E0173",
@@ -579,7 +583,7 @@ var errUnreadParameter = cerrors.Register("unread-parameter", cerrors.Meta{
 // names no catalog entity because a type is never read as a file. So reaching a
 // guard with the entity missing means the build's resolved set and the guard's
 // view have diverged — a loud halt, never a silent skip.
-func ErrGuardEntityViewInconsistency() error { return errGuardEntityViewInconsistency }
+func ErrGuardEntityViewInconsistency() cerrors.Identity { return errGuardEntityViewInconsistency }
 
 var errGuardEntityViewInconsistency = cerrors.Register("internal-catalog-view-disagreement", cerrors.Meta{
 	ShortCode: "E0154",
@@ -598,7 +602,7 @@ var errGuardEntityViewInconsistency = cerrors.Register("internal-catalog-view-di
 // component type declaring the mandate, the type it demands and the label it
 // carries, so a finding says which declaration made the demand as well as what
 // would satisfy it.
-func ErrMissingRequiredFeature() error { return errMissingRequiredFeature }
+func ErrMissingRequiredFeature() cerrors.Identity { return errMissingRequiredFeature }
 
 var errMissingRequiredFeature = cerrors.Register("missing-required-feature", cerrors.Meta{
 	ShortCode: "E0162",
@@ -608,7 +612,7 @@ var errMissingRequiredFeature = cerrors.Register("missing-required-feature", cer
 
 // ErrFeatureMergeConflict wraps a conflict during Release-side Feature
 // attachment merging (e.g., divergent values on the same Feature key).
-func ErrFeatureMergeConflict() error { return errFeatureMergeConflict }
+func ErrFeatureMergeConflict() cerrors.Identity { return errFeatureMergeConflict }
 
 var errFeatureMergeConflict = cerrors.Register("feature-merge-conflict", cerrors.Meta{
 	ShortCode: "E0153",
@@ -623,7 +627,7 @@ var errFeatureMergeConflict = cerrors.Register("feature-merge-conflict", cerrors
 // consuming component). A component's own uses block is NOT one of those
 // surfaces — an Aggregate author may name a socket the catalog did not
 // declare — so this sentinel no longer fires for it.
-func ErrUnknownUsesSocket() error { return errUnknownUsesSocket }
+func ErrUnknownUsesSocket() cerrors.Identity { return errUnknownUsesSocket }
 
 var errUnknownUsesSocket = cerrors.Register("unknown-uses-socket", cerrors.Meta{
 	ShortCode: "E0171",
@@ -642,7 +646,9 @@ var errUnknownUsesSocket = cerrors.Register("unknown-uses-socket", cerrors.Meta{
 // name was written in, naming the attachment, each declared slot within one edit
 // of it, the alias, the socket and the component, and the slots the socket does
 // declare.
-func ErrConnectionAttachmentSlotUndeclared() error { return errConnectionAttachmentSlotUndeclared }
+func ErrConnectionAttachmentSlotUndeclared() cerrors.Identity {
+	return errConnectionAttachmentSlotUndeclared
+}
 
 var errConnectionAttachmentSlotUndeclared = cerrors.Register("connection-attachment-slot-undeclared", cerrors.Meta{
 	ShortCode: "E0315",
@@ -652,7 +658,7 @@ var errConnectionAttachmentSlotUndeclared = cerrors.Register("connection-attachm
 
 // ErrSelfInjectForbidden wraps a self-inject declaration on a component
 // whose catalog type does not declare a spec.inject allowlist.
-func ErrSelfInjectForbidden() error { return errSelfInjectForbidden }
+func ErrSelfInjectForbidden() cerrors.Identity { return errSelfInjectForbidden }
 
 var errSelfInjectForbidden = cerrors.Register("self-inject-forbidden", cerrors.Meta{
 	ShortCode: "E0169",
@@ -662,7 +668,7 @@ var errSelfInjectForbidden = cerrors.Register("self-inject-forbidden", cerrors.M
 
 // ErrInjectKeyCollision wraps a delivery key declared on more than one
 // inject source for the same component.
-func ErrInjectKeyCollision() error { return errInjectKeyCollision }
+func ErrInjectKeyCollision() cerrors.Identity { return errInjectKeyCollision }
 
 var errInjectKeyCollision = cerrors.Register("inject-key-collision", cerrors.Meta{
 	ShortCode: "E0155",
@@ -672,7 +678,7 @@ var errInjectKeyCollision = cerrors.Register("inject-key-collision", cerrors.Met
 
 // ErrMissingRequiredSocket wraps a uses-socket marked required in the
 // Component's usesSchema that no instance populates.
-func ErrMissingRequiredSocket() error { return errMissingRequiredSocket }
+func ErrMissingRequiredSocket() cerrors.Identity { return errMissingRequiredSocket }
 
 var errMissingRequiredSocket = cerrors.Register("missing-required-socket", cerrors.Meta{
 	ShortCode: "E0163",
@@ -732,7 +738,7 @@ var errParameterContractViolation = cerrors.Register("parameter-contract-violati
 // containing it is routed into a different one. Routing a module and naming one
 // of its components under the same boundary is not a conflict: both agree on
 // where the component belongs.
-func ErrDuplicateBoundaryComponent() error { return errDuplicateBoundaryComponent }
+func ErrDuplicateBoundaryComponent() cerrors.Identity { return errDuplicateBoundaryComponent }
 
 var errDuplicateBoundaryComponent = cerrors.Register("duplicate-boundary-component", cerrors.Meta{
 	ShortCode: "E0151",
@@ -782,7 +788,7 @@ var errUnnormalizedRelease = cerrors.Register("release-not-in-canonical-form", c
 // the depth bound, a parent that does not resolve. Those describe the shape of
 // the chain itself, this describes the shape of what the chain composes to, and
 // a consumer handed one identity for both could not tell which it had caught.
-func ErrReleaseChainComposesBothRoutingKeys() error {
+func ErrReleaseChainComposesBothRoutingKeys() cerrors.Identity {
 	return errReleaseChainComposesBothRoutingKeys
 }
 
@@ -811,7 +817,7 @@ var errReleaseChainComposesBothRoutingKeys = cerrors.Register(
 // mean — a child that swaps only the rendering Recipes to compare their output,
 // or that changes only sizing — and a rule that halted on the inference would
 // refuse that author's legal input on a guess.
-func ErrInheritedBoundaryDirectoryIsLiteral() error {
+func ErrInheritedBoundaryDirectoryIsLiteral() cerrors.Identity {
 	return errInheritedBoundaryDirectoryIsLiteral
 }
 

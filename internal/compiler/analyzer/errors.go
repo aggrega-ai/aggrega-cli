@@ -29,7 +29,7 @@ import (
 // grammar refuses, whether or not anything wires the socket, with the values the
 // socket rule above reports the same selector with when an edge reaches it and a
 // remedy naming the declaration to correct.
-func ErrSelectorViolation() error { return errSelectorViolation }
+func ErrSelectorViolation() cerrors.Identity { return errSelectorViolation }
 
 var errSelectorViolation = cerrors.Register("selector-violation", cerrors.Meta{
 	ShortCode: "E0007",
@@ -69,7 +69,7 @@ var errSelectorViolation = cerrors.Register("selector-violation", cerrors.Meta{
 // not be evaluated in the one case and the Feature whose labels failed it in the
 // other, and the advice the finding carries, which is a different edit for each:
 // correct the declaration, or give the fill the labels the declaration asks for.
-func ErrSlotSelectorUnsatisfied() error { return errSlotSelectorUnsatisfied }
+func ErrSlotSelectorUnsatisfied() cerrors.Identity { return errSlotSelectorUnsatisfied }
 
 var errSlotSelectorUnsatisfied = cerrors.Register("slot-selector-unsatisfied", cerrors.Meta{
 	ShortCode: "E0008",
@@ -114,7 +114,7 @@ var errSlotSelectorUnsatisfied = cerrors.Register("slot-selector-unsatisfied", c
 // It is equally distinct from ErrSlotSelectorUnsatisfied, which reports a fill
 // that fails the constraint the same slot declares. That question presupposes a
 // fill; this one is whether there is one at all.
-func ErrRequiredSlotUnfilled() error { return errRequiredSlotUnfilled }
+func ErrRequiredSlotUnfilled() cerrors.Identity { return errRequiredSlotUnfilled }
 
 var errRequiredSlotUnfilled = cerrors.Register("required-slot-unfilled", cerrors.Meta{
 	ShortCode: "E0006",
@@ -139,7 +139,7 @@ var errRequiredSlotUnfilled = cerrors.Register("required-slot-unfilled", cerrors
 // was attached, the Feature it conflicts with and every place that one was
 // attached, and the component where the two meet. One finding is raised per
 // component and pair, so a pair meeting on several components reports each.
-func ErrConflictingFeaturesReachOneComponent() error {
+func ErrConflictingFeaturesReachOneComponent() cerrors.Identity {
 	return errConflictingFeaturesReachOneComponent
 }
 
@@ -194,7 +194,7 @@ var errPolicyViolation = cerrors.Register("policy-violation", cerrors.Meta{
 // reports as a resolve-shaped finding rather than through this package's own
 // violation shape. The sentinel is the same either way, which is what keeps a
 // caller matching on identity matching.
-func ErrMalformedAttachmentRequirement() error { return errMalformedAttachmentRequirement }
+func ErrMalformedAttachmentRequirement() cerrors.Identity { return errMalformedAttachmentRequirement }
 
 var errMalformedAttachmentRequirement = cerrors.Register("malformed-attachment-requirement", cerrors.Meta{
 	ShortCode: "E0003",
@@ -213,7 +213,7 @@ var errMalformedAttachmentRequirement = cerrors.Register("malformed-attachment-r
 // value with the explicit one, so the suppressed value is not recoverable
 // downstream and no comparison between the two is available to make; the
 // provenance record is the whole of the evidence.
-func ErrOverriddenAnnotation() error { return errOverriddenAnnotation }
+func ErrOverriddenAnnotation() cerrors.Identity { return errOverriddenAnnotation }
 
 var errOverriddenAnnotation = cerrors.Register("overridden-annotation", cerrors.Meta{
 	ShortCode: "E0004",
@@ -249,7 +249,7 @@ var errOverriddenAnnotation = cerrors.Register("overridden-annotation", cerrors.
 // a second registered sentence — so the registered wording states the fault only
 // and states no rule it would be wrong about, and the raise site supplies the
 // remedy.
-func ErrUnusableComponentIdentity() error { return errUnusableComponentIdentity }
+func ErrUnusableComponentIdentity() cerrors.Identity { return errUnusableComponentIdentity }
 
 var errUnusableComponentIdentity = cerrors.Register("unusable-component-identity", cerrors.Meta{
 	ShortCode: "E0262",

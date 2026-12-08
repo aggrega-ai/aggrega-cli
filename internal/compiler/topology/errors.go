@@ -57,7 +57,7 @@ var errMaxDepth = cerrors.Register("sub-aggregate-nesting-depth-exceeded", cerro
 // Release entry that names the same target, or omits the target, is a
 // configure and is permitted. The wrapped error names the edge and both the
 // declared and the Release-supplied target.
-func ErrReleaseEdgeRetarget() error { return errReleaseEdgeRetarget }
+func ErrReleaseEdgeRetarget() cerrors.Identity { return errReleaseEdgeRetarget }
 
 var errReleaseEdgeRetarget = cerrors.Register("release-edge-retarget", cerrors.Meta{
 	ShortCode: "E0071",
@@ -84,7 +84,7 @@ var errReleaseEdgeRetarget = cerrors.Register("release-edge-retarget", cerrors.M
 // finding names the consuming node, the socket and the alias. A Release naming a
 // component the composition does not hold is not this condition: the check over
 // what a boundary names reports it, as [ErrUnresolvedBoundaryComponent].
-func ErrUnboundReleaseEdgeConfig() error { return errUnboundReleaseEdgeConfig }
+func ErrUnboundReleaseEdgeConfig() cerrors.Identity { return errUnboundReleaseEdgeConfig }
 
 var errUnboundReleaseEdgeConfig = cerrors.Register("unbound-release-edge-config", cerrors.Meta{
 	ShortCode: "E0074",
@@ -116,7 +116,7 @@ var errUnboundReleaseEdgeConfig = cerrors.Register("unbound-release-edge-config"
 // module's document. The diagnostic names the key the Release wrote, the
 // component, the connection and its slot, and the connection entry to write it on
 // instead.
-func ErrConnectionAttachmentWrittenOffItsConnection() error {
+func ErrConnectionAttachmentWrittenOffItsConnection() cerrors.Identity {
 	return errConnectionAttachmentWrittenOffItsConnection
 }
 
@@ -145,7 +145,9 @@ var errConnectionAttachmentWrittenOffItsConnection = cerrors.Register(
 // developer's attachments on a component a sub-module contributes are written in
 // that module's document. The diagnostic names the attachment, the connection,
 // the socket and the component.
-func ErrReleaseConnectionAttachmentUntyped() error { return errReleaseConnectionAttachmentUntyped }
+func ErrReleaseConnectionAttachmentUntyped() cerrors.Identity {
+	return errReleaseConnectionAttachmentUntyped
+}
 
 var errReleaseConnectionAttachmentUntyped = cerrors.Register(
 	"release-connection-attachment-untyped", cerrors.Meta{
@@ -171,7 +173,7 @@ var errReleaseConnectionAttachmentUntyped = cerrors.Register(
 //
 // A target the composition removed by a false `active` toggle is reported by
 // [ErrUsesPrunedComponent] instead, so an author is told which of the two it is.
-func ErrDanglingUsesTarget() error { return errDanglingUsesTarget }
+func ErrDanglingUsesTarget() cerrors.Identity { return errDanglingUsesTarget }
 
 var errDanglingUsesTarget = cerrors.Register("dangling-uses-target", cerrors.Meta{
 	ShortCode: "E0066",
@@ -204,7 +206,7 @@ var errDanglingUsesTarget = cerrors.Register("dangling-uses-target", cerrors.Met
 // positioned by the framework at the authored entry. A target that answers to no
 // component is [ErrDanglingUsesTarget]'s to report, so one mistyped name is
 // reported once.
-func ErrUsesTargetNotExported() error { return errUsesTargetNotExported }
+func ErrUsesTargetNotExported() cerrors.Identity { return errUsesTargetNotExported }
 
 var errUsesTargetNotExported = cerrors.Register("uses-target-not-exported", cerrors.Meta{
 	ShortCode: "E0358",
@@ -232,7 +234,7 @@ var errUsesTargetNotExported = cerrors.Register("uses-target-not-exported", cerr
 // component, then each connection's socket, its target, and the file and key
 // path its entry was written at, and it is positioned at the later connection's
 // own entry, in the document that entry was written in.
-func ErrDuplicateConnectionAlias() error { return errDuplicateConnectionAlias }
+func ErrDuplicateConnectionAlias() cerrors.Identity { return errDuplicateConnectionAlias }
 
 var errDuplicateConnectionAlias = cerrors.Register("duplicate-connection-alias", cerrors.Meta{
 	ShortCode: "E0319",
@@ -282,7 +284,9 @@ var errSubAggregateNameCollision = cerrors.Register("sub-aggregate-name-collisio
 // flattened composition, and by nothing else. The diagnostic carries the shared
 // identity and the subsystems that declared it, positioned by the framework at
 // the authored component key.
-func ErrSubsystemComponentIdentityCollision() error { return errSubsystemComponentIdentityCollision }
+func ErrSubsystemComponentIdentityCollision() cerrors.Identity {
+	return errSubsystemComponentIdentityCollision
+}
 
 var errSubsystemComponentIdentityCollision = cerrors.Register("subsystem-component-identity-collision", cerrors.Meta{
 	ShortCode: "E0294",
@@ -350,7 +354,7 @@ var errInvalidActive = cerrors.Register("active-toggle-not-a-boolean", cerrors.M
 // sibling is. The diagnostic carries the pruned target and the socket it was
 // wired into, positioned by the framework at the authored entry, so the author
 // can either keep the target present or drop the edge.
-func ErrUsesPrunedComponent() error { return errUsesPrunedComponent }
+func ErrUsesPrunedComponent() cerrors.Identity { return errUsesPrunedComponent }
 
 var errUsesPrunedComponent = cerrors.Register("uses-target-not-active", cerrors.Meta{
 	ShortCode: "E0077",
@@ -422,7 +426,7 @@ var errMutatorPatchRejected = cerrors.Register("mutator-patch-rejected", cerrors
 // A sub-module contributing no components does not fire it: there is nothing to
 // place. Neither does one a false `active` toggle removed, which was never
 // composed.
-func ErrUnplacedSubModule() error { return errUnplacedSubModule }
+func ErrUnplacedSubModule() cerrors.Identity { return errUnplacedSubModule }
 
 var errUnplacedSubModule = cerrors.Register("unplaced-sub-module", cerrors.Meta{
 	ShortCode: "E0076",
@@ -448,7 +452,7 @@ var errUnplacedSubModule = cerrors.Register("unplaced-sub-module", cerrors.Meta{
 // A Release that declares top-level `components` rather than named boundaries
 // does not fire it. Normalizing such a Release gives it a boundary of its own
 // holding exactly those components, so every component it names is placed.
-func ErrUnplacedComponent() error { return errUnplacedComponent }
+func ErrUnplacedComponent() cerrors.Identity { return errUnplacedComponent }
 
 var errUnplacedComponent = cerrors.Register("unplaced-component", cerrors.Meta{
 	ShortCode: "E0260",
@@ -488,7 +492,7 @@ var errUnplacedComponent = cerrors.Register("unplaced-component", cerrors.Meta{
 // component is declared and deliberately removed, so an entry naming it is not a
 // mistake, and refusing it would make the toggle unusable while any Release
 // configured the component.
-func ErrUnresolvedBoundaryComponent() error { return errUnresolvedBoundaryComponent }
+func ErrUnresolvedBoundaryComponent() cerrors.Identity { return errUnresolvedBoundaryComponent }
 
 var errUnresolvedBoundaryComponent = cerrors.Register("unresolved-boundary-component", cerrors.Meta{
 	ShortCode: "E0261",

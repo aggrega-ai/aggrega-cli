@@ -13,7 +13,7 @@ import cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 //
 // It is refused as the document is read, ahead of any fetch, so every surface that
 // reads the document reports it before a pull.
-func ErrOCIModuleSourceMalformed() error { return errOCIModuleSourceMalformed }
+func ErrOCIModuleSourceMalformed() cerrors.Identity { return errOCIModuleSourceMalformed }
 
 var errOCIModuleSourceMalformed = cerrors.Register("oci-module-source-malformed", cerrors.Meta{
 	ShortCode: "E0379",

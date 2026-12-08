@@ -42,15 +42,16 @@ var goErrorIdentifier = regexp.MustCompile(`\bErr[A-Z][A-Za-z0-9]*`)
 
 // declaredIdentifier matches a declaration of such an identifier in Go source,
 // in each of the two forms the tree uses: an accessor, which takes nothing and
-// returns an error, and a variable or constant bound directly to a value. An
-// accessor forwarding to another package's identity is the same shape as one
-// returning its own, so both are read as accessors — which is right, since a
-// forwarding name is matchable exactly as a declaring one is.
+// returns an error or the registered identity type, and a variable or constant
+// bound directly to a value. An accessor forwarding to another package's identity
+// is the same shape as one returning its own, so both are read as accessors —
+// which is right, since a forwarding name is matchable exactly as a declaring one
+// is.
 //
-// The `() error` token is captured rather than merely skipped, because it is the
-// only thing in the pattern that tells the forms apart, and the calibration below
-// asserts one needle of each form. Skipping it would leave both needles matching
-// under either shape.
+// The accessor's result token is captured rather than merely skipped, because it
+// is the only thing in the pattern that tells the forms apart, and the calibration
+// below asserts one needle of each form and of each result spelling. Skipping it
+// would leave every needle matching under any shape.
 //
 // Each alternative is separated by spaces or tabs rather than by arbitrary
 // whitespace, so it cannot span a line ending. A separator that reached across one
@@ -67,7 +68,7 @@ var goErrorIdentifier = regexp.MustCompile(`\bErr[A-Z][A-Za-z0-9]*`)
 // would replace two independent readings of one population with a single point of
 // blindness, so a criterion change must be carried to both sites by hand — which is
 // the cost this duplication is knowingly paying.
-var declaredIdentifier = regexp.MustCompile(`\b(Err[A-Z][A-Za-z0-9]*)(?:\(\)[ \t]+(error)\b|[ \t]*=)`)
+var declaredIdentifier = regexp.MustCompile(`\b(Err[A-Z][A-Za-z0-9]*)(?:\(\)[ \t]+(error|[A-Za-z_][A-Za-z0-9_]*\.Identity)\b|[ \t]*=)`)
 
 // declarationForm records which declaration shapes an identifier was seen in.
 //
@@ -82,13 +83,17 @@ type declarationForm struct {
 	// when the value itself is sealed and reached only through the name that
 	// publishes it.
 	accessor bool
+	// identityAccessor is `ErrX() errors.Identity`: the same shape returning the
+	// registered identity type, which is how an accessor publishes an identity a
+	// declared check names as its sentinel.
+	identityAccessor bool
 	// variable is `ErrX = …`: the identifier is bound directly to a value, with
 	// no parameter list and no result between it and the assignment.
 	variable bool
 }
 
 // declared reports whether the identifier was seen in any declaration form.
-func (f declarationForm) declared() bool { return f.accessor || f.variable }
+func (f declarationForm) declared() bool { return f.accessor || f.identityAccessor || f.variable }
 
 // goSourceCorpus returns every non-test Go file's text in the module, joined, and
 // the set of exported error identifiers the module declares.
@@ -119,10 +124,13 @@ func goSourceCorpus(t *testing.T) (string, map[string]declarationForm) {
 		b.WriteByte('\n')
 		for _, m := range declaredIdentifier.FindAllStringSubmatch(string(data), -1) {
 			form := declared[m[1]]
-			if m[2] == "" {
+			switch m[2] {
+			case "":
 				form.variable = true
-			} else {
+			case "error":
 				form.accessor = true
+			default:
+				form.identityAccessor = true
 			}
 			declared[m[1]] = form
 		}
@@ -172,6 +180,15 @@ func goSourceCorpus(t *testing.T) (string, map[string]declarationForm) {
 		t.Fatal("declaration scan did not see ErrUnknownEntityKind declared as a function taking nothing " +
 			"and returning an error, which is the form an accessor over a sealed identity takes; " +
 			"the scan has stopped matching that declaration form — the scan is broken, not the pages")
+	}
+	// The identity-typed needle is a declared check's sentinel, which the check
+	// framework accepts only as the registered identity type, so its accessor
+	// keeps that result for as long as a check raises it.
+	if !declared["ErrSchemaConformance"].identityAccessor {
+		t.Fatal("declaration scan did not see ErrSchemaConformance declared as a function taking nothing " +
+			"and returning the registered identity type, which is the form an accessor takes when a " +
+			"declared check names it as its sentinel; the scan has stopped matching that result " +
+			"spelling — the scan is broken, not the pages")
 	}
 	return b.String(), declared
 }

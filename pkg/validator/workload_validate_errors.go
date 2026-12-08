@@ -73,7 +73,7 @@ var errSlotNotReferenceable = cerrors.Register("slot-not-referenceable", cerrors
 // and it reports through its own finding rather than through
 // WorkloadValidationError: one finding per pair, naming the variable and the
 // container, positioned at the Workload key of the document that declares it.
-func ErrDuplicateContainerEnvironmentVariable() error {
+func ErrDuplicateContainerEnvironmentVariable() cerrors.Identity {
 	return errDuplicateContainerEnvironmentVariable
 }
 

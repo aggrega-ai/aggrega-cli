@@ -39,7 +39,7 @@ func ErrManifestImplementsMismatch() error { return resolver.ErrManifestImplemen
 // than one version-distinct Manifest mapping key under version-tolerant
 // matching — the lookup cannot pick one without guessing, so it halts loudly
 // rather than silently resolving the first.
-func ErrAmbiguousTypeMapping() error { return errAmbiguousTypeMapping }
+func ErrAmbiguousTypeMapping() cerrors.Identity { return errAmbiguousTypeMapping }
 
 var errAmbiguousTypeMapping = cerrors.Register("ambiguous-type-mapping", cerrors.Meta{
 	ShortCode: "E0093",
@@ -182,7 +182,7 @@ var errProviderBindingCapabilityUnserved = cerrors.Register("provider-binding-ca
 // recipe for it. The sentinel is registered in the resolver package because the
 // rule over a Release boundary's untyped attachment is declared there, and this
 // package imports that one.
-func ErrNoRecipeResolved() error { return resolver.ErrNoRecipeResolved() }
+func ErrNoRecipeResolved() cerrors.Identity { return resolver.ErrNoRecipeResolved() }
 
 // ErrNameMappingMatchedNothing fires when a key in a Manifest's
 // mappings.components.name or mappings.features.name tier names no component
@@ -195,7 +195,7 @@ func ErrNoRecipeResolved() error { return resolver.ErrNoRecipeResolved() }
 // the entry it ignored. The diagnostic names the key, the Manifest, the names of
 // that kind the build does declare, and the one the author probably meant where
 // one is a single edit away or the key is the name of the component carrying it.
-func ErrNameMappingMatchedNothing() error { return errNameMappingMatchedNothing }
+func ErrNameMappingMatchedNothing() cerrors.Identity { return errNameMappingMatchedNothing }
 
 var errNameMappingMatchedNothing = cerrors.Register("name-mapping-matched-nothing", cerrors.Meta{
 	ShortCode: "E0357",

@@ -37,14 +37,15 @@
 // registration refuses one carrying no text.
 //
 // Reaching the value has two spellings, and reading only one of them makes most
-// of the module's conditions look unraised. From another package the accessor is
-// the only way in. From the declaring package the raise names the package-local
-// binding the registration produced instead, because the constructor takes the
-// registered identity and the accessor yields a plain error — so the accessor is
-// not written at those sites at all. Both are read, the binding taken from the
-// accessor's own declaration rather than from a spelling convention. What is
-// excluded, and why each exclusion is what keeps the report able to have a
-// member, is recorded at [raisescan.Reach.Read].
+// of the module's conditions look unraised. From another package the accessor
+// is the only way in. From the declaring package the raise names the
+// package-local binding the registration produced instead, because the
+// constructor takes the registered identity, which the binding always is and an
+// accessor returning a plain error is not — so the accessor is not written at
+// those sites. Both are read, the binding taken from the accessor's own
+// declaration rather than from a spelling convention. What is excluded, and why
+// each exclusion is what keeps the report able to have a member, is recorded at
+// [raisescan.Reach.Read].
 //
 // Absence is never silent. Every -out run names every excluded registration, and
 // every condition published as declared-ahead, so a condition cannot become

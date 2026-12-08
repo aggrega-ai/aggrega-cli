@@ -837,7 +837,7 @@ func providerArtifactDelimiters(lookup resolver.CatalogLookup, capability string
 // reports it as a warning before this set is consulted (failedAssertion). A
 // template that does not parse is not here because no condition names it; it is
 // ruled out by buildOfOneReads being unreadable.
-var recipeOwnRenderFaults = []func() error{
+var recipeOwnRenderFaults = []func() cerrors.Identity{
 	renderer.ErrTemplateUnknownRoot,
 	renderer.ErrProvidesSelfContainment,
 	renderer.ErrLocalsForwardReference,

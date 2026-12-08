@@ -88,6 +88,24 @@ func TestScan_SeesARaiseThatNamesTheBindingRatherThanTheAccessor(t *testing.T) {
 	}
 }
 
+func TestScan_ReadsAnAccessorReturningTheRegisteredIdentityType(t *testing.T) {
+	t.Parallel()
+	ids := raisedFixture(t)
+
+	// A declared check's sentinel takes the registered identity type, so an
+	// accessor a check names returns that type rather than error. It publishes
+	// the same identity, so it is the same row on the reference: read as no
+	// accessor at all, its handle would carry no code and its own body would be
+	// read as a mention of its binding.
+	id := mustIdentity(t, ids, "pkg/thing.ErrIdentityTyped")
+	if id.ShortCode != "E9112" {
+		t.Errorf("pkg/thing.ErrIdentityTyped reads short code %q, want E9112", id.ShortCode)
+	}
+	if !id.Raised {
+		t.Error("an accessor returning the registered identity type, raised through the accessor, reads as unraised")
+	}
+}
+
 func TestScan_DoesNotCountAMatchOnTheBindingAsARaise(t *testing.T) {
 	t.Parallel()
 	ids := raisedFixture(t)

@@ -24,7 +24,7 @@ import (
 // package, or is that package. Matching a bare function name instead would let
 // any unrelated function called Register declare an identity, and the resulting
 // entry would look exactly like a real one.
-const errorsPackageDir = "pkg/errors"
+const errorsPackageDir = raisescan.ErrorsPackageDir
 
 // Identity is one handle a caller can match: the package that declares the name,
 // the name itself, and the two codes and the message the condition carries.
@@ -48,10 +48,11 @@ type Identity struct {
 	// the condition's value, which is what makes it reachable by a build. Both
 	// spellings count: a caller outside the declaring package invokes the
 	// accessor, and one inside it names the binding the accessor publishes,
-	// because the accessor yields a plain error and the constructor a raise goes
-	// through takes the registered identity. Resolved through a re-export in
-	// both directions: a re-export and the identity it forwards to are one
-	// value, so raising either raises both.
+	// because the constructor a raise goes through takes the registered
+	// identity, which the binding always is and an accessor returning a plain
+	// error is not. Resolved through a re-export in both directions: a
+	// re-export and the identity it forwards to are one value, so raising
+	// either raises both.
 	Raised bool
 
 	// DeclaredAhead is the note the registration carries naming the work that
@@ -165,11 +166,12 @@ type declaredPlace struct {
 // Reaching a condition has two spellings and only one of them is the accessor.
 // Outside the declaring package the accessor is the only way in; inside it the
 // raise names the binding the registration produced, because the constructor
-// takes the registered identity and the accessor yields a plain error. The
-// mention half is therefore collected during the walk and JOINED below, after
-// the walk has finished, against the binding each accessor's declaration
-// returns — for the same reason the registration join is deferred, that the two
-// halves may be written in either order and in either file.
+// takes the registered identity, which the binding always is and an accessor
+// returning a plain error is not. The mention half is therefore collected
+// during the walk and JOINED below, after the walk has finished, against the
+// binding each accessor's declaration returns — for the same reason the
+// registration join is deferred, that the two halves may be written in either
+// order and in either file.
 //
 // The cost is stated rather than hidden: a handle produced by anything other
 // than an accessor over a registration, or an accessor re-exporting one from

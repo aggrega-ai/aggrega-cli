@@ -25,4 +25,7 @@ func raiseThroughBinding() error { return fmt.Errorf("%w: through the binding", 
 // the matcher exclusion has to disqualify.
 func matchedThroughBinding(err error) bool { return stderrors.Is(err, errHandleMatchedOnly) }
 
-var _, _, _, _ = raise, matched, raiseThroughBinding, matchedThroughBinding
+// A raise through an accessor that returns the registered identity type.
+func raiseIdentityTyped() error { return fmt.Errorf("%w: identity typed", ErrIdentityTyped()) }
+
+var _, _, _, _, _ = raise, matched, raiseThroughBinding, matchedThroughBinding, raiseIdentityTyped

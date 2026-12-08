@@ -64,7 +64,7 @@ func SplitVersionedURI(uri string) (base, version string, hasVersion bool) {
 // It is raised where a reference's lookup has already failed, never ahead of
 // one, so it changes nothing about which references resolve: it replaces the
 // explanation a failed lookup gives, on the reference whose pin is at fault.
-func ErrMalformedVersionPin() error { return errMalformedVersionPin }
+func ErrMalformedVersionPin() cerrors.Identity { return errMalformedVersionPin }
 
 var errMalformedVersionPin = cerrors.Register("malformed-version-pin", cerrors.Meta{
 	ShortCode: "E0311",

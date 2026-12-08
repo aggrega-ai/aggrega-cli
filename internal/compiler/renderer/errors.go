@@ -25,7 +25,7 @@ import (
 // without the refusal the entry would render empty rather than fail. An entry that
 // slips past the refusal still does not render empty — the evaluator checks the
 // same references against the same declared scope, and the two share one walk.
-func ErrProvidesSelfContainment() error { return errProvidesSelfContainment }
+func ErrProvidesSelfContainment() cerrors.Identity { return errProvidesSelfContainment }
 
 var errProvidesSelfContainment = cerrors.Register("provides-self-containment", cerrors.Meta{
 	ShortCode: "E0057",
@@ -41,7 +41,7 @@ var errProvidesSelfContainment = cerrors.Register("provides-self-containment", c
 // reference is bare or wrapped in a fallback, because a root that does not
 // exist is an authoring error at either spelling — a wrapper can supply a
 // default for an absent KEY, never for an absent ROOT.
-func ErrTemplateUnknownRoot() error { return errTemplateUnknownRoot }
+func ErrTemplateUnknownRoot() cerrors.Identity { return errTemplateUnknownRoot }
 
 var errTemplateUnknownRoot = cerrors.Register("template-unknown-root", cerrors.Meta{
 	ShortCode: "E0060",
@@ -56,12 +56,12 @@ var errTemplateUnknownRoot = cerrors.Register("template-unknown-root", cerrors.M
 // `source:` coordinate both report it and sit in packages that cannot reach each
 // other — so this is a re-export rather than a second condition, and a match
 // against either name succeeds for a halt raised by either surface.
-func ErrLocalsForwardReference() error { return gotmpl.ErrLocalsForwardReference() }
+func ErrLocalsForwardReference() cerrors.Identity { return gotmpl.ErrLocalsForwardReference() }
 
 // ErrLocalsUnknownReference is the naming fault a locals reference carries when
 // the block declares no such key at all. Declared and re-exported for the reason
 // stated above.
-func ErrLocalsUnknownReference() error { return gotmpl.ErrLocalsUnknownReference() }
+func ErrLocalsUnknownReference() cerrors.Identity { return gotmpl.ErrLocalsUnknownReference() }
 
 func ErrProvidesEvaluation() error { return errProvidesEvaluation }
 
@@ -99,7 +99,7 @@ var errValueTemplateExecutionFailed = cerrors.Register("value-template-execution
 		"failed is in the cause it wraps."),
 })
 
-func ErrSelfInjectKeyCollision() error { return errSelfInjectKeyCollision }
+func ErrSelfInjectKeyCollision() cerrors.Identity { return errSelfInjectKeyCollision }
 
 var errSelfInjectKeyCollision = cerrors.Register("self-inject-key-collision", cerrors.Meta{
 	ShortCode: "E0059",
@@ -107,7 +107,7 @@ var errSelfInjectKeyCollision = cerrors.Register("self-inject-key-collision", ce
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
-func ErrAttachmentInjectKeyCollision() error { return errAttachmentInjectKeyCollision }
+func ErrAttachmentInjectKeyCollision() cerrors.Identity { return errAttachmentInjectKeyCollision }
 
 var errAttachmentInjectKeyCollision = cerrors.Register("attachment-inject-key-collision", cerrors.Meta{
 	ShortCode: "E0034",
@@ -135,7 +135,9 @@ var errAttachmentInjectKeyCollision = cerrors.Register("attachment-inject-key-co
 // interception, and the mapping's value replaces that one entry.
 // Category: DEVELOPER_ERROR. Match with
 // errors.Is(err, ErrAttachmentInjectMappingKeyCollision()).
-func ErrAttachmentInjectMappingKeyCollision() error { return errAttachmentInjectMappingKeyCollision }
+func ErrAttachmentInjectMappingKeyCollision() cerrors.Identity {
+	return errAttachmentInjectMappingKeyCollision
+}
 
 var errAttachmentInjectMappingKeyCollision = cerrors.Register("attachment-inject-mapping-key-collision", cerrors.Meta{
 	ShortCode: "E0318",
@@ -143,7 +145,7 @@ var errAttachmentInjectMappingKeyCollision = cerrors.Register("attachment-inject
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
-func ErrUnmappedCustomMechanism() error { return errUnmappedCustomMechanism }
+func ErrUnmappedCustomMechanism() cerrors.Identity { return errUnmappedCustomMechanism }
 
 var errUnmappedCustomMechanism = cerrors.Register("custom-mechanism-has-no-mapping", cerrors.Meta{
 	ShortCode: "E0062",
@@ -206,7 +208,9 @@ var errInjectMappingOutputNotParsable = cerrors.Register("inject-mapping-output-
 // all view is written empty loses nothing and is not this condition.
 // Category: CATALOG_ERROR. Match with
 // errors.Is(err, ErrInjectMappingOutputKeyNotDelivered()).
-func ErrInjectMappingOutputKeyNotDelivered() error { return errInjectMappingOutputKeyNotDelivered }
+func ErrInjectMappingOutputKeyNotDelivered() cerrors.Identity {
+	return errInjectMappingOutputKeyNotDelivered
+}
 
 var errInjectMappingOutputKeyNotDelivered = cerrors.Register("inject-mapping-output-key-not-delivered", cerrors.Meta{
 	ShortCode: "E0368",
@@ -237,7 +241,7 @@ var errInjectMappingOutputKeyNotDelivered = cerrors.Register("inject-mapping-out
 // which reports the first missing key in sorted order and stops — so the reported
 // key and the halt are byte-identical across runs there. Keys are walked in
 // sorted order either way, which is what makes both deterministic.
-func ErrProvidesContractUnfulfilled() error { return errProvidesContractUnfulfilled }
+func ErrProvidesContractUnfulfilled() cerrors.Identity { return errProvidesContractUnfulfilled }
 
 var errProvidesContractUnfulfilled = cerrors.Register("provides-contract-unfulfilled", cerrors.Meta{
 	ShortCode: "E0055",
@@ -247,7 +251,7 @@ var errProvidesContractUnfulfilled = cerrors.Register("provides-contract-unfulfi
 
 // ErrMappingImportShape re-exports the library-import condition of the same name, so a
 // renderer caller matches it through this package.
-func ErrMappingImportShape() error { return libraryimport.ErrMappingImportShape() }
+func ErrMappingImportShape() cerrors.Identity { return libraryimport.ErrMappingImportShape() }
 
 // ErrMappingLibraryNotFound re-exports the library-import condition of the same name, so a
 // renderer caller matches it through this package.
@@ -255,11 +259,11 @@ func ErrMappingLibraryNotFound() error { return libraryimport.ErrMappingLibraryN
 
 // ErrMappingEntryNotFound re-exports the library-import condition of the same name, so a
 // renderer caller matches it through this package.
-func ErrMappingEntryNotFound() error { return libraryimport.ErrMappingEntryNotFound() }
+func ErrMappingEntryNotFound() cerrors.Identity { return libraryimport.ErrMappingEntryNotFound() }
 
 // ErrWorkloadImportShape re-exports the library-import condition of the same name, so a
 // renderer caller matches it through this package.
-func ErrWorkloadImportShape() error { return libraryimport.ErrWorkloadImportShape() }
+func ErrWorkloadImportShape() cerrors.Identity { return libraryimport.ErrWorkloadImportShape() }
 
 // ErrWorkloadLibraryNotFound re-exports the library-import condition of the same name, so a
 // renderer caller matches it through this package.
@@ -267,19 +271,21 @@ func ErrWorkloadLibraryNotFound() error { return libraryimport.ErrWorkloadLibrar
 
 // ErrWorkloadEntryNotFound re-exports the library-import condition of the same name, so a
 // renderer caller matches it through this package.
-func ErrWorkloadEntryNotFound() error { return libraryimport.ErrWorkloadEntryNotFound() }
+func ErrWorkloadEntryNotFound() cerrors.Identity { return libraryimport.ErrWorkloadEntryNotFound() }
 
 // ErrArtifactImportShape re-exports the library-import condition of the same name, so a
 // renderer caller matches it through this package.
-func ErrArtifactImportShape() error { return libraryimport.ErrArtifactImportShape() }
+func ErrArtifactImportShape() cerrors.Identity { return libraryimport.ErrArtifactImportShape() }
 
 // ErrArtifactLibraryNotFound re-exports the library-import condition of the same name, so a
 // renderer caller matches it through this package.
-func ErrArtifactLibraryNotFound() error { return libraryimport.ErrArtifactLibraryNotFound() }
+func ErrArtifactLibraryNotFound() cerrors.Identity { return libraryimport.ErrArtifactLibraryNotFound() }
 
 // ErrArtifactLibraryEntryNotFound re-exports the library-import condition of the same name, so a
 // renderer caller matches it through this package.
-func ErrArtifactLibraryEntryNotFound() error { return libraryimport.ErrArtifactLibraryEntryNotFound() }
+func ErrArtifactLibraryEntryNotFound() cerrors.Identity {
+	return libraryimport.ErrArtifactLibraryEntryNotFound()
+}
 
 // ErrArtifactOutputCollision fires when one Recipe's artifacts map emits two
 // outputs under the same filename. A collision halts loudly rather than one output
@@ -333,7 +339,7 @@ var errArtifactOutputCollision = cerrors.Register("artifact-output-collision", c
 // reference, this one by declaring the pillar or by dropping the reference.
 // Category: CATALOG_ERROR. Match with
 // errors.Is(err, ErrArtifactPillarNotDeclared()).
-func ErrArtifactPillarNotDeclared() error { return errArtifactPillarNotDeclared }
+func ErrArtifactPillarNotDeclared() cerrors.Identity { return errArtifactPillarNotDeclared }
 
 var errArtifactPillarNotDeclared = cerrors.Register("artifact-pillar-not-declared", cerrors.Meta{
 	ShortCode: "E0029",
@@ -368,7 +374,7 @@ var errArtifactPillarNotDeclared = cerrors.Register("artifact-pillar-not-declare
 // visibly needs it.
 // Category: CATALOG_ERROR. Match with
 // errors.Is(err, ErrCallerRenderFactsNotDeclared()).
-func ErrCallerRenderFactsNotDeclared() error { return errCallerRenderFactsNotDeclared }
+func ErrCallerRenderFactsNotDeclared() cerrors.Identity { return errCallerRenderFactsNotDeclared }
 
 var errCallerRenderFactsNotDeclared = cerrors.Register("caller-render-facts-not-declared", cerrors.Meta{
 	ShortCode: "E0323",
@@ -401,7 +407,9 @@ var errCallerRenderFactsNotDeclared = cerrors.Register("caller-render-facts-not-
 // spell is not seen by it.
 // Category: CATALOG_ERROR. Match with
 // errors.Is(err, ErrPipelineStepReadsCallerRenderFacts()).
-func ErrPipelineStepReadsCallerRenderFacts() error { return errPipelineStepReadsCallerRenderFacts }
+func ErrPipelineStepReadsCallerRenderFacts() cerrors.Identity {
+	return errPipelineStepReadsCallerRenderFacts
+}
 
 var errPipelineStepReadsCallerRenderFacts = cerrors.Register("pipeline-step-reads-caller-render-facts", cerrors.Meta{
 	ShortCode: "E0326",
@@ -435,7 +443,7 @@ var errPipelineStepReadsCallerRenderFacts = cerrors.Register("pipeline-step-read
 // spell is not seen by it.
 // Category: CATALOG_ERROR. Match with
 // errors.Is(err, ErrTargetRenderFactsNotDeclared()).
-func ErrTargetRenderFactsNotDeclared() error { return errTargetRenderFactsNotDeclared }
+func ErrTargetRenderFactsNotDeclared() cerrors.Identity { return errTargetRenderFactsNotDeclared }
 
 var errTargetRenderFactsNotDeclared = cerrors.Register("target-render-facts-not-declared", cerrors.Meta{
 	ShortCode: "E0347",
@@ -467,7 +475,9 @@ var errTargetRenderFactsNotDeclared = cerrors.Register("target-render-facts-not-
 // the bound ErrCallerRenderFactsNotDeclared states.
 // Category: CATALOG_ERROR. Match with
 // errors.Is(err, ErrPipelineStepReadsTargetRenderFacts()).
-func ErrPipelineStepReadsTargetRenderFacts() error { return errPipelineStepReadsTargetRenderFacts }
+func ErrPipelineStepReadsTargetRenderFacts() cerrors.Identity {
+	return errPipelineStepReadsTargetRenderFacts
+}
 
 var errPipelineStepReadsTargetRenderFacts = cerrors.Register("pipeline-step-reads-target-render-facts", cerrors.Meta{
 	ShortCode: "E0348",
@@ -492,7 +502,7 @@ var errPipelineStepReadsTargetRenderFacts = cerrors.Register("pipeline-step-read
 // paths. A caller matching one is not asking about the other. A third,
 // likewise separate, guard covers two resources colliding inside a single
 // component's own render, before any of them reach an assembly.
-func ErrAssembledOutputCollision() error { return errAssembledOutputCollision }
+func ErrAssembledOutputCollision() cerrors.Identity { return errAssembledOutputCollision }
 
 var errAssembledOutputCollision = cerrors.Register("assembled-output-collision", cerrors.Meta{
 	ShortCode: "E0032",
@@ -547,7 +557,7 @@ var errAssembledOutputCollision = cerrors.Register("assembled-output-collision",
 // contributor is named as having derived the name more than once, changing what
 // one of its own resources is named after. It is stated here rather
 // than in the registered wording, which names the collision and not its fix.
-func ErrDerivedKeyCollision() error { return errDerivedKeyCollision }
+func ErrDerivedKeyCollision() cerrors.Identity { return errDerivedKeyCollision }
 
 var errDerivedKeyCollision = cerrors.Register("derived-key-collision", cerrors.Meta{
 	ShortCode: "E0038",
@@ -621,7 +631,7 @@ var errUnknownProvider = cerrors.Register("unknown-provider", cerrors.Meta{
 // declared in. The remedy is to restore the per-provider sub-path default or
 // to change one boundary's directory, which the condition's registered
 // wording does not yet state.
-func ErrPathCollision() error { return errPathCollision }
+func ErrPathCollision() cerrors.Identity { return errPathCollision }
 
 var errPathCollision = cerrors.Register("path-collision", cerrors.Meta{
 	ShortCode: "E0048",
@@ -655,7 +665,7 @@ var errInstanceIDCollision = cerrors.Register("instance-id-collision", cerrors.M
 // declare matching values on each explicitly — is stated here rather than in
 // the registered wording, which names the conflict and not its fix.
 // Category: TRANSLATION_ERROR.
-func ErrChartNameMismatch() error { return errChartNameMismatch }
+func ErrChartNameMismatch() cerrors.Identity { return errChartNameMismatch }
 
 var errChartNameMismatch = cerrors.Register("chart-name-mismatch", cerrors.Meta{
 	ShortCode: "E0036",
@@ -678,7 +688,7 @@ var errChartNameMismatch = cerrors.Register("chart-name-mismatch", cerrors.Meta{
 // handling than value templates because silent path failures produce broken
 // outputs that operators only discover post-build. Category: OPS_ERROR
 // (operator-authored path template).
-func ErrPathTemplateInvalidField() error { return errPathTemplateInvalidField }
+func ErrPathTemplateInvalidField() cerrors.Identity { return errPathTemplateInvalidField }
 
 var errPathTemplateInvalidField = cerrors.Register("path-template-invalid-field", cerrors.Meta{
 	ShortCode: "E0049",
@@ -697,7 +707,7 @@ var errPathTemplateInvalidField = cerrors.Register("path-template-invalid-field"
 // a per-component field is flagged at parse time so the runtime never has
 // to defend against shape mismatches. Category: CATALOG_ERROR
 // (catalog-authored FR references invalid context for its scope).
-func ErrFRTemplateInvalidField() error { return errFRTemplateInvalidField }
+func ErrFRTemplateInvalidField() cerrors.Identity { return errFRTemplateInvalidField }
 
 var errFRTemplateInvalidField = cerrors.Register("featurerecipe-template-invalid-field", cerrors.Meta{
 	ShortCode: "E0039",
@@ -726,7 +736,7 @@ var errFRTemplateInvalidField = cerrors.Register("featurerecipe-template-invalid
 // for, or — where the intent was per-component generation — to bind a
 // FeatureRecipe that does not declare the boundary scope. Category:
 // CATALOG_ERROR.
-func ErrBoundaryScopeAttachmentNotDeclaredAtABoundary() error {
+func ErrBoundaryScopeAttachmentNotDeclaredAtABoundary() cerrors.Identity {
 	return errBoundaryScopeAttachmentNotDeclaredAtABoundary
 }
 
@@ -797,7 +807,7 @@ var errPipelineTargetNotEmitted = cerrors.Register("pipeline-target-not-emitted"
 // step declaring its own scope may still return a host operation, and only the
 // walk that ran it can see that. What a declaration can answer is answered from
 // the declaration; what only the walk can answer stays with the walk.
-func ErrPipelineHostScopeUnavailable() error { return errPipelineHostScopeUnavailable }
+func ErrPipelineHostScopeUnavailable() cerrors.Identity { return errPipelineHostScopeUnavailable }
 
 var errPipelineHostScopeUnavailable = cerrors.Register("pipeline-host-scope-unavailable", cerrors.Meta{
 	ShortCode: "E0050",
@@ -829,7 +839,7 @@ var errPipelineHostScopeUnavailable = cerrors.Register("pipeline-host-scope-unav
 // build knows what every plugin and provider declares, ahead of any node's walk.
 // The remedy is to put the component on a provider that does not merge, address
 // the component's documents with a /host step, or remove the step.
-func ErrPipelinePatchPreAssembly() error { return errPipelinePatchPreAssembly }
+func ErrPipelinePatchPreAssembly() cerrors.Identity { return errPipelinePatchPreAssembly }
 
 var errPipelinePatchPreAssembly = cerrors.Register("pipeline-patch-targets-unassembled-fragments", cerrors.Meta{
 	ShortCode: "E0051",
@@ -855,7 +865,7 @@ var errPipelinePatchPreAssembly = cerrors.Register("pipeline-patch-targets-unass
 // reported once per authored step rather than once per build, so an author sees
 // every offending step of a pipeline in one build.
 // Category: CATALOG_ERROR.
-func ErrPluginProviderIncompatible() error { return errPluginProviderIncompatible }
+func ErrPluginProviderIncompatible() cerrors.Identity { return errPluginProviderIncompatible }
 
 var errPluginProviderIncompatible = cerrors.Register("plugin-provider-incompatible", cerrors.Meta{
 	ShortCode: "E0053",
@@ -883,7 +893,7 @@ var errPluginProviderIncompatible = cerrors.Register("plugin-provider-incompatib
 // fix. A group at no dispatch path is passed over, because output written at none
 // is per-node output and no assembly was going to happen there.
 // Category: TRANSLATION_ERROR.
-func ErrBoundaryAssemblerMissing() error { return errBoundaryAssemblerMissing }
+func ErrBoundaryAssemblerMissing() cerrors.Identity { return errBoundaryAssemblerMissing }
 
 var errBoundaryAssemblerMissing = cerrors.Register("boundary-assembly-not-provided", cerrors.Meta{
 	ShortCode: "E0035",
@@ -922,7 +932,9 @@ var errBoundaryAssemblerMissing = cerrors.Register("boundary-assembly-not-provid
 // directory the Feature's output shares. Category: OPS_ERROR, because both
 // remedies are edits to the Release. Match with
 // errors.Is(err, ErrBoundaryContributionNotAssembled()).
-func ErrBoundaryContributionNotAssembled() error { return errBoundaryContributionNotAssembled }
+func ErrBoundaryContributionNotAssembled() cerrors.Identity {
+	return errBoundaryContributionNotAssembled
+}
 
 var errBoundaryContributionNotAssembled = cerrors.Register("boundary-contribution-not-assembled", cerrors.Meta{
 	ShortCode: "E0365",
@@ -948,7 +960,7 @@ const boundaryContributionAdvice = "attach the Feature at a boundary whose outpu
 // restore the file. Category:
 // CATALOG_ERROR (a catalog-authored imported artifact drifted from its recorded
 // pin). Match with errors.Is(err, ErrArtifactContentMismatch()).
-func ErrArtifactContentMismatch() error { return errArtifactContentMismatch }
+func ErrArtifactContentMismatch() cerrors.Identity { return errArtifactContentMismatch }
 
 var errArtifactContentMismatch = cerrors.Register("artifact-content-mismatch", cerrors.Meta{
 	ShortCode: "E0026",
@@ -1011,7 +1023,7 @@ func ArtifactContentPinMismatch(documentPath, artifact, importedPath, current, r
 // condition turns on the two providers and their capability claims, and on where
 // either end was placed not at all.
 // Match with errors.Is(err, ErrCrossProviderLinkUnsupported()).
-func ErrCrossProviderLinkUnsupported() error { return errCrossProviderLinkUnsupported }
+func ErrCrossProviderLinkUnsupported() cerrors.Identity { return errCrossProviderLinkUnsupported }
 
 var errCrossProviderLinkUnsupported = cerrors.Register("cross-provider-link-unsupported", cerrors.Meta{
 	ShortCode: "E0037",
@@ -1060,7 +1072,9 @@ var errRenderNondeterministic = cerrors.Register("render-nondeterministic", cerr
 // a provider failed to resolve is a fault on the translation side with nothing in
 // any catalog document to correct. Match with
 // errors.Is(err, ErrOrphanCrossBoundaryLinkPlaceholder()).
-func ErrOrphanCrossBoundaryLinkPlaceholder() error { return errOrphanCrossBoundaryLinkPlaceholder }
+func ErrOrphanCrossBoundaryLinkPlaceholder() cerrors.Identity {
+	return errOrphanCrossBoundaryLinkPlaceholder
+}
 
 var errOrphanCrossBoundaryLinkPlaceholder = cerrors.Register("orphan-cross-boundary-link-placeholder", cerrors.Meta{
 	ShortCode: "E0047",
@@ -1134,7 +1148,7 @@ var errNestSegmentNotOneDirectory = cerrors.Register("nest-segment-not-one-direc
 // value is often a template whose evaluation the author has not seen. Category:
 // OPS_ERROR, because the value comes from a Release the operator wrote. Match
 // with errors.Is(err, ErrBoundaryDirectoryNotBeneathOutputRoot()).
-func ErrBoundaryDirectoryNotBeneathOutputRoot() error {
+func ErrBoundaryDirectoryNotBeneathOutputRoot() cerrors.Identity {
 	return errBoundaryDirectoryNotBeneathOutputRoot
 }
 
@@ -1164,7 +1178,9 @@ const boundaryDirectoryAdvice = "write a directory beneath the output root, such
 // to rename the instance. Category: OPS_ERROR, because the instance name comes
 // from a Release the operator wrote. Match with
 // errors.Is(err, ErrBoundaryFeatureNameNotADirectory()).
-func ErrBoundaryFeatureNameNotADirectory() error { return errBoundaryFeatureNameNotADirectory }
+func ErrBoundaryFeatureNameNotADirectory() cerrors.Identity {
+	return errBoundaryFeatureNameNotADirectory
+}
 
 var errBoundaryFeatureNameNotADirectory = cerrors.Register("boundary-feature-name-not-a-directory", cerrors.Meta{
 	ShortCode: "E0353",
@@ -1219,7 +1235,7 @@ const boundaryFeatureNameAdvice = "rename the Feature instance under the boundar
 // catalog document, unlike the provider-supplied sub-directory name one layer up
 // that ErrNestSegmentNotOneDirectory refuses as a translation fault. Match with
 // errors.Is(err, ErrArtifactLibraryFileEscapesKey()).
-func ErrArtifactLibraryFileEscapesKey() error { return errArtifactLibraryFileEscapesKey }
+func ErrArtifactLibraryFileEscapesKey() cerrors.Identity { return errArtifactLibraryFileEscapesKey }
 
 var errArtifactLibraryFileEscapesKey = cerrors.Register("artifact-library-file-escapes-key", cerrors.Meta{
 	ShortCode: "E0252",
@@ -1355,7 +1371,7 @@ var errUnsupportedInputKind = cerrors.Register("unsupported-input-kind", cerrors
 // Category: CATALOG_ERROR — the pairing at fault is between an authored catalog
 // document and the provider that document binds. Match with
 // errors.Is(err, ErrUnsupportedOmits()).
-func ErrUnsupportedOmits() error { return errUnsupportedOmits }
+func ErrUnsupportedOmits() cerrors.Identity { return errUnsupportedOmits }
 
 var errUnsupportedOmits = cerrors.Register("unsupported-omits", cerrors.Meta{
 	ShortCode: "E0335",
@@ -1386,7 +1402,7 @@ var errUnsupportedOmits = cerrors.Register("unsupported-omits", cerrors.Meta{
 //
 // Category: CATALOG_ERROR — the pairing at fault is between an authored Recipe and
 // the provider it binds. Match with errors.Is(err, ErrUnsupportedBoundaryArtifacts()).
-func ErrUnsupportedBoundaryArtifacts() error { return errUnsupportedBoundaryArtifacts }
+func ErrUnsupportedBoundaryArtifacts() cerrors.Identity { return errUnsupportedBoundaryArtifacts }
 
 var errUnsupportedBoundaryArtifacts = cerrors.Register("unsupported-boundary-artifacts", cerrors.Meta{
 	ShortCode: "E0351",
@@ -1711,7 +1727,7 @@ var errPipelineSideEffectKindUndefined = cerrors.Register("pipeline-side-effect-
 // identity. A refusal that only refuses sends an author looking for a key that
 // does not exist.
 // Category: CATALOG_ERROR.
-func ErrRenderedNameUnavailable() error { return errRenderedNameUnavailable }
+func ErrRenderedNameUnavailable() cerrors.Identity { return errRenderedNameUnavailable }
 
 var errRenderedNameUnavailable = cerrors.Register("rendered-name-unavailable", cerrors.Meta{
 	ShortCode: "E0273",

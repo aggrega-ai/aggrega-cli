@@ -28,7 +28,7 @@ import (
 // emission time by feature rendering.
 
 // ErrFeatureRecipeValuesMappingRequiresSource: valuesMapping requires source.
-func ErrFeatureRecipeValuesMappingRequiresSource() error {
+func ErrFeatureRecipeValuesMappingRequiresSource() cerrors.Identity {
 	return errFeatureRecipeValuesMappingRequiresSource
 }
 

@@ -31,7 +31,7 @@ var errNetrcFileUnreadable = cerrors.Register("netrc-file-unreadable", cerrors.M
 // it would also be written into every lockfile and cache record that keeps the
 // URL as authored, and into the document itself, which is committed and may be
 // published. The credential belongs in the netrc file instead.
-func ErrSourceURLCarriesCredential() error { return errSourceURLCarriesCredential }
+func ErrSourceURLCarriesCredential() cerrors.Identity { return errSourceURLCarriesCredential }
 
 var errSourceURLCarriesCredential = cerrors.Register("source-url-carries-credential", cerrors.Meta{
 	ShortCode: "E0361",

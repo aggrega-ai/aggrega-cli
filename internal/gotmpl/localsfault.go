@@ -35,7 +35,7 @@ const LocalsContextRoot = "locals"
 // one condition would tell an author who mistyped a key to reorder their block.
 // Category: CATALOG_ERROR. Match with
 // errors.Is(err, ErrLocalsForwardReference()).
-func ErrLocalsForwardReference() error { return errLocalsForwardReference }
+func ErrLocalsForwardReference() cerrors.Identity { return errLocalsForwardReference }
 
 // The registered code names neither this package nor the surface that reports
 // the condition, and that is deliberate rather than stale. A descriptive code is
@@ -64,7 +64,7 @@ var errLocalsForwardReference = cerrors.Register("locals-forward-reference", cer
 // fault whose fix is to correct the key, and the two mistakes have different
 // remedies. Category: CATALOG_ERROR. Match with
 // errors.Is(err, ErrLocalsUnknownReference()).
-func ErrLocalsUnknownReference() error { return errLocalsUnknownReference }
+func ErrLocalsUnknownReference() cerrors.Identity { return errLocalsUnknownReference }
 
 // The code is fixed for the reason stated above the ordering condition.
 var errLocalsUnknownReference = cerrors.Register("locals-unknown-reference", cerrors.Meta{

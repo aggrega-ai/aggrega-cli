@@ -15,7 +15,7 @@ import (
 // wherever it is met: by the resolution of a Release's dependencies, which meets
 // the reference before anything renders and also reports it as an invalid library
 // reference, and by the mapping resolver for a render that skips that resolution.
-func ErrMappingImportShape() error { return errMappingImportShape }
+func ErrMappingImportShape() cerrors.Identity { return errMappingImportShape }
 
 var errMappingImportShape = cerrors.Register("mapping-import-shape", cerrors.Meta{
 	ShortCode: "E0045",
@@ -43,7 +43,7 @@ var errMappingImportShape = cerrors.Register("mapping-import-shape", cerrors.Met
 // refusal for the values mapping a FeatureRecipe carries, for a reference lifted
 // out of a library entry's own body by the recursion, and for a caller assembling
 // a render's input without resolving dependencies first.
-func ErrMappingLibraryNotFound() error { return errMappingLibraryNotFound }
+func ErrMappingLibraryNotFound() cerrors.Identity { return errMappingLibraryNotFound }
 
 var errMappingLibraryNotFound = cerrors.Register("mapping-library-not-found", cerrors.Meta{
 	ShortCode: "E0046",
@@ -53,7 +53,7 @@ var errMappingLibraryNotFound = cerrors.Register("mapping-library-not-found", ce
 
 // ErrMappingEntryNotFound fires when a bare-name mapping-library import names
 // an entry absent from the resolved MappingLibrary's mappings map.
-func ErrMappingEntryNotFound() error { return errMappingEntryNotFound }
+func ErrMappingEntryNotFound() cerrors.Identity { return errMappingEntryNotFound }
 
 var errMappingEntryNotFound = cerrors.Register("mapping-entry-not-found", cerrors.Meta{
 	ShortCode: "E0044",
@@ -69,7 +69,7 @@ var errMappingEntryNotFound = cerrors.Register("mapping-entry-not-found", cerror
 // wherever it is met: by the resolution of a Release's dependencies, which meets
 // the reference before anything renders and also reports it as an invalid library
 // reference, and by the workload resolver for a render that skips that resolution.
-func ErrWorkloadImportShape() error { return errWorkloadImportShape }
+func ErrWorkloadImportShape() cerrors.Identity { return errWorkloadImportShape }
 
 var errWorkloadImportShape = cerrors.Register("workload-import-shape", cerrors.Meta{
 	ShortCode: "E0064",
@@ -97,7 +97,7 @@ var errWorkloadImportShape = cerrors.Register("workload-import-shape", cerrors.M
 // refusal for the workload a FeatureRecipe carries, for a reference lifted out of
 // a library entry's own body by the recursion, and for a caller assembling a
 // render's input without resolving dependencies first.
-func ErrWorkloadLibraryNotFound() error { return errWorkloadLibraryNotFound }
+func ErrWorkloadLibraryNotFound() cerrors.Identity { return errWorkloadLibraryNotFound }
 
 var errWorkloadLibraryNotFound = cerrors.Register("workload-library-not-found", cerrors.Meta{
 	ShortCode: "E0065",
@@ -107,7 +107,7 @@ var errWorkloadLibraryNotFound = cerrors.Register("workload-library-not-found", 
 
 // ErrWorkloadEntryNotFound fires when a bare-name workload-library import names
 // an entry absent from the resolved WorkloadLibrary's workloads map.
-func ErrWorkloadEntryNotFound() error { return errWorkloadEntryNotFound }
+func ErrWorkloadEntryNotFound() cerrors.Identity { return errWorkloadEntryNotFound }
 
 var errWorkloadEntryNotFound = cerrors.Register("workload-entry-not-found", cerrors.Meta{
 	ShortCode: "E0063",
@@ -126,7 +126,7 @@ var errWorkloadEntryNotFound = cerrors.Register("workload-entry-not-found", cerr
 // the reference before anything renders and also reports it as an invalid library
 // reference, by the rule over an artifacts entry a Recipe authors, and by the
 // artifact resolver for a render that skips that resolution.
-func ErrArtifactImportShape() error { return errArtifactImportShape }
+func ErrArtifactImportShape() cerrors.Identity { return errArtifactImportShape }
 
 var errArtifactImportShape = cerrors.Register("artifact-import-shape", cerrors.Meta{
 	ShortCode: "E0027",
@@ -143,7 +143,7 @@ var errArtifactImportShape = cerrors.Register("artifact-import-shape", cerrors.M
 // reports it as a reference nothing resolved, by the rule over an artifacts entry
 // a Recipe authors, and by the artifact resolver for a render that skips that
 // resolution.
-func ErrArtifactLibraryNotFound() error { return errArtifactLibraryNotFound }
+func ErrArtifactLibraryNotFound() cerrors.Identity { return errArtifactLibraryNotFound }
 
 var errArtifactLibraryNotFound = cerrors.Register("artifact-library-not-found", cerrors.Meta{
 	ShortCode: "E0031",
@@ -153,7 +153,7 @@ var errArtifactLibraryNotFound = cerrors.Register("artifact-library-not-found", 
 
 // ErrArtifactLibraryEntryNotFound fires when a bare-name artifact-library
 // import names a bundle absent from the resolved ArtifactLibrary's artifacts map.
-func ErrArtifactLibraryEntryNotFound() error { return errArtifactLibraryEntryNotFound }
+func ErrArtifactLibraryEntryNotFound() cerrors.Identity { return errArtifactLibraryEntryNotFound }
 
 var errArtifactLibraryEntryNotFound = cerrors.Register("artifact-library-entry-not-found", cerrors.Meta{
 	ShortCode: "E0030",

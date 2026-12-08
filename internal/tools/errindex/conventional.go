@@ -83,8 +83,8 @@ func conventionalDecls(file *ast.File, path, pkgDir string, imports map[string]s
 				continue
 			}
 			form := "a function declaration"
-			if !raisescan.YieldsErrorAlone(d.Type) {
-				form = "a function declaration that does not take nothing and return one error"
+			if !raisescan.YieldsConditionAlone(d.Type, imports) {
+				form = "a function declaration that does not take nothing and return one error or one registered identity"
 			}
 			var reaches []string
 			if d.Body != nil {

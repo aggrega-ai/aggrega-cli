@@ -12,6 +12,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/gotmpl"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -307,10 +308,10 @@ func TestClosureReExportsTheLocalsConditions(t *testing.T) {
 		name       string
 		derived    string
 		order      [2]string
-		viaClosure func() error
-		viaGotmpl  func() error
-		viaRender  func() error
-		other      func() error
+		viaClosure func() cerrors.Identity
+		viaGotmpl  func() cerrors.Identity
+		viaRender  func() cerrors.Identity
+		other      func() cerrors.Identity
 	}{
 		{"forward", `{{ .locals.base }}.internal`, [2]string{"derived", "base"},
 			closure.ErrLocalsForwardReference, gotmpl.ErrLocalsForwardReference, renderer.ErrLocalsForwardReference,

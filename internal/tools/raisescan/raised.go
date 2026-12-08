@@ -19,10 +19,10 @@ import (
 // An identity is published by an accessor, and a caller in ANOTHER package can
 // reach it no other way — so from outside, invoking the accessor is what every
 // raise has in common. Inside the declaring package it is the opposite: the
-// constructor a raise goes through takes the registered identity, the accessor
-// yields a plain error, and passing the accessor there does not type-check. What
-// the raise names is the package-local binding the registration produced, and
-// the accessor is not written at the site at all.
+// constructor a raise goes through takes the registered identity, an accessor
+// yielding a plain error does not type-check there, and so what the raise names
+// is the package-local binding the registration produced, with the accessor not
+// written at the site at all.
 //
 // So a detector reading invocations alone misses every condition raised
 // where it is declared, which is most of them. Both spellings are read: the

@@ -22,6 +22,12 @@ type sealed struct {
 
 func (s *sealed) Error() string { return s.message }
 
+// Identity is the registered identity type an accessor may return in place of
+// error, which is the spelling a declared check's sentinel takes.
+type Identity interface {
+	error
+}
+
 func Register(code string, meta Meta) *sealed {
 	return &sealed{code: code, shortCode: meta.ShortCode, message: meta.Message}
 }

@@ -29,7 +29,7 @@ import (
 // surface: the Manifest entry IS the Recipe URI, and the Recipe's spec.implements
 // is a consistency anchor rather than a dispatch mechanism. Mismatches halt at
 // workspace load.
-func ErrManifestImplementsMismatch() error { return errManifestImplementsMismatch }
+func ErrManifestImplementsMismatch() cerrors.Identity { return errManifestImplementsMismatch }
 
 var errManifestImplementsMismatch = cerrors.Register("manifest-implements-mismatch", cerrors.Meta{
 	ShortCode: "E0096",

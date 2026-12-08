@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/libraryimport"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 // VerifiableRef is the common shape every closure axis projects its members onto
@@ -109,8 +110,8 @@ type LibraryAxis struct {
 	// anything renders. Refusing it under the axis's own condition is what makes one
 	// fault present one code whichever step meets it. The schema-library axis
 	// declares neither, so its refusals are the walk's own.
-	notHeld func() error
-	shape   func() error
+	notHeld func() cerrors.Identity
+	shape   func() cerrors.Identity
 }
 
 // libraryAxes is the single declared set of library axes. Every pass that treats
@@ -219,7 +220,7 @@ func (a LibraryAxis) notHeldRefusal(uri string) error {
 // of where local entities are read from — ask for it by walk. walk is reached
 // through Is rather than wrapped beside the declared condition, because a frame
 // wrapping two errors is reported as two failures, each under a code of its own.
-func (a LibraryAxis) condition(declared func() error, walk error) error {
+func (a LibraryAxis) condition(declared func() cerrors.Identity, walk error) error {
 	if declared == nil {
 		return walk
 	}

@@ -188,12 +188,12 @@ import (
 // The declaration side above matches [sentinelName], and the emission side
 // cannot be read the same way. A raise names the identity, and inside the
 // package that declares it the identity is the package-local binding the
-// registration produces — the exported accessor yields a plain error, which the
-// constructor a raise goes through does not accept, so the accessor is not
-// written at a raise site in its own package at all. A census matching only the
-// exported spelling therefore sees a declaration and no raise for every
-// condition raised where it is declared, and reports it as a rule nothing
-// raises.
+// registration produces — the constructor a raise goes through takes the
+// registered identity, which the binding always is and an exported accessor
+// returning a plain error is not, so the accessor is not written at a raise
+// site in its own package. A census matching only the exported spelling
+// therefore sees a declaration and no raise for every condition raised where it
+// is declared, and reports it as a rule nothing raises.
 //
 // So the emission walk reads the exported name AND the package-local binding
 // each accessor publishes, the binding being READ FROM THE ACCESSOR'S OWN
@@ -2797,11 +2797,12 @@ func recordNamed(emitters map[string][]emissionSite, names map[string]string, ha
 // [namesIn] already makes beside it rather than a new one.
 //
 // A third shape joins those two and is read like the second. A package-local
-// binding an accessor publishes is a VALUE, so it is obtained by being named and
-// there is no call to look for — the accessor is the thing that cannot be
-// written at the raise, because it yields the wrong type. handles carries those
-// bindings for the declaring package only, and a name after a dot is never read
-// as one, for the reason [namesIn] records beside its own marking.
+// binding an accessor publishes is a VALUE, so it is obtained by being named
+// and there is no call to look for — the accessor is the thing not written at
+// the raise, because one returning a plain error yields the wrong type there.
+// handles carries those bindings for the declaring package only, and a name
+// after a dot is never read as one, for the reason [namesIn] records beside its
+// own marking.
 func obtainedIn(names map[string]string, accessorPublished map[string]bool, handles map[string]string, subtree ast.Node) map[string]bool {
 	obtained := map[string]bool{}
 	record := func(name string, invoked bool) {
@@ -2892,9 +2893,10 @@ func accessorHandle(fd *ast.FuncDecl) (string, bool) {
 // This is what lets the census see a raise at all now that the identity a raise
 // names is the binding rather than the accessor. An identity a caller can only
 // obtain by calling the accessor is reached, inside the declaring package, by
-// naming the binding directly — the accessor is not written there, because it
-// would yield the wrong type — so a census matching [sentinelName] alone sees
-// nothing at the site where the rule is actually raised.
+// naming the binding directly — the accessor is not written there, because one
+// returning a plain error would yield the wrong type — so a census matching
+// [sentinelName] alone sees nothing at the site where the rule is actually
+// raised.
 //
 // It is keyed by directory rather than module-wide, unlike every other map here.
 // A package-local binding is unexported and package-scoped, so two packages may

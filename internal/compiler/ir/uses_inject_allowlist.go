@@ -40,7 +40,7 @@ import (
 // produce Loud Guardrails — the build halts naming the socket, the offending
 // mechanism, and what the socket does permit — never a silent drop of the
 // dictation.
-func ErrUsesInjectForbidden() error { return errUsesInjectForbidden }
+func ErrUsesInjectForbidden() cerrors.Identity { return errUsesInjectForbidden }
 
 var errUsesInjectForbidden = cerrors.Register("uses-inject-forbidden", cerrors.Meta{
 	ShortCode: "E0015",

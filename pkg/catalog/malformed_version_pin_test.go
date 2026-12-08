@@ -201,7 +201,7 @@ func TestVerifyManifestImplementsConsistency_FindingsFollowEntryOrder(t *testing
 				t.Fatalf("want %d finding(s), got %d: %v", len(tc.want), len(errs), errs)
 			}
 			for i, want := range tc.want {
-				other := types.ErrMalformedVersionPin()
+				var other error = types.ErrMalformedVersionPin()
 				if want == other {
 					other = ErrManifestImplementsMismatch()
 				}

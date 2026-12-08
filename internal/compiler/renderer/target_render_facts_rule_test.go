@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -73,7 +74,7 @@ func TestTheTargetRenderFactsRuleIsReachedAndHalts(t *testing.T) {
 
 	undeclared := ErrTargetRenderFactsNotDeclared
 	inAStep := ErrPipelineStepReadsTargetRenderFacts
-	others := []func() error{
+	others := []func() cerrors.Identity{
 		ErrTargetRenderFactsNotDeclared, ErrPipelineStepReadsTargetRenderFacts,
 		ErrCallerRenderFactsNotDeclared, ErrPipelineStepReadsCallerRenderFacts,
 	}
@@ -85,8 +86,8 @@ func TestTheTargetRenderFactsRuleIsReachedAndHalts(t *testing.T) {
 		declaresTargets bool
 		declaresCallers bool
 		scope           string
-		pair            [2]string    // the artifacts pair the capability's provider declares; zero: no provider
-		want            func() error // nil: admitted
+		pair            [2]string               // the artifacts pair the capability's provider declares; zero: no provider
+		want            func() cerrors.Identity // nil: admitted
 		wantRef         string
 		field           string
 	}{

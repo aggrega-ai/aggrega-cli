@@ -22,7 +22,7 @@ var errInheritanceMerge = cerrors.Register("extends-parent-unresolved", cerrors.
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
-func ErrCyclicExtension() error { return errCyclicExtension }
+func ErrCyclicExtension() cerrors.Identity { return errCyclicExtension }
 
 var errCyclicExtension = cerrors.Register("cyclic-extension", cerrors.Meta{
 	ShortCode: "E0202",
@@ -40,7 +40,7 @@ var errCyclicExtension = cerrors.Register("cyclic-extension", cerrors.Meta{
 // It is deliberately NOT named for the bound alone. The bare name would sit
 // alongside a same-named condition in the topology walk, and a reader resolving
 // either from the name would have no way to tell which walk reported.
-func ErrExtendsChainTooDeep() error { return errExtendsChainTooDeep }
+func ErrExtendsChainTooDeep() cerrors.Identity { return errExtendsChainTooDeep }
 
 var errExtendsChainTooDeep = cerrors.Register("extends-chain-too-deep", cerrors.Meta{
 	ShortCode: "E0220",
@@ -48,7 +48,7 @@ var errExtendsChainTooDeep = cerrors.Register("extends-chain-too-deep", cerrors.
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
-func ErrAssertionNameCollision() error { return errAssertionNameCollision }
+func ErrAssertionNameCollision() cerrors.Identity { return errAssertionNameCollision }
 
 var errAssertionNameCollision = cerrors.Register("assertion-name-collision", cerrors.Meta{
 	ShortCode: "E0201",
@@ -74,7 +74,7 @@ var errAssertionNameCollision = cerrors.Register("assertion-name-collision", cer
 //
 // Category: CATALOG_ERROR — the fault is in an authored catalog document's
 // schema block. Match with errors.Is(err, ErrUnknownSchemaPillar()).
-func ErrUnknownSchemaPillar() error { return errUnknownSchemaPillar }
+func ErrUnknownSchemaPillar() cerrors.Identity { return errUnknownSchemaPillar }
 
 var errUnknownSchemaPillar = cerrors.Register("unknown-schema-pillar", cerrors.Meta{
 	ShortCode: "E0267",

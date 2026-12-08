@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -148,8 +149,8 @@ func TestTheCallerRenderFactsRuleIsReachedAndHalts(t *testing.T) {
 		text     string
 		declares bool
 		scope    string
-		pair     [2]string    // the artifacts pair the capability's provider declares; zero: no provider
-		want     func() error // nil: admitted
+		pair     [2]string               // the artifacts pair the capability's provider declares; zero: no provider
+		want     func() cerrors.Identity // nil: admitted
 		wantRef  string
 		field    string
 	}{

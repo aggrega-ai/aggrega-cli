@@ -81,7 +81,7 @@ func ServedKinds() []string {
 // name a kind it serves. It is refused as the document is read, ahead of any
 // fetch, so a Release reaching such a Recipe stops before a source is resolved,
 // and checking the Recipe on its own refuses it too.
-func ErrUnknownKind() error { return errUnknownKind }
+func ErrUnknownKind() cerrors.Identity { return errUnknownKind }
 
 var errUnknownKind = cerrors.Register("unknown-source-kind", cerrors.Meta{
 	ShortCode: "E0186",

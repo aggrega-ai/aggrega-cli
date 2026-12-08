@@ -77,3 +77,13 @@ var errRaisedViaReExport = cerrors.Register("thing/via-re-export", cerrors.Meta{
 	ShortCode: "E9106",
 	Message:   "raised only through its second name",
 })
+
+// Published as the registered identity type rather than as error, which is the
+// spelling an accessor takes when a declared check names it as its sentinel. It
+// is the same accessor either way, and it is raised through the accessor.
+func ErrIdentityTyped() cerrors.Identity { return errIdentityTyped }
+
+var errIdentityTyped = cerrors.Register("thing/identity-typed", cerrors.Meta{
+	ShortCode: "E9112",
+	Message:   "published as the registered identity type",
+})

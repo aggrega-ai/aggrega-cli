@@ -33,7 +33,7 @@ import (
 // its Recipe's pipeline and the pipelines of the FeatureRecipes attached to it
 // as separate walks, each starting with no step outputs, so an id one of them
 // shares with another is not refused.
-func ErrDuplicatePipelineStepID() error { return errDuplicatePipelineStepID }
+func ErrDuplicatePipelineStepID() aggerrors.Identity { return errDuplicatePipelineStepID }
 
 var errDuplicatePipelineStepID = aggerrors.Register("duplicate-pipeline-step-id", aggerrors.Meta{
 	ShortCode: "E0370",

@@ -89,10 +89,13 @@ func lastSegment(dir string) string {
 //	func ErrX() error { return errX }              // declares, over a registration
 //	func ErrX() error { return otherpkg.ErrY() }   // re-exports another package's
 //
+// Either shape may return the registered identity type in place of error — see
+// [YieldsConditionAlone] — and is the same accessor whichever it returns.
+//
 // The signature is checked rather than the name alone. A name beginning "Err"
 // is not on its own evidence of an accessor — a package-level formatting or
 // predicate helper can share the prefix — and it is the empty parameter list
-// with a single unnamed `error` result that tells them apart.
+// with a single unnamed result naming a condition that tells them apart.
 //
 // A body forwarding to another accessor in the SAME package is deliberately not
 // recognised. Such a handle names an identity that is already reachable under
@@ -106,7 +109,7 @@ func Accessor(fd *ast.FuncDecl, imports map[string]string) (string, Target, bool
 		return "", none, false
 	}
 	name := fd.Name.Name
-	if !strings.HasPrefix(name, "Err") || !YieldsErrorAlone(fd.Type) {
+	if !strings.HasPrefix(name, "Err") || !YieldsConditionAlone(fd.Type, imports) {
 		return "", none, false
 	}
 	if len(fd.Body.List) != 1 {
@@ -137,10 +140,25 @@ func Accessor(fd *ast.FuncDecl, imports map[string]string) (string, Target, bool
 	return "", none, false
 }
 
-// YieldsErrorAlone reports whether the signature takes nothing and returns a
-// single unnamed error, which is the shape that distinguishes an accessor from
-// any other function sharing the name prefix.
-func YieldsErrorAlone(ft *ast.FuncType) bool {
+// ErrorsPackageDir is the module-relative directory of the package that declares
+// the registered identity type and the registration producing it.
+const ErrorsPackageDir = "pkg/errors"
+
+// identityTypeName is the name the package at [ErrorsPackageDir] declares the
+// registered identity type under.
+const identityTypeName = "Identity"
+
+// YieldsConditionAlone reports whether the signature takes nothing and returns a
+// single unnamed result naming a condition, which is the shape that distinguishes
+// an accessor from any other function sharing the name prefix.
+//
+// The result is error, or the registered identity type spelled through the file's
+// own import of [ErrorsPackageDir]; imports is that file's [ImportMap]. The two
+// publish the same identity for different callers: error publishes it for
+// matching, and the identity type publishes it for construction as well, which is
+// what a declared check's sentinel takes. A type of the same name from any other
+// package is not the identity type and is not read as one.
+func YieldsConditionAlone(ft *ast.FuncType, imports map[string]string) bool {
 	if ft.TypeParams != nil || (ft.Params != nil && len(ft.Params.List) != 0) {
 		return false
 	}
@@ -151,8 +169,14 @@ func YieldsErrorAlone(ft *ast.FuncType) bool {
 	if len(result.Names) != 0 {
 		return false
 	}
-	id, ok := result.Type.(*ast.Ident)
-	return ok && id.Name == "error"
+	switch t := result.Type.(type) {
+	case *ast.Ident:
+		return t.Name == "error"
+	case *ast.SelectorExpr:
+		pkg, ok := t.X.(*ast.Ident)
+		return ok && t.Sel.Name == identityTypeName && imports[pkg.Name] == ErrorsPackageDir
+	}
+	return false
 }
 
 // Source is one production Go file, parsed and classified for the raise

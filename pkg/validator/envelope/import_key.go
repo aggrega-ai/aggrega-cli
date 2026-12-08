@@ -49,7 +49,7 @@ import (
 //
 // Writing one entry of these maps as `{$import: …}` is a different refusal: the
 // schema refuses it, because an entry's value is text.
-func ErrImportKeyWhereNothingImports() error { return errImportKeyWhereNothingImports }
+func ErrImportKeyWhereNothingImports() aggerrors.Identity { return errImportKeyWhereNothingImports }
 
 var errImportKeyWhereNothingImports = aggerrors.Register("import-key-where-nothing-imports", aggerrors.Meta{
 	ShortCode: "E0383",
