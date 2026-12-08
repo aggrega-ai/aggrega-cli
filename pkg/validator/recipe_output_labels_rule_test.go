@@ -8,8 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
+	"github.com/aggrega-ai/aggrega-cli/pkg/validator/envelope"
 )
 
 // The two rules over a Recipe's output-label surface are gated between them on
@@ -235,7 +237,7 @@ func TestValidateRecipe_OutputLabels_LiteralBlockIsSettledBeforeThePromotedOne(t
 	if !strings.Contains(msg, `key "aggrega.ai/literal"`) {
 		t.Errorf("the literal block must be the one reported; got: %s", msg)
 	}
-	if !strings.Contains(msg, "rule output-labels,") {
+	if !strings.Contains(msg, "rule output-labels)") {
 		t.Errorf("the finding must carry the literal block's rule identifier; got: %s", msg)
 	}
 }
@@ -373,5 +375,43 @@ func TestValidateRecipe_OutputLabels_AbsentBlocksAreNotAViolation(t *testing.T) 
 
 	if err := validator.ValidateRecipe(renderableRecipe(), tFile); err != nil {
 		t.Fatalf("a Recipe declaring neither label block must be accepted; got: %v", err)
+	}
+}
+
+// TestValidationDiagnosticNamesLocatorOnce proves the recipe output-label
+// collision names its dotted locator once in what a reader sees: the source
+// pointer carries it, so the message beside it does not repeat it. A failure
+// read without a source pointer (its Error text) still says where it is.
+func TestValidationDiagnosticNamesLocatorOnce(t *testing.T) {
+	t.Parallel()
+
+	const locator = ".spec.outputComponentLabels.hosting"
+	r := withPromotedLabels(withLiteralLabels(renderableRecipe(), "hosting"), "hosting")
+	err := validator.ValidateRecipe(r, tFile)
+
+	var ce *cerrors.CompilerError
+	if !errors.As(err, &ce) {
+		t.Fatalf("want a *CompilerError; got %T: %v", err, err)
+	}
+	rendered := cerrors.CauseChain(err)
+	if n := strings.Count(rendered, locator); n != 1 {
+		t.Errorf("the rendered diagnostic must name %q once; got %d in: %s", locator, n, rendered)
+	}
+	if got := ce.Source().String(); !strings.Contains(got, tFile) {
+		t.Errorf("the head must name the document %q; got %q", tFile, got)
+	}
+
+	// A failure shown without a head has only its own text to say where it is,
+	// and a converted one carries the position in its source pointer instead.
+	bare := validator.NewShapeRuleError(validator.ShapeRuleViolation{
+		Kind: envelope.KindRecipe, Name: "test/foo", Path: locator,
+		Rule: "output-component-labels", Err: validator.ErrRecipeOutputComponentLabelCollision(),
+	})
+	if n := strings.Count(bare.Error(), locator); n != 1 {
+		t.Errorf("an error shown without a head must still name %q once; got %d in: %s", locator, n, bare.Error())
+	}
+	own := bare.ToCompilerError()
+	if n := strings.Count(own.Source().String()+" "+own.Message(), locator); n != 1 {
+		t.Errorf("a converted failure must name %q once; got %d", locator, n)
 	}
 }

@@ -234,6 +234,7 @@ func unknownSchemaPillarFailure(entityKind, entityName, filePath string, mapping
 	// carries its own locator; several keys return a join of them.
 	findings := make([]error, 0, len(failures))
 	for i, failure := range failures {
+		failure = failure.besideSource()
 		findings = append(findings, cerrors.Wrap(
 			failure,
 			cerrors.CatalogError,

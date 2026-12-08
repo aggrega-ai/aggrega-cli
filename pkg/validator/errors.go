@@ -164,6 +164,9 @@ type ValidationError struct {
 	kind   envelope.Kind
 	name   string
 	detail ValidationDetail
+	// positionInHead is set on a failure wrapped beneath a source pointer that
+	// already carries its position, so the failure's own text leaves it out.
+	positionInHead bool
 }
 
 // categoryFor resolves kind to the authoring domain a failure on it is
@@ -329,12 +332,13 @@ func (e *ValidationError) position() string {
 // this failure contributes and in what order — never the shape they are
 // rendered in.
 func (e *ValidationError) message() string {
+
 	values := make([]string, 0, 5)
 	values = append(values, e.entity())
 	if e.detail.Rule != "" {
 		values = append(values, "rule "+e.detail.Rule)
 	}
-	if position := e.position(); position != "" {
+	if position := e.position(); !e.positionInHead && position != "" {
 		values = append(values, "at "+position)
 	}
 	if e.detail.Constraint != "" {
@@ -344,6 +348,16 @@ func (e *ValidationError) message() string {
 		values = append(values, "got "+e.detail.Actual)
 	}
 	return cerrors.ComposeMessage(e.detail.Err, values, e.detail.Suggestion)
+}
+
+// besideSource returns the failure to wrap beneath a source pointer that carries
+// its position: the copy renders without the "at <position>" value, so the
+// pointer and the text do not name the same locator twice. errors.As still finds
+// a *ValidationError and errors.Is the same condition through it.
+func (e *ValidationError) besideSource() *ValidationError {
+	c := *e
+	c.positionInHead = true
+	return &c
 }
 
 // Error returns a formatted human-readable message. Never contains raw validator-library output.
@@ -375,10 +389,10 @@ func (e *ValidationError) Unwrap() error {
 // Key in SourceLocation.Locator. A failure supplying neither maps its FieldPath
 // into SourceLocation.File, which is a JSON-path-style locator (e.g.,
 // ".values.port") or the file the check read; the dual semantics is the same
-// as ResolverError.Field. The Message is exactly what Error() renders — one
-// composition feeding both surfaces, so the two cannot diverge and a chain walk
-// that suppresses a restatement is not defeated by two strings that say the
-// same thing differently.
+// as ResolverError.Field. The Message is what Error() renders without the
+// "at <position>" value: the source pointer already carries the position, so
+// the sentence does not name it a second time. Both surfaces come from one
+// composition, so they differ only by that value.
 //
 // Inner error chain preserved via cerrors.Wrap so errors.Is against the
 // validator's sentinel errors continues to match.
@@ -387,5 +401,6 @@ func (e *ValidationError) ToCompilerError() *cerrors.CompilerError {
 	if e.detail.File != "" || e.detail.Key != "" {
 		source = cerrors.SourceLocation{File: e.detail.File, Locator: e.detail.Key}
 	}
-	return cerrors.Wrap(e, categoryFor(e.kind), source, e.message())
+	beside := e.besideSource()
+	return cerrors.Wrap(beside, categoryFor(e.kind), source, beside.message())
 }

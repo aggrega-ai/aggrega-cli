@@ -317,11 +317,12 @@ func firstKeyedFailureOf(
 	}
 	// The conversion renders one failure per objection in the order they were
 	// raised, so the first failure and the first objection are about one key.
+	beside := failures[0].besideSource()
 	return cerrors.Wrap(
-		failures[0],
+		beside,
 		categoryFor(subject.Kind),
 		cerrors.SourceLocation{File: sourcePath, Locator: objections[0].Locator()},
-		failures[0].Error(),
+		beside.Error(),
 	)
 }
 

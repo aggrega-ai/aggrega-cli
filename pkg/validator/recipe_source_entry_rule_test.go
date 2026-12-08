@@ -108,8 +108,8 @@ func TestValidateRecipe_SourceEntry_PositionedAtTheEntry(t *testing.T) {
 	if sentence := validator.ErrEmptySource().Error(); !strings.HasPrefix(msg, sentence) {
 		t.Errorf("message must open with the registered sentence %q, got: %q", sentence, msg)
 	}
-	if !strings.Contains(msg, "Recipe "+tName+":"+tVer+", at .spec.source)") {
-		t.Errorf("message must name the Recipe and the entry's position: %q", msg)
+	if !strings.Contains(msg, "(Recipe "+tName+":"+tVer+")") || strings.Contains(msg, ".spec.source") {
+		t.Errorf("message must name the Recipe and leave the position to the source pointer: %q", msg)
 	}
 	for _, want := range []string{"omit the source field", "sourceless mode", "sourced mode"} {
 		if !strings.Contains(msg, want) {

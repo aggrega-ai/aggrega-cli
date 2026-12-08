@@ -58,7 +58,6 @@ func TestShapeRuleError_RoutesToCatalog(t *testing.T) {
 			for _, want := range []string{
 				tc.wantReference,
 				"rule values-mapping",
-				"at /path/to/recipe.yaml",
 				"declare a source: pointer alongside valuesMapping",
 			} {
 				if !strings.Contains(ce.Message(), want) {
@@ -69,10 +68,17 @@ func TestShapeRuleError_RoutesToCatalog(t *testing.T) {
 			if !stderrors.Is(ce, tc.sentinel) {
 				t.Errorf("errors.Is(ce, %v) = false, want true", tc.sentinel)
 			}
-			// The envelope's message and the failure's own text are one string,
-			// which is what keeps a rendered diagnostic from being said twice.
-			if ce.Message() != err.Error() {
-				t.Errorf("envelope message %q differs from Error() %q", ce.Message(), err.Error())
+			// The source pointer carries the position, so the envelope's message is
+			// the failure's own text without its "at <position>" value; the
+			// failure read without a pointer still says where it is.
+			if strings.Contains(ce.Message(), "/path/to/recipe.yaml") {
+				t.Errorf("envelope message repeats the position its source pointer carries: %q", ce.Message())
+			}
+			if want := strings.Replace(err.Error(), ", at /path/to/recipe.yaml", "", 1); ce.Message() != want {
+				t.Errorf("envelope message %q, want Error() without its position %q", ce.Message(), want)
+			}
+			if !strings.Contains(err.Error(), "at /path/to/recipe.yaml") {
+				t.Errorf("Error() must say where the failure is: %q", err.Error())
 			}
 		})
 	}
