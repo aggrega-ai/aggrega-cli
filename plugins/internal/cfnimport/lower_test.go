@@ -509,6 +509,9 @@ func TestLowerDynamicReferences(t *testing.T) {
 			Node: "DbSecret", What: "SecretString:password"},
 		"!Join ['', ['{{resolve:secretsmanager:', !Ref DbSecret, ':SecretString:password}}']]": cloudimport.Credential{
 			Node: "DbSecret", What: "SecretString:password"},
+		"!Sub '{{resolve:secretsmanager:${DbSecret}::password}}'": cloudimport.Credential{
+			Node: "DbSecret", What: "SecretString:password"},
+		"!Sub '{{resolve:secretsmanager:${DbSecret}}}'": cloudimport.Credential{Node: "DbSecret", What: "SecretString"},
 		"!Sub '{{resolve:secretsmanager:${Env}:SecretString:password}}'": cloudimport.Compose{
 			Parts: []cloudimport.Value{cloudimport.Text("{{resolve:secretsmanager:"), cloudimport.Param{Name: "Env"},
 				cloudimport.Text(":SecretString:password}}")}},

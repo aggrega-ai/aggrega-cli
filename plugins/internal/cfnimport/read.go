@@ -120,6 +120,7 @@ func (r *reader) read(s cloudimport.Settings) *cloudimport.Graph {
 	if sel.params != nil {
 		r.fill(params, sel.params)
 	}
+	r.typeParameters(params, t.file, sel.params)
 	g.Params = params
 	g.Nodes = r.nodes(t)
 	sort.SliceStable(g.Nodes, func(i, j int) bool { return g.Nodes[i].ID < g.Nodes[j].ID })

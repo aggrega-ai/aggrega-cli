@@ -4,6 +4,8 @@
 package cfnimport
 
 import (
+	"encoding/json"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -149,4 +151,79 @@ func (r *reader) notRead(h *handed, at, message string) {
 	d := cloudimport.Report(cloudimport.CodeValueNotCarried, message)
 	d.SourceRef = h.name() + "#" + at
 	r.note(d)
+}
+
+// numberText matches the text CloudFormation reads as a number: an integer or
+// a decimal, written as a JSON number is.
+var numberText = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?$`)
+
+// typeParameters writes each default, supplied value and allowed value of the
+// parameters params in the type the parameter declares, as CloudFormation
+// reads every parameter value as text: a Number's text that is a number
+// becomes that JSON number, its digits as written, and a String's value
+// written as a number or a boolean becomes its text. A Number value that is no
+// number is not carried: no default, supplied value or allowed value is
+// written for it, and a value-not-carried warning names it and where it is
+// read. A list, a Systems Manager value and a parameter naming an existing
+// resource keep the value as read. file is the template that declares the
+// parameters and supplied the parameters file, nil where there is none.
+func (r *reader) typeParameters(params []cloudimport.Parameter, file string, supplied *handed) {
+	for i := range params {
+		p := &params[i]
+		var number bool
+		switch {
+		case p.Pointer || isList(p.Type) || isSSMValue(p.Type):
+			continue
+		case strings.EqualFold(p.Type, "Number"):
+			number = true
+		case p.Type != "String":
+			continue
+		}
+		typed := func(raw json.RawMessage, where, ref string) (json.RawMessage, bool) {
+			text, isText := schemadraft.JSONText(raw)
+			switch {
+			case !number && isText:
+				return raw, true
+			case !number:
+				return importer.String(string(raw)), true
+			case isText && numberText.MatchString(strings.TrimSpace(text)):
+				return json.RawMessage(strings.TrimSpace(text)), true
+			case !isText && numberText.MatchString(string(raw)):
+				return raw, true
+			}
+			shown := text
+			if !isText {
+				shown = string(raw)
+			}
+			d := cloudimport.Report(cloudimport.CodeValueNotCarried, "the parameter "+p.Name+" is a Number and "+
+				where+" gives it the value "+strconv.Quote(shown)+", which is no number, so it is not carried: write "+
+				"a whole or decimal number such as 300 or 0.5")
+			d.SourceRef = ref
+			r.note(d)
+			return nil, false
+		}
+		retype := func(v cloudimport.Value, where, ref string) cloudimport.Value {
+			lit, ok := v.(cloudimport.Literal)
+			if !ok {
+				return v
+			}
+			raw, ok := typed(lit.JSON, where, ref)
+			if !ok {
+				return nil
+			}
+			return literal(raw)
+		}
+		where, at := "the template "+file, file+"#"+jsonPointer("Parameters", p.Name)
+		p.Default = retype(p.Default, where, at+"/Default")
+		if supplied != nil {
+			p.Supplied = retype(p.Supplied, "the parameters file "+supplied.name(), supplied.name())
+		}
+		var allowed []json.RawMessage
+		for _, a := range p.Allowed {
+			if raw, ok := typed(a, where, at+"/AllowedValues"); ok {
+				allowed = append(allowed, raw)
+			}
+		}
+		p.Allowed = allowed
+	}
 }

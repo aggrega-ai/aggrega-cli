@@ -677,8 +677,11 @@ func (l *lowerer) credential(v cloudimport.Value) (cloudimport.Credential, bool)
 		return cloudimport.Credential{}, false
 	}
 	what := strings.TrimRight(strings.TrimPrefix(strings.TrimSuffix(rest, "}}"), ":"), ":")
-	if what == "" {
+	switch {
+	case what == "":
 		what = "SecretString"
+	case strings.HasPrefix(what, ":"):
+		what = "SecretString" + what
 	}
 	return cloudimport.Credential{Node: ref.Node, What: what}, true
 }
