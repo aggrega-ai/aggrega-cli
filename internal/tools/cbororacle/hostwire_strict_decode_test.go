@@ -58,9 +58,17 @@ func TestDecodeCBORStrictRefusesAForeignEnvelope(t *testing.T) {
 	verdictEnvelope := encodeCanonical(t, abi.PolicyOutput{
 		Results: []abi.Diagnostic{{Severity: "halt", Message: "denied"}},
 	})
-	patchEnvelope := encodeCanonical(t, topology.MutatorOutput{
-		Patches: []json.RawMessage{json.RawMessage(`{"op":"add","path":"/x","value":"y"}`)},
-	})
+	// map(2){ "patches": array(0), "results": array(0) } — the label-transform
+	// envelope's "patches" key is the one this verdict shape does not declare;
+	// "results" is present so the verdict shape's own required key is satisfied
+	// and the lenient read has nothing to refuse but the strictness.
+	patchEnvelope := []byte{
+		0xa2,
+		0x67, 'p', 'a', 't', 'c', 'h', 'e', 's',
+		0x80,
+		0x67, 'r', 'e', 's', 'u', 'l', 't', 's',
+		0x80,
+	}
 
 	t.Run("a verdict envelope is not the label-transform shape", func(t *testing.T) {
 		t.Parallel()
@@ -100,7 +108,7 @@ func TestDecodeCBORStrictRefusesAForeignEnvelope(t *testing.T) {
 		if err := lenient.DecodeCBOR(patchEnvelope); err != nil {
 			t.Fatalf("the lenient entry point must still skip an undeclared key, not refuse it: %v", err)
 		}
-		if lenient.Results != nil {
+		if len(lenient.Results) != 0 {
 			t.Errorf("the lenient read produced %d verdict(s); the hazard being guarded is that it produces none",
 				len(lenient.Results))
 		}
@@ -172,15 +180,20 @@ func TestDecodeCBORStrictReadsTopLevelKeysOnly(t *testing.T) {
 		0x68, 'v', 'e', 'r', 'd', 'i', 'c', 't', 's',
 		0x80,
 	}
-	// map(1){ "results": array(1)[ map(1){ "zzz": 0 } ] } — declared at the top
-	// level, undeclared one level down.
+	// map(1){ "results": array(1)[ map(3){ "zzz": 0, "message": "m",
+	// "severity": "halt" } ] } — declared at the top level, with an undeclared
+	// key one level down beside the diagnostic's required keys.
 	nestedUndeclared := []byte{
 		0xa1,
 		0x67, 'r', 'e', 's', 'u', 'l', 't', 's',
 		0x81,
-		0xa1,
+		0xa3,
 		0x63, 'z', 'z', 'z',
 		0x00,
+		0x67, 'm', 'e', 's', 's', 'a', 'g', 'e',
+		0x61, 'm',
+		0x68, 's', 'e', 'v', 'e', 'r', 'i', 't', 'y',
+		0x64, 'h', 'a', 'l', 't',
 	}
 
 	var refuse abi.PolicyOutput
