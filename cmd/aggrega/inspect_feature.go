@@ -10,6 +10,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredshape"
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
@@ -25,7 +26,7 @@ import (
 //   - levelList: identifier plus usesSchema socket names.
 //   - levelDefault: schema, uses sockets, secret slots, targeting, labels.
 //   - levelDetail: adds interoperability and assertions.
-func renderFeatureFile(_ context.Context, _ *workspaceconfig.ResolvedWorkspace, path string, data []byte, _ []string, opts inspectOptions) error {
+func renderFeatureFile(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, path string, data []byte, catalogDirs []string, opts inspectOptions) error {
 	if opts.output == outputYAML {
 		return emitYAMLRoundTrip(opts, path, data)
 	}
@@ -49,7 +50,11 @@ func renderFeatureFile(_ context.Context, _ *workspaceconfig.ResolvedWorkspace, 
 		fmt.Fprintln(opts.out, "Credential Feature — fills a featuresSchema slot")
 	}
 
-	if err := renderSchemaBody(opts, "Schema:", feat.Spec.Schema); err != nil {
+	if feat.Spec.Extends != "" {
+		if err := renderComposedFeatureSchema(ctx, rw, identifier, feat.Spec.Extends, catalogDirs, opts); err != nil {
+			return err
+		}
+	} else if err := renderSchemaBody(opts, "Schema:", feat.Spec.Schema); err != nil {
 		return err
 	}
 
@@ -101,6 +106,34 @@ func renderFeatureFile(_ context.Context, _ *workspaceconfig.ResolvedWorkspace, 
 				fmt.Fprintf(opts.out, "  - %s\n", name)
 			}
 		}
+	}
+	return nil
+}
+
+// renderComposedFeatureSchema prints the schema an extending Feature has after
+// its base composes into it, read from the catalog's effective-schema view that
+// the conformance reading uses. The catalog is loaded with extends resolved, so
+// a base the catalog dirs do not hold halts the inspection with the error that
+// names it rather than printing a partial schema. A Feature the catalog does
+// not hold by its own identifier has no composed view; the output says so and
+// names the base it could not fold in.
+func renderComposedFeatureSchema(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, identifier, extends string, catalogDirs []string, opts inspectOptions) error {
+	lookup, _, _, err := aggregateTopologyInputs(ctx, rw, catalogDirs)
+	if err != nil {
+		return err
+	}
+	composed, ok := resolver.CompileFeatureSchema(lookup, identifier)
+	if !ok {
+		fmt.Fprintf(opts.out, "Schema: (not composed: %s is not in the catalog, so what it inherits from %s is not shown)\n", identifier, extends)
+		return nil
+	}
+	out, err := yaml.Marshal(composed)
+	if err != nil {
+		return fmt.Errorf("render composed schema: %w", err)
+	}
+	fmt.Fprintf(opts.out, "Schema (composed with %s):\n", extends)
+	for _, line := range splitTrimmedLines(string(out)) {
+		fmt.Fprintf(opts.out, "  %s\n", line)
 	}
 	return nil
 }
