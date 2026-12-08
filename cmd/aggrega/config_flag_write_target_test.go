@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -341,5 +342,86 @@ func replaceStdin(t *testing.T, answer string) (*os.File, func()) {
 	return r, func() {
 		os.Stdin = prev
 		_ = r.Close()
+	}
+}
+
+// withMissingNamedConfig is newNamedConfigCase with the named file removed, so
+// the pointer names a file a write command is about to create.
+func withMissingNamedConfig(t *testing.T) namedConfigCase {
+	t.Helper()
+	c := newNamedConfigCase(t, "workspace: {}\n")
+	if err := os.Remove(c.named); err != nil {
+		t.Fatalf("clear the named config so the command may create it: %v", err)
+	}
+	return c
+}
+
+// runPointedByEnvironment executes the real command tree with AGGREGA_CONFIG
+// naming the case's file and no --config flag.
+func (c namedConfigCase) runPointedByEnvironment(t *testing.T, args ...string) {
+	t.Helper()
+	t.Setenv("AGGREGA_CONFIG", c.named)
+	var out bytes.Buffer
+	root := newRootCmd()
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetIn(strings.NewReader(""))
+	root.SetArgs(append([]string{"--workspace-root", c.root}, args...))
+	if err := root.Execute(); err != nil {
+		t.Fatalf("AGGREGA_CONFIG=%s aggrega %s: %v\n%s", c.named, strings.Join(args, " "), err, out.String())
+	}
+}
+
+// TestRegistryAddCreatesAMissingConfigTarget proves registry add creates the
+// file --config names when it does not exist yet, as config init does.
+func TestRegistryAddCreatesAMissingConfigTarget(t *testing.T) {
+	c := withMissingNamedConfig(t)
+	c.runNamed(t, "registry", "add", "named.example.com", "--fetch-trust=false")
+	c.assertNamedChanged(t, "named.example.com")
+}
+
+// TestRegistryAddCreatesAMissingEnvironmentConfigTarget proves the environment
+// variable behaves as the flag does for a write command.
+func TestRegistryAddCreatesAMissingEnvironmentConfigTarget(t *testing.T) {
+	c := withMissingNamedConfig(t)
+	c.runPointedByEnvironment(t, "registry", "add", "named.example.com", "--fetch-trust=false")
+	c.assertNamedChanged(t, "named.example.com")
+}
+
+// TestPluginAddCreatesAMissingConfigTarget proves plugin add creates the file
+// --config names when it does not exist yet.
+func TestPluginAddCreatesAMissingConfigTarget(t *testing.T) {
+	c := withMissingNamedConfig(t)
+	withCLIRegistrations(t, nil)
+	withSearchTarget(t, fakeRepoLister{repos: []string{"plugin/cli/moo"}}, nil)
+	withTagLister(t, []string{"1.0.0"})
+	withInstallSeams(t,
+		fixedFetch("oci://hub.aggrega.ai/plugin/cli/moo:1.0.0", []byte("guest-bytes")),
+		fixedDescribe(cliDesc("moo", "Print a greeting")))
+
+	c.runNamed(t, "plugin", "add", "cli", "moo", "--yes")
+	c.assertNamedChanged(t, "plugin/cli/moo")
+}
+
+// TestReadCommandStillRefusesAMissingConfigTarget pins that a command which
+// only reads still halts on a named file that does not exist, and creates none.
+func TestReadCommandStillRefusesAMissingConfigTarget(t *testing.T) {
+	c := withMissingNamedConfig(t)
+	var out bytes.Buffer
+	root := newRootCmd()
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetIn(strings.NewReader(""))
+	root.SetArgs([]string{"--config", c.named, "--workspace-root", c.root, "config", "show"})
+	err := root.Execute()
+	var missing *workspaceconfig.GlobalConfigNotFoundError
+	if !errors.As(err, &missing) {
+		t.Fatalf("config show over a missing --config: want a GlobalConfigNotFoundError, got %v", err)
+	}
+	if missing.Path() != c.named {
+		t.Errorf("the halt names %q, want %q", missing.Path(), c.named)
+	}
+	if _, statErr := os.Stat(c.named); !os.IsNotExist(statErr) {
+		t.Errorf("a read command created the named file (stat err %v)", statErr)
 	}
 }

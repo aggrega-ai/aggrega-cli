@@ -100,7 +100,7 @@ it verified, which is a record the machine maintains rather than content you
 edit.`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			rw, err := workspaceFromContext(cmd.Context())
+			rw, err := writeCommandWorkspace(cmd.Context())
 			if err != nil {
 				return err
 			}

@@ -349,7 +349,7 @@ so, and a manual policy registers offline exactly as it does online.
 Existing settings in the target config file are preserved.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			rw, err := workspaceFromContext(cmd.Context())
+			rw, err := writeCommandWorkspace(cmd.Context())
 			if err != nil {
 				return err
 			}

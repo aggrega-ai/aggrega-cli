@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -352,6 +353,22 @@ func workspaceFromContext(ctx context.Context) (*workspaceconfig.ResolvedWorkspa
 		return nil, fmt.Errorf("internal: workspace resolver not attached to command context")
 	}
 	return l.get()
+}
+
+// writeCommandWorkspace is workspaceFromContext for a command that writes the
+// global configuration file and so may be pointed, by --config or AGGREGA_CONFIG,
+// at one it is about to create. It resolves the workspace as every command does;
+// only when the named file does not exist does it resolve without the global
+// layer, which is the resolution `config init` seeds from, so the write can
+// create the file. A command that only reads uses workspaceFromContext and halts
+// on that file, because there is nothing there to read.
+func writeCommandWorkspace(ctx context.Context) (*workspaceconfig.ResolvedWorkspace, error) {
+	rw, err := workspaceFromContext(ctx)
+	var missing *workspaceconfig.GlobalConfigNotFoundError
+	if errors.As(err, &missing) {
+		return configInitWorkspace(ctx)
+	}
+	return rw, err
 }
 
 // workspaceForSubject is workspaceFromContext for a command about one Release or
