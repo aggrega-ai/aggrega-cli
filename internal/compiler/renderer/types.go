@@ -336,7 +336,9 @@ type ProvidesContextBlock struct {
 // PathTemplateContext is the render context a Release boundary's `directory:` and
 // `subDirectory:` templates are evaluated against. It is the single home of the
 // variable set those templates may read: the names come from these json tags, and
-// each surface states only which of them it refuses.
+// each surface states only which of them it refuses. A test walks these tags against
+// the published path-template-context schema in both directions, so a name added to
+// one without the other fails.
 //
 // No field carries omitempty, and that is load-bearing rather than an oversight.
 // The surface renders under missingkey=error, so an omitted key halts naming the
