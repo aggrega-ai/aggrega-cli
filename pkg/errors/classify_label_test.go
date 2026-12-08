@@ -10,11 +10,8 @@ import "testing"
 // classified the way the kind itself is, and a label with no name is the kind
 // alone, with no trailing space.
 func TestEntityLabelRoundTripsThroughTheClassifier(t *testing.T) {
-	for _, kind := range []string{"Aggregate", "Release", "Manifest", "Recipe", "Component", "Feature", "FeatureRecipe"} {
-		want, ok := ClassifyEntityKind(kind)
-		if !ok {
-			t.Fatalf("ClassifyEntityKind(%q) reported the kind uncovered", kind)
-		}
+	for _, m := range entityKindCategories {
+		kind, want := m.kind, m.category
 		got, ok := ClassifyEntityCategory(EntityLabel(kind, "my-name"))
 		if !ok || got != want {
 			t.Errorf("ClassifyEntityCategory(EntityLabel(%q, ...)) = %v, %v; want %v, true", kind, got, ok, want)

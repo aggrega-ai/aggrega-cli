@@ -34,21 +34,35 @@ import "strings"
 //     Each is catalog content; violations are catalog-author-domain.
 //
 // The kinds behind each arm are deliberately not counted in this comment. The
-// switch below is the statement of how many there are, and a number written
+// table below is the statement of how many there are, and a number written
 // beside it reads as current while lagging the set it counts.
 //
 // Every other kind, the empty kind included, reports false. Extend the
 // mapping when a new entity kind starts carrying categorised faults.
 func ClassifyEntityKind(kind string) (Category, bool) {
-	switch kind {
-	case "Aggregate":
-		return DeveloperError, true
-	case "Release", "Manifest":
-		return OpsError, true
-	case "Recipe", "Component", "Feature", "FeatureRecipe":
-		return CatalogError, true
+	for _, m := range entityKindCategories {
+		if m.kind == kind {
+			return m.category, true
+		}
 	}
 	return "", false
+}
+
+// entityKindCategories is the ordered kind-to-Category table
+// [ClassifyEntityKind] reads. It is the one list of the kinds the mapping
+// covers, so a caller that must range over every covered kind ranges over this
+// table rather than keeping a second list.
+var entityKindCategories = []struct {
+	kind     string
+	category Category
+}{
+	{"Aggregate", DeveloperError},
+	{"Release", OpsError},
+	{"Manifest", OpsError},
+	{"Recipe", CatalogError},
+	{"Component", CatalogError},
+	{"Feature", CatalogError},
+	{"FeatureRecipe", CatalogError},
 }
 
 // ClassifyEntityCategory returns the Category for an entity reference

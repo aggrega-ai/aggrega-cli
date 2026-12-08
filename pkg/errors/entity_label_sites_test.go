@@ -104,20 +104,16 @@ func leadingKindLiteral(e ast.Expr, format bool) bool {
 	if err != nil {
 		return false
 	}
-	for _, kind := range entityLabelKinds {
-		if format && s == kind+" %s" {
+	for _, m := range entityKindCategories {
+		if format && s == m.kind+" %s" {
 			return true
 		}
-		if !format && s == kind+" " {
+		if !format && s == m.kind+" " {
 			return true
 		}
 	}
 	return false
 }
-
-// entityLabelKinds are the kinds ClassifyEntityKind maps; a hand-spelled label
-// for any of them is the defect the scan looks for.
-var entityLabelKinds = []string{"Aggregate", "Release", "Manifest", "Recipe", "Component", "Feature", "FeatureRecipe"}
 
 // TestEntityLabelsAreBuiltByOneConstructor holds every finding's entity label
 // to EntityLabel: no non-test Go under pkg/ or internal/ spells "<Kind> %s" or
