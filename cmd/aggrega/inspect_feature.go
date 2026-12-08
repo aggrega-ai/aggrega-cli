@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 
@@ -51,7 +52,7 @@ func renderFeatureFile(ctx context.Context, rw *workspaceconfig.ResolvedWorkspac
 	}
 
 	if feat.Spec.Extends != "" {
-		if err := renderComposedFeatureSchema(ctx, rw, identifier, feat.Spec.Extends, catalogDirs, opts); err != nil {
+		if err := renderComposedFeatureSchema(ctx, rw, identifier, feat, catalogDirs, opts); err != nil {
 			return err
 		}
 	} else if err := renderSchemaBody(opts, "Schema:", feat.Spec.Schema); err != nil {
@@ -114,28 +115,43 @@ func renderFeatureFile(ctx context.Context, rw *workspaceconfig.ResolvedWorkspac
 // its base composes into it, read from the catalog's effective-schema view that
 // the conformance reading uses. The catalog is loaded with extends resolved, so
 // a base the catalog dirs do not hold halts the inspection with the error that
-// names it rather than printing a partial schema. A Feature the catalog does
-// not hold by its own identifier has no composed view; the output says so and
-// names the base it could not fold in.
-func renderComposedFeatureSchema(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, identifier, extends string, catalogDirs []string, opts inspectOptions) error {
+// names it rather than printing a partial schema.
+//
+// The composed view belongs to the catalog's copy of the Feature. A file the
+// catalog does not hold under its own identifier, or one whose extends or schema
+// differs from the catalog's copy, has no composed view of its own: the output
+// names the base it could not fold in and prints the schema the file authors, so
+// one file never shows another file's schema.
+func renderComposedFeatureSchema(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, identifier string, feat types.Feature, catalogDirs []string, opts inspectOptions) error {
 	lookup, _, _, err := aggregateTopologyInputs(ctx, rw, catalogDirs)
 	if err != nil {
 		return err
 	}
-	composed, ok := resolver.CompileFeatureSchema(lookup, identifier)
-	if !ok {
-		fmt.Fprintf(opts.out, "Schema: (not composed: %s is not in the catalog, so what it inherits from %s is not shown)\n", identifier, extends)
+	if composed, ok := resolver.CompileFeatureSchema(lookup, identifier); ok && sameAuthoredFeatureSchema(lookup, identifier, feat) {
+		out, err := yaml.Marshal(composed)
+		if err != nil {
+			return fmt.Errorf("render composed schema: %w", err)
+		}
+		fmt.Fprintf(opts.out, "Schema (composed with %s):\n", feat.Spec.Extends)
+		for _, line := range splitTrimmedLines(string(out)) {
+			fmt.Fprintf(opts.out, "  %s\n", line)
+		}
 		return nil
 	}
-	out, err := yaml.Marshal(composed)
-	if err != nil {
-		return fmt.Errorf("render composed schema: %w", err)
+	fmt.Fprintf(opts.out, "Not composed: this file is not the catalog's %s, so what it inherits from %s is not shown.\n", identifier, feat.Spec.Extends)
+	return renderSchemaBody(opts, "Schema (as authored):", feat.Spec.Schema)
+}
+
+// sameAuthoredFeatureSchema reports whether the catalog's Feature of this
+// identifier authors the same extends and schema as feat.
+func sameAuthoredFeatureSchema(lookup resolver.CatalogLookup, identifier string, feat types.Feature) bool {
+	held, ok := lookup.Feature(identifier)
+	if !ok || held.Spec.Extends != feat.Spec.Extends {
+		return false
 	}
-	fmt.Fprintf(opts.out, "Schema (composed with %s):\n", extends)
-	for _, line := range splitTrimmedLines(string(out)) {
-		fmt.Fprintf(opts.out, "  %s\n", line)
-	}
-	return nil
+	heldSchema, err1 := yaml.Marshal(&held.Spec.Schema)
+	fileSchema, err2 := yaml.Marshal(&feat.Spec.Schema)
+	return err1 == nil && err2 == nil && bytes.Equal(heldSchema, fileSchema)
 }
 
 // renderTargeting prints the Feature's component-targeting surface: appliesTo

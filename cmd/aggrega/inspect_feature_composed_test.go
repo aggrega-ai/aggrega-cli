@@ -119,7 +119,38 @@ func TestInspectFeatureOutsideTheCatalogNamesTheBaseItCouldNotFoldIn(t *testing.
 		filepath.Join(elsewhere, "child.yaml"), []string{catDir}, testInspectOptions(&buf)); err != nil {
 		t.Fatalf("inspect: %v", err)
 	}
-	if out := buf.String(); !strings.Contains(out, "not composed") || !strings.Contains(out, "probe/base:1.0.0") {
+	out := buf.String()
+	if !strings.Contains(out, "Not composed") || !strings.Contains(out, "probe/base:1.0.0") {
 		t.Errorf("output must say the schema is not composed and name probe/base:1.0.0; got:\n%s", out)
+	}
+	if !strings.Contains(out, "childkey") {
+		t.Errorf("output must still print the file's authored schema; got:\n%s", out)
+	}
+}
+
+// TestInspectFeatureCopyOfACatalogFeatureShowsItsOwnSchema proves a file outside
+// the catalog that shares its identifier with a catalog Feature, and authors a
+// key the catalog copy lacks, shows its own schema and not the catalog copy's
+// composition.
+func TestInspectFeatureCopyOfACatalogFeatureShowsItsOwnSchema(t *testing.T) {
+	t.Parallel()
+	catDir := writeBareNameCatalog(t, map[string]string{
+		"base.yaml":  composedBaseFeatureFixture,
+		"child.yaml": composedChildFeatureFixture,
+	})
+	copyBody := strings.Replace(composedChildFeatureFixture, "childkey: { type: string }",
+		"childkey: { type: string }\n      copykey: { type: string }", 1)
+	elsewhere := writeBareNameCatalog(t, map[string]string{"child.yaml": copyBody})
+	var buf bytes.Buffer
+	if err := dispatchInspect(context.Background(), resolveTempWorkspace(t, tempWorkspaceOptions{}),
+		filepath.Join(elsewhere, "child.yaml"), []string{catDir}, testInspectOptions(&buf)); err != nil {
+		t.Fatalf("inspect: %v", err)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "copykey") {
+		t.Errorf("output must show the copy's own key copykey; got:\n%s", out)
+	}
+	if strings.Contains(out, "basekey") {
+		t.Errorf("output must not show the catalog copy's composition; got:\n%s", out)
 	}
 }
