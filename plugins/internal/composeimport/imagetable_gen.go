@@ -7,7 +7,7 @@ package composeimport
 
 // TableRevision is the aggrega-hub revision whose Compose Recipes and
 // Components the image table was generated from.
-const TableRevision = "b90d8a27764785bb314595ad8c1493b1ae6423aa"
+const TableRevision = "eb589b8d04ae3a4bc226254051260df5bb2684fb"
 
 // imageTable maps each image repository the main container of a Compose
 // Recipe of the hub names literally to the Component the Recipe implements,
@@ -102,10 +102,12 @@ var imageTable = []imageRow{
 		"security.aggrega.ai/text-anonymization":  "anonymizer",
 	}, Tag: "engine_version", Host: "host"},
 	{Repository: "ghcr.io/ferretdb/ferretdb", Component: "core/datastore/ferretdb", Traits: map[string]string{
+		"component.aggrega.ai/hosting":            "self-hosted",
 		"component.aggrega.ai/type":               "stateful-server",
 		"component.aggrega.ai/upstream-licensing": "osi-approved",
 	}, Tag: "engine_version", Host: "host"},
 	{Repository: "ghcr.io/ferretdb/postgres-documentdb", Component: "core/datastore/documentdb", Traits: map[string]string{
+		"component.aggrega.ai/hosting":            "self-hosted",
 		"component.aggrega.ai/type":               "stateful-server",
 		"component.aggrega.ai/upstream-licensing": "osi-approved",
 	}, Tag: "engine_version", Values: map[string]string{
@@ -283,6 +285,7 @@ var imageTable = []imageRow{
 		"datastore.aggrega.ai/engine":             "vector",
 	}, Tag: "engine_version", Host: "host"},
 	{Repository: "quay.io/coreos/etcd", Component: "core/datastore/etcd", Traits: map[string]string{
+		"component.aggrega.ai/hosting":            "self-hosted",
 		"component.aggrega.ai/type":               "stateful-server",
 		"component.aggrega.ai/upstream-licensing": "osi-approved",
 	}, Tag: "engine_version", Values: map[string]string{
