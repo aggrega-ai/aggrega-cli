@@ -210,8 +210,9 @@ func TestIntegration_ARePullRecordsAgainASignatureFactTheLockfileLost(t *testing
 }
 
 // unstamped returns the canonical bytes of the lockfile b holds with its
-// generated_at stamp cleared, written through the lockfile's own serializer, so two
-// lockfiles compare equal exactly when they record the same thing.
+// generated_at stamp set to one fixed, schema-valid instant, written through the
+// lockfile's own serializer, so two lockfiles compare equal exactly when they record
+// the same thing.
 func unstamped(t *testing.T, b []byte) []byte {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "release.lock")
@@ -222,7 +223,7 @@ func unstamped(t *testing.T, b []byte) []byte {
 	if err != nil {
 		t.Fatalf("load the lockfile: %v", err)
 	}
-	lf.GeneratedAt = ""
+	lf.GeneratedAt = "1970-01-01T00:00:00Z"
 	if err := lockfile.WriteLockfile(path, lf); err != nil {
 		t.Fatalf("write the unstamped lockfile: %v", err)
 	}
