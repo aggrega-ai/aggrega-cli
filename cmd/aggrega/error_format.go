@@ -558,27 +558,18 @@ func indentCausedBy(block string, depth int) string {
 // a category is absent when there is no concern to route the reader to — which
 // is not the same as the failure being no fault of an authored artifact, since
 // several categories name a concern rather than an authoring surface and are
-// printed for exactly such failures. With both absent the brackets are omitted
-// too, because empty brackets assert that a head was expected and is missing,
-// which is a different thing from a head with nothing to say.
+// printed for exactly such failures. With both absent there is no head, and the
+// source pointer or the message leads.
 //
-// The tokens are joined rather than formatted into a fixed shape, so a token
-// added beside them needs no new arm here and no count to keep in step.
+// The head itself is cerrors.Head's, the one spelling every surface printing a
+// halting failure shares, so this diagnostic and the one-line forms of the same
+// failure open alike.
 func renderCompilerError(ce *cerrors.CompilerError, shortCode string) string {
 	if ce == nil {
 		return ""
 	}
 	var b strings.Builder
-	tokens := make([]string, 0, 2)
-	if ce.Category() != "" {
-		tokens = append(tokens, string(ce.Category()))
-	}
-	if shortCode != "" {
-		tokens = append(tokens, shortCode)
-	}
-	if len(tokens) > 0 {
-		fmt.Fprintf(&b, "[%s]", strings.Join(tokens, " "))
-	}
+	b.WriteString(cerrors.Head(ce.Category(), shortCode))
 	if src := ce.Source().String(); src != "" {
 		if b.Len() > 0 {
 			b.WriteString(" ")

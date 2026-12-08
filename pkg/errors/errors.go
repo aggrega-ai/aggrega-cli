@@ -280,13 +280,17 @@ func (e *CompilerError) Context() map[string]any {
 // no authoring surface to name — and this string is re-wrapped into enclosing
 // frames, so the wrong claim would be carried up rather than left where it was
 // made.
+//
+// The head is [Head]'s over the category alone. A frame names its own concern
+// and not the condition: the short code belongs once to the head of the whole
+// failure, and [HeadedCauseChain] writes it into the first frame's bracket.
 func (e *CompilerError) Error() string {
 	if e == nil {
 		return "<nil>"
 	}
 	var head string
 	if e.category != "" {
-		head = fmt.Sprintf("[%s] ", e.category)
+		head = Head(e.category, "") + " "
 	}
 	src := e.source.String()
 	if src == "" {
@@ -348,6 +352,11 @@ func CauseChain(err error) string {
 // wraps. Where that envelope carries no category there is no bracket to write
 // into, and the code opens the line as a bracket of its own, which is how the
 // terminal heads a failure that crossed no categorising boundary.
+//
+// Every bracket here is [Head]'s: the one searched for is the head a frame's own
+// Error writes, and the one written in its place is the head over both tokens.
+// The search finds the frame's bracket because both sides spell it through the
+// same function.
 func HeadedCauseChain(err error) string {
 	text := CauseChain(err)
 	code := QualifiedShortCodeOf(err)
@@ -356,12 +365,52 @@ func HeadedCauseChain(err error) string {
 	}
 	var head *CompilerError
 	if stderrors.As(err, &head) && head != nil && head.category != "" {
-		bracket := "[" + string(head.category) + "]"
+		bracket := Head(head.category, "")
 		if i := strings.Index(text, bracket); i >= 0 {
-			return text[:i] + "[" + string(head.category) + " " + code + "]" + text[i+len(bracket):]
+			return text[:i] + Head(head.category, code) + text[i+len(bracket):]
 		}
 	}
-	return "[" + code + "] " + text
+	return Head("", code) + " " + text
+}
+
+// Head returns the bracketed head a halting diagnostic opens with: the category
+// and the short code, joined by a space inside one pair of brackets, as in
+// `[CATALOG_ERROR E0215]`.
+//
+// Either token may be empty, and an empty one is omitted rather than stood in
+// for: `[CATALOG_ERROR]` for a failure filed under a concern that names no
+// registered condition, `[E0215]` for one naming a condition that crossed no
+// categorising boundary. With both empty it returns the empty string, brackets
+// included, because empty brackets would claim that a head was expected and is
+// missing, which is a different statement from a failure with nothing to put in
+// one.
+//
+// It is the one place a head is spelled. The terminal's multi-line diagnostic,
+// the one-line form [HeadedCauseChain] composes, and [CompilerError.Error] each
+// write what it returns, so one failure carries one head on every surface that
+// prints it. Which tokens a surface passes is that surface's decision, because
+// it depends on where the text will sit: a frame passes no short code, and the
+// terminal passes one only for the diagnostic that leads. A short code is passed
+// as it is printed, qualified by the raising plugin as [QualifiedShortCodeOf]
+// composes it.
+//
+// An advisory line carries no head: the head names the concern a reader must
+// act on and the condition that stopped the run, and an advisory stops nothing.
+//
+// The tokens are joined rather than formatted into a fixed shape, so a token
+// added beside them needs no new arm here.
+func Head(category Category, shortCode string) string {
+	tokens := make([]string, 0, 2)
+	if category != "" {
+		tokens = append(tokens, string(category))
+	}
+	if shortCode != "" {
+		tokens = append(tokens, shortCode)
+	}
+	if len(tokens) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("[%s]", strings.Join(tokens, " "))
 }
 
 // Unwrap returns the wrapped inner error so errors.Is and errors.As

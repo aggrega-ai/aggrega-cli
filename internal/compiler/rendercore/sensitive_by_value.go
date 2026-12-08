@@ -74,6 +74,12 @@ func SensitiveByValueDiagnostic(attachment, mechanism, deliveryKey string) rende
 // difference is deliberate for the same reason: it is the advisory line every
 // surface displays. This is the one place an advisory's location is put into
 // text, so the two shapes never meet in one line.
+//
+// The line carries no bracketed head, and that is the shape rather than a gap.
+// A head names the concern a reader must act on and the condition that stopped
+// the run; an advisory stops nothing, so its line must not read as a halt.
+// Whatever a surface puts in front of it — a severity on the terminal, a field
+// of its own in an editor or a tool answer — is that surface's.
 func RenderDiagnosticText(d renderctx.Diagnostic) string {
 	if d.Location == nil {
 		return d.Message
