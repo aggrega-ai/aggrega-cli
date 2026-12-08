@@ -10,6 +10,7 @@ import (
 	"sort"
 	"testing"
 
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
 )
 
@@ -267,7 +268,7 @@ spec:
 	if err == nil {
 		t.Fatal("build must fail when the in-closure recipe was skipped at load")
 	}
-	if !chainContains(err, "skipped at load") {
+	if !cerrors.ChainContains(err, "skipped at load") {
 		t.Errorf("in-closure failure must replay the skip context (WHY it went missing); got: %v", err)
 	}
 }
@@ -347,7 +348,7 @@ spec:
 	if err == nil {
 		t.Fatal("pull must fail when the in-closure recipe was skipped at load")
 	}
-	if !chainContains(err, "skipped at load") {
+	if !cerrors.ChainContains(err, "skipped at load") {
 		t.Errorf("in-closure pull failure must replay the skip context; got: %v", err)
 	}
 }

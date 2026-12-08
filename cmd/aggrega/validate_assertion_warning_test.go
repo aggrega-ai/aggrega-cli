@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 // imageChosenFailure is the sentence the fixture Recipe's assertion fails with.
@@ -174,7 +175,7 @@ func TestValidateReportsAFailedAssertionAsAWarningAndABuildStillHalts(t *testing
 		if !errors.Is(err, renderer.ErrAssertionFailed()) {
 			t.Errorf("the build halted on something other than the assertion:\n%s", formatCompilerError(err))
 		}
-		if !chainContains(err, imageChosenFailure) {
+		if !cerrors.ChainContains(err, imageChosenFailure) {
 			t.Errorf("the build's error does not carry the assertion's sentence:\n%s", formatCompilerError(err))
 		}
 	})

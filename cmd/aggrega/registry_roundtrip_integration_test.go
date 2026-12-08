@@ -36,6 +36,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
 	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 	"github.com/aggrega-ai/aggrega-cli/pkg/digest"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci/ocitest"
@@ -1233,7 +1234,7 @@ func TestIntegration_PipelinePlugin_RuntimeTimeoutFlowsToBuild(t *testing.T) {
 		// its message, so the scan must traverse the chain rather than read
 		// err.Error() alone.
 		const ceilingPhrase = "ran past its 1ms execution ceiling and was cancelled"
-		if !chainContains(err, ceilingPhrase) {
+		if !cerrors.ChainContains(err, ceilingPhrase) {
 			t.Fatalf("build err chain = %q; want a %q cancellation — the entity's timeoutMs: 1 must surface as a per-call execution-ceiling cancellation at the guest Call (not an unrelated error)",
 				chainString(err), ceilingPhrase)
 		}
@@ -1261,8 +1262,7 @@ func TestIntegration_PipelinePlugin_RuntimeTimeoutFlowsToBuild(t *testing.T) {
 
 // chainString renders an error and every error it wraps, one per line, for a
 // diagnostic that survives CompilerError flattening its own Error() to the top
-// message. (chainContains, the sibling membership check, lives in build_test.go
-// and is shared across the package's test binary.)
+// message. (cerrors.ChainContains is the membership check over the same frames.)
 func chainString(err error) string {
 	var b strings.Builder
 	for e := err; e != nil; e = errors.Unwrap(e) {

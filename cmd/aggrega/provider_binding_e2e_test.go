@@ -17,6 +17,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm/embedded"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
@@ -354,7 +355,7 @@ func TestProviderBinding_AmbiguousTargetHaltsLoudly(t *testing.T) {
 	if !errors.Is(err, catalog.ErrAmbiguousProviderPlugin()) {
 		t.Fatalf("ambiguity halt must be ErrAmbiguousProviderPlugin; got: %v", err)
 	}
-	if !chainContains(err, "(helm, helm-renderer-alt)") {
+	if !cerrors.ChainContains(err, "(helm, helm-renderer-alt)") {
 		t.Fatalf("ambiguity halt must name both candidate plugins; got: %v", err)
 	}
 }
@@ -442,7 +443,7 @@ func TestProviderBinding_JudgedWhetherOrNotARecipeConsultsIt(t *testing.T) {
 				if !errors.Is(buildErr, halt) {
 					t.Errorf("build: want ErrProviderBindingUnsatisfied, got %v", buildErr)
 				}
-				if !chainContains(buildErr, `"provider/helm" serves "helm"`) || !chainContains(buildErr, `"hlem" is one edit from "helm"`) {
+				if !cerrors.ChainContains(buildErr, `"provider/helm" serves "helm"`) || !cerrors.ChainContains(buildErr, `"hlem" is one edit from "helm"`) {
 					t.Errorf("build: the halt must name what the bound plugin serves and the near miss; got %v", buildErr)
 				}
 				if validateErr == nil {

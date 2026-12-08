@@ -37,6 +37,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/buildops"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/externalinputs"
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
@@ -570,7 +571,7 @@ func TestIncompleteLockfileFailsTheOfflineBuild(t *testing.T) {
 			// the strongest form available at this boundary; it moves with the
 			// declaration instead of drifting from it.
 			halted: func(err error) bool {
-				return chainContains(err, externalinputs.ErrAcquisitionDisabled().Error())
+				return cerrors.ChainContains(err, externalinputs.ErrAcquisitionDisabled().Error())
 			},
 		},
 		{
@@ -614,7 +615,7 @@ func TestIncompleteLockfileFailsTheOfflineBuild(t *testing.T) {
 			if !tc.halted(err) {
 				t.Errorf("the halt does not carry the condition this row's fault pins; got: %v\ndiagnostics:\n%s", err, diag.String())
 			}
-			if !chainContains(err, missing) {
+			if !cerrors.ChainContains(err, missing) {
 				t.Errorf("the halt does not name the missing %s %q; got: %v\ndiagnostics:\n%s", tc.name, missing, err, diag.String())
 			}
 			// A reader meets the printed diagnostic rather than the chain, so the

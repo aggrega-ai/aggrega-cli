@@ -5,11 +5,11 @@ package compiler_test
 
 import (
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline/pipelinetest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 // mixedScopeComposeFixtureInput names the mixed-scope-compose fixture: a single
@@ -84,13 +84,13 @@ func TestMixedScopeCompose_OwnStepHaltsWithClearDiagnostic(t *testing.T) {
 	// declares it — the entity the author edits to change the step — and names the
 	// attachment that bound it. cerrors.Wrap renders only the outer frame in
 	// Error(), so the assertion walks the chain.
-	if !chainContains(err, ".spec.pipeline.inject_into_own") {
+	if !cerrors.ChainContains(err, ".spec.pipeline.inject_into_own") {
 		t.Errorf("halt does not point at the authored own-scope step; got:\n%v", err)
 	}
-	if !chainContains(err, "guardrail-mixed-patcher-compose") {
+	if !cerrors.ChainContains(err, "guardrail-mixed-patcher-compose") {
 		t.Errorf("halt does not name the FeatureRecipe that declares the step; got:\n%v", err)
 	}
-	if !chainContains(err, `"guardrail"`) {
+	if !cerrors.ChainContains(err, `"guardrail"`) {
 		t.Errorf("halt does not name the attachment that bound the pipeline; got:\n%v", err)
 	}
 
@@ -99,7 +99,7 @@ func TestMixedScopeCompose_OwnStepHaltsWithClearDiagnostic(t *testing.T) {
 	if errors.Is(err, renderer.ErrPluginProviderIncompatible()) {
 		t.Errorf("halt should not be the generic provider-incompatibility report; got:\n%v", err)
 	}
-	if chainContains(err, `does not list provider ""`) {
+	if cerrors.ChainContains(err, `does not list provider ""`) {
 		t.Errorf("halt message still surfaces the bare empty-provider compatibility claim; got:\n%v", err)
 	}
 
@@ -109,17 +109,4 @@ func TestMixedScopeCompose_OwnStepHaltsWithClearDiagnostic(t *testing.T) {
 	if errors.Is(err, renderer.ErrPipelineTargetNotEmitted()) {
 		t.Errorf("halt should not be the generic ErrPipelineTargetNotEmitted; got:\n%v", err)
 	}
-}
-
-// chainContains walks err via errors.Unwrap and returns true when any link's
-// Error() contains needle. cerrors.Wrap renders only the outer frame in
-// Error(); the CLI surfaces the inner cause through its chain renderer, so
-// verifying inner-cause text in a test requires the same chain traversal.
-func chainContains(err error, needle string) bool {
-	for cause := err; cause != nil; cause = errors.Unwrap(cause) {
-		if strings.Contains(cause.Error(), needle) {
-			return true
-		}
-	}
-	return false
 }

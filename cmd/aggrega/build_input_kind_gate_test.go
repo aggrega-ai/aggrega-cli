@@ -232,15 +232,15 @@ func assertGateRefusal(t *testing.T, err error, wantKind, wantSupports string) {
 	if !ok || sentence == "" {
 		t.Fatal("the gate's condition carries no registered sentence, so there is nothing to assert against")
 	}
-	if !chainContains(err, sentence) {
+	if !cerrors.ChainContains(err, sentence) {
 		t.Errorf("the halt does not state the condition's registered sentence %q; got: %v", sentence, err)
 	}
 	for _, want := range []string{`provider "terraform"`, "does not support " + wantKind + " recipes", "this provider supports: " + wantSupports} {
-		if !chainContains(err, want) {
+		if !cerrors.ChainContains(err, want) {
 			t.Errorf("the halt does not carry %q; got: %v", want, err)
 		}
 	}
-	if chainContains(err, "received a workload projection") {
+	if cerrors.ChainContains(err, "received a workload projection") {
 		t.Errorf("the guest's internal refusal reached the operator, so the gate did not refuse first; got: %v", err)
 	}
 }
@@ -351,7 +351,7 @@ func TestBuild_TerraformGateRefusalNamesTheDeclaredKindNotTheClassifiedOne(t *te
 	if strings.Contains(msg, "does not support sourced recipes") {
 		t.Errorf("the refusal names the classified kind rather than the unhonourable one: %v", err)
 	}
-	if !chainContains(err, "does not support synthesized recipes") {
+	if !cerrors.ChainContains(err, "does not support synthesized recipes") {
 		t.Errorf("the refusal must name the synthesized kind the provider cannot honour; got: %v", err)
 	}
 }

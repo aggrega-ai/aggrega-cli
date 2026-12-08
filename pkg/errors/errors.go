@@ -308,30 +308,63 @@ func (e *CompilerError) Error() string {
 // CauseChain is the flattened form for those single-line contexts.
 //
 // A segment whose text the accumulated output already contains is skipped, so
-// a frame that only re-states its cause is not said twice. Returns the empty
-// string for a nil error.
+// a frame that only re-states its cause is not said twice. A join's own text is
+// a segment like any frame's; the frames beneath each of its branches follow in
+// order, so a cause the join's text does not hold is still reported. Returns the
+// empty string for a nil error.
 func CauseChain(err error) string {
 	if err == nil {
 		return ""
 	}
 	var segments []string
-	for cur := err; cur != nil; cur = stderrors.Unwrap(cur) {
+	walkFrames(err, func(cur error) bool {
 		txt := cur.Error()
 		if txt == "" {
-			continue
+			return false
 		}
-		redundant := false
 		for _, prior := range segments {
 			if strings.Contains(prior, txt) {
-				redundant = true
-				break
+				return false
 			}
 		}
-		if !redundant {
-			segments = append(segments, txt)
+		segments = append(segments, txt)
+		return false
+	})
+	return strings.Join(segments, ": ")
+}
+
+// ChainContains reports whether the text of any frame of err contains needle,
+// descending every branch of a join as CauseChain does. A single frame's text is
+// matched on its own, so a needle that spans two frames is not found.
+func ChainContains(err error, needle string) bool {
+	return walkFrames(err, func(cur error) bool {
+		return strings.Contains(cur.Error(), needle)
+	})
+}
+
+// walkFrames visits err and then each frame beneath it, a frame before the
+// frames it wraps and a join's branches in order. It stops at the first frame
+// for which visit returns true and reports whether it stopped.
+func walkFrames(err error, visit func(error) bool) bool {
+	for cur := err; cur != nil; {
+		if visit(cur) {
+			return true
+		}
+		switch u := cur.(type) {
+		case interface{ Unwrap() []error }:
+			for _, branch := range u.Unwrap() {
+				if walkFrames(branch, visit) {
+					return true
+				}
+			}
+			return false
+		case interface{ Unwrap() error }:
+			cur = u.Unwrap()
+		default:
+			return false
 		}
 	}
-	return strings.Join(segments, ": ")
+	return false
 }
 
 // HeadedCauseChain renders err as CauseChain does, with the short code of the

@@ -8,11 +8,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/buildops"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 // TestRunBuild_Step4bAssertionFailureHaltsCLI pins the CLI-level
@@ -129,7 +129,7 @@ spec:
 	if !errors.Is(err, renderer.ErrAssertionFailed()) {
 		t.Errorf("expected ErrAssertionFailed in chain; got %v", err)
 	}
-	if !chainContains(err, "cli-step4b-smoke-fired") {
+	if !cerrors.ChainContains(err, "cli-step4b-smoke-fired") {
 		t.Errorf("expected fail-call message in chain; got %v", err)
 	}
 }
@@ -280,18 +280,6 @@ func writeFixture(t *testing.T, path, content string) {
 	}
 }
 
-// chainContains walks err via errors.Unwrap and returns true when any
-// link's Error() contains needle. cerrors.Wrap flattens the surface
-// presentation, so verifying inner-cause text requires chain traversal.
-func chainContains(err error, needle string) bool {
-	for cause := err; cause != nil; cause = errors.Unwrap(cause) {
-		if strings.Contains(cause.Error(), needle) {
-			return true
-		}
-	}
-	return false
-}
-
 // providesContractFixture writes a complete build workspace (Aggregate, Release,
 // Manifest, catalog) whose Component core/store declares a two-key provides
 // output contract (endpoint, dsn). The bound Recipe's provides block is supplied
@@ -415,10 +403,10 @@ func TestRunBuild_ProvidesContractUnfulfilledHaltsCLI(t *testing.T) {
 	if !errors.Is(err, renderer.ErrProvidesContractUnfulfilled()) {
 		t.Errorf("expected ErrProvidesContractUnfulfilled in chain; got %v", err)
 	}
-	if !chainContains(err, `"dsn"`) {
+	if !cerrors.ChainContains(err, `"dsn"`) {
 		t.Errorf("expected the halt to name the missing key \"dsn\"; got %v", err)
 	}
-	if !chainContains(err, "core/store") || !chainContains(err, "store-recipe") {
+	if !cerrors.ChainContains(err, "core/store") || !cerrors.ChainContains(err, "store-recipe") {
 		t.Errorf("expected the halt to name the Component and Recipe; got %v", err)
 	}
 }
@@ -599,10 +587,10 @@ func TestRunBuild_FeatureProvidesContractUnfulfilledHaltsCLI(t *testing.T) {
 	if !errors.Is(err, renderer.ErrProvidesContractUnfulfilled()) {
 		t.Errorf("expected ErrProvidesContractUnfulfilled in chain; got %v", err)
 	}
-	if !chainContains(err, `"dsn"`) {
+	if !cerrors.ChainContains(err, `"dsn"`) {
 		t.Errorf("expected the halt to name the missing key \"dsn\"; got %v", err)
 	}
-	if !chainContains(err, "core/metrics") || !chainContains(err, "metrics-fr") {
+	if !cerrors.ChainContains(err, "core/metrics") || !cerrors.ChainContains(err, "metrics-fr") {
 		t.Errorf("expected the halt to name the Feature and FeatureRecipe; got %v", err)
 	}
 }

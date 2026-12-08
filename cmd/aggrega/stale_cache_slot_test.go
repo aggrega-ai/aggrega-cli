@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci/ocitest"
@@ -540,7 +541,7 @@ func TestAPinNoSourceHoldsHaltsNamingEverySourceItRead(t *testing.T) {
 					want = append(append([]string{}, wantAll...), c.also)
 				}
 				for _, w := range want {
-					if !chainContains(c.err, w) {
+					if !cerrors.ChainContains(c.err, w) {
 						t.Errorf("%s: the halt does not say %q:\n%v", c.name, w, c.err)
 					}
 				}

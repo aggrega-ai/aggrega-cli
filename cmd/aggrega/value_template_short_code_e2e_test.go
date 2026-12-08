@@ -202,7 +202,7 @@ func TestBuild_AValueTemplateFailingWhileItRunsCarriesItsConditionsShortCode(t *
 			if !strings.Contains(printed, "[CATALOG_ERROR "+row.code+"]") {
 				t.Errorf("the printed head does not carry [CATALOG_ERROR %s]:\n%s", row.code, printed)
 			}
-			if !chainContains(err, row.reason) {
+			if !cerrors.ChainContains(err, row.reason) {
 				t.Errorf("the build's error no longer carries the engine's reason %q:\n%s", row.reason, printed)
 			}
 		})
