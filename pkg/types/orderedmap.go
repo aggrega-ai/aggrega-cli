@@ -731,6 +731,42 @@ func DecodeJSONValue(raw []byte) (any, error) {
 	return decodeJSONValue[any](raw, 0)
 }
 
+// yamlNodeDepth returns how many mapping and sequence levels lie between node
+// and its deepest scalar: a scalar is 0, a collection is one more than its
+// deepest member. An alias counts as the node it names.
+func yamlNodeDepth(node *yaml.Node) int {
+	return yamlNodeDepthMemo(node, map[*yaml.Node]int{})
+}
+
+func yamlNodeDepthMemo(node *yaml.Node, seen map[*yaml.Node]int) int {
+	if node == nil {
+		return 0
+	}
+	if d, ok := seen[node]; ok {
+		return d
+	}
+	seen[node] = 0 // an alias cycle contributes nothing further
+	deepest := 0
+	switch node.Kind {
+	case yaml.AliasNode:
+		deepest = yamlNodeDepthMemo(node.Alias, seen)
+	case yaml.MappingNode, yaml.SequenceNode:
+		for _, c := range node.Content {
+			if d := yamlNodeDepthMemo(c, seen) + 1; d > deepest {
+				deepest = d
+			}
+		}
+	default:
+		for _, c := range node.Content {
+			if d := yamlNodeDepthMemo(c, seen); d > deepest {
+				deepest = d
+			}
+		}
+	}
+	seen[node] = deepest
+	return deepest
+}
+
 // decodeYAMLValue is the per-value YAML decoder used by
 // unmarshalYAMLWithDepth. Dispatch order mirrors decodeJSONValue:
 //
@@ -738,6 +774,8 @@ func DecodeJSONValue(raw []byte) (any, error) {
 //  2. If V or *V implements yaml.Unmarshaler, valueNode.Decode delegates to
 //     V's UnmarshalYAML method.
 //  3. If V is concrete (kind != Interface), valueNode.Decode runs unchanged.
+//     In both, the node's own nesting is added to depth and held to the bound
+//     first, because the value's decoder starts counting again from zero.
 //  4. If V is any: branch on valueNode.Kind. Mapping nodes recurse
 //     into a fresh *OrderedMap[any]; sequence nodes walk element-
 //     wise with recursive decode for each element; scalar / alias / document
@@ -750,15 +788,12 @@ func decodeYAMLValue[V any](valueNode *yaml.Node, depth int) (V, error) {
 		return zero, fmt.Errorf("%w: it is read at most %d levels deep", ErrOrderedMapDecodeDepthExceeded(), orderedMapDecodeMaxDepth)
 	}
 
-	if vImplementsYAMLUnmarshaler[V]() {
-		var v V
-		if err := valueNode.Decode(&v); err != nil {
-			return zero, err
+	if vImplementsYAMLUnmarshaler[V]() || !vIsInterface[V]() {
+		// The value's own decoder restarts its depth count, so the bound is
+		// checked here against everything the node holds below this depth.
+		if depth+yamlNodeDepth(valueNode) > orderedMapDecodeMaxDepth {
+			return zero, fmt.Errorf("%w: it is read at most %d levels deep", ErrOrderedMapDecodeDepthExceeded(), orderedMapDecodeMaxDepth)
 		}
-		return v, nil
-	}
-
-	if !vIsInterface[V]() {
 		var v V
 		if err := valueNode.Decode(&v); err != nil {
 			return zero, err
