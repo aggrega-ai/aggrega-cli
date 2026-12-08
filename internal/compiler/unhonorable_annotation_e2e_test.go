@@ -44,7 +44,9 @@ func advisoryInput() pipelinetest.Input {
 
 // annotationAdvisories returns the class advisories a build raised about an
 // authored annotation, keyed by node and key so a failure names what is missing
-// rather than reporting a count mismatch.
+// rather than reporting a count mismatch. A component's advisory is keyed by its
+// instance; a boundary-scope advisory has no node, so it is keyed by the
+// attachment its message ends by naming.
 func annotationAdvisories(diags []renderer.Diagnostic) map[string][]string {
 	out := map[string][]string{}
 	for _, d := range diags {
@@ -54,6 +56,11 @@ func annotationAdvisories(diags []renderer.Diagnostic) map[string][]string {
 		node := ""
 		if d.Location != nil {
 			node = d.Location.Instance
+		}
+		if node == "" {
+			if _, tail, found := strings.Cut(d.Message, " for attachment "); found {
+				node = "attachment " + tail
+			}
 		}
 		out[node] = append(out[node], annotationKeyOf(d))
 	}
@@ -339,7 +346,7 @@ func TestUnhonorableAnnotation_AdvisedWhicheverCrossingRendersTheOutput(t *testi
 		{
 			crossing: "a boundary attachment's FeatureRecipe declares them",
 			release:  "release-boundary-artifacts.yaml",
-			want:     map[string][]string{"<boundary-fr>:bart@app-ns": {"aggrega.ai/namespace"}},
+			want:     map[string][]string{`attachment "bart" at boundary "app-ns"`: {"aggrega.ai/namespace"}},
 		},
 		{
 			crossing: "every crossing renders at a kind the claim covers",
