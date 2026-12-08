@@ -571,6 +571,10 @@ type validateNode struct {
 // surface does: indexing a map with a key it does not hold halts naming the key.
 // Reading `(parameters)` through `index` therefore halts on a parameter nobody
 // supplied, where `param` answers nil.
+//
+// `eq`, `ne`, `lt`, `le`, `gt` and `ge` are the assertion surface's, so a value
+// (which arrives as a decimal) compares with a whole-number literal by value:
+// `{{ lt . 10 }}` runs, and a number compared with text cannot be made.
 var sprigFuncs = func() template.FuncMap {
 	m := sprig.HermeticTxtFuncMap()
 	m["param"] = func(string) any { return nil }
@@ -579,5 +583,6 @@ var sprigFuncs = func() template.FuncMap {
 	// assigns distinct keys into another map, so the merged set is the same
 	// whatever order the keys arrive in.
 	maps.Copy(m, gotmpl.BuiltinReplacements())
+	maps.Copy(m, gotmpl.AssertionComparisons())
 	return m
 }()

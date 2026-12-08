@@ -72,7 +72,7 @@ func TestValidate_WhenThatCannotRunKeepsWhatItGates(t *testing.T) {
 	v, err := New(mustCompileAndConvert(t, `
 port: { type: integer }
 tls:
-  when: '{{ lt $.port 1024 }}'
+  when: '{{ eq $.port "443" }}'
   then:
     cert: { type: string, required: true }
 `))
@@ -91,7 +91,7 @@ tls:
 		t.Fatalf("want one predicate finding at tls; got %v", rpt.Findings)
 	}
 	if msg := gate[0].Message; !strings.HasPrefix(msg, "the predicate could not be evaluated on the object holding this field") ||
-		!strings.Contains(msg, "incompatible types for comparison") {
+		!strings.Contains(msg, "cannot compare a number with text") {
 		t.Errorf("the gate's finding must say it could not run, with the template's reason; got %q", msg)
 	}
 }
