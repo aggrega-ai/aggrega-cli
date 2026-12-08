@@ -5,6 +5,7 @@ package resolver
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 )
@@ -115,7 +116,9 @@ var selfInjectBlockAllowed = constraint.Check[
 // What that absence means is a separate rule's question.
 //
 // The detail is the component type, the mechanism the instance dictated, and
-// then the mechanisms that type permits, in author order.
+// then the mechanisms that type permits, in author order, as one value. The
+// finding stays at the mechanism's own block, which is the element it is about,
+// so it is raised without a leaf of its own.
 var selfInjectMechanismAllowed = constraint.Check[
 	constraint.NormalizedView,
 	constraint.NodeMechanismSubject,
@@ -134,8 +137,10 @@ var selfInjectMechanismAllowed = constraint.Check[
 		if slices.Contains(permitted, s.MechanismName()) {
 			return nil
 		}
-		return []constraint.Objection{s.Raise(ErrSelfInjectForbidden(),
-			append([]string{componentType, s.MechanismName()}, permitted...)...)}
+		return []constraint.Objection{s.RaiseWith(ErrSelfInjectForbidden(),
+			constraint.Captioned("of type", componentType),
+			constraint.Captioned("mechanism", s.MechanismName()),
+			constraint.Captioned("permitted", strings.Join(permitted, ", ")))}
 	},
 }
 
@@ -153,7 +158,9 @@ var selfInjectMechanismAllowed = constraint.Check[
 // mechanism delivers are read as the entries were written, so a key written twice
 // is two of them: a rule asked once per key would be asked twice about it and
 // raise the same finding twice. One objection is raised per repeated key, in the
-// order the keys first appear, and its detail is the mechanism and the key.
+// order the keys first appear, and its detail is the mechanism and the key. It is
+// positioned at the mechanism's block, which holds the repeated entries, and the
+// key reaches the finding as a captioned value that names it whole.
 var selfInjectKeyWrittenOnce = constraint.Check[
 	constraint.NormalizedView,
 	constraint.NodeMechanismSubject,
@@ -174,7 +181,9 @@ var selfInjectKeyWrittenOnce = constraint.Check[
 		}
 		var out []constraint.Objection
 		for _, key := range repeated {
-			out = append(out, s.Raise(ErrInjectKeyCollision(), s.MechanismName(), key))
+			out = append(out, s.RaiseWith(ErrInjectKeyCollision(),
+				constraint.Captioned("mechanism", s.MechanismName()),
+				constraint.Captioned("key", key)))
 		}
 		return out
 	},
@@ -220,8 +229,11 @@ var selfInjectKeyNotAlsoOnAConnection = constraint.Check[
 				if !slices.Contains(connectionDeliveryKeys(s.MechanismName(), payload), s.DeliveryKey()) {
 					continue
 				}
-				return []constraint.Objection{s.Raise(ErrInjectKeyCollision(),
-					s.MechanismName(), s.DeliveryKey(), socket, alias)}
+				return []constraint.Objection{s.RaiseWith(ErrInjectKeyCollision(),
+					constraint.Captioned("mechanism", s.MechanismName()),
+					constraint.Captioned("key", s.DeliveryKey()),
+					constraint.Captioned("socket", socket),
+					constraint.Captioned("alias", alias))}
 			}
 		}
 		return nil
@@ -239,7 +251,7 @@ var selfInjectKeyNotAlsoOnAConnection = constraint.Check[
 // One objection is raised per mechanism claiming the key, so an author correcting
 // the contradiction sees every site that participates in it rather than one of
 // them. The detail is the mechanism this objection is about, the key, and then
-// the other mechanisms claiming it, in author order.
+// the other mechanisms claiming it, in author order, as one value.
 var selfInjectKeyNotOnTwoMechanisms = constraint.Check[
 	constraint.NormalizedView,
 	constraint.NodeMechanismDeliveryKeySubject,
@@ -262,7 +274,9 @@ var selfInjectKeyNotOnTwoMechanisms = constraint.Check[
 		if len(others) == 0 {
 			return nil
 		}
-		return []constraint.Objection{s.Raise(ErrInjectKeyCollision(),
-			append([]string{s.MechanismName(), s.DeliveryKey()}, others...)...)}
+		return []constraint.Objection{s.RaiseWith(ErrInjectKeyCollision(),
+			constraint.Captioned("mechanism", s.MechanismName()),
+			constraint.Captioned("key", s.DeliveryKey()),
+			constraint.Captioned("other mechanisms", strings.Join(others, ", ")))}
 	},
 }
