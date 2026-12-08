@@ -116,6 +116,16 @@ func (c *classifier) heldBeside(n *Node, name string, resources []*Node) {
 	c.note(n, Report(CodeComponentExists, fmt.Sprintf("%s (%s) is held back: %s; %s", n.ID, n.Type, why, remedy)))
 }
 
+// moduleVersion returns the version the Recipe sources the module at: the one
+// the format locates, else the one the ModuleRef states, and none where the
+// format leaves the version's tag for the author.
+func moduleVersion(located ModuleSource, ref ModuleRef) string {
+	if located.RegistryVersion != "" {
+		return located.Version
+	}
+	return cmp.Or(located.Version, ref.Version)
+}
+
 // draftModule drafts the Component and the Recipe of grp, the nodes of a
 // module form no Component maps that take its name, once: with the format's
 // module writer, a Recipe sourcing whole the module the first node by ID
@@ -129,16 +139,17 @@ func (c *classifier) draftModule(grp *draftGroup) {
 	located := c.located[first.ID]
 	inputs, secrets := c.moduleParameters(grp)
 	m := schemadraft.WrappedModule{
-		Type:        &schemadraft.Type{Name: located.TypeName, Source: first.ID},
-		SourceKind:  located.Kind,
-		URL:         located.URL,
-		Subdir:      located.Subdir,
-		Name:        located.Name,
-		AddressOnly: located.AddressOnly,
-		Version:     cmp.Or(located.Version, moduleRef(first).Version),
-		Inputs:      append(inputs, grp.injectInputs()...),
-		Fixed:       slices.Clone(located.Fixed),
-		Outputs:     slices.Clone(grp.provides),
+		Type:            &schemadraft.Type{Name: located.TypeName, Source: first.ID},
+		SourceKind:      located.Kind,
+		URL:             located.URL,
+		Subdir:          located.Subdir,
+		Name:            located.Name,
+		AddressOnly:     located.AddressOnly,
+		Version:         moduleVersion(located, moduleRef(first)),
+		RegistryVersion: located.RegistryVersion,
+		Inputs:          append(inputs, grp.injectInputs()...),
+		Fixed:           slices.Clone(located.Fixed),
+		Outputs:         slices.Clone(grp.provides),
 	}
 	for _, n := range grp.nodes {
 		c.leaveOutSecrets(n, grp.name, secrets)

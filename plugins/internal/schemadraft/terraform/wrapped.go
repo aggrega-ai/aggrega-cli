@@ -71,7 +71,11 @@ func sourceBlock(m schemadraft.WrappedModule) string {
 	if m.SourceKind == OCIKind {
 		field = "version"
 	}
-	if m.Version == "" {
+	if m.Version == "" && m.RegistryVersion != "" {
+		lines = append(lines, "# The module's registry version is "+m.RegistryVersion+". Write the tag the repository "+
+			"carries for it as the ref: "+m.RegistryVersion+" or v"+m.RegistryVersion+", whichever it publishes.",
+			field+`: ""`)
+	} else if m.Version == "" {
 		lines = append(lines, "# Write the module's version here: a tag, or for an OCI module a tag or a sha256: "+
 			"manifest digest.", field+`: ""`)
 	} else {

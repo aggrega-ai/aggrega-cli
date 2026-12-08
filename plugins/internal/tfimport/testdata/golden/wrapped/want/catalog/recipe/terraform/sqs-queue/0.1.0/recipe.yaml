@@ -15,7 +15,8 @@ spec:
   source:
     kind: git-repository
     url: ""
-    ref: v1.4.0
+    # The module's registry version is 1.4.0. Write the tag the repository carries for it as the ref: 1.4.0 or v1.4.0, whichever it publishes.
+    ref: ""
   provides:
     # Each value is the module's output of that name, which the root configuration resolves where it declares the module; the String Pipe pipes it as written into a consumer's context.
     queue_url: "${module.{{ .context.instance_id }}.queue_url}"

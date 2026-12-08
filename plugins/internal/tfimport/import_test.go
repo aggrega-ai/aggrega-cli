@@ -341,15 +341,15 @@ func TestTerraformImportGoldenFromSource(t *testing.T) {
 func TestTerraformImportGoldenWrapped(t *testing.T) {
 	out := importGolden(t, "wrapped")
 	holds(t, "the registry module's Recipe", fileText(t, out,
-		"catalog/recipe/terraform/apigateway-v2/0.1.0/recipe.yaml"), "    ref: v5.2.0\n")
+		"catalog/recipe/terraform/apigateway-v2/0.1.0/recipe.yaml"), "    ref: \"\"\n", "registry version is 5.2.0", "carries for it as the ref: 5.2.0 or v5.2.0")
 	holds(t, "the Aggregate", fileText(t, out, "aggregate.yaml"),
 		"# Sources read: main.tf, .terraform/modules/modules.json.")
 	holds(t, "the private module's Recipe", fileText(t, out,
-		"catalog/recipe/terraform/sqs-queue/0.1.0/recipe.yaml"), "    url: \"\"\n    ref: v1.4.0\n",
+		"catalog/recipe/terraform/sqs-queue/0.1.0/recipe.yaml"), "    url: \"\"\n    # The module's registry version is 1.4.0.", "    ref: \"\"\n",
 		"The module is called at app.terraform.io/acme/sqs-queue/aws in the source")
 	holds(t, "the Azure Verified Module's Recipe", fileText(t, out,
 		"catalog/recipe/terraform/avm-res-keyvault-vault/0.1.0/recipe.yaml"), "    enable_telemetry: false\n",
-		"url: https://github.com/Azure/terraform-azurerm-avm-res-keyvault-vault.git\n    ref: v0.9.1\n")
+		"url: https://github.com/Azure/terraform-azurerm-avm-res-keyvault-vault.git\n    # The module's registry version is 0.9.1.")
 	if n := len(coded(out, cloudimport.CodeLinkedSourceNotRead)); n != 1 {
 		t.Errorf("%d modules are reported not read: %+v", n, out.Diagnostics)
 	}
@@ -767,16 +767,16 @@ func TestModuleLocatesEachSourceKind(t *testing.T) {
 	}{
 		{cloudimport.ModuleRef{Path: "terraform-aws-modules/apigateway-v2/aws", Version: "5.2.0"},
 			cloudimport.ModuleSource{Kind: "git-repository",
-				URL:     "https://github.com/terraform-aws-modules/terraform-aws-apigateway-v2.git",
-				Version: "v5.2.0", Name: "apigateway-v2", TypeName: "aws_apigateway_v2"}},
+				URL:             "https://github.com/terraform-aws-modules/terraform-aws-apigateway-v2.git",
+				RegistryVersion: "5.2.0", Name: "apigateway-v2", TypeName: "aws_apigateway_v2"}},
 		{cloudimport.ModuleRef{Path: "registry.opentofu.org/GoogleCloudPlatform/sql-db/google//modules/safer_mysql"},
 			cloudimport.ModuleSource{Kind: "git-repository",
 				URL:    "https://github.com/terraform-google-modules/terraform-google-sql-db.git",
 				Subdir: "modules/safer_mysql", Name: "sql-db", TypeName: "google_sql_db"}},
 		{cloudimport.ModuleRef{Path: "Azure/avm-res-keyvault-vault/azurerm", Version: "0.9.1"},
 			cloudimport.ModuleSource{Kind: "git-repository",
-				URL:     "https://github.com/Azure/terraform-azurerm-avm-res-keyvault-vault.git",
-				Version: "v0.9.1", Name: "avm-res-keyvault-vault", TypeName: "azurerm_avm_res_keyvault_vault",
+				URL:             "https://github.com/Azure/terraform-azurerm-avm-res-keyvault-vault.git",
+				RegistryVersion: "0.9.1", Name: "avm-res-keyvault-vault", TypeName: "azurerm_avm_res_keyvault_vault",
 				Fixed: []importer.Entry{{Key: "enable_telemetry", Value: "false"}}}},
 		{cloudimport.ModuleRef{Path: "git::https://example.com/acme/terraform-aws-queue.git//modules/fifo?ref=v1.2.0"},
 			cloudimport.ModuleSource{Kind: "git-repository", URL: "https://example.com/acme/terraform-aws-queue.git",
@@ -789,7 +789,7 @@ func TestModuleLocatesEachSourceKind(t *testing.T) {
 				Version: "1.2.0"}},
 		{cloudimport.ModuleRef{Path: "app.terraform.io/acme/sqs-queue/aws", Version: "1.4.0"},
 			cloudimport.ModuleSource{Kind: "git-repository", AddressOnly: "app.terraform.io/acme/sqs-queue/aws",
-				Version: "v1.4.0", Name: "sqs-queue", TypeName: "aws_sqs_queue"}},
+				RegistryVersion: "1.4.0", Name: "sqs-queue", TypeName: "aws_sqs_queue"}},
 		{cloudimport.ModuleRef{Path: "s3::https://s3.amazonaws.com/acme-modules/queue.zip"},
 			cloudimport.ModuleSource{Kind: "git-repository",
 				AddressOnly: "s3::https://s3.amazonaws.com/acme-modules/queue.zip"}},
@@ -1221,4 +1221,36 @@ resource "aws_ecs_service" "app" {
 					" are not carried")
 		})
 	}
+}
+
+// TestDraftedRegistryModuleLeavesItsRefForTheAuthor drafts a module of a
+// public registry and one of a private registry, each at an exact version:
+// the Recipe writes no ref, as the repository carries the version under
+// either spelling and an offline import cannot tell which, and its comment
+// names the version and both spellings. A git address keeps the ref it names.
+func TestDraftedRegistryModuleLeavesItsRefForTheAuthor(t *testing.T) {
+	recipeOf := func(t *testing.T, source string) string {
+		t.Helper()
+		out := importOf(t, nil, sourcesOf("main.tf", source)...)
+		for _, f := range out.Files {
+			if strings.HasSuffix(f.Path, "/recipe.yaml") && strings.HasPrefix(f.Path, "catalog/recipe/") {
+				return f.Content
+			}
+		}
+		t.Fatalf("the import drafts no Recipe; it reports %+v", out.Diagnostics)
+		return ""
+	}
+	for _, c := range []struct{ what, source, version string }{
+		{"a public registry module", "module \"label\" {\n  source  = \"cloudposse/label/null\"\n  version = \"0.25.0\"\n}\n",
+			"0.25.0"},
+		{"a private registry module", "module \"jobs\" {\n  source  = \"app.terraform.io/acme/sqs-queue/aws\"\n" +
+			"  version = \"1.4.0\"\n}\n", "1.4.0"},
+	} {
+		recipe := recipeOf(t, c.source)
+		lacks(t, c.what+"'s Recipe", recipe, "\n    ref: v"+c.version+"\n", "\n    ref: "+c.version+"\n")
+		holds(t, c.what+"'s Recipe", recipe, "    ref: \"\"\n",
+			"registry version is "+c.version+".", "carries for it as the ref: "+c.version+" or v"+c.version+",")
+	}
+	holds(t, "a git module's Recipe", recipeOf(t,
+		"module \"q\" {\n  source = \"git::https://example.com/acme/terraform-aws-queue.git?ref=x\"\n}\n"), "    ref: x\n")
 }

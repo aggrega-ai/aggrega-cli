@@ -119,6 +119,12 @@ type ModuleSource struct {
 	// repository marks a registry version with, or the ref an address names;
 	// empty sources the ModuleRef's version.
 	Version string
+	// RegistryVersion is the registry version the ModuleRef states, set where
+	// the repository the module is sourced from may mark it under more than one
+	// tag spelling and the format cannot tell which: Version stays empty and
+	// is not taken from the ModuleRef, and the draft leaves the ref for the
+	// author, naming this version.
+	RegistryVersion string
 	// Subdir is the directory of the module inside the source at URL; empty
 	// where the module is its root.
 	Subdir string

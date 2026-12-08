@@ -20,7 +20,8 @@ spec:
   source:
     kind: git-repository
     url: https://github.com/Azure/terraform-azurerm-avm-res-keyvault-vault.git
-    ref: v0.9.1
+    # The module's registry version is 0.9.1. Write the tag the repository carries for it as the ref: 0.9.1 or v0.9.1, whichever it publishes.
+    ref: ""
   assertions:
     # Halts naming any key under infra.overrides this Recipe does not read.
     overrides_this_recipe_reads: |

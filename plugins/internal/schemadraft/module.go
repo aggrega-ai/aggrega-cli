@@ -41,6 +41,10 @@ type WrappedModule struct {
 	// an empty Version leaves the Recipe's source version for the author and
 	// warns.
 	URL, Version string
+	// RegistryVersion is the registry version of a module sourced from a git
+	// repository whose tag for it is not known; with Version empty, the draft
+	// leaves the ref for the author and names this version.
+	RegistryVersion string
 	// Subdir is the directory of the module inside the repository or archive
 	// at URL; empty where the module is its root.
 	Subdir string

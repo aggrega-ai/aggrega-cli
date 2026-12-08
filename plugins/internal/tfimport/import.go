@@ -423,8 +423,10 @@ func argumentValue(v cloudimport.Value) string {
 //
 //   - a public registry address is sourced from the git repository the
 //     registry publishes it from, https://github.com/<namespace>/terraform-
-//     <provider>-<name>.git, at the tag v<version>, the directory after // its
-//     subdirectory; its Component is named after the module, and categorised
+//     <provider>-<name>.git, the directory after // its subdirectory, its ref
+//     left for the author, since the registry accepts a repository's tag with
+//     or without the v and the tag a module carries cannot be read offline;
+//     its Component is named after the module, and categorised
 //     as a resource of the type <provider>_<name> would be;
 //   - an Azure Verified Module (namespace Azure, a name opening avm-) has its
 //     Recipe bind enable_telemetry false, the call's own value of it never
@@ -437,9 +439,10 @@ func argumentValue(v cloudimport.Value) string {
 //   - a private registry's address, and any other — an archive, an
 //     object-storage bucket, a Mercurial repository —, is sourced from a git
 //     repository whose url is left for the author, the address named, a
-//     private registry's module at the tag v<version>.
+//     private registry's module with its ref left for the author likewise.
 //
-// A module of no stated version is sourced at none, which the draft leaves
+// A module of no stated version is sourced at none, and one whose ref is left
+// is sourced at none, naming the registry version; the draft leaves each ref
 // for the author.
 func module(ref cloudimport.ModuleRef) cloudimport.ModuleSource {
 	a := tfaddr.Parse(ref.Path)
@@ -447,7 +450,7 @@ func module(ref cloudimport.ModuleRef) cloudimport.ModuleSource {
 	case tfaddr.Registry:
 		url, _ := tfaddr.GitURL(a)
 		s := moduleNamed(cloudimport.ModuleSource{Kind: gitRepository, URL: url, Subdir: a.Subdir,
-			Version: tagged(ref.Version)}, a)
+			RegistryVersion: ref.Version}, a)
 		if verifiedModule(a) {
 			s.Fixed = []importer.Entry{{Key: telemetryInput, Value: "false"}}
 		}
@@ -462,7 +465,7 @@ func module(ref cloudimport.ModuleRef) cloudimport.ModuleSource {
 		return cloudimport.ModuleSource{Kind: terraform.OCIKind, URL: a.URL, Subdir: a.Subdir, Version: a.Ref}
 	case tfaddr.Private:
 		return moduleNamed(cloudimport.ModuleSource{Kind: gitRepository, AddressOnly: ref.Path, Subdir: a.Subdir,
-			Version: tagged(ref.Version)}, a)
+			RegistryVersion: ref.Version}, a)
 	}
 	return cloudimport.ModuleSource{Kind: gitRepository, AddressOnly: ref.Path}
 }
@@ -476,13 +479,4 @@ func moduleNamed(s cloudimport.ModuleSource, a tfaddr.Address) cloudimport.Modul
 	}
 	s.Name, s.TypeName = a.Name, a.Provider+"_"+strings.ReplaceAll(a.Name, "-", "_")
 	return s
-}
-
-// tagged returns the tag a repository marks the registry version v with,
-// v<version>; empty where no version is stated.
-func tagged(v string) string {
-	if v == "" {
-		return ""
-	}
-	return "v" + v
 }
