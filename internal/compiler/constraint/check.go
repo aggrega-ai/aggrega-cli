@@ -3,6 +3,8 @@
 
 package constraint
 
+import cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+
 // Check is a constraint check as a value: the sentinel naming the rule, what a
 // violation of it does to the build, and the predicate itself. Its two type
 // parameters are the whole of its declaration.
@@ -63,7 +65,13 @@ package constraint
 type Check[V View, S Subject] struct {
 	// Sentinel names the rule the check enforces. An objection the check
 	// raises carries it, and it is the identity a caller matches on.
-	Sentinel error
+	//
+	// It is a registered identity rather than any error, so a rule has a
+	// registered condition — a code, a short code and a sentence — from the
+	// moment it is declared, and one without does not compile. The accessor a
+	// package publishes for the condition returns that type for exactly this
+	// reason; one returning error publishes the value for matching alone.
+	Sentinel cerrors.Identity
 
 	// Severity is what a raised objection does to the build. The stage runners
 	// of the pipeline and of the render read it through [RouteBySeverity],

@@ -4,10 +4,11 @@
 package constraint
 
 import (
-	"errors"
 	"os"
 	"strings"
 	"testing"
+
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 // The traversal tests.
@@ -3389,6 +3390,14 @@ func TestNoTraversalNamesAMap(t *testing.T) {
 	t.Logf("determinism floor: %d bytes of %s inspected", len(source), traversalFile)
 }
 
+// errOtherRule is a second rule beside [errRuleBroken], registered for the same
+// reason and in the same band, so a finding can differ from another in its rule
+// alone.
+var errOtherRule = cerrors.Register("other-rule-broken", cerrors.Meta{
+	ShortCode: "E9302",
+	Message:   "other rule broken",
+})
+
 // TestRunOverNodesAccumulatesAFindingSeveralNodesRaiseIdenticallyOnce pins the
 // accumulation the node walk owns, on the two Recipe-rooted kinds whose subjects
 // several nodes reach through one Recipe: the import fields and the artifacts
@@ -3409,7 +3418,6 @@ func TestNoTraversalNamesAMap(t *testing.T) {
 func TestRunOverNodesAccumulatesAFindingSeveralNodesRaiseIdenticallyOnce(t *testing.T) {
 	t.Parallel()
 
-	errOtherRule := errors.New("other rule broken")
 	node := func(id string) NodeInstance {
 		return NodeInstance{
 			ID: id, SourceFile: "aggregate.yaml", AuthoredName: id,

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 // TestCheckCarriesNoStageNoCallerListAndNoTraversal is the guard on the
@@ -116,6 +118,74 @@ func TestCheckDeclaredOverTheDocumentKindRunsThroughThePushEntry(t *testing.T) {
 	}
 	if unread.Severity != SeverityWarning {
 		t.Errorf("check severity = %q; want %q", unread.Severity, SeverityWarning)
+	}
+}
+
+// TestCheckSentinelIsRegisteredIdentity holds a check's sentinel, and the
+// sentinel every raise takes, to the registered identity type.
+//
+// A rule's message opens with the sentence its condition registers, and a
+// diagnostic names the condition by its codes. A sentinel no registration
+// produced has neither, so the framework refuses one by type rather than
+// composing around its absence, and the refusal is the compiler's. It is held
+// three ways: the field is assigned to the identity type below, which does not
+// compile if the field widens; two programs under testdata, one declaring a
+// check over a plain error and one raising under one, must fail to compile on
+// that type; and a check declared over a registered identity reports the
+// sentence and the short code its registration carries.
+func TestCheckSentinelIsRegisteredIdentity(t *testing.T) {
+	t.Parallel()
+
+	var _ cerrors.Identity = Check[DocumentView, DocumentSubject]{}.Sentinel
+
+	type view struct{ names []string }
+	rule := Check[view, DocumentSubject]{
+		Sentinel: errRuleBroken,
+		Severity: SeverityFatal,
+		Run: func(v view, s DocumentSubject) []Objection {
+			var out []Objection
+			for _, name := range v.names {
+				out = append(out, s.Raise(errRuleBroken, name))
+			}
+			return out
+		},
+	}
+	got := RunOnDocument("aggregate.yaml", view{names: []string{"db_size"}}, rule)
+	if len(got) != 1 {
+		t.Fatalf("objections = %d; want 1", len(got))
+	}
+	if msg, want := ObjectionMessage(got[0]), `rule broken ("db_size")`; msg != want {
+		t.Errorf("the message reads %q; want the sentence the sentinel registers, then the value: %q", msg, want)
+	}
+	if code, ok := cerrors.ShortCodeOf(ObjectionHalt(got[0], cerrors.DeveloperError)); !ok || code != "E9301" {
+		t.Errorf("the halt names short code %q (found %v); want E9301, the code the sentinel registers", code, ok)
+	}
+
+	if out, err := compileTestdata(t, "legitimate"); err != nil {
+		t.Fatalf("the calibration program under testdata/legitimate must compile, otherwise the cases "+
+			"below would fail for an unrelated reason.\ngo build error: %v\noutput:\n%s", err, out)
+	}
+	notAnIdentity := [][]string{{`pkg/errors".Identity`, "missing method ErrorCode"}}
+	for _, tc := range []struct {
+		dir   string
+		route string
+	}{
+		{dir: "forge_unregistered_sentinel", route: "declaring a check over an error no registration produced"},
+		{dir: "forge_unregistered_raise", route: "raising under an error no registration produced"},
+	} {
+		t.Run(tc.dir, func(t *testing.T) {
+			t.Parallel()
+
+			out, err := compileTestdata(t, tc.dir)
+			if err == nil {
+				t.Fatalf("testdata/%s compiled, so %s is possible: a rule could report with no registered "+
+					"sentence to open its message and no code to name it by", tc.dir, tc.route)
+			}
+			if !containsAnyGroup(out, notAnIdentity) {
+				t.Errorf("testdata/%s failed to compile, but not because the error is not a registered "+
+					"identity.\nwant output matching one of %v\ngot:\n%s", tc.dir, notAnIdentity, out)
+			}
+		})
 	}
 }
 

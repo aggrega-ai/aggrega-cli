@@ -5,6 +5,7 @@ package analyzer
 
 import (
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/selector"
 )
 
@@ -152,7 +153,7 @@ var FeatureSlotSelectorsAreReadable = constraint.Check[
 // declaration writing none raises nothing.
 func unreadableSelectorObjections(
 	s constraint.Subject,
-	sentinel error,
+	sentinel cerrors.Identity,
 	declared []constraint.DeclaredSelector,
 	correction func(constraint.DeclaredSelector) string,
 ) []constraint.Objection {
@@ -191,7 +192,7 @@ func unreadableSelectorObjections(
 // a slot, a socket's slot, or one of those filled on a named connection.
 func unreadableSelectorObjection(
 	s constraint.Subject,
-	sentinel error,
+	sentinel cerrors.Identity,
 	selectorText string,
 	parseErr error,
 	correction string,

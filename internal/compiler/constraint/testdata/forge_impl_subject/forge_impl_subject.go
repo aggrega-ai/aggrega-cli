@@ -11,7 +11,10 @@
 // method and satisfies nothing.
 package forgeimplsubject
 
-import "github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+import (
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+)
 
 type impostor struct{}
 
@@ -19,21 +22,23 @@ func (impostor) SourceFile() string { return "aggregate.yaml" }
 
 func (impostor) Locator() string { return ".spec.components.web" }
 
-func (impostor) Raise(error, ...string) constraint.Objection { return constraint.Objection{} }
-
-func (impostor) RaiseWith(error, ...constraint.DetailValue) constraint.Objection {
+func (impostor) Raise(cerrors.Identity, ...string) constraint.Objection {
 	return constraint.Objection{}
 }
 
-func (impostor) RaiseWithAdvice(error, string, ...constraint.DetailValue) constraint.Objection {
+func (impostor) RaiseWith(cerrors.Identity, ...constraint.DetailValue) constraint.Objection {
 	return constraint.Objection{}
 }
 
-func (impostor) RaiseAt(error, string, ...string) constraint.Objection {
+func (impostor) RaiseWithAdvice(cerrors.Identity, string, ...constraint.DetailValue) constraint.Objection {
 	return constraint.Objection{}
 }
 
-func (impostor) RaiseAtWith(error, string, ...constraint.DetailValue) constraint.Objection {
+func (impostor) RaiseAt(cerrors.Identity, string, ...string) constraint.Objection {
+	return constraint.Objection{}
+}
+
+func (impostor) RaiseAtWith(cerrors.Identity, string, ...constraint.DetailValue) constraint.Objection {
 	return constraint.Objection{}
 }
 

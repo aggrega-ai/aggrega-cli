@@ -28,7 +28,7 @@ import (
 // carries no sentinel and no provenance — [Objection.Sentinel] returns nil for
 // it, which is how a reader tells it apart from a raised objection.
 type Objection struct {
-	sentinel error
+	sentinel cerrors.Identity
 	file     string
 	locator  string
 	detail   []DetailValue
@@ -125,7 +125,7 @@ func (d DetailValue) render() string {
 
 // Sentinel returns the sentinel naming the rule the check enforces. It is nil
 // for the zero Objection, which is not a raised objection.
-func (o Objection) Sentinel() error { return o.sentinel }
+func (o Objection) Sentinel() cerrors.Identity { return o.sentinel }
 
 // SourceFile returns the workspace-relative file the subject was authored in,
 // or the empty string when the subject has no single-file origin.
@@ -281,9 +281,9 @@ func RenderDetail(values ...DetailValue) []string {
 // two, even where a caption and a value could happen to spell the same text.
 //
 // The rule is compared through [errors.Is] in both directions rather than with
-// ==: an error value whose type is not comparable panics under ==, the type of a
-// rule's sentinel is the rule author's choice, and a sentinel that only wraps
-// another is a different rule.
+// ==: an error value whose type is not comparable panics under ==, a type
+// embedding a registered identity satisfies the identity type without being
+// comparable, and a sentinel that only wraps another is a different rule.
 func (o Objection) sameFinding(other Objection) bool {
 	return o.file == other.file &&
 		o.locator == other.locator &&
@@ -335,12 +335,10 @@ func BoundaryArtifactEntryLocator(entry string) string {
 //
 // That arrangement — the sentence, then the occurrence's values in parentheses —
 // is the composition every diagnostic naming a condition follows, so this
-// renders through [cerrors.ComposeMessage] rather than spelling it again. What
-// this adds is the one thing an objection needs and that composition does not
-// assume: a check's sentinel IS the rule, so its text is the rule's wording
-// whether or not the rule carries a registered identity, and a rule whose
-// identity is not yet registered still reads as a sentence rather than opening
-// with a parenthesis. See [unregisteredCondition].
+// renders through [cerrors.ComposeMessage] rather than spelling it again. A
+// check's sentinel IS the rule, and it is a registered identity by type — see
+// [Check.Sentinel] — so the sentence the composition reads off it is the rule's
+// registered wording, and there is no rule without one to compose.
 //
 // The values are rendered rather than described, because this reads every rule
 // and knows none of them: a check's detail is an ordered list of values whose
@@ -384,11 +382,7 @@ func BoundaryArtifactEntryLocator(entry string) string {
 // A rule supplying no advice composes exactly as it did before the slot was
 // filled, so the slot costs such a rule nothing and moves no message it produced.
 func ObjectionMessage(o Objection) string {
-	condition := o.Sentinel()
-	if _, registered := cerrors.MessageOf(condition); !registered {
-		condition = unregisteredCondition{sentinel: condition}
-	}
-	return cerrors.ComposeMessage(condition, o.RenderedDetail(), o.Advice())
+	return cerrors.ComposeMessage(o.Sentinel(), o.RenderedDetail(), o.Advice())
 }
 
 // ObjectionHalt renders one raised objection as the halt a surface reports for
@@ -415,32 +409,3 @@ func ObjectionHalt(o Objection, category cerrors.Category) *cerrors.CompilerErro
 		ObjectionMessage(o),
 	)
 }
-
-// unregisteredCondition presents a sentinel carrying no registered identity to
-// the shared composition, so the composition has a sentence to open with.
-//
-// The composition reads a condition's sentence off the registered identity in
-// its chain and contributes none when there is no identity to read. That is
-// right for a diagnostic naming a condition — an error carrying no identity
-// names no condition, so there is no registered wording to state — and it is not
-// what an objection means. A check's sentinel is the rule itself, and a rule has
-// wording from the moment it is written, so dropping it would leave the values
-// alone inside a parenthesis with nothing saying which rule they belong to.
-//
-// So a sentinel already carrying a registered identity is handed over untouched
-// and the composition reads it directly. One that is not is wrapped here, where
-// the sentinel's own text becomes the sentence and both codes are empty because
-// there is no registered condition to name. The wrapper never leaves
-// [ObjectionMessage], so nothing reads those codes: it exists to answer one
-// question the composition asks, and the answer is the rule's own words.
-type unregisteredCondition struct{ sentinel error }
-
-// Error returns the sentinel's own text, which is the wording the rule carries
-// in the absence of a registered one.
-func (u unregisteredCondition) Error() string { return u.sentinel.Error() }
-
-// ErrorCode returns the empty string: there is no registered condition to name.
-func (u unregisteredCondition) ErrorCode() string { return "" }
-
-// ErrorShortCode returns the empty string, for the reason ErrorCode does.
-func (u unregisteredCondition) ErrorShortCode() string { return "" }

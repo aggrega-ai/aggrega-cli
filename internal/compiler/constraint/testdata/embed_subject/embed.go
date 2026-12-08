@@ -18,19 +18,30 @@ import (
 	"os"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
+
+// errFabricated is the condition the would-be forger raises under: registered,
+// because every raise takes a registered identity, with a short code in a band no
+// condition this program links occupies.
+var errFabricated = cerrors.Register("fixture-fabricated", cerrors.Meta{
+	ShortCode: "E9323",
+	Message:   "fabricated",
+})
 
 type embedder struct {
 	constraint.Subject // embedded: carries the seal
 }
 
-func (embedder) Raise(error, ...string) constraint.Objection { return constraint.Objection{} }
+func (embedder) Raise(cerrors.Identity, ...string) constraint.Objection {
+	return constraint.Objection{}
+}
 
 // accepted is the compiler taking the embedding type as a subject.
 var accepted constraint.Subject = embedder{}
 
 func main() {
-	objection := accepted.Raise(fmt.Errorf("fabricated"), "detail")
+	objection := accepted.Raise(errFabricated, "detail")
 	if objection.Sentinel() != nil {
 		fmt.Println("sentinel-present")
 		os.Exit(1)

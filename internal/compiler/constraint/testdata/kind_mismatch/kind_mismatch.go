@@ -14,13 +14,17 @@
 package kindmismatch
 
 import (
-	"errors"
-
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
-// ErrRuleBroken stands in for a real sentinel.
-var ErrRuleBroken = errors.New("rule broken")
+// ErrRuleBroken stands in for a real sentinel, registered because a check's
+// sentinel is a registered identity. Its short code sits in a band no condition
+// this program links occupies.
+var ErrRuleBroken = cerrors.Register("fixture-rule-broken", cerrors.Meta{
+	ShortCode: "E9322",
+	Message:   "rule broken",
+})
 
 type view struct{ names []string }
 

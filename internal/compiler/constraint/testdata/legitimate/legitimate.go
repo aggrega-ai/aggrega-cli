@@ -14,13 +14,17 @@
 package legitimate
 
 import (
-	"errors"
-
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
-// ErrUnreadParameter stands in for a real sentinel.
-var ErrUnreadParameter = errors.New("parameter is never read")
+// ErrUnreadParameter stands in for a real sentinel, registered because a
+// check's sentinel is a registered identity. Its short code sits in a band no
+// condition this program links occupies.
+var ErrUnreadParameter = cerrors.Register("fixture-parameter-never-read", cerrors.Meta{
+	ShortCode: "E9321",
+	Message:   "parameter is never read",
+})
 
 type view struct{ names []string }
 

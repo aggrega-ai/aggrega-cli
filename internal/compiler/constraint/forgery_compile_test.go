@@ -196,11 +196,11 @@ func TestSubjectSealIsBoundedNotAbsolute(t *testing.T) {
 type unsealed interface {
 	SourceFile() string
 	Locator() string
-	Raise(sentinel error, detail ...string) constraint.Objection
-	RaiseWith(sentinel error, detail ...constraint.DetailValue) constraint.Objection
-	RaiseWithAdvice(sentinel error, advice string, detail ...constraint.DetailValue) constraint.Objection
-	RaiseAt(sentinel error, leaf string, detail ...string) constraint.Objection
-	RaiseAtWith(sentinel error, leaf string, detail ...constraint.DetailValue) constraint.Objection
+	Raise(sentinel cerrors.Identity, detail ...string) constraint.Objection
+	RaiseWith(sentinel cerrors.Identity, detail ...constraint.DetailValue) constraint.Objection
+	RaiseWithAdvice(sentinel cerrors.Identity, advice string, detail ...constraint.DetailValue) constraint.Objection
+	RaiseAt(sentinel cerrors.Identity, leaf string, detail ...string) constraint.Objection
+	RaiseAtWith(sentinel cerrors.Identity, leaf string, detail ...constraint.DetailValue) constraint.Objection
 }
 `
 	dir, err := os.MkdirTemp("testdata", "embed_subject_control_")

@@ -6,9 +6,21 @@ package constraint
 import (
 	"errors"
 	"testing"
+
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
-var errRuleBroken = errors.New("rule broken")
+// errRuleBroken stands for the rule a test's check enforces. A check's sentinel
+// is a registered identity, so it is registered here rather than borrowed from a
+// package that declares a real condition: the tests state their own subject, and
+// no assertion moves when a real condition's wording is edited. Its code and
+// short code have to be distinct from those of the conditions this test binary
+// links and from nothing else: registration is per-process, so neither value is
+// an allocation.
+var errRuleBroken = cerrors.Register("rule-broken", cerrors.Meta{
+	ShortCode: "E9301",
+	Message:   "rule broken",
+})
 
 // TestRunOnDocumentRunsOnceAgainstThePresentedDocument pins the push model:
 // the caller presents one document, the check runs exactly once, and the

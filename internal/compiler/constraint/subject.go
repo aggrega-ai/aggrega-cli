@@ -6,6 +6,8 @@ package constraint
 import (
 	"slices"
 	"strings"
+
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 // Subject is what a check is invoked once per, and the only source of an
@@ -36,28 +38,29 @@ type Subject interface {
 	Locator() string
 
 	// Raise produces an Objection attributed to this subject, carrying
-	// sentinel and the check's detail.
-	Raise(sentinel error, detail ...string) Objection
+	// sentinel and the check's detail. sentinel is a registered identity, for
+	// the reason [Check.Sentinel] is.
+	Raise(sentinel cerrors.Identity, detail ...string) Objection
 
 	// RaiseWith is Raise for a rule supplying a value its registered text
 	// does not name, so at least one of its detail values carries a
 	// caption saying what it is. See [DetailValue].
-	RaiseWith(sentinel error, detail ...DetailValue) Objection
+	RaiseWith(sentinel cerrors.Identity, detail ...DetailValue) Objection
 
 	// RaiseWithAdvice is RaiseWith for a rule whose remedy is a property of
 	// the occurrence rather than of the rule, so no registered sentence
 	// could carry it. See [Objection.Advice].
-	RaiseWithAdvice(sentinel error, advice string, detail ...DetailValue) Objection
+	RaiseWithAdvice(sentinel cerrors.Identity, advice string, detail ...DetailValue) Objection
 
 	// RaiseAt produces an Objection attributed to the element leaf names
 	// inside this subject, carrying sentinel, leaf as the first detail
 	// value, and the check's remaining detail after it.
-	RaiseAt(sentinel error, leaf string, detail ...string) Objection
+	RaiseAt(sentinel cerrors.Identity, leaf string, detail ...string) Objection
 
 	// RaiseAtWith is RaiseAt for a rule supplying a value its registered
 	// text does not name, so at least one of its detail values carries a
 	// caption. See [DetailValue].
-	RaiseAtWith(sentinel error, leaf string, detail ...DetailValue) Objection
+	RaiseAtWith(sentinel cerrors.Identity, leaf string, detail ...DetailValue) Objection
 
 	sealed()
 }
@@ -203,7 +206,7 @@ func spelledWithin(segments, keys []string) bool {
 // rule has something to caption, and the advising form when a rule's remedy is a
 // property of the occurrence rather than of the rule. Collapsing them is a change
 // with a cost and no reader-visible benefit.
-func (p provenance) Raise(sentinel error, detail ...string) Objection {
+func (p provenance) Raise(sentinel cerrors.Identity, detail ...string) Objection {
 	values := make([]DetailValue, 0, len(detail))
 	for _, d := range detail {
 		values = append(values, Uncaptioned(d))
@@ -211,7 +214,7 @@ func (p provenance) Raise(sentinel error, detail ...string) Objection {
 	return p.RaiseWith(sentinel, values...)
 }
 
-func (p provenance) RaiseWith(sentinel error, detail ...DetailValue) Objection {
+func (p provenance) RaiseWith(sentinel cerrors.Identity, detail ...DetailValue) Objection {
 	return p.RaiseWithAdvice(sentinel, "", detail...)
 }
 
@@ -237,7 +240,7 @@ func (p provenance) RaiseWith(sentinel error, detail ...DetailValue) Objection {
 // wording names it — is not handed a second copy: the comparison is between the
 // value a coordinate carries and the values the rule supplied, read from the
 // detail as the rule built it rather than from any rendering of it.
-func (p provenance) RaiseWithAdvice(sentinel error, advice string, detail ...DetailValue) Objection {
+func (p provenance) RaiseWithAdvice(sentinel cerrors.Identity, advice string, detail ...DetailValue) Objection {
 	o := Objection{sentinel: sentinel, file: p.file, document: p.document, locator: p.locator, advice: advice}
 	if len(detail) > 0 {
 		o.detail = make([]DetailValue, len(detail))
@@ -297,7 +300,7 @@ func unnamedIn(detail, coordinates []DetailValue) []DetailValue {
 // inside a site the source file does not name has nothing to be named relative
 // to, and rooting leaf on nothing would name a path no file contains — the
 // same reason the traversals drop a tail whose base is empty.
-func (p provenance) RaiseAt(sentinel error, leaf string, detail ...string) Objection {
+func (p provenance) RaiseAt(sentinel cerrors.Identity, leaf string, detail ...string) Objection {
 	values := make([]DetailValue, 0, len(detail))
 	for _, d := range detail {
 		values = append(values, Uncaptioned(d))
@@ -308,7 +311,7 @@ func (p provenance) RaiseAt(sentinel error, leaf string, detail ...string) Objec
 // RaiseAtWith is [Subject.RaiseAt] with detail values that may carry captions:
 // leaf is the first detail value, uncaptioned, and the values follow it. It is
 // the form RaiseAt widens into, so the two position an objection identically.
-func (p provenance) RaiseAtWith(sentinel error, leaf string, detail ...DetailValue) Objection {
+func (p provenance) RaiseAtWith(sentinel cerrors.Identity, leaf string, detail ...DetailValue) Objection {
 	o := p.RaiseWith(sentinel, append([]DetailValue{Uncaptioned(leaf)}, detail...)...)
 	if p.locator == "" {
 		return o

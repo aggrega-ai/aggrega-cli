@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 // The proofs in this file cover how the render's stage runners choose the stream
@@ -30,7 +31,7 @@ import (
 // refuses every step it is asked about, declared at severity and naming sentinel.
 // It reads nothing from its view, so the fixture's presentation answers no fact.
 func stepCheckDeclaredAt(
-	severity constraint.Severity, sentinel error,
+	severity constraint.Severity, sentinel cerrors.Identity,
 ) constraint.Check[constraint.DescribedView, constraint.NodePipelineStepSubject] {
 	return constraint.Check[constraint.DescribedView, constraint.NodePipelineStepSubject]{
 		Sentinel: sentinel,
