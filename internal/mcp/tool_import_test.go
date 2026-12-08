@@ -15,6 +15,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/authoredcontent"
 	"github.com/aggrega-ai/aggrega-cli/internal/embeddedentities"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops/importopstest"
@@ -969,4 +972,34 @@ func treeAdditions(before, after []string) []string {
 		}
 	}
 	return added
+}
+
+// TestImportDiagnosticsCarryAGuestsHint pins that the import tool's answer
+// carries the remediation hint an importer sent, under the name the lint and
+// build tools use, in the structured answer and in its text, and carries none
+// for a diagnostic that sent none.
+func TestImportDiagnosticsCarryAGuestsHint(t *testing.T) {
+	t.Parallel()
+	tw := &toolWorkspace{root: "/srv/ws", transport: transportStdio}
+	diags := []abi.Diagnostic{
+		{Severity: "warn", Message: "one node was not mapped", Suggest: "name its Component in the import's mapping"},
+		{Severity: "warn", Message: "an edge was dropped"},
+	}
+	got := importDiagnosticsFor(tw, diags)
+	if len(got) != 2 || got[0].Suggest != "name its Component in the import's mapping" || got[1].Suggest != "" {
+		t.Fatalf("projected diagnostics = %+v; want the first to carry the hint and the second none", got)
+	}
+	raw, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"suggest":"name its Component in the import's mapping"`) ||
+		strings.Count(string(raw), `"suggest"`) != 1 {
+		t.Errorf("answer = %s; want one suggest key, on the first diagnostic only", raw)
+	}
+	text := renderImportText(importPayload{Source: "flow.json", Format: "langflow", Diagnostics: got},
+		importops.Result{}, authoredcontent.DeliveryWrite, false)
+	if !strings.Contains(text, "  warn: one node was not mapped\n    suggestion: name its Component in the import's mapping\n") {
+		t.Errorf("text = %q; want the hint on a line beneath its diagnostic", text)
+	}
 }

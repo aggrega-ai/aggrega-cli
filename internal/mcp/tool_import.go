@@ -14,6 +14,7 @@ import (
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredcontent"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
@@ -157,11 +158,13 @@ type importedDraft struct {
 // the plugin wire's convention rather than in this surface's, so serializing it
 // directly would answer with a key shaped unlike every other key here. Code is
 // present only where the importer assigned one, which is a fact about the
-// diagnostic rather than a gap.
+// diagnostic rather than a gap. Suggest is the remediation hint the importer sent,
+// present when it sent one.
 type importDiagnostic struct {
 	Severity string `json:"severity"`
 	Message  string `json:"message"`
 	Code     string `json:"code,omitempty"`
+	Suggest  string `json:"suggest,omitempty"`
 }
 
 // importDecision is one of the importer's mapping decisions as this protocol
@@ -1032,6 +1035,9 @@ func renderImportText(p importPayload, res importops.Result, delivery authoredco
 	}
 	for _, d := range p.Diagnostics {
 		b.WriteString("  " + d.Severity + ": " + d.Message + "\n")
+		if d.Suggest != "" {
+			b.WriteString("  " + pipeline.SuggestionLine(d.Suggest) + "\n")
+		}
 	}
 	for _, d := range res.Decisions {
 		b.WriteString("  " + importops.DecisionLine(d) + "\n")
@@ -1106,7 +1112,12 @@ func importDrafts(files []abi.ScaffoldFile) []importedDraft {
 func importDiagnosticsFor(tw *toolWorkspace, diags []abi.Diagnostic) []importDiagnostic {
 	out := make([]importDiagnostic, 0, len(diags))
 	for _, d := range diags {
-		out = append(out, importDiagnostic{Severity: d.Severity, Message: tw.reportedText(d.Message), Code: d.Code})
+		out = append(out, importDiagnostic{
+			Severity: d.Severity,
+			Message:  tw.reportedText(d.Message),
+			Code:     d.Code,
+			Suggest:  tw.reportedText(d.Suggest),
+		})
 	}
 	return out
 }

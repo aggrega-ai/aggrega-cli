@@ -113,9 +113,17 @@ func (l *AdvisoryLog) Entries() []renderer.Diagnostic {
 func WarningLine(d renderer.Diagnostic) string {
 	line := "  warning: " + renderer.RenderDiagnosticText(d)
 	if d.Suggest != "" {
-		line += "\n  suggestion: " + d.Suggest
+		line += "\n" + SuggestionLine(d.Suggest)
 	}
 	return line
+}
+
+// SuggestionLine is the line a display puts under a diagnostic whose producer
+// sent a remediation hint: `  suggestion:` and the hint, indented two spaces and
+// carrying no trailing line break. Every terminal display of a guest's hint, a
+// build's and an import's alike, words it through this one function.
+func SuggestionLine(hint string) string {
+	return "  suggestion: " + hint
 }
 
 // display is where the run's displays write: the writer the caller supplied on

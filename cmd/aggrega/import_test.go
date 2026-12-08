@@ -165,6 +165,25 @@ func TestReportImportDiagnosticsRendersSeverityAndMessage(t *testing.T) {
 	}
 }
 
+// TestReportImportDiagnosticsShowsAGuestsHintBeneathItsLine pins that a
+// remediation hint an importer sends is read where its diagnostic is: a second
+// line, `  suggestion:` and the hint, directly under the diagnostic it belongs
+// to, and no such line for a diagnostic that sent none.
+func TestReportImportDiagnosticsShowsAGuestsHintBeneathItsLine(t *testing.T) {
+	t.Parallel()
+	var errOut bytes.Buffer
+	reportImportDiagnostics(&errOut, []abi.Diagnostic{
+		{Severity: "warn", Message: "one node was not mapped", Suggest: "name its Component in the import's mapping"},
+		{Severity: "warn", Message: "an edge was dropped"},
+	})
+	want := "warn: one node was not mapped\n" +
+		"  suggestion: name its Component in the import's mapping\n" +
+		"warn: an edge was dropped\n"
+	if errOut.String() != want {
+		t.Fatalf("reportImportDiagnostics = %q; want %q", errOut.String(), want)
+	}
+}
+
 // TestImportDiagnosticsErrorGovernsOnlyTheExitOutcome pins the command's exit
 // rule: a halt-severity diagnostic exits non-zero, anything less exits zero, and
 // the sentence points the reader at the messages already on stderr rather than

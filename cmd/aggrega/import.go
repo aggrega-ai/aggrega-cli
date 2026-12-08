@@ -15,6 +15,7 @@ import (
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredcontent"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
@@ -746,10 +747,14 @@ func reportImportPreamble(w io.Writer, res importops.Result) {
 // reportImportDiagnostics writes each importer diagnostic to w as a
 // "severity: message" line, in the order the importer returned them, so an
 // unresolved node or an ambiguous mapping is surfaced loudly rather than
-// silently dropped.
+// silently dropped. A diagnostic whose importer sent a remediation hint is
+// followed by the hint on its own line ([pipeline.SuggestionLine]).
 func reportImportDiagnostics(w io.Writer, diags []abi.Diagnostic) {
 	for _, d := range diags {
 		fmt.Fprintf(w, "%s: %s\n", d.Severity, d.Message)
+		if d.Suggest != "" {
+			fmt.Fprintln(w, pipeline.SuggestionLine(d.Suggest))
+		}
 	}
 }
 
