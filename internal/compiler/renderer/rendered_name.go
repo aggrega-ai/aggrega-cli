@@ -6,7 +6,6 @@ package renderer
 import (
 	"context"
 	"fmt"
-	"sort"
 	"text/template/parse"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/gotmpl"
@@ -177,8 +176,9 @@ func askRenderedName(ctx context.Context, engine any, in RenderedNameInput) (str
 //
 // # Determinism
 //
-// Nodes are walked in sorted identity order, so a guest that is asked about
-// several nodes is asked in the same order on every run of identical input. The
+// Nodes are walked in the order the Release authored them, so a guest that is
+// asked about several nodes is asked in the same order on every run of identical
+// input. The
 // answers are keyed by node, so the map's content is order-independent; the walk
 // order matters only to the guest.
 func CollectRenderedNames(
@@ -192,7 +192,6 @@ func CollectRenderedNames(
 	}
 	names := NodeRenderedNames{}
 	nodeIDs := graph.Spec.Nodes.Keys()
-	sort.Strings(nodeIDs)
 	for _, nodeID := range nodeIDs {
 		if err := ctx.Err(); err != nil {
 			return nil, err

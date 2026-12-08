@@ -4,8 +4,6 @@
 package renderer
 
 import (
-	"sort"
-
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -52,8 +50,9 @@ func EvaluateRecipeAndFeatureRecipeAssertions(
 	if graph == nil {
 		return nil
 	}
+	// Nodes are visited in the order the Release authored them, so when several
+	// fail, the halt names the one listed first.
 	nodeIDs := graph.Spec.Nodes.Keys()
-	sort.Strings(nodeIDs)
 
 	for _, nodeID := range nodeIDs {
 		recipe := nodeRecipes[nodeID]

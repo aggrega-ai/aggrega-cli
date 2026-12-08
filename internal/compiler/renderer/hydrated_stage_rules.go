@@ -963,7 +963,7 @@ func runNodeInjectMappingDeliveryRule(
 // map the render resolved it into, so the document a finding names and the
 // document the render rendered are one answer.
 type declaredProvidesContract struct {
-	// nodeOrder is the identifier sequence the contract loop walked, sorted. It
+	// nodeOrder is the identifier sequence the contract loop walked, in authored order. It
 	// may name nodes the retention does not hold; those contribute no subject.
 	nodeOrder []string
 

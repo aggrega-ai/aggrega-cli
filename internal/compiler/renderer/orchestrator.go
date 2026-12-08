@@ -1799,8 +1799,8 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	// key its FeatureRecipe does not publish.
 	readsInjectDirective := injectDirectiveReader(templateLibraries, engineFactory)
 
-	// Per-node rendering. nodeIDs is sorted (topology author order for the
-	// deterministic walk); nodeOrder is the host node's position in that order,
+	// Per-node rendering. nodeIDs is in the order the Release authored the nodes;
+	// nodeOrder is the host node's position in that order,
 	// the outer A1 replay-ordering key for deferred host PATCHes.
 	for nodeOrder, nodeID := range nodeIDs {
 		node, _ := graph.Spec.Nodes.Get(nodeID)

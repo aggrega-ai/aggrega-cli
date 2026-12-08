@@ -238,12 +238,13 @@ func TestCollectRenderedNamesTellsTheProviderWhichInputKindsANodeDeclares(t *tes
 		t.Fatalf("collecting rendered names: %v", err)
 	}
 
-	// Asked in sorted identity order, which is the pass's own determinism claim.
+	// Asked in the order the graph's nodes were authored, which is deliberately
+	// not alphabetical here.
 	want := []RenderedNameInput{
-		{NodeID: "both", Sourced: true, Synthesized: true},
 		{NodeID: "chart", Sourced: true},
-		{NodeID: "placed"},
 		{NodeID: "synth", Synthesized: true},
+		{NodeID: "both", Sourced: true, Synthesized: true},
+		{NodeID: "placed"},
 	}
 	if !reflect.DeepEqual(engine.asked, want) {
 		t.Errorf("the provider was asked %+v, want %+v", engine.asked, want)

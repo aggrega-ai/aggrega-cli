@@ -5,7 +5,6 @@ package renderer
 
 import (
 	"context"
-	"sort"
 
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
@@ -25,8 +24,8 @@ import (
 type recipeAssertionStage struct {
 	graph *types.IRGraph
 
-	// nodeIDs is the graph's node identities in sorted order — the order every
-	// walk over this graph visits nodes in.
+	// nodeIDs is the graph's node identities in the order the Release authored
+	// them — the order every walk over this graph visits nodes in.
 	nodeIDs []string
 
 	// recipes is the Recipe bound to each node, by node identity. A node no Recipe
@@ -46,7 +45,6 @@ type recipeAssertionStage struct {
 func bindRecipes(graph *types.IRGraph, recipeLookup RecipeLookup) *recipeAssertionStage {
 	s := &recipeAssertionStage{graph: graph, recipes: make(map[string]*types.Recipe)}
 	s.nodeIDs = graph.Spec.Nodes.Keys()
-	sort.Strings(s.nodeIDs)
 	for _, nodeID := range s.nodeIDs {
 		node, _ := graph.Spec.Nodes.Get(nodeID)
 		if recipeLookup.Recipe != nil {

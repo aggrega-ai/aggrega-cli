@@ -5,7 +5,6 @@ package renderer
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/parse"
@@ -122,10 +121,9 @@ func EvaluateAllProvides(
 	allProvides := make(NodeProvides)
 	allLocals := make(NodeLocals)
 
-	// Sorted node iteration for determinism — graph.Spec.Nodes preserves
-	// whatever ordering the IR builder produced (currently alphabetical).
+	// Nodes are visited in the order the Release authored them, so when several
+	// fail, the halt names the one listed first.
 	nodeIDs := graph.Spec.Nodes.Keys()
-	sort.Strings(nodeIDs)
 	for _, nodeID := range nodeIDs {
 		recipe := recipes[nodeID]
 

@@ -5,7 +5,6 @@ package renderer
 
 import (
 	"fmt"
-	"sort"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
@@ -53,8 +52,9 @@ func EvaluateComponentAndFeatureAssertions(
 	if graph == nil {
 		return nil
 	}
+	// Nodes are visited in the order the Release authored them, so when several
+	// fail, the halt names the one listed first.
 	nodeIDs := graph.Spec.Nodes.Keys()
-	sort.Strings(nodeIDs)
 	readers := newDeclarationReaders(catalogLookup)
 
 	for _, nodeID := range nodeIDs {
