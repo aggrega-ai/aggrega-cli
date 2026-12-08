@@ -179,19 +179,54 @@ func TestATrustContinuationCarriesNoShortCode(t *testing.T) {
 	}
 }
 
-// TestTrustMatchIsIdentityBasedNotCodeBased guards the one shortcut that would
-// type-check and then rot. A distinct error whose text happens to contain a
-// trust condition's registered code names no condition, so it must not be
-// categorised — which is what says the match reads identities rather than
-// strings.
-func TestTrustMatchIsIdentityBasedNotCodeBased(t *testing.T) {
+// TestConditionFamilyMatchIsIdentityBasedNotCodeBased guards the one shortcut
+// that would type-check and then rot. A distinct error whose text happens to
+// contain a family member's registered code names no condition, so it must not
+// be categorised — which is what says the match reads identities rather than
+// strings. It walks every family's own set, so a member added to any of them is
+// covered with nothing to remember.
+func TestConditionFamilyMatchIsIdentityBasedNotCodeBased(t *testing.T) {
 	t.Parallel()
-	code, ok := cerrors.CodeOf(signing.ErrNoSignatureFound())
-	if !ok {
-		t.Fatal("the no-signature condition carries no registered code")
+	for _, family := range conditionFamilies() {
+		conditions := family.conditions()
+		if len(conditions) == 0 {
+			t.Errorf("the %s family is empty, so its rows would be vacuous", family.category)
+		}
+		for _, condition := range conditions {
+			code, ok := cerrors.CodeOf(condition)
+			if !ok {
+				t.Errorf("a %s family member carries no registered code: %v", family.category, condition)
+				continue
+			}
+			err := stderrors.New("a message that merely mentions " + code + " in prose")
+			if envelope, matched := familyFailureEnvelope(err); matched {
+				t.Errorf("an error naming no condition was matched by its text alone into %s; the match is reading codes rather than identities (code %s)",
+					envelope.Category(), code)
+			}
+		}
 	}
-	err := stderrors.New("a message that merely mentions " + code + " in prose")
-	if matchTrustCondition(err) {
-		t.Errorf("an error naming no condition was matched by its text alone; the match is reading codes rather than identities")
+}
+
+// TestConditionFamiliesDoNotOverlap holds what familyFailureEnvelope rests on:
+// no condition belongs to two families, so the order the families are tried in
+// never decides which category a single condition's head carries.
+func TestConditionFamiliesDoNotOverlap(t *testing.T) {
+	t.Parallel()
+	families := conditionFamilies()
+	if len(families) < 2 {
+		t.Fatalf("only %d family, so there is no pair to compare", len(families))
+	}
+	for i, first := range families {
+		for _, second := range families[i+1:] {
+			for _, a := range first.conditions() {
+				for _, b := range second.conditions() {
+					if stderrors.Is(a, b) || stderrors.Is(b, a) {
+						code, _ := cerrors.CodeOf(a)
+						t.Errorf("condition %s is in both the %s and the %s family, so the family tried first decides its head",
+							code, first.category, second.category)
+					}
+				}
+			}
+		}
 	}
 }

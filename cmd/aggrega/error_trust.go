@@ -85,23 +85,18 @@ func trustConditions() []error {
 	}
 }
 
-// matchTrustCondition reports whether err's chain names any trust or signing
-// condition.
-//
-// It is the trust-layer counterpart of the fetch family's sentinel match: an
-// identity test rather than a type assertion, because these failures originate
-// as a registered identity wrapped with the key, the reference or the recorded
-// digest the occurrence concerns, and never as a structured value with fields to
-// read. There is no type for a ToCompilerError method to sit on.
-//
-// It walks the whole chain through errors.Is, so a condition raised many frames
-// below whatever the command returned is still found.
-func matchTrustCondition(err error) bool {
-	return namesAnyCondition(err, trustConditions())
-}
-
 // namesAnyCondition reports whether err's chain names any of conditions,
 // through errors.Is.
+//
+// It is the matched families' counterpart of the fetch family's sentinel match:
+// an identity test rather than a type assertion, because these failures
+// originate as a registered identity wrapped with the key, the reference, the
+// recorded digest or the plugin the occurrence concerns, and never as a
+// structured value with fields to read. There is no type for a ToCompilerError
+// method to sit on.
+//
+// It walks the whole chain, so a condition raised many frames below whatever
+// the command returned is still found.
 func namesAnyCondition(err error, conditions []error) bool {
 	if err == nil {
 		return false
@@ -134,7 +129,9 @@ func conditionFamilies() []conditionFamily {
 // familyFailureEnvelope builds the categorised envelope a failure naming a
 // condition of one of [conditionFamilies] is rendered from, and reports whether
 // err is one. The first family whose set the chain names fixes the category;
-// the trust family is first, and the sets do not overlap.
+// the trust family is first, and the sets do not overlap, which
+// TestConditionFamiliesDoNotOverlap holds. The order still decides a chain
+// joining one condition of each family.
 //
 // # It carries the failure's own text and no wrap chain, deliberately
 //
