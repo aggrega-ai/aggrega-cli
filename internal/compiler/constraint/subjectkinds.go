@@ -106,6 +106,9 @@ const (
 	captionDeliveryKey    = "key"
 	captionArtifact       = "artifact"
 	captionArtifactsEntry = "artifacts entry"
+	captionComponent      = "component"
+	captionConnection     = "connection"
+	captionAnnotation     = "annotation"
 )
 
 // DocumentParameterSubject is the subject of a check invoked once per parameter
@@ -585,6 +588,16 @@ type edgeCoordinates struct {
 	alias  string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c edgeCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{
+		spelledKey(captionComponent, c.node),
+		spelledKey(captionSocket, c.socket),
+		spelledKey(captionConnection, c.alias),
+	}
+}
+
 func (edgeSubject) edge() {}
 
 func (s edgeSubject) NodeID() string { return s.node }
@@ -604,7 +617,7 @@ func newEdgeSubjectWrittenIn(
 	document, sourceFile string, coordinates edgeCoordinates, segments []string,
 ) EdgeSubject {
 	return edgeSubject{
-		provenance:      newProvenance(sourceFile, segments...).writtenIn(document),
+		provenance:      newProvenance(sourceFile, segments...).writtenIn(document).naming(coordinates.spelled()...),
 		edgeCoordinates: coordinates,
 	}
 }
@@ -667,6 +680,17 @@ type originatedConnectionCoordinates struct {
 	target     string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c originatedConnectionCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{
+		spelledKey(captionComponent, c.node),
+		spelledKey(captionAttachment, c.attachment),
+		spelledKey(captionSocket, c.socket),
+		spelledKey(captionConnection, c.alias),
+	}
+}
+
 func (originatedConnectionSubject) originatedConnection() {}
 
 func (s originatedConnectionSubject) NodeID() string { return s.node }
@@ -694,7 +718,7 @@ func newOriginatedConnectionSubjectWrittenIn(
 	document, sourceFile string, coordinates originatedConnectionCoordinates, segments []string,
 ) OriginatedConnectionSubject {
 	return originatedConnectionSubject{
-		provenance:                      newProvenance(sourceFile, segments...).writtenIn(document),
+		provenance:                      newProvenance(sourceFile, segments...).writtenIn(document).naming(coordinates.spelled()...),
 		originatedConnectionCoordinates: coordinates,
 	}
 }
@@ -895,6 +919,15 @@ type authoredAnnotationCoordinates struct {
 	subkey    string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c authoredAnnotationCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{
+		spelledKey(captionComponent, c.component),
+		spelledKey(captionAnnotation, c.key),
+	}
+}
+
 func (authoredAnnotationSubject) authoredAnnotation() {}
 
 func (s authoredAnnotationSubject) AuthoringDocumentKind() string {
@@ -913,7 +946,7 @@ func newAuthoredAnnotationSubject(
 	sourceFile string, coordinates authoredAnnotationCoordinates, segments []string,
 ) AuthoredAnnotationSubject {
 	return authoredAnnotationSubject{
-		provenance:                    newProvenance(sourceFile, segments...),
+		provenance:                    newProvenance(sourceFile, segments...).naming(coordinates.spelled()...),
 		authoredAnnotationCoordinates: coordinates,
 	}
 }
@@ -1083,6 +1116,16 @@ type releaseEdgeConfigurationCoordinates struct {
 	alias    string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c releaseEdgeConfigurationCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{
+		spelledKey(captionComponent, c.node),
+		spelledKey(captionSocket, c.socket),
+		spelledKey(captionConnection, c.alias),
+	}
+}
+
 func (releaseEdgeConfigurationSubject) releaseEdgeConfiguration() {}
 
 func (s releaseEdgeConfigurationSubject) AuthoringDocumentKind() string {
@@ -1101,7 +1144,7 @@ func newReleaseEdgeConfigurationSubject(
 	sourceFile string, coordinates releaseEdgeConfigurationCoordinates, segments []string,
 ) ReleaseEdgeConfigurationSubject {
 	return releaseEdgeConfigurationSubject{
-		provenance:                          newProvenance(sourceFile, segments...),
+		provenance:                          newProvenance(sourceFile, segments...).naming(coordinates.spelled()...),
 		releaseEdgeConfigurationCoordinates: coordinates,
 	}
 }
@@ -1385,6 +1428,14 @@ type injectDeliveryCoordinates struct {
 	mechanism string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c injectDeliveryCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{
+		spelledKey(captionMechanism, c.mechanism),
+	}
+}
+
 func (injectDeliverySubject) injectDelivery() {}
 
 func (s injectDeliverySubject) AuthoringDocumentKind() string {
@@ -1403,7 +1454,7 @@ func newInjectDeliverySubject(
 	sourceFile string, coordinates injectDeliveryCoordinates, segments []string,
 ) InjectDeliverySubject {
 	return injectDeliverySubject{
-		provenance:                newProvenance(sourceFile, segments...).writtenIn(coordinates.document),
+		provenance:                newProvenance(sourceFile, segments...).writtenIn(coordinates.document).naming(coordinates.spelled()...),
 		injectDeliveryCoordinates: coordinates,
 	}
 }
@@ -2061,6 +2112,15 @@ type boundaryComponentReferencePathTemplateFieldCoordinates struct {
 	field     string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming]. The field is a key the Release schema
+// names, so only the reference can carry the separator.
+func (c boundaryComponentReferencePathTemplateFieldCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{
+		spelledKey(captionComponent, c.reference),
+	}
+}
+
 func (boundaryComponentReferencePathTemplateFieldSubject) boundaryComponentReferencePathTemplateField() {
 }
 
@@ -2076,7 +2136,7 @@ func newBoundaryComponentReferencePathTemplateFieldSubject(
 	sourceFile string, coordinates boundaryComponentReferencePathTemplateFieldCoordinates, segments []string,
 ) BoundaryComponentReferencePathTemplateFieldSubject {
 	return boundaryComponentReferencePathTemplateFieldSubject{
-		provenance: newProvenance(sourceFile, segments...),
+		provenance: newProvenance(sourceFile, segments...).naming(coordinates.spelled()...),
 		boundaryComponentReferencePathTemplateFieldCoordinates: coordinates,
 	}
 }
@@ -3089,6 +3149,14 @@ type boundaryComponentReferenceCoordinates struct {
 	reference string
 }
 
+// spelled returns the coordinates this kind spells on its locator path, each with
+// its caption; see [provenance.naming].
+func (c boundaryComponentReferenceCoordinates) spelled() []spelledCoordinate {
+	return []spelledCoordinate{
+		spelledKey(captionComponent, c.reference),
+	}
+}
+
 func (boundaryComponentReferenceSubject) boundaryComponentReference() {}
 
 func (s boundaryComponentReferenceSubject) ComponentReference() string { return s.reference }
@@ -3097,7 +3165,7 @@ func newBoundaryComponentReferenceSubject(
 	sourceFile string, coordinates boundaryComponentReferenceCoordinates, segments []string,
 ) BoundaryComponentReferenceSubject {
 	return boundaryComponentReferenceSubject{
-		provenance:                            newProvenance(sourceFile, segments...),
+		provenance:                            newProvenance(sourceFile, segments...).naming(coordinates.spelled()...),
 		boundaryComponentReferenceCoordinates: coordinates,
 	}
 }

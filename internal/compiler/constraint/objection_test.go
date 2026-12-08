@@ -270,3 +270,120 @@ func TestAFindingNamingItsCoordinateIsNotHandedASecondCopy(t *testing.T) {
 		})
 	}
 }
+
+// TestObjectionOverAConnectionOrAuthoredSiteNamesTheCoordinatesItsLocatorGaveUp
+// proves the kinds over a connection, an annotation, an injection block and a
+// component reference name each coordinate their locator gave up, captioned by
+// the word the author reads for what they wrote there.
+//
+// Each subject is built from the segments its traversal assembles, with one key
+// the locator dialect cannot address, and the rule raising over it names
+// nothing. A position whose keys the locator holds names nothing.
+//
+// INVARIANT: a coordinate a kind spells on its locator path, and that the locator
+// gave up, is named in the finding raised about the subject.
+// CONSEQUENCE: a finding positioned at the block holding an unaddressable key
+// leaves the author to guess which connection, annotation or component it is
+// about.
+func TestObjectionOverAConnectionOrAuthoredSiteNamesTheCoordinatesItsLocatorGaveUp(t *testing.T) {
+	t.Parallel()
+
+	composed := []string{"spec", "components", "mod.app", "uses", "db", "main"}
+	whole := []string{"spec", "components", "app", "uses", "db", "main"}
+
+	for _, tc := range []struct {
+		name  string
+		raise func(segments []string) Objection
+		given []string
+		want  []string
+	}{
+		{
+			name: "an edge",
+			raise: func(segments []string) Objection {
+				return newEdgeSubject("release.yaml",
+					edgeCoordinates{node: "mod.app", socket: "db", alias: "main"}, segments).Raise(errRuleBroken)
+			},
+			given: composed,
+			want:  []string{`component "mod.app"`, `socket "db"`, `connection "main"`},
+		},
+		{
+			name: "a connection with its origin",
+			raise: func(segments []string) Objection {
+				return newOriginatedConnectionSubject("release.yaml",
+					originatedConnectionCoordinates{
+						node: "mod.app", kind: OriginAttachment, attachment: "mod.app", socket: "db", alias: "main",
+					}, segments).Raise(errRuleBroken)
+			},
+			given: composed,
+			want:  []string{`component "mod.app"`, `attachment "mod.app"`, `socket "db"`, `connection "main"`},
+		},
+		{
+			name: "a Release's entry on an edge",
+			raise: func(segments []string) Objection {
+				return newReleaseEdgeConfigurationSubject("release.yaml",
+					releaseEdgeConfigurationCoordinates{node: "mod.app", socket: "db", alias: "main"}, segments).
+					Raise(errRuleBroken)
+			},
+			given: composed,
+			want:  []string{`component "mod.app"`, `socket "db"`, `connection "main"`},
+		},
+		{
+			name: "an annotation",
+			raise: func(segments []string) Objection {
+				return newAuthoredAnnotationSubject("release.yaml",
+					authoredAnnotationCoordinates{component: "mod.app", key: "aggrega.ai/tier"}, segments).
+					Raise(errRuleBroken)
+			},
+			given: []string{"spec", "components", "mod.app", "annotations", "aggrega.ai/tier"},
+			want:  []string{`component "mod.app"`, `annotation "aggrega.ai/tier"`},
+		},
+		{
+			name: "an injection mechanism",
+			raise: func(segments []string) Objection {
+				return newInjectDeliverySubject("release.yaml",
+					injectDeliveryCoordinates{document: AuthoringDocumentRelease, block: "mod.app", mechanism: "m.x"},
+					segments).Raise(errRuleBroken)
+			},
+			given: []string{"spec", "components", "mod.app", "inject", "m.x"},
+			want:  []string{`mechanism "m.x"`},
+		},
+		{
+			name: "a component reference",
+			raise: func(segments []string) Objection {
+				return newBoundaryComponentReferenceSubject("release.yaml",
+					boundaryComponentReferenceCoordinates{reference: "mod.app"}, segments).Raise(errRuleBroken)
+			},
+			given: []string{"spec", "components", "mod.app"},
+			want:  []string{`component "mod.app"`},
+		},
+		{
+			name: "a component reference naming a path template field",
+			raise: func(segments []string) Objection {
+				return newBoundaryComponentReferencePathTemplateFieldSubject("release.yaml",
+					boundaryComponentReferencePathTemplateFieldCoordinates{reference: "mod.app", field: "pathTemplate"},
+					segments).Raise(errRuleBroken)
+			},
+			given: []string{"spec", "components", "mod.app", "pathTemplate"},
+			want:  []string{`component "mod.app"`},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tc.raise(tc.given).RenderedDetail(); !slices.Equal(got, tc.want) {
+				t.Errorf("the finding names %q; want %q — the locator stopped at the key the dialect "+
+					"cannot address, so what is written under it went with it", got, tc.want)
+			}
+		})
+	}
+
+	t.Run("an edge whose locator spells every key names nothing", func(t *testing.T) {
+		t.Parallel()
+
+		o := newEdgeSubject("release.yaml",
+			edgeCoordinates{node: "app", socket: "db", alias: "main"}, whole).Raise(errRuleBroken)
+		if got := o.RenderedDetail(); got != nil {
+			t.Errorf("the finding names %q over a locator that spells every key; want nothing", got)
+		}
+	})
+}
