@@ -240,9 +240,8 @@ func TestBothAdvisoryClassesTravelOnTheOneChannel(t *testing.T) {
 			t.Errorf("locator carries instance %q, uri %q; a document-scoped advisory must leave both empty or the "+
 				"shared formatter prints it as though it concerned one node", a.Location.Instance, a.Location.URI)
 		}
-		if a.SourceRef == "" {
-			t.Error("binding-lint entry names no subject; the entity is what a surface showing the finding without " +
-				"its composed subject needs in order to name it")
+		if a.SourceRef != "" {
+			t.Errorf("binding-lint entry carries source reference %q, want none: the host writes the subject in the message", a.SourceRef)
 		}
 		if a.Code == "" {
 			t.Error("binding-lint entry carries no code; a consumer matching the class has nothing to match on")

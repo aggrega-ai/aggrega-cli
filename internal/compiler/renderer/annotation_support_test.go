@@ -67,8 +67,8 @@ func TestWarnUnhonorableAnnotations_AdvisesOnUncoveredKey(t *testing.T) {
 	if d.Code != UnsupportedFieldCode {
 		t.Errorf("code = %q, want the shared class code %q so one suppression flag covers it", d.Code, UnsupportedFieldCode)
 	}
-	if d.SourceRef != "aggrega.ai/image-registry" {
-		t.Errorf("SourceRef = %q, want the authored key", d.SourceRef)
+	if d.SourceRef != "" {
+		t.Errorf("SourceRef = %q, want none: the host names the key in the message only", d.SourceRef)
 	}
 	for _, want := range []string{"aggrega.ai/image-registry", `"helm"`, "sourced"} {
 		if !strings.Contains(d.Message, want) {
@@ -167,8 +167,11 @@ func TestWarnUnhonorableAnnotations_PerNodeAndAuthorOrdered(t *testing.T) {
 		t.Fatalf("advisory count = %d, want %d: %+v", len(*got), len(want), *got)
 	}
 	for i, key := range want {
-		if (*got)[i].SourceRef != key {
-			t.Errorf("advisory %d = %q, want %q — author order is not preserved", i, (*got)[i].SourceRef, key)
+		if !strings.Contains((*got)[i].Message, "annotation "+key+" ") {
+			t.Errorf("advisory %d = %q, want it to name %q — author order is not preserved", i, (*got)[i].Message, key)
+		}
+		if (*got)[i].SourceRef != "" {
+			t.Errorf("advisory %d SourceRef = %q, want none", i, (*got)[i].SourceRef)
 		}
 	}
 }
@@ -232,8 +235,11 @@ func TestWarnUnhonorableAnnotations_DeclaresNoneAdvisesEveryKey(t *testing.T) {
 	}
 	for i, key := range []string{"aggrega.ai/namespace", "aggrega.ai/image-registry"} {
 		d := (*got)[i]
-		if d.SourceRef != key {
-			t.Errorf("advisory %d SourceRef = %q, want %q in author order", i, d.SourceRef, key)
+		if !strings.Contains(d.Message, "annotation "+key+" ") {
+			t.Errorf("advisory %d = %q, want it to name %q in author order", i, d.Message, key)
+		}
+		if d.SourceRef != "" {
+			t.Errorf("advisory %d SourceRef = %q, want none", i, d.SourceRef)
 		}
 		if d.Code != UnsupportedFieldCode {
 			t.Errorf("advisory %d code = %q, want %q", i, d.Code, UnsupportedFieldCode)
@@ -334,9 +340,12 @@ func TestWarnUnhonorableAnnotations_MultiKindNodeAsksAboutEveryDeclaredKind(t *t
 			"through the workload half and the unnamed key is honoured by nothing: %+v", len(*got), *got)
 	}
 	d := (*got)[0]
-	if d.SourceRef != "aggrega.ai/cluster-domain" {
-		t.Fatalf("the advisory names %q; the only key no declared kind honours is aggrega.ai/cluster-domain",
-			d.SourceRef)
+	if !strings.Contains(d.Message, "annotation aggrega.ai/cluster-domain ") {
+		t.Fatalf("the advisory says %q; the only key no declared kind honours is aggrega.ai/cluster-domain",
+			d.Message)
+	}
+	if d.SourceRef != "" {
+		t.Errorf("SourceRef = %q, want none", d.SourceRef)
 	}
 	for _, want := range []string{"sourced", "synthesized"} {
 		if !strings.Contains(d.Message, want) {

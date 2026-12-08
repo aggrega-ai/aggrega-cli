@@ -119,8 +119,8 @@ func TestSchemaAdvisoriesAreHeldOncePerEntityAsItsDocumentAuthoredThem(t *testin
 	if got[0].Message != want {
 		t.Errorf("advisory message = %q\nwant %q", got[0].Message, want)
 	}
-	if got[0].SourceRef != "test/probed" {
-		t.Errorf("advisory names %q as its source, want the entity that authored the keyword", got[0].SourceRef)
+	if got[0].SourceRef != "" {
+		t.Errorf("advisory carries source reference %q, want none: the entity is in the message", got[0].SourceRef)
 	}
 	if got[0].Severity != abi.SeverityWarn {
 		t.Errorf("advisory severity = %q, want %q", got[0].Severity, abi.SeverityWarn)

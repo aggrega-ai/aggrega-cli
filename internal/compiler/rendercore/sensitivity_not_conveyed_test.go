@@ -173,8 +173,8 @@ func TestSensitivityNotConveyedDiagnostic_ShapeAndClass(t *testing.T) {
 	if d.Severity != abi.SeverityWarn {
 		t.Errorf("severity %v, want warn — this reports an absence, so there is nothing to halt over", d.Severity)
 	}
-	if d.SourceRef != "values.dbPassword" {
-		t.Errorf("SourceRef %q, want the authored coordinate", d.SourceRef)
+	if d.SourceRef != "" {
+		t.Errorf("SourceRef %q, want none: the host names the coordinate in the message only", d.SourceRef)
 	}
 	// The sentence says what the target does receive as well as what it does not:
 	// no per-key marking, and the mapping's whole output marked where that output
@@ -245,7 +245,7 @@ func TestFeatureRecipeSensitivityNotConveyedDiagnostic_IsTheRecipeAdvisoryNaming
 	}
 
 	attachment := FeatureRecipeSensitivityNotConveyedDiagnostic("password", "gate", "values.dbPassword")
-	if attachment.Code != recipe.Code || attachment.Severity != recipe.Severity || attachment.SourceRef != recipe.SourceRef {
+	if attachment.Code != recipe.Code || attachment.Severity != recipe.Severity {
 		t.Errorf("the attachment case must be the same class, severity and element as the Recipe case; got %+v, want %+v",
 			attachment, recipe)
 	}

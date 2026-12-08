@@ -244,7 +244,7 @@ func (l *LazyLookup) releaseHeldNotices(kind string) {
 //
 // The entries carry the warn severity, no class code and no location — the
 // entity is a catalog document rather than one the run's reader is editing — and
-// the entity's name as their source reference. The returned slice is a copy.
+// the entity's name in their message. The returned slice is a copy.
 func (l *LazyLookup) SchemaAdvisories() []renderer.Diagnostic {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -283,9 +283,8 @@ func SchemaAdvisoriesOf(entity string, schema *yaml.Node) []renderer.Diagnostic 
 	out := make([]renderer.Diagnostic, 0, len(findings))
 	for _, f := range findings {
 		out = append(out, renderer.Diagnostic{
-			Severity:  abi.SeverityWarn,
-			Message:   f.Message(),
-			SourceRef: f.Entity,
+			Severity: abi.SeverityWarn,
+			Message:  f.Message(),
 		})
 	}
 	return out

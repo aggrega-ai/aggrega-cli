@@ -55,9 +55,22 @@ func annotationAdvisories(diags []renderer.Diagnostic) map[string][]string {
 		if d.Location != nil {
 			node = d.Location.Instance
 		}
-		out[node] = append(out[node], d.SourceRef)
+		out[node] = append(out[node], annotationKeyOf(d))
 	}
 	return out
+}
+
+// annotationKeyOf reads the authored key out of a class advisory's sentence,
+// which is where the host names it, and fails the comparison it feeds, rather
+// than guessing, when the sentence carries none.
+func annotationKeyOf(d renderer.Diagnostic) string {
+	const lead = "does not support annotation "
+	_, rest, found := strings.Cut(d.Message, lead)
+	if !found {
+		return ""
+	}
+	key, _, _ := strings.Cut(rest, " ")
+	return key
 }
 
 // TestUnhonorableAnnotation_ThreeOutcomesFromOneBuild proves, from a single real
@@ -105,7 +118,7 @@ func TestUnhonorableAnnotation_DisplayedLineNamesKeyTargetAndInputKind(t *testin
 
 	var lines []string
 	for _, d := range result.Advisories {
-		if d.Code == renderer.UnsupportedFieldCode && d.SourceRef == "aggrega.ai/namespace" {
+		if d.Code == renderer.UnsupportedFieldCode && annotationKeyOf(d) == "aggrega.ai/namespace" {
 			lines = append(lines, renderer.RenderDiagnosticText(d))
 		}
 	}
@@ -378,7 +391,7 @@ func TestUnhonorableAnnotation_AttachmentAdvisoryNamesTheKindTheAttachmentDeclar
 
 			var lines []string
 			for _, d := range result.Advisories {
-				if d.Code == renderer.UnsupportedFieldCode && d.SourceRef == "aggrega.ai/namespace" {
+				if d.Code == renderer.UnsupportedFieldCode && annotationKeyOf(d) == "aggrega.ai/namespace" {
 					lines = append(lines, renderer.RenderDiagnosticText(d))
 				}
 			}

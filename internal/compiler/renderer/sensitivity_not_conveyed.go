@@ -22,9 +22,8 @@ package renderer
 // marking — and a mapping is an ordinary supported shape, so there is nothing
 // here to refuse and no rendered byte moves.
 //
-// Each advisory is located at the render's node and carries the declaration's
-// authored coordinate as the element it concerns, so a reader that renders no
-// text can act on the finding without recovering the coordinate from a sentence.
+// Each advisory is located at the render's node and names the declaration's
+// authored coordinate in its sentence.
 //
 // It is raised host-side and handed straight to the coded sink, exactly as the
 // unhonorable-annotation advisory is. A diagnostic arriving from a guest instead

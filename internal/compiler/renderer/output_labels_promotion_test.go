@@ -218,8 +218,8 @@ func TestOutputComponentLabels_AbsentKey_ElidesAndWarns(t *testing.T) {
 	if raised.Location == nil || raised.Location.Instance != "first" {
 		t.Errorf("the advisory is not located at the node: %+v", raised.Location)
 	}
-	if raised.SourceRef != "component.aggrega.ai/hosting" {
-		t.Errorf("the promoted key did not survive as the source reference: %+v", raised)
+	if raised.SourceRef != "" {
+		t.Errorf("the advisory carries source reference %q, want none: %+v", raised.SourceRef, raised)
 	}
 	for _, want := range []string{`"first"`, `"shared-recipe"`, `"component.aggrega.ai/hosting"`} {
 		if !strings.Contains(advisory, want) {

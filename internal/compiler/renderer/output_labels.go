@@ -30,9 +30,8 @@ import (
 // A named key the node's component does not declare stamps nothing and raises a
 // non-fatal advisory through warn, so the discrepancy is surfaced and the build
 // proceeds. warn may be nil, which drops the advisory. The advisory is located
-// at the node and names the promoted key as the element it concerns, so a reader
-// that renders no text still knows which key on which node went unstamped. It
-// carries no class code, because this site has none to carry.
+// at the node and names the promoted key in its sentence. It carries no class
+// code, because this site has none to carry, and no source reference.
 //
 // Copying the literal map by range is not an ordering hazard: the destination is
 // a map, so the order entries are written in is not observable, and every surface
@@ -56,9 +55,8 @@ func resolveOutputLabels(recipe *types.Recipe, nodeID string, node types.IRNode,
 		if !declared {
 			if warn != nil {
 				warn(Diagnostic{
-					Severity:  abi.SeverityWarn,
-					SourceRef: key,
-					Location:  &DiagnosticLocation{Instance: nodeID},
+					Severity: abi.SeverityWarn,
+					Location: &DiagnosticLocation{Instance: nodeID},
 					Message: fmt.Sprintf(
 						"recipe %q promotes component label %q, which component %q does not declare; no label is stamped for it",
 						recipe.Metadata.Name, key, node.Component),

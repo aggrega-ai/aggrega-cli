@@ -81,10 +81,9 @@ func UnhonorableAnnotationDiagnosticFor(attachment, target, key string, inputKin
 		message += " for " + attachment
 	}
 	return renderctx.Diagnostic{
-		Severity:  abi.SeverityWarn,
-		Code:      UnsupportedFieldCode,
-		SourceRef: key,
-		Message:   message,
+		Severity: abi.SeverityWarn,
+		Code:     UnsupportedFieldCode,
+		Message:  message,
 	}
 }
 
@@ -113,10 +112,9 @@ func joinInputKinds(kinds []string) string {
 // bytes. The target constructs one per authored-and-dropped field.
 func UnsupportedFieldDiagnostic(target, field string) renderctx.Diagnostic {
 	return renderctx.Diagnostic{
-		Severity:  abi.SeverityWarn,
-		Code:      UnsupportedFieldCode,
-		SourceRef: field,
-		Message:   fmt.Sprintf("target %q does not support %s and omitted it", target, field),
+		Severity: abi.SeverityWarn,
+		Code:     UnsupportedFieldCode,
+		Message:  fmt.Sprintf("target %q does not support %s and omitted it", target, field),
 	}
 }
 
@@ -131,10 +129,9 @@ func UnsupportedFieldDiagnostic(target, field string) renderctx.Diagnostic {
 // suppress filter covers both, and is likewise warn-severity and out-of-band.
 func PartialSupportDiagnostic(target, field, reducedTo string) renderctx.Diagnostic {
 	return renderctx.Diagnostic{
-		Severity:  abi.SeverityWarn,
-		Code:      UnsupportedFieldCode,
-		SourceRef: field,
-		Message:   fmt.Sprintf("target %q does not fully support %s; %s", target, field, reducedTo),
+		Severity: abi.SeverityWarn,
+		Code:     UnsupportedFieldCode,
+		Message:  fmt.Sprintf("target %q does not fully support %s; %s", target, field, reducedTo),
 	}
 }
 
@@ -153,9 +150,8 @@ func PartialSupportDiagnostic(target, field, reducedTo string) renderctx.Diagnos
 // out-of-band: it never affects the rendered bytes.
 func AuthoredButUnusedDiagnostic(field, reason string) renderctx.Diagnostic {
 	return renderctx.Diagnostic{
-		Severity:  abi.SeverityWarn,
-		Code:      UnsupportedFieldCode,
-		SourceRef: field,
-		Message:   fmt.Sprintf("%s is declared, but %s", field, reason),
+		Severity: abi.SeverityWarn,
+		Code:     UnsupportedFieldCode,
+		Message:  fmt.Sprintf("%s is declared, but %s", field, reason),
 	}
 }

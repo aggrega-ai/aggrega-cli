@@ -79,10 +79,9 @@ import (
 // the census returns — so the same input produces the same advisory stream on
 // every run.
 //
-// Each advisory is located at the node and names the unread key as the element
-// it concerns, so a reader that renders no text can act on the finding without
-// recovering the key from a sentence. There is no class code for this reading,
-// so none is carried.
+// Each advisory is located at the node and names the unread key in its sentence.
+// There is no class code for this reading, so none is carried, and no source
+// reference.
 func unreadValueWarnings(
 	nodeID string,
 	recipe *types.Recipe,
@@ -125,9 +124,8 @@ func unreadValueWarnings(
 		}
 		for _, k := range gotmpl.UnreadKeys(refs, g.root, g.data) {
 			warnings = append(warnings, Diagnostic{
-				Severity:  abi.SeverityWarn,
-				SourceRef: k,
-				Location:  &DiagnosticLocation{Instance: nodeID},
+				Severity: abi.SeverityWarn,
+				Location: &DiagnosticLocation{Instance: nodeID},
 				// The sentence states the fact and then the two things its reader
 				// can do about it, and it names no field of the Recipe. Whoever
 				// authored the key is the developer or the operator, not the

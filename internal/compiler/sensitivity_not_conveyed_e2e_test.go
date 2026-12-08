@@ -23,6 +23,7 @@
 package compiler_test
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -50,9 +51,19 @@ func notConveyedAdvisories(diags []renderer.Diagnostic) map[string][]string {
 		if d.Location != nil {
 			node = d.Location.Instance
 		}
-		out[node] = append(out[node], d.SourceRef)
+		out[node] = append(out[node], notConveyedCoordinateOf(d))
 	}
 	return out
+}
+
+// notConveyedCoordinateOf reads the declaration coordinate out of the advisory's
+// sentence, which is where the host names it.
+func notConveyedCoordinateOf(d renderer.Diagnostic) string {
+	m := regexp.MustCompile(`"(values\.[^"]*)" is declared sensitive`).FindStringSubmatch(d.Message)
+	if m == nil {
+		return ""
+	}
+	return m[1]
 }
 
 // TestSensitivityNotConveyed_ThreeOutcomesFromOneBuild proves, from a single

@@ -74,8 +74,8 @@ func TestMergeRenderDiagnostics_CarriesSensitivityNotConveyed(t *testing.T) {
 	if merged[0].Code != renderer.SensitivityNotConveyedCode {
 		t.Errorf("the entry lost its class code: %q", merged[0].Code)
 	}
-	if merged[0].SourceRef != "values.dbPassword" {
-		t.Errorf("the entry lost the authored coordinate a consumer acts on: %q", merged[0].SourceRef)
+	if !strings.Contains(merged[0].Message, `"values.dbPassword"`) {
+		t.Errorf("the entry lost the authored coordinate a consumer acts on: %q", merged[0].Message)
 	}
 	if merged[0].Location == nil || merged[0].Location.Instance != "mapped" {
 		t.Errorf("the entry lost its position in the merge: %+v", merged[0].Location)

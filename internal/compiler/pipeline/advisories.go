@@ -209,7 +209,7 @@ func (in Inputs) reportUnrecordedPlugin(a pluginpath.UnrecordedIdentity) {
 	if !in.AdvisoryLog.firstMention(key) {
 		return
 	}
-	d := renderer.Diagnostic{Severity: abi.SeverityWarn, Message: a.Message(), SourceRef: a.URI}
+	d := renderer.Diagnostic{Severity: abi.SeverityWarn, Message: a.Message()}
 	in.showOnce(key, WarningLine(d))
 	in.AdvisoryLog.record(d)
 }
@@ -230,11 +230,10 @@ func (in Inputs) reportUnrecordedPlugin(a pluginpath.UnrecordedIdentity) {
 // The entry carries the subject-free rendering, except that a finding about a
 // document other than the Aggregate keeps its entity in the sentence: the surface
 // positions the entry against the Aggregate, which does not say which other
-// document to open. The subject is also carried STRUCTURALLY —
-// the entity on SourceRef, the locator on the location's key path — which is what
-// lets a consumer that positions the entry reproduce the subject-bearing line if
-// it wants one, and lets a consumer that cannot position it fall back without
-// having to unpick a composed sentence.
+// document to open. The locator is carried STRUCTURALLY on the location's key
+// path, which is what lets a consumer that positions the entry place it on the
+// authoring key, and lets a consumer that cannot position it fall back to the
+// sentence. The host writes no source reference.
 //
 // # Why the location carries a key path and deliberately no instance or uri
 //
@@ -253,10 +252,9 @@ func (in Inputs) reportUnrecordedPlugin(a pluginpath.UnrecordedIdentity) {
 func advisoryFromResolverFinding(e *resolver.ResolverError, severity string) renderer.Diagnostic {
 	code, _ := cerrors.CodeOf(e)
 	d := renderer.Diagnostic{
-		Severity:  severity,
-		Message:   e.MessageForDocument("Aggregate"),
-		Code:      code,
-		SourceRef: e.Entity,
+		Severity: severity,
+		Message:  e.MessageForDocument("Aggregate"),
+		Code:     code,
 	}
 	if e.Field != "" {
 		d.Location = &renderer.DiagnosticLocation{KeyPath: e.Field}

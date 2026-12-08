@@ -66,9 +66,8 @@ func FeatureRecipeSensitivityNotConveyedDiagnostic(attachment, featureRecipe, co
 // join, as the sentence spells it, and gate is that entity's name.
 func sensitivityNotConveyed(gateKind, gate, coordinate string) renderctx.Diagnostic {
 	return renderctx.Diagnostic{
-		Severity:  abi.SeverityWarn,
-		Code:      SensitivityNotConveyedCode,
-		SourceRef: coordinate,
+		Severity: abi.SeverityWarn,
+		Code:     SensitivityNotConveyedCode,
 		Message: fmt.Sprintf(
 			"%q is declared sensitive, but %s %q maps its values through a valuesMapping whose output keys no declaration names, so the target receives no per-key sensitivity marking for it; the mapping's whole output is marked as carrying a value declared sensitive instead wherever the mapping reads such a value and its output changes, or its evaluation fails, when every value declared sensitive or computed from one is replaced by either of two stand-in texts; a %s declaring no valuesMapping renders the declared leaf paths as its own keys, and the per-key marking travels with them",
 			coordinate, gateKind, gate, gateKind),

@@ -41,9 +41,8 @@ const SensitiveByValueCode = "sensitive-by-value"
 // a compiler default.
 func SensitiveByValueDiagnostic(attachment, mechanism, deliveryKey string) renderctx.Diagnostic {
 	return renderctx.Diagnostic{
-		Severity:  abi.SeverityWarn,
-		Code:      SensitiveByValueCode,
-		SourceRef: deliveryKey,
+		Severity: abi.SeverityWarn,
+		Code:     SensitiveByValueCode,
 		Message: fmt.Sprintf(
 			"attachment %q delivers a value declared sensitive to %s delivery key %q as a literal; where the target supports it, fill the slot with an attachment that delivers a reference instead",
 			attachment, mechanism, deliveryKey),

@@ -69,8 +69,8 @@ func TestAPluginResolvedWithNoRecordedDigestJoinsTheRunsChannelOnce(t *testing.T
 	if got.Severity != abi.SeverityWarn {
 		t.Errorf("entry severity = %q, want %q", got.Severity, abi.SeverityWarn)
 	}
-	if got.SourceRef != guest {
-		t.Errorf("entry names %q as its source, want the plugin reference %q", got.SourceRef, guest)
+	if got.SourceRef != "" {
+		t.Errorf("entry carries source reference %q, want none: the plugin reference is in the message", got.SourceRef)
 	}
 	if want := WarningLine(got) + "\n"; display.String() != want {
 		t.Errorf("the run's display = %q\nwant the one warning line %q", display.String(), want)

@@ -269,7 +269,7 @@ func TestRenderAll_AttachmentSensitivityNotConveyed(t *testing.T) {
 		}
 		d := got[0]
 		want := renderer.FeatureRecipeSensitivityNotConveyedDiagnostic(declSensInstance, unconveyedFRName, "values."+unconveyedFeatLeaf)
-		if d.Message != want.Message || d.SourceRef != want.SourceRef || d.Severity != want.Severity {
+		if d.Message != want.Message || d.Severity != want.Severity {
 			t.Errorf("advisory is\n%+v\nwant the attachment-case advisory\n%+v", d, want)
 		}
 		if lead := `attachment "` + declSensInstance + `": `; !strings.HasPrefix(d.Message, lead) {

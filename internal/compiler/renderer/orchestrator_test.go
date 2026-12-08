@@ -1301,10 +1301,9 @@ func TestRenderAll_GhostInfrastructureWarning(t *testing.T) {
 		w := renderer.RenderDiagnosticText(d)
 		if strings.Contains(w, ".infra") && strings.Contains(w, "replicas") {
 			gotInfra = true
-			// The advisory names the unread key as the element it concerns, so a
-			// consumer that renders no text does not have to find it in a sentence.
-			if d.SourceRef != "replicas" {
-				t.Errorf("the unread key did not survive as the advisory's source reference: %+v", d)
+			// The host writes no source reference; the key is in the sentence.
+			if d.SourceRef != "" {
+				t.Errorf("the advisory carries source reference %q, want none: %+v", d.SourceRef, d)
 			}
 		}
 	}

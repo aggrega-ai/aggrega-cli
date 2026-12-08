@@ -913,10 +913,9 @@ func buildScopeDocs(codec frp.Codec, files []EmittedFile) ([]pipelineFile, types
 // its record — its name, origin, intermediate marking and the format its
 // producer declared — whether or not a patch reached it.
 //
-// A codec's reassembly notice is located at the node and names the file it was
-// raised for as the element it concerns, so a reader that renders no text can
-// still tell which of a node's files the notice is about. The codec assigns no
-// class code, so the notice carries none.
+// A codec's reassembly notice is located at the node; the codec's sentence says
+// what it concerns. The codec assigns no class code, so the notice carries none,
+// and no source reference.
 func foldPatchesBack(
 	codec frp.Codec,
 	pfs []pipelineFile,
@@ -947,10 +946,9 @@ func foldPatchesBack(
 			body = b
 			for _, w := range warns {
 				warnings = append(warnings, Diagnostic{
-					Severity:  abi.SeverityWarn,
-					SourceRef: pf.file.Name,
-					Location:  &DiagnosticLocation{Instance: nodeID},
-					Message:   "pipeline: " + w,
+					Severity: abi.SeverityWarn,
+					Location: &DiagnosticLocation{Instance: nodeID},
+					Message:  "pipeline: " + w,
 				})
 			}
 		}
