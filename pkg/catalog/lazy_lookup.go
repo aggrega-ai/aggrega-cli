@@ -271,8 +271,8 @@ func (l *LazyLookup) noteSchemaAdvisories(entity string, schema *yaml.Node) {
 // SchemaAdvisoriesOf returns the advisories the x-aggrega-* discouragement
 // raises over one Component's or Feature's schema content, as the structured
 // entries every advisory display and every advisory channel reads: warn
-// severity, no class code, no location, and the entity's name as the source
-// reference. It is the one composition of those entries, so a surface checking
+// severity, no class code, no location and no source reference; the message
+// names the entity. It is the one composition of those entries, so a surface checking
 // a single entity file and a run reading a resolved catalog report the finding
 // in one shape. It writes nothing.
 func SchemaAdvisoriesOf(entity string, schema *yaml.Node) []renderer.Diagnostic {
