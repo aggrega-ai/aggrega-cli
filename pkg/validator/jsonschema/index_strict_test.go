@@ -11,14 +11,15 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/gotmpl"
 )
 
-// TestStrictIndex_SchemaPredicatesHaltOnAnAbsentMapKey drives both predicate
+// TestStrictIndex_SchemaPredicatesReportAnAbsentMapKey drives both predicate
 // keywords through a validator compiled from authored compact form: indexing a
-// map with a key it does not hold halts naming the key — the field value under
-// x-aggrega-validate, the parameter map under x-aggrega-when — reported as the
-// predicate surface's own condition with the evaluation's report, key included,
-// in its message. The same predicates over a present key evaluate as before, and
-// `param` still answers nil for a parameter nobody supplied.
-func TestStrictIndex_SchemaPredicatesHaltOnAnAbsentMapKey(t *testing.T) {
+// map with a key it does not hold stops the predicate naming the key — the field
+// value under x-aggrega-validate, the parameter map under x-aggrega-when — and
+// that is reported as a finding at the predicate's field, under its keyword, with
+// the evaluation's report, key included, in its message. The same predicates over
+// a present key evaluate as before, and `param` still answers nil for a parameter
+// nobody supplied.
+func TestStrictIndex_SchemaPredicatesReportAnAbsentMapKey(t *testing.T) {
 	t.Parallel()
 	src := `
 limits:
@@ -39,23 +40,30 @@ secret:
 		name     string
 		instance map[string]any
 		params   map[string]any
+		path     string
 		keyword  string
 		wantKey  string
 	}{
-		{"x-aggrega-validate indexes the field value", map[string]any{"limits": map[string]any{"memory": "1Gi"}}, map[string]any{"env": "dev"}, "x-aggrega-validate", `key "cpu"`},
-		{"x-aggrega-when indexes the parameter map", map[string]any{"secret": map[string]any{}}, map[string]any{}, "x-aggrega-when", `key "env"`},
+		{"x-aggrega-validate indexes the field value", map[string]any{"limits": map[string]any{"memory": "1Gi"}}, map[string]any{"env": "dev"}, "limits", "x-aggrega-validate", `key "cpu"`},
+		{"x-aggrega-when indexes the parameter map", map[string]any{"secret": map[string]any{}}, map[string]any{}, "secret", "x-aggrega-when", `key "env"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := v.Validate(tc.instance, &Context{Parameters: tc.params})
-			if err == nil {
-				t.Fatal("the predicate evaluated; want a halt naming the key")
+			rpt, err := v.Validate(tc.instance, &Context{Parameters: tc.params})
+			if err != nil {
+				t.Fatalf("a predicate that cannot run must be reported as a finding: %v", err)
 			}
-			if !errors.Is(err, ErrExtensionEval()) {
-				t.Errorf("want the predicate surface's condition; got %v", err)
+			var found []Finding
+			for _, f := range rpt.Findings {
+				if f.FieldPath == tc.path && f.Keyword == tc.keyword {
+					found = append(found, f)
+				}
 			}
-			if !strings.Contains(err.Error(), tc.keyword) || !strings.Contains(err.Error(), tc.wantKey) {
-				t.Errorf("the halt does not name the keyword %s and the %s: %v", tc.keyword, tc.wantKey, err)
+			if len(found) != 1 {
+				t.Fatalf("want one %s finding at %s; got %v", tc.keyword, tc.path, rpt.Findings)
+			}
+			if !strings.Contains(found[0].Message, tc.wantKey) {
+				t.Errorf("the finding does not name the %s: %q", tc.wantKey, found[0].Message)
 			}
 		})
 	}

@@ -56,6 +56,11 @@ import (
 //     - On falsy + no else: present: drop the walk's findings for this
 //     subtree (no constraint applies when falsy and no else: was
 //     authored).
+//     - When the template cannot run on the parent: keep the walk's
+//     findings for this subtree, as on truthy, and append a Finding at
+//     the node's position saying the predicate could not be evaluated
+//     and why. A predicate that cannot reach a verdict withdraws
+//     nothing it gates.
 //     Subsequent x-aggrega-when: nodes nested under a falsy outer
 //     branch are skipped (consumed by the outer's filter).
 //     A when-node whose value is absent while its parent is present is
@@ -69,6 +74,13 @@ import (
 //     - Evaluate the pre-compiled template against the field value.
 //     - On falsy: append a Finding carrying the x-aggrega-validateMessage:
 //     content.
+//     - When the template cannot run on the value: append a Finding saying
+//     the predicate could not be evaluated on the value and why.
+//
+//     A predicate that cannot run therefore never ends the call and never
+//     discards what the walk found: every other finding stays in the report
+//     beside the one naming the predicate, and the remaining predicates are
+//     evaluated as usual.
 //
 //  4. Where the validator withholds sensitive values, compose every finding
 //     at or inside a position whose value the schema declares sensitive from
@@ -160,7 +172,13 @@ func (a *googleAdapter) Validate(instance any, ctx *Context) (*Report, error) {
 	// Process shallowest-first so an outer falsy predicate consumes
 	// any nested predicates inside its (no-longer-applicable) then:
 	// subtree before they are evaluated.
+	//
+	// A gate that cannot run is reported once the pass is over, so a second
+	// predicate gating the same position and evaluating falsy withdraws what
+	// it gates without withdrawing the report that the first never reached a
+	// verdict.
 	handled := []string{}
+	var notEvaluated []Finding
 nextWhen:
 	for _, wn := range whens {
 		whenPathStr := joinPath(wn.path)
@@ -200,12 +218,10 @@ nextWhen:
 
 		truthy, err := evaluateTemplate(wn.node.tpl, parentInstance, params)
 		if err != nil {
-			return nil, &AdapterError{
-				Path:    whenPathStr,
-				Keyword: "x-aggrega-when",
-				Message: "template evaluation: " + err.Error(),
-				Err:     ErrExtensionEval(),
-			}
+			// No verdict, so nothing is withdrawn: what the walk reported in
+			// the subtree stands, as it does while the predicate holds.
+			notEvaluated = append(notEvaluated, predicateNotEvaluated(whenPathStr, "x-aggrega-when", err))
+			continue
 		}
 
 		if truthy {
@@ -229,6 +245,7 @@ nextWhen:
 		// are no longer relevant.
 		handled = append(handled, whenPathStr)
 	}
+	rpt.Findings = append(rpt.Findings, notEvaluated...)
 
 	// Step 3: x-aggrega-validate: evaluation.
 nextValidate:
@@ -251,12 +268,8 @@ nextValidate:
 
 		truthy, err := evaluateTemplate(vn.node.tpl, fieldValue, params)
 		if err != nil {
-			return nil, &AdapterError{
-				Path:    vnPathStr,
-				Keyword: "x-aggrega-validate",
-				Message: "template evaluation: " + err.Error(),
-				Err:     ErrExtensionEval(),
-			}
+			rpt.append(predicateNotEvaluated(vnPathStr, "x-aggrega-validate", err))
+			continue
 		}
 
 		if !truthy {
@@ -924,6 +937,28 @@ func evaluateTemplate(tpl *template.Template, data any, params map[string]any) (
 		return false, err
 	}
 	return truthy.Bool(buf.String()), nil
+}
+
+// predicateNotEvaluated is the finding a predicate whose template cannot run
+// produces at the position it applies at, under its own keyword: the template's
+// own report of why follows a sentence saying what the predicate was evaluated
+// on. A validate: predicate reads the value at the position, a when: predicate
+// the object holding it.
+//
+// The report is the template's and may quote what the predicate read, so the
+// finding is marked as one whose sentence a validator withholding every value
+// replaces; see withholdEveryRemaining.
+func predicateNotEvaluated(path, keyword string, err error) Finding {
+	read := "this value"
+	if keyword == "x-aggrega-when" {
+		read = "the object holding this field, so what it gates is checked as though it held"
+	}
+	return Finding{
+		FieldPath:       path,
+		Keyword:         keyword,
+		Message:         "the predicate could not be evaluated on " + read + ": " + err.Error(),
+		predicateReport: true,
+	}
 }
 
 // navigate walks the instance to the position indicated by path.

@@ -538,12 +538,13 @@ func TestBuildBranchIndex_UnresolvableBranch_TolerateSkip(t *testing.T) {
 	}
 }
 
-// TestValidate_TemplateExecutionFailure_PropagatesAdapterError pins
-// the evaluateTemplate Execute-error path: a template that parses
-// successfully but fails at execution time surfaces as AdapterError
-// with ErrExtensionEval. Uses {{index .arr 99}} against an instance
-// whose .arr slice is too short to index.
-func TestValidate_TemplateExecutionFailure_PropagatesAdapterError(t *testing.T) {
+// TestValidate_TemplateExecutionFailure_ReportedAtTheGate pins the
+// evaluateTemplate Execute-error path: a template that parses
+// successfully but fails at execution time is reported as a finding at
+// the position it gates, and what it gates stays reported. Uses
+// {{index .arr 99}} against an instance whose .arr slice is too short to
+// index, on a when: at the instance root.
+func TestValidate_TemplateExecutionFailure_ReportedAtTheGate(t *testing.T) {
 	t.Parallel()
 	v := buildValidator(t, `{
 		"type": "object",
@@ -551,14 +552,18 @@ func TestValidate_TemplateExecutionFailure_PropagatesAdapterError(t *testing.T) 
 			"arr": { "type": "array" }
 		},
 		"x-aggrega-when": "{{ index .arr 99 }}",
+		"if": true,
 		"then": { "required": ["never"] }
 	}`)
-	_, err := v.Validate(map[string]any{"arr": []any{1}}, nil)
-	if err == nil {
-		t.Fatalf("expected AdapterError from template execute failure; got nil")
+	rpt, err := v.Validate(map[string]any{"arr": []any{1}}, nil)
+	if err != nil {
+		t.Fatalf("a predicate that cannot run must be reported as a finding: %v", err)
 	}
-	if !strings.Contains(err.Error(), "x-aggrega-when") {
-		t.Errorf("expected error to mention x-aggrega-when; got %v", err)
+	if got := findingKeys(rpt); strings.Join(got, "; ") != " validation;  x-aggrega-when" {
+		t.Fatalf("findings = %q, want the requirement the gate gates and the gate's failure, both at the root", got)
+	}
+	if !strings.Contains(rpt.Findings[0].Message, `"never"`) {
+		t.Errorf("the root's refusal must be the requirement the gate gates; got %q", rpt.Findings[0].Message)
 	}
 }
 

@@ -66,6 +66,11 @@ type Finding struct {
 	// declares sensitive, so a sensitive position enclosing this one does not
 	// replace the sentence its own schema composed; see WithholdSensitiveValues.
 	withheld bool
+
+	// predicateReport records that Message carries a predicate template's own
+	// report of why it could not run, which may quote a value the predicate
+	// read, rather than a sentence composed from the schema alone.
+	predicateReport bool
 }
 
 // sort orders the report's findings deterministically per the

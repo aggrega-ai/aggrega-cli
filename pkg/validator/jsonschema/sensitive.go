@@ -152,12 +152,16 @@ var shapeOnlyKeywords = map[string]bool{
 // a value. It runs once, over the finished report, after the composition each
 // finding received where its schema was in hand, so it reaches the findings that
 // arrived with none and leaves every sentence already composed as it was.
+//
+// A predicate's report of why it could not run is the template's sentence rather
+// than the authored message its keyword otherwise carries, so it is withheld
+// whatever its keyword.
 func (a *googleAdapter) withholdEveryRemaining(rpt *Report) {
 	if a.withholdEvery == "" {
 		return
 	}
 	for i := range rpt.Findings {
-		if shapeOnlyKeywords[rpt.Findings[i].Keyword] {
+		if shapeOnlyKeywords[rpt.Findings[i].Keyword] && !rpt.Findings[i].predicateReport {
 			continue
 		}
 		rpt.Findings[i] = withheldFinding(rpt.Findings[i], nil, "", a.withholdEvery)
