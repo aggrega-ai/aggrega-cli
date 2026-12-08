@@ -176,9 +176,9 @@ func parseAggregateTemplate(raw []byte) (*template.Template, error) {
 }
 
 // aggregateTemplateFuncs is the function set an Aggregate's own templates are
-// parsed and rendered with — its text, and the validate: predicates its parameter
-// contracts declare: Sprig's, with the shared replacement for `index` merged over
-// it.
+// parsed and rendered with: Sprig's, with the shared replacement for `index`
+// merged over it. The validate: predicates its parameter contracts declare run
+// with this set plus the assertion surface's comparisons.
 func aggregateTemplateFuncs() template.FuncMap {
 	funcs := sprig.FuncMap()
 	// Iterating a map is safe here where it usually would not be: the loop only

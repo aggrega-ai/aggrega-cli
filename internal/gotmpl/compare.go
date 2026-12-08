@@ -17,7 +17,8 @@ import (
 
 // AssertionComparisons returns the bindings of `eq`, `ne`, `lt`, `le`, `gt` and
 // `ge` that the assertion surface, the value-template surfaces and the schema
-// predicates (`validate:` and `when:`) install over
+// predicates (`validate:` and `when:`) and an Aggregate parameter's `validate:`
+// predicate install over
 // the template engine's built-ins of the same names. A template's own functions
 // are looked up before the engine's, so a surface merging this set over its own
 // reads every comparison the way described here, and a surface that does not

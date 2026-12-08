@@ -6,6 +6,7 @@ package resolver
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 	"text/template"
@@ -820,7 +821,8 @@ func refusePredicateUnknownRoot(tree parse.Node) error {
 // evalValidatePredicate compiles the validate template against the value
 // (bound as .value) and the function set an Aggregate's own templates are
 // rendered with — Sprig's, with `index` halting on a map key the map does not
-// hold. The template must render to one of the truthy/falsy literals "true" /
+// hold — and the assertion surface's comparisons, so the value compares with a
+// number written in the predicate by value whatever form carries either. The template must render to one of the truthy/falsy literals "true" /
 // "false" — anything else returns an error from the predicate evaluator.
 //
 // A predicate naming anything other than .value is refused before it runs, so a
@@ -828,7 +830,7 @@ func refusePredicateUnknownRoot(tree parse.Node) error {
 // whatever its empty resolution happens to produce.
 func evalValidatePredicate(predicate string, value any) (bool, error) {
 	tmpl, err := template.New("validate").
-		Funcs(aggregateTemplateFuncs()).
+		Funcs(validatePredicateFuncs()).
 		Parse(predicate)
 	if err != nil {
 		return false, fmt.Errorf("parse: %w", err)
@@ -847,4 +849,16 @@ func evalValidatePredicate(predicate string, value any) (bool, error) {
 		return false, nil
 	}
 	return false, fmt.Errorf("predicate must render true/false; got %q", buf.String())
+}
+
+// validatePredicateFuncs is the function set a parameter's validate: predicate
+// runs with: the Aggregate's own set with `eq`, `ne`, `lt`, `le`, `gt` and `ge`
+// replaced by the assertion surface's, which compare two numbers by value and
+// refuse a number compared with text.
+func validatePredicateFuncs() template.FuncMap {
+	funcs := aggregateTemplateFuncs()
+	// Iterating a map is safe here: the loop only assigns distinct keys into
+	// another map, so the merged set is the same whatever order the keys arrive in.
+	maps.Copy(funcs, gotmpl.AssertionComparisons())
+	return funcs
 }
