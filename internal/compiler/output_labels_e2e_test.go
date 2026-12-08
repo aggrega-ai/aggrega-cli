@@ -389,3 +389,47 @@ func TestOutputLabels_FeatureAttachmentDocuments(t *testing.T) {
 		t.Errorf("host document %s lacks the output label:\n%s", hostPath, host)
 	}
 }
+
+// TestOutputLabels_BoundaryScopeAttachmentCarriesNoHostLabels pins that the
+// documents a boundary-scope Feature attachment emits carry no host Recipe's
+// author-owned output labels. The boundary-wide render has no host Component,
+// and its two hosts declare different labels, so neither set applies; the
+// attachment still carries its own provenance labels.
+func TestOutputLabels_BoundaryScopeAttachmentCarriesNoHostLabels(t *testing.T) {
+	t.Parallel()
+	res := pipelinetest.Build(t, pipelinetest.Input{
+		ReleasePath:  "testdata/output-labels/boundary-scope/release.yaml",
+		CatalogPaths: []string{"testdata/output-labels/boundary-scope/catalog/base"},
+	})
+
+	compose, composePath := findFile(res.Artifacts, "dist/cluster/", "docker-compose")
+	if compose == "" {
+		t.Fatalf("compose document not found; files: %v", sortedKeys(res.Artifacts))
+	}
+	// The attachment's service block runs from its own key to the next service key.
+	var block []string
+	in := false
+	for _, line := range strings.Split(compose, "\n") {
+		switch {
+		case line == "  bfr--cluster--guard:":
+			in = true
+		case in && strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "   "):
+			in = false
+		}
+		if in {
+			block = append(block, line)
+		}
+	}
+	if len(block) == 0 {
+		t.Fatalf("boundary-scope attachment service not found in %s:\n%s", composePath, compose)
+	}
+	guard, guardPath := strings.Join(block, "\n"), composePath
+	for _, host := range []string{"hosting: alpha-host", "hosting: beta-host"} {
+		if strings.Contains(guard, host) {
+			t.Errorf("boundary-scope attachment document %s carries host label %q:\n%s", guardPath, host, guard)
+		}
+	}
+	if !strings.Contains(guard, "aggrega.ai/component-id: bfr--cluster--guard") {
+		t.Errorf("boundary-scope attachment document %s lacks its own provenance label:\n%s", guardPath, guard)
+	}
+}

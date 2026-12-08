@@ -612,6 +612,10 @@ func dispatchBoundaryScopeFR(
 	// producing FeatureRecipe from a single site rather than from two that agree.
 	frNodeCtx := nodeCtx
 	frNodeCtx.NodeID = boundaryFRNodeID(key)
+	// A boundary-scope render has no host component, so no host's output labels
+	// apply: the copy carries the labels of whichever host the walk reached first,
+	// and the render's documents take only their own provenance labels.
+	frNodeCtx.OutputLabels = nil
 	frNodeCtx.BoundaryPath = key.BoundaryPath
 	// The guest context is the boundary's — one value, handed to this render's
 	// provider and to its pipeline step below, so the two sockets receive the same

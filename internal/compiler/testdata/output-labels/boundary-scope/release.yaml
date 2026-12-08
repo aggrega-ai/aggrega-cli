@@ -1,0 +1,19 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: probe-release
+  environment: local
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate.yaml
+  manifest: ./manifest.yaml
+  boundaries:
+    cluster:
+      directory: ./dist/cluster
+      features:
+        guard:
+          type: feature.mark/boundary-guard
+          infra: {note: n, apiKey: k, store: {token: t}}
+      components:
+        zed: {infra: {replicas: 1}}
+        bee: {infra: {replicas: 1}}

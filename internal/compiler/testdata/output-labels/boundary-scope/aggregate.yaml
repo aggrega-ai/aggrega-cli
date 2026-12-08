@@ -1,0 +1,13 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: probe-app
+  version: "1.0.0"
+spec:
+  components:
+    zed:
+      type: mark/app
+      values: {appName: a, dbPassword: x}
+    bee:
+      type: mark/app2
+      values: {appName: b, dbPassword: y}
