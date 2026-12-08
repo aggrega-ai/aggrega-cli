@@ -26,9 +26,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
-	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 )
 
 func serveFullstackCatalogDir(t *testing.T) string {
@@ -501,14 +501,16 @@ func TestRunTier4ValidationReleaseCoreParity(t *testing.T) {
 			}
 
 			// The library case additionally pins the condition the diagnostic carries:
-			// the one a build of the Release halts with, read off its code.
+			// the one a build of the Release halts with, read off its code. The library
+			// the fixture lacks is imported by an artifacts entry, so that condition is
+			// the one the artifacts axis declares for a library nothing publishes.
 			if c.name == "library-unresolved" {
-				code := conditionCodesOf(closure.ErrUnresolvableURI()).Code
+				code := conditionCodesOf(renderer.ErrArtifactLibraryNotFound()).Code
 				if code == "" {
-					t.Fatalf("the unresolvable-reference condition carries no code, so the assertion would be vacuous")
+					t.Fatalf("the artifact-library condition carries no code, so the assertion would be vacuous")
 				}
 				if got := diagnosticsWithCode(diags, code); len(got) != 1 {
-					t.Fatalf("want one diagnostic carrying the unresolvable-reference condition; got %d among %v", len(got), diagMessages(diags))
+					t.Fatalf("want one diagnostic carrying the artifact-library condition; got %d among %v", len(got), diagMessages(diags))
 				}
 			}
 

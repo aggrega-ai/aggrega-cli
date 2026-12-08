@@ -3,6 +3,13 @@
 
 package closure
 
+import (
+	"errors"
+	"fmt"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/libraryimport"
+)
+
 // VerifiableRef is the common shape every closure axis projects its members onto
 // for the registry-touching passes: the identity to report, the content pin, the
 // manifest digest a signature commits to, and the resolution path that says whether
@@ -64,9 +71,11 @@ type VerifiableAxis struct {
 
 // LibraryAxis describes one library axis of a closure: a section whose members
 // are cross-document libraries selected as the highest version every consumer admits and pinned by the
-// lockfile. The four axes differ only in the fragment surface they admit and the
-// section they accumulate into, so every operation over them is written once and
-// parameterised by this descriptor rather than copied per axis.
+// lockfile. The four axes differ only in the fragment surface they admit, the
+// section they accumulate into and, on an axis that declares its own, the
+// conditions two of the walk's refusals are raised under, so every operation over
+// them is written once and parameterised by this descriptor rather than copied per
+// axis.
 //
 // The exported fields are the axis's identity and vocabulary; the unexported
 // accessor binds that identity to the public Closure section it accumulates into.
@@ -88,6 +97,21 @@ type LibraryAxis struct {
 	// libs binds the axis to its Closure section. The walk's own accumulator needs
 	// no such binding: it is keyed by axis name, so it grows with this table.
 	libs func(*Closure) *[]ResolvedLibrary
+
+	// notHeld and shape are the conditions this axis declares for two refusals the
+	// walk makes of a reference on it: notHeld for a reference naming a library no
+	// lookup holds at any version, and shape for one not written in the identity
+	// form. Where one is nil the walk's own condition is that refusal —
+	// ErrUnresolvableURI and ErrInvalidLibraryRef.
+	//
+	// The artifacts axis declares both, because the rules over an artifacts entry a
+	// Recipe authors are declared under them, and the walk meets such a reference
+	// before any rule is asked: refusing it under the condition those rules raise
+	// is what makes one fault present one code whichever step meets it. The other
+	// axes declare no rule over the authored reference for either fault, so their
+	// refusals are the walk's own.
+	notHeld func() error
+	shape   func() error
 }
 
 // libraryAxes is the single declared set of library axes. Every pass that treats
@@ -117,7 +141,9 @@ var libraryAxes = []LibraryAxis{
 	{
 		Axis: "ArtifactLibraries", Kind: "ArtifactLibrary",
 		FragmentPrefix: "/artifacts/", Label: "artifact-library",
-		libs: func(c *Closure) *[]ResolvedLibrary { return &c.ArtifactLibraries },
+		libs:    func(c *Closure) *[]ResolvedLibrary { return &c.ArtifactLibraries },
+		notHeld: libraryimport.ErrArtifactLibraryNotFound,
+		shape:   libraryimport.ErrArtifactImportShape,
 	},
 }
 
@@ -164,10 +190,48 @@ func (a LibraryAxis) IsRef(value string) bool {
 }
 
 // ParseRef parses a host-less identity reference on this axis into its library
-// name, optional version assertion and fragment body. See
+// name, optional version assertion and fragment body. A reference not written in
+// the identity form is refused under the axis's own shape condition where it
+// declares one, and under ErrInvalidLibraryRef otherwise. See
 // parseIdentityRefWithFragment for the grammar and the error shape.
 func (a LibraryAxis) ParseRef(s string) (libraryName, version, fragment string, err error) {
-	return parseIdentityRefWithFragment(s, a.FragmentPrefix)
+	shape := ErrInvalidLibraryRef()
+	if a.shape != nil {
+		shape = a.shape()
+	}
+	return parseIdentityRefWithFragment(s, a.FragmentPrefix, shape)
+}
+
+// notHeldRefusal is the refusal for a reference on this axis naming the library
+// uri, which no lookup holds at any version.
+//
+// On an axis declaring its own condition for the fault, the refusal is raised
+// under that condition and still answers errors.Is for ErrUnresolvableURI. A
+// library nothing holds is the fault that condition names on every axis, and the
+// readers that explain such a failure — the remedy naming cached libraries no
+// lockfile entry pins, the account of where local entities are read from — ask
+// for it by that condition. The condition is reached through Is rather than
+// wrapped beside the declared one, because a frame wrapping two errors is
+// reported as two failures, each under a code of its own.
+func (a LibraryAxis) notHeldRefusal(uri string) error {
+	if a.notHeld == nil {
+		return fmt.Errorf("%w: library %q", ErrUnresolvableURI(), uri)
+	}
+	return &unresolvedUnderDeclared{err: fmt.Errorf("%w: library %q", a.notHeld(), uri)}
+}
+
+// unresolvedUnderDeclared is a refusal raised under an axis's own condition for a
+// library nothing holds (see [LibraryAxis.notHeldRefusal]). Its text, its codes
+// and its unwrapped chain are the declared condition's; it answers errors.Is for
+// ErrUnresolvableURI besides.
+type unresolvedUnderDeclared struct{ err error }
+
+func (e *unresolvedUnderDeclared) Error() string { return e.err.Error() }
+
+func (e *unresolvedUnderDeclared) Unwrap() error { return e.err }
+
+func (e *unresolvedUnderDeclared) Is(target error) bool {
+	return errors.Is(ErrUnresolvableURI(), target)
 }
 
 // axesWithoutVerifiableRefs names each closure section deliberately left out of

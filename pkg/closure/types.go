@@ -738,6 +738,10 @@ var errMVSConflict = cerrors.Register("version-selection-conflict", cerrors.Meta
 // a mis-shaped reference never arrives here to be reported as an entity the
 // catalog does not hold. A reference whose version pin is malformed is
 // reported as that malformation instead, for the same reason.
+//
+// A library reference on an axis that declares its own condition for a library
+// nothing holds is refused under that condition, which leads the report, and the
+// refusal still matches this one (see [LibraryAxis]).
 func ErrUnresolvableURI() error { return errUnresolvableURI }
 
 var errUnresolvableURI = cerrors.Register("unresolvable-uri", cerrors.Meta{
@@ -805,6 +809,9 @@ func NewUnresolvedEntityError(uri, kindHint string, err error) error {
 // does not match the canonical library-reference URI shape per
 // the file-import vocabulary spec. The wrapped error names the
 // offending input string.
+//
+// A reference on an axis that declares its own condition for that shape fault is
+// refused under that condition instead (see [LibraryAxis.ParseRef]).
 func ErrInvalidLibraryRef() error { return errInvalidLibraryRef }
 
 var errInvalidLibraryRef = cerrors.Register("invalid-library-ref", cerrors.Meta{

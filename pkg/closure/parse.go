@@ -34,8 +34,9 @@ func isIdentityRefWithFragment(value, fragmentPrefix string) bool {
 // "/schemas/PortSpec" or "/mappings/SimpleValues"). The optional `:<version>` is
 // a minimum-version floor for selection, never a pin (the lockfile owns the
 // selected version); the library name carries no registry host. Inputs that are
-// not the identity shape on fragmentPrefix return a wrapped ErrInvalidLibraryRef
-// naming the offending string.
+// not the identity shape on fragmentPrefix return a wrapped shape naming the
+// offending string, where shape is the condition the axis refuses such a reference
+// under (see [LibraryAxis.ParseRef]).
 //
 // A reference carrying whitespace is refused here under
 // [types.ErrLibraryReferenceWhitespace] rather than being trimmed into something
@@ -45,9 +46,9 @@ func isIdentityRefWithFragment(value, fragmentPrefix string) bool {
 // ever saw. Refusing rather than trimming is what keeps the version floor honest:
 // a trailing space inside the floor is carried into the lockfile as part of the
 // selected version, naming a version no artifact publishes.
-func parseIdentityRefWithFragment(s, fragmentPrefix string) (libraryName, version, fragment string, err error) {
+func parseIdentityRefWithFragment(s, fragmentPrefix string, shape error) (libraryName, version, fragment string, err error) {
 	if !isIdentityRefWithFragment(s, fragmentPrefix) {
-		return "", "", "", fmt.Errorf("%w: %q", ErrInvalidLibraryRef(), s)
+		return "", "", "", fmt.Errorf("%w: %q", shape, s)
 	}
 	if types.IdentityRefCarriesWhitespace(s) {
 		return "", "", "", fmt.Errorf("%w: %q", types.ErrLibraryReferenceWhitespace(), s)
@@ -61,10 +62,10 @@ func parseIdentityRefWithFragment(s, fragmentPrefix string) (libraryName, versio
 		version = doc[at+1:]
 	}
 	if libraryName == "" {
-		return "", "", "", fmt.Errorf("%w: %q", ErrInvalidLibraryRef(), s)
+		return "", "", "", fmt.Errorf("%w: %q", shape, s)
 	}
 	if strings.IndexByte(libraryName, '@') >= 0 {
-		return "", "", "", libraryimport.StaleVersionSeparatorRefusal(s, ErrInvalidLibraryRef())
+		return "", "", "", libraryimport.StaleVersionSeparatorRefusal(s, shape)
 	}
 	return libraryName, version, fragment, nil
 }

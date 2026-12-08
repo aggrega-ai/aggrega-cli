@@ -827,7 +827,7 @@ func (s *walkState) resolveLibraries(ctx context.Context, axis LibraryAxis, look
 			return fmt.Errorf("resolve: resolve library %q: %w", uri, err)
 		}
 		if res.NotFound {
-			return libraryNotFound(uri, resolveURI, res.UnsatisfiedPin)
+			return libraryNotFound(axis, uri, resolveURI, res.UnsatisfiedPin)
 		}
 		// The version recorded is the one the lookup reports: the copy it read,
 		// which a floor may have selected above the floor itself. The selected
@@ -841,7 +841,9 @@ func (s *walkState) resolveLibraries(ctx context.Context, axis LibraryAxis, look
 }
 
 // libraryNotFound is the failure the walk reports for the library recorded under
-// uri that no lookup tier answered when asked for resolveURI.
+// uri on axis that no lookup tier answered when asked for resolveURI. Where the
+// lookup holds nothing under that name, it is the axis's refusal for a library
+// nothing holds ([LibraryAxis.notHeldRefusal]).
 //
 // unsatisfiedPin is the condition the lookup reported for a library it holds under
 // that name at versions the request's floor does not admit only (see
@@ -850,9 +852,9 @@ func (s *walkState) resolveLibraries(ctx context.Context, axis LibraryAxis, look
 // the name is right and only the version is not. Where the condition names the
 // versions held (heldIdentities), they follow the request, so the report says what
 // was asked for and what is held.
-func libraryNotFound(uri, resolveURI string, unsatisfiedPin error) error {
+func libraryNotFound(axis LibraryAxis, uri, resolveURI string, unsatisfiedPin error) error {
 	if unsatisfiedPin == nil {
-		return fmt.Errorf("%w: library %q", ErrUnresolvableURI(), uri)
+		return axis.notHeldRefusal(uri)
 	}
 	var named heldIdentities
 	if errors.As(unsatisfiedPin, &named) {
