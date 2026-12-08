@@ -145,9 +145,16 @@ func TestSchemaEvolutionMatrixAllKinds(t *testing.T) {
 // triggering fixture. The test invokes `aggrega lint` against
 // the fixture in default mode (the rule_id presence in findings
 // is the assertion, not exit code).
+//
+// The per-case fields are data the host would supply, never routing: entityPath
+// is where the entity under test is taken to have been read from (given the
+// entity's own name), and componentFixture names the paired Component a Recipe
+// realizes. Which rule receives which of them is decided by buildRuleInputs.
 type participationCase struct {
-	ruleID      string
-	fixtureFile string
+	ruleID           string
+	fixtureFile      string
+	entityPath       func(name string) string
+	componentFixture string
 }
 
 // participationCases is the one home for the rule-to-fixture pairing. Both the
@@ -162,12 +169,19 @@ func participationCases() []participationCase {
 		{ruleID: "name-shape", fixtureFile: "name_shape.yaml"},
 		{ruleID: "dynamic-refs", fixtureFile: "dynamic_refs.yaml"},
 		{ruleID: "id-overrides", fixtureFile: "id_overrides.yaml"},
-		{ruleID: "category-matches-directory", fixtureFile: "category_mismatch.yaml"},
-		{ruleID: "name-matches-directory", fixtureFile: "name_directory_mismatch.yaml"},
+		{ruleID: "category-matches-directory", fixtureFile: "category_mismatch.yaml",
+			entityPath: func(name string) string {
+				return "aggrega-hub/aggrega-catalog/component/" + name + ".yaml"
+			}},
+		{ruleID: "name-matches-directory", fixtureFile: "name_directory_mismatch.yaml",
+			entityPath: func(string) string {
+				return "aggrega-hub/aggrega-catalog/recipe/compose/another-name/1.0.0/recipe.yaml"
+			}},
 		{ruleID: "x-aggrega-discouragement", fixtureFile: "x_aggrega_in_schema.yaml"},
 		{ruleID: "plugin-default-limits", fixtureFile: "plugin_default_limits.yaml"},
 		{ruleID: "secret-slot-declares-sensitive", fixtureFile: "secret_slot_unmarked.yaml"},
-		{ruleID: "provides-declared-by-component", fixtureFile: "provides_undeclared.yaml"},
+		{ruleID: "provides-declared-by-component", fixtureFile: "provides_undeclared.yaml",
+			componentFixture: "provides_undeclared_component.yaml"},
 		{ruleID: "metrics-credential-annotation-matches-provides", fixtureFile: "metrics_credential_disagreement.yaml"},
 	}
 }
@@ -223,26 +237,18 @@ func dispatchAndCheckRule(t *testing.T, pluginPath string, c participationCase) 
 		t.Fatalf("yaml→json: %v", err)
 	}
 
-	policies := buildParticipationPolicies()
-
-	input := validator.LinterInput{
-		RuleID:     c.ruleID,
-		EntityKind: header.Kind,
-		Proposed:   proposedJSON,
-		Policies:   policies,
+	src := ruleInputSources{
+		Kind:     header.Kind,
+		Proposed: proposedJSON,
+		Policies: buildParticipationPolicies(),
 	}
-	// Two rules need more than the proposed entity. The path-aware rule needs
-	// where the entity was read from; the contract-comparing rule needs the
-	// related entity of the other kind, which the host resolves in production and
-	// which is supplied here from the fixture that pairs with this one.
-	switch c.ruleID {
-	case "category-matches-directory":
-		input.SourcePath = "aggrega-hub/aggrega-catalog/component/" + header.Metadata.Name + ".yaml"
-	case "name-matches-directory":
-		input.SourcePath = "aggrega-hub/aggrega-catalog/recipe/compose/another-name/1.0.0/recipe.yaml"
-	case "provides-declared-by-component":
-		input.ImplementedComponent = implementedComponentFixture(t)
+	if c.entityPath != nil {
+		src.EntityPath = c.entityPath(header.Metadata.Name)
 	}
+	if c.componentFixture != "" {
+		src.ImplementedComponent = componentFixtureJSON(t, c.componentFixture)
+	}
+	input := inputForRule(t, src, c.ruleID)
 	pluginBytes, err := os.ReadFile(pluginPath)
 	if err != nil {
 		t.Fatalf("read plugin %s: %v", pluginPath, err)
@@ -257,6 +263,22 @@ func dispatchAndCheckRule(t *testing.T, pluginPath string, c participationCase) 
 		}
 	}
 	return false
+}
+
+// inputForRule returns the payload the host's one builder produces for ruleID,
+// failing the test unless exactly one of the built inputs belongs to that rule.
+func inputForRule(t *testing.T, src ruleInputSources, ruleID string) validator.LinterInput {
+	t.Helper()
+	var found []validator.LinterInput
+	for _, in := range buildRuleInputs(src) {
+		if in.RuleID == ruleID {
+			found = append(found, in)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("buildRuleInputs produced %d inputs for rule %q; want exactly 1", len(found), ruleID)
+	}
+	return found[0]
 }
 
 // TestProvidesImportKeyAdvisoryNamesTheBuildRefusal dispatches the
@@ -285,13 +307,12 @@ func TestProvidesImportKeyAdvisoryNamesTheBuildRefusal(t *testing.T) {
 	}
 	findings, err := validator.DispatchPublishingLinter(context.Background(),
 		wasm.PluginSpec{Name: "publishing-linter", Bytes: pluginBytes}, "",
-		validator.LinterInput{
-			RuleID:               "provides-declared-by-component",
-			EntityKind:           header.Kind,
+		inputForRule(t, ruleInputSources{
+			Kind:                 header.Kind,
 			Proposed:             proposedJSON,
 			Policies:             buildParticipationPolicies(),
 			ImplementedComponent: implementedComponentFixture(t),
-		})
+		}, "provides-declared-by-component"))
 	if err != nil {
 		t.Fatalf("dispatch the provides rule: %v", err)
 	}
@@ -336,10 +357,16 @@ func buildParticipationPolicies() validator.Policies {
 // per case.
 func implementedComponentFixture(t *testing.T) json.RawMessage {
 	t.Helper()
-	componentJSON, _, err := yamlToLinterJSON(
-		readFixture(t, "participation", "provides_undeclared_component.yaml"))
+	return componentFixtureJSON(t, "provides_undeclared_component.yaml")
+}
+
+// componentFixtureJSON reads a participation Component fixture in the JSON shape
+// the payload carries.
+func componentFixtureJSON(t *testing.T, file string) json.RawMessage {
+	t.Helper()
+	componentJSON, _, err := yamlToLinterJSON(readFixture(t, "participation", file))
 	if err != nil {
-		t.Fatalf("yaml→json for the paired component fixture: %v", err)
+		t.Fatalf("yaml→json for the paired component fixture %s: %v", file, err)
 	}
 	return componentJSON
 }
