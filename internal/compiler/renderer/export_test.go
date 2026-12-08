@@ -215,3 +215,26 @@ func (e componentEnumeration) Nodes() []constraint.NodeInstance { return e.nodes
 func (componentEnumeration) Attachments(string) []string { return nil }
 
 func (componentEnumeration) Edges() []constraint.EdgeInstance { return nil }
+
+// RenderOnlyForTest carries the crossings of [Provider] a test double that renders
+// through Render alone has nothing to answer with. A double embeds it beside its
+// own Render and Contract, and declares any of these crossings it does answer.
+//
+// Synthesis and artifact placement refuse rather than return nothing, so a test
+// that hands a workload or an artifact set to such a double fails on the refusal
+// instead of reading an empty file set as a render that succeeded. Artifact
+// entries are read with the usual delimiter pair.
+type RenderOnlyForTest struct{}
+
+// SynthesizeWorkload refuses: a render-only double synthesizes no workload.
+func (RenderOnlyForTest) SynthesizeWorkload(context.Context, *types.TemplateContext, *types.Workload, NodeRenderContext) ([]EmittedFile, error) {
+	return nil, errors.New("this test provider renders through Render alone and synthesizes no workload")
+}
+
+// EmitArtifacts refuses: a render-only double places no artifact set.
+func (RenderOnlyForTest) EmitArtifacts(context.Context, ArtifactsProjection, NodeRenderContext) ([]EmittedFile, error) {
+	return nil, errors.New("this test provider renders through Render alone and places no artifacts")
+}
+
+// ArtifactTemplateDelimiters answers the usual pair.
+func (RenderOnlyForTest) ArtifactTemplateDelimiters() (string, string) { return "{{", "}}" }

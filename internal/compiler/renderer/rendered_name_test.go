@@ -188,6 +188,8 @@ func containsSubstring(haystack, needle string) bool {
 // reaching the collected result is itself evidence the flag crossed, independent
 // of the recorded inputs.
 type recordingRenderedNamer struct {
+	RenderOnlyForTest
+
 	asked []RenderedNameInput
 }
 

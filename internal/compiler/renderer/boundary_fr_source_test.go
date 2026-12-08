@@ -18,7 +18,11 @@ import (
 // sourceCaptureEngine records the NodeRenderContext.Source the dispatch site
 // assigned, so the test can assert the boundary-scope FR's remote source was
 // resolved to an extracted cache path (not verbatim-forwarded).
-type sourceCaptureEngine struct{ captured *any }
+type sourceCaptureEngine struct {
+	RenderOnlyForTest
+
+	captured *any
+}
 
 func (e sourceCaptureEngine) Render(_ context.Context, _ map[string]any, nodeCtx NodeRenderContext) ([]RenderedFile, error) {
 	*e.captured = nodeCtx.Source

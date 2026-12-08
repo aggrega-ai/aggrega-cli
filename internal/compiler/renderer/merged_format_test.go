@@ -24,6 +24,8 @@ import (
 // written directly — only the declared merged files reach RenderResult.Files, so
 // a test observes exactly the merged output it declared.
 type mergeFormatAssembler struct {
+	renderer.RenderOnlyForTest
+
 	merged map[string]renderer.AssembledFile
 }
 

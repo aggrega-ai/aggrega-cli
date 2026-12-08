@@ -26,6 +26,8 @@ import (
 // serves reaches the naming rule rather than being stopped earlier by the rule
 // about a provider whose plugin offers no assembly.
 type namingAssemblerProvider struct {
+	renderer.RenderOnlyForTest
+
 	annotation string
 	mustAgree  bool
 }

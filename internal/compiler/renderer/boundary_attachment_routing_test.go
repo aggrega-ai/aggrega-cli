@@ -154,8 +154,8 @@ func TestTheRoutingRecordReadsTheGroupsFinalizationBranch(t *testing.T) {
 		assembles bool
 	}{
 		{"a group no component joined", group(nil), "out/edge/compose", false},
-		{"a group whose elected engine folds", group(layoutEngine{"merge"}), "out/edge/compose", true},
-		{"a group at no path", group(layoutEngine{"merge"}), "", false},
+		{"a group whose elected engine folds", group(layoutEngine{mode: "merge"}), "out/edge/compose", true},
+		{"a group at no path", group(layoutEngine{mode: "merge"}), "", false},
 		{"a group whose elected engine offers no assembly", group(flatEngineOf("merge")), "out/edge/compose", false},
 		{"a group the record has no entry for", nil, "out/edge/compose", false},
 	} {

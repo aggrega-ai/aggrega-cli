@@ -83,6 +83,8 @@ const (
 // which is what makes the halt a statement about a name that genuinely reaches
 // the output rather than about an intermediate the build discards.
 type hostLabelEngine struct {
+	renderer.RenderOnlyForTest
+
 	// declare maps a node id to the spaces and names that node's guest declares.
 	// Empty in every case but one.
 	declare map[string]map[string][]string

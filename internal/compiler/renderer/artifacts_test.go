@@ -20,7 +20,7 @@ import (
 
 // stubEngine is a no-op Provider used by tests across the package that need a
 // Provider value but not real rendering.
-type stubEngine struct{}
+type stubEngine struct{ RenderOnlyForTest }
 
 func (stubEngine) Render(_ context.Context, _ map[string]any, _ NodeRenderContext) ([]RenderedFile, error) {
 	return nil, nil
@@ -33,8 +33,8 @@ func (stubEngine) Contract() ProviderInputKinds {
 	return ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
 }
 
-// stubArtifactsEmitter stands in for a provider's Wasm adapter on the
-// ArtifactsEmitter seam: it reports a delimiter pair, captures the projection
+// stubArtifactsEmitter stands in for a provider's Wasm adapter on the artifacts
+// crossing: it reports a delimiter pair, captures the projection
 // Phase B.3 builds, and places each entry at its name — the minimal guest
 // behavior the dispatch test needs, without crossing into a provider package.
 type stubArtifactsEmitter struct {
@@ -1033,21 +1033,4 @@ func TestABundleFileNamingNoFileBeneathItsKeyHalts(t *testing.T) {
 			t.Errorf("projected %v; want [%s/rbac/role.yaml %s/a/b]", got, key, key)
 		}
 	})
-}
-
-// ----- phase B.3 dispatch: an engine that is not an ArtifactsEmitter halts -----
-
-func TestPhaseB3_NonEmitterEngineHalts(t *testing.T) {
-	t.Parallel()
-	tmplCtx, state, nodeCtx := newArtifactsCtx()
-	resetArtifacts(state)
-	state.Recipe.Spec.Artifacts.Set("cm.yaml", types.ArtifactEntry{Inline: "kind: ConfigMap\n"})
-
-	err := phaseB3(context.Background(), tmplCtx, state, stubEngine{}, nodeCtx)
-	if err == nil {
-		t.Fatal("expected CATALOG_ERROR for an engine that does not implement ArtifactsEmitter")
-	}
-	if !strings.Contains(err.Error(), "CATALOG_ERROR") || !strings.Contains(err.Error(), "artifacts emission") {
-		t.Errorf("error should be a CATALOG_ERROR naming the missing capability, got %q", err)
-	}
 }

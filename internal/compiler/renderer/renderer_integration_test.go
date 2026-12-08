@@ -339,6 +339,8 @@ containers:
 // it receives so the test can assert which EmittedFile entries the
 // orchestrator routed via the per-(path, provider) intermediates pipe.
 type captureComposerEngine struct {
+	renderer.RenderOnlyForTest
+
 	captured []renderer.EmittedFile
 }
 
@@ -369,7 +371,7 @@ func (c *captureComposerEngine) AssembleBoundary(_ context.Context, info rendere
 // production compose guest's self-report.
 func (c *captureComposerEngine) BoundaryAssembly() string { return "merge" }
 
-// ArtifactTemplateDelimiters and EmitArtifacts satisfy renderer.ArtifactsEmitter,
+// ArtifactTemplateDelimiters and EmitArtifacts answer the artifacts crossing,
 // mirroring the Wasm adapter: the host builds the projection and this fake places
 // each entry at its name, marking Intermediate from its own boundary-assembly
 // self-report (merge ⇒ intermediate) so artifacts route via AssembleBoundary.

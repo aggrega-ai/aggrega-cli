@@ -21,7 +21,7 @@ const (
 
 	// EmitOriginWorkload — the file originated from the Recipe's workload:
 	// input kind (inline or $import:-loaded), translated by the provider's
-	// WorkloadSynthesizer.
+	// workload synthesis.
 	EmitOriginWorkload
 
 	// EmitOriginArtifactsInline — the file originated from an artifacts: entry

@@ -16,7 +16,6 @@
 package renderer
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -30,39 +29,6 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
-// ArtifactsEmitter is the optional interface a provider engine implements to
-// place a node's pre-evaluated artifact set into provider-native output. Phase
-// B.3 builds an [ArtifactsProjection] — each entry already read from its source,
-// evaluated as a Go template against the render context, and carrying the host-
-// computed build-provenance key sets — and dispatches it here. The guest owns the
-// format decision, the provenance placement, the output path, and the final
-// bytes; the host runs only the generic, invariant-forced work (the $import read,
-// the template parse pre-check, the template evaluation, and the provenance-key
-// computation).
-//
-// Implemented by the Wasm provider adapter — the single engine implementation the
-// host renders through — for every shipped provider, by compile-time assertion. So
-// the dispatch's own type assertion is not a capability check on what an author
-// wrote, and it mirrors [WorkloadSynthesizer] in that too: which input kinds a
-// provider may be handed is settled by the central input-kind gate from the
-// provider's declared contract, and an engine that does not implement this
-// interface produces a CATALOG_ERROR only in a state neither render path reaches.
-// The delimiter accessor reports the guest's declared artifact-template
-// delimiter pair so the host evaluates each entry with the pair the guest's target
-// syntax needs (the default "{{"/"}}", or an alternate such as helm-chart's
-// "[["/"]]").
-type ArtifactsEmitter interface {
-	// EmitArtifacts places the pre-evaluated artifact set into provider-native
-	// output. Returns []EmittedFile (each tagged with its artifacts origin and
-	// Intermediate marking by the emitter) or a render error.
-	EmitArtifacts(ctx context.Context, proj ArtifactsProjection, nodeCtx NodeRenderContext) ([]EmittedFile, error)
-	// ArtifactTemplateDelimiters reports the Go-template delimiter pair the host
-	// evaluates each artifact entry with before projecting it — the guest's own
-	// declared pair, so the guest's target syntax (e.g. Helm's "{{ ... }}") is
-	// left untouched by the host's pre-templating pass.
-	ArtifactTemplateDelimiters() (left, right string)
-}
-
 // buildArtifactsProjection performs the generic, invariant-forced host work for a
 // node's artifacts: it walks Recipe.Spec.Artifacts in author order, resolves each
 // entry's content, asks the rule declared over the owner it is rendering for,
@@ -70,7 +36,7 @@ type ArtifactsEmitter interface {
 // against tmplCtx using the supplied delimiter pair. It attaches the host-computed
 // build-provenance label and annotation key sets — the same key computation every
 // emitting surface shares — to each entry. Format, provenance placement, path, and
-// final bytes are the guest's concern via [ArtifactsEmitter.EmitArtifacts].
+// final bytes are the guest's concern via [Provider.EmitArtifacts].
 //
 // The author-declared map key names the output, in every form. A mapping key is
 // unique within one document, so the key set is the output-name set and an author
@@ -532,7 +498,7 @@ func buildBoundaryArtifacts(
 // authoring form of the node's artifacts produced it. The guest owns the output
 // path, so the projection entry a placed file came from is read back from the path
 // rather than carried on it; this index is the one home for that reading, so every
-// adapter on the [ArtifactsEmitter] seam attributes a file identically.
+// adapter behind [Provider.EmitArtifacts] attributes a file identically.
 //
 // The reading is exact on the whole output name and tolerant of a directory the
 // guest prepended — a provider whose format needs its manifests under a

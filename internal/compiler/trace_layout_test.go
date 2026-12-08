@@ -101,7 +101,7 @@ func TestTrace_HelmSynthesized_OmitsSourceAndValuesMappingSlots(t *testing.T) {
 		assertTraceSlotAbsent(t, res.Trace, prefix, "05-source-resolution.yaml")
 		assertTraceSlotAbsent(t, res.Trace, prefix, "07-values-mapping.yaml")
 		// Slot 10 (per-synthesized-file): present because Recipe has workload:.
-		// Each component synthesizes >= 1 file via WorkloadSynthesizer.
+		// Each component synthesizes >= 1 file through its provider's SynthesizeWorkload.
 		entries := traceSlotDirEntries(res.Trace, prefix, "10-engine-synthesis")
 		if len(entries) == 0 {
 			t.Errorf("node %s: 10-engine-synthesis is empty; expected per-synthesized-file entries", nodeID)

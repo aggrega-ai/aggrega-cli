@@ -1109,7 +1109,7 @@ func (v *describedView) artifactsEntryLookup(node string, entry string) libraryi
 // A provider declaring no pair is answered with the usual pair rather than with
 // an absence, and so is a node whose provider cannot be resolved: what a rule
 // needs is the pair an entry will actually be read with, and the render applies
-// that same fallback. The value is read through the same emitter interface the
+// that same fallback. The value is read through the same Provider method the
 // artifact evaluation reads it through, so the presented pair is the one the
 // render applies.
 func (v *describedView) ProviderArtifactTemplateDelimiters(
@@ -1163,18 +1163,13 @@ func (v *describedView) BoundaryAttachmentProviderArtifactTemplateDelimiters(
 // fallback are the same for all three. A copy of that reading per accessor would
 // be free to answer a differently-shaped absence.
 //
-// An unresolved engine and one that places no artifacts both answer the usual
-// pair, which is the pair the render applies in both situations.
+// An unresolved engine answers the usual pair: no provider stands behind the
+// binding to declare another.
 func declaredArtifactDelimiters(engine Provider, resolved bool) constraint.ArtifactTemplateDelimiters {
-	usual := constraint.ArtifactTemplateDelimiters{Left: "{{", Right: "}}"}
 	if !resolved {
-		return usual
+		return constraint.ArtifactTemplateDelimiters{Left: "{{", Right: "}}"}
 	}
-	emitter, ok := engine.(ArtifactsEmitter)
-	if !ok {
-		return usual
-	}
-	left, right := emitter.ArtifactTemplateDelimiters()
+	left, right := engine.ArtifactTemplateDelimiters()
 	return constraint.ArtifactTemplateDelimiters{Left: left, Right: right}
 }
 

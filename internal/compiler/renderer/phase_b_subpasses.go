@@ -345,21 +345,15 @@ func (s *PhaseBState) atWorkloadEntry(err error) error {
 // or a file referenced by its `$import:` directive — the third input kind per
 // chapter 16. The host builds an ArtifactsProjection (the $import read, the
 // template parse pre-check, the Go-template evaluation, and the build-provenance key
-// computation — the generic, invariant-forced work) and dispatches it to the
-// provider's ArtifactsEmitter, which decides the output format, the provenance
-// placement, the output path, and the final bytes. Each returned file carries
-// its own EmitOrigin tag (artifacts-inline / artifacts-import) so the
+// computation — the generic, invariant-forced work) and hands it to the
+// provider's [Provider.EmitArtifacts], which decides the output format, the
+// provenance placement, the output path, and the final bytes. Each returned file
+// carries its own EmitOrigin tag (artifacts-inline / artifacts-import) so the
 // filename-collision rule can name every contributor on a clash.
 //
-// An engine that does not implement ArtifactsEmitter, while the Recipe declares
-// artifacts:, produces a CATALOG_ERROR. That is not a capability check: which
-// input kinds a provider may be handed is settled once per node, before any render
-// dispatch, by the central input-kind gate reading the provider's declared
-// contract, and no provider this host ships can fail the assertion anyway — the
-// single provider adapter the host renders through implements ArtifactsEmitter by
-// compile-time assertion whatever its guest declares. The branch is kept loud
-// because the alternative is emitting nothing for a declared artifacts: block and
-// reporting success.
+// This pass makes no capability check of its own: which input kinds a provider
+// may be handed is settled once per node, before any render dispatch, by the
+// central input-kind gate reading the provider's declared contract.
 func phaseB3(ctx context.Context, tmplCtx *types.TemplateContext, state *PhaseBState, engine Provider, nodeCtx NodeRenderContext) error {
 	if state.Recipe == nil {
 		state.PhaseReached = 3
@@ -383,18 +377,12 @@ func phaseB3(ctx context.Context, tmplCtx *types.TemplateContext, state *PhaseBS
 				"the render published no view over its mid-render state. This is a fault in the compiler "+
 				"rather than in the Recipe, so there is nothing to correct in the catalog")
 	}
-	emitter, ok := engine.(ArtifactsEmitter)
-	if !ok {
-		return cerrors.Unidentified(cerrors.CatalogError, cerrors.SourceLocation{File: state.RecipePath},
-			fmt.Sprintf("provider %q does not implement artifacts emission; the Recipe declares artifacts: but the bound provider has no artifacts-emission implementation", state.Recipe.Spec.Capability),
-			nil, nil)
-	}
-	leftDelim, rightDelim := emitter.ArtifactTemplateDelimiters()
+	leftDelim, rightDelim := engine.ArtifactTemplateDelimiters()
 	proj, err := buildArtifactsProjection(ctx.Err, tmplCtx, state, nodeCtx, leftDelim, rightDelim)
 	if err != nil {
 		return err
 	}
-	files, err := emitter.EmitArtifacts(ctx, proj, nodeCtx)
+	files, err := engine.EmitArtifacts(ctx, proj, nodeCtx)
 	if err != nil {
 		return err
 	}
@@ -419,18 +407,15 @@ func phaseB3(ctx context.Context, tmplCtx *types.TemplateContext, state *PhaseBS
 //
 // It runs beside the artifacts pass and against the same context, because the
 // block is evaluated as an artifacts block is — with the delimiter pair the
-// provider declares for its artifact files, or the default pair where the engine
-// declares none. Whether the provider accepts the files at all was settled before
-// any node rendered, by the rule over the provider's declared claim, so nothing
-// here asks it again. Nothing is handed to the provider.
+// provider declares for its artifact files. Whether the provider accepts the files
+// at all was settled before any node rendered, by the rule over the provider's
+// declared claim, so nothing here asks it again. Nothing is handed to the
+// provider.
 func phaseB3Boundary(tmplCtx *types.TemplateContext, state *PhaseBState, engine Provider) error {
 	if state.Recipe == nil || state.Recipe.Spec.Boundary.Artifacts.Len() == 0 {
 		return nil
 	}
-	leftDelim, rightDelim := "{{", "}}"
-	if emitter, ok := engine.(ArtifactsEmitter); ok {
-		leftDelim, rightDelim = emitter.ArtifactTemplateDelimiters()
-	}
+	leftDelim, rightDelim := engine.ArtifactTemplateDelimiters()
 	files, err := buildBoundaryArtifacts(tmplCtx, state, leftDelim, rightDelim)
 	if err != nil {
 		return err
@@ -439,9 +424,8 @@ func phaseB3Boundary(tmplCtx *types.TemplateContext, state *PhaseBState, engine 
 	return nil
 }
 
-// phaseB4 dispatches to the provider's WorkloadSynthesizer when
-// state.ParsedWorkload != nil. Engines that don't implement the interface
-// produce a CATALOG_ERROR via dispatchWorkloadSynthesis. Sourced-mode
+// phaseB4 hands the parsed Workload to the provider's
+// [Provider.SynthesizeWorkload] when state.ParsedWorkload != nil. Sourced-mode
 // Recipes (no parsed Workload) are a no-op at B.4 — their files are
 // produced by engine.Render at the orchestrator level.
 func phaseB4(ctx context.Context, tmplCtx *types.TemplateContext, state *PhaseBState, engine Provider, nodeCtx NodeRenderContext) error {
@@ -449,14 +433,10 @@ func phaseB4(ctx context.Context, tmplCtx *types.TemplateContext, state *PhaseBS
 		state.PhaseReached = 4
 		return nil
 	}
-	providerName := ""
-	if state.Recipe != nil {
-		providerName = state.Recipe.Spec.Capability
-	}
 	// The context is this dispatch's own copy, so the workload's marking travels
 	// with this synthesis alone and never onto a render that carries no workload.
 	nodeCtx.SensitiveWorkload = state.SensitiveWorkload
-	files, err := dispatchWorkloadSynthesis(ctx, engine, tmplCtx, state.ParsedWorkload, nodeCtx, providerName)
+	files, err := dispatchWorkloadSynthesis(ctx, engine, tmplCtx, state.ParsedWorkload, nodeCtx)
 	if err != nil {
 		return cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{File: state.RecipePath}, fmt.Sprintf("node %q workload synthesis", state.NodeID))
 	}

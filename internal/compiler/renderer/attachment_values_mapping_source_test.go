@@ -17,7 +17,11 @@ import (
 // valuesCaptureEngine records the values a FeatureRecipe's render hands its
 // provider — the output of the FeatureRecipe's own values mapping — so a test can
 // read what that mapping evaluated to.
-type valuesCaptureEngine struct{ captured *map[string]any }
+type valuesCaptureEngine struct {
+	RenderOnlyForTest
+
+	captured *map[string]any
+}
 
 func (e valuesCaptureEngine) Render(_ context.Context, values map[string]any, _ NodeRenderContext) ([]RenderedFile, error) {
 	*e.captured = values

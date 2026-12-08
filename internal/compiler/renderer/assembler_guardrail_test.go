@@ -23,6 +23,8 @@ import (
 // assembles yet genuinely cannot, which is exactly the mismatch the guardrail
 // catches.
 type renderOnlyAssemblerWrapper struct {
+	renderer.RenderOnlyForTest
+
 	wrapped renderer.Provider
 }
 
@@ -41,7 +43,7 @@ func (w renderOnlyAssemblerWrapper) BoundaryAssembly() string {
 	return ""
 }
 
-// ArtifactTemplateDelimiters and EmitArtifacts satisfy renderer.ArtifactsEmitter,
+// ArtifactTemplateDelimiters and EmitArtifacts answer the artifacts crossing,
 // mirroring the Wasm adapter: the wrapper places each pre-evaluated entry, marking
 // Intermediate from its forwarded boundary-assembly self-report. The merge
 // self-report makes the placed artifacts intermediate, so the dispatch group needs

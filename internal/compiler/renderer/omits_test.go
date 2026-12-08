@@ -305,6 +305,8 @@ func TestRequireOmitCounts_WithholdsAFieldItsTemplateProducedFromADeclaredValue(
 // omitsClaimEngine is a provider engine whose claim to honour omits is fixed by
 // the test, and which counts how often the claim is read through its own report.
 type omitsClaimEngine struct {
+	RenderOnlyForTest
+
 	claims bool
 	reads  *int
 }
@@ -321,7 +323,7 @@ func (e omitsClaimEngine) HonoursOmits() bool {
 }
 
 // claimlessEngine is a provider engine that makes no claim about omits at all.
-type claimlessEngine struct{}
+type claimlessEngine struct{ RenderOnlyForTest }
 
 func (claimlessEngine) Render(context.Context, map[string]any, NodeRenderContext) ([]RenderedFile, error) {
 	return nil, nil

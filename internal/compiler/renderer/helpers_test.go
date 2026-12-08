@@ -437,52 +437,71 @@ func TestTmplCtxInfra_PresentAndAbsent(t *testing.T) {
 	}
 }
 
-// TestDispatchWorkloadSynthesis_AllBranches pins the workload
-// dispatch: nil workload → (nil, nil); engine without synthesizer →
-// CATALOG_ERROR.
+// TestDispatchWorkloadSynthesis_AllBranches pins the workload dispatch: a nil
+// workload yields (nil, nil) without reaching the engine; the files a provider
+// synthesizes come back tagged with the workload origin; and a provider's
+// synthesis failure comes back as a translation error carrying the provider's
+// own error.
 func TestDispatchWorkloadSynthesis_AllBranches(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	tmplCtx := &types.TemplateContext{}
 	nodeCtx := NodeRenderContext{NodeID: "n"}
+	w := &types.Workload{}
 
-	// Nil workload.
-	files, err := dispatchWorkloadSynthesis(ctx, nil, tmplCtx, nil, nodeCtx, "p")
+	// Nil workload: the engine is never asked, so a nil one is safe.
+	files, err := dispatchWorkloadSynthesis(ctx, nil, tmplCtx, nil, nodeCtx)
 	if err != nil || files != nil {
 		t.Errorf("nil workload: files=%v err=%v", files, err)
 	}
 
-	// Provider without WorkloadSynthesizer → the catalog-authoring domain.
-	plainEngine := &noopEngine{}
-	w := &types.Workload{}
-	_, err = dispatchWorkloadSynthesis(ctx, plainEngine, tmplCtx, w, nodeCtx, "p-name")
-	if err == nil {
-		t.Fatalf("engine without WorkloadSynthesizer should error")
+	// The provider sets no origin; the dispatch tags every file it returns.
+	synthesized := synthesizingEngine{files: []EmittedFile{{Name: "a.yaml"}, {Name: "b.yaml"}}}
+	files, err = dispatchWorkloadSynthesis(ctx, synthesized, tmplCtx, w, nodeCtx)
+	if err != nil {
+		t.Fatalf("synthesis: %v", err)
 	}
-	// The domain is carried on the error and composed into the diagnostic's head, so
-	// the message must not name it as well. The count is what catches a message that
-	// does: the head supplies one occurrence, and a message naming the category too
-	// hands the reader the same word twice on the one line it leads with.
+	if len(files) != 2 {
+		t.Fatalf("synthesis returned %d files; want 2", len(files))
+	}
+	for _, f := range files {
+		if f.Origin != EmitOriginWorkload {
+			t.Errorf("%s: origin %v; want %v", f.Name, f.Origin, EmitOriginWorkload)
+		}
+	}
+
+	// The provider's failure is a translation of the declared workload that did
+	// not complete, and its own error stays in the chain.
+	refused := errors.New("the provider could not translate this workload")
+	_, err = dispatchWorkloadSynthesis(ctx, synthesizingEngine{err: refused}, tmplCtx, w, nodeCtx)
+	if !errors.Is(err, refused) {
+		t.Fatalf("the provider's error is not in the chain; got %v", err)
+	}
 	var ce *cerrors.CompilerError
 	if !errors.As(err, &ce) {
-		t.Fatalf("refusal should carry a *CompilerError so the boundary can route it; got %T", err)
+		t.Fatalf("a synthesis failure carries no category; got %T: %v", err, err)
 	}
-	if got, want := ce.Category(), cerrors.CatalogError; got != want {
-		t.Errorf("category: got %q, want %q — the Recipe declaring workload: is catalog-authored", got, want)
-	}
-	if n := strings.Count(ce.Message(), string(cerrors.CatalogError)); n != 0 {
-		t.Errorf("the message names the category %d times, want 0 — the head carries it\nmessage: %s", n, ce.Message())
-	}
-	if n := strings.Count(err.Error(), string(cerrors.CatalogError)); n != 1 {
-		t.Errorf("the rendered line says the category %d times, want exactly 1\nfull: %s", n, err.Error())
-	}
-	if !strings.Contains(ce.Message(), "p-name") {
-		t.Errorf("the message should name the provider that lacks the capability; got: %s", ce.Message())
+	if got, want := ce.Category(), cerrors.TranslationError; got != want {
+		t.Errorf("category: got %q, want %q", got, want)
 	}
 }
 
+// synthesizingEngine answers workload synthesis with the files or the error it
+// holds.
+type synthesizingEngine struct {
+	noopEngine
+	files []EmittedFile
+	err   error
+}
+
+func (e synthesizingEngine) SynthesizeWorkload(context.Context, *types.TemplateContext, *types.Workload, NodeRenderContext) ([]EmittedFile, error) {
+	files := make([]EmittedFile, len(e.files))
+	copy(files, e.files)
+	return files, e.err
+}
+
 // noopEngine is a minimal Provider impl for the synthesis-dispatch test.
-type noopEngine struct{}
+type noopEngine struct{ RenderOnlyForTest }
 
 func (noopEngine) Render(ctx context.Context, _ map[string]any, _ NodeRenderContext) ([]RenderedFile, error) {
 	return nil, nil

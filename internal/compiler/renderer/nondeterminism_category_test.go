@@ -163,25 +163,6 @@ containers:
 	}
 }
 
-// artifactsUnawareEngine admits the artifacts input kind at the capability gate
-// and then implements no artifacts emission. The refusal that produces is raised
-// before any provider crossing runs, and it is a catalog fault: the entity
-// declares artifacts: against a provider that cannot place them.
-//
-// It exists so the artifacts pass is exercised by more than one fault. A
-// provider-side fault and a catalog-side fault reach the user through that one
-// pass, and they must not report the same category — so a change that moved both
-// would otherwise look identical to a change that moved the intended one.
-type artifactsUnawareEngine struct{}
-
-func (artifactsUnawareEngine) Contract() renderer.ProviderInputKinds {
-	return renderer.ProviderInputKinds{Sourced: true, Synthesized: true, ArtifactsStandalone: true}
-}
-
-func (artifactsUnawareEngine) Render(context.Context, map[string]any, renderer.NodeRenderContext) ([]renderer.RenderedFile, error) {
-	return nil, nil
-}
-
 // renderWithFeatureRecipe drives a one-node render whose host Recipe declares no
 // input kind and whose single attachment carries the given FeatureRecipe spec. It
 // returns the error as a caller of the renderer receives it.
@@ -243,13 +224,13 @@ func renderWithFeatureRecipe(t *testing.T, frSpec types.FeatureRecipeSpec, provi
 //
 // The FeatureRecipe render path reuses the component render path's passes, so the
 // same three provider crossings exist on it — source render, artifacts emission
-// and workload synthesis — plus the catalog-side faults the artifacts pass raises
+// and workload synthesis — plus the catalog-side fault the artifacts pass raises
 // before it reaches the provider. A provider that produced different output from
-// identical input is a provider-side fault wherever it surfaces; an entity that
-// declares artifacts against a provider that cannot place them, or whose artifact
-// body is not a valid template, is a catalog fault. Both reach the user through
-// the artifacts pass, which is why they are exercised together: it is the one pass
-// where the two answers meet, so a wrap applied there has to keep them apart.
+// identical input is a provider-side fault wherever it surfaces; an entity whose
+// artifact body is not a valid template is a catalog fault. Both reach the user
+// through the artifacts pass, which is why they are exercised together: it is the
+// one pass where the two answers meet, so a wrap applied there has to keep them
+// apart.
 //
 // Every case drives the real render entry point and reads the category off the
 // escaping error. Reading the wrapping sites instead would assert what the code
@@ -267,9 +248,6 @@ func TestFeatureRecipeRender_CategoryFollowsTheCondition(t *testing.T) {
 	cases := []struct {
 		name string
 		spec types.FeatureRecipeSpec
-		// engine selects the fault: the non-determinism halt on every crossing,
-		// or a provider that cannot place artifacts at all.
-		engine renderer.Provider
 		// nondeterministic reports whether the case's fault is the provider
 		// halt, which is what proves the provider crossing was actually reached.
 		nondeterministic bool
@@ -285,7 +263,6 @@ func TestFeatureRecipeRender_CategoryFollowsTheCondition(t *testing.T) {
 		{
 			name:             "source render, provider fault",
 			spec:             types.FeatureRecipeSpec{Capability: "compose", Source: "./app"},
-			engine:           nondeterministicEngine{},
 			nondeterministic: true,
 			names:            "provider render is not deterministic",
 			want:             cerrors.TranslationError,
@@ -293,7 +270,6 @@ func TestFeatureRecipeRender_CategoryFollowsTheCondition(t *testing.T) {
 		{
 			name:             "artifacts emission, provider fault",
 			spec:             types.FeatureRecipeSpec{Capability: "compose", Artifacts: artifacts},
-			engine:           nondeterministicEngine{},
 			nondeterministic: true,
 			names:            "provider render is not deterministic",
 			want:             cerrors.TranslationError,
@@ -309,24 +285,15 @@ containers:
     image: api:latest
 `},
 			},
-			engine:           nondeterministicEngine{},
 			nondeterministic: true,
 			names:            "provider render is not deterministic",
 			want:             cerrors.TranslationError,
 		},
 		{
-			name:   "artifacts declared against a provider that places none",
-			spec:   types.FeatureRecipeSpec{Capability: "compose", Artifacts: artifacts},
-			engine: artifactsUnawareEngine{},
-			names:  "does not implement artifacts emission",
-			want:   cerrors.CatalogError,
-		},
-		{
-			name:   "artifact body is not a valid template",
-			spec:   types.FeatureRecipeSpec{Capability: "compose", Artifacts: unparseable},
-			engine: nondeterministicEngine{},
-			names:  "extra.yaml",
-			want:   cerrors.CatalogError,
+			name:  "artifact body is not a valid template",
+			spec:  types.FeatureRecipeSpec{Capability: "compose", Artifacts: unparseable},
+			names: "extra.yaml",
+			want:  cerrors.CatalogError,
 		},
 	}
 
@@ -335,7 +302,7 @@ containers:
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, err := renderWithFeatureRecipe(t, tc.spec, tc.engine)
+			_, err := renderWithFeatureRecipe(t, tc.spec, nondeterministicEngine{})
 			if err == nil {
 				t.Fatal("render returned nil; expected a halt from the feature recipe render")
 			}
@@ -375,8 +342,8 @@ containers:
 // category the diagnostic heads with. So the category read here is the outermost
 // envelope's, and each case also requires that envelope to be the boundary-scope
 // crossing's, which is what proves the crossing under test is the one that filed it.
-// The catalog-side faults are kept beside the provider-side one for the reason the
-// per-component test keeps them: they reach the user through the same crossing, and
+// The catalog-side fault is kept beside the provider-side ones for the reason the
+// per-component test keeps it: it reaches the user through the same crossing, and
 // a change moving both would otherwise look like a change moving the intended one.
 func TestBoundaryScopeFeatureRecipeRender_CategoryFollowsTheCondition(t *testing.T) {
 	t.Parallel()
@@ -397,7 +364,6 @@ func TestBoundaryScopeFeatureRecipeRender_CategoryFollowsTheCondition(t *testing
 	cases := []struct {
 		name             string
 		spec             types.FeatureRecipeSpec
-		engine           renderer.Provider
 		nondeterministic bool
 		names            string
 		want             cerrors.Category
@@ -405,7 +371,6 @@ func TestBoundaryScopeFeatureRecipeRender_CategoryFollowsTheCondition(t *testing
 		{
 			name:             "source render, provider fault",
 			spec:             boundaryScope(types.FeatureRecipeSpec{Source: "./app"}),
-			engine:           nondeterministicEngine{},
 			nondeterministic: true,
 			names:            "provider render is not deterministic",
 			want:             cerrors.TranslationError,
@@ -413,7 +378,6 @@ func TestBoundaryScopeFeatureRecipeRender_CategoryFollowsTheCondition(t *testing
 		{
 			name:             "artifacts emission, provider fault",
 			spec:             boundaryScope(types.FeatureRecipeSpec{Artifacts: artifacts}),
-			engine:           nondeterministicEngine{},
 			nondeterministic: true,
 			names:            "provider render is not deterministic",
 			want:             cerrors.TranslationError,
@@ -426,24 +390,15 @@ containers:
   main:
     image: gateway:1.0
 `}}),
-			engine:           nondeterministicEngine{},
 			nondeterministic: true,
 			names:            "provider render is not deterministic",
 			want:             cerrors.TranslationError,
 		},
 		{
-			name:   "artifacts declared against a provider that places none",
-			spec:   boundaryScope(types.FeatureRecipeSpec{Artifacts: artifacts}),
-			engine: artifactsUnawareEngine{},
-			names:  "does not implement artifacts emission",
-			want:   cerrors.CatalogError,
-		},
-		{
-			name:   "artifact body is not a valid template",
-			spec:   boundaryScope(types.FeatureRecipeSpec{Artifacts: unparseable}),
-			engine: nondeterministicEngine{},
-			names:  "extra.yaml",
-			want:   cerrors.CatalogError,
+			name:  "artifact body is not a valid template",
+			spec:  boundaryScope(types.FeatureRecipeSpec{Artifacts: unparseable}),
+			names: "extra.yaml",
+			want:  cerrors.CatalogError,
 		},
 	}
 
@@ -452,7 +407,7 @@ containers:
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := renderWithBoundaryScopeFeatureRecipe(t, tc.spec, tc.engine)
+			err := renderWithBoundaryScopeFeatureRecipe(t, tc.spec, nondeterministicEngine{})
 
 			if tc.nondeterministic && !errors.Is(err, renderer.ErrRenderNondeterministic()) {
 				t.Fatalf("expected the non-determinism halt in the chain; got %v", err)

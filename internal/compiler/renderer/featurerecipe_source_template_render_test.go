@@ -15,7 +15,11 @@ import (
 // attachmentSourceCapture records the source the render path handed this
 // attachment's provider, so a test can assert what a component-scope attachment
 // actually rendered against rather than what its entity declared.
-type attachmentSourceCapture struct{ captured *any }
+type attachmentSourceCapture struct {
+	renderer.RenderOnlyForTest
+
+	captured *any
+}
 
 func (e attachmentSourceCapture) Render(_ context.Context, _ map[string]any, nodeCtx renderer.NodeRenderContext) ([]renderer.RenderedFile, error) {
 	*e.captured = nodeCtx.Source

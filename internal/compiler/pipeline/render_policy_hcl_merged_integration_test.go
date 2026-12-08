@@ -8,6 +8,7 @@ package pipeline
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -40,6 +41,23 @@ func (a *mergeFormatAssembler) Contract() renderer.ProviderInputKinds {
 }
 
 func (a *mergeFormatAssembler) BoundaryAssembly() string { return "merge" }
+
+// SynthesizeWorkload, EmitArtifacts and ArtifactTemplateDelimiters carry the
+// crossings this provider has nothing to answer with: it renders through Render
+// and AssembleBoundary alone. Synthesis and artifact placement refuse, so a test
+// that hands it a workload or an artifact set fails on the refusal rather than
+// reading an empty file set as success. They repeat the renderer package's
+// render-only test helper because that helper is declared in its test files,
+// which this package cannot import.
+func (a *mergeFormatAssembler) SynthesizeWorkload(context.Context, *types.TemplateContext, *types.Workload, renderer.NodeRenderContext) ([]renderer.EmittedFile, error) {
+	return nil, errors.New("this test provider renders through Render alone and synthesizes no workload")
+}
+
+func (a *mergeFormatAssembler) EmitArtifacts(context.Context, renderer.ArtifactsProjection, renderer.NodeRenderContext) ([]renderer.EmittedFile, error) {
+	return nil, errors.New("this test provider renders through Render alone and places no artifacts")
+}
+
+func (a *mergeFormatAssembler) ArtifactTemplateDelimiters() (string, string) { return "{{", "}}" }
 
 func (a *mergeFormatAssembler) AssembleBoundary(_ context.Context, _ renderer.BoundaryInfo) (map[string]renderer.AssembledFile, error) {
 	out := map[string]renderer.AssembledFile{}

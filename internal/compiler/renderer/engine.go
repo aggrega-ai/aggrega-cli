@@ -24,6 +24,16 @@ import (
 // The per-file format
 // travels with its file so a downstream consumer can prefer the producer's
 // format over the path extension; it never affects the emitted bytes.
+//
+// Every provider carries every crossing below — the source render, workload
+// synthesis and artifact placement — whichever input kinds it declares. Each
+// provider the host renders is a Wasm guest behind the one provider adapter, and
+// which inputs a provider may be handed is the claim [Provider.Contract] reports,
+// read once per node by the central input-kind gate before any crossing runs. So
+// a crossing is called on the Provider itself: an assertion to a narrower
+// interface carrying one could fail on no provider, and the branch behind its
+// failure would be code no render reaches. TestProviderSeamHasNoOptionalAssertions
+// holds that no code of this package makes one.
 type Provider interface {
 	Render(ctx context.Context, values map[string]any, nodeCtx NodeRenderContext) ([]RenderedFile, error)
 	// Contract reports which Recipe input kinds this engine renders. It is
@@ -31,6 +41,40 @@ type Provider interface {
 	// self-reports, so the central input-kind gate (orchestrator) reads a
 	// provider's support from the engine itself rather than a hardcoded table.
 	Contract() ProviderInputKinds
+	// SynthesizeWorkload produces provider-native manifests from a parsed
+	// Workload. tmplCtx is the per-node TemplateContext (it gives access to
+	// .context.instance_id, .values, .infra, etc.); w is the schema-validated,
+	// featuresSchema-checked Workload; nodeCtx carries the boundary path, labels
+	// and annotations. It returns the synthesized files, which the caller tags
+	// EmitOriginWorkload (the provider does not set Origin), or a translation
+	// error.
+	//
+	// Synthesis starts from a declared Workload and from nothing else — which is
+	// why the parameter is a *types.Workload rather than the node's values. A
+	// provider never reads a values dictionary and decides for itself that the
+	// author must have wanted a running service: compute exists in the output
+	// because the developer declared it, or it does not exist. A Recipe that
+	// declares neither source: nor workload: is an artifacts-only Recipe, rendered
+	// by a provider that reports ArtifactsStandalone and emitting exactly the
+	// artifacts it declared; it never becomes a silently synthesized compute unit.
+	SynthesizeWorkload(ctx context.Context, tmplCtx *types.TemplateContext, w *types.Workload, nodeCtx NodeRenderContext) ([]EmittedFile, error)
+	// EmitArtifacts places a node's pre-evaluated artifact set into
+	// provider-native output. The artifacts pass builds an [ArtifactsProjection] —
+	// each entry already read from its source, evaluated as a Go template against
+	// the render context, and carrying the host-computed build-provenance key sets
+	// — and hands it here. The guest owns the format decision, the provenance
+	// placement, the output path, and the final bytes; the host runs only the
+	// generic, invariant-forced work (the $import read, the template parse
+	// pre-check, the template evaluation, and the provenance-key computation). It
+	// returns the placed files, each tagged with its artifacts origin and
+	// Intermediate marking, or a render error.
+	EmitArtifacts(ctx context.Context, proj ArtifactsProjection, nodeCtx NodeRenderContext) ([]EmittedFile, error)
+	// ArtifactTemplateDelimiters reports the Go-template delimiter pair the host
+	// evaluates each artifact entry with before projecting it — the guest's own
+	// declared pair, so the guest's target syntax is left untouched by the host's
+	// pre-templating pass (the default "{{"/"}}", or an alternate such as
+	// helm-chart's "[["/"]]").
+	ArtifactTemplateDelimiters() (left, right string)
 }
 
 // NodeInputValidator is the optional capability a provider engine implements to
@@ -63,9 +107,9 @@ type NodeInputValidator interface {
 // the core's stock YAML codec ([NewStockYAMLCodec]).
 //
 // The pipeline executor type-asserts this capability off the engine rendering
-// the scope it is carving, exactly as it asserts [BoundaryAssembler] and the
-// artifacts-placement capability elsewhere: own-scope units use the own
-// engine's codec, host-scope units use the host engine's codec.
+// the scope it is carving, exactly as it asserts [BoundaryAssembler] elsewhere:
+// own-scope units use the own engine's codec, host-scope units use the host
+// engine's codec.
 // The context is the render's own, and it is taken here rather than on the
 // codec's own methods because the carve-and-reassemble contract is the guest
 // export contract unchanged: a guest holds no host context, so that contract
@@ -141,16 +185,11 @@ func linksCrossBoundary(engine Provider) bool {
 // it consults every kind the node declares rather than only the kind the node's
 // mode is named after.
 //
-// The synthesis and artifacts dispatches type-assert the engine to
-// [WorkloadSynthesizer] and [ArtifactsEmitter] before handing it a workload or an
-// artifact set, and neither assertion is a second gate on what an author wrote:
-// the host renders through a single provider adapter, which satisfies both
-// interfaces by compile-time assertion whatever its guest's describe() declares,
-// so no provider this host ships can fail either one. A provider declining an
-// input kind is therefore refused at the gate above, by its own declared
-// contract. The assertions' false branches survive as guards against an outcome
-// worse than a loud refusal — a dispatch that emits nothing for a declared input
-// and reports success.
+// The synthesis and artifacts dispatches hand a workload or an artifact set to
+// the engine's own [Provider.SynthesizeWorkload] and [Provider.EmitArtifacts], and
+// neither is a second gate on what an author wrote: every provider carries both
+// crossings, so a provider declining an input kind is refused at the gate above,
+// by its own declared contract.
 // It is an ALIAS of [types.PluginInputKinds] rather than a distinct struct. The
 // input-kind claim is one fact about one provider and has one home; an alias means
 // a claim read off a Plugin entity reaches this gate without a field copy, so no

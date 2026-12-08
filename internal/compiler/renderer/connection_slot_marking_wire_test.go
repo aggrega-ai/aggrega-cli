@@ -31,6 +31,8 @@ const (
 // records, per node, the two values the host hands a workload dispatch, so the
 // projection is built from exactly what crossed rather than beside it.
 type dispatchRecorder struct {
+	renderer.RenderOnlyForTest
+
 	nodeCtx  map[string]renderer.NodeRenderContext
 	workload map[string]*types.Workload
 }

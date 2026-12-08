@@ -48,13 +48,12 @@ import (
 var RenderNodeExport = wasm.RenderNodeExport
 
 // Engine renders one node through a provider Wasm guest, implementing the host
-// renderer.Provider and renderer.WorkloadSynthesizer interfaces. It resolves the
-// guest's bytes via lookup and loads them through the injected shared loader once
-// per call. The adapter is provider-agnostic: it drives whichever guest the
-// provider advertises, and hands the guest a generic name-only enumeration of a
-// sourced node's acquired source rather than packing bytes through any hardcoded
-// provider package — the guest resolves and requests the bytes it needs through
-// the pack-source host function.
+// renderer.Provider interface. It resolves the guest's bytes via lookup and loads
+// them through the injected shared loader once per call. The adapter is
+// provider-agnostic: it drives whichever guest the provider advertises, and hands
+// the guest a generic name-only enumeration of a sourced node's acquired source
+// rather than packing bytes through any hardcoded provider package — the guest
+// resolves and requests the bytes it needs through the pack-source host function.
 type Engine struct {
 	lookup    pluginpath.Lookup
 	pluginURI string
@@ -101,8 +100,6 @@ type Engine struct {
 var (
 	_ renderer.Provider                       = (*Engine)(nil)
 	_ renderer.NodeInputValidator             = (*Engine)(nil)
-	_ renderer.WorkloadSynthesizer            = (*Engine)(nil)
-	_ renderer.ArtifactsEmitter               = (*Engine)(nil)
 	_ renderer.NameBounder                    = (*Engine)(nil)
 	_ renderer.RenderedNameReporter           = (*Engine)(nil)
 	_ renderer.BoundaryAssemblyReporter       = (*Engine)(nil)

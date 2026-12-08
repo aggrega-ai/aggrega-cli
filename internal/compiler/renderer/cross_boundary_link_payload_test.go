@@ -24,6 +24,8 @@ import (
 // recordingLinker is a provider that records the payloads the link pass hands it
 // and returns no wiring, so the pass applies no patch and needs no codec.
 type recordingLinker struct {
+	renderer.RenderOnlyForTest
+
 	publishFiles    []renderer.RenderedFile
 	resolveFiles    []renderer.RenderedFile
 	publishReadKeys []string

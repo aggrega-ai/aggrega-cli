@@ -277,6 +277,8 @@ func TestABoundaryFeatureNamedDotOrDotDotIsNotAContributorDirectory(t *testing.T
 // asked, offering the assembly that mode names. It renders nothing: the cases below
 // read only which contributors a group's layout gives a directory of their own.
 type layoutEngine struct {
+	RenderOnlyForTest
+
 	mode string
 }
 
@@ -296,7 +298,7 @@ func flatEngineOf(mode string) Provider {
 	return struct {
 		Provider
 		BoundaryAssemblyReporter
-	}{layoutEngine{mode}, layoutEngine{mode}}
+	}{layoutEngine{mode: mode}, layoutEngine{mode: mode}}
 }
 
 // TestTheContributorsGivenADirectoryAreTheOnesTheGroupPlacesUnderOne holds the
@@ -332,8 +334,8 @@ func TestTheContributorsGivenADirectoryAreTheOnesTheGroupPlacesUnderOne(t *testi
 		path   string
 		want   []string
 	}{
-		{"a nesting group gives every contributor a directory", layoutEngine{"nest"}, "infra", []string{"<fr>", "api", "fragment"}},
-		{"a folding group gives none", layoutEngine{"merge"}, "infra", nil},
+		{"a nesting group gives every contributor a directory", layoutEngine{mode: "nest"}, "infra", []string{"<fr>", "api", "fragment"}},
+		{"a folding group gives none", layoutEngine{mode: "merge"}, "infra", nil},
 		{"a flat group gives one only for artifacts files", nil, "infra", []string{"api"}},
 		{"a flat-mode engine offering no assembly is flat", flatEngineOf("nest"), "infra", []string{"api"}},
 	} {

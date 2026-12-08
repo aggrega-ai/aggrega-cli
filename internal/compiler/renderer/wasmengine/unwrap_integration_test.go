@@ -54,11 +54,10 @@ func embeddedGuestLookup(uri string) (pluginpath.ResolvedPlugin, error) {
 
 // TestWasmEngineExposesCodecAndArtifactsSeams proves the wrapper implements the
 // pipeline-codec seam (CodecProvider) directly — the pipeline codec is the
-// guest's own carve/reassemble self-report, driven through the wrapper — and the
-// render-crossing ArtifactsEmitter seam. With an unloadable guest the codec seam
-// reports no codec (the pipeline
-// borrows the stock YAML codec) and the artifact-delimiter accessor falls back
-// to the default pair.
+// guest's own carve/reassemble self-report, driven through the wrapper. With an
+// unloadable guest the codec seam reports no codec (the pipeline borrows the
+// stock YAML codec) and the artifact-delimiter accessor falls back to the default
+// pair.
 func TestWasmEngineExposesCodecAndArtifactsSeams(t *testing.T) {
 	loader := &wasm.Loader{}
 	w := wasmengine.New(failingLookup, "test://x", loader)
@@ -66,9 +65,6 @@ func TestWasmEngineExposesCodecAndArtifactsSeams(t *testing.T) {
 	var e renderer.Provider = w
 	if _, ok := e.(renderer.CodecProvider); !ok {
 		t.Error("wrapper must implement CodecProvider — the pipeline-codec seam")
-	}
-	if _, ok := e.(renderer.ArtifactsEmitter); !ok {
-		t.Error("wrapper must implement ArtifactsEmitter — the render-crossing artifacts seam")
 	}
 
 	// The guest cannot be loaded (failingLookup), so the codec seam reports no

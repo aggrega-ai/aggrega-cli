@@ -76,6 +76,8 @@ func (c tokenDivergingCodec) Reassemble(name string, body []byte, segs []frp.Uni
 // supplies one, so a codec reaches the pipeline only through an engine — which is
 // why this stands in for one rather than the codec being passed directly.
 type codecOnlyEngine struct {
+	RenderOnlyForTest
+
 	codec frp.Codec
 }
 

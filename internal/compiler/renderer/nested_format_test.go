@@ -19,7 +19,7 @@ import (
 // provider vendoring one module per component does. Its per-node render declares
 // a format on one file and none on the other, so a test reads what the placement
 // carried for each.
-type nestFormatAssembler struct{}
+type nestFormatAssembler struct{ renderer.RenderOnlyForTest }
 
 func (nestFormatAssembler) Render(_ context.Context, _ map[string]any, _ renderer.NodeRenderContext) ([]renderer.RenderedFile, error) {
 	return []renderer.RenderedFile{

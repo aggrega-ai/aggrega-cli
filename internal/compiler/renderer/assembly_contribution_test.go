@@ -43,6 +43,8 @@ type contributionCase struct {
 // BoundaryAssemblyReporter, so a group of these finalizes flat — per-node files
 // land directly under the group's path.
 type contributionProvider struct {
+	renderer.RenderOnlyForTest
+
 	capability string
 }
 

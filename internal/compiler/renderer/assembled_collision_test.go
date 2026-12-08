@@ -27,6 +27,8 @@ import (
 // so a dispatch group of these finalizes flat — per-node files land directly
 // under the dispatch path with nothing to keep them apart.
 type collisionProvider struct {
+	renderer.RenderOnlyForTest
+
 	emit []renderer.RenderedFile
 }
 

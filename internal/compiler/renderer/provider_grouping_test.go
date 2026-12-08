@@ -26,6 +26,8 @@ import (
 // version's engine the orchestrator elected to run, and echoes the group's
 // intermediate fragments into the assembled output so their labels are observable.
 type versionedAssembler struct {
+	renderer.RenderOnlyForTest
+
 	version       string
 	assembledBy   *string
 	assembleCount *int

@@ -125,10 +125,6 @@ func TestNonconformingProvider_DuplicateOutputPath(t *testing.T) {
 // must render and hand its file back.
 func TestNonconformingProvider_RenderFactNotAList(t *testing.T) {
 	engine := nonconformingProviderEngine(t)
-	synth, ok := engine.(renderer.WorkloadSynthesizer)
-	if !ok {
-		t.Fatalf("the provider adapter does not synthesize workloads (%T), so no synthesis crosses the guest", engine)
-	}
 	workload := &types.Workload{APIVersion: "aggrega.ai/v1beta1", Kind: "Workload"}
 	container := types.ContainerSpec{Image: "app:1.0"}
 	workload.Containers.Set("main", container)
@@ -152,7 +148,7 @@ func TestNonconformingProvider_RenderFactNotAList(t *testing.T) {
 				ProviderName:   nonconformingProvider,
 				RenderFactSink: func(f []renderer.RenderFact) { reported = append(reported, f) },
 			}
-			files, err := synth.SynthesizeWorkload(context.Background(), nil, workload, nodeCtx)
+			files, err := engine.SynthesizeWorkload(context.Background(), nil, workload, nodeCtx)
 
 			if tc.wantKind == "" {
 				if err != nil {

@@ -5,80 +5,28 @@ package renderer
 
 import (
 	"context"
-	"fmt"
 
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
-// WorkloadSynthesizer is the optional interface a provider engine implements
-// to translate a parsed types.Workload into provider-native manifests. The
-// synthesis dispatch (phaseB4, through dispatchWorkloadSynthesis) type-asserts
-// the engine to this interface when a Recipe has declared workload:, and an
-// engine that does not implement it produces a CATALOG_ERROR there.
-//
-// That assertion is not the check deciding whether a provider may synthesize.
-// Which input kinds a provider may be handed is settled once per node, before any
-// render dispatch, by the central input-kind gate reading the provider's own
-// declared [ProviderInputKinds]; a provider that does not claim synthesized input is
-// refused there. The assertion cannot refuse a provider this host ships at all,
-// because the host renders through a single provider adapter which satisfies this
-// interface by compile-time assertion whatever its guest declares.
-//
-// Synthesis starts from a declared Workload and from nothing else — which is
-// why the parameter is a *types.Workload rather than the node's values. A
-// provider never reads a values dictionary and decides for itself that the
-// author must have wanted a running service: compute exists in the output
-// because the developer declared it, or it does not exist. A Recipe that
-// declares neither source: nor workload: is an artifacts-only Recipe, rendered
-// by a provider that reports ArtifactsStandalone and emitting exactly the
-// artifacts it declared; it never becomes a silently synthesized compute unit.
-type WorkloadSynthesizer interface {
-	// SynthesizeWorkload produces provider-native manifests from a parsed
-	// Workload. ctx is the per-node TemplateContext (gives access to
-	// .context.instance_id, .values, .infra, etc.); w is the
-	// schema-validated, featuresSchema-checked Workload; nodeCtx carries
-	// the boundary path / labels / annotations.
-	//
-	// Returns []EmittedFile (each tagged EmitOriginWorkload by the caller
-	// at Phase B.4 — the synthesizer itself doesn't set Origin) or a
-	// translation error.
-	SynthesizeWorkload(ctx context.Context, tmplCtx *types.TemplateContext, w *types.Workload, nodeCtx NodeRenderContext) ([]EmittedFile, error)
-}
-
 // dispatchWorkloadSynthesis is the synthesis dispatch's nil-safe entry point: a
 // nil Workload is not a fault and yields no files, so a node that declares no
-// workload: passes straight through. Exposed for the orchestrator and for unit
-// tests.
-//
-// A non-nil Workload reaching an engine that does not implement
-// WorkloadSynthesizer returns a CATALOG_ERROR-shaped error naming the provider.
-// That branch guards a state neither render path produces: the input-kind gate has
-// already refused any provider whose declared contract does not claim synthesized
-// input, and the single provider adapter the host renders through implements the
-// interface by compile-time assertion. It is kept loud rather than reduced to an
-// empty file set because a dispatch emitting nothing for a declared workload would
-// drop compute the author asked for and report success.
+// workload: passes straight through. A non-nil Workload is handed to the engine's
+// own [Provider.SynthesizeWorkload]; whether this provider may be handed one at
+// all was settled before any crossing, by the input-kind gate reading the
+// provider's declared contract. Exposed for the orchestrator and for unit tests.
 func dispatchWorkloadSynthesis(
 	ctx context.Context,
 	engine Provider,
 	tmplCtx *types.TemplateContext,
 	w *types.Workload,
 	nodeCtx NodeRenderContext,
-	providerName string,
 ) ([]EmittedFile, error) {
 	if w == nil {
 		return nil, nil
 	}
-	synth, ok := engine.(WorkloadSynthesizer)
-	if !ok {
-		inner := fmt.Errorf(
-			"provider %q has no synthesized-mode implementation; the Recipe declares a workload: block, which needs one",
-			providerName,
-		)
-		return nil, cerrors.Wrap(inner, cerrors.CatalogError, cerrors.SourceLocation{}, inner.Error())
-	}
-	files, err := synth.SynthesizeWorkload(ctx, tmplCtx, w, nodeCtx)
+	files, err := engine.SynthesizeWorkload(ctx, tmplCtx, w, nodeCtx)
 	if err != nil {
 		return nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeCtx.NodeID}, "workload synthesis")
 	}
@@ -91,12 +39,12 @@ func dispatchWorkloadSynthesis(
 }
 
 // AttachmentProvidesFromContext projects each attachment's resolved provides
-// into an instance-name→provides lookup a WorkloadSynthesizer reads to resolve a
-// workload attachment reference to the emitted resource's identity. A workload
-// attachments entry's `from` names the slot; the resource's identity (name, key)
-// comes from the provides of whatever fills that slot — resolved by the
-// orchestrator before Phase B and exposed on the template context. A nil context
-// yields an empty lookup.
+// into an instance-name→provides lookup a provider's workload synthesis reads to
+// resolve a workload attachment reference to the emitted resource's identity. A
+// workload attachments entry's `from` names the slot; the resource's identity
+// (name, key) comes from the provides of whatever fills that slot — resolved by
+// the orchestrator before Phase B and exposed on the template context. A nil
+// context yields an empty lookup.
 //
 // Every attachment the node holds is in the lookup: the node's own under the
 // names they fill on `.features`, and each one a connection carries under the

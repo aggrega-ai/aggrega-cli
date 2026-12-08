@@ -36,6 +36,8 @@ func (m markerCodec) Reassemble(name string, body []byte, segs []frp.Unit, patch
 // returning a markerCodec — a local stand-in for any provider engine that
 // overrides the stock codec.
 type codecProviderEngine struct {
+	RenderOnlyForTest
+
 	segments *int32
 }
 
@@ -52,7 +54,7 @@ func (e codecProviderEngine) PipelineCodec(_ context.Context, yamlIndent int) (f
 
 // plainEngine is a Provider that does NOT implement CodecProvider — it must fall
 // back to the stock codec.
-type plainEngine struct{}
+type plainEngine struct{ RenderOnlyForTest }
 
 func (plainEngine) Render(context.Context, map[string]any, NodeRenderContext) ([]RenderedFile, error) {
 	return nil, nil

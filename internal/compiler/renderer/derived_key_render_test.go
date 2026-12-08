@@ -89,6 +89,8 @@ func derivedNameFindings(t *testing.T, err error) []string {
 // output path so no output-path collision fires, keeping the derived-name check
 // the only thing these tests can trip.
 type declaringEngine struct {
+	renderer.RenderOnlyForTest
+
 	// declare maps a node id to the spaces and names that node declares.
 	declare map[string]map[string][]string
 	// crossings is how many separate declarations each node makes, each carrying
