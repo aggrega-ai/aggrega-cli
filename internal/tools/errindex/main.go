@@ -118,6 +118,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -321,43 +322,7 @@ func main() {
 		fail(err)
 	}
 
-	// The size of the set this run read is reported beside what it did with it.
-	// Without it, refreshing the page from the whole declared set and refreshing
-	// it from three identities produce the same line, so a reader of a
-	// reassuring one cannot tell which of the two they have — and a caller that
-	// wants to say what its verdict covered has nothing to say it with. The
-	// count is emitted from the extraction that rendered the region, so the
-	// figure and the bytes it describes cannot disagree.
-	fmt.Println("identities", len(ids))
-
-	// The size of the set the two reference regions actually carry, which since
-	// the admission rule is no longer the same as the set that was read. Without
-	// it the line above describes the extraction and nothing describes the
-	// published bytes, so a reader could not tell a run that published every
-	// declared condition from one that excluded a third of them — and the whole
-	// point of the rule is that those two runs are different.
-	fmt.Println("published conditions", len(published))
-
-	// The halting-conditions region's size is reported separately and for the
-	// same reason, because it is a different set: the conditions THAT page
-	// documents, which is a subset of the declared ones. One figure covering both
-	// would leave a reader of either verdict unable to say what it covered.
-	fmt.Println("documented conditions", len(covered))
-
-	// The advisory region's size is reported separately and for the reason the
-	// sizes above are: it is a different set again — the conditions a check
-	// declares at warning severity — and one figure covering it and any of the
-	// others would leave a reader of either verdict unable to say what it
-	// covered. It is emitted from the same extraction that rendered the region,
-	// so the figure and the bytes it describes cannot disagree.
-	fmt.Println("advisory conditions", len(advisoriesIn(ids)))
-
-	// The size of the retirement record, reported for the reason the sizes above
-	// are and for one more that is specific to it: an absent record and a module
-	// that has retired nothing produce the same empty list, so a run that stopped
-	// finding the declaration is indistinguishable from a clean one unless the
-	// figure is stated. A module early in its life legitimately reports zero here.
-	fmt.Println("retired codes", len(retired))
+	writeCounts(os.Stdout, len(ids), len(published), len(covered), len(advisoriesIn(ids)), len(retired))
 
 	// Every page is named, whether it moved or not. A run that writes one page
 	// and leaves the other current is the common case, and a single line reporting
@@ -559,6 +524,49 @@ func scanDeclared(root, modulePath string) ([]Identity, error) {
 		return nil, err
 	}
 	return ids, nil
+}
+
+// writeCounts writes the size of every set one run read and the report lines
+// that name them. It is the one place those lines are spelled, so a test can
+// drive the report without running the whole tool.
+func writeCounts(w io.Writer, identities, published, documented, advisory, retired int) {
+	// The size of the set this run read is reported beside what it did with it.
+	// Without it, refreshing the page from the whole declared set and refreshing
+	// it from three identities produce the same line, so a reader of a
+	// reassuring one cannot tell which of the two they have — and a caller that
+	// wants to say what its verdict covered has nothing to say it with. The
+	// count is emitted from the extraction that rendered the region, so the
+	// figure and the bytes it describes cannot disagree.
+	fmt.Fprintln(w, "handles", identities)
+
+	// The size of the set the two reference regions actually carry, which since
+	// the admission rule is no longer the same as the set that was read. Without
+	// it the line above describes the extraction and nothing describes the
+	// published bytes, so a reader could not tell a run that published every
+	// declared condition from one that excluded a third of them — and the whole
+	// point of the rule is that those two runs are different.
+	fmt.Fprintln(w, "published conditions", published)
+
+	// The halting-conditions region's size is reported separately and for the
+	// same reason, because it is a different set: the conditions THAT page
+	// documents, which is a subset of the declared ones. One figure covering both
+	// would leave a reader of either verdict unable to say what it covered.
+	fmt.Fprintln(w, "documented conditions", documented)
+
+	// The advisory region's size is reported separately and for the reason the
+	// sizes above are: it is a different set again — the conditions a check
+	// declares at warning severity — and one figure covering it and any of the
+	// others would leave a reader of either verdict unable to say what it
+	// covered. It is emitted from the same extraction that rendered the region,
+	// so the figure and the bytes it describes cannot disagree.
+	fmt.Fprintln(w, "advisory conditions", advisory)
+
+	// The size of the retirement record, reported for the reason the sizes above
+	// are and for one more that is specific to it: an absent record and a module
+	// that has retired nothing produce the same empty list, so a run that stopped
+	// finding the declaration is indistinguishable from a clean one unless the
+	// figure is stated. A module early in its life legitimately reports zero here.
+	fmt.Fprintln(w, "retired codes", retired)
 }
 
 func fail(err error) {

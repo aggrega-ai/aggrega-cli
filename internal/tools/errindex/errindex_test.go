@@ -2960,3 +2960,24 @@ func TestGapsWarningNamesACommandThatRuns(t *testing.T) {
 		t.Errorf("shortfall line still names a bare flag:\n%s", s)
 	}
 }
+
+func TestReportCountLineSaysHandles(t *testing.T) {
+	t.Parallel()
+	var report strings.Builder
+	writeCounts(&report, 7, 5, 4, 2, 1)
+	lines := strings.Split(strings.TrimSpace(report.String()), "\n")
+
+	if !slices.Contains(lines, "handles 7") {
+		t.Errorf("the count of declared handles is not reported as %q; report was:\n%s", "handles 7", report.String())
+	}
+	for _, line := range lines {
+		if strings.HasPrefix(line, "identities ") {
+			t.Errorf("the count line still reads %q; it counts handles, not identities", line)
+		}
+	}
+	for _, want := range []string{"published conditions 5", "documented conditions 4", "advisory conditions 2", "retired codes 1"} {
+		if !slices.Contains(lines, want) {
+			t.Errorf("report line %q is missing; report was:\n%s", want, report.String())
+		}
+	}
+}
