@@ -1656,8 +1656,14 @@ jobs:
         # before generating or publishing anything. Whenever a release tag is in
         # play — a tag push, or a manual dispatch that supplied a tag input — the
         # binary's stamped version must also equal that tag; a mismatch means the
-        # build did not stamp the release and the run fails. It needs only the
-        # built binary and its guests, no registry and no image.
+        # build did not stamp the release and the run fails. Each guest's own describe
+        # version must also be a clean build's: one ending in the uncommitted-changes
+        # mark was built from a working tree that held uncommitted changes, which no
+        # commit reproduces, so the run fails before publishing. The mark is spelled
+        # here as -dirty, the suffix the version recipe appends to a build made from a
+        # dirty tree; the Go constant that names it is uncommittedChangesMarker in
+        # internal/wasm/buildversion.go, and a workflow cannot import it. It needs only
+        # the built binary and its guests, no registry and no image.
         run: |
           set -euo pipefail
 
@@ -1680,6 +1686,7 @@ jobs:
           [ "${#descriptors[@]}" -gt 0 ] || { echo "ABI gate: the core-plugin list names no guest" >&2; exit 1; }
 
           mismatch=0
+          dirty=0
           for d in "${descriptors[@]}"; do
             if [ ! -f "$d" ]; then
               echo "ABI gate: no guest descriptor at $d — the guest build did not run for it" >&2
@@ -1694,8 +1701,16 @@ jobs:
               echo "ABI gate: $d reports abi_version '$guest_abi' but the binary speaks '$HOST_ABI'" >&2
               mismatch=1
             fi
+            guest_version="$(grep -oE '"version"[[:space:]]*:[[:space:]]*"[^"]+"' "$d" | head -1 | grep -oE '"[^"]+"$' | tr -d '"' || true)"
+            case "$guest_version" in
+              *-dirty)
+                echo "ABI gate: $d reports version '$guest_version', ending in the uncommitted-changes mark '-dirty'" >&2
+                dirty=1
+                ;;
+            esac
           done
           [ "$mismatch" -eq 0 ] || { echo "ABI gate: host/guest ABI mismatch — refusing to generate or publish" >&2; exit 1; }
+          [ "$dirty" -eq 0 ] || { echo "ABI gate: a guest was built from uncommitted changes — refusing to publish; rebuild the guests from a clean commit" >&2; exit 1; }
 
           if [ "$EVENT_NAME" = "push" ]; then
             TAG="$REF_NAME"
