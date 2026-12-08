@@ -57,7 +57,7 @@ func ErrEmptySource() cerrors.Identity { return errEmptySource }
 
 var errEmptySource = cerrors.Register("recipe-source-is-empty", cerrors.Meta{
 	ShortCode: "E0251",
-	Message:   "recipe source is an empty string, which names neither sourceless mode nor sourced mode",
+	Message:   "source is an empty string, which names neither sourceless mode nor sourced mode",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 

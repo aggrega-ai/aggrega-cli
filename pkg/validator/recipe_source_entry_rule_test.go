@@ -162,3 +162,28 @@ func TestValidateRecipe_SourceEntry_ReportedAheadOfTheRulesReadingSourcePresence
 		})
 	}
 }
+
+// TestEmptySource_SentenceIsTrueForBothEntityKinds holds that the one registered
+// sentence of the empty-source condition names no entity kind: the same sentence
+// is raised for a Recipe and for a FeatureRecipe, so it cannot call the entity
+// either one of them. The kind is carried by the occurrence's own values, which
+// the framework composes after the sentence on the same line.
+func TestEmptySource_SentenceIsTrueForBothEntityKinds(t *testing.T) {
+	t.Parallel()
+
+	recipeErr := validator.ValidateRecipe(recipeWithSourceEntry(""), tFile)
+	featureErr := validator.ValidateFeatureRecipe(featureRecipeWithSourceEntry(""), tFile)
+
+	for name, err := range map[string]error{"Recipe": recipeErr, "FeatureRecipe": featureErr} {
+		if !errors.Is(err, validator.ErrEmptySource()) {
+			t.Fatalf("%s: expected the empty-source condition, got %v", name, err)
+		}
+		sentence, ok := cerrors.MessageOf(err)
+		if !ok {
+			t.Fatalf("%s: the failure carries no registered sentence", name)
+		}
+		if strings.Contains(strings.ToLower(sentence), "recipe") {
+			t.Errorf("%s: the registered sentence names an entity kind it is not true of: %q", name, sentence)
+		}
+	}
+}
