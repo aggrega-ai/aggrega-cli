@@ -8,13 +8,13 @@ entities:
     - kind: component
       uri: core/datastore/mariadb
       resolved_version: 1.0.0
-      digest: sha256:406652e242fcc765709089db93c48dc3a5a6032498c3369f1759508cf1445ae9
+      digest: sha256:64891474fb509c819d7c87d9b35d778925880c663568be31febff2cfb494d3eb
       referenced_from:
         - aggregate.spec.components.db.type
     - kind: component
       uri: core/datastore/mariadb:1.0.0
       resolved_version: 1.0.0
-      digest: sha256:406652e242fcc765709089db93c48dc3a5a6032498c3369f1759508cf1445ae9
+      digest: sha256:64891474fb509c819d7c87d9b35d778925880c663568be31febff2cfb494d3eb
       referenced_from:
         - manifest.spec.mappings.components.type.core/datastore/mariadb:1.0.0
     - kind: component

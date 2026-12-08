@@ -33,8 +33,8 @@ entities:
         - manifest.spec.mappings.components.type.core/datastore/postgres
     - kind: component
       uri: core/devtool/adminer
-      resolved_version: 1.0.0
-      digest: sha256:a679d368a28c01f4fbe9a40c8a9fd427bb02fd964f8906eaf35412fb08a1cf9d
+      resolved_version: 1.1.0
+      digest: sha256:e93c023733b0ed56e167ac371f90028db698ab73f4b10fa6fb9455bb8b266de1
       referenced_from:
         - aggregate.spec.components.adminer.type
         - manifest.spec.mappings.components.type.core/devtool/adminer
