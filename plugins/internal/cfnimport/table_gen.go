@@ -720,6 +720,9 @@ var generatedRows = []cloudimport.Row{
 			{From: []string{"Properties", "StorageEncrypted"}, Key: "StorageEncrypted"},
 			{From: []string{"Properties", "KmsKeyId"}, Key: "KmsKeyId"},
 		},
+		Provides: []cloudimport.Placement{
+			{From: []string{"Endpoint", "Address"}, Key: "host"},
+		},
 		Requires: []cloudimport.Requirement{
 			{Key: "values.database", Type: "string"},
 		},

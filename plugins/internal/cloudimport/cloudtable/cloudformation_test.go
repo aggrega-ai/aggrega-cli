@@ -543,3 +543,31 @@ func TestCloudFormationListsHowEachRecipeNamesItsInstance(t *testing.T) {
 	equal(t, "the SQL Server row's When", oneRowOf(t, rows, "sql-server-rds").When, []cloudimport.Pred{
 		{Path: []string{"Properties", "Engine"}, Op: cloudimport.OpPrefix, Value: "sqlserver-"}})
 }
+
+// TestCloudFormationReadsAProvidesKeyThroughALocal gives each Recipe whose
+// provides key is one whole local, alone in a hub with the miniature one: a
+// local, itself read through another, whose branches include a GetAtt places
+// the key at the attribute; a local with no Ref or GetAtt branch, a cycle of
+// locals and a local the Recipe does not declare place nothing, each without
+// failing the generator.
+func TestCloudFormationReadsAProvidesKeyThroughALocal(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		recipe string
+		want   []cloudimport.Placement
+	}{
+		{"provides-through-local", []cloudimport.Placement{placedAt("pool", "UserPoolId")}},
+		{"provides-through-operator-local", nil},
+		{"provides-through-cyclic-locals", nil},
+		{"provides-through-missing-local", nil},
+	} {
+		t.Run(tc.recipe, func(t *testing.T) {
+			t.Parallel()
+			rows, _, err := generateFromHub(cfnHubWith(t, tc.recipe), cfnFormatOrFail(t), cloudimport.Table{})
+			if err != nil {
+				t.Fatalf("generate: %v", err)
+			}
+			equal(t, "the provides", oneRowOf(t, rows, tc.recipe).Provides, tc.want)
+		})
+	}
+}

@@ -1,0 +1,21 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: provides-through-cyclic-locals
+  version: 1.0.0
+spec:
+  capability: cloudformation
+  implements: core/gateway/acme-api:1.0.0
+
+  locals:
+    logical_id: '{{ capitalizedWords .context.instance_id }}'
+    first: '{{ .locals.second }}'
+    second: '{{ .locals.first }}'
+  provides:
+    pool: "{{ .locals.first }}"
+
+  artifacts:
+    template.yaml: |
+      Resources:
+        {{ .locals.logical_id }}:
+          Type: AWS::Cognito::UserPool

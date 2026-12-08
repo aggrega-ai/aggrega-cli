@@ -1,0 +1,22 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: provides-through-local
+  version: 1.0.0
+spec:
+  capability: cloudformation
+  implements: core/gateway/acme-api:1.0.0
+
+  locals:
+    logical_id: '{{ capitalizedWords .context.instance_id }}'
+    operator_host: '{{ optional (optional .infra "overrides" dict) "host" "" }}'
+    host_value: '{{ if .locals.operator_host }}{{ .locals.operator_host }}{{ else }}!GetAtt {{ .locals.logical_id }}.UserPoolId{{ end }}'
+    host_alias: '{{ .locals.host_value }}'
+  provides:
+    pool: "{{ .locals.host_alias }}"
+
+  artifacts:
+    template.yaml: |
+      Resources:
+        {{ .locals.logical_id }}:
+          Type: AWS::Cognito::UserPool

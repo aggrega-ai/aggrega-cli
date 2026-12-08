@@ -510,13 +510,39 @@ type providesRef struct {
 	attr         []string
 }
 
-// readProvides returns each provides key a branch of which is one Ref or one
-// GetAtt, where every such branch names one logical ID and attribute, and the
-// logical ID of every resource any provides text references.
-func readProvides(provides []entry) ([]providesRef, map[string]bool) {
+// wholeLocal matches a value that is one action reading one locals entry,
+// capturing its name.
+var wholeLocal = regexp.MustCompile(`^\{\{-?\s*\.locals\.([A-Za-z0-9_]+)\s*-?\}\}$`)
+
+// throughLocals returns text with each whole-local value read as the text of
+// the local it names, following a local that is itself one whole local. A
+// value written around a local, a local the Recipe does not declare and a
+// cycle of locals keep the text they have.
+func throughLocals(text string, locals map[string]string) string {
+	seen := map[string]bool{}
+	for {
+		m := wholeLocal.FindStringSubmatch(strings.TrimSpace(text))
+		if m == nil || seen[m[1]] {
+			return text
+		}
+		next, declared := locals[m[1]]
+		if !declared {
+			return text
+		}
+		seen[m[1]] = true
+		text = next
+	}
+}
+
+// readProvides returns each provides key of r a branch of which is one Ref or
+// one GetAtt, where every such branch names one logical ID and attribute, and
+// the logical ID of every resource any provides text references. A key that
+// is one whole local is read as the text of that local.
+func readProvides(r recipeSource) ([]providesRef, map[string]bool) {
 	var whole []providesRef
 	named := map[string]bool{}
-	for _, e := range provides {
+	for _, e := range r.provides {
+		e.value = throughLocals(e.value, r.locals)
 		t, err := parseTmpl(e.value)
 		if err != nil {
 			continue
@@ -862,7 +888,7 @@ func extractCloudFormation(r recipeSource) (cloudimport.Row, string, error) {
 	if len(resources) == 0 {
 		return cloudimport.Row{}, "its fragment writes no resource", nil
 	}
-	provides, named := readProvides(r.provides)
+	provides, named := readProvides(r)
 	primary, err := primaryOf(resources, named)
 	if err != nil {
 		return cloudimport.Row{}, "", err
@@ -1116,7 +1142,7 @@ func logicalIDOf(r recipeSource) (string, bool) {
 	if err != nil || len(resources) == 0 {
 		return "", false
 	}
-	_, named := readProvides(r.provides)
+	_, named := readProvides(r)
 	primary, err := primaryOf(resources, named)
 	if err != nil {
 		return "", false
