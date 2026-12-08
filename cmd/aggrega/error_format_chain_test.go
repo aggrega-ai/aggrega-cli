@@ -31,11 +31,17 @@ import (
 // and the sentinel's explanation.
 func TestFormatCompilerError_NestedFrames_CatalogDuplicate(t *testing.T) {
 	t.Parallel()
+	// The frame's message is composed from the registered sentence the way the
+	// catalog loader composes it. It is hand-built here because the formatter is
+	// the subject, not the loader's wording; the sentence itself follows the
+	// registry through its accessor.
+	dup := cerrors.ComposeMessage(catalog.ErrDuplicateRecipeIdentity(),
+		[]string{`recipe identity "terraform/mariadb-rds:1.0.0"`}, "")
 	inner := cerrors.Wrap(
 		catalog.ErrDuplicateRecipeIdentity(),
 		cerrors.CatalogError,
 		cerrors.SourceLocation{File: "aggrega-catalog/recipe/terraform/mariadb-rds-copy/recipe.yaml"},
-		`recipe identity "terraform/mariadb-rds:1.0.0" already declared`,
+		dup,
 	)
 	outer := cerrors.Wrap(inner, cerrors.CatalogError,
 		cerrors.SourceLocation{File: "aggrega-catalog"}, "catalog load")
@@ -43,7 +49,7 @@ func TestFormatCompilerError_NestedFrames_CatalogDuplicate(t *testing.T) {
 	got := formatCompilerError(outer)
 	for _, want := range []string{
 		"catalog load", // the head frame's phase context
-		`recipe identity "terraform/mariadb-rds:1.0.0" already declared`,
+		dup,
 		"aggrega-catalog/recipe/terraform/mariadb-rds-copy/recipe.yaml",
 		"duplicate entity identity within a single catalog directory",
 		"caused by:",
@@ -419,7 +425,7 @@ func TestFormatCompilerError_ShortCode_HeadOnlyNotOnContinuation(t *testing.T) {
 
 	inner := cerrors.Wrap(condition, cerrors.CatalogError,
 		cerrors.SourceLocation{File: "aggrega-catalog/recipe/helm/api-copy/recipe.yaml"},
-		`recipe identity "helm/api:1.0.0" already declared`)
+		cerrors.ComposeMessage(condition, []string{`recipe identity "helm/api:1.0.0"`}, ""))
 	head := cerrors.Wrap(inner, cerrors.CatalogError,
 		cerrors.SourceLocation{File: "aggrega-catalog"}, "catalog load")
 

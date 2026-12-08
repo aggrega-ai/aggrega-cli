@@ -828,15 +828,17 @@ func TestProseWords_TreatsTypographyAsASeparatorAndNothingElse(t *testing.T) {
 
 func TestQuotesRun_RequiresTheWholeSequenceInOrder(t *testing.T) {
 	t.Parallel()
-	have := proseWords("Recipe `<name>`: validation error — rule 1: valuesMapping requires source. declare a source")
+	// Placeholder prose for the run matcher, not a registered message: no build
+	// prints it, so the cases below test the matcher and nothing about wording.
+	have := proseWords("a sample run of words: alpha beta gamma delta")
 	for _, tc := range []struct {
 		name, want string
 		found      bool
 	}{
-		{name: "a contiguous run", want: "rule 1: valuesMapping requires source", found: true},
-		{name: "a run the prose splits", want: "recipe rule 1", found: false},
-		{name: "the right words reordered", want: "source requires valuesMapping", found: false},
-		{name: "a word the prose does not carry", want: "rule 1: valuesMapping demands source", found: false},
+		{name: "a contiguous run", want: "beta gamma delta", found: true},
+		{name: "a run the prose splits", want: "alpha delta", found: false},
+		{name: "the right words reordered", want: "gamma beta", found: false},
+		{name: "a word the prose does not carry", want: "beta gamma epsilon", found: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
