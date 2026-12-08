@@ -149,9 +149,18 @@ func (a *ArtifactEntry) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
+// AuthoredTarget returns the `$import:` value as the author wrote it, which a
+// catalog load leaves intact beside the absolute path it resolves a relative
+// one to. It is what a surface shows a reader, and what MarshalYAML emits, so
+// marshalling then unmarshalling an entry gives back the same entry.
+func (a ArtifactEntry) AuthoredTarget() string {
+	return authoredImportTarget(a.AuthoredImport, a.Import)
+}
+
 // MarshalYAML emits the populated mode via marshalImportable. The emitted
-// `$import:` value is Import, so re-marshalling an entry whose path a catalog
-// load resolved emits the resolved path rather than the authored one.
+// `$import:` value is the authored one (AuthoredTarget), so re-marshalling an
+// entry whose path a catalog load resolved emits what the author wrote rather
+// than a path on this machine.
 func (a ArtifactEntry) MarshalYAML() (any, error) {
-	return marshalImportable(a.Inline, a.Import)
+	return marshalImportable(a.Inline, a.AuthoredTarget())
 }

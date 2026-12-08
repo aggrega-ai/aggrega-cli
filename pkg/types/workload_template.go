@@ -52,6 +52,10 @@ var errWorkloadTemplateShape = cerrors.Register("workload-template-shape", cerro
 type WorkloadTemplate struct {
 	Inline string `json:"-" yaml:"-"`
 	Import string `json:"-" yaml:"-"`
+	// AuthoredImport is the $import: target exactly as the author wrote it,
+	// kept when a catalog load rewrites Import to an absolute path. Empty
+	// when the field carries no $import:.
+	AuthoredImport string `json:"-" yaml:"-"`
 }
 
 // IsEmpty reports whether neither mode is populated.
@@ -86,10 +90,19 @@ func (w *WorkloadTemplate) UnmarshalYAML(node *yaml.Node) error {
 	}
 	w.Inline = inline
 	w.Import = importTarget
+	w.AuthoredImport = importTarget
 	return nil
 }
 
-// MarshalYAML emits the populated mode via marshalImportable.
+// MarshalYAML emits the populated mode via marshalImportable. The emitted
+// `$import:` value is the authored one (AuthoredTarget).
 func (w WorkloadTemplate) MarshalYAML() (any, error) {
-	return marshalImportable(w.Inline, w.Import)
+	return marshalImportable(w.Inline, w.AuthoredTarget())
+}
+
+// AuthoredTarget returns the `$import:` value as the author wrote it, which a
+// catalog load leaves intact beside the absolute path it resolves a relative one
+// to.
+func (w WorkloadTemplate) AuthoredTarget() string {
+	return authoredImportTarget(w.AuthoredImport, w.Import)
 }

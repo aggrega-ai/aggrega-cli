@@ -74,6 +74,19 @@ func unmarshalImportable(node *yaml.Node, sentinel error) (inline, importTarget 
 	}
 }
 
+// authoredImportTarget picks the `$import:` value a surface shows or re-emits:
+// the value the author wrote when one was retained, and otherwise the value the
+// field holds. A catalog load rewrites a relative path to an absolute one in
+// place, so the held value then names a location on the machine that loaded it,
+// while the authored one reads the same from any checkout. A field built in code
+// retains no authored value and shows what it holds.
+func authoredImportTarget(authored, held string) string {
+	if authored != "" {
+		return authored
+	}
+	return held
+}
+
 // marshalImportable is the inverse of unmarshalImportable: it produces
 // the yaml.Node representation for the populated mode. Empty inputs
 // return (nil, nil) so the owning field's omitempty tag elides the

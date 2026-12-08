@@ -133,9 +133,9 @@ func valuesMappingSummary(vm types.ValuesMapping) string {
 	case vm.Inline != "":
 		return "inline template"
 	case vm.IsLibraryImport():
-		return "$import " + vm.Import + " (library)"
+		return "$import " + vm.AuthoredTarget() + " (library)"
 	default:
-		return "$import " + vm.Import
+		return "$import " + vm.AuthoredTarget()
 	}
 }
 

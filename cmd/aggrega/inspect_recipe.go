@@ -113,7 +113,7 @@ func renderRecipeMode(opts inspectOptions, workload types.WorkloadTemplate, sour
 	}
 	if !workload.IsEmpty() {
 		fmt.Fprintln(opts.out, "## Synthesized")
-		fmt.Fprintf(opts.out, "  workload: %s\n", importableSummary(workload.Inline, workload.Import))
+		fmt.Fprintf(opts.out, "  workload: %s\n", importableSummary(workload.Inline, workload.AuthoredTarget()))
 		declared = true
 	}
 	if !declared {

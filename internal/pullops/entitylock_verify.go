@@ -126,7 +126,7 @@ func verifyEntityLocks(lf *lockfile.Lockfile, lazyView *catalog.LazyLookup, enti
 				}
 				entry, _ := locked.Artifacts.Get(now.Name)
 				report(locked.Path+"\x00artifact\x00"+now.Name,
-					renderer.ArtifactContentPinMismatch(locked.Path, now.Name, entry.Import, now.Digest, pin.Digest))
+					renderer.ArtifactContentPinMismatch(locked.Path, now.Name, entry.AuthoredTarget(), now.Digest, pin.Digest))
 			}
 		}
 

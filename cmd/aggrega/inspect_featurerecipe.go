@@ -50,11 +50,11 @@ func renderFeatureRecipeFile(ctx context.Context, rw *workspaceconfig.ResolvedWo
 	if fr.Spec.Artifacts.Len() > 0 {
 		fmt.Fprintf(opts.out, "Artifacts (%d):\n", fr.Spec.Artifacts.Len())
 		for name, entry := range fr.Spec.Artifacts.All() {
-			fmt.Fprintf(opts.out, "  %s: %s\n", name, importableSummary(entry.Inline, entry.Import))
+			fmt.Fprintf(opts.out, "  %s: %s\n", name, importableSummary(entry.Inline, entry.AuthoredTarget()))
 		}
 	}
 	if !fr.Spec.Workload.IsEmpty() {
-		fmt.Fprintf(opts.out, "Workload: %s\n", importableSummary(fr.Spec.Workload.Inline, fr.Spec.Workload.Import))
+		fmt.Fprintf(opts.out, "Workload: %s\n", importableSummary(fr.Spec.Workload.Inline, fr.Spec.Workload.AuthoredTarget()))
 	}
 
 	fmt.Fprintf(opts.out, "valuesMapping: %s\n", valuesMappingSummary(fr.Spec.ValuesMapping))

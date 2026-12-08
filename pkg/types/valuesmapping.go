@@ -62,6 +62,11 @@ type ValuesMapping struct {
 	// declaring entity's directory; a mode-3 identity is never rewritten,
 	// because the consumption site reads its exact text.
 	Import string `json:"-" yaml:"-"`
+
+	// AuthoredImport is the $import: target exactly as the author wrote it,
+	// kept when a catalog load rewrites Import to an absolute path. Empty
+	// when the field carries no $import:.
+	AuthoredImport string `json:"-" yaml:"-"`
 }
 
 // IsLibraryImport reports whether v.Import is a host-less bare-name
@@ -100,6 +105,7 @@ func (v *ValuesMapping) UnmarshalYAML(node *yaml.Node) error {
 	}
 	v.Inline = inline
 	v.Import = importTarget
+	v.AuthoredImport = importTarget
 	return nil
 }
 
@@ -108,5 +114,13 @@ func (v *ValuesMapping) UnmarshalYAML(node *yaml.Node) error {
 // → {$import: <value>}. Empty struct → nil (omitempty on the owning
 // field elides the key entirely).
 func (v ValuesMapping) MarshalYAML() (any, error) {
-	return marshalImportable(v.Inline, v.Import)
+	return marshalImportable(v.Inline, v.AuthoredTarget())
+}
+
+// AuthoredTarget returns the `$import:` value as the author wrote it, which a
+// catalog load leaves intact beside the absolute path it resolves a relative one
+// to. MarshalYAML emits it, so marshalling then unmarshalling gives back the
+// same value.
+func (v ValuesMapping) AuthoredTarget() string {
+	return authoredImportTarget(v.AuthoredImport, v.Import)
 }

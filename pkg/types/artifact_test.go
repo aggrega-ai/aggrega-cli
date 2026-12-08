@@ -155,15 +155,21 @@ func TestImportNamesLocalFile(t *testing.T) {
 		{"ArtifactEntry", "Lib#/artifacts/x", func(s string) interface {
 			IsLibraryImport() bool
 			HasOCIPrefix() bool
-		} { return ArtifactEntry{Import: s} }},
+		} {
+			return ArtifactEntry{Import: s}
+		}},
 		{"ValuesMapping", "Lib#/mappings/x", func(s string) interface {
 			IsLibraryImport() bool
 			HasOCIPrefix() bool
-		} { return ValuesMapping{Import: s} }},
+		} {
+			return ValuesMapping{Import: s}
+		}},
 		{"WorkloadTemplate", "Lib#/workloads/x", func(s string) interface {
 			IsLibraryImport() bool
 			HasOCIPrefix() bool
-		} { return WorkloadTemplate{Import: s} }},
+		} {
+			return WorkloadTemplate{Import: s}
+		}},
 	}
 	for _, f := range fields {
 		cases := []struct {
@@ -188,5 +194,51 @@ func TestImportNamesLocalFile(t *testing.T) {
 		if got := (ArtifactEntry{Import: tc.target}).ImportsLocalFile(); got != tc.want {
 			t.Errorf("ArtifactEntry.ImportsLocalFile(%q) = %v, want %v", tc.target, got, tc.want)
 		}
+	}
+}
+
+// TestArtifactEntryMarshalRoundTripKeepsTheAuthoredImport pins that an entry
+// whose Import a catalog load rewrote to an absolute path still marshals the
+// value the author wrote, so marshalling then unmarshalling gives back the same
+// entry. The same holds for the two other import-bearing fields.
+func TestArtifactEntryMarshalRoundTripKeepsTheAuthoredImport(t *testing.T) {
+	t.Parallel()
+	type doc struct {
+		Entry    ArtifactEntry    `yaml:"entry"`
+		Mapping  ValuesMapping    `yaml:"mapping"`
+		Workload WorkloadTemplate `yaml:"workload"`
+	}
+	const in = "entry:\n  $import: files/x.yaml\nmapping:\n  $import: files/m.yaml\nworkload:\n  $import: files/w.yaml\n"
+	var first doc
+	if err := yaml.Unmarshal([]byte(in), &first); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	// The rewrite a catalog load performs: Import becomes absolute, the authored
+	// value stays.
+	first.Entry.Import = "/machine/dir/files/x.yaml"
+	first.Mapping.Import = "/machine/dir/files/m.yaml"
+	first.Workload.Import = "/machine/dir/files/w.yaml"
+
+	out, err := yaml.Marshal(first)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Contains(string(out), "/machine/dir") {
+		t.Errorf("the marshalled document carries the resolved path:\n%s", out)
+	}
+	var second doc
+	if err := yaml.Unmarshal(out, &second); err != nil {
+		t.Fatalf("unmarshal the marshalled document: %v", err)
+	}
+	if second.Entry.AuthoredImport != "files/x.yaml" || second.Mapping.AuthoredImport != "files/m.yaml" ||
+		second.Workload.AuthoredImport != "files/w.yaml" {
+		t.Errorf("the authored values did not survive: %+v", second)
+	}
+	again, err := yaml.Marshal(second)
+	if err != nil {
+		t.Fatalf("marshal again: %v", err)
+	}
+	if string(again) != string(out) {
+		t.Errorf("marshalling is not idempotent:\n%s\nthen\n%s", out, again)
 	}
 }
