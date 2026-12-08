@@ -3661,7 +3661,7 @@ func valuesMappingLibraryReference(ref string) (library, entry string, held bool
 // cleanly and is not reported here. The resolution beneath refuses it with a steer
 // to the colon form, and that refusal is reached on a path this rule does not stand
 // in front of — the reference is resolved as a dependency before any render begins,
-// under the condition that names an unusable library reference. Declaring a
+// under this rule's own condition. Declaring a
 // predicate here for a reference this stage is never asked about would put a rule
 // in the enforced set that nothing can invoke, which reads exactly like a rule that
 // ran and approved.
@@ -3781,7 +3781,7 @@ func workloadLibraryReference(ref string) (library, entry string, held bool) {
 // cleanly and is not reported here. The resolution beneath refuses it with a steer to
 // the colon form, and that refusal is reached on a path this rule does not stand in
 // front of — the reference is resolved as a dependency before any render begins,
-// under the condition that names an unusable library reference. Declaring a predicate
+// under this rule's own condition. Declaring a predicate
 // here for a reference this stage is never asked about would put a rule in the
 // enforced set that nothing can invoke, which reads exactly like a rule that ran and
 // approved.

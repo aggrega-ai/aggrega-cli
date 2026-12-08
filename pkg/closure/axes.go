@@ -104,12 +104,11 @@ type LibraryAxis struct {
 	// form. Where one is nil the walk's own condition is that refusal —
 	// ErrUnresolvableURI and ErrInvalidLibraryRef.
 	//
-	// The artifacts axis declares both, because the rules over an artifacts entry a
-	// Recipe authors are declared under them, and the walk meets such a reference
-	// before any rule is asked: refusing it under the condition those rules raise
-	// is what makes one fault present one code whichever step meets it. The other
-	// axes declare no rule over the authored reference for either fault, so their
-	// refusals are the walk's own.
+	// Each `$import:` axis declares both: they are the conditions a render raises
+	// for the same reference when it meets it, and the walk meets it first, before
+	// anything renders. Refusing it under the axis's own condition is what makes one
+	// fault present one code whichever step meets it. The schema-library axis
+	// declares neither, so its refusals are the walk's own.
 	notHeld func() error
 	shape   func() error
 }
@@ -131,12 +130,16 @@ var libraryAxes = []LibraryAxis{
 	{
 		Axis: "MappingLibraries", Kind: "MappingLibrary",
 		FragmentPrefix: "/mappings/", Label: "mapping-library",
-		libs: func(c *Closure) *[]ResolvedLibrary { return &c.MappingLibraries },
+		libs:    func(c *Closure) *[]ResolvedLibrary { return &c.MappingLibraries },
+		notHeld: libraryimport.ErrMappingLibraryNotFound,
+		shape:   libraryimport.ErrMappingImportShape,
 	},
 	{
 		Axis: "WorkloadLibraries", Kind: "WorkloadLibrary",
 		FragmentPrefix: "/workloads/", Label: "workload-library",
-		libs: func(c *Closure) *[]ResolvedLibrary { return &c.WorkloadLibraries },
+		libs:    func(c *Closure) *[]ResolvedLibrary { return &c.WorkloadLibraries },
+		notHeld: libraryimport.ErrWorkloadLibraryNotFound,
+		shape:   libraryimport.ErrWorkloadImportShape,
 	},
 	{
 		Axis: "ArtifactLibraries", Kind: "ArtifactLibrary",
@@ -192,47 +195,51 @@ func (a LibraryAxis) IsRef(value string) bool {
 // ParseRef parses a host-less identity reference on this axis into its library
 // name, optional version assertion and fragment body. A reference not written in
 // the identity form is refused under the axis's own shape condition where it
-// declares one, and under ErrInvalidLibraryRef otherwise. See
-// parseIdentityRefWithFragment for the grammar and the error shape.
+// declares one (see [LibraryAxis.condition]), and under ErrInvalidLibraryRef
+// otherwise. See parseIdentityRefWithFragment for the grammar and the error shape.
 func (a LibraryAxis) ParseRef(s string) (libraryName, version, fragment string, err error) {
-	shape := ErrInvalidLibraryRef()
-	if a.shape != nil {
-		shape = a.shape()
-	}
-	return parseIdentityRefWithFragment(s, a.FragmentPrefix, shape)
+	return parseIdentityRefWithFragment(s, a.FragmentPrefix, a.condition(a.shape, ErrInvalidLibraryRef()))
 }
 
 // notHeldRefusal is the refusal for a reference on this axis naming the library
-// uri, which no lookup holds at any version.
-//
-// On an axis declaring its own condition for the fault, the refusal is raised
-// under that condition and still answers errors.Is for ErrUnresolvableURI. A
-// library nothing holds is the fault that condition names on every axis, and the
-// readers that explain such a failure — the remedy naming cached libraries no
-// lockfile entry pins, the account of where local entities are read from — ask
-// for it by that condition. The condition is reached through Is rather than
-// wrapped beside the declared one, because a frame wrapping two errors is
-// reported as two failures, each under a code of its own.
+// uri, which no lookup holds at any version: under the axis's own condition for
+// the fault where it declares one (see [LibraryAxis.condition]), and under
+// ErrUnresolvableURI otherwise.
 func (a LibraryAxis) notHeldRefusal(uri string) error {
-	if a.notHeld == nil {
-		return fmt.Errorf("%w: library %q", ErrUnresolvableURI(), uri)
+	return fmt.Errorf("%w: library %q", a.condition(a.notHeld, ErrUnresolvableURI()), uri)
+}
+
+// condition is the condition one of the walk's refusals on this axis is raised
+// under: walk, the walk's own condition for the fault, where the axis declares
+// none (declared is nil), and the axis's declared condition otherwise.
+//
+// A declared condition still answers errors.Is for walk. It names the same fault
+// on one axis that walk names on every axis, and the readers that explain such a
+// failure — the remedy naming cached libraries no lockfile entry pins, the account
+// of where local entities are read from — ask for it by walk. walk is reached
+// through Is rather than wrapped beside the declared condition, because a frame
+// wrapping two errors is reported as two failures, each under a code of its own.
+func (a LibraryAxis) condition(declared func() error, walk error) error {
+	if declared == nil {
+		return walk
 	}
-	return &unresolvedUnderDeclared{err: fmt.Errorf("%w: library %q", a.notHeld(), uri)}
+	return &declaredCondition{declared: declared(), walk: walk}
 }
 
-// unresolvedUnderDeclared is a refusal raised under an axis's own condition for a
-// library nothing holds (see [LibraryAxis.notHeldRefusal]). Its text, its codes
+// declaredCondition is an axis's declared condition standing in for the walk's own
+// condition for the same fault (see [LibraryAxis.condition]). Its text, its codes
 // and its unwrapped chain are the declared condition's; it answers errors.Is for
-// ErrUnresolvableURI besides.
-type unresolvedUnderDeclared struct{ err error }
-
-func (e *unresolvedUnderDeclared) Error() string { return e.err.Error() }
-
-func (e *unresolvedUnderDeclared) Unwrap() error { return e.err }
-
-func (e *unresolvedUnderDeclared) Is(target error) bool {
-	return errors.Is(ErrUnresolvableURI(), target)
+// the walk's condition besides.
+type declaredCondition struct {
+	declared error
+	walk     error
 }
+
+func (c *declaredCondition) Error() string { return c.declared.Error() }
+
+func (c *declaredCondition) Unwrap() error { return c.declared }
+
+func (c *declaredCondition) Is(target error) bool { return errors.Is(c.walk, target) }
 
 // axesWithoutVerifiableRefs names each closure section deliberately left out of
 // VerifiableAxes, mapped to the reason it carries no verifiable reference.

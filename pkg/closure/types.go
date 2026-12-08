@@ -811,7 +811,8 @@ func NewUnresolvedEntityError(uri, kindHint string, err error) error {
 // offending input string.
 //
 // A reference on an axis that declares its own condition for that shape fault is
-// refused under that condition instead (see [LibraryAxis.ParseRef]).
+// refused under that condition, which leads the report, and the refusal still
+// matches this one (see [LibraryAxis.ParseRef]).
 func ErrInvalidLibraryRef() error { return errInvalidLibraryRef }
 
 var errInvalidLibraryRef = cerrors.Register("invalid-library-ref", cerrors.Meta{

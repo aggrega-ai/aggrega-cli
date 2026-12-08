@@ -257,51 +257,17 @@ func ErrMappingLibraryNotFound() error { return libraryimport.ErrMappingLibraryN
 // renderer caller matches it through this package.
 func ErrMappingEntryNotFound() error { return libraryimport.ErrMappingEntryNotFound() }
 
-// ErrWorkloadImportShape fires when a workload $import: (or a recursive
-// WorkloadLibrary entry body's field-root $import:) is neither a host-bearing
-// reference nor a well-formed bare-name `<Library>#/workloads/<entry>` identity.
-func ErrWorkloadImportShape() error { return errWorkloadImportShape }
+// ErrWorkloadImportShape re-exports the library-import condition of the same name, so a
+// renderer caller matches it through this package.
+func ErrWorkloadImportShape() error { return libraryimport.ErrWorkloadImportShape() }
 
-var errWorkloadImportShape = cerrors.Register("workload-import-shape", cerrors.Meta{
-	ShortCode: "E0064",
-	Message:   "workload $import: is not a bare-name workload-library reference (<Library>#/workloads/<entry>)",
-	RulePlace: cerrors.RuleOverAuthoredInput(),
-})
+// ErrWorkloadLibraryNotFound re-exports the library-import condition of the same name, so a
+// renderer caller matches it through this package.
+func ErrWorkloadLibraryNotFound() error { return libraryimport.ErrWorkloadLibraryNotFound() }
 
-// ErrWorkloadLibraryNotFound fires when a bare-name workload-library import
-// names a WorkloadLibrary absent from the resolved set (the local catalog plus
-// any lockfile-pinned libraries bridged in at load).
-//
-// # Why no rule over the authored reference is declared for it
-//
-// A workload reference naming a library nothing publishes is refused as the
-// Release's dependencies are resolved, under the condition raised for a reference
-// the catalog holds no entity for. That holds on the surfaces that resolve
-// dependencies before they render. A render that skips resolution reaches this
-// condition at the arms named below, so no rule over the authored reference is
-// declared here.
-//
-// The arms that raise this condition stay where they are: they are the refusal for
-// the workload a FeatureRecipe carries, for a reference lifted out of a library
-// entry's own body by the recursion, and for a caller assembling a render's input
-// without resolving dependencies first.
-func ErrWorkloadLibraryNotFound() error { return errWorkloadLibraryNotFound }
-
-var errWorkloadLibraryNotFound = cerrors.Register("workload-library-not-found", cerrors.Meta{
-	ShortCode: "E0065",
-	Message:   "workload-library import references a WorkloadLibrary not present in the catalog",
-	RulePlace: cerrors.RuleOverAuthoredInput(),
-})
-
-// ErrWorkloadEntryNotFound fires when a bare-name workload-library import names
-// an entry absent from the resolved WorkloadLibrary's workloads map.
-func ErrWorkloadEntryNotFound() error { return errWorkloadEntryNotFound }
-
-var errWorkloadEntryNotFound = cerrors.Register("workload-entry-not-found", cerrors.Meta{
-	ShortCode: "E0063",
-	Message:   "workload-library import references an entry not present in the WorkloadLibrary",
-	RulePlace: cerrors.RuleOverAuthoredInput(),
-})
+// ErrWorkloadEntryNotFound re-exports the library-import condition of the same name, so a
+// renderer caller matches it through this package.
+func ErrWorkloadEntryNotFound() error { return libraryimport.ErrWorkloadEntryNotFound() }
 
 // ErrArtifactImportShape re-exports the library-import condition of the same name, so a
 // renderer caller matches it through this package.

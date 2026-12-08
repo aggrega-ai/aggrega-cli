@@ -20,119 +20,141 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
-// platformArtifactsLibrary is an ArtifactLibrary publishing one bundle of one
-// file, the library every artifacts import below is written against.
-const platformArtifactsLibrary = `apiVersion: aggrega.ai/v1beta1
-kind: ArtifactLibrary
-metadata:
-  name: PlatformArtifacts
-  version: "1.0.0"
-spec:
-  artifacts:
-    Support:
-      config.yaml: |
-        apiVersion: v1
-        kind: ConfigMap
-        metadata:
-          name: "{{ .context.instance_id }}-support"
-        data:
-          owner: platform
-`
+// The two Recipes of libraryImportWorkspace, which between them import from a
+// library on each template axis: svc its workload and an artifacts entry, web its
+// values mapping.
+const (
+	svcRecipePath = "catalog/recipe/helm/svc/1.0.0/recipe.yaml"
+	webRecipePath = "catalog/recipe/helm-chart/web/1.0.0/recipe.yaml"
+)
 
-// offlineWorkspaceConfig keeps a build from reaching any registry, so a library
-// no catalog directory holds is one nothing holds, on every machine alike.
-const offlineWorkspaceConfig = "workspace: {}\noffline: true\n"
-
-// writeArtifactsImportWorkspace lays down the minimal buildable workspace of
-// writeValidWorkspace, offline, with PlatformArtifacts in its catalog and its one
-// Recipe importing an artifacts entry written as ref. Only ref differs between
-// the cases, so a halt is the reference's and nothing else's.
-func writeArtifactsImportWorkspace(t *testing.T, root, ref string) (releasePath, catalogRoot string) {
-	t.Helper()
-	releasePath, catalogRoot = writeValidWorkspace(t, root)
-	writeFixture(t, filepath.Join(root, workspaceconfig.ConfigFilename), offlineWorkspaceConfig)
-	writeFixture(t, filepath.Join(catalogRoot, "libraries", "platform-artifacts.yaml"), platformArtifactsLibrary)
-	recipePath := filepath.Join(catalogRoot, "recipes", "helm", "server.yaml")
-	recipe, err := os.ReadFile(recipePath)
-	if err != nil {
-		t.Fatalf("read the Recipe: %v", err)
-	}
-	writeFixture(t, recipePath, string(recipe)+"  artifacts:\n    support:\n      $import: \""+ref+"\"\n")
-	return releasePath, catalogRoot
+// libraryImportEdit rewrites one reference of libraryImportWorkspace: in the
+// Recipe at path, the text from becomes to.
+type libraryImportEdit struct {
+	path, from, to string
 }
 
-// writeOfflineEmptySourceWorkspace is writeEmptySourceWorkspace, offline, with
-// the Recipe's source entry written and left naming nothing.
-func writeOfflineEmptySourceWorkspace(t *testing.T, root string) (releasePath, catalogRoot string) {
+// writeEditedLibraryImportWorkspace lays libraryImportWorkspace down with every
+// library held, applies edit where it names a reference, and pins the web
+// Recipe's local chart, which a pull reads only once its author has pinned it.
+// It returns the workspace resolved at its root and the Release's path.
+//
+// Only the one reference differs between the cases, so a halt is that
+// reference's and nothing else's.
+func writeEditedLibraryImportWorkspace(t *testing.T, edit libraryImportEdit) (*workspaceconfig.ResolvedWorkspace, string) {
 	t.Helper()
-	releasePath, catalogRoot = writeEmptySourceWorkspace(t, root, "  source: \"\"\n")
-	writeFixture(t, filepath.Join(root, workspaceconfig.ConfigFilename), offlineWorkspaceConfig)
-	return releasePath, catalogRoot
+	rw, releasePath := writeLibraryImportWorkspace(t, "")
+	root := filepath.Dir(releasePath)
+	if edit.path != "" {
+		path := filepath.Join(root, edit.path)
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", edit.path, err)
+		}
+		if !strings.Contains(string(body), edit.from) {
+			t.Fatalf("%s does not carry %q, so the case would rewrite nothing", edit.path, edit.from)
+		}
+		writeFixture(t, path, strings.Replace(string(body), edit.from, edit.to, 1))
+	}
+	if err := pinRun(context.Background(), io.Discard, rw, filepath.Join(root, webRecipePath), false); err != nil {
+		t.Fatalf("pin the web Recipe: %v", err)
+	}
+	return rw, releasePath
 }
 
 // TestLibraryNotFoundPresentsTheAxisCondition drives `aggrega build` — the first
 // build of a workspace, which fills its lockfile before rendering — over a fault
-// on each reference axis that declares a condition of its own, and holds the halt
-// to that condition: the condition a reader of the build meets first is the one
-// the axis declares for the fault, not the one the dependency resolution raises
-// for any reference it cannot resolve or read.
+// on each reference axis that declares conditions of its own, and holds the halt
+// to the axis's condition: the condition a reader of the build meets first is the
+// one the axis declares for the fault, which is the one a check of the Recipe on
+// its own reports, not the one the dependency resolution raises for any reference
+// it cannot resolve or read.
 //
 // The dependency resolution meets each of these references before anything
-// renders, so whatever it reports is what the build prints. Each case asserts
-// the condition the build leads with, read off the failure through its accessor.
+// renders, so whatever it reports is what the build prints. Each case asserts the
+// condition the build leads with, read off the failure through its accessor, and
+// that the failure still answers for the resolution's own condition for that
+// fault, because the remedies a build and a pull attach to a reference nothing
+// resolved key on it.
 //
-// An artifacts import naming a library nothing publishes also stays recognisable
-// as a reference nothing resolved, because the remedies a build and a pull attach
-// to such a failure key on that condition.
-//
-// The control builds the same workspace with the reference written correctly and
-// finds the imported file in the output, so a refusing case cannot pass on a
-// workspace that refuses everything.
+// The control builds the same workspace with every reference written correctly
+// and finds the imported bundle file in the output, so a refusing case cannot
+// pass on a workspace that refuses everything.
 func TestLibraryNotFoundPresentsTheAxisCondition(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
+	type buildCase struct {
 		name  string
-		write func(t *testing.T, root string) (releasePath, catalogRoot string)
+		write func(t *testing.T) (*workspaceconfig.ResolvedWorkspace, string)
 		// want is the condition the build leads with; nil for the control.
 		want error
-		// unresolved asks that the failure also answer for the condition a
-		// reference nothing resolved is recognised by.
-		unresolved bool
-	}{
+		// walk is the resolution's own condition for the fault, which the failure
+		// still answers for; nil where the fault is not the resolution's to meet.
+		walk error
+	}
+	edited := func(edit libraryImportEdit) func(t *testing.T) (*workspaceconfig.ResolvedWorkspace, string) {
+		return func(t *testing.T) (*workspaceconfig.ResolvedWorkspace, string) {
+			return writeEditedLibraryImportWorkspace(t, edit)
+		}
+	}
+	cases := []buildCase{
 		{
-			name: "an artifacts import of a library the catalog holds builds",
-			write: func(t *testing.T, root string) (string, string) {
-				return writeArtifactsImportWorkspace(t, root, "PlatformArtifacts#/artifacts/Support")
+			name:  "every library held builds",
+			write: edited(libraryImportEdit{}),
+		},
+		{
+			name:  "an artifacts import of a library nothing publishes",
+			write: edited(libraryImportEdit{svcRecipePath, "PlatformArtifacts#", "AbsentArtifacts#"}),
+			want:  renderer.ErrArtifactLibraryNotFound(),
+			walk:  closure.ErrUnresolvableURI(),
+		},
+		{
+			name:  "an artifacts import writing the retired version separator",
+			write: edited(libraryImportEdit{svcRecipePath, "PlatformArtifacts#", "PlatformArtifacts@1.0.0#"}),
+			want:  renderer.ErrArtifactImportShape(),
+			walk:  closure.ErrInvalidLibraryRef(),
+		},
+		{
+			name:  "a values-mapping import of a library nothing publishes",
+			write: edited(libraryImportEdit{webRecipePath, "BaseMappings#", "AbsentMappings#"}),
+			want:  renderer.ErrMappingLibraryNotFound(),
+			walk:  closure.ErrUnresolvableURI(),
+		},
+		{
+			name:  "a values-mapping import writing the retired version separator",
+			write: edited(libraryImportEdit{webRecipePath, "BaseMappings#", "BaseMappings@1.0.0#"}),
+			want:  renderer.ErrMappingImportShape(),
+			walk:  closure.ErrInvalidLibraryRef(),
+		},
+		{
+			name:  "a workload import of a library nothing publishes",
+			write: edited(libraryImportEdit{svcRecipePath, "BaseWorkloads#", "AbsentWorkloads#"}),
+			want:  renderer.ErrWorkloadLibraryNotFound(),
+			walk:  closure.ErrUnresolvableURI(),
+		},
+		{
+			name:  "a workload import writing the retired version separator",
+			write: edited(libraryImportEdit{svcRecipePath, "BaseWorkloads#", "BaseWorkloads@1.0.0#"}),
+			want:  renderer.ErrWorkloadImportShape(),
+			walk:  closure.ErrInvalidLibraryRef(),
+		},
+		{
+			name: "a Recipe whose source entry names nothing",
+			write: func(t *testing.T) (*workspaceconfig.ResolvedWorkspace, string) {
+				root := t.TempDir()
+				releasePath, _ := writeEmptySourceWorkspace(t, root, "  source: \"\"\n")
+				writeFixture(t, filepath.Join(root, workspaceconfig.ConfigFilename), "workspace: {}\noffline: true\n")
+				return resolveTempWorkspace(t, tempWorkspaceOptions{Root: root}), releasePath
 			},
+			want: validator.ErrEmptySource(),
 		},
-		{
-			name: "an artifacts import of a library nothing publishes",
-			write: func(t *testing.T, root string) (string, string) {
-				return writeArtifactsImportWorkspace(t, root, "AbsentArtifacts#/artifacts/Support")
-			},
-			want:       renderer.ErrArtifactLibraryNotFound(),
-			unresolved: true,
-		},
-		{
-			name: "an artifacts import writing the retired version separator",
-			write: func(t *testing.T, root string) (string, string) {
-				return writeArtifactsImportWorkspace(t, root, "PlatformArtifacts@1.0.0#/artifacts/Support")
-			},
-			want: renderer.ErrArtifactImportShape(),
-		},
-		{
-			name:  "a Recipe whose source entry names nothing",
-			write: writeOfflineEmptySourceWorkspace,
-			want:  validator.ErrEmptySource(),
-		},
-	} {
+	}
+	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			root := t.TempDir()
-			releasePath, catalogRoot := tc.write(t, root)
-			rw := resolveTempWorkspace(t, tempWorkspaceOptions{Root: root})
+			rw, releasePath := tc.write(t)
+			root := filepath.Dir(releasePath)
 
-			err := dispatchBuildWithDiag(context.Background(), rw, releasePath, []string{catalogRoot}, false,
+			err := dispatchBuildWithDiag(context.Background(), rw, releasePath, nil, false,
 				buildDiagOptions{}, rootedBuildOptions(t, root, buildops.RunOptions{AutoPull: true}), io.Discard, io.Discard)
 
 			if tc.want == nil {
@@ -146,7 +168,7 @@ func TestLibraryNotFoundPresentsTheAxisCondition(t *testing.T) {
 					}
 				}
 				if !imported {
-					t.Fatal("the control built but wrote no file from the imported bundle, so it shows nothing about the import")
+					t.Fatal("the control built but wrote no file from the imported bundle, so it shows nothing about the imports")
 				}
 				return
 			}
@@ -162,9 +184,9 @@ func TestLibraryNotFoundPresentsTheAxisCondition(t *testing.T) {
 			if got != want {
 				t.Errorf("the build leads with condition %q, want %q", got, want)
 			}
-			if tc.unresolved && !errors.Is(err, closure.ErrUnresolvableURI()) {
-				t.Error("the refusal no longer answers for the unresolvable-reference condition, which the remedies " +
-					"for a reference nothing resolved key on")
+			if tc.walk != nil && !errors.Is(err, tc.walk) {
+				t.Errorf("the refusal no longer answers for the resolution's own condition %v, which the readers "+
+					"explaining such a failure key on", tc.walk)
 			}
 		})
 	}

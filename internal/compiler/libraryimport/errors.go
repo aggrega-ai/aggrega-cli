@@ -10,6 +10,11 @@ import (
 // ErrMappingImportShape fires when a valuesMapping $import: (or a recursive
 // MappingLibrary entry body's field-root $import:) is neither a host-bearing
 // reference nor a well-formed bare-name `<Library>#/mappings/<entry>` identity.
+//
+// A reference writing the retired `@` version separator is refused under it
+// wherever it is met: by the resolution of a Release's dependencies, which meets
+// the reference before anything renders and also reports it as an invalid library
+// reference, and by the mapping resolver for a render that skips that resolution.
 func ErrMappingImportShape() error { return errMappingImportShape }
 
 var errMappingImportShape = cerrors.Register("mapping-import-shape", cerrors.Meta{
@@ -22,19 +27,22 @@ var errMappingImportShape = cerrors.Register("mapping-import-shape", cerrors.Met
 // names a MappingLibrary absent from the resolved set (the local catalog plus
 // any lockfile-pinned libraries bridged in at load).
 //
+// It is the refusal wherever the fault is met: by the resolution of a Release's
+// dependencies, which meets the reference before anything renders and also
+// reports it as a reference nothing resolved, and by the mapping resolver for a
+// render that skips that resolution.
+//
 // # Why no rule over the authored reference is declared for it
 //
-// A values-mapping reference naming a library nothing publishes is refused as the
-// Release's dependencies are resolved, under the condition raised for a reference
-// the catalog holds no entity for. That holds on the surfaces that resolve
-// dependencies before they render. A render that skips resolution reaches this
-// condition at the arms named below, so no rule over the authored reference is
-// declared here.
+// The resolution refuses the reference on every surface that resolves a Release's
+// dependencies before it renders, and the resolver refuses it on a render that
+// skips that resolution, so a rule over the authored reference would add no
+// refusal and is not declared.
 //
-// The arms that raise this condition stay where they are: they are the refusal for
-// the values mapping a FeatureRecipe carries, for a reference lifted out of a
-// library entry's own body by the recursion, and for a caller assembling a render's
-// input without resolving dependencies first.
+// The resolver arms that raise this condition stay where they are: they are the
+// refusal for the values mapping a FeatureRecipe carries, for a reference lifted
+// out of a library entry's own body by the recursion, and for a caller assembling
+// a render's input without resolving dependencies first.
 func ErrMappingLibraryNotFound() error { return errMappingLibraryNotFound }
 
 var errMappingLibraryNotFound = cerrors.Register("mapping-library-not-found", cerrors.Meta{
@@ -53,6 +61,60 @@ var errMappingEntryNotFound = cerrors.Register("mapping-entry-not-found", cerror
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
+// ErrWorkloadImportShape fires when a workload $import: (or a recursive
+// WorkloadLibrary entry body's field-root $import:) is neither a host-bearing
+// reference nor a well-formed bare-name `<Library>#/workloads/<entry>` identity.
+//
+// A reference writing the retired `@` version separator is refused under it
+// wherever it is met: by the resolution of a Release's dependencies, which meets
+// the reference before anything renders and also reports it as an invalid library
+// reference, and by the workload resolver for a render that skips that resolution.
+func ErrWorkloadImportShape() error { return errWorkloadImportShape }
+
+var errWorkloadImportShape = cerrors.Register("workload-import-shape", cerrors.Meta{
+	ShortCode: "E0064",
+	Message:   "workload $import: is not a bare-name workload-library reference (<Library>#/workloads/<entry>)",
+	RulePlace: cerrors.RuleOverAuthoredInput(),
+})
+
+// ErrWorkloadLibraryNotFound fires when a bare-name workload-library import
+// names a WorkloadLibrary absent from the resolved set (the local catalog plus
+// any lockfile-pinned libraries bridged in at load).
+//
+// It is the refusal wherever the fault is met: by the resolution of a Release's
+// dependencies, which meets the reference before anything renders and also
+// reports it as a reference nothing resolved, and by the workload resolver for a
+// render that skips that resolution.
+//
+// # Why no rule over the authored reference is declared for it
+//
+// The resolution refuses the reference on every surface that resolves a Release's
+// dependencies before it renders, and the resolver refuses it on a render that
+// skips that resolution, so a rule over the authored reference would add no
+// refusal and is not declared.
+//
+// The resolver arms that raise this condition stay where they are: they are the
+// refusal for the workload a FeatureRecipe carries, for a reference lifted out of
+// a library entry's own body by the recursion, and for a caller assembling a
+// render's input without resolving dependencies first.
+func ErrWorkloadLibraryNotFound() error { return errWorkloadLibraryNotFound }
+
+var errWorkloadLibraryNotFound = cerrors.Register("workload-library-not-found", cerrors.Meta{
+	ShortCode: "E0065",
+	Message:   "workload-library import references a WorkloadLibrary not present in the catalog",
+	RulePlace: cerrors.RuleOverAuthoredInput(),
+})
+
+// ErrWorkloadEntryNotFound fires when a bare-name workload-library import names
+// an entry absent from the resolved WorkloadLibrary's workloads map.
+func ErrWorkloadEntryNotFound() error { return errWorkloadEntryNotFound }
+
+var errWorkloadEntryNotFound = cerrors.Register("workload-entry-not-found", cerrors.Meta{
+	ShortCode: "E0063",
+	Message:   "workload-library import references an entry not present in the WorkloadLibrary",
+	RulePlace: cerrors.RuleOverAuthoredInput(),
+})
+
 // ErrArtifactImportShape fires when an artifacts entry `$import:` value is
 // neither a host-bearing reference nor a well-formed bare-name
 // `<Library>#/artifacts/<entry>` identity — including a field-root `$import:`
@@ -61,9 +123,9 @@ var errMappingEntryNotFound = cerrors.Register("mapping-entry-not-found", cerror
 //
 // A reference writing the retired `@` version separator is refused under it
 // wherever it is met: by the resolution of a Release's dependencies, which meets
-// the reference before anything renders, by the rule over an artifacts entry a
-// Recipe authors, and by the artifact resolver for a render that skips that
-// resolution.
+// the reference before anything renders and also reports it as an invalid library
+// reference, by the rule over an artifacts entry a Recipe authors, and by the
+// artifact resolver for a render that skips that resolution.
 func ErrArtifactImportShape() error { return errArtifactImportShape }
 
 var errArtifactImportShape = cerrors.Register("artifact-import-shape", cerrors.Meta{
