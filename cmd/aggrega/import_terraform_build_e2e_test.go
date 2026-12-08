@@ -163,6 +163,28 @@ func moduleBlocks(t *testing.T, root string) []string {
 	return names
 }
 
+// aggregateComponentNames returns the names under spec.components of the
+// Aggregate the import drafted in root, in the order the file declares them.
+func aggregateComponentNames(t *testing.T, root string) []string {
+	t.Helper()
+	var doc yaml.Node
+	if err := yaml.Unmarshal(mustReadFile(t, filepath.Join(root, "aggregate.yaml")), &doc); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	if len(doc.Content) == 1 {
+		if components := mappingValue(mappingValue(doc.Content[0], "spec"), "components"); components != nil {
+			for i := 0; i+1 < len(components.Content); i += 2 {
+				names = append(names, components.Content[i].Value)
+			}
+		}
+	}
+	if len(names) == 0 {
+		t.Fatal("the drafted Aggregate declares no components")
+	}
+	return names
+}
+
 // builtFile reads the file at path beneath the built boundary's directory.
 func builtFile(t *testing.T, root, path string) string {
 	t.Helper()
@@ -289,8 +311,12 @@ func TestTerraformImportBuildsBack(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(filepath.Base(tc.fixture), func(t *testing.T) {
 			first := terraformBuild(t, hub, tc.fixture, tc.answers)
-			if got := moduleBlocks(t, first); !slices.Equal(got, tc.modules) {
-				t.Errorf("the root module declares %v, want %v", got, tc.modules)
+			got := moduleBlocks(t, first)
+			if sorted := slices.Sorted(slices.Values(got)); !slices.Equal(sorted, tc.modules) {
+				t.Errorf("the root module declares %v, want %v", sorted, tc.modules)
+			}
+			if want := aggregateComponentNames(t, first); !slices.Equal(got, want) {
+				t.Errorf("the root module declares %v, want the order the Aggregate declares its components, %v", got, want)
 			}
 			for path, texts := range tc.carries {
 				body := builtFile(t, first, path)
@@ -338,8 +364,12 @@ func TestTerraformFromSourceDraftReceivesNeighbourValue(t *testing.T) {
 	hub := siblingCatalogRootForExamples(t)
 
 	root := terraformBuild(t, hub, "from-source", nil)
-	if got, want := moduleBlocks(t, root), []string{"api", "office", "schema", "users"}; !slices.Equal(got, want) {
-		t.Fatalf("the root module declares %v, want %v", got, want)
+	got := moduleBlocks(t, root)
+	if sorted, want := slices.Sorted(slices.Values(got)), []string{"api", "office", "schema", "users"}; !slices.Equal(sorted, want) {
+		t.Fatalf("the root module declares %v, want %v", sorted, want)
+	}
+	if want := aggregateComponentNames(t, root); !slices.Equal(got, want) {
+		t.Fatalf("the root module declares %v, want the order the Aggregate declares its components, %v", got, want)
 	}
 	modules := builtFile(t, root, "aggrega.modules.tf")
 	block := modules[strings.Index(modules, `module "api"`):strings.Index(modules, `module "office"`)]
