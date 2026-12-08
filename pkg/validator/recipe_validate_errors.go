@@ -118,7 +118,7 @@ func ErrRecipeOutputLabelReservedNamespace() cerrors.Identity {
 
 var errRecipeOutputLabelReservedNamespace = cerrors.Register("recipe-output-label-reserved-namespace", cerrors.Meta{
 	ShortCode: "E0208",
-	Message:   "recipe output-labels constraint: key uses a reserved namespace",
+	Message:   "Recipe output-labels constraint: key uses a reserved namespace",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
@@ -134,6 +134,6 @@ func ErrRecipeOutputComponentLabelCollision() cerrors.Identity {
 
 var errRecipeOutputComponentLabelCollision = cerrors.Register("recipe-output-component-label-collision", cerrors.Meta{
 	ShortCode: "E0207",
-	Message:   "recipe output-component-labels constraint: key is also declared in outputLabels",
+	Message:   "Recipe output-component-labels constraint: key is also declared in outputLabels",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })

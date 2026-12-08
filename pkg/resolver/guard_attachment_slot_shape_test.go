@@ -39,7 +39,7 @@ func TestAttachmentSlotShape_UndeclaredKeyRemedyIsOneTheSchemaAccepts(t *testing
 		t.Fatal("the slot shape must compile for a Component declaring slots")
 	}
 
-	const prefix = "attachment does not conform to the declared slot shape: this key is not part of the slot's declaration"
+	const prefix = "this key is not part of the slot's declaration"
 	for _, tc := range []struct {
 		name       string
 		attachment string
@@ -183,4 +183,40 @@ func injectWith(mechanism string) *types.InjectBlock {
 	b := &types.InjectBlock{}
 	b.Additional.Set(mechanism, []any{map[string]any{"in": "PROBE", "from": "value"}})
 	return b
+}
+
+// TestAttachmentSlotShapeSaysItsSentenceOnce builds a failing attachment through
+// the guard and reads the finding as a halt prints it: the registered sentence
+// opens it once, and the detail after it does not lead in with the sentence's
+// words again.
+func TestAttachmentSlotShapeSaysItsSentenceOnce(t *testing.T) {
+	t.Parallel()
+
+	comp := types.Component{Spec: types.ComponentSpec{FeaturesSchema: orderedSlots(
+		"sealed", types.AttachmentSlot{Inject: []string{}},
+	)}}
+	shape, ok := CompileAttachmentSlotShape(comp)
+	if !ok {
+		t.Fatal("the slot shape must compile for a Component declaring slots")
+	}
+	authored := types.OrderedMap[types.FeatureInstance]{}
+	authored.Set("sealed", types.FeatureInstance{
+		Type:   "acme/secret",
+		Inject: &types.InjectBlock{Env: []any{map[string]any{"in": "PW", "from": "value"}}},
+	})
+
+	errs := shape.Validate(authored, "app", "web")
+	if len(errs) != 1 {
+		t.Fatalf("want exactly one finding; got %d: %v", len(errs), errs)
+	}
+	text := errs[0].Error()
+	if got := strings.Count(text, "declared slot shape"); got != 1 {
+		t.Errorf("the halt names the slot shape %d times; want once: %q", got, text)
+	}
+	if strings.Contains(text, "to the declared slot shape:") {
+		t.Errorf("the detail repeats the registered sentence's lead-in: %q", text)
+	}
+	if !strings.HasPrefix(text, ErrAttachmentSlotShape().Error()) {
+		t.Errorf("the halt does not open with the registered sentence: %q", text)
+	}
 }

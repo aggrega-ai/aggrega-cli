@@ -445,3 +445,30 @@ func TestValidateRecipe_OutputComponentLabels_ThreadsThroughCompilerError(t *tes
 		t.Fatalf("sentinel should thread through the converted CompilerError")
 	}
 }
+
+// TestRecipeRegisteredMessagesOpenWithTheEntityWord holds every registered
+// Recipe validation message that names the entity to the spelling the reference
+// teaches: a message whose first word is the entity opens with `Recipe` or
+// `FeatureRecipe`, capitalised, never `recipe`.
+func TestRecipeRegisteredMessagesOpenWithTheEntityWord(t *testing.T) {
+	t.Parallel()
+
+	for _, id := range []error{
+		validator.ErrEmptySource(),
+		validator.ErrRecipeValuesMappingRequiresSource(),
+		validator.ErrRecipeNoInputKind(),
+		validator.ErrRecipeFilenameCollisionAcrossInputKinds(),
+		validator.ErrRecipeOutputLabelReservedNamespace(),
+		validator.ErrRecipeOutputComponentLabelCollision(),
+	} {
+		message := id.Error()
+		lowered := strings.ToLower(message)
+		if !strings.HasPrefix(lowered, "recipe") && !strings.HasPrefix(lowered, "featurerecipe") {
+			continue
+		}
+		if !strings.HasPrefix(message, "Recipe") && !strings.HasPrefix(message, "FeatureRecipe") {
+			t.Errorf("the registered message %q names the entity in lower case; want it to open with %q",
+				message, "Recipe")
+		}
+	}
+}

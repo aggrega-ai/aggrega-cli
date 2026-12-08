@@ -235,7 +235,7 @@ func attachmentShapeErrors(
 			Entity:  entity,
 			Field:   field,
 			File:    file,
-			Message: fmt.Sprintf("attachment does not conform to the declared slot shape: %s", msg),
+			Message: msg,
 			Err:     ErrAttachmentSlotShape(),
 		})
 	}
