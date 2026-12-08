@@ -30,6 +30,12 @@
 //     reads it to decide what a finding may say (see below), and one built
 //     without passes it through.
 //
+// A predicate whose template cannot run on the instance — a function handed a
+// value of a type it does not take, a key an index does not find — emits a
+// Finding at the position it applies at, under its own keyword, carrying the
+// template's reason. Nothing else in the report is dropped for it, and a
+// when: predicate that reaches no verdict withdraws nothing it gates.
+//
 // Written inside a reusable definition, either predicate applies wherever a
 // reference applies the definition, read there as it would be written out in
 // place: x-aggrega-when: gates that position and reads that position's
@@ -188,6 +194,18 @@
 //
 // Its bounds are deliberate, and none of them is silent: each refuses the
 // schema when the validator is built, naming the position.
+//
+// An x-aggrega-when: or x-aggrega-validate: predicate is placed at the position
+// of the schema it is written in: the instance root, a property declared by name,
+// or a position a reference applies the definition holding it at. Written
+// beneath items, prefixItems, contains, additionalProperties, patternProperties,
+// propertyNames or a leftover-value keyword — in place, or in a definition a
+// reference written there applies — it would apply to each element, entry or key
+// a value holds, which is no position the validator places a predicate at. Such
+// a schema is refused, with an error naming where the predicate or the reference
+// is written and the keyword it sits beneath, because neither remaining choice
+// is sound: left out, the predicate checks nothing; read at the position holding
+// the keyword, it judges the whole array or map in place of each value in it.
 //
 // A document is checked as JSON Schema 2020-12 at every position, so one whose
 // root declares any other dialect is refused, naming the $schema keyword: in

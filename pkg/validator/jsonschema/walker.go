@@ -23,19 +23,23 @@ import (
 // pre-compiling their templates, and building the else: branch of each
 // x-aggrega-when: node for the walk.
 //
-// The walk follows JSON Schema 2020-12's standard subtree structure:
-// properties (recurse into each property's schema), items (recurse
-// into element schema), additionalProperties (when a schema),
-// allOf/anyOf/oneOf (recurse into each composing entry), not (recurse),
-// if/then/else (recurse — note that when x-aggrega-when: is present at
-// a node, then: / else: still recurse so nested when: nodes inside
-// then/else are discovered).
+// A predicate is placed at the position of the schema it is written in, and
+// the walk follows only the keywords whose sub-schemas apply at a position it
+// can name before an instance arrives: properties (each property's schema, at
+// the instance path appended with the property name), and allOf/anyOf/oneOf,
+// not, if/then/else and dependentSchemas, whose sub-schemas apply at the same
+// instance position as the node holding them and add no path segment (then: /
+// else: are walked whether or not the node carries x-aggrega-when:, so nested
+// predicates inside them are discovered).
 //
-// Instance-path tracking: at properties.X, the path appends X. Items
-// recursion is currently skipped (when: inside array elements is a
-// rare authoring pattern; first-pass adapter does not support).
-// Composition keyword recursion (allOf/anyOf/oneOf) does not add path
-// segments — the composing entries apply at the same instance position.
+// Every other keyword holding a sub-schema — items, prefixItems, contains,
+// additionalProperties, patternProperties, propertyNames and the leftover-value
+// keywords — applies it at each element, entry or key an instance happens to
+// hold, a position no predicate is placed at. What sits beneath such a keyword
+// is walked by walkUnplaced instead, which records each predicate there, and
+// each reference applying a definition there, so New refuses the schema rather
+// than accepting a predicate that would check nothing, or the whole array or
+// map in place of each value in it; see refuseUnplacedPredicates.
 //
 // What the walk finds is recorded in scope, at its instance path relative to
 // the position the scope applies at: instancePath[start:]. The document is one
@@ -99,16 +103,6 @@ func (a *googleAdapter) walk(s *jsonschema.Schema, scope *predicateScope, instan
 		}
 	}
 
-	// AdditionalProperties: a *Schema applying to undeclared property
-	// values. Instance path is unknowable (depends on the instance);
-	// walk with the parent path so any nested predicates use the
-	// nearest known position. First-pass simplification.
-	if s.AdditionalProperties != nil {
-		if err := a.walk(s.AdditionalProperties, scope, instancePath, start, keywordPointer(pointer, "additionalProperties"), defs); err != nil {
-			return err
-		}
-	}
-
 	// Composition keywords: each composing entry applies at the same
 	// instance position as the parent node.
 	for index, sub := range s.AllOf {
@@ -149,10 +143,48 @@ func (a *googleAdapter) walk(s *jsonschema.Schema, scope *predicateScope, instan
 		}
 	}
 
-	// Each definition is a scope of its own, applying at no position until a
-	// reference reaches it, so a predicate inside one gates nothing where it
-	// is declared. Every one is walked, referenced or not, so a template that
-	// does not parse is refused wherever it is written.
+	if err := a.walkDefinitions(s, instancePath, pointer, defs); err != nil {
+		return err
+	}
+
+	// DependentSchemas: each applies at the same instance position as the
+	// parent node, once its trigger key is present.
+	for _, trigger := range sortedSchemaNames(s.DependentSchemas) {
+		if err := a.walk(s.DependentSchemas[trigger], scope, instancePath, start, memberPointer(pointer, "dependentSchemas", trigger), defs); err != nil {
+			return err
+		}
+	}
+
+	// Every other keyword holding a sub-schema applies it at positions no
+	// predicate is placed at.
+	for _, child := range subSchemas(s) {
+		keyword, _, _ := strings.Cut(child.segment, "/")
+		if placingKeywords[keyword] {
+			continue
+		}
+		if err := a.walkUnplaced(child.schema, keyword, pointer+"/"+child.segment, defs, instancePath); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// placingKeywords are the keywords holding sub-schemas that walk follows itself:
+// those applying their sub-schemas at the node's own instance position or at a
+// property it declares by name, and the definition blocks, which are scopes of
+// their own.
+var placingKeywords = map[string]bool{
+	"properties": true, "allOf": true, "anyOf": true, "oneOf": true, "not": true,
+	"if": true, "then": true, "else": true, "dependentSchemas": true, "$defs": true, "definitions": true,
+}
+
+// walkDefinitions walks each definition s declares as a scope of its own. A
+// definition applies at no position until a reference reaches it, so a
+// predicate inside one gates nothing where it is declared. Every one is walked,
+// referenced or not, so a template that does not parse is refused wherever it is
+// written.
+func (a *googleAdapter) walkDefinitions(s *jsonschema.Schema, instancePath []string, pointer string, defs map[string]*jsonschema.Schema) error {
 	for _, keyword := range []string{"$defs", "definitions"} {
 		declared := s.Defs
 		if keyword == "definitions" {
@@ -167,33 +199,66 @@ func (a *googleAdapter) walk(s *jsonschema.Schema, scope *predicateScope, instan
 			}
 		}
 	}
-
-	// PatternProperties + DependentSchemas: map-of-schemas keywords
-	// that may carry x-aggrega-* extensions in nested authoring.
-	// Recursion uses the parent's instance path because the matched
-	// pattern's instance positions are unknowable at construction
-	// (depend on the instance's runtime keys); first-pass simplification
-	// matching AdditionalProperties' treatment above.
-	for _, pattern := range sortedSchemaNames(s.PatternProperties) {
-		if err := a.walk(s.PatternProperties[pattern], scope, instancePath, start, memberPointer(pointer, "patternProperties", pattern), defs); err != nil {
-			return err
-		}
-	}
-	for _, trigger := range sortedSchemaNames(s.DependentSchemas) {
-		if err := a.walk(s.DependentSchemas[trigger], scope, instancePath, start, memberPointer(pointer, "dependentSchemas", trigger), defs); err != nil {
-			return err
-		}
-	}
-
 	return nil
 }
 
-// dropPredicateFreeReferences removes every reference to a definition from
-// which no x-aggrega-when: or x-aggrega-validate: node can be reached, through
-// any chain of references, so placing the predicates for an instance follows
-// only the references that lead to one. A schema carrying no predicate — every
-// schema shipped with the compiler — then places nothing on any call.
-func (a *googleAdapter) dropPredicateFreeReferences() {
+// unplacedPredicate is a predicate, or a reference applying a definition, met
+// beneath a keyword that applies its sub-schema at positions no predicate is
+// placed at. Exactly one of predicate and definition is set.
+type unplacedPredicate struct {
+	// pointer is where it is written in the schema document.
+	pointer string
+	// keyword is the keyword it sits beneath.
+	keyword string
+	// predicate is the predicate keyword written in place.
+	predicate string
+	// definition and name are the definition a reference applies.
+	definition *jsonschema.Schema
+	name       string
+}
+
+// walkUnplaced records, for refuseUnplacedPredicates to judge once the walk is
+// over, every predicate and every reference applying a definition in s and
+// beneath it, s being a sub-schema that keyword applies at positions no
+// predicate is placed at. pointer is s's own location in the schema document. The
+// definitions declared on the way are walked as scopes of their own, as walk
+// walks them, since a definition applies wherever a reference reaches it rather
+// than where it is declared.
+func (a *googleAdapter) walkUnplaced(s *jsonschema.Schema, keyword, pointer string, defs map[string]*jsonschema.Schema, instancePath []string) error {
+	if s == nil {
+		return nil
+	}
+	defs = definitionsInScope(defs, s.Defs)
+	for _, predicate := range []string{"x-aggrega-when", "x-aggrega-validate"} {
+		if _, ok := s.Extra[predicate]; ok {
+			a.unplaced = append(a.unplaced, unplacedPredicate{pointer: pointer, keyword: keyword, predicate: predicate})
+		}
+	}
+	if name, definition, ok := localDefsTarget(s.Ref, defs); ok {
+		a.unplaced = append(a.unplaced, unplacedPredicate{pointer: pointer, keyword: keyword, definition: definition, name: name})
+	}
+	if err := a.walkDefinitions(s, instancePath, pointer, defs); err != nil {
+		return err
+	}
+	for _, child := range subSchemas(s) {
+		if held, _, _ := strings.Cut(child.segment, "/"); held == "$defs" || held == "definitions" {
+			continue
+		}
+		if err := a.walkUnplaced(child.schema, keyword, pointer+"/"+child.segment, defs, instancePath); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// settlePredicates refuses a predicate the walk met where no predicate is
+// placed (see refuseUnplacedPredicates), and then removes every reference to a
+// definition from which no x-aggrega-when: or x-aggrega-validate: node can be
+// reached, through any chain of references, so placing the predicates for an
+// instance follows only the references that lead to one. A schema carrying no
+// predicate — every schema shipped with the compiler — then places nothing on
+// any call.
+func (a *googleAdapter) settlePredicates() error {
 	scopes := make([]*predicateScope, 0, len(a.definitionPredicates)+1)
 	scopes = append(scopes, a.predicates)
 	// Only membership is read from what is built below, so the order the
@@ -217,6 +282,9 @@ func (a *googleAdapter) dropPredicateFreeReferences() {
 			}
 		}
 	}
+	if err := a.refuseUnplacedPredicates(carries); err != nil {
+		return err
+	}
 	for _, scope := range scopes {
 		kept := scope.entries[:0]
 		for _, entry := range scope.entries {
@@ -226,6 +294,52 @@ func (a *googleAdapter) dropPredicateFreeReferences() {
 		}
 		scope.entries = kept
 	}
+	return nil
+}
+
+// refuseUnplacedPredicates returns the refusal of the first predicate the walk
+// met where no predicate is placed — written there, or brought there by a
+// reference applying a definition from which one can be reached, as carries
+// records — and nil when there is none.
+//
+// Such a predicate would apply to each element, entry or key an instance holds,
+// and a predicate is placed only at the position of the schema it is written in:
+// the instance root, or a property declared by name. Accepted, it would check
+// nothing, or be read against the whole array or map, so the schema is refused
+// when the validator is built, naming where the predicate is written and the
+// keyword it sits beneath. The walk records in a fixed order, so the same schema
+// is refused for the same predicate on every run.
+func (a *googleAdapter) refuseUnplacedPredicates(carries map[*predicateScope]bool) error {
+	for _, site := range a.unplaced {
+		if site.definition != nil && !carries[a.definitionPredicates[site.definition]] {
+			continue
+		}
+		const remedy = " would apply to no position the validator can place: a predicate is checked only at the " +
+			"instance root and at a property declared by name, so write the check on the property holding these " +
+			"values, or state it with a schema keyword"
+		at := "#" + site.pointer
+		under := strconv.Quote(site.keyword)
+		if site.definition == nil {
+			return &AdapterError{
+				Path:    instancePathFromPointer(site.pointer),
+				Keyword: site.predicate,
+				Message: "the predicate at " + at + " sits under " + under + ", so it" + remedy,
+				Err:     ErrSchemaResolve(),
+			}
+		}
+		applied := "a definition"
+		if name := a.citation(site.name, ""); name != "" {
+			applied = strconv.Quote(name)
+		}
+		return &AdapterError{
+			Path:    instancePathFromPointer(site.pointer),
+			Keyword: "$ref",
+			Message: "the reference at " + at + " sits under " + under + " and applies " + applied +
+				", which carries a predicate; that predicate" + remedy,
+			Err: ErrSchemaResolve(),
+		}
+	}
+	return nil
 }
 
 // definitionsInScope returns the definitions a reference at a node declaring

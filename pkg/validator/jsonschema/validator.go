@@ -62,8 +62,10 @@ type Context struct {
 // the schema is resolved once at construction; each x-aggrega-when: and
 // x-aggrega-validate: node has its template pre-compiled; then: / else:
 // branches are pre-resolved and cached. Resolution errors surface at
-// construction time (fail-fast for the calling pipeline), and so does a
-// position whose schema cannot be checked on its own.
+// construction time (fail-fast for the calling pipeline), and so do a
+// position whose schema cannot be checked on its own and an x-aggrega-when: or
+// x-aggrega-validate: predicate written beneath a keyword that applies its
+// schema to each element, entry or key of a value, where no predicate is placed.
 //
 // The schema is never modified, and must not be mutated after New returns;
 // the adapter holds references into it.
@@ -145,11 +147,15 @@ func New(schema *jsonschema.Schema, opts ...Option) (Validator, error) {
 	// First pass: walk the schema to find x-aggrega-when: and
 	// x-aggrega-validate: nodes and the references that apply definitions
 	// carrying them; pre-compile templates; build the else: branch of each
-	// x-aggrega-when: node for the walk.
+	// x-aggrega-when: node for the walk. A predicate written where it would
+	// apply to each element, entry or key an instance holds refuses the
+	// schema, because no predicate is placed at such a position.
 	if err := a.walk(document, a.predicates, nil, 0, "", nil); err != nil {
 		return nil, err
 	}
-	a.dropPredicateFreeReferences()
+	if err := a.settlePredicates(); err != nil {
+		return nil, err
+	}
 
 	// Second pass: index sub-schemas by instance path. The
 	// deterministic walk at Validate time looks up the sub-schema
@@ -233,6 +239,12 @@ type googleAdapter struct {
 	// definitions it holds, at instance paths from the root; see
 	// placePredicates for where each applies.
 	predicates *predicateScope
+
+	// unplaced records, in the order the walk met them, the predicates and
+	// the references applying a definition written beneath a keyword that
+	// applies its sub-schema at positions no predicate is placed at; see
+	// refuseUnplacedPredicates. Construction only.
+	unplaced []unplacedPredicate
 
 	// definitionPredicates maps each reusable definition the document
 	// declares, at any depth, to the predicates written inside it and the
