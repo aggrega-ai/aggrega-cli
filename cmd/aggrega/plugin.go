@@ -105,8 +105,9 @@ describe() metadata.
 
 Two groups are printed. Embedded built-ins are the provider and linter guests
 compiled into the binary; they resolve with no filesystem, cache, or network
-access. Configured plugins are the workspace bindings — the provider and linter
-bindings and the CLI-extension commands — resolved through the plugin cascade.
+access. Configured plugins are the workspace bindings — the provider,
+governance, linter and importer bindings and the CLI-extension commands —
+resolved through the plugin cascade.
 Each plugin's type appears in the TYPE column, so a CLI-extension command
 (type cli) is legible alongside the socket plugins; a CLI plugin also carries a
 status of its own — ready, unresolved, describe-failed, or digest-drift when
@@ -201,9 +202,10 @@ type configuredRef struct {
 }
 
 // collectConfiguredRefs gathers the workspace-configured plugin URIs — the
-// provider bindings and the linter socket (base and append) — deduplicated by
-// URI with their origins merged, sorted by URI. Every collection walk is over
-// an index-ordered list and the result sorts by URI, so it is deterministic.
+// provider, governance, linter and importer bindings (base and append lists) —
+// deduplicated by URI with their origins merged, sorted by URI. Every
+// collection walk is over an index-ordered list and the result sorts by URI,
+// so it is deterministic.
 func collectConfiguredRefs(cfg workspaceconfig.Config) []configuredRef {
 	origins := map[string][]string{}
 	add := func(uri, origin string) {
@@ -216,11 +218,26 @@ func collectConfiguredRefs(cfg workspaceconfig.Config) []configuredRef {
 	for i, r := range cfg.Plugins.Providers {
 		add(r.URI, fmt.Sprintf("plugins.providers[%d]", i))
 	}
+	for i, r := range cfg.Plugins.ProvidersAppend {
+		add(r.URI, fmt.Sprintf("plugins.providers_append[%d]", i))
+	}
+	for i, r := range cfg.Plugins.Governance {
+		add(r.URI, fmt.Sprintf("plugins.governance[%d]", i))
+	}
+	for i, r := range cfg.Plugins.GovernanceAppend {
+		add(r.URI, fmt.Sprintf("plugins.governance_append[%d]", i))
+	}
 	for i, r := range cfg.Plugins.Linter {
 		add(r.URI, fmt.Sprintf("plugins.linter[%d]", i))
 	}
 	for i, r := range cfg.Plugins.LinterAppend {
 		add(r.URI, fmt.Sprintf("plugins.linter_append[%d]", i))
+	}
+	for i, r := range cfg.Plugins.Importer {
+		add(r.URI, fmt.Sprintf("plugins.importer[%d]", i))
+	}
+	for i, r := range cfg.Plugins.ImporterAppend {
+		add(r.URI, fmt.Sprintf("plugins.importer_append[%d]", i))
 	}
 
 	refs := make([]configuredRef, 0, len(origins))

@@ -392,3 +392,35 @@ func TestCollectConfiguredRefsDedupesAndMergesOrigins(t *testing.T) {
 		t.Errorf("origins not merged: %q", refs[0].origin)
 	}
 }
+
+// TestCollectConfiguredRefsIncludesGovernanceAndImporter proves every plugin
+// bound on the governance and importer sockets, base and append lists alike,
+// is collected beside the provider and linter bindings, sorted by URI with the
+// list each came from in its origin.
+func TestCollectConfiguredRefsIncludesGovernanceAndImporter(t *testing.T) {
+	t.Parallel()
+	refs := collectConfiguredRefs(workspaceconfig.Config{
+		Plugins: workspaceconfig.PluginsConfig{
+			Governance:       []workspaceconfig.PluginRef{{URI: "gov-base:1.0.0"}},
+			GovernanceAppend: []workspaceconfig.PluginRef{{URI: "gov-append:1.0.0"}},
+			Importer:         []workspaceconfig.PluginRef{{URI: "imp-base:1.0.0"}},
+			ImporterAppend:   []workspaceconfig.PluginRef{{URI: "imp-append:1.0.0"}},
+			ProvidersAppend:  []workspaceconfig.PluginRef{{URI: "prov-append:1.0.0"}},
+		},
+	})
+	want := []configuredRef{
+		{uri: "gov-append:1.0.0", origin: "plugins.governance_append[0]"},
+		{uri: "gov-base:1.0.0", origin: "plugins.governance[0]"},
+		{uri: "imp-append:1.0.0", origin: "plugins.importer_append[0]"},
+		{uri: "imp-base:1.0.0", origin: "plugins.importer[0]"},
+		{uri: "prov-append:1.0.0", origin: "plugins.providers_append[0]"},
+	}
+	if len(refs) != len(want) {
+		t.Fatalf("collected %d refs, want %d: %+v", len(refs), len(want), refs)
+	}
+	for i := range want {
+		if refs[i] != want[i] {
+			t.Errorf("refs[%d] = %+v, want %+v", i, refs[i], want[i])
+		}
+	}
+}
