@@ -448,8 +448,9 @@ and a source its parser refuses stops the import with the parser's reason.
 
 Before the drafted output, import names on standard error the format it read
 the source as and the directory the drafted paths are relative to, then any
-diagnostics the importer reported, then one line for each source node the
-importer mapped, in the importer's order:
+diagnostics the importer reported, each followed by a ` + "`  suggestion:`" + ` line where
+the importer sent a remediation hint for it, then one line for each source node
+the importer mapped, in the importer's order:
 
   mapped <node id> (<node type>) to <target> as a <mode>, <tier> at <score>
 
