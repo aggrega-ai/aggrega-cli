@@ -36,7 +36,9 @@ func (r *recordingLinker) Render(context.Context, map[string]any, renderer.NodeR
 	return nil, nil
 }
 
-func (r *recordingLinker) Contract() renderer.ProviderInputKinds { return renderer.ProviderInputKinds{} }
+func (r *recordingLinker) Contract() renderer.ProviderInputKinds {
+	return renderer.ProviderInputKinds{}
+}
 
 func (r *recordingLinker) LinksCrossBoundary() bool { return true }
 

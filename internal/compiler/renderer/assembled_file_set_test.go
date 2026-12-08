@@ -286,7 +286,7 @@ func (layoutEngine) Render(context.Context, map[string]any, NodeRenderContext) (
 	return nil, nil
 }
 func (layoutEngine) Contract() ProviderInputKinds { return ProviderInputKinds{} }
-func (e layoutEngine) BoundaryAssembly() string { return e.mode }
+func (e layoutEngine) BoundaryAssembly() string   { return e.mode }
 func (layoutEngine) AssembleBoundary(context.Context, BoundaryInfo) (map[string]AssembledFile, error) {
 	return nil, nil
 }
