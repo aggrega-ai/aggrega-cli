@@ -78,7 +78,7 @@ const RecipeNameShape = `^[a-z][a-z0-9-]*$`
 
 // FeatureRecipeNameShape matches a single kebab-case leaf, symmetric
 // with RecipeNameShape. Example matches: "k8s-secret-from-parameter",
-// "dotenv-secret", "compose-bridge-fr".
+// "dotenv-secret", "bridge".
 const FeatureRecipeNameShape = `^[a-z][a-z0-9-]*$`
 
 // --- Library name shapes ---

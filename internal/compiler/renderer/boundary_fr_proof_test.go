@@ -100,7 +100,7 @@ func boundaryScopeBridgeFR(t *testing.T) *types.FeatureRecipe {
 		t.Fatalf("write bridge fragment: %v", err)
 	}
 	return &types.FeatureRecipe{
-		Metadata: types.FeatureRecipeMetadata{Name: "compose-bridge-fr", Version: "1.0.0"},
+		Metadata: types.FeatureRecipeMetadata{Name: "bridge", Version: "1.0.1"},
 		Spec: types.FeatureRecipeSpec{
 			Capability:     "compose",
 			Implements:     "core/compose-bridge:1.0.0",
@@ -416,7 +416,7 @@ func bridgeFRViaValuesMapping(t *testing.T) *types.FeatureRecipe {
 		t.Fatalf("write bridge fragment: %v", err)
 	}
 	return &types.FeatureRecipe{
-		Metadata: types.FeatureRecipeMetadata{Name: "compose-bridge-fr", Version: "1.0.0"},
+		Metadata: types.FeatureRecipeMetadata{Name: "bridge", Version: "1.0.1"},
 		Spec: types.FeatureRecipeSpec{
 			Capability:     "compose",
 			Implements:     "core/compose-bridge:1.0.0",
@@ -573,7 +573,7 @@ func TestDispatchBoundaryScopeFR_SynthesizesWorkload(t *testing.T) {
 	apiRecipe := composeWorkloadRecipe("api", "api:1.0", 8080)
 	dbRecipe := composeWorkloadRecipe("db", "postgres:15", 5432)
 	bridgeFR := &types.FeatureRecipe{
-		Metadata: types.FeatureRecipeMetadata{Name: "compose-bridge-fr", Version: "1.0.0"},
+		Metadata: types.FeatureRecipeMetadata{Name: "bridge", Version: "1.0.1"},
 		Spec: types.FeatureRecipeSpec{
 			Capability:     "compose",
 			Implements:     "core/compose-bridge:1.0.0",

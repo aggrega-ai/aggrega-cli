@@ -168,7 +168,7 @@ func TestFeatureMatrix_CrossCutting(t *testing.T) {
 		bridgeBlock := mergedCompose[bridgeStart:bridgeEnd]
 
 		// Discovery A — recipe-uri must reflect FR identity, not consumer Recipe.
-		const wantRecipeURI = "aggrega.ai/recipe-uri: compose-bridge-fr:1.0.0"
+		const wantRecipeURI = "aggrega.ai/recipe-uri: bridge:1.0.1"
 		if !strings.Contains(bridgeBlock, wantRecipeURI) {
 			t.Errorf("bridge service: expected %q\nbridge block was:\n%s", wantRecipeURI, bridgeBlock)
 		}

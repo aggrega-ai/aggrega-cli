@@ -83,7 +83,7 @@ func TestBundleRootDocumentThatIsNotAnEntityIsNotMistakenForOne(t *testing.T) {
 	if err := os.MkdirAll(ver, 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
-	body := entityBody("FeatureRecipe", "compose-bridge-fr")
+	body := entityBody("FeatureRecipe", "bridge")
 	mustWrite(t, filepath.Join(ver, "recipe.yaml"), body)
 	mustWrite(t, filepath.Join(ver, "bridge-fragment.yaml"),
 		[]byte("# Compose fragment loaded by the bridge.\nservices:\n  aggrega-gw:\n    image: nginx:alpine\n"))

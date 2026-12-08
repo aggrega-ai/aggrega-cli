@@ -33,7 +33,7 @@ func frDocumentLookup(documentPath string) RecipeLookup {
 // reads around it.
 func boundaryScopeFRWithSource(source any, locals types.OrderedMap[string]) (*types.FeatureRecipe, *types.IRGraph, *types.Release) {
 	fr := &types.FeatureRecipe{
-		Metadata: types.FeatureRecipeMetadata{Name: "compose-bridge-fr", Version: "1.0.0"},
+		Metadata: types.FeatureRecipeMetadata{Name: "bridge", Version: "1.0.1"},
 		Spec: types.FeatureRecipeSpec{
 			Capability:     "stub",
 			Implements:     "core/compose-bridge:1.0.0",

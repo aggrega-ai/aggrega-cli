@@ -74,7 +74,7 @@ func TestDispatchBoundaryScopeFR_RemoteSourceCacheExtractsFromProjection(t *test
 	})
 
 	fr := &types.FeatureRecipe{
-		Metadata: types.FeatureRecipeMetadata{Name: "compose-bridge-fr", Version: "1.0.0"},
+		Metadata: types.FeatureRecipeMetadata{Name: "bridge", Version: "1.0.1"},
 		Spec: types.FeatureRecipeSpec{
 			Capability:     "stub",
 			Implements:     "core/compose-bridge:1.0.0",
@@ -106,7 +106,7 @@ func TestDispatchBoundaryScopeFR_RemoteSourceCacheExtractsFromProjection(t *test
 				Digest:        digest,
 				Mediatype:     "application/vnd.cncf.helm.chart.content.v1.tar+gzip",
 				ReferencedBy: []lockfile.SourceArtifactReference{
-					{Entity: "feature_recipe", URI: "compose-bridge-fr:1.0.0", Field: "spec.source"},
+					{Entity: "feature_recipe", URI: "bridge:1.0.1", Field: "spec.source"},
 				},
 			}},
 		},
@@ -171,7 +171,7 @@ func TestDispatchBoundaryScopeFR_InfraTemplatedSourceResolvesFromProjectionInfra
 	})
 
 	fr := &types.FeatureRecipe{
-		Metadata: types.FeatureRecipeMetadata{Name: "compose-bridge-fr", Version: "1.0.0"},
+		Metadata: types.FeatureRecipeMetadata{Name: "bridge", Version: "1.0.1"},
 		Spec: types.FeatureRecipeSpec{
 			Capability:     "stub",
 			Implements:     "core/compose-bridge:1.0.0",
@@ -206,7 +206,7 @@ func TestDispatchBoundaryScopeFR_InfraTemplatedSourceResolvesFromProjectionInfra
 				Digest:        digest,
 				Mediatype:     "application/vnd.cncf.helm.chart.content.v1.tar+gzip",
 				ReferencedBy: []lockfile.SourceArtifactReference{
-					{Entity: "feature_recipe", URI: "compose-bridge-fr:1.0.0", Field: "spec.source"},
+					{Entity: "feature_recipe", URI: "bridge:1.0.1", Field: "spec.source"},
 				},
 			}},
 		},
@@ -243,7 +243,7 @@ func TestDispatchBoundaryScopeFR_LocalSourceForwardsVerbatim(t *testing.T) {
 	root := t.TempDir()
 
 	fr := &types.FeatureRecipe{
-		Metadata: types.FeatureRecipeMetadata{Name: "compose-bridge-fr", Version: "1.0.0"},
+		Metadata: types.FeatureRecipeMetadata{Name: "bridge", Version: "1.0.1"},
 		Spec: types.FeatureRecipeSpec{
 			Capability:     "stub",
 			Implements:     "core/compose-bridge:1.0.0",

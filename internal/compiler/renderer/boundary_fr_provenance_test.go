@@ -46,7 +46,7 @@ func boundaryScopeHelmBridgeFR(t *testing.T) *types.FeatureRecipe {
 		t.Fatalf("write configmap.yaml: %v", err)
 	}
 	return &types.FeatureRecipe{
-		Metadata: types.FeatureRecipeMetadata{Name: "compose-bridge-fr", Version: "1.0.0"},
+		Metadata: types.FeatureRecipeMetadata{Name: "bridge", Version: "1.0.1"},
 		Spec: types.FeatureRecipeSpec{
 			Capability:     "helm",
 			Implements:     "core/compose-bridge:1.0.0",

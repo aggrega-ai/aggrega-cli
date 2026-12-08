@@ -168,7 +168,7 @@ func TestComposeBridge_Layouts(t *testing.T) {
 			{"catalog/base/features/echo.yaml", func(string) string { return probeEchoFeature }},
 			{"catalog/base/feature-recipes/echo.yaml", func(string) string { return probeEchoFeatureRecipe }},
 			{"release.yaml", replaceOnce(t, "          type: core/compose-bridge:1.0.0\n", "          type: probe/echo:1.0.0\n")},
-			{"manifest.yaml", replaceOnce(t, "        core/compose-bridge:1.0.0: compose-bridge-fr:1.0.0\n",
+			{"manifest.yaml", replaceOnce(t, "        core/compose-bridge:1.0.0: bridge:1.0.1\n",
 				"        probe/echo:1.0.0: probe-echo-fr:1.0.0\n")},
 		}
 	}
@@ -178,8 +178,8 @@ func TestComposeBridge_Layouts(t *testing.T) {
 			{"catalog/base/feature-recipes/echo.yaml", func(string) string { return probeEchoFeatureRecipe }},
 			{"release.yaml", replaceOnce(t, "          type: core/compose-bridge:1.0.0\n",
 				"          type: core/compose-bridge:1.0.0\n        echo:\n          type: probe/echo:1.0.0\n")},
-			{"manifest.yaml", replaceOnce(t, "        core/compose-bridge:1.0.0: compose-bridge-fr:1.0.0\n",
-				"        core/compose-bridge:1.0.0: compose-bridge-fr:1.0.0\n        probe/echo:1.0.0: probe-echo-fr:1.0.0\n")},
+			{"manifest.yaml", replaceOnce(t, "        core/compose-bridge:1.0.0: bridge:1.0.1\n",
+				"        core/compose-bridge:1.0.0: bridge:1.0.1\n        probe/echo:1.0.0: probe-echo-fr:1.0.0\n")},
 		}
 	}
 
@@ -289,8 +289,8 @@ func TestComposeBridge_ASecondMappingOnTheRewrittenKeyHalts(t *testing.T) {
 		bridgeLayoutEdit{"catalog/base/feature-recipes/echo.yaml", func(string) string { return writer }},
 		bridgeLayoutEdit{"release.yaml", replaceOnce(t, "          type: core/compose-bridge:1.0.0\n",
 			"          type: core/compose-bridge:1.0.0\n        writer:\n          type: probe/echo:1.0.0\n")},
-		bridgeLayoutEdit{"manifest.yaml", replaceOnce(t, "        core/compose-bridge:1.0.0: compose-bridge-fr:1.0.0\n",
-			"        core/compose-bridge:1.0.0: compose-bridge-fr:1.0.0\n        probe/echo:1.0.0: probe-echo-fr:1.0.0\n")},
+		bridgeLayoutEdit{"manifest.yaml", replaceOnce(t, "        core/compose-bridge:1.0.0: bridge:1.0.1\n",
+			"        core/compose-bridge:1.0.0: bridge:1.0.1\n        probe/echo:1.0.0: probe-echo-fr:1.0.0\n")},
 	)
 	if err == nil {
 		t.Fatal("the build completed; want the halt on a key two attachments' mappings write")

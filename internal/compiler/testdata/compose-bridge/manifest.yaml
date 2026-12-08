@@ -11,4 +11,4 @@ spec:
         core/db: db-recipe:1.0.0
     features:
       type:
-        core/compose-bridge:1.0.0: compose-bridge-fr:1.0.0
+        core/compose-bridge:1.0.0: bridge:1.0.1
