@@ -160,7 +160,7 @@ func inspectGraphOf(t *testing.T, root, stdCatalog string) (string, error) {
 func TestIntegration_InspectResolvesATransformGuestFromEitherOrigin(t *testing.T) {
 	// Resolved before any chdir: fixture resolution walks up from the working
 	// directory, and both arms change into their workspace.
-	guestPath := wasmtest.EnsureFixtureBuilt(t, "mutator-proof-go.wasm")
+	guestPath := wasmtest.EnsureFixtureBuilt(t, "label-transform-proof-go.wasm")
 	guestBytes, err := os.ReadFile(guestPath)
 	if err != nil {
 		t.Fatalf("read transform guest fixture %s: %v", guestPath, err)

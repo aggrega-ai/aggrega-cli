@@ -52,7 +52,7 @@ func driftAxesWorkspace(t *testing.T) (root, guestPath string) {
 	if err != nil {
 		t.Fatalf("locate the fixture workspace: %v", err)
 	}
-	guest, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "mutator-proof-go.wasm"))
+	guest, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "label-transform-proof-go.wasm"))
 	if err != nil {
 		t.Fatalf("read the guest fixture: %v", err)
 	}

@@ -198,7 +198,7 @@ func overwriteCachedBlobByDigest(t *testing.T, cacheRoot, wantDigest string, tam
 func TestIntegration_BuildBundleDigestGate(t *testing.T) {
 	// Resolve fixtures BEFORE any chdir (fixture resolution walks up from cwd);
 	// a clean skip only if the toolchain is absent.
-	mutatorPath := wasmtest.EnsureFixtureBuilt(t, "mutator-proof-go.wasm")
+	mutatorPath := wasmtest.EnsureFixtureBuilt(t, "label-transform-proof-go.wasm")
 	std := standardCatalogDir(t)
 
 	privPEM, pubPEM, err := signing.GenerateKeyedPEM()
@@ -211,7 +211,7 @@ func TestIntegration_BuildBundleDigestGate(t *testing.T) {
 	}
 
 	const mutatorSocket = "governance/tag-injector"
-	const proofMutatorLabel = "mutator-proof"
+	const proofMutatorLabel = "label-transform-proof"
 	pluginsBlock := "plugins:\n  governance:\n    - uri: " + mutatorSocket + ":1.0.0\n      role: label-transform\n"
 	artifactURIFor := func(string) string { return mutatorSocket }
 

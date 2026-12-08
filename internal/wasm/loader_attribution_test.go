@@ -44,8 +44,8 @@ func TestColdCompileAttributionObservation(t *testing.T) {
 	attribObserved.Clear()
 	atomic.StoreInt64(&attribSnapshotCount, 0)
 
-	const guest1 = "mutator-go.wasm"
-	const guest2 = "mutator-rust.wasm"
+	const guest1 = "label-transform-go.wasm"
+	const guest2 = "label-transform-rust.wasm"
 	path1, bytes1 := builtFixture(t, guest1)
 	path2, bytes2 := builtFixture(t, guest2)
 	dg1 := normHex(digest.ContentDigest(bytes1))

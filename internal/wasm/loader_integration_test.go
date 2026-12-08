@@ -141,14 +141,14 @@ func assertPolicyValidatorOutput(t *testing.T, outputBytes []byte) {
 // TestPluginRoundTrip_MutatorGo loads the Go fixture mutator plugin
 // and exercises the loader end-to-end against the canonical input.
 func TestPluginRoundTrip_MutatorGo(t *testing.T) {
-	plugin, cleanup := loadFixturePlugin(t, "mutator-go.wasm")
+	plugin, cleanup := loadFixturePlugin(t, "label-transform-go.wasm")
 	defer cleanup()
 
 	outputBytes, err := plugin.Call(context.Background(), "mutate", mutatorFixtureInput(t))
 	if err != nil {
 		t.Fatalf("plugin.Call mutate: %v", err)
 	}
-	assertMutatorOutput(t, outputBytes, "mutator-go")
+	assertMutatorOutput(t, outputBytes, "label-transform-go")
 }
 
 // TestPluginRoundTrip_MutatorRust loads the Rust fixture mutator
@@ -157,14 +157,14 @@ func TestPluginRoundTrip_MutatorGo(t *testing.T) {
 // parity: identical input must produce a patch carrying the Rust
 // fixture's label tag.
 func TestPluginRoundTrip_MutatorRust(t *testing.T) {
-	plugin, cleanup := loadFixturePlugin(t, "mutator-rust.wasm")
+	plugin, cleanup := loadFixturePlugin(t, "label-transform-rust.wasm")
 	defer cleanup()
 
 	outputBytes, err := plugin.Call(context.Background(), "mutate", mutatorFixtureInput(t))
 	if err != nil {
 		t.Fatalf("plugin.Call mutate: %v", err)
 	}
-	assertMutatorOutput(t, outputBytes, "mutator-rust")
+	assertMutatorOutput(t, outputBytes, "label-transform-rust")
 }
 
 // TestPluginRoundTrip_PolicyValidatorGo loads the Go fixture
@@ -201,14 +201,14 @@ func TestPluginRoundTrip_PolicyValidatorRust(t *testing.T) {
 // and exercises the loader end-to-end against the same canonical
 // input as the Go and Rust counterparts.
 func TestPluginRoundTrip_MutatorTypescript(t *testing.T) {
-	plugin, cleanup := loadFixturePlugin(t, "mutator-typescript.wasm")
+	plugin, cleanup := loadFixturePlugin(t, "label-transform-typescript.wasm")
 	defer cleanup()
 
 	outputBytes, err := plugin.Call(context.Background(), "mutate", mutatorFixtureInput(t))
 	if err != nil {
 		t.Fatalf("plugin.Call mutate: %v", err)
 	}
-	assertMutatorOutput(t, outputBytes, "mutator-typescript")
+	assertMutatorOutput(t, outputBytes, "label-transform-typescript")
 }
 
 // TestPluginRoundTrip_PolicyValidatorTypescript loads the TypeScript
@@ -313,8 +313,8 @@ func TestCrossLanguageFixtureParity_PolicyIncomplete(t *testing.T) {
 // outputs are structurally equivalent modulo the per-language label
 // tag. The mutator's output shape is "one JSON Patch per node, each
 // patch is an array of one add operation"; the only language-
-// dependent value is the label value (mutator-go vs mutator-rust vs
-// mutator-typescript). The test asserts:
+// dependent value is the label value (label-transform-go vs label-transform-rust vs
+// label-transform-typescript). The test asserts:
 //
 //   - All three outputs have the same number of patches.
 //   - Each patch is a single-op array with op="add" and a path that
@@ -337,7 +337,7 @@ func TestCrossLanguageFixtureParity_Mutator(t *testing.T) {
 	decodedByLang := map[string]output{}
 	for _, lang := range crossLanguageFixtureLangs {
 		func() {
-			plugin, cleanup := loadFixturePlugin(t, "mutator-"+lang+".wasm")
+			plugin, cleanup := loadFixturePlugin(t, "label-transform-"+lang+".wasm")
 			defer cleanup()
 
 			outputBytes, err := plugin.Call(context.Background(), "mutate", mutatorFixtureInput(t))
@@ -394,7 +394,7 @@ func TestCrossLanguageFixtureParity_Mutator(t *testing.T) {
 			if langOp.Path != goOp.Path {
 				t.Errorf("patch[%d] path mismatch: go=%q %s=%q", i, goOp.Path, lang, langOp.Path)
 			}
-			expectedTag := "mutator-" + lang
+			expectedTag := "label-transform-" + lang
 			if langOp.Value != expectedTag {
 				t.Errorf("patch[%d] value mismatch: %s=%q want %q", i, lang, langOp.Value, expectedTag)
 			}

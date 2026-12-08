@@ -79,7 +79,7 @@ type pdkFixture struct {
 
 // pdkFixtures is the PDK example set covered here: the examples each shipped PDK
 // language provides a build.sh for and whose describe() self-report states an
-// unambiguous plugin type. mutator, parse, and policy are present in all three
+// unambiguous plugin type. label-transform, parse, and policy are present in all three
 // languages; the render-node provider example ships in rust and typescript
 // under a fixture-convention-compatible name; the cli example ships a build.sh
 // only in typescript. Together they exercise the mutator, parser, policy,
@@ -88,7 +88,7 @@ func pdkFixtures() []pdkFixture {
 	var out []pdkFixture
 	for _, lang := range []string{"go", "rust", "typescript"} {
 		out = append(out,
-			pdkFixture{example: "mutator", lang: lang, declaredType: "governance"},
+			pdkFixture{example: "label-transform", lang: lang, declaredType: "governance"},
 			pdkFixture{example: "parse", lang: lang, declaredType: "parser"},
 			pdkFixture{example: "policy", lang: lang, declaredType: "governance"},
 		)

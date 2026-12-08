@@ -352,12 +352,12 @@ func TestAKitExampleIsStaleOnceItsWorkspaceLockfileChanges(t *testing.T) {
 		}
 		return path
 	}
-	write("Cargo.toml", "[workspace]\nmembers = [\"kit\", \"examples/mutator\"]\nresolver = \"2\"\n")
+	write("Cargo.toml", "[workspace]\nmembers = [\"kit\", \"examples/label-transform\"]\nresolver = \"2\"\n")
 	write("kit/Cargo.toml", "[package]\nname = \"kit\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")
 	write("kit/src/lib.rs", "pub fn f() {}\n")
-	manifest := write("examples/mutator/Cargo.toml", "[package]\nname = \"mutator\"\nversion = \"0.1.0\"\n"+
+	manifest := write("examples/label-transform/Cargo.toml", "[package]\nname = \"label-transform\"\nversion = \"0.1.0\"\n"+
 		"edition = \"2021\"\n\n[dependencies]\nkit = { path = \"../../kit\" }\n")
-	write("examples/mutator/src/lib.rs", "pub fn g() { kit::f() }\n")
+	write("examples/label-transform/src/lib.rs", "pub fn g() { kit::f() }\n")
 	lock := exec.Command("cargo", "generate-lockfile", "--offline", "--manifest-path", filepath.Join(root, "Cargo.toml"))
 	if out, err := lock.CombinedOutput(); err != nil {
 		t.Fatalf("generate the workspace's lockfile: %v\n%s", err, out)
@@ -377,7 +377,7 @@ func TestAKitExampleIsStaleOnceItsWorkspaceLockfileChanges(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("set the workspace's times: %v", err)
 	}
-	artifact := filepath.Join(t.TempDir(), "mutator-rust.wasm")
+	artifact := filepath.Join(t.TempDir(), "label-transform-rust.wasm")
 	if err := os.WriteFile(artifact, []byte("built"), 0o644); err != nil {
 		t.Fatalf("write the artifact: %v", err)
 	}

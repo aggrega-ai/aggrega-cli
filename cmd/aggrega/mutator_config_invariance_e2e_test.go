@@ -183,7 +183,7 @@ func resolveLocalWorkspace(t *testing.T, root, pluginsBlock string) *workspaceco
 // declines — and a fixture attaching one would prove the refusal rather than the
 // role round-trip it exists for.
 func TestAnnotationTransformSocket_RolePinnedThroughLockfile(t *testing.T) {
-	mutatorBytes := wasmtest.EnsureFixtureBytes(t, "mutator-proof-go.wasm")
+	mutatorBytes := wasmtest.EnsureFixtureBytes(t, "label-transform-proof-go.wasm")
 	annotationBytes := wasmtest.EnsureFixtureBytes(t, "annotation-injector-go.wasm")
 	root, catalogDir := localMutatorWorkspace(t, mutatorBytes)
 	writeColocatedGovernanceGuest(t, catalogDir, "annotation-injector", "transform_annotations", annotationBytes)
@@ -224,7 +224,7 @@ func TestAnnotationTransformSocket_RolePinnedThroughLockfile(t *testing.T) {
 // the build (in fact halt it); byte-identical output proves the lockfile drove
 // the mutator run.
 func TestMutatorSocket_BuildIsInvariantToConfigAfterPull(t *testing.T) {
-	mutatorBytes := wasmtest.EnsureFixtureBytes(t, "mutator-proof-go.wasm")
+	mutatorBytes := wasmtest.EnsureFixtureBytes(t, "label-transform-proof-go.wasm")
 	root, catalogDir := localMutatorWorkspace(t, mutatorBytes)
 	// The compose provider entity is embedded in the binary alongside its .wasm;
 	// the fixture catalog supplies the component, recipe, and mutator.
@@ -232,7 +232,7 @@ func TestMutatorSocket_BuildIsInvariantToConfigAfterPull(t *testing.T) {
 
 	const (
 		mutatorSocket     = "governance/tag-injector"
-		proofMutatorLabel = "mutator-proof"
+		proofMutatorLabel = "label-transform-proof"
 	)
 
 	// Pull with the mutator attached (default mutate export). The pull pins the

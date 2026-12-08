@@ -22,7 +22,7 @@ import (
 // place.
 func driftAxesWorkspace(t *testing.T) string {
 	t.Helper()
-	guest, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "mutator-proof-go.wasm"))
+	guest, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "label-transform-proof-go.wasm"))
 	if err != nil {
 		t.Fatalf("read the guest fixture: %v", err)
 	}

@@ -350,7 +350,7 @@ const labelPayload = `{"compilation_context":{},"graph":{}}`
 // clean run is itself the proof that the conversion happened.
 func TestRunLocal_BinaryWireExport(t *testing.T) {
 	t.Parallel()
-	guest := wasmtest.EnsureFixtureBuilt(t, "mutator-go.wasm")
+	guest := wasmtest.EnsureFixtureBuilt(t, "label-transform-go.wasm")
 
 	out, err := runLocal(t, "--plugin", guest, "--type", "governance",
 		"--export", "mutate", "--with", labelPayload)
@@ -453,7 +453,7 @@ func TestRunLocal_StepExport(t *testing.T) {
 // reaching the guest as bytes it cannot read.
 func TestRunLocal_BinaryWireExportRejectsMalformedPayload(t *testing.T) {
 	t.Parallel()
-	guest := wasmtest.EnsureFixtureBuilt(t, "mutator-go.wasm")
+	guest := wasmtest.EnsureFixtureBuilt(t, "label-transform-go.wasm")
 
 	_, err := runLocal(t, "--plugin", guest, "--type", "governance",
 		"--export", "mutate", "--with", `{"compilation_context":`)

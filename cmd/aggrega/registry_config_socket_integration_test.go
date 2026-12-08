@@ -297,7 +297,7 @@ func assertPluginAbsentFromLock(t *testing.T, lf *lockfile.Lockfile, socketName 
 func TestIntegration_ConfigSocketPluginPinning_RoundTrip(t *testing.T) {
 	// Resolve the committed .wasm fixtures BEFORE any chdir (fixture
 	// resolution walks up from cwd); a clean skip only if the toolchain is absent.
-	mutatorPath := wasmtest.EnsureFixtureBuilt(t, "mutator-proof-go.wasm")
+	mutatorPath := wasmtest.EnsureFixtureBuilt(t, "label-transform-proof-go.wasm")
 	denyPolicyPath := wasmtest.EnsureFixtureBuilt(t, "policy-go.wasm")
 	allowPolicyPath := wasmtest.EnsureFixtureBuilt(t, "policy-allow-go.wasm")
 
@@ -323,11 +323,11 @@ func TestIntegration_ConfigSocketPluginPinning_RoundTrip(t *testing.T) {
 	publishSocketPluginEntity(t, host, denyPolicySocket, "1.0.0", denyPolicyPath, "governance", "verdict_ir")
 	publishSocketPluginEntity(t, host, allowPolicySocket, "1.0.0", allowPolicyPath, "governance", "verdict_ir")
 
-	// proofMutatorLabel is the value the mutator-proof fixture injects as a node
+	// proofMutatorLabel is the value the label-transform-proof fixture injects as a node
 	// label; the fixture recipe emits every node-label value into a compose
 	// container variable, so its presence in the rendered artifact proves the
 	// pulled mutator guest actually ran and its patch reached the IR.
-	const proofMutatorLabel = "mutator-proof"
+	const proofMutatorLabel = "label-transform-proof"
 
 	// pullAndLoadLock pulls the workspace (auto_pull on) so the socket plugins pin
 	// into the lockfile and the artifact cache, and returns the loaded lockfile for

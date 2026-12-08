@@ -332,7 +332,7 @@ func TestLabelTransformToVerdictChainE2E(t *testing.T) {
 	}
 	lookup := map[string]string{
 		"proof://policy-graph-rule": "policy-graph-rule-go.wasm",
-		"proof://mutator":           "mutator-proof-go.wasm",
+		"proof://mutator":           "label-transform-proof-go.wasm",
 	}
 
 	// Attached: the stamped label satisfies the rule; the build succeeds.

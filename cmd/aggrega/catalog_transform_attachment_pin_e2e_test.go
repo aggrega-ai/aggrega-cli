@@ -27,10 +27,10 @@ const (
 	catalogTransformEntity   = catalogTransformArtifact + ":1.0.0"
 )
 
-// catalogTransformProofLabel is the node label the mutator-proof guest injects. The
+// catalogTransformProofLabel is the node label the label-transform-proof guest injects. The
 // fixture's workload echoes every node label into a container variable, so the label
 // in the rendered output shows the attached guest ran and its change was applied.
-const catalogTransformProofLabel = "mutator-proof"
+const catalogTransformProofLabel = "label-transform-proof"
 
 // catalogGovernanceAttachment names a governance plugin a fixture workspace attaches:
 // its artifact reference (the entity's identity coordinate), the one export its
@@ -225,7 +225,7 @@ func appendWasmCustomSection(module []byte) []byte {
 // pin the build did not reconstruct would pass that second build too, so the refusal
 // is the positive control for the agreement above it.
 func TestPullPinsACatalogAuthoredTransformAttachmentFromItsLocalBytes(t *testing.T) {
-	guest, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "mutator-proof-go.wasm"))
+	guest, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "label-transform-proof-go.wasm"))
 	if err != nil {
 		t.Fatalf("read the guest fixture: %v", err)
 	}

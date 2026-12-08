@@ -190,7 +190,7 @@ func TestIntegration_ProviderConfigInvariance_Serve(t *testing.T) {
 // from the lockfile. The control (no lockfile) confirms the render would fail
 // without the lockfile, so the reconstruction is load-bearing.
 func TestIntegration_MutatorConfigInvariance_Serve(t *testing.T) {
-	mutatorPath := wasmtest.EnsureFixtureBuilt(t, "mutator-proof-go.wasm")
+	mutatorPath := wasmtest.EnsureFixtureBuilt(t, "label-transform-proof-go.wasm")
 	std := standardCatalogDir(t)
 	catDirs := []string{std}
 
@@ -198,7 +198,7 @@ func TestIntegration_MutatorConfigInvariance_Serve(t *testing.T) {
 	configSocketFixtureCatalog(t, host)
 	const (
 		mutatorSocket     = "governance/tag-injector"
-		proofMutatorLabel = "mutator-proof"
+		proofMutatorLabel = "label-transform-proof"
 	)
 	publishSocketPluginEntity(t, host, mutatorSocket, "1.0.0", mutatorPath, "governance", "mutate")
 
@@ -282,7 +282,7 @@ func TestIntegration_RegistrySocketFrozenBuild_ReconstructsSocketAxis(t *testing
 	})
 
 	t.Run("mutator", func(t *testing.T) {
-		mutatorPath := wasmtest.EnsureFixtureBuilt(t, "mutator-proof-go.wasm")
+		mutatorPath := wasmtest.EnsureFixtureBuilt(t, "label-transform-proof-go.wasm")
 		std := standardCatalogDir(t)
 		catDirs := []string{std}
 		host := startRegistry(t, nil)
@@ -295,7 +295,7 @@ func TestIntegration_RegistrySocketFrozenBuild_ReconstructsSocketAxis(t *testing
 		if err := pullRun(context.Background(), pullConfig{ws: resolveTempWorkspace(t, tempWorkspaceOptions{Root: ws}), ReleasePath: "release.yaml", CatalogDirs: catDirs}); err != nil {
 			t.Fatalf("registry pull: %v", err)
 		}
-		assertFrozenBuildGreenAndByteIdentical(t, ws, host, catDirs, pinned, "mutator-proof")
+		assertFrozenBuildGreenAndByteIdentical(t, ws, host, catDirs, pinned, "label-transform-proof")
 	})
 }
 
@@ -327,7 +327,7 @@ func TestIntegration_RegistrySocketFrozenBuild_TamperedPinStillDrifts(t *testing
 	})
 
 	t.Run("mutator", func(t *testing.T) {
-		mutatorPath := wasmtest.EnsureFixtureBuilt(t, "mutator-proof-go.wasm")
+		mutatorPath := wasmtest.EnsureFixtureBuilt(t, "label-transform-proof-go.wasm")
 		std := standardCatalogDir(t)
 		catDirs := []string{std}
 		host := startRegistry(t, nil)

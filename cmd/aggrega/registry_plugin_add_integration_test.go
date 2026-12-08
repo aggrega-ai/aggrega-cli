@@ -33,7 +33,7 @@ import (
 func TestIntegration_PluginAdd_ConfigSocket_RoundTrip(t *testing.T) {
 	// Resolve the committed .wasm fixture BEFORE any chdir (fixture
 	// resolution walks up from cwd); a clean skip only if the toolchain is absent.
-	mutatorPath := wasmtest.EnsureFixtureBuilt(t, "mutator-proof-go.wasm")
+	mutatorPath := wasmtest.EnsureFixtureBuilt(t, "label-transform-proof-go.wasm")
 	std := standardCatalogDir(t)
 
 	host := startRegistry(t, nil)

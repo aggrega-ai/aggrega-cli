@@ -28,7 +28,7 @@ import (
 // naming the same directory twice would put it on the search stack twice.
 func driftAxesWorkspace(t *testing.T) (root, releasePath, guestPath string) {
 	t.Helper()
-	guest, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "mutator-proof-go.wasm"))
+	guest, err := os.ReadFile(wasmtest.EnsureFixtureBuilt(t, "label-transform-proof-go.wasm"))
 	if err != nil {
 		t.Fatalf("read the guest fixture: %v", err)
 	}

@@ -11,7 +11,7 @@
 //
 //   - PDK fixtures at `aggrega-pdk/<lang>/examples/<socket>/`. The
 //     artifact name follows `<socket>-<lang>.wasm` (e.g.,
-//     `mutator-rust.wasm`), built by the fixture's own `build.sh`.
+//     `label-transform-rust.wasm`), built by the fixture's own `build.sh`.
 //   - Production plugins at `aggrega-cli/plugins/<name>/`. The
 //     artifact name is `<name>.wasm` (no language suffix), built by the
 //     plugin's own Cargo project for a Rust crate, or for a Go guest — a

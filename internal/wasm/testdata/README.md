@@ -50,12 +50,12 @@ without affecting the host process.
 
 Two classes of fixture exercise the firewall:
 
-- **WASI-free fixtures** — `mutator-rust.wasm`,
+- **WASI-free fixtures** — `label-transform-rust.wasm`,
   `policy-validator-rust.wasm` (Cargo `wasm32-unknown-unknown`). These
   emit zero WASI imports and load with no import-firewall work.
-- **WASI-importing fixtures** — `mutator-go.wasm`,
+- **WASI-importing fixtures** — `label-transform-go.wasm`,
   `policy-validator-go.wasm`, `frp-step-go.wasm` (standard Go
-  `GOOS=wasip1` reactors), `mutator-typescript.wasm`,
+  `GOOS=wasip1` reactors), `label-transform-typescript.wasm`,
   `policy-validator-typescript.wasm` (extism-js + QuickJS runtime), and
   `wasi-probe-rust.wasm` (Cargo `wasm32-wasip1`). Each imports a subset
   of the allowlisted runtime-init functions; the static import
@@ -80,7 +80,7 @@ chain:
 
 ## Naming convention
 
-`<socket>-<lang>.wasm` — for example `mutator-go.wasm`,
+`<socket>-<lang>.wasm` — for example `label-transform-go.wasm`,
 `policy-validator-rust.wasm`. The helper relies on this convention
 to resolve the source directory from the artifact name.
 
@@ -88,7 +88,7 @@ to resolve the source directory from the artifact name.
 
 ```go
 func TestPluginRoundTrip_MutatorGo(t *testing.T) {
-    plugin, cleanup := loadFixturePlugin(t, "mutator-go.wasm")
+    plugin, cleanup := loadFixturePlugin(t, "label-transform-go.wasm")
     defer cleanup()
     // ... call plugin.Call(...) and assert on the output
 }

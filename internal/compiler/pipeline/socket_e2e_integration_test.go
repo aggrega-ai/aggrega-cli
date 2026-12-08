@@ -30,12 +30,12 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
-// proofMutatorLabelKey is the label the mutator-proof fixture injects on every
+// proofMutatorLabelKey is the label the label-transform-proof fixture injects on every
 // node; proofMutatorLabelValue is its value. They mirror the fixture's
 // constants so the assertion tracks what the guest actually writes.
 const (
 	proofMutatorLabelKey   = "proof.aggrega/touched"
-	proofMutatorLabelValue = "mutator-proof"
+	proofMutatorLabelValue = "label-transform-proof"
 )
 
 // loadFullstackForSockets loads the shared fullstack-app fixture exactly as the
@@ -270,7 +270,7 @@ func TestMutatorSocketInjectsLabelE2E(t *testing.T) {
 	build := func() *pipeline.Result {
 		inputs, buildLookup, recipeLookup, subAgg := loadFullstackForSockets(t)
 		inputs.WorkspaceConfig.Plugins.Governance = []workspaceconfig.PluginRef{{URI: "proof://mutator", Role: plugintype.RoleLabelTransform}}
-		inputs.PluginPathLookup = fixtureSocketLookup(t, buildLookup, map[string]string{"proof://mutator": "mutator-proof-go.wasm"})
+		inputs.PluginPathLookup = fixtureSocketLookup(t, buildLookup, map[string]string{"proof://mutator": "label-transform-proof-go.wasm"})
 		res, err := runPipelineCompleted(ctx, inputs, buildLookup, recipeLookup, subAgg,
 			pipeline.Options{})
 		if err != nil {
@@ -419,7 +419,7 @@ func TestVerdictRoleConfinesMutateOnlyGuestE2E(t *testing.T) {
 	ctx := context.Background()
 	inputs, buildLookup, recipeLookup, subAgg := loadFullstackForSockets(t)
 	inputs.WorkspaceConfig.Plugins.Governance = []workspaceconfig.PluginRef{{URI: "proof://mutate-only-at-verdict", Role: plugintype.RoleIRVerdict}}
-	inputs.PluginPathLookup = fixtureSocketLookup(t, buildLookup, map[string]string{"proof://mutate-only-at-verdict": "mutator-proof-go.wasm"})
+	inputs.PluginPathLookup = fixtureSocketLookup(t, buildLookup, map[string]string{"proof://mutate-only-at-verdict": "label-transform-proof-go.wasm"})
 
 	_, err := runPipelineCompleted(ctx, inputs, buildLookup, recipeLookup, subAgg,
 		pipeline.Options{})

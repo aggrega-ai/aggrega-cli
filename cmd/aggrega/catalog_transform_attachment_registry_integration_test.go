@@ -61,7 +61,7 @@ func (l *requestLog) len() int {
 // to the pin — would then refuse the local bytes as not matching. The build here
 // passes its drift check and runs the local guest.
 func TestIntegration_CatalogAuthoredTransformAttachmentNeverReachesARegistry(t *testing.T) {
-	local := wasmtest.EnsureFixtureBuilt(t, "mutator-proof-go.wasm")
+	local := wasmtest.EnsureFixtureBuilt(t, "label-transform-proof-go.wasm")
 	published := wasmtest.EnsureFixtureBuilt(t, "governance-multirole-go.wasm")
 	guest, err := os.ReadFile(local)
 	if err != nil {

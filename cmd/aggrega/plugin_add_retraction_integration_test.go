@@ -36,7 +36,7 @@ import (
 // with a differently-stamped one.
 func buildStampedGuest(t *testing.T, version string) string {
 	t.Helper()
-	return wasmtest.EnsureStampedFixtureBuilt(t, "mutator-proof-go.wasm", version)
+	return wasmtest.EnsureStampedFixtureBuilt(t, "label-transform-proof-go.wasm", version)
 }
 
 // pluginRetractionFixture is one prepared registry for the attach arms below: a
