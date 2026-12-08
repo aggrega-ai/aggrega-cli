@@ -200,6 +200,61 @@ spec:
 	}
 }
 
+// TestRecipeEnvelope_RejectsValuesMappingOCIImport pins the envelope rejection of
+// an oci:// URL at the valuesMapping $import site, the sibling of the workload
+// rejection above. The control row differs only by a bare library reference, so
+// the one finding is the `not` pattern on the $import string, not the field.
+func TestRecipeEnvelope_RejectsValuesMappingOCIImport(t *testing.T) {
+	t.Parallel()
+	v := recipeEnvelopeValidator(t)
+
+	const recipe = `apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: values-mapping-import
+  version: 1.0.0
+spec:
+  capability: helm
+  implements: core/server
+  source: ./chart
+  valuesMapping:
+    $import: IMPORT
+  locals: {}
+`
+	cases := []struct {
+		name     string
+		imp      string
+		findings int
+	}{
+		{"oci host rejected", "oci://hub.aggrega.ai/aggrega/helpers@1.0.0#/mappings/Default", 1},
+		{"bare library reference accepted", "Helpers#/mappings/Default", 0},
+	}
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			src := strings.Replace(recipe, "IMPORT", tc.imp, 1)
+			rpt, err := v.Validate(yamlInstance(t, src), nil)
+			if err != nil {
+				t.Fatalf("Validate: %v", err)
+			}
+			if len(rpt.Findings) != tc.findings {
+				t.Fatalf("findings = %d; want %d: %v", len(rpt.Findings), tc.findings, rpt.Findings)
+			}
+			if tc.findings == 1 {
+				if got := rpt.Findings[0].FieldPath; !strings.Contains(got, "valuesMapping") {
+					t.Errorf("finding location = %q; want it to name valuesMapping", got)
+				}
+				// The valuesMapping oneOf fails on its object arm; the cause is the
+				// $import branch's not-pattern (branch[1]), not the type mismatch.
+				if got := rpt.Findings[0].Message; !strings.Contains(got, "branch[1]: not:") {
+					t.Errorf("finding cause = %q; want the $import branch's not-pattern constraint", got)
+				}
+			}
+		})
+	}
+}
+
 // TestRecipeEnvelope_RejectsArtifactsOCIImport pins the parallel Mode-3
 // rejection for artifacts entries.
 func TestRecipeEnvelope_RejectsArtifactsOCIImport(t *testing.T) {

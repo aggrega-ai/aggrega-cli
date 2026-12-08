@@ -141,6 +141,22 @@ func TestResolveWorkloadLibraryImport_Errors(t *testing.T) {
 	}
 }
 
+// TestWorkloadLibraryImport_RecursiveTargetCarryingHostHalts pins that a host
+// written in a library entry's own body, which no entity schema describes, is
+// refused when it arrives on the recursive hop of a workload library import. The
+// target library is present and resolvable, so accepting the host would produce
+// its fragment rather than a different failure.
+func TestWorkloadLibraryImport_RecursiveTargetCarryingHostHalts(t *testing.T) {
+	t.Parallel()
+	libs := map[string]types.WorkloadLibrary{
+		"Helpers": workloadLibraryFixture("Helpers", map[string]string{"Core": "$import: oci://hub.example.test/Base:1.0.0#/workloads/Real"}),
+		"Base":    workloadLibraryFixture("Base", map[string]string{"Real": "kind: Deployment"}),
+	}
+	if _, err := resolveWorkloadLibraryImport("Helpers#/workloads/Core", libs, nil); !errors.Is(err, ErrHostInLibraryImport()) {
+		t.Errorf("error = %v; want ErrHostInLibraryImport through the recursive hop", err)
+	}
+}
+
 // TestWorkloadTemplate_IsLibraryImport_HasOCIPrefix pins the type-level
 // discriminators mirror the ValuesMapping equivalents: a `#/workloads/`
 // bare-name identity is a library import; a local path is not; an `oci://`
