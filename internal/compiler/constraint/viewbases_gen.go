@@ -6985,6 +6985,17 @@ func (HydratedViewBase) BoundaryAuthoredPathTemplateText(boundary string, field 
 	panic("this view does not carry boundary-authored-path-template-text, which is read from renderer.BoundaryPathTemplateFields(b); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
+// BoundaryComponentAuthoredPathTemplateText panics. This view does not
+// carry boundary-component-authored-path-template-text, which is read from
+// renderer.BoundaryComponentPathTemplateFields(c); it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
+func (HydratedViewBase) BoundaryComponentAuthoredPathTemplateText(reference string, field string) string {
+	panic("this view does not carry boundary-component-authored-path-template-text, which is read from renderer.BoundaryComponentPathTemplateFields(c); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
 // ProviderArtifactTemplateDelimiters panics. This view does not carry
 // provider-artifact-template-delimiters, which is read from
 // wasm.ProviderContract.ArtifactDelimiters; it refuses instead of
@@ -8109,6 +8120,7 @@ type DescribedStageFacts interface {
 	AttachmentAuthoredTemplateText(node string, attachment string, field string) string
 	BoundaryAttachmentAuthoredTemplateText(boundary string, attachment string, field string) string
 	BoundaryAuthoredPathTemplateText(boundary string, field string) string
+	BoundaryComponentAuthoredPathTemplateText(reference string, field string) string
 	ProviderArtifactTemplateDelimiters(node string) ArtifactTemplateDelimiters
 	AttachmentProviderArtifactTemplateDelimiters(node string, attachment string) ArtifactTemplateDelimiters
 	BoundaryAttachmentProviderArtifactTemplateDelimiters(boundary string, attachment string) ArtifactTemplateDelimiters

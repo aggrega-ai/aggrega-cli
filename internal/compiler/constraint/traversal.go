@@ -1517,11 +1517,10 @@ func RunOnBoundaryAttachmentTemplateFields[V View](
 //
 // # What this axis does NOT reach, stated because an unstated bound reads as coverage
 //
-// The scope set is the boundaries the Release declares. A per-component
-// override of the same field — written under a component inside a scope rather
-// than on the scope — is authored at a coordinate no boundary key enumerates, so
-// a rule over this kind is not invoked over it. That carrier keeps the refusal
-// the render makes when it evaluates the template.
+// The scope set is the boundaries the Release declares. The same field written
+// on a component entry inside a scope rather than on the scope is a site of its
+// own, under the entry's key, and [RunOnBoundaryComponentPathTemplateFields] walks
+// it; a rule over this kind is not invoked over it.
 func RunOnBoundaryPathTemplateFields[V View](
 	cancelled Cancellation,
 	boundaries BoundaryEnumerator,
@@ -1542,6 +1541,48 @@ func RunOnBoundaryPathTemplateFields[V View](
 			}
 			return out
 		})
+}
+
+// RunOnBoundaryComponentPathTemplateFields invokes check once per path template
+// the component entries of a Release write on the entries themselves, in the
+// order the enumerator returns them.
+//
+// The set is walked flat rather than per boundary, for the reason
+// [BoundaryComponentPathTemplateFieldEnumerator] states: the entry's id is its
+// identity, and a walk rooted at the declared scopes would never reach the
+// entries of a Release naming no scope.
+//
+// The locator is the entry's own, assembled through the shared authored-site rule
+// as [RunOnReleaseEdgeConfigurations] assembles it, with the field's key after
+// it: .spec.boundaries.<a>.components.<c>.<field> for an entry a boundary names
+// directly, .spec.boundaries.<a>.aggregates.<m>.components.<local>.<field> for one
+// a routing entry names, and .spec.components.<c>.<field> for an entry in the
+// boundary normalization synthesized. The container's key is repeated for each
+// level of a nested boundary, because that is how the document spells one. An id
+// carrying the locator dialect's separator stops the locator at the component
+// block, so the field reaches the author through the rule's detail there.
+func RunOnBoundaryComponentPathTemplateFields[V View](
+	cancelled Cancellation,
+	fields BoundaryComponentPathTemplateFieldEnumerator,
+	view V,
+	check Check[V, BoundaryComponentReferencePathTemplateFieldSubject],
+) ([]Objection, error) {
+	var out []Objection
+	for _, instance := range fields.BoundaryComponentPathTemplateFields() {
+		if err := cancelled.err(); err != nil {
+			return nil, err
+		}
+		keys := append(slices.Clone(instance.ComponentKeys), instance.Field)
+		out = append(out, check.Run(view, newBoundaryComponentReferencePathTemplateFieldSubject(
+			instance.SourceFile,
+			boundaryComponentReferencePathTemplateFieldCoordinates{
+				reference: instance.Reference,
+				field:     instance.Field,
+			},
+			authoredSiteSegments(boundaryNesting, instance.Site, keys...),
+		))...)
+	}
+	return out, nil
 }
 
 // RunOnNodeProvidesKeys invokes check once per key the provides enumerator offers

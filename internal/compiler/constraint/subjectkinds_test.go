@@ -1553,6 +1553,21 @@ var subjectKindBindings = map[SubjectKind]struct {
 			)
 		},
 	},
+	SubjectBoundaryComponentReferencePathTemplateField: {
+		iface: reflect.TypeOf((*BoundaryComponentReferencePathTemplateFieldSubject)(nil)).Elem(),
+		// The routed case, for the reason the component-reference row gives: the
+		// coordinate is the id the entry addresses, while the locator reaches the
+		// local name the routing entry writes and the field after it.
+		make: func(f string) Subject {
+			return newBoundaryComponentReferencePathTemplateFieldSubject(
+				f,
+				boundaryComponentReferencePathTemplateFieldCoordinates{reference: "data.reader", field: "subDirectory"},
+				[]string{
+					"spec", "boundaries", "prod", "aggregates", "data", "components", "reader", "subDirectory",
+				},
+			)
+		},
+	},
 	SubjectNodeProvidesKey: {
 		iface: reflect.TypeOf((*NodeProvidesKeySubject)(nil)).Elem(),
 		make: func(f string) Subject {

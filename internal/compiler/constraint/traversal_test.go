@@ -131,6 +131,13 @@ type traversalFixture struct {
 	// scope.
 	boundaryPathFields map[string][]string
 
+	// componentPathFields is the flat axis over the path templates a Release's
+	// component entries write on themselves. It carries each entry's site and keys
+	// whole, as the per-edge axis does, because the entry is reached on either of
+	// a boundary's two component axes or in the boundary normalization
+	// synthesized, and the three spell its block differently.
+	componentPathFields []BoundaryComponentPathTemplateFieldInstance
+
 	attachEmittedPaths         map[string][]AuthoredCoordinate
 	boundaryAttachEmittedPaths map[string][]AuthoredCoordinate
 }
@@ -232,6 +239,10 @@ func (f traversalFixture) AttachmentTemplateFields(
 
 func (f traversalFixture) BoundaryPathTemplateFields(boundary string) []string {
 	return f.boundaryPathFields[fixtureKey(boundary)]
+}
+
+func (f traversalFixture) BoundaryComponentPathTemplateFields() []BoundaryComponentPathTemplateFieldInstance {
+	return f.componentPathFields
 }
 
 func (f traversalFixture) ProvidesKeys(node string) []AuthoredCoordinate {
@@ -1085,6 +1096,42 @@ func newTraversalFixture() traversalFixture {
 			fixtureKey("prod/edge"): {"directory", "subDirectory"},
 		},
 
+		// The path templates the same Release's component entries write, one on
+		// each shape of site an entry has: a component the nested boundary names
+		// directly, one a routing entry names under its local name, one whose id a
+		// sub-module contributed and so carries the locator dialect's separator,
+		// and one in the boundary normalization synthesized. They are out of
+		// alphabetical order, so a sort anywhere in the traversal would be visible.
+		componentPathFields: []BoundaryComponentPathTemplateFieldInstance{
+			{
+				Reference:     "web",
+				Field:         "subDirectory",
+				Site:          AuthoredSite{ScopePath: "prod/edge"},
+				ComponentKeys: []string{"components", "web"},
+				SourceFile:    "release.yaml",
+			},
+			{
+				Reference:     "billing.api",
+				Field:         "subDirectory",
+				Site:          AuthoredSite{ScopePath: "prod/edge"},
+				ComponentKeys: []string{"aggregates", "billing", "components", "api"},
+				SourceFile:    "release.yaml",
+			},
+			{
+				Reference:     "data.reader",
+				Field:         "subDirectory",
+				Site:          AuthoredSite{ScopePath: "prod/edge"},
+				ComponentKeys: []string{"components", "data.reader"},
+				SourceFile:    "release.yaml",
+			},
+			{
+				Reference:  "web",
+				Field:      "subDirectory",
+				Site:       AuthoredSite{Component: "web"},
+				SourceFile: "release-flat.yaml",
+			},
+		},
+
 		// The SAME emitted name under two attachments on one node, for the reason the
 		// artifact axis above gives: two FeatureRecipes may each place a file under one
 		// name, nothing declares emitted names unique across documents, and a key
@@ -1433,6 +1480,26 @@ func traversalCases() []traversalCase {
 			want: []string{
 				"release.yaml|.spec.boundaries.prod.boundaries.edge.directory",
 				"release.yaml|.spec.boundaries.prod.boundaries.edge.subDirectory",
+			},
+		},
+		{
+			// The path templates component entries write on themselves, walked
+			// flat. Each names the entry's own block and then the field: inside the
+			// nested boundary under its components key, through the routing entry's
+			// keys for a component named under its local name, and at the top-level
+			// shape for an entry in the boundary normalization synthesized. The id a
+			// sub-module contributed carries the dialect's separator, so its locator
+			// names the components block and stops before the field.
+			kind: SubjectBoundaryComponentReferencePathTemplateField,
+			run: func(cancelled Cancellation, f traversalFixture, v traversalView) ([]Objection, error) {
+				return RunOnBoundaryComponentPathTemplateFields(cancelled, f, v,
+					raisingCheck[BoundaryComponentReferencePathTemplateFieldSubject]())
+			},
+			want: []string{
+				"release.yaml|.spec.boundaries.prod.boundaries.edge.components.web.subDirectory",
+				"release.yaml|.spec.boundaries.prod.boundaries.edge.aggregates.billing.components.api.subDirectory",
+				"release.yaml|.spec.boundaries.prod.boundaries.edge.components",
+				"release-flat.yaml|.spec.components.web.subDirectory",
 			},
 		},
 		{
@@ -2592,6 +2659,26 @@ func coordinateFlowCases() []coordinateFlowCase {
 			want: []string{
 				"prod/edge|directory",
 				"prod/edge|subDirectory",
+			},
+		},
+		{
+			// The reference is read back as the id the entry addresses and never as
+			// the local name or the truncated key its locator stops at, which is
+			// what a rule keys the text it reads by.
+			kind: SubjectBoundaryComponentReferencePathTemplateField,
+			seam: seamTraversal,
+			read: func(f traversalFixture) []string {
+				return readback(func(c Check[traversalView, BoundaryComponentReferencePathTemplateFieldSubject]) ([]Objection, error) {
+					return RunOnBoundaryComponentPathTemplateFields(nil, f, traversalView{}, c)
+				}, func(s BoundaryComponentReferencePathTemplateFieldSubject) string {
+					return s.ComponentReference() + "|" + s.PathTemplateField()
+				})
+			},
+			want: []string{
+				"web|subDirectory",
+				"billing.api|subDirectory",
+				"data.reader|subDirectory",
+				"web|subDirectory",
 			},
 		},
 		{

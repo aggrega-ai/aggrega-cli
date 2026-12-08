@@ -784,8 +784,9 @@ func pathTemplateScopeFor(field string) templateScope {
 	return pathTemplateDirectoryScope
 }
 
-// BoundaryPathTemplateField is one authored path template on a boundary: the
-// field it was written under, and the text as written.
+// BoundaryPathTemplateField is one authored path template on a boundary, or on a
+// component entry inside one: the field it was written under, and the text as
+// written.
 //
 // The two travel together because a surface deriving one from the other would be
 // free to differ from this one. The field is what a diagnostic quotes, what
@@ -793,40 +794,69 @@ func pathTemplateScopeFor(field string) templateScope {
 // reference set the text is checked against; the text is what that check parses.
 type BoundaryPathTemplateField struct {
 	// Field is the authored key the template was written under, which is also the
-	// label an author reads it back by. It is a single key at the boundary's own
-	// level rather than a composed label, so it spells its own locator segment.
+	// label an author reads it back by. It is a single key at the level of the
+	// block that holds it — the scope's own, or the component entry's — rather
+	// than a composed label, so it spells its own locator segment.
 	Field string
 
 	// Text is the template as written, before anything is evaluated.
 	Text string
 }
 
-// BoundaryPathTemplateFields presents every path template one boundary declares,
-// as the one enumeration of that set.
+// BoundaryPathTemplateFields presents every path template one boundary declares
+// on the scope itself.
 //
 // It is one home because three surfaces need the same answer: the axis a declared
 // rule over these fields is invoked along, the presentation that hands one field's
 // authored text to such a rule, and any caller asking which fields a boundary
 // wrote. Two enumerations would be free to differ on which fields they carry, and
 // a field either of them omitted would be silently unchecked with nothing
-// reporting it.
+// reporting it. The fields a component entry inside the scope writes are
+// presented by [BoundaryComponentPathTemplateFields], from the same list.
 //
 // A field the boundary leaves empty contributes nothing, which is the honest
 // reading rather than a filter: the operator authored no template there, and what
 // the render evaluates in its place is a default this package supplies. A rule
 // invoked over a compiler-supplied default would report a fault against text
 // nobody wrote.
-//
-// The order is fixed — the whole-boundary field before the per-component one —
-// so a caller reporting the first offending field reports the same field on every
-// run.
 func BoundaryPathTemplateFields(b types.Boundary) []BoundaryPathTemplateField {
+	return authoredPathTemplateFields(b.Directory, b.SubDirectory)
+}
+
+// BoundaryComponentPathTemplateFields presents every path template one component
+// entry of a Release writes on the entry itself.
+//
+// A component entry writes the per-component field alone. The whole-scope field
+// is evaluated once for the scope, so it has no per-component spelling, and the
+// entry hands the empty string for it to the one list both owners read — which is
+// what keeps the two owners from carrying two lists of path-template fields.
+//
+// The field the entry writes wins over the scope's own when the two are both
+// written, which is why it is enumerated as its own authored site rather than
+// folded into the scope's: the text the render evaluates for that component is
+// this one, and it is written under the entry's key, not the scope's.
+//
+// An entry leaving the field empty contributes nothing, for the reason the scope's
+// enumeration states: what the render evaluates in its place is the scope's
+// template or the default this package supplies, and neither is text written on
+// the entry.
+func BoundaryComponentPathTemplateFields(c types.BoundaryComponent) []BoundaryPathTemplateField {
+	return authoredPathTemplateFields("", c.SubDirectory)
+}
+
+// authoredPathTemplateFields is the one list of the path-template fields, in
+// their fixed order, paired with the text one block wrote under each.
+//
+// The order is fixed — the field evaluated once for the scope before the one
+// evaluated once per component — so a caller reporting the first offending field
+// reports the same field on every run.
+func authoredPathTemplateFields(directory, subDirectory string) []BoundaryPathTemplateField {
 	var out []BoundaryPathTemplateField
-	if b.Directory != "" {
-		out = append(out, BoundaryPathTemplateField{Field: pathTemplateDirectoryField, Text: b.Directory})
+	if directory != "" {
+		out = append(out, BoundaryPathTemplateField{Field: pathTemplateDirectoryField, Text: directory})
 	}
-	if b.SubDirectory != "" {
-		out = append(out, BoundaryPathTemplateField{Field: pathTemplateSubDirectoryField, Text: b.SubDirectory})
+	if subDirectory != "" {
+		out = append(out, BoundaryPathTemplateField{Field: pathTemplateSubDirectoryField, Text: subDirectory})
 	}
 	return out
 }

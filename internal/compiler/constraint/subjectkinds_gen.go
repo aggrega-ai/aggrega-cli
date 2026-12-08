@@ -157,6 +157,9 @@ const (
 	// SubjectBoundaryPathTemplateField is the subject kind (boundary, path-template-field).
 	SubjectBoundaryPathTemplateField SubjectKind = "(boundary, path-template-field)"
 
+	// SubjectBoundaryComponentReferencePathTemplateField is the subject kind (boundary-component-reference, path-template-field).
+	SubjectBoundaryComponentReferencePathTemplateField SubjectKind = "(boundary-component-reference, path-template-field)"
+
 	// SubjectNodeRecipeBoundaryBlock is the subject kind (node, recipe-boundary-block).
 	SubjectNodeRecipeBoundaryBlock SubjectKind = "(node, recipe-boundary-block)"
 
@@ -232,6 +235,7 @@ var SubjectKinds = []SubjectKindInfo{
 	{Kind: SubjectNodeAttachmentTemplateField, Coordinates: []string{"node", "attachment", "template-field"}, Traversal: TraversalPull},
 	{Kind: SubjectBoundaryAttachmentTemplateField, Coordinates: []string{"boundary", "attachment", "template-field"}, Traversal: TraversalPull},
 	{Kind: SubjectBoundaryPathTemplateField, Coordinates: []string{"boundary", "path-template-field"}, Traversal: TraversalPull},
+	{Kind: SubjectBoundaryComponentReferencePathTemplateField, Coordinates: []string{"boundary-component-reference", "path-template-field"}, Traversal: TraversalPull},
 	{Kind: SubjectNodeRecipeBoundaryBlock, Coordinates: []string{"node", "recipe-boundary-block"}, Traversal: TraversalPull},
 	{Kind: SubjectNodeArtifactsEntry, Coordinates: []string{"node", "artifacts-entry"}, Traversal: TraversalPull},
 	{Kind: SubjectNodeRecipeImportField, Coordinates: []string{"node", "recipe-import-field"}, Traversal: TraversalPull},

@@ -2730,19 +2730,16 @@ var BoundaryPathTemplateReadsOnlyAdmittedFields = constraint.Check[
 		v constraint.DescribedView,
 		s constraint.BoundaryPathTemplateFieldSubject,
 	) []constraint.Objection {
-		ref := classifyPathTemplate(s.PathTemplateField(), v.BoundaryAuthoredPathTemplateText(
-			s.BoundaryPath(), s.PathTemplateField(),
-		))
-		if ref.Fault != pathTemplateInvalidField {
+		detail, found := pathTemplateFindingDetail(
+			s.PathTemplateField(),
+			v.BoundaryAuthoredPathTemplateText(s.BoundaryPath(), s.PathTemplateField()),
+			pathTemplateInvalidField,
+			nil,
+		)
+		if !found {
 			return nil
 		}
-		caption, phrase := templateAdmittedSetPhrase(ref.Violation)
-		return []constraint.Objection{s.RaiseWith(
-			ErrPathTemplateInvalidField(),
-			constraint.Uncaptioned(ref.Violation.Ref.Path),
-			constraint.Captioned("written in", s.PathTemplateField()),
-			constraint.Captioned(caption, phrase),
-		)}
+		return []constraint.Objection{s.RaiseWith(ErrPathTemplateInvalidField(), detail...)}
 	},
 }
 
@@ -2780,20 +2777,132 @@ var BoundaryPathTemplateReadsOnlyDefinedKeys = constraint.Check[
 		v constraint.DescribedView,
 		s constraint.BoundaryPathTemplateFieldSubject,
 	) []constraint.Objection {
-		ref := classifyPathTemplate(s.PathTemplateField(), v.BoundaryAuthoredPathTemplateText(
-			s.BoundaryPath(), s.PathTemplateField(),
-		))
-		if ref.Fault != pathTemplateUnknownKey {
+		detail, found := pathTemplateFindingDetail(
+			s.PathTemplateField(),
+			v.BoundaryAuthoredPathTemplateText(s.BoundaryPath(), s.PathTemplateField()),
+			pathTemplateUnknownKey,
+			nil,
+		)
+		if !found {
 			return nil
 		}
-		caption, phrase := templateAdmittedSetPhrase(ref.Violation)
-		return []constraint.Objection{s.RaiseWith(
-			ErrTemplateUnknownRoot(),
-			constraint.Uncaptioned(ref.Violation.Ref.Path),
-			constraint.Captioned("written in", s.PathTemplateField()),
-			constraint.Captioned(caption, phrase),
-		)}
+		return []constraint.Objection{s.RaiseWith(ErrTemplateUnknownRoot(), detail...)}
 	},
+}
+
+// BoundaryComponentPathTemplateReadsOnlyAdmittedFields reports each path template
+// a component entry of a Release writes on the entry itself that names a
+// variable this surface does not offer.
+//
+// It is the question [BoundaryPathTemplateReadsOnlyAdmittedFields] asks, rooted
+// where the per-component field is written when a component entry writes it. The
+// entry's template wins over the scope's for that component, and it is written
+// under the entry's key, so it is a site of its own: the scope's rule reads the
+// scope's text and positions at the scope's key, and would reach neither. Both
+// rules hand the authored text and the field to the one classification, which
+// selects the reference set the render itself applies to the field, so the two
+// owners cannot come to admit different references.
+//
+// Its detail carries what the scope's rule carries, plus the component entry
+// captioned. The locator reaches the field only for an entry whose id carries no
+// separator and that the scope names directly: an entry a routing entry names is
+// located at the local name it was written under, which is not the id it
+// addresses, and an id a sub-module contributed stops the locator at the
+// component block. The caption is what names the entry in both.
+//
+// The bound beside it is left where it is, and stated so it does not read as
+// coverage: an entry writing no template carries nothing here, and what the
+// render evaluates for it in its place — the scope's template, which the scope's
+// rule reads, or the default this package supplies — is not text written on the
+// entry.
+var BoundaryComponentPathTemplateReadsOnlyAdmittedFields = constraint.Check[
+	constraint.DescribedView,
+	constraint.BoundaryComponentReferencePathTemplateFieldSubject,
+]{
+	Sentinel: ErrPathTemplateInvalidField(),
+	Severity: constraint.SeverityFatal,
+	Run: func(
+		v constraint.DescribedView,
+		s constraint.BoundaryComponentReferencePathTemplateFieldSubject,
+	) []constraint.Objection {
+		detail, found := pathTemplateFindingDetail(
+			s.PathTemplateField(),
+			v.BoundaryComponentAuthoredPathTemplateText(s.ComponentReference(), s.PathTemplateField()),
+			pathTemplateInvalidField,
+			[]constraint.DetailValue{constraint.Captioned("component", s.ComponentReference())},
+		)
+		if !found {
+			return nil
+		}
+		return []constraint.Objection{s.RaiseWith(ErrPathTemplateInvalidField(), detail...)}
+	},
+}
+
+// BoundaryComponentPathTemplateReadsOnlyDefinedKeys reports each path template a
+// component entry of a Release writes on the entry itself that names a key the
+// variable it reads through does not define.
+//
+// It is [BoundaryPathTemplateReadsOnlyDefinedKeys] rooted at the component entry,
+// for the reason the value above is the admitted-variable rule rooted there, and
+// its detail carries the component entry captioned for the reason that value
+// states.
+var BoundaryComponentPathTemplateReadsOnlyDefinedKeys = constraint.Check[
+	constraint.DescribedView,
+	constraint.BoundaryComponentReferencePathTemplateFieldSubject,
+]{
+	Sentinel: ErrTemplateUnknownRoot(),
+	Severity: constraint.SeverityFatal,
+	Run: func(
+		v constraint.DescribedView,
+		s constraint.BoundaryComponentReferencePathTemplateFieldSubject,
+	) []constraint.Objection {
+		detail, found := pathTemplateFindingDetail(
+			s.PathTemplateField(),
+			v.BoundaryComponentAuthoredPathTemplateText(s.ComponentReference(), s.PathTemplateField()),
+			pathTemplateUnknownKey,
+			[]constraint.DetailValue{constraint.Captioned("component", s.ComponentReference())},
+		)
+		if !found {
+			return nil
+		}
+		return []constraint.Objection{s.RaiseWith(ErrTemplateUnknownRoot(), detail...)}
+	},
+}
+
+// pathTemplateFindingDetail classifies one authored path template and returns
+// the detail a rule raises when the template carries fault, and false when it
+// carries any other fault or none.
+//
+// It is the one home of what the path-template rules say, so the owners a
+// template can be written on describe one fault in one shape: the offending
+// reference bare, the field it was written in captioned, ownerDetail after it,
+// and the set that was consulted captioned. The reference and the set are read
+// off the classification itself rather than restated, so what the build refuses
+// and what the author is told cannot disagree.
+//
+// ownerDetail is what the calling rule adds to name the block the field was
+// written on where the locator cannot. It is a positional argument rather than a
+// variadic so a rule cannot omit it silently; the scope's own rules supply none,
+// because the scope's key always reaches the field.
+//
+// The condition is raised by the calling rule rather than here, so each rule's
+// emission site names its own condition.
+func pathTemplateFindingDetail(
+	field, text string,
+	fault pathTemplateFault,
+	ownerDetail []constraint.DetailValue,
+) ([]constraint.DetailValue, bool) {
+	ref := classifyPathTemplate(field, text)
+	if ref.Fault != fault {
+		return nil, false
+	}
+	caption, phrase := templateAdmittedSetPhrase(ref.Violation)
+	detail := []constraint.DetailValue{
+		constraint.Uncaptioned(ref.Violation.Ref.Path),
+		constraint.Captioned("written in", field),
+	}
+	detail = append(detail, ownerDetail...)
+	return append(detail, constraint.Captioned(caption, phrase)), true
 }
 
 // RecipePublishesEveryDeclaredProvidesKey reports each key a component type's

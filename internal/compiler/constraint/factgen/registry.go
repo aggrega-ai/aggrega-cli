@@ -5939,11 +5939,46 @@ var facts = []factDecl{
 			"rules may read it, and handing over the text leaves that direction to " +
 			"the rule that needs it.\n\nIt covers what the SCOPE declares and says " +
 			"so rather than leaving the bound implied. The same field may be " +
-			"overridden on a component inside the scope, which no boundary key " +
-			"enumerates, so that text is not answered here; and a field the operator " +
-			"left empty carries nothing, because what the render evaluates in its " +
-			"place is a default this compiler supplies rather than anything anybody " +
-			"authored.",
+			"written on a component entry inside the scope, which wins over the " +
+			"scope's own for that component; that text is a separate authored site " +
+			"and is answered by the fact keyed at the component entry, not here. A " +
+			"field the operator left empty carries nothing, because what the render " +
+			"evaluates in its place is a default this compiler supplies rather than " +
+			"anything anybody authored.",
+	},
+	{
+		Name:        "boundary-component-authored-path-template-text",
+		Stage:       "described",
+		SourceField: "renderer.BoundaryComponentPathTemplateFields(c)",
+		Subject:     []string{"boundary-component-reference", "path-template-field"},
+		Params: []paramDecl{
+			{Name: "reference", Type: "string"},
+			{Name: "field", Type: "string"},
+		},
+		Returns: "string",
+		Doc: "BoundaryComponentAuthoredPathTemplateText is the template text one " +
+			"component entry of a Release writes for one of its path fields, as " +
+			"written and before anything is evaluated.\n\nIt is the second " +
+			"authoring site of the per-component field, beside the scope's own, " +
+			"and the one that wins for the component when both are written. It is " +
+			"a fact of its own rather than an answer of the scope's, because the " +
+			"text sits under the entry's key and not the scope's: a reader handed " +
+			"the scope's text for this field would judge a template the render " +
+			"never evaluates for that component.\n\nIt is keyed by the entry's " +
+			"reference and not by the scope holding it, on the reading the " +
+			"component-reference coordinate already carries: the reference names " +
+			"exactly one entry across the whole Release, because the rule refusing " +
+			"a document that places one component twice is asked when the Release " +
+			"loads, so the scope positions a finding and keys nothing. A scope " +
+			"normalization synthesizes for a Release naming no scope holds entries " +
+			"like any other, which a key on the declared scopes would have left " +
+			"unreachable.\n\nThe field is a coordinate and the fact is the text, " +
+			"on the readings the scope's own path-template fact states: which " +
+			"reference set applies follows from the field, and handing over text " +
+			"leaves the direction of any analysis to the rule that needs it. An " +
+			"entry leaving the field empty carries nothing, because what the " +
+			"render evaluates in its place is the scope's template or a default " +
+			"this compiler supplies, and neither is text written on the entry.",
 	},
 	{
 		Name:        "provider-artifact-template-delimiters",

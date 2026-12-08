@@ -374,9 +374,10 @@ func TestThePathTemplateEnumerationCarriesWhatTheScopeWrote(t *testing.T) {
 // TestThePathTemplateRuleAndTheEvaluationShareOneDecision holds the two
 // enforcement paths to the one classification they route through.
 //
-// The evaluation beneath the declaration is retained deliberately — it reaches a
-// per-component override of the same field, which no boundary key enumerates, and
-// it runs where a render holds no Release document for the axis to walk. Two
+// The evaluation beneath the declaration is retained deliberately — it reaches the
+// default this package supplies where neither a scope nor a component entry
+// writes a template, and it runs where a render holds no Release document for the
+// axes to walk. Two
 // paths for one rule is dis-unification unless they share the decision, and the
 // agreement is exactly what would hide a later divergence. So this asserts they
 // report the SAME identity for the same text rather than that they both refuse.

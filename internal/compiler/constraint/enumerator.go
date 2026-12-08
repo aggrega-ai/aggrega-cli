@@ -1422,6 +1422,67 @@ type BoundaryPathTemplateFieldEnumerator interface {
 	BoundaryPathTemplateFields(boundary string) []string
 }
 
+// BoundaryComponentPathTemplateFieldInstance is one path template a Release writes
+// on a component entry: the entry it was written on, the field it was written
+// under, and where the entry sits in the document.
+//
+// The site and the keys are provenance and key nothing, the division
+// [BoundaryComponentReferenceInstance] already draws, and they are spelled as
+// [ReleaseEdgeConfigurationInstance] spells them: both reach an element written
+// inside a component entry's own block, so the entry is located by one rule
+// whichever element of it a finding is about, and the element's own key follows
+// the entry's keys.
+type BoundaryComponentPathTemplateFieldInstance struct {
+	// Reference is the id the entry addresses in the flattened composition,
+	// which is the coordinate every fact keyed at this entry takes.
+	Reference string
+
+	// Field is the authored key the template was written under, one segment at
+	// the entry's own level.
+	Field string
+
+	// Site names the boundary the entry sits in, and the component key it was
+	// written under when the entry sits in the boundary normalization
+	// synthesized.
+	//
+	// An empty scope path is that synthesized boundary. It is not a scope any
+	// file spells, so an entry under one names the top-level shape the author did
+	// write — the collapse [AuthoredSite] already declares.
+	Site AuthoredSite
+
+	// ComponentKeys are the authoring keys reaching the entry's own block from
+	// inside its boundary — the component container and the key the author
+	// wrote, or the routing container, the module, the component container and
+	// the local name for a component a routing entry names — and nothing at all
+	// for an entry in the synthesized boundary, where the component travels on
+	// the site instead.
+	ComponentKeys []string
+
+	// SourceFile is the workspace-relative Release document the entry was written
+	// in, empty when it has no single-file origin.
+	SourceFile string
+}
+
+// BoundaryComponentPathTemplateFieldEnumerator supplies the path templates the
+// component entries of a Release write on the entries themselves.
+//
+// It is a flat axis rather than one nested under the boundary set, for the reason
+// [BoundaryComponentReferenceEnumerator] is flat: the entry's id is its identity
+// across the whole Release, so the boundary positions a finding and keys nothing.
+// Nesting it under the boundary axis would also inherit that axis's exclusion of
+// the scope the compiler synthesizes, which is where every entry of a Release
+// naming no scope lives.
+//
+// It enumerates what the DOCUMENT writes and never what some rule is about, for
+// the reason the scope's own path-template axis states. An entry writing no path
+// template contributes nothing.
+type BoundaryComponentPathTemplateFieldEnumerator interface {
+	// BoundaryComponentPathTemplateFields returns every path template the
+	// Release's component entries write, in a deterministic order the
+	// implementation declares.
+	BoundaryComponentPathTemplateFields() []BoundaryComponentPathTemplateFieldInstance
+}
+
 // ProvidesKeyEnumerator supplies the keys one node's Recipe provides.
 type ProvidesKeyEnumerator interface {
 	// ProvidesKeys returns a node's provides keys, in a deterministic order the

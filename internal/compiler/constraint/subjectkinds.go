@@ -1938,6 +1938,81 @@ func newBoundaryPathTemplateFieldSubject(
 	}
 }
 
+// BoundaryComponentReferencePathTemplateFieldSubject is the subject of a check
+// invoked once per path template one component entry of a Release writes on the
+// entry itself.
+//
+// It is the per-component authoring site of a field [BoundaryPathTemplateFieldSubject]
+// carries on the scope. The entry's own template wins over the scope's for that
+// component when both are written, and it is written under the entry's key
+// rather than the scope's, so it is a site of its own: a kind rooted at the scope
+// would present the scope's text, which the render does not evaluate for that
+// component, and would position a finding at a key the author did not write the
+// offending text under.
+//
+// It is keyed by the entry's reference rather than nested under the scope, for
+// the reason [BoundaryComponentReferenceSubject] states: the reference names
+// exactly one entry across the whole Release, so the scope positions a finding
+// and keys nothing. That is also what lets the kind reach the entries of a
+// Release naming no scope at all, which sit in a scope normalization synthesizes
+// and no walk over the declared scopes visits.
+//
+// The innermost coordinate is the authored field, for the reason the scope's own
+// kind gives: a field added to the set is enumerated with no kind, fact,
+// traversal entry or declaration moving. A component entry writes one such field
+// today, and the coordinate is what selects the reference set it is checked
+// against.
+//
+// A rule over this kind owes the reference in its detail, for the reason the
+// component-reference kind gives: on the routed axis the locator reaches the
+// local name rather than the id the entry addresses, and on the direct axis an id
+// a sub-module contributed carries the locator dialect's separator, so the
+// locator names the component block and stops before the field.
+type BoundaryComponentReferencePathTemplateFieldSubject interface {
+	Subject
+
+	// ComponentReference is the id the entry addresses in the flattened
+	// composition, as every keyed fact takes it, spelled as
+	// [BoundaryComponentReferenceSubject.ComponentReference] spells it.
+	ComponentReference() string
+
+	// PathTemplateField is the authored field the check was invoked for, spelled
+	// the way the Release document writes it.
+	PathTemplateField() string
+
+	boundaryComponentReferencePathTemplateField()
+}
+
+type boundaryComponentReferencePathTemplateFieldSubject struct {
+	provenance
+	boundaryComponentReferencePathTemplateFieldCoordinates
+}
+
+type boundaryComponentReferencePathTemplateFieldCoordinates struct {
+	reference string
+	field     string
+}
+
+func (boundaryComponentReferencePathTemplateFieldSubject) boundaryComponentReferencePathTemplateField() {
+}
+
+func (s boundaryComponentReferencePathTemplateFieldSubject) ComponentReference() string {
+	return s.reference
+}
+
+func (s boundaryComponentReferencePathTemplateFieldSubject) PathTemplateField() string {
+	return s.field
+}
+
+func newBoundaryComponentReferencePathTemplateFieldSubject(
+	sourceFile string, coordinates boundaryComponentReferencePathTemplateFieldCoordinates, segments []string,
+) BoundaryComponentReferencePathTemplateFieldSubject {
+	return boundaryComponentReferencePathTemplateFieldSubject{
+		provenance: newProvenance(sourceFile, segments...),
+		boundaryComponentReferencePathTemplateFieldCoordinates: coordinates,
+	}
+}
+
 // NodeProvidesKeySubject is the subject of a check invoked once per key a node's
 // Recipe provides.
 type NodeProvidesKeySubject interface {

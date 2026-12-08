@@ -1322,9 +1322,10 @@ func runAuthoredTemplateFieldRule(
 	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "template fields that reach outside the context they are evaluated against"))
 }
 
-// authoredPathTemplateAxes is the axis pair the rules over an authored path
-// template are invoked once per: the boundary set a Release declares, and the
-// path fields each of those boundaries writes.
+// authoredPathTemplateAxes is the axis set the rules over an authored path
+// template are invoked once per: the boundary set a Release declares, the path
+// fields each of those boundaries writes, and the path fields the Release's
+// component entries write on the entries themselves.
 //
 // It is a fifth set beside the four above rather than more members of any of
 // them, for the reason the locals, provides and template-field sets are their
@@ -1334,21 +1335,21 @@ func runAuthoredTemplateFieldRule(
 // exactly what a rule that ran and approved reports. It is separate from the
 // template-field set because the axes are separate: that one enumerates the
 // template fields of a FeatureRecipe an attachment binds, this one the path
-// fields of the scope itself, and a value satisfying one does not satisfy the
-// other.
+// fields a Release writes, and a value satisfying one does not satisfy the other.
 //
-// Naming both axes together is what makes the inner one un-skippable: a value
-// supplying boundaries but no field enumeration does not compile here, so these
-// rules cannot be invoked over an empty subject set by a caller that merely
-// forgot one axis.
+// Naming the axes together is what makes each un-skippable: a value supplying
+// boundaries but no field enumeration, or the scope's fields but not the
+// component entries', does not compile here, so these rules cannot be invoked
+// over an empty subject set by a caller that merely forgot one axis.
 type authoredPathTemplateAxes interface {
 	constraint.BoundaryEnumerator
 	constraint.BoundaryPathTemplateFieldEnumerator
+	constraint.BoundaryComponentPathTemplateFieldEnumerator
 }
 
 // runAuthoredPathTemplateRule invokes the rules declared over the path templates
-// each boundary of a Release writes, and returns what they raised as the
-// render's halt.
+// a Release writes — on each boundary, and on each component entry inside one —
+// and returns what they raised as the render's halt.
 //
 // It runs before anything is evaluated, which is what the rules read for: a
 // reference these rules refuse is one whose value is never produced, so the
@@ -1359,13 +1360,15 @@ type authoredPathTemplateAxes interface {
 // # One declaration per field, one rule per fault
 //
 // The rules are invoked once per path template, so a Release reaching outside
-// what a scope may name in both of its fields raises two objections and an
-// operator corrects both from one build. That is wider than the evaluation-time
-// refusal beneath this, which stops at the first template it reaches — and each
-// objection carries its own position, the scope's own key inside the Release
-// document, which is why they are not folded into one message: a position is
-// something an operator navigates to, and a single message naming several can be
-// navigated to none.
+// what a scope may name in both of its fields, or in the fields of several of its
+// component entries, raises one objection for each and an operator corrects them
+// all from one build. That is wider than the evaluation-time refusal beneath
+// this, which stops at the first template it reaches — and each objection
+// carries its own position, the key inside the Release document the template was
+// written under, which is why they are not folded into one message: a position
+// is something an operator navigates to, and a single message naming several can
+// be navigated to none. The scope's findings and the component entries' are
+// joined into one halt for the same reason.
 //
 // Both rules over the axis are asked, because they are separate findings with
 // separate remedies: one names a variable this surface does not offer, which the
@@ -1375,16 +1378,14 @@ type authoredPathTemplateAxes interface {
 //
 // # What this does NOT reach, stated because an unstated bound reads as coverage
 //
-// The axis is the boundaries the Release declares. The per-component field is
-// authored beneath a component inside a scope, at a coordinate no boundary key
-// enumerates, so the rules are not invoked over it; and the default this package
-// supplies where a scope writes nothing is not authored text at all, so it is not
-// enumerated. Both owners keep the refusal the render makes when it evaluates
-// the template, which is retained for exactly this reason and shares these rules'
-// decision rather than re-implementing it.
+// The default this package supplies where neither a scope nor a component entry
+// writes a template is not authored text at all, so it is not enumerated. It
+// keeps the refusal the render makes when it evaluates the template, which is
+// retained for that reason, and for a render holding no Release document for the
+// axes to walk, and shares these rules' decision rather than re-implementing it.
 //
-// So what the declaration adds is a position and a breadth on one owner, never
-// a refusal the build did not already make.
+// So what the declaration adds is a position and a breadth, never a refusal the
+// build did not already make.
 //
 // The cancellation signal is the caller's own, so a long walk over a large
 // Release stops within one boundary of the caller asking it to.
@@ -1420,6 +1421,28 @@ func runAuthoredPathTemplateRule(
 		return err
 	}
 	if unrouted := found.record(BoundaryPathTemplateReadsOnlyDefinedKeys.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
+
+	objections, err = constraint.RunOnBoundaryComponentPathTemplateFields(
+		ctx.Err, coordinates, view,
+		BoundaryComponentPathTemplateReadsOnlyAdmittedFields,
+	)
+	if err != nil {
+		return err
+	}
+	if unrouted := found.record(BoundaryComponentPathTemplateReadsOnlyAdmittedFields.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
+
+	objections, err = constraint.RunOnBoundaryComponentPathTemplateFields(
+		ctx.Err, coordinates, view,
+		BoundaryComponentPathTemplateReadsOnlyDefinedKeys,
+	)
+	if err != nil {
+		return err
+	}
+	if unrouted := found.record(BoundaryComponentPathTemplateReadsOnlyDefinedKeys.Severity, objections); unrouted != nil {
 		return cmp.Or(selfReportRefusalOf(view), unrouted)
 	}
 

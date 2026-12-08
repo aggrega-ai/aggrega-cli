@@ -235,6 +235,10 @@ spec:
                 # this file, so the locator names these keys and the id reaches
                 # a rule as the subject's own coordinate.
                 api:
+                  # A per-component path template on a component named inside
+                  # a routing entry, which its locator reaches through the
+                  # routing entry's keys.
+                  subDirectory: "{{ .capability }}/billing"
                   annotations:
                     feature.myco/tls:
                       issuer: internal
@@ -267,6 +271,9 @@ spec:
             # declared and left unbound. A connection drawn here is authored on
             # the Release, so its locator names this entry.
             web:
+              # A per-component path template, written on the component entry
+              # rather than on the scope and winning over the scope's own.
+              subDirectory: "{{ .capability }}/{{ .component_id }}"
               # An annotation whose key carries the locator dialect's separator,
               # which an annotation key conventionally does. A locator over it
               # names this block and stops, because a segment the dialect cannot
@@ -294,7 +301,8 @@ spec:
             # key therefore carries the locator dialect's separator, so a locator
             # over it names this block and stops — which is what the walk
             # confirms, and why the entry sits here rather than being implied.
-            data.reader: {}
+            data.reader:
+              subDirectory: shared
             # The same component the routing entry above already names, written
             # here a second time under the id it carries once the composition is
             # flattened. One boundary reaching one component through both of its
@@ -336,6 +344,9 @@ spec:
   aggregate: storefront
   components:
     web:
+      # A per-component path template in the single-scope form, located at
+      # this top-level shape rather than at any boundary.
+      subDirectory: "{{ .capability }}"
       features:
         tls:
           infra:

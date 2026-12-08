@@ -608,6 +608,60 @@ func (c *describedStageCoordinates) BoundaryPathTemplateFields(boundary string) 
 	return out
 }
 
+// BoundaryComponentPathTemplateFields returns every path template the Release's
+// component entries write on the entries themselves, in the Release's own order:
+// an enclosing boundary's entries before those of the boundaries nested inside
+// it, and within one boundary the order its entries are declared in.
+//
+// The entries are read through [releaseComponentEntries], which includes those a
+// Release naming no scope writes at its top level, and each entry's fields come
+// from [BoundaryComponentPathTemplateFields] — the same enumeration the
+// presentation answers from — so a field presented here is one the presentation
+// can answer. An entry writing no path template contributes nothing.
+//
+// Each coordinate takes its site and keys from the entry's own
+// [resolver.ReleaseComponentEntry.Site], the one spelling of where a Release
+// component entry sits, and is positioned at the Release document.
+func (c *describedStageCoordinates) BoundaryComponentPathTemplateFields() []constraint.BoundaryComponentPathTemplateFieldInstance {
+	var out []constraint.BoundaryComponentPathTemplateFieldInstance
+	for _, entry := range releaseComponentEntries(c.release) {
+		fields := BoundaryComponentPathTemplateFields(entry.Component)
+		if len(fields) == 0 {
+			continue
+		}
+		site, keys := entry.Site()
+		for _, field := range fields {
+			out = append(out, constraint.BoundaryComponentPathTemplateFieldInstance{
+				Reference:     entry.NodeID,
+				Field:         field.Field,
+				Site:          site,
+				ComponentKeys: keys,
+				SourceFile:    c.releaseFile,
+			})
+		}
+	}
+	return out
+}
+
+// releaseComponentEntries returns every component entry a Release writes, through
+// the one walk that reconciles the two axes a boundary names components on.
+//
+// The Release is normalized first, so the entries a Release naming no scope
+// writes at its top level are reached in the scope normalization synthesizes for
+// them. The walk keys no step on that scope's name, and a Release already
+// normalized is handed back unchanged.
+//
+// One home because two consumers need it — the axis over the entries' path
+// templates and the presentation that answers one entry's text — and a component
+// the two found differently would be enumerated with no text, or carry text
+// nothing was invoked for.
+func releaseComponentEntries(release *types.Release) []resolver.ReleaseComponentEntry {
+	if release == nil {
+		return nil
+	}
+	return resolver.ReleaseComponentEntries(types.NormalizeRelease(release).Release())
+}
+
 // walkBoundaries visits every declared boundary with the path it is named by,
 // descending into nested scopes, in the Release's own order, through the one walk
 // every stage enumerates a Release's boundaries by.
@@ -719,6 +773,7 @@ var (
 	_ renderedNameAxes                                    = (*describedStageCoordinates)(nil)
 	_ authoredLocalsAxes                                  = (*describedStageCoordinates)(nil)
 	_ crossBoundaryLinkAxis                               = (*describedStageCoordinates)(nil)
+	_ authoredPathTemplateAxes                            = (*describedStageCoordinates)(nil)
 	_ constraint.NodeEnumerator                           = (*describedStageCoordinates)(nil)
 	_ constraint.EdgeEnumerator                           = (*describedStageCoordinates)(nil)
 	_ constraint.ProvidesKeyEnumerator                    = (*describedStageCoordinates)(nil)

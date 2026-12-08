@@ -795,6 +795,32 @@ func (v *describedView) BoundaryAuthoredPathTemplateText(boundary string, field 
 	return ""
 }
 
+// BoundaryComponentAuthoredPathTemplateText returns the template text one
+// component entry of a Release writes for one of its path fields, as written and
+// before anything is evaluated.
+//
+// It is answered from the same enumeration the field axis is built from, and the
+// entry is found through the same walk that axis enumerates entries by, so a
+// field that axis presents is a field this can answer. The reference names one
+// entry across the whole Release, which is why the scope holding it is not asked
+// for. A reference or field the enumeration does not carry answers empty, which
+// is the honest reading: nothing reaching here that the document does not write
+// names anything.
+func (v *describedView) BoundaryComponentAuthoredPathTemplateText(reference string, field string) string {
+	for _, entry := range releaseComponentEntries(v.release) {
+		if entry.NodeID != reference {
+			continue
+		}
+		for _, written := range BoundaryComponentPathTemplateFields(entry.Component) {
+			if written.Field == field {
+				return written.Text
+			}
+		}
+		return ""
+	}
+	return ""
+}
+
 // ArtifactsEntryImportReference returns the library reference one entry of a
 // node's own artifacts block was authored with, as written and before anything
 // resolves it.
