@@ -22,6 +22,10 @@
 // survives parse and emission round-trip, a load-bearing property for
 // the deterministic-output invariant.
 //
+// The entity types are defined against go.yaml.in/yaml/v3; a decode through
+// gopkg.in/yaml.v3 returns empty ordered maps, so no Go file of the module
+// imports it and a test enforces that.
+//
 // WalkInstanceTree is the shared descent over a tree of containers holding
 // named component instances. Both such trees live here — Subsystem over
 // ComponentInstance in the Aggregate, Boundary over BoundaryComponent in
