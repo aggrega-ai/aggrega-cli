@@ -169,6 +169,13 @@ func NewDefaultOCIPuller(wsCfg workspaceconfig.Config) OCIPuller {
 //
 // A nil screen yields the unscreened puller, so this is the single construction
 // path and the screened and unscreened forms cannot drift.
+//
+// The screen covers one registry host: the workspace's default registry, read
+// through Config.DefaultRegistryLocation. A bare identity resolves from that
+// registry alone, because no pull entrypoint takes a registry argument, so the
+// screen is never asked about a reference under another host. The inspect
+// withdrawal advisory reads the same default registry's index through the same
+// accessor, so pull and inspect report withdrawals for the same host.
 func NewOCIPullerWithRetractionScreen(wsCfg workspaceconfig.Config, screen RetractionScreen) OCIPuller {
 	httpClient, err := egress.HTTPClient(wsCfg)
 	if err != nil {

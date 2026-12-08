@@ -163,6 +163,9 @@ func latestDeprecationView(deps []registryindex.VersionDeprecation) (deprecation
 // shares a repository path. The index is kept per host, so it is read by the
 // default's host, and the repository is the one the location rule places under
 // the default's repository path, where a pull fetches the entity.
+//
+// The default is read through Config.DefaultRegistryLocation, the accessor the
+// pull's withdrawal screen reads, so pull and inspect cover the same host.
 var lookupEntityDeprecation = func(rw *workspaceconfig.ResolvedWorkspace, kind, provider, name string) (deprecationView, bool) {
 	location := rw.Config().DefaultRegistryLocation()
 	lookup := newRepoDeprecationLookup(rw, location.Host)
