@@ -103,12 +103,19 @@ func (l *AdvisoryLog) Entries() []renderer.Diagnostic {
 	return out
 }
 
-// WarningLine is the line a display shows for one warning-tier advisory: the
+// WarningLine is what a display shows for one warning-tier advisory: the
 // indented "warning:" label and the entry as the one formatter every surface
-// displaying this channel reads renders it ([renderer.RenderDiagnosticText]). It
-// carries no line break, so a caller holding a list of lines appends it as one.
+// displaying this channel reads renders it ([renderer.RenderDiagnosticText]). An
+// entry carrying a remediation hint adds a second line under it, `  suggestion:`
+// and the hint, so the advice a guest sent is read where the advisory is. It
+// carries no trailing line break, so a caller holding a list of entries appends
+// it as one.
 func WarningLine(d renderer.Diagnostic) string {
-	return "  warning: " + renderer.RenderDiagnosticText(d)
+	line := "  warning: " + renderer.RenderDiagnosticText(d)
+	if d.Suggest != "" {
+		line += "\n  suggestion: " + d.Suggest
+	}
+	return line
 }
 
 // display is where the run's displays write: the writer the caller supplied on

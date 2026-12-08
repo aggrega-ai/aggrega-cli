@@ -268,3 +268,37 @@ func TestRenderDiagnosticText_LocationForms(t *testing.T) {
 		}
 	}
 }
+
+// TestTerminalAdvisoryShowsTheGuestsSuggestion proves the remediation hint a guest
+// sends travels to the terminal: every terminal advisory path prints it on a second
+// line under the advisory, and an advisory with no hint prints the one line it
+// always has.
+func TestTerminalAdvisoryShowsTheGuestsSuggestion(t *testing.T) {
+	t.Parallel()
+	hinted := renderer.Diagnostic{
+		Severity: abi.SeverityWarn,
+		Message:  "the field is ignored",
+		Suggest:  "set X",
+		Location: &renderer.DiagnosticLocation{Instance: "api", Kind: "compose"},
+	}
+	plain := hinted
+	plain.Suggest = ""
+
+	const wantFirst = `  warning: node "api" (provider "compose"): the field is ignored`
+	if got, want := WarningLine(hinted), wantFirst+"\n  suggestion: set X"; got != want {
+		t.Errorf("WarningLine with a hint = %q, want %q", got, want)
+	}
+	if got := WarningLine(plain); got != wantFirst {
+		t.Errorf("WarningLine without a hint = %q, want it unchanged: %q", got, wantFirst)
+	}
+
+	var shown bytes.Buffer
+	emitRenderWarnings(&shown, &renderer.RenderResult{
+		Warnings:    []renderer.Diagnostic{hinted},
+		Diagnostics: []renderer.Diagnostic{hinted, plain},
+	}, false)
+	block := wantFirst + "\n  suggestion: set X\n"
+	if want := block + block + wantFirst + "\n"; shown.String() != want {
+		t.Errorf("emitRenderWarnings wrote %q, want %q", shown.String(), want)
+	}
+}

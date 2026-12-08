@@ -246,12 +246,14 @@ type buildResultPayload struct {
 // KeyPath is the path to the offending key in the authored document, present when
 // the finding names one — a finding about the shape of the deployed topology
 // rather than about a line of authoring names no key, and its message says what it
-// concerns instead.
+// concerns instead. Suggest is the remediation hint the advisory's producer sent,
+// present when it sent one.
 type buildAdvisory struct {
 	Severity string `json:"severity"`
 	Message  string `json:"message"`
 	Code     string `json:"code,omitempty"`
 	KeyPath  string `json:"key_path,omitempty"`
+	Suggest  string `json:"suggest,omitempty"`
 }
 
 // buildRefusal is the refusal a pipeline run stopped on, as the build tool
@@ -354,6 +356,7 @@ func buildAdvisories(advisories []renderer.Diagnostic) []buildAdvisory {
 			Severity: d.Severity,
 			Message:  renderer.RenderDiagnosticText(d),
 			Code:     d.Code,
+			Suggest:  d.Suggest,
 		}
 		if d.Location != nil {
 			entry.KeyPath = d.Location.KeyPath

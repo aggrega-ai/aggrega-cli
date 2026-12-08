@@ -10,6 +10,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 )
 
 // The tool surface's half of the one advisory channel.
@@ -323,5 +327,32 @@ func TestBuildRefusalFilesKeyOnTheWire(t *testing.T) {
 	}
 	if got := string(bytes.TrimSpace(raw)); got != "[]" {
 		t.Errorf("the refusal's files key = %s; want [] (an empty list, never null)", got)
+	}
+}
+
+// TestBuildAdvisoriesCarryTheGuestsSuggestion proves a build advisory reports the
+// remediation hint a guest sent in its own field, beside the message, as the lint
+// tool's findings do, and omits the field when the advisory carries none.
+func TestBuildAdvisoriesCarryTheGuestsSuggestion(t *testing.T) {
+	t.Parallel()
+	raw, err := json.Marshal(buildAdvisories([]renderer.Diagnostic{
+		{Severity: abi.SeverityWarn, Message: "hinted", Suggest: "set X"},
+		{Severity: abi.SeverityWarn, Message: "plain"},
+	}))
+	if err != nil {
+		t.Fatalf("marshal advisories: %v", err)
+	}
+	var got []map[string]any
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("unmarshal advisories: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("got %d advisories, want 2: %s", len(got), raw)
+	}
+	if got[0]["suggest"] != "set X" {
+		t.Errorf("hinted advisory suggest = %v, want %q: %s", got[0]["suggest"], "set X", raw)
+	}
+	if _, present := got[1]["suggest"]; present {
+		t.Errorf("an advisory with no hint carries a suggest field: %s", raw)
 	}
 }

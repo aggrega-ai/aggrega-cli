@@ -487,21 +487,22 @@ func (o Options) emitsSomethingToApply() bool {
 // This is a pure display pass over out-of-band diagnostics and never touches the
 // rendered bytes.
 //
-// Both streams render through [renderer.RenderDiagnosticText], the one formatter
-// every surface that displays this channel reads, so an advisory has one wording
-// in a terminal and in an editor. The two are printed as two groups rather than
+// Both streams render through [WarningLine], which formats the advisory with
+// [renderer.RenderDiagnosticText], the one formatter every surface that displays
+// this channel reads, so an advisory has one wording in a terminal and in an
+// editor. The two are printed as two groups rather than
 // as one because a display treats them differently — the first unconditionally,
 // the second subject to the suppression above — and because the carrier's own
 // order is this order.
 func emitRenderWarnings(w io.Writer, result *renderer.RenderResult, suppressUnsupportedFields bool) {
 	for _, warning := range result.Warnings {
-		fmt.Fprintf(w, "  warning: %s\n", renderer.RenderDiagnosticText(warning))
+		fmt.Fprintln(w, WarningLine(warning))
 	}
 	for _, d := range result.Diagnostics {
 		if suppressUnsupportedFields && d.Code == renderer.UnsupportedFieldCode {
 			continue
 		}
-		fmt.Fprintf(w, "  warning: %s\n", renderer.RenderDiagnosticText(d))
+		fmt.Fprintln(w, WarningLine(d))
 	}
 }
 
