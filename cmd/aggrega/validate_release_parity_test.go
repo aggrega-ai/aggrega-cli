@@ -30,6 +30,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
+	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -440,7 +441,15 @@ func streamedFinding(err error) cliFinding {
 // carries and what was printed, and a reading that asked the renderer would
 // compare the renderer with itself. A wrapping frame between two envelopes adds no
 // fact of its own here, because the frame below it is what the output reports.
+//
+// A validation failure (*validator.ValidationError) is read as the envelope the
+// CLI shows it as: its own conversion carries the position in the source pointer
+// and the message without it, so those two are the facts to find, not its one-line
+// text, which names the position inside the sentence.
 func cliFindingFacts(err error) []string {
+	if ve, ok := err.(*validator.ValidationError); ok {
+		err = ve.ToCompilerError()
+	}
 	if _, ok := err.(*cerrors.CompilerError); !ok {
 		return []string{err.Error()}
 	}
