@@ -332,7 +332,6 @@ func (e *ValidationError) position() string {
 // this failure contributes and in what order — never the shape they are
 // rendered in.
 func (e *ValidationError) message() string {
-
 	values := make([]string, 0, 5)
 	values = append(values, e.entity())
 	if e.detail.Rule != "" {

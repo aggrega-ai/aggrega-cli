@@ -2452,10 +2452,6 @@ func (c *Catalog) resolveAllExtendsFrom(parents extendsParents) []*validator.Val
 			JSONSchema: validator.CompileSchemaForMerge(feat.Spec.Schema, schemaLibraries),
 		}
 		inh := validator.ResolveFeatureSchemaChain(rootEntry, featEntryLookup)
-		if len(inh.Errors) > 0 {
-			errs = append(errs, inh.Errors...)
-			continue
-		}
 		storeEffective(name, validator.CompositionFromResult(feat.Metadata.Name, inh))
 	}
 

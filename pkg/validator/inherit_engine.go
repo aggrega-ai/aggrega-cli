@@ -6,7 +6,6 @@ package validator
 import (
 	"github.com/google/jsonschema-go/jsonschema"
 
-	"github.com/aggrega-ai/aggrega-cli/pkg/validator/envelope"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator/merger"
 )
 
@@ -19,10 +18,9 @@ import (
 // ResolveComponentExtends and ResolveFeatureExtends, which is the single
 // home for that mechanic.
 //
-// It carries no entity kind either. A failure resolving this chain is
-// reported against a kind ResolveFeatureSchemaChain names for itself, so the
-// authoring surface every diagnostic from this tier is attributed to is read
-// from one declaration rather than from whatever each entry was built with.
+// It carries no entity kind either: this tier composes Feature chains and no
+// others, because an extending Component inherits its base's pillar block
+// verbatim and has nothing to compose.
 type CatalogEntry struct {
 	URI     string // e.g. "core/api-server:1.0.0"
 	Extends string // parent URI, empty if no inheritance
@@ -36,51 +34,40 @@ type CatalogEntry struct {
 	JSONSchema *jsonschema.Schema
 }
 
-// InheritanceResult holds the output of resolving an extends chain.
+// InheritanceResult holds the output of composing an extends chain's schemas.
 //
 // MergedJSONSchema carries the composed chain schema when any chain
 // entry supplies a JSONSchema payload; it stays nil when no chain entry
-// carries JSON Schema content. Errors carries the chain-structural
-// failures — a cycle, the depth bound, an unresolvable parent — and a
-// caller that needs only those may read Errors and discard the rest.
+// carries JSON Schema content.
 type InheritanceResult struct {
 	MergedJSONSchema *merger.Schema
-	Errors           []*ValidationError
 }
 
 // ResolveFeatureSchemaChain walks a Feature's extends chain using the
-// provided catalog lookup, and does two things with the chain it walks.
+// provided catalog lookup and composes the schemas of the chain it walks.
 //
-// It gates the chain, through the shared walk in chain_walk.go: a chain that
-// returns to an entity already in it reports ErrCyclicExtension, one that ends
-// cleanly but runs past the depth bound reports ErrExtendsChainTooDeep, and a
-// parent the lookup cannot resolve reports ErrInheritanceMerge. Each halts the
-// walk and returns the failure alone. Callers that only need an extends chain
-// validated read Errors and ignore the rest.
+// When any chain entry supplies a JSONSchema payload, the chain is merged
+// root-ancestor-first through pkg/validator/merger into MergedJSONSchema,
+// carrying source-position provenance. Entries supplying no payload make this
+// a no-op.
 //
-// It composes the chain's schemas: when any chain entry supplies a
-// JSONSchema payload, the chain is merged root-ancestor-first through
-// pkg/validator/merger into MergedJSONSchema, carrying source-position
-// provenance. Entries supplying no payload make this a no-op.
-//
-// The Feature kind is named here rather than travelling on each entry,
-// because this tier composes Feature chains and no others: an extending
-// Component inherits its base's pillar block verbatim, so its chain has
-// nothing to compose and never reaches here. Fixing the kind at this one
-// declaration is what makes the authoring surface these three conditions are
-// reported against readable without following a value back to its caller.
+// It refuses nothing. A chain that returns to an entity already in it, runs
+// past the depth bound, or names a parent the lookup cannot resolve is refused
+// by ResolveFeatureExtends, which every build runs on the Feature first and
+// which walks the same chain through the same lookup; this walk is never asked
+// about a chain that pass has refused. Asked anyway, it composes the part of the
+// chain it reached: for a cycle, the entities up to the one whose link closes
+// it; for a missing parent, the entities up to the one naming it; for a chain
+// past the depth bound, the whole chain.
 //
 // Inherited labels and annotations are not merged here — that happens on
 // the typed entity in ResolveComponentExtends and ResolveFeatureExtends.
 func ResolveFeatureSchemaChain(entry CatalogEntry, lookup func(uri string) (CatalogEntry, bool)) InheritanceResult {
-	chain, verr := ResolveExtendsChain(envelope.KindFeature, entry, ExtendsChainSpec[CatalogEntry]{
+	chain, _ := walkExtendsChain(entry, ExtendsChainSpec[CatalogEntry]{
 		Key:        func(e CatalogEntry) string { return e.URI },
 		ParentLink: func(e CatalogEntry) string { return e.Extends },
 		Lookup:     lookup,
 	})
-	if verr != nil {
-		return InheritanceResult{Errors: []*ValidationError{verr}}
-	}
 
 	var result InheritanceResult
 

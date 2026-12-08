@@ -4206,12 +4206,6 @@ func (l *LazyLookup) ResolveClosureExtends(ctx context.Context, cl closure.Closu
 				JSONSchema: validator.CompileSchemaForMerge(feat.Spec.Schema, schemaLibraries),
 			}
 			inh := validator.ResolveFeatureSchemaChain(rootEntry, featEntryLookup)
-			if len(inh.Errors) > 0 {
-				for _, ie := range inh.Errors {
-					errs = append(errs, ie)
-				}
-				continue
-			}
 			storeEffective(feat.Metadata.Name, validator.CompositionFromResult(feat.Metadata.Name, inh))
 		}
 	}

@@ -4,6 +4,7 @@
 package catalog
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -116,5 +117,82 @@ func TestResolveAllExtends_ComponentInheritsParentSchemaVerbatim(t *testing.T) {
 	}
 	if _, ok := lookup.EffectiveSchema("app/solo"); ok {
 		t.Error("standalone Component must have no composed schema view")
+	}
+}
+
+// TestSchemaChainWalksTheSameChainAfterWriteBack pins that the schema walk reads
+// the same chain whether it runs over the Features as authored or over the
+// Features the extends pass has already written back resolved. The extends pass
+// resolves a Feature's chain and stores the result before the schema walk runs,
+// so the walk composes over the written-back entries; a written-back entry that
+// dropped or rewrote its extends link, or its authored schema, would send the
+// walk down a different chain than the author wrote.
+func TestSchemaChainWalksTheSameChainAfterWriteBack(t *testing.T) {
+	build := func() *Catalog {
+		feat := func(name, extends, schema string) types.Feature {
+			f := types.Feature{}
+			f.Metadata.Name = name
+			f.Metadata.Version = "1.0.0"
+			f.Spec.Extends = extends
+			f.Spec.Schema = schemaNode(t, schema)
+			return f
+		}
+		return &Catalog{
+			Components: map[string]types.Component{},
+			Features: map[string]types.Feature{
+				"feat/a-root":  feat("feat/a-root", "", "values:\n  port: { type: integer, minimum: 5 }\n"),
+				"feat/b-mid":   feat("feat/b-mid", "feat/a-root", "values:\n  host: { type: string }\n"),
+				"feat/c-leaf":  feat("feat/c-leaf", "feat/b-mid", "values:\n  port: { type: integer, minimum: 1 }\n"),
+				"feat/d-other": feat("feat/d-other", "feat/a-root", "values:\n  name: { type: string }\n"),
+			},
+		}
+	}
+
+	// walk runs the schema walk for one Feature over c's current entries and
+	// returns the URIs it visited with the schema it composed.
+	walk := func(t *testing.T, c *Catalog, name string) ([]string, string) {
+		t.Helper()
+		var visited []string
+		entryOf := func(f types.Feature) validator.CatalogEntry {
+			visited = append(visited, f.Metadata.Name)
+			return validator.CatalogEntry{
+				URI:        f.Metadata.Name,
+				Extends:    f.Spec.Extends,
+				JSONSchema: validator.CompileSchemaForMerge(f.Spec.Schema, nil),
+			}
+		}
+		lookup := func(uri string) (validator.CatalogEntry, bool) {
+			key, ok, _ := c.resolveFeatureKey(uri)
+			if !ok {
+				return validator.CatalogEntry{}, false
+			}
+			return entryOf(c.Features[key]), true
+		}
+		result := validator.ResolveFeatureSchemaChain(entryOf(c.Features[name]), lookup)
+		if result.MergedJSONSchema == nil {
+			t.Fatalf("%s: the walk composed no schema", name)
+		}
+		raw, err := json.Marshal(result.MergedJSONSchema.Schema)
+		if err != nil {
+			t.Fatalf("%s: marshal the composed schema: %v", name, err)
+		}
+		return visited, string(raw)
+	}
+
+	authored := build()
+	written := build()
+	if errs := written.ResolveAllExtends(); len(errs) != 0 {
+		t.Fatalf("ResolveAllExtends: %v", errs)
+	}
+
+	for _, name := range []string{"feat/b-mid", "feat/c-leaf", "feat/d-other"} {
+		wantVisited, wantSchema := walk(t, authored, name)
+		gotVisited, gotSchema := walk(t, written, name)
+		if strings.Join(gotVisited, ",") != strings.Join(wantVisited, ",") {
+			t.Errorf("%s: after write-back the schema walk visited %v, as authored it visits %v", name, gotVisited, wantVisited)
+		}
+		if gotSchema != wantSchema {
+			t.Errorf("%s: after write-back the composed schema differs:\n got: %s\nwant: %s", name, gotSchema, wantSchema)
+		}
 	}
 }

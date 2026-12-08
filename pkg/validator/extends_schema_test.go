@@ -4,7 +4,6 @@
 package validator
 
 import (
-	"errors"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
@@ -92,35 +91,31 @@ func TestComposeExtends_NarrowingIsSignalOnly(t *testing.T) {
 		}
 		return CatalogEntry{}, false
 	}
-	result := ResolveFeatureSchemaChain(child, lookup)
-	if len(result.Errors) != 0 {
-		t.Fatalf("narrowing must not halt; got errors %v", result.Errors)
-	}
-	comp := CompositionFromResult("c", result)
+	comp := CompositionFromResult("c", ResolveFeatureSchemaChain(child, lookup))
 	if comp == nil || len(comp.Narrowings) == 0 {
 		t.Fatalf("expected a signal-only narrowing notice; got %+v", comp)
 	}
 }
 
-// TestComposeExtends_MissingParentHalts: a child extending an unresolvable parent
-// halts the chain resolution with ErrInheritanceMerge — the reachable structural
-// halt. (A content-level merge failure cannot occur: the merger is total over
-// non-nil schemas, erroring only on empty/nil input, which the engine filters.)
-func TestComposeExtends_MissingParentHalts(t *testing.T) {
+// TestComposeExtends_MissingParentComposesTheEntityReached: a child extending an
+// unresolvable parent composes the chain up to itself and refuses nothing — the
+// extends pass that precedes this walk in every build is what refuses the parent.
+func TestComposeExtends_MissingParentComposesTheEntityReached(t *testing.T) {
 	t.Parallel()
 	// The parent reference is well formed on purpose: a reference whose version
-	// pin is malformed reports that malformation instead, which would make this
-	// fixture carry a second fault in front of the one it is about.
+	// pin is malformed is a separate fault, which would make this fixture carry
+	// a second one beside the one it is about.
 	child := chainEntry(t, "c", "does/not-exist:1.0.0",
 		"values:\n  port: { type: integer }\n")
 	lookup := func(string) (CatalogEntry, bool) { return CatalogEntry{}, false }
-	result := ResolveFeatureSchemaChain(child, lookup)
-	if len(result.Errors) == 0 {
-		t.Fatal("expected a structural halt for the missing parent")
+	comp := CompositionFromResult("c", ResolveFeatureSchemaChain(child, lookup))
+	if comp == nil || comp.EffectiveSchema == nil {
+		t.Fatal("expected the child's own schema to compose")
 	}
-	for _, e := range result.Errors {
-		if !errors.Is(e, ErrInheritanceMerge()) {
-			t.Errorf("missing-parent halt must wrap ErrInheritanceMerge; got %v", e)
-		}
+	props, _ := comp.EffectiveSchema["properties"].(map[string]any)
+	values, _ := props["values"].(map[string]any)
+	vprops, _ := values["properties"].(map[string]any)
+	if _, ok := vprops["port"]; !ok {
+		t.Errorf("composed schema missing the child's key port; got %v", vprops)
 	}
 }

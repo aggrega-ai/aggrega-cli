@@ -288,15 +288,20 @@ func extendsChainShapeFailure(
 }
 
 // walkExtendsChain is the walk itself, kept separate from the diagnostic so the
-// two halves can be read independently. It is unexported, and
-// ResolveExtendsChain is the only way to reach it, so no caller can walk a
-// chain and then report its fault in words of its own.
+// two halves can be read independently. It is unexported: ResolveExtendsChain
+// reports its fault as the declared diagnostic, and ResolveFeatureSchemaChain
+// composes over the chain it reached without judging it, because the extends pass
+// that runs before it has already refused every chain this one would.
 //
 // It measures the chain and judges nothing about its length. The bound is a
 // declared rule over the shape this produces, so a chain past it comes back here
 // as an ordinary chain and is refused one step out — which is also why the walk
 // needs no length guard to terminate: the visited set bounds it, because every
 // step records the entity it reached and stops the moment it reaches one twice.
+//
+// On a fault the chain returned is the one reached before it: the entities up to
+// the one whose link could not be followed, or up to the one whose link closed
+// the cycle.
 func walkExtendsChain[T any](start T, spec ExtendsChainSpec[T]) ([]T, *chainFault) {
 	chain := []T{start}
 	visited := map[string]bool{spec.Key(start): true}
@@ -309,11 +314,11 @@ func walkExtendsChain[T any](start T, spec ExtendsChainSpec[T]) ([]T, *chainFaul
 		}
 		parent, ok := spec.Lookup(link)
 		if !ok {
-			return nil, &chainFault{kind: chainFaultMissingParent, from: spec.name(current), link: link, file: spec.file(current)}
+			return chain, &chainFault{kind: chainFaultMissingParent, from: spec.name(current), link: link, file: spec.file(current)}
 		}
 		key := spec.Key(parent)
 		if visited[key] {
-			return nil, &chainFault{kind: chainFaultCycle, from: spec.name(current), link: link}
+			return chain, &chainFault{kind: chainFaultCycle, from: spec.name(current), link: link}
 		}
 		visited[key] = true
 		chain = append(chain, parent)
