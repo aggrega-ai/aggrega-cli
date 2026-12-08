@@ -66,7 +66,7 @@ func TestAuthoredButUnusedDiagnosticDoesNotBlameTheTarget(t *testing.T) {
 	if d.Severity != abi.SeverityWarn {
 		t.Errorf("severity = %q, want warn", d.Severity)
 	}
-	if d.SourceRef != "" {
-		t.Errorf("source ref = %q, want none: the host names the field in the message only", d.SourceRef)
+	if d.SourceRef != field {
+		t.Errorf("source ref = %q, want %q", d.SourceRef, field)
 	}
 }

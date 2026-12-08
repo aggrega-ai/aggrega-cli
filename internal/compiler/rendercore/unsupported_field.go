@@ -109,12 +109,14 @@ func joinInputKinds(kinds []string) string {
 // authored schema field name (for example "scheduling", "runtimeClassName", or
 // an extended-resource key such as "nvidia.com/gpu"), never a Go field name. The
 // diagnostic is warn-severity and out-of-band: it never affects the rendered
-// bytes. The target constructs one per authored-and-dropped field.
+// bytes. The guest names the field on the diagnostic's source_ref. The target
+// constructs one per authored-and-dropped field.
 func UnsupportedFieldDiagnostic(target, field string) renderctx.Diagnostic {
 	return renderctx.Diagnostic{
-		Severity: abi.SeverityWarn,
-		Code:     UnsupportedFieldCode,
-		Message:  fmt.Sprintf("target %q does not support %s and omitted it", target, field),
+		Severity:  abi.SeverityWarn,
+		Code:      UnsupportedFieldCode,
+		SourceRef: field,
+		Message:   fmt.Sprintf("target %q does not support %s and omitted it", target, field),
 	}
 }
 
@@ -127,11 +129,13 @@ func UnsupportedFieldDiagnostic(target, field string) renderctx.Diagnostic {
 // not available and the volume degrades to a shared persistent volume"). It
 // shares UnsupportedFieldCode with the full-omission diagnostic so the same
 // suppress filter covers both, and is likewise warn-severity and out-of-band.
+// The guest names the field on the diagnostic's source_ref.
 func PartialSupportDiagnostic(target, field, reducedTo string) renderctx.Diagnostic {
 	return renderctx.Diagnostic{
-		Severity: abi.SeverityWarn,
-		Code:     UnsupportedFieldCode,
-		Message:  fmt.Sprintf("target %q does not fully support %s; %s", target, field, reducedTo),
+		Severity:  abi.SeverityWarn,
+		Code:      UnsupportedFieldCode,
+		SourceRef: field,
+		Message:   fmt.Sprintf("target %q does not fully support %s; %s", target, field, reducedTo),
 	}
 }
 
@@ -147,11 +151,13 @@ func PartialSupportDiagnostic(target, field, reducedTo string) renderctx.Diagnos
 //
 // It shares UnsupportedFieldCode with the other constructors of the class, so
 // the one suppress filter covers it, and is likewise warn-severity and
-// out-of-band: it never affects the rendered bytes.
+// out-of-band: it never affects the rendered bytes. The guest names the field
+// on the diagnostic's source_ref.
 func AuthoredButUnusedDiagnostic(field, reason string) renderctx.Diagnostic {
 	return renderctx.Diagnostic{
-		Severity: abi.SeverityWarn,
-		Code:     UnsupportedFieldCode,
-		Message:  fmt.Sprintf("%s is declared, but %s", field, reason),
+		Severity:  abi.SeverityWarn,
+		Code:      UnsupportedFieldCode,
+		SourceRef: field,
+		Message:   fmt.Sprintf("%s is declared, but %s", field, reason),
 	}
 }

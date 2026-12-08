@@ -10,15 +10,12 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderctx"
 )
 
-// TestHostRaisedAdvisoriesCarryNoSourceReference holds every advisory this
-// package builds to one shape: the host names the subject in the sentence and
+// TestHostRaisedAdvisoriesCarryNoSourceReference holds every advisory the host
+// raises to one shape: it names the subject in the sentence and
 // writes no source reference, which only a guest sends.
 func TestHostRaisedAdvisoriesCarryNoSourceReference(t *testing.T) {
 	t.Parallel()
 	for name, d := range map[string]renderctx.Diagnostic{
-		"unsupported field":                       UnsupportedFieldDiagnostic("helm", "scheduling"),
-		"partial support":                         PartialSupportDiagnostic("helm", "probes", "tcp"),
-		"authored but unused":                     AuthoredButUnusedDiagnostic("replicas", "no template reads it"),
 		"unhonorable annotation":                  UnhonorableAnnotationDiagnostic("helm", "aggrega.ai/namespace", "sourced"),
 		"unhonorable annotation of an attachment": UnhonorableAnnotationDiagnosticFor("att", "helm", "aggrega.ai/namespace", "sourced"),
 		"sensitive by value":                      SensitiveByValueDiagnostic("att", "env", "DB_PASSWORD"),
