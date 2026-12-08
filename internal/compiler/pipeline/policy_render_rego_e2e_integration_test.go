@@ -8,7 +8,6 @@ package pipeline_test
 import (
 	"context"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,11 +19,9 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
-	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 	"github.com/aggrega-ai/aggrega-cli/pkg/plugintype"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
-	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -84,18 +81,24 @@ deny contains msg if {
 `
 )
 
-// loadComposeExampleForSockets loads the catalog-only compose example the way
-// a build of it does, returning the inputs and lookups RunPipeline consumes. It
-// mirrors the fullstack socket loader but points at the compose example so the
-// render-stage policy runs over a real docker-compose.yaml (a non-Kubernetes,
-// YAML output shape) rather than Kubernetes manifests.
+// loadComposeExampleForSockets loads the catalog-only compose example against
+// the standard-library catalog, returning the inputs and lookups RunPipeline
+// consumes. It mirrors the fullstack socket loader but points at the compose
+// example so the render-stage policy runs over a real docker-compose.yaml
+// (a non-Kubernetes, YAML output shape) rather than Kubernetes manifests.
 //
-// A build resolves through the lazy backing held to the pins the example's
-// release.lock records, so an unversioned type reference lands on the version
-// the lockfile pinned rather than the newest the catalog carries, and a core
-// provider resolves from the binary's own embedded entity set. This loader does
-// the same, over the standard-library catalog as that lockfile saw it
-// (catalogAsLocked), so the example keeps exercising the real entities it names.
+// The loaded view is marked for embedded core-provider resolution, which is what
+// makes it faithful to the build command it stands in for. A real build resolves
+// through the lazy backing, which resolves core providers from the binary's own
+// embedded entity set; the eager whole-catalog view this loader uses does not do
+// that on its own. Without the mark, a core provider's entity comes from the
+// published catalog while its guest bytes come from this binary — two different
+// builds — so a contract the guest reports and the published entity does not yet
+// declare reads as a disagreement that no real build can produce. The mark pairs
+// each embedded core provider's entity with the guest bytes it was generated
+// beside, which is the pairing a build actually loads. A third-party provider the
+// binary does not embed is untouched and still resolves from the catalog, so the
+// example keeps exercising the real standard-library entities it names.
 func loadComposeExampleForSockets(t *testing.T) (pipeline.Inputs, resolver.CatalogLookup, renderer.RecipeLookup, topology.SubAggregateLoader) {
 	t.Helper()
 	rel, err := resolver.LoadRelease(filepath.Join(catalogOnlyDir(t), "release.yaml"))
@@ -111,29 +114,25 @@ func loadComposeExampleForSockets(t *testing.T) (pipeline.Inputs, resolver.Catal
 	if err != nil {
 		t.Fatalf("read aggregate: %v", err)
 	}
-	lf, _, err := lockfile.Load(catalogOnlyDir(t), lockfile.PathFor(filepath.Join(catalogOnlyDir(t), "release.yaml")))
+	cat, err := catalog.LoadAll("", hubCatalogPath(t))
 	if err != nil {
-		t.Fatalf("load lockfile: %v", err)
+		t.Fatalf("catalog load: %v", err)
 	}
-	pins, err := catalog.PinsFromLockfile(lf)
-	if err != nil {
-		t.Fatalf("lockfile pins: %v", err)
+	if extErrs := cat.ResolveAllExtends(); len(extErrs) > 0 {
+		t.Fatalf("catalog extends: %d error(s); first: %v", len(extErrs), extErrs[0])
 	}
-	cat := catalog.NewLazyLookup(catalogOnlyDir(t), t.TempDir(), []string{catalogAsLocked(t, hubCatalogPath(t), lf)}, nil)
-	cat.SetPins(pins)
+	cat.UseEmbeddedProviderResolution()
 	inputs := pipeline.Inputs{
 		Release:           rel,
 		Manifest:          manifest,
 		AggregateRawBytes: aggBytes,
 		AggregatePath:     aggPath,
-		Lockfile:          lf,
-		WorkspaceRoot:     catalogOnlyDir(t),
 		WorkspaceConfig:   fixtureWorkspaceConfig(),
 		PluginPins:        pluginpath.NoPins(),
 		CompilerVersion:   fixtureCompilerVersion,
 		Display:           processStderr{},
 	}
-	return inputs, cat.AsCatalogLookup(), cat.RecipeLookupWithManifest(manifest), cat.SubAggregateLoader()
+	return inputs, cat.CatalogLookup(), cat.RecipeLookupWithManifest(manifest), cat.SubAggregateLoader()
 }
 
 // regorusRenderPolicyInputs clones the compose-example inputs and attaches the
@@ -251,59 +250,6 @@ func artifactPaths(files map[string][]byte) []string {
 		paths = append(paths, p)
 	}
 	return paths
-}
-
-// catalogAsLocked copies the catalog tree at src into a temporary directory,
-// leaving out every version of a Component, Feature, Recipe or FeatureRecipe
-// that lf pins another version of. A build resolves through the registry, which
-// serves the pinned versions; the catalog directory carries every published
-// version, and a directory is read ahead of the pins, so an unversioned
-// reference would otherwise resolve to the newest one.
-func catalogAsLocked(t testing.TB, src string, lf *lockfile.Lockfile) string {
-	t.Helper()
-	kindDirs := map[string]string{
-		"component":      "component",
-		"feature":        "feature",
-		"recipe":         "recipe",
-		"feature_recipe": "feature-recipe",
-	}
-	pinned := map[string]map[string]bool{}
-	for _, e := range lf.Entities {
-		kindDir, ok := kindDirs[e.Kind]
-		if !ok || e.ResolvedVersion == "" {
-			continue
-		}
-		dir := filepath.Join(kindDir, filepath.FromSlash(types.ParseVersionPin(e.URI).Base()))
-		if pinned[dir] == nil {
-			pinned[dir] = map[string]bool{}
-		}
-		pinned[dir][e.ResolvedVersion] = true
-	}
-	dst := t.TempDir()
-	err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(src, path)
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if versions, ok := pinned[filepath.Dir(rel)]; ok && !versions[d.Name()] {
-				return filepath.SkipDir
-			}
-			return os.MkdirAll(filepath.Join(dst, rel), 0o755)
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(filepath.Join(dst, rel), data, 0o644)
-	})
-	if err != nil {
-		t.Fatalf("copy catalog as locked: %v", err)
-	}
-	return dst
 }
 
 // catalogOnlyDir is the standard-library compose example, in the aggrega-docs
