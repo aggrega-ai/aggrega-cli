@@ -491,6 +491,9 @@ func buildSpecFromMap(s map[string]any, values, infra map[string]any, locals typ
 			continue
 		}
 		fieldPath := recipeURI + ".spec.source." + field.key
+		if err := refuseSourceFieldLocalsReference(v, fieldPath, locals.Keys()); err != nil {
+			return nil, err
+		}
 		resolved, err := evalSourceTemplate(v, ctx, fieldPath, "")
 		if err != nil {
 			return nil, withUnevaluatedLocals(err, reads.fieldKeys[fieldPath], unevaluated, recipeURI)
@@ -1027,6 +1030,20 @@ func refuseLocalsReference(tmplText, fieldPath, entry string, readable, declared
 		tmplText, "{{", "}}", gotmpl.LocalsContextRoot, readable, declared,
 	)
 	return gotmpl.ComposeLocalsReferenceFault(ref, entry, fieldPath, fieldPath, readable, declared, readerLines(readBy)...)
+}
+
+// refuseSourceFieldLocalsReference halts on a source field that reads a key the
+// locals block does not declare, with the condition and the diagnostic a render
+// gives for the same read. The whole block is readable from a source field, so
+// the readable and the declared sets are the same keys. The halt is one of the
+// lock-time source-template failures, so it also answers
+// ErrSourceTemplateAtLockTime.
+func refuseSourceFieldLocalsReference(tmplText, fieldPath string, declared []string) error {
+	err := refuseLocalsReference(tmplText, fieldPath, "", declared, declared, "")
+	if err == nil {
+		return nil
+	}
+	return sourceTemplateFault{msg: err.Error(), condition: err}
 }
 
 // readerLines is the phrase naming the source field an entry was evaluated for,
