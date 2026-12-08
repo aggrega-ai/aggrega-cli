@@ -373,12 +373,14 @@ func headShortCode(err error, pos diagnosticPosition) string {
 //   - A nested envelope adding nothing beyond the previously rendered
 //     frame (same category, same source, message equal to or contained
 //     in the previous frame's message) is deduplicated, not repeated.
-//   - A non-envelope link (an fmt wrap) is traversed without rendering
-//     for as long as the chain beneath it still reaches a frame this walk
-//     renders on its own terms — another envelope, or a multi-error fork.
-//     Once it does not, that link is the OUTERMOST non-envelope frame and
-//     it renders as a final continuation, because fmt wrapping means its
-//     Error() already carries the whole flattened tail beneath it in one
+//   - A non-envelope link (an fmt wrap) above a frame this walk renders on
+//     its own terms — another envelope, or a multi-error fork — adds its own
+//     text: its message minus its cause's message and the ": " between
+//     them, as a "caused by:" line when that text is not already in the
+//     output. A link whose message is only its cause's adds nothing. A link
+//     above no such frame is the OUTERMOST non-envelope frame and renders
+//     its whole Error() as a final continuation, because fmt wrapping means
+//     that Error() already carries the flattened tail beneath it in one
 //     string. Rendering it recovers every wrap frame's contribution — an
 //     assertion's name, a fail message, the sentinel's own explanation —
 //     without repeating the tail once per level. It renders only when its
