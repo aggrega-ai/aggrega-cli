@@ -58,6 +58,12 @@ var errMappingEntryNotFound = cerrors.Register("mapping-entry-not-found", cerror
 // `<Library>#/artifacts/<entry>` identity — including a field-root `$import:`
 // nested inside a bundle file body, which is not supported (a single bundle
 // file cannot expand into another bundle; compose at the consumption site).
+//
+// A reference writing the retired `@` version separator is refused under it
+// wherever it is met: by the resolution of a Release's dependencies, which meets
+// the reference before anything renders, by the rule over an artifacts entry a
+// Recipe authors, and by the artifact resolver for a render that skips that
+// resolution.
 func ErrArtifactImportShape() error { return errArtifactImportShape }
 
 var errArtifactImportShape = cerrors.Register("artifact-import-shape", cerrors.Meta{
@@ -69,6 +75,12 @@ var errArtifactImportShape = cerrors.Register("artifact-import-shape", cerrors.M
 // ErrArtifactLibraryNotFound fires when a bare-name artifact-library import
 // names an ArtifactLibrary absent from the resolved set (the local catalog
 // plus any lockfile-pinned libraries bridged in at load).
+//
+// It is the refusal wherever the fault is met: by the resolution of a Release's
+// dependencies, which meets the reference before anything renders and also
+// reports it as a reference nothing resolved, by the rule over an artifacts entry
+// a Recipe authors, and by the artifact resolver for a render that skips that
+// resolution.
 func ErrArtifactLibraryNotFound() error { return errArtifactLibraryNotFound }
 
 var errArtifactLibraryNotFound = cerrors.Register("artifact-library-not-found", cerrors.Meta{
