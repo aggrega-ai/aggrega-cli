@@ -60,7 +60,7 @@ func TestNewHybrid_RoutesTerraform(t *testing.T) {
 	})
 	loader := &wasm.Loader{}
 
-	factory, versionResolver, _ := enginefactory.NewHybrid(lookup, cascade, loader)
+	factory, versionResolver, _ := enginefactory.NewHybrid(t.Context(), lookup, cascade, loader)
 
 	engine, err := factory("terraform")
 	if err != nil {

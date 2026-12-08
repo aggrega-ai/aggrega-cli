@@ -39,7 +39,7 @@ func TestProviderVersionMatchesGuestSelfReport(t *testing.T) {
 			}, true, nil
 		},
 	}
-	_, versionResolver, _ := enginefactory.NewHybrid(lookup, pluginpath.Lookup(nil), &wasm.Loader{})
+	_, versionResolver, _ := enginefactory.NewHybrid(t.Context(), lookup, pluginpath.Lookup(nil), &wasm.Loader{})
 
 	if got := versionResolver("stamptest"); got != guestReported {
 		t.Fatalf("versionResolver(\"stamptest\") = %q, want %q (the guest's own describe() version, not the entity's 0.0.1)", got, guestReported)
@@ -68,7 +68,7 @@ func stampLookup(entityVersion string) resolver.CatalogLookup {
 // TestProviderVersionFallsBackToTheEntityOnlyWithoutADescriptor holds the one
 // case the entity's version stands: no descriptor is embedded for the plugin.
 func TestProviderVersionFallsBackToTheEntityOnlyWithoutADescriptor(t *testing.T) {
-	_, versionResolver, _ := enginefactory.NewHybrid(stampLookup("0.0.7"), pluginpath.Lookup(nil), &wasm.Loader{})
+	_, versionResolver, _ := enginefactory.NewHybrid(t.Context(), stampLookup("0.0.7"), pluginpath.Lookup(nil), &wasm.Loader{})
 	if got := versionResolver("stamptest"); got != "0.0.7" {
 		t.Fatalf("versionResolver with no descriptor = %q, want the entity's 0.0.7", got)
 	}
@@ -87,7 +87,7 @@ func TestProviderVersionPanicsOnAnInconsistentEmbeddedDescriptor(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			restore := embedded.SeedDescriptorForTest("provider/stamptest", []byte(tc.descriptor))
 			defer restore()
-			_, versionResolver, _ := enginefactory.NewHybrid(stampLookup("0.0.7"), pluginpath.Lookup(nil), &wasm.Loader{})
+			_, versionResolver, _ := enginefactory.NewHybrid(t.Context(), stampLookup("0.0.7"), pluginpath.Lookup(nil), &wasm.Loader{})
 			defer func() {
 				r := recover()
 				if r == nil {

@@ -195,7 +195,7 @@ func renderStepFixture(
 
 	ctx := context.Background()
 	sharedLoader := wasm.NewCachingLoaderFromContext(ctx, wasm.ExternalInputsFromContext(ctx))
-	factory, providerVersion, closeEngines := enginefactory.NewHybrid(catalogLookup, lookup, sharedLoader)
+	factory, providerVersion, closeEngines := enginefactory.NewHybrid(ctx, catalogLookup, lookup, sharedLoader)
 	t.Cleanup(func() { _ = closeEngines(ctx) })
 
 	return renderer.RenderAll(ctx, renderer.RendererInput{

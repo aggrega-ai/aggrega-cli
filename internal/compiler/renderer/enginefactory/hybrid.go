@@ -64,7 +64,18 @@ type engineCloser interface {
 // per-build engine). The caller defers it after the render completes. A guest that
 // makes no reuse claim holds no instance, so its close is a no-op. The closer is
 // idempotent and safe to call once per build.
+//
+// ctx is the context of the run the factory serves. Every engine the factory
+// hands out is bound to it (wasmengine.NewForRun), so a capability query that is
+// the first thing to reach a guest — a provider only a FeatureRecipe binds is
+// neither warmed nor asked for a rendered name — describes under the run's
+// context and a stop of the run reaches it. Handing an engine out describes and
+// loads nothing, so a build that warms its guests before rendering still meets
+// each cold compilation in the warm, where its progress reports it. A run
+// constructs its own factory and drops it when it ends, which is what keeps the
+// bound context from outliving the run.
 func NewHybrid(
+	ctx context.Context,
 	catalogLookup resolver.CatalogLookup,
 	pluginLookup pluginpath.Lookup,
 	sharedLoader *wasm.Loader,
@@ -84,7 +95,7 @@ func NewHybrid(
 	memo := map[string]renderer.Provider{}
 	factory := func(providerRef string) (renderer.Provider, error) {
 		bare := renderer.ProviderEngineKind(providerRef)
-		engine, memoKey, err := routeEngine(providerRef, bare, catalogLookup, pluginLookup, sharedLoader)
+		engine, memoKey, err := routeEngine(ctx, providerRef, bare, catalogLookup, pluginLookup, sharedLoader)
 		if err != nil {
 			// A version-pinned binding no provider plugin satisfies, or a provider
 			// name no serving render_node plugin resolves — halt loudly rather than
@@ -136,8 +147,10 @@ func NewHybrid(
 // resolved Plugin identity). A provider that resolves to no serving render_node
 // plugin is a loud halt (renderer.ErrUnknownProvider): rendering is Wasm-only, so
 // there is no in-tree engine to fall back to. A non-nil error is also a loud halt
-// for a version pin the catalog cannot satisfy.
+// for a version pin the catalog cannot satisfy. The engine is bound to ctx, the
+// context of the run it is handed out to.
 func routeEngine(
+	ctx context.Context,
 	providerRef, bare string,
 	catalogLookup resolver.CatalogLookup,
 	pluginLookup pluginpath.Lookup,
@@ -173,9 +186,9 @@ func routeEngine(
 	// catalog-resolution check (!routed): a provider with no serving render_node
 	// plugin halts there.
 	if advertisesAssembleBoundary(plugin) {
-		return wasmengine.NewAssembler(pluginLookup, pluginKey, sharedLoader), pluginKey, nil
+		return wasmengine.NewAssemblerForRun(ctx, pluginLookup, pluginKey, sharedLoader), pluginKey, nil
 	}
-	return wasmengine.New(pluginLookup, pluginKey, sharedLoader), pluginKey, nil
+	return wasmengine.NewForRun(ctx, pluginLookup, pluginKey, sharedLoader), pluginKey, nil
 }
 
 // resolvePluginIdentity resolves providerRef to the provider-rendering Plugin

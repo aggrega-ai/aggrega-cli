@@ -34,10 +34,11 @@ func renderPluginLookup(inputs Inputs, catalogLookup resolver.CatalogLookup) plu
 //
 // It is one construction for every run that asks a provider anything, so a
 // validation asking a provider the names it gives a node's resources reaches the
-// engine a build of the same documents renders through.
+// engine a build of the same documents renders through. The engines are bound to
+// ctx, the run's own, so a stop of the run reaches every describe they drive.
 func providerEngines(ctx context.Context, catalogLookup resolver.CatalogLookup, pluginLookup pluginpath.Lookup) (renderer.EngineFactory, renderer.ProviderVersionResolver, func(context.Context) error) {
 	sharedLoader := wasm.NewCachingLoaderFromContext(ctx, wasm.ExternalInputsFromContext(ctx))
-	return enginefactory.NewHybrid(catalogLookup, pluginLookup, sharedLoader)
+	return enginefactory.NewHybrid(ctx, catalogLookup, pluginLookup, sharedLoader)
 }
 
 // evaluateRecipeAssertions runs, over the graph the pre-render phases finalised,

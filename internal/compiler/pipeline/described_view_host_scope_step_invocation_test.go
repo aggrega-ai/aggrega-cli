@@ -156,7 +156,7 @@ func buildHostScopeFixture(t *testing.T, manifestPath, releasePath string) hostS
 	// provider the bound Recipe names.
 	ctx := context.Background()
 	sharedLoader := wasm.NewCachingLoaderFromContext(ctx, wasm.ExternalInputsFromContext(ctx))
-	factory, providerVersion, closeEngines := enginefactory.NewHybrid(catalogLookup, lookup, sharedLoader)
+	factory, providerVersion, closeEngines := enginefactory.NewHybrid(ctx, catalogLookup, lookup, sharedLoader)
 	t.Cleanup(func() { _ = closeEngines(ctx) })
 
 	result, renderErr := renderer.RenderAll(ctx, renderer.RendererInput{

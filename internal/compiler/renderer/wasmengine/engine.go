@@ -95,6 +95,11 @@ type Engine struct {
 	// closes an instance whose call context ends.
 	instance    *wasm.Plugin
 	instanceErr error
+	// run is the context of the run the Engine was handed out to, the one its
+	// capability queries describe under (see describe). An Engine is constructed
+	// for one run and dropped with it, so the context held here never outlives
+	// that run; an Engine no run is bound to holds a background context.
+	run context.Context
 }
 
 var (
@@ -116,8 +121,21 @@ var (
 // holder. The loader is shared across the build so its compilation cache (when
 // present) warms once; a nil loader is an injection-site bug — every call would
 // nil-panic — rather than a supported zero value.
+//
+// No run is bound to the Engine New returns, so its capability queries describe
+// under a background context. A build hands its engines out through NewForRun.
 func New(lookup pluginpath.Lookup, pluginURI string, loader *wasm.Loader) *Engine {
-	return &Engine{lookup: lookup, pluginURI: pluginURI, loader: loader}
+	return NewForRun(context.Background(), lookup, pluginURI, loader)
+}
+
+// NewForRun returns an Engine as New does, bound to the run whose context is
+// ctx: its capability queries describe under ctx, so a stop of the run reaches
+// a describe a capability query drives. Binding describes nothing; the guest is
+// first loaded by whichever query, crossing or warm reaches it first. The
+// Engine is the run's own and is dropped with it, so ctx must be the context of
+// the run that holds the Engine and of no longer-lived scope.
+func NewForRun(ctx context.Context, lookup pluginpath.Lookup, pluginURI string, loader *wasm.Loader) *Engine {
+	return &Engine{lookup: lookup, pluginURI: pluginURI, loader: loader, run: ctx}
 }
 
 // Capabilities reports the input kinds the provider guest renders, read from its
@@ -244,28 +262,26 @@ func (e *Engine) NestSegment() string {
 // Those methods are the engine's self-report surface — which input kinds it
 // renders, how it assembles a boundary, what it nests under — and each is
 // declared on a reporter interface the orchestrator, the gate and the pipeline
-// read through. Giving any of them a context would reshape that interface and
-// every implementation of it, including the doubles a test supplies, so the
-// contextless form stays and the caller's context arrives through
-// describeContext wherever a caller has one.
+// read through. A context argument would reshape that interface and every
+// implementation of it, including the doubles a test supplies, so a query
+// describes under the context the Engine was bound to when it was handed out
+// (NewForRun): the run's own. An Engine no run is bound to (New) describes under
+// a background context.
 //
 // The load is memoized, so it happens at most once per Engine: whichever caller
-// reaches it first drives it, and every later query reads the cached descriptor.
-// A build first reaches the provider of each node its Recipes bind through the
-// rendered-name crossing, which runs ahead of the render's other passes and holds
-// the run's context (or, earlier still, through the warm a build that reports
-// plugin compilation runs before rendering, which holds it too). A render, a
-// validation, a codec crossing, a link crossing and a boundary assembly hold it
-// as well and call the Context form. For those providers the load runs under the
-// run's own context and a stop reaches it.
+// reaches it first drives it — a warm, a crossing under its caller's context, or
+// a capability query under the run's — and every later query reads the cached
+// descriptor. A provider that only a FeatureRecipe binds is neither warmed nor
+// asked for a rendered name, so a capability query can be the first thing to
+// reach it.
 //
-// A capability query describes through this form, without its caller's context.
-// A provider that only a FeatureRecipe binds is neither warmed nor asked for a
-// rendered name, so a capability query can be the first thing to reach it; a stop
-// arriving while that describe runs is then not seen until the guest returns or
-// its per-call time ceiling ends the call.
+// A stop of the run ends a describe a query drives as it ends one a crossing
+// drives. The failure is the run's rather than the guest's, so it is not
+// memoized (describeContext), and the query answers with no claim. That answer
+// is not the provider's, and the render reports the run's stop in place of any
+// refusal it reaches after the stop (renderer.RenderAll).
 func (e *Engine) describe() (*wasm.PluginDescriptor, error) {
-	return e.describeContext(context.Background())
+	return e.describeContext(e.run)
 }
 
 // describeContext loads the provider guest, reads and validates its describe()

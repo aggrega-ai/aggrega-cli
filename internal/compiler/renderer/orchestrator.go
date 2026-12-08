@@ -6,6 +6,7 @@ package renderer
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -990,7 +991,29 @@ func rulesNotAskedAdvisory() Diagnostic {
 //     d. Phase B: Execute valuesMapping → values dictionary
 //     e. Helm render → K8s manifests
 //  3. Collect all files
+//
+// A run stopped while it renders is reported as the stop, whatever the render
+// met after it. A provider's capability query answers with no claim when the
+// stop ends the describe behind it, and the render would otherwise turn that
+// answer into a refusal — of an input kind, of omit entries, of files for a
+// boundary's shared output — that the provider was never heard to make. Reading
+// the stop here, where every render error leaves, is what covers every reader of
+// a capability claim at once. An error that already carries the stop is
+// returned as it is, so it keeps the position it names.
 func RenderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLookup, engineFactory EngineFactory) (*RenderResult, error) {
+	result, err := renderAll(ctx, input, recipeLookup, engineFactory)
+	if err == nil {
+		return result, nil
+	}
+	if stop := ctx.Err(); stop != nil && !errors.Is(err, stop) {
+		return nil, stop
+	}
+	return nil, err
+}
+
+// renderAll renders as RenderAll does, before a stop of the run is read over
+// what it returns.
+func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLookup, engineFactory EngineFactory) (*RenderResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
