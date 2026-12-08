@@ -203,8 +203,9 @@ func runDispatchedStageRules(
 	return cmp.Or(selfReportRefusalOf(view), halt)
 }
 
-// objectionsAsOpsHalt renders what a rule about a build's grouping raised as the
-// render's halt, attributing the fault to how the Release was configured.
+// objectionsAsOpsHalt renders what a rule about a build's grouping, or about a
+// path template the Release writes, raised as the render's halt, attributing the
+// fault to how the Release was configured.
 //
 // It is the sibling of [objectionsAsHalt] and of [objectionsAsTranslationHalt],
 // and shares the whole of their per-objection rendering; what it does not share
@@ -214,7 +215,8 @@ func runDispatchedStageRules(
 // boundary's output landed sends an operator to the Release document, which is
 // the only place a directory declaration can be changed — and so does a rule
 // about what an attachment a boundary declares delivered, since that attachment
-// is written there and nowhere else.
+// is written there and nowhere else, and a rule about what a `directory:` or
+// `subDirectory:` template reads, since those templates are written there too.
 func objectionsAsOpsHalt(objections []constraint.Objection, envelope string) error {
 	return objectionsAsCategorisedHalt(objections, cerrors.OpsError, envelope)
 }

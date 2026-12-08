@@ -979,10 +979,12 @@ func EvalPathTemplate(name, contextKind, boundaryName, tmplText string, data Pat
 //
 // Which of the two a refusal is routes through [pathTemplateFaultOf], the same
 // mapping the rules declared over these templates read, so the identity an author
-// is told cannot depend on which surface caught the reference.
+// is told cannot depend on which surface caught the reference. Both are filed as
+// [cerrors.OpsError], as those rules file theirs: a path template is written in
+// the Release, so the fix is the operator's whichever of the two it is.
 func pathTemplateRefusedErr(boundaryName string, v *templateScopeViolation) error {
 	if pathTemplateFaultOf(v) == pathTemplateUnknownKey {
-		return templateUnknownRootErr(cerrors.CatalogError, boundaryName, v)
+		return templateUnknownRootErr(cerrors.OpsError, boundaryName, v)
 	}
 	return pathTemplateInvalidFieldErr(boundaryName, v)
 }

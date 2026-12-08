@@ -1376,6 +1376,15 @@ type authoredPathTemplateAxes interface {
 // variable that is offered, which is a typo. A field declining the first is
 // reported by the second and never by neither.
 //
+// # Filed under the operator's category
+//
+// Every template these rules read is written in the Release, on a boundary or on
+// a component entry, so each finding is the operator's to correct and the halt is
+// filed as [cerrors.OpsError] through [objectionsAsOpsHalt]. The evaluation
+// beneath files its refusals of the same text under the same category, so the
+// category an author is told does not depend on which of the two caught the
+// reference.
+//
 // # What this does NOT reach, stated because an unstated bound reads as coverage
 //
 // The default this package supplies where neither a scope nor a component entry
@@ -1446,7 +1455,7 @@ func runAuthoredPathTemplateRule(
 		return cmp.Or(selfReportRefusalOf(view), unrouted)
 	}
 
-	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "path templates that reach outside the context they are evaluated against"))
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsOpsHalt(found.halting, "path templates that reach outside the context they are evaluated against"))
 }
 
 // omitsProviderAxes is the axis set the rules over a document declaring omit
