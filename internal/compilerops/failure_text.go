@@ -11,12 +11,12 @@ import (
 
 // FailureText is the text a surface other than the terminal answers a failed
 // run with: the failure with every cause beneath it, and, where the failure leads
-// with a join of several failures, each of those failures as the terminal prints
-// it, one to a line beneath the failure's own text.
+// with a join of several failures, the group's own text followed by each of those
+// failures as the terminal prints it, one to a line.
 //
 // A failure's own Error text names the outermost frame, or for a group of
 // findings its header and a count, so a surface that answered with it alone
-// would say that something failed and drop what to change. The chain is read
+// would say that something failed and drop what to change. A single chain is read
 // through [cerrors.CauseChain] and the findings through the reading the terminal
 // and [PreviewResult.RenderRefusal] share ([LeadingFrame]), so every surface
 // that composes a failure's text composes it from one place. A finding that adds
@@ -28,11 +28,13 @@ func FailureText(err error) string {
 	if err == nil {
 		return ""
 	}
-	text := cerrors.CauseChain(err)
 	if _, kind := LeadingFrame(err); kind != FrameMulti {
-		return text
+		return cerrors.CauseChain(err)
 	}
-	lines := []string{text}
+	// A failure leading with a join states the group's own text, which holds
+	// its header and count, and each finding beneath it on a line of its own;
+	// the one-line chain would run every finding into the header.
+	lines := []string{err.Error()}
 	for _, failure := range leadingFailures(err) {
 		if _, bare := failure.(cerrors.Identity); bare {
 			continue
