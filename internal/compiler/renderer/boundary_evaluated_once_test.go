@@ -11,6 +11,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -67,15 +68,15 @@ type onceFixture struct {
 	key     boundaryFRKey
 }
 
-func newOnceFixture(fr *types.FeatureRecipe) onceFixture {
+func newOnceFixture(t testing.TB, fr *types.FeatureRecipe) onceFixture {
 	graph := &types.IRGraph{Metadata: types.IRMetadata{AggregateName: "app"}}
 	graph.Spec.Nodes.Set("adminer", types.IRNode{Component: "core/adminer", BoundaryPath: "bridge/frontend"})
 	graph.Spec.Nodes.Set("cache", types.IRNode{Component: "core/cache", BoundaryPath: "bridge"})
 	graph.Spec.Nodes.Set("db", types.IRNode{Component: "core/db", BoundaryPath: "bridge/backend"})
-	graph.Spec.Edges = []types.IREdge{
-		{Source: "adminer", Target: "db", Socket: "database", Alias: "db"},
-		{Source: "cache", Target: "db", Socket: "database", Alias: "db"},
-	}
+	graph.Spec.Edges = irtest.RequireConformingEdges(t, []types.IREdge{
+		{Source: "adminer", Target: "db", Socket: "database", Alias: "db", SocketDeclaration: types.SocketDeclarationDeclared},
+		{Source: "cache", Target: "db", Socket: "database", Alias: "db", SocketDeclaration: types.SocketDeclarationDeclared},
+	}...)
 
 	inner := types.OrderedMap[types.IRBoundaryFeature]{}
 	inner.Set(onceInstance, types.IRBoundaryFeature{Type: onceFeatureType})
@@ -170,10 +171,11 @@ func (f onceFixture) read(t *testing.T, state *BoundaryFRState, nodeID string) c
 	routeEnv := types.OrderedMap[string]{}
 	routeEnv.Set("ROUTE_EDGES", "edges")
 	routeInject.Set("env", routeEnv)
-	RehydrateInjectFromProvides(route, []types.IREdge{{
+	RehydrateInjectFromProvides(route, irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{
 		Source: nodeID, Target: onceInstance, OriginFeature: onceFeatureType, OriginFeatureInstance: onceInstance,
-		Inject: routeInject,
-	}}, nodeID, NodeProvides{}, f.graph, f.lookup, state)
+		Inject:            routeInject,
+		SocketDeclaration: types.SocketDeclarationDeclared,
+	}}...)...), nodeID, NodeProvides{}, f.graph, f.lookup, state)
 	edgeRoute, _ := route.Env.Get("ROUTE_EDGES")
 
 	return consumerRead{
@@ -199,7 +201,7 @@ func (f onceFixture) read(t *testing.T, state *BoundaryFRState, nodeID string) c
 func TestABoundaryScopeFeatureRecipeIsEvaluatedOnceForTheWholeBuild(t *testing.T) {
 	t.Parallel()
 	fr := onceFeatureRecipe()
-	f := newOnceFixture(fr)
+	f := newOnceFixture(t, fr)
 	state := NewBoundaryFRState()
 
 	if err := f.prepass(t, state, resolver.CatalogLookup{}); err != nil {
@@ -238,7 +240,7 @@ func TestABoundaryScopeFeatureRecipeIsEvaluatedOnceForTheWholeBuild(t *testing.T
 // carries — and all of them read the same value.
 func TestEveryConsumerReadsTheBoundaryEvaluation(t *testing.T) {
 	t.Parallel()
-	f := newOnceFixture(onceFeatureRecipe())
+	f := newOnceFixture(t, onceFeatureRecipe())
 	state := NewBoundaryFRState()
 	if err := f.prepass(t, state, resolver.CatalogLookup{}); err != nil {
 		t.Fatalf("pre-pass: %v", err)
@@ -288,7 +290,7 @@ func TestTheBoundaryProvidesContractIsEnforcedOnceAtTheBoundaryAttachment(t *tes
 
 	t.Run("the pre-pass halts once, at the boundary attachment", func(t *testing.T) {
 		t.Parallel()
-		f := newOnceFixture(onceFeatureRecipe())
+		f := newOnceFixture(t, onceFeatureRecipe())
 		err := f.prepass(t, NewBoundaryFRState(), catalog)
 		if err == nil {
 			t.Fatal("a FeatureRecipe omitting a key its Feature's contract declares was admitted")
@@ -310,7 +312,7 @@ func TestTheBoundaryProvidesContractIsEnforcedOnceAtTheBoundaryAttachment(t *tes
 
 	t.Run("a consumer's read does not enforce it again", func(t *testing.T) {
 		t.Parallel()
-		f := newOnceFixture(onceFeatureRecipe())
+		f := newOnceFixture(t, onceFeatureRecipe())
 		state := NewBoundaryFRState()
 		// The evaluation made without the contract, so the consumers' reads are the
 		// only place it could be enforced.

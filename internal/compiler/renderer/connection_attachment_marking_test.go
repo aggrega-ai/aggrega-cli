@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
@@ -40,7 +41,7 @@ func markingComponent() types.Component {
 // markingGraph holds one node of that Component drawing one connection, gpt,
 // through the socket. The node carries the attachment filling its own slot, and
 // the connection carries one attachment in each slot the socket declares.
-func markingGraph() *types.IRGraph {
+func markingGraph(t testing.TB) *types.IRGraph {
 	entries := types.OrderedMap[types.IRFeatureEntry]{}
 	entries.Set("token", types.IRFeatureEntry{Type: "core/referenced-secret"})
 	for _, slot := range []string{"credential", "audit"} {
@@ -56,7 +57,7 @@ func markingGraph() *types.IRGraph {
 		Metadata: types.IRMetadata{AggregateName: "test"},
 		Spec: types.IRSpec{
 			Nodes: nodes,
-			Edges: []types.IREdge{{Source: "gw", Target: "openai", Socket: "models", Alias: "gpt"}},
+			Edges: irtest.RequireConformingEdges(t, []types.IREdge{{Source: "gw", Target: "openai", Socket: "models", Alias: "gpt", SocketDeclaration: types.SocketDeclarationDeclared}}...),
 		},
 	}
 	graph.Spec.FeatureValuesMapping.Set("gw", entries)
@@ -150,7 +151,7 @@ func TestRenderedKeyMarking_ReachesAConnectionSlotThroughTheFold(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			graph := markingGraph()
+			graph := markingGraph(t)
 			inject, injectRaw := BuildInjectPipe(nil)
 			// The published locators reach the context the way the render folds
 			// them: one resolved bag keyed by attachment name, folded onto each

@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/labels"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -229,7 +230,7 @@ func renderHeldPassWith(
 	}
 	var graphEdges []types.IREdge
 	for _, e := range edges {
-		graphEdges = append(graphEdges, types.IREdge{Source: e[0], Target: e[1], Socket: "apis", Alias: "to-" + e[1]})
+		graphEdges = append(graphEdges, irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: e[0], Target: e[1], Socket: "apis", Alias: "to-" + e[1], SocketDeclaration: types.SocketDeclarationDeclared})))
 	}
 
 	input := RendererInput{

@@ -6,6 +6,7 @@ package renderer
 import (
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -65,7 +66,7 @@ func placementFixture(t *testing.T) (*types.Release, *types.IRGraph, map[string]
 		}
 		graph.Spec.Nodes.Set(id, node)
 		if id != "gateway" {
-			graph.Spec.Edges = append(graph.Spec.Edges, types.IREdge{Source: id, Target: "gateway", Socket: "upstream", Alias: "to_gateway"})
+			graph.Spec.Edges = append(graph.Spec.Edges, irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: id, Target: "gateway", Socket: "upstream", Alias: "to_gateway", SocketDeclaration: types.SocketDeclarationDeclared})))
 		}
 	}
 	return rel, graph, perBoundary

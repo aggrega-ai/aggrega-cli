@@ -8,6 +8,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -39,18 +40,20 @@ func dbProvidesLookup(fr *types.FeatureRecipe) RecipeLookup {
 	}
 }
 
-func boundaryUsesEdge(source, target, originFeature, originInstance, localKey, providesKey string) types.IREdge {
+func boundaryUsesEdge(t testing.TB, source, target, originFeature, originInstance, localKey, providesKey string) types.IREdge {
+	t.Helper()
 	env := types.OrderedMap[string]{}
 	env.Set(localKey, providesKey)
 	inj := types.OrderedMap[types.OrderedMap[string]]{}
 	inj.Set("env", env)
-	return types.IREdge{
+	return irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{
 		Source:                source,
 		Target:                target,
 		OriginFeature:         originFeature,
 		OriginFeatureInstance: originInstance,
 		Inject:                inj,
-	}
+		SocketDeclaration:     types.SocketDeclarationDeclared,
+	}))
 }
 
 // TestBoundaryScopeFRProvides_ResolvesThroughUsesEdge is the headline. A
@@ -88,7 +91,7 @@ func TestBoundaryScopeFRProvides_ResolvesThroughUsesEdge(t *testing.T) {
 	}
 
 	// Headline: the consumer's uses edge resolves the boundary-scope provided value.
-	edges := []types.IREdge{boundaryUsesEdge("api", "db", "core/db:1.0", "db", "DB_DSN", "dsn")}
+	edges := irtest.RequireConformingEdges(t, []types.IREdge{boundaryUsesEdge(t, "api", "db", "core/db:1.0", "db", "DB_DSN", "dsn")}...)
 	inject := &types.InjectPipe{}
 	RehydrateInjectFromProvides(inject, edges, "api", NodeProvides{}, graph, lookup, state)
 	if v, ok := inject.Env.Get("DB_DSN"); !ok || v != "db.internal:5432" {
@@ -96,7 +99,7 @@ func TestBoundaryScopeFRProvides_ResolvesThroughUsesEdge(t *testing.T) {
 	}
 
 	// Negative control: drop the enrichment (the prior edge shape) → silent-empty.
-	edgesNoEnrich := []types.IREdge{boundaryUsesEdge("api", "db", "core/db:1.0", "", "DB_DSN", "dsn")}
+	edgesNoEnrich := irtest.RequireConformingEdges(t, []types.IREdge{boundaryUsesEdge(t, "api", "db", "core/db:1.0", "", "DB_DSN", "dsn")}...)
 	injectNo := &types.InjectPipe{}
 	RehydrateInjectFromProvides(injectNo, edgesNoEnrich, "api", NodeProvides{}, graph, lookup, state)
 	if _, ok := injectNo.Env.Get("DB_DSN"); ok {
@@ -132,7 +135,7 @@ func TestBoundaryScopeFRProvides_SameTypeTwiceDisambiguates(t *testing.T) {
 	}
 
 	// Edge pointing at instance db-b must resolve b.internal, not a.internal.
-	edges := []types.IREdge{boundaryUsesEdge("api", "db-b", "core/db:1.0", "db-b", "DB_DSN", "dsn")}
+	edges := irtest.RequireConformingEdges(t, []types.IREdge{boundaryUsesEdge(t, "api", "db-b", "core/db:1.0", "db-b", "DB_DSN", "dsn")}...)
 	inject := &types.InjectPipe{}
 	RehydrateInjectFromProvides(inject, edges, "api", NodeProvides{}, graph, lookup, state)
 	if v, _ := inject.Env.Get("DB_DSN"); v != "b.internal:5432" {
@@ -201,7 +204,7 @@ func TestBoundaryScopeFRProvides_GracefulNotFound(t *testing.T) {
 
 	state := NewBoundaryFRState() // empty: no provides populated
 
-	edges := []types.IREdge{boundaryUsesEdge("api", "db", "core/db:1.0", "db-missing", "DB_DSN", "dsn")}
+	edges := irtest.RequireConformingEdges(t, []types.IREdge{boundaryUsesEdge(t, "api", "db", "core/db:1.0", "db-missing", "DB_DSN", "dsn")}...)
 	inject := &types.InjectPipe{}
 	RehydrateInjectFromProvides(inject, edges, "api", NodeProvides{}, graph, lookup, state)
 	if _, ok := inject.Env.Get("DB_DSN"); ok {

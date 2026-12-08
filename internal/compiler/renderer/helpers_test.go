@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"go.yaml.in/yaml/v3"
@@ -58,12 +59,13 @@ func TestNamespaceFromAnnotations_AllBranches(t *testing.T) {
 // OriginFeature flow through.
 func TestEnrichedEdgeViewFromIREdge_FieldProjection(t *testing.T) {
 	t.Parallel()
-	in := types.IREdge{
-		Source:        "src",
-		Target:        "dst",
-		Socket:        "http",
-		OriginFeature: "feat.myco/rewrite",
-	}
+	in := irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{
+		Source:            "src",
+		Target:            "dst",
+		Socket:            "http",
+		OriginFeature:     "feat.myco/rewrite",
+		SocketDeclaration: types.SocketDeclarationDeclared,
+	}))
 	got := EnrichedEdgeViewFromIREdge(in, nil)
 	if got.Target != "dst" {
 		t.Errorf("Target = %q; want dst", got.Target)

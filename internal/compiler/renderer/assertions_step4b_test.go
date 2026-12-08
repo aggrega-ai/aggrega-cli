@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -246,7 +247,7 @@ func TestStep4b_UsesTargetReferenceWorks(t *testing.T) {
 	graph := &types.IRGraph{
 		Spec: types.IRSpec{
 			Nodes:                nodes,
-			Edges:                []types.IREdge{{Source: "web", Target: "db", Socket: "primary_db", Alias: "db"}},
+			Edges:                irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{Source: "web", Target: "db", Socket: "primary_db", Alias: "db", SocketDeclaration: types.SocketDeclarationDeclared}}...)...),
 			ValuesMapping:        types.OrderedMap[json.RawMessage]{},
 			InfraMapping:         types.OrderedMap[json.RawMessage]{},
 			FeatureValuesMapping: types.OrderedMap[types.OrderedMap[types.IRFeatureEntry]]{},
@@ -287,7 +288,7 @@ func TestStep4b_UsesProvidesReferenceFails(t *testing.T) {
 	graph := &types.IRGraph{
 		Spec: types.IRSpec{
 			Nodes:                nodes,
-			Edges:                []types.IREdge{{Source: "web", Target: "db", Socket: "primary_db", Alias: "db"}},
+			Edges:                irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{Source: "web", Target: "db", Socket: "primary_db", Alias: "db", SocketDeclaration: types.SocketDeclarationDeclared}}...)...),
 			ValuesMapping:        types.OrderedMap[json.RawMessage]{},
 			InfraMapping:         types.OrderedMap[json.RawMessage]{},
 			FeatureValuesMapping: types.OrderedMap[types.OrderedMap[types.IRFeatureEntry]]{},

@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -108,7 +109,7 @@ const (
 // authored nim, gpt, plain — deliberately not their key order — where nim and gpt
 // each carry a credential of a different Feature, plain carries none, and the
 // router's own block holds a credential of the same Feature gpt's carries.
-func connectionViewGraph() *types.IRGraph {
+func connectionViewGraph(t testing.TB) *types.IRGraph {
 	nodes := types.OrderedMap[types.IRNode]{}
 	nodes.Set("router", types.IRNode{Component: "app/router"})
 	nodes.Set("nvidia", types.IRNode{Component: "app/model"})
@@ -137,11 +138,11 @@ func connectionViewGraph() *types.IRGraph {
 		Metadata: types.IRMetadata{AggregateName: "test"},
 		Spec: types.IRSpec{
 			Nodes: nodes,
-			Edges: []types.IREdge{
-				{Source: "router", Target: "nvidia", Socket: "models", Alias: "nim"},
-				{Source: "router", Target: "openai", Socket: "models", Alias: "gpt"},
-				{Source: "router", Target: "echo", Socket: "models", Alias: "plain"},
-			},
+			Edges: irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "router", Target: "nvidia", Socket: "models", Alias: "nim", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "router", Target: "openai", Socket: "models", Alias: "gpt", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "router", Target: "echo", Socket: "models", Alias: "plain", SocketDeclaration: types.SocketDeclarationDeclared},
+			}...),
 		},
 	}
 	graph.Spec.FeatureValuesMapping.Set("router", entries)
@@ -167,7 +168,7 @@ func connectionViewProvides() map[string]types.OrderedMap[string] {
 func connectionViewContext(t *testing.T) *types.TemplateContext {
 	t.Helper()
 	inject, injectRaw := BuildInjectPipe(nil)
-	return AssembleNodeContext("router", connectionViewGraph(), NodeProvides{}, nil, inject, injectRaw, nil, connectionViewProvides())
+	return AssembleNodeContext("router", connectionViewGraph(t), NodeProvides{}, nil, inject, injectRaw, nil, connectionViewProvides())
 }
 
 // TestConnectionViewCarriesEachConnectionsAttachments proves a template reads each

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -34,15 +35,15 @@ func TestAssembleNodeContext_FullContext(t *testing.T) {
 		Spec: types.IRSpec{
 			Nodes: nodes,
 
-			Edges: []types.IREdge{
+			Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
 				{Source: "api", Target: "db", Socket: "databases", Alias: "main-db", Inject: func() types.OrderedMap[types.OrderedMap[string]] {
 					inj := types.OrderedMap[types.OrderedMap[string]]{}
 					env := types.OrderedMap[string]{}
 					env.Set("DB_URL", "host")
 					inj.Set("env", env)
 					return inj
-				}()},
-			},
+				}(), SocketDeclaration: types.SocketDeclarationDeclared},
+			}...)...),
 			ValuesMapping: valuesMapping,
 			InfraMapping:  infraMapping,
 			FeatureValuesMapping: func() types.OrderedMap[types.OrderedMap[types.IRFeatureEntry]] {

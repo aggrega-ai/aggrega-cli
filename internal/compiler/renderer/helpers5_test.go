@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -260,11 +261,11 @@ func TestExtractNodeBaseContext_AllBranches(t *testing.T) {
 	graph.Spec.Nodes.Set("n1", node)
 	graph.Spec.ValuesMapping.Set("n1", []byte(`{"k":"v"}`))
 	graph.Spec.InfraMapping.Set("n1", []byte(`{"size":"small"}`))
-	graph.Spec.Edges = []types.IREdge{
-		{Source: "n1", Target: "tgt", Socket: "http", Alias: "a", OriginFeature: "f"},
-		{Source: "other", Target: "x", Socket: "y"}, // skipped: wrong source
-		{Source: "n1", Target: "noskt"},             // skipped: empty socket
-	}
+	graph.Spec.Edges = irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+		{Source: "n1", Target: "tgt", Socket: "http", Alias: "a", OriginFeature: "f", SocketDeclaration: types.SocketDeclarationDeclared},
+		{Source: "other", Target: "x", Socket: "y", SocketDeclaration: types.SocketDeclarationDeclared}, // skipped: wrong source
+		{Source: "n1", Target: "noskt", SocketDeclaration: types.SocketDeclarationDeclared},             // skipped: empty socket
+	}...)...)
 
 	got = ExtractNodeBaseContext("n1", graph)
 	if got.NodeID != "n1" {

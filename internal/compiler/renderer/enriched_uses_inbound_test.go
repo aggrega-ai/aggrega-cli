@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderctx"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -57,9 +58,9 @@ func TestAssembleInboundEdges_ProjectsTheConnectionsMadeToANode(t *testing.T) {
 	t.Parallel()
 
 	nodes := []string{"host", "worker", "frontend", "db", "reporter"}
-	workerToHost := types.IREdge{Source: "worker", Target: "host", Socket: "apis", Alias: "jobs"}
-	frontendToHost := types.IREdge{Source: "frontend", Target: "host", Socket: "apis", Alias: "backend"}
-	hostToDB := types.IREdge{Source: "host", Target: "db", Socket: "databases", Alias: "main"}
+	workerToHost := irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "worker", Target: "host", Socket: "apis", Alias: "jobs", SocketDeclaration: types.SocketDeclarationDeclared}))
+	frontendToHost := irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "frontend", Target: "host", Socket: "apis", Alias: "backend", SocketDeclaration: types.SocketDeclarationDeclared}))
+	hostToDB := irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "host", Target: "db", Socket: "databases", Alias: "main", SocketDeclaration: types.SocketDeclarationDeclared}))
 	provides := NodeProvides{
 		"worker":   inboundProvides("selector", "app=worker"),
 		"frontend": inboundProvides("selector", "app=frontend", "url", "http://frontend"),
@@ -100,7 +101,7 @@ func TestAssembleInboundEdges_ProjectsTheConnectionsMadeToANode(t *testing.T) {
 		{
 			name: "a caller connecting twice appears once per connection",
 			graph: inboundGraph(nodes, workerToHost,
-				types.IREdge{Source: "worker", Target: "host", Socket: "metrics", Alias: "scrape"}),
+				irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "worker", Target: "host", Socket: "metrics", Alias: "scrape", SocketDeclaration: types.SocketDeclarationDeclared}))),
 			provides: provides,
 			want: []string{
 				"worker|apis|selector=app=worker",
@@ -116,13 +117,13 @@ func TestAssembleInboundEdges_ProjectsTheConnectionsMadeToANode(t *testing.T) {
 		},
 		{
 			name:     "a caller publishing nothing carries an empty bag",
-			graph:    inboundGraph(nodes, types.IREdge{Source: "reporter", Target: "host", Socket: "apis", Alias: "reports"}),
+			graph:    inboundGraph(nodes, irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "reporter", Target: "host", Socket: "apis", Alias: "reports", SocketDeclaration: types.SocketDeclarationDeclared}))),
 			provides: provides,
 			want:     []string{"reporter|apis|"},
 		},
 		{
 			name:     "an edge from a node the graph does not hold is skipped",
-			graph:    inboundGraph(nodes, types.IREdge{Source: "ghost", Target: "host", Socket: "apis", Alias: "x"}, workerToHost),
+			graph:    inboundGraph(nodes, irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "ghost", Target: "host", Socket: "apis", Alias: "x", SocketDeclaration: types.SocketDeclarationDeclared})), workerToHost),
 			provides: provides,
 			want:     []string{"worker|apis|selector=app=worker"},
 		},
@@ -169,12 +170,12 @@ func TestAssembleNodeContext_CarriesNoCallers(t *testing.T) {
 	}{
 		{name: "control: nothing uses the node", graph: inboundGraph(nodes)},
 		{name: "two components use the node", graph: inboundGraph(nodes,
-			types.IREdge{Source: "worker", Target: "host", Socket: "apis", Alias: "jobs"},
-			types.IREdge{Source: "frontend", Target: "host", Socket: "apis", Alias: "backend"})},
+			irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "worker", Target: "host", Socket: "apis", Alias: "jobs", SocketDeclaration: types.SocketDeclarationDeclared})),
+			irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "frontend", Target: "host", Socket: "apis", Alias: "backend", SocketDeclaration: types.SocketDeclarationDeclared})))},
 		{name: "a third component uses the node", graph: inboundGraph(nodes,
-			types.IREdge{Source: "worker", Target: "host", Socket: "apis", Alias: "jobs"},
-			types.IREdge{Source: "frontend", Target: "host", Socket: "apis", Alias: "backend"},
-			types.IREdge{Source: "reporter", Target: "host", Socket: "apis", Alias: "reports"})},
+			irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "worker", Target: "host", Socket: "apis", Alias: "jobs", SocketDeclaration: types.SocketDeclarationDeclared})),
+			irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "frontend", Target: "host", Socket: "apis", Alias: "backend", SocketDeclaration: types.SocketDeclarationDeclared})),
+			irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "reporter", Target: "host", Socket: "apis", Alias: "reports", SocketDeclaration: types.SocketDeclarationDeclared})))},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

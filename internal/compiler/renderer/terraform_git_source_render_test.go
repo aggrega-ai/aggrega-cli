@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
@@ -139,14 +140,14 @@ func renderTerraformGitSource(t *testing.T, alter bool) (map[string]renderer.Ass
 			Metadata: types.IRMetadata{AggregateName: "test-app"},
 			Spec: types.IRSpec{
 				Nodes: nodes,
-				Edges: []types.IREdge{{
+				Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{
 					Source:            "api",
 					Target:            "db",
 					Socket:            "database",
 					Alias:             "db",
 					SocketDeclaration: types.SocketDeclarationAdHoc,
 					Inject:            inject,
-				}},
+				}}...)...),
 				ValuesMapping: valuesMapping,
 				InfraMapping:  types.OrderedMap[json.RawMessage]{},
 				Provenance:    types.IRProvenance{CompilerVersion: "0.1.0", AggregateVersion: "1.0.0"},

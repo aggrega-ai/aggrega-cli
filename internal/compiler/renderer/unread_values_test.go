@@ -10,6 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -99,8 +100,8 @@ func TestUnreadValueWarnings_PerEdgeValueReadAndUnread(t *testing.T) {
 	t.Parallel()
 
 	graph := uvGraph([]string{"api", "db"},
-		types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "main",
-			Values: projOM("pool_size", 20, "statement_cache", 5)})
+		irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "main",
+			Values: projOM("pool_size", 20, "statement_cache", 5), SocketDeclaration: types.SocketDeclarationDeclared})))
 
 	got := uvWarnings(t, "api", graph,
 		uvRecipe(`pool: {{ .context.uses.main.values.pool_size }}`))
@@ -125,9 +126,9 @@ func TestUnreadValueWarnings_PerEdgeIsConsumerAttributed(t *testing.T) {
 	t.Parallel()
 
 	graph := uvGraph([]string{"api", "db", "log"},
-		types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "main",
-			Values: projOM("pool_size", 20)},
-		types.IREdge{Source: "db", Target: "log", Socket: "logs", Alias: "audit"})
+		irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "main",
+			Values: projOM("pool_size", 20), SocketDeclaration: types.SocketDeclarationDeclared})),
+		irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "db", Target: "log", Socket: "logs", Alias: "audit", SocketDeclaration: types.SocketDeclarationDeclared})))
 
 	// The consumer reads nothing, so its own edge value is reported.
 	consumer := uvWarnings(t, "api", graph, uvRecipe(`x: 1`))
@@ -181,7 +182,7 @@ spec:
 
 	// The contract is declared and the edge carries no authored instance.
 	empty := uvGraph([]string{"api", "db"},
-		types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "main"})
+		irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "main", SocketDeclaration: types.SocketDeclarationDeclared})))
 	got := uvWarnings(t, "api", empty, uvRecipe(`x: 1`))
 	if len(got) != 0 {
 		t.Errorf("a socket's declared per-connection contract produced a warning; got:\n%s", uvJoined(got))
@@ -194,8 +195,8 @@ spec:
 
 	// The same socket, now with one authored instance nothing reads: reported.
 	instance := uvGraph([]string{"api", "db"},
-		types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "main",
-			Values: projOM("contract_only_key", "authored")})
+		irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "main",
+			Values: projOM("contract_only_key", "authored"), SocketDeclaration: types.SocketDeclarationDeclared})))
 	got = uvWarnings(t, "api", instance, uvRecipe(`x: 1`))
 	if len(got) != 1 || !strings.Contains(got[0], `"contract_only_key"`) {
 		t.Errorf("an unread authored per-connection instance must be reported; got:\n%s", uvJoined(got))
@@ -211,8 +212,8 @@ func TestUnreadValueWarnings_EnclosingUsesReadSilencesPerEdge(t *testing.T) {
 	t.Parallel()
 
 	graph := uvGraph([]string{"api", "db"},
-		types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "main",
-			Values: projOM("pool_size", 20, "statement_cache", 5)})
+		irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "main",
+			Values: projOM("pool_size", 20, "statement_cache", 5), SocketDeclaration: types.SocketDeclarationDeclared})))
 
 	silent := []struct {
 		name string
@@ -248,10 +249,10 @@ func TestUnreadValueWarnings_DeterministicOrder(t *testing.T) {
 	t.Parallel()
 
 	graph := uvGraph([]string{"api", "db", "cache"},
-		types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "zeta",
-			Values: projOM("z_two", 2, "z_one", 1)},
-		types.IREdge{Source: "api", Target: "cache", Socket: "caches", Alias: "alpha",
-			Values: projOM("a_two", 2, "a_one", 1)})
+		irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "zeta",
+			Values: projOM("z_two", 2, "z_one", 1), SocketDeclaration: types.SocketDeclarationDeclared})),
+		irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "api", Target: "cache", Socket: "caches", Alias: "alpha",
+			Values: projOM("a_two", 2, "a_one", 1), SocketDeclaration: types.SocketDeclarationDeclared})))
 	graph.Spec.ValuesMapping.Set("api", json.RawMessage(`{"node_key":1}`))
 
 	const suffix = ` is read by no template in recipe "consumer-recipe" — correct the spelling, or remove the key`
@@ -289,8 +290,8 @@ func TestUnreadValueWarnings_NoValuesMappingReadsNothing(t *testing.T) {
 	t.Parallel()
 
 	graph := uvGraph([]string{"api", "db"},
-		types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "main",
-			Values: projOM("pool_size", 20)})
+		irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "api", Target: "db", Socket: "databases", Alias: "main",
+			Values: projOM("pool_size", 20), SocketDeclaration: types.SocketDeclarationDeclared})))
 
 	if got := uvWarnings(t, "api", graph, uvRecipe("")); got != nil {
 		t.Errorf("a Recipe with no valuesMapping produced warnings:\n%s", uvJoined(got))

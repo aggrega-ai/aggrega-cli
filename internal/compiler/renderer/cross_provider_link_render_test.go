@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -105,6 +106,7 @@ func (c crossProviderCoordinates) Edges() []constraint.EdgeInstance { return c.e
 // real renders either way — the row asserts on what the build reports, not on
 // what a stub was told to say.
 func crossProviderLinkInput(
+	t testing.TB,
 	consumerCapability, targetCapability string,
 ) (renderer.RendererInput, renderer.RecipeLookup) {
 	input := testInput()
@@ -124,12 +126,13 @@ func crossProviderLinkInput(
 	values.Set(crossProviderConsumer, json.RawMessage(`{"port":9090}`))
 	input.Graph.Spec.ValuesMapping = values
 
-	input.Graph.Spec.Edges = []types.IREdge{{
-		Source: crossProviderConsumer,
-		Target: crossProviderTarget,
-		Socket: "db",
-		Alias:  crossProviderTarget,
-	}}
+	input.Graph.Spec.Edges = irtest.RequireConformingEdges(t, []types.IREdge{{
+		Source:            crossProviderConsumer,
+		Target:            crossProviderTarget,
+		Socket:            "db",
+		Alias:             crossProviderTarget,
+		SocketDeclaration: types.SocketDeclarationDeclared,
+	}}...)
 
 	input.GraphView = crossProviderGraphFacts{
 		targets: map[string]string{
@@ -233,7 +236,7 @@ func crossProviderLinkFactory(t *testing.T, linkingCapability string) renderer.E
 // here rather than quietly turning a working build into a failing one.
 func TestRenderAll_ConnectionAcrossAProviderSeamIsReported(t *testing.T) {
 	t.Parallel()
-	input, lookup := crossProviderLinkInput(linkProvider, "helm")
+	input, lookup := crossProviderLinkInput(t, linkProvider, "helm")
 
 	res, err := renderer.RenderAll(
 		context.Background(), input, lookup, crossProviderLinkFactory(t, linkProvider))
@@ -286,7 +289,7 @@ func TestRenderAll_ConnectionAcrossAProviderSeamIsReported(t *testing.T) {
 // ends and the rule still reports nothing; the pass's own rows cover the wiring.
 func TestRenderAll_ConnectionWithinOneProviderIsSilent(t *testing.T) {
 	t.Parallel()
-	input, lookup := crossProviderLinkInput("helm", "helm")
+	input, lookup := crossProviderLinkInput(t, "helm", "helm")
 
 	res, err := renderer.RenderAll(
 		context.Background(), input, lookup, crossProviderLinkFactory(t, linkProvider))
@@ -313,7 +316,7 @@ func TestRenderAll_ConnectionAcrossTwoNonLinkingProvidersIsSilent(t *testing.T) 
 	t.Parallel()
 	// Neither capability routes to the linking guest, so both ends' claims are
 	// their real guests' — and neither embedded provider advertises linking.
-	input, lookup := crossProviderLinkInput("compose", "helm")
+	input, lookup := crossProviderLinkInput(t, "compose", "helm")
 
 	res, err := renderer.RenderAll(
 		context.Background(), input, lookup, crossProviderLinkFactory(t, linkProvider))

@@ -6,9 +6,11 @@ package renderer
 import (
 	"context"
 	"errors"
+	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -84,15 +86,15 @@ func RunCrossBoundaryLinkPassForTest(
 // socket "db", classified as one the link pass wires — carries the given provides
 // stamped as read placeholders. It returns the template's output, the provides
 // keys recorded as read off the link in the producer's order, and the error.
-func EvalOverLinkReadsForTest(name, tmplText string, provides types.OrderedMap[string]) (string, []string, error) {
-	edge := types.IREdge{Source: "consumer", Target: "producer", Socket: "db", Alias: "primary"}
+func EvalOverLinkReadsForTest(t testing.TB, name, tmplText string, provides types.OrderedMap[string]) (string, []string, error) {
+	edge := irtest.ConformingEdge(t, types.IREdge{Source: "consumer", Target: "producer", Socket: "db", Alias: "primary", SocketDeclaration: types.SocketDeclarationDeclared})
 	links := newCrossBoundaryLinks()
 	links.fires[linkTripleOf(edge)] = true
 	links.aliases[linkTripleOf(edge)] = "primary"
 	var uses types.OrderedMap[types.EnrichedEdge]
 	uses.Set("primary", types.EnrichedEdge{Target: "producer", Socket: "db", Provides: provides})
 	ctx := &types.TemplateContext{Context: types.ContextBlock{InstanceID: "consumer", Uses: uses}}
-	graph := &types.IRGraph{Spec: types.IRSpec{Edges: []types.IREdge{edge}}}
+	graph := &types.IRGraph{Spec: types.IRSpec{Edges: irtest.RequireConformingEdges(t, []types.IREdge{edge}...)}}
 	stampCrossBoundaryLinkReads(ctx, "consumer", graph, links)
 	out, err := EvalTemplate(name, tmplText, ctx, redact.Keys{})
 	return out, links.readKeys(edge, NodeProvides{"producer": provides}), err

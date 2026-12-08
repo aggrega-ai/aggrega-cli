@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -97,7 +98,7 @@ func TestIntegration_InjectMappingDeepMerge(t *testing.T) {
 			Metadata: types.IRMetadata{AggregateName: "test"},
 			Spec: types.IRSpec{
 				Nodes: nodes,
-				Edges: []types.IREdge{
+				Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
 					{Source: "api", Target: "db", Socket: "databases", Alias: "main-db",
 						Inject: func() types.OrderedMap[types.OrderedMap[string]] {
 							env := types.OrderedMap[string]{}
@@ -105,8 +106,8 @@ func TestIntegration_InjectMappingDeepMerge(t *testing.T) {
 							m := types.OrderedMap[types.OrderedMap[string]]{}
 							m.Set("env", env)
 							return m
-						}()},
-				},
+						}(), SocketDeclaration: types.SocketDeclarationDeclared},
+				}...)...),
 				ValuesMapping: types.OrderedMap[json.RawMessage]{},
 				FeatureValuesMapping: func() types.OrderedMap[types.OrderedMap[types.IRFeatureEntry]] {
 					inner := types.OrderedMap[types.IRFeatureEntry]{}

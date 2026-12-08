@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -321,11 +322,11 @@ func TestAssembleEnrichedUses_AllBranches(t *testing.T) {
 	// 1. From "node-1" → "target-id" with alias "alias-x".
 	// 2. From "node-1" → "absent-target" (skipped: target not in Nodes).
 	// 3. From "other-node" → "target-id" (skipped: wrong source).
-	graph.Spec.Edges = []types.IREdge{
-		{Source: "node-1", Target: "target-id", Socket: "http", Alias: "alias-x"},
-		{Source: "node-1", Target: "absent-target", Socket: "http"},
-		{Source: "other-node", Target: "target-id", Socket: "http"},
-	}
+	graph.Spec.Edges = irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+		{Source: "node-1", Target: "target-id", Socket: "http", Alias: "alias-x", SocketDeclaration: types.SocketDeclarationDeclared},
+		{Source: "node-1", Target: "absent-target", Socket: "http", SocketDeclaration: types.SocketDeclarationDeclared},
+		{Source: "other-node", Target: "target-id", Socket: "http", SocketDeclaration: types.SocketDeclarationDeclared},
+	}...)...)
 
 	provides := NodeProvides{"target-id": types.OrderedMap[string]{}}
 	got := AssembleEnrichedUses("node-1", graph, provides, nil)
@@ -347,9 +348,9 @@ func TestAssembleEnrichedUses_AllBranches(t *testing.T) {
 	}
 
 	// Edge without alias → defaults to target.
-	graph.Spec.Edges = []types.IREdge{
-		{Source: "node-1", Target: "target-id", Socket: "http"},
-	}
+	graph.Spec.Edges = irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+		{Source: "node-1", Target: "target-id", Socket: "http", SocketDeclaration: types.SocketDeclarationDeclared},
+	}...)...)
 	got = AssembleEnrichedUses("node-1", graph, provides, nil)
 	if _, ok := got.Get("target-id"); !ok {
 		t.Errorf("alias should default to target")

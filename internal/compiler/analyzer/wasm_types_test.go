@@ -13,6 +13,7 @@ import (
 	schemas "github.com/aggrega-ai/aggrega-schemas"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/analyzer"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -42,7 +43,7 @@ func TestPolicyInput_RoundTrip(t *testing.T) {
 			Kind:       "IR",
 			Spec: types.IRSpec{
 				Nodes: *nodes,
-				Edges: []types.IREdge{{Source: "payments-api", Target: "payments-db", Socket: "databases"}},
+				Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{Source: "payments-api", Target: "payments-db", Socket: "databases", SocketDeclaration: types.SocketDeclarationDeclared}}...)...),
 			},
 		},
 		PrecalculatedPaths: []analyzer.PrecalculatedPath{

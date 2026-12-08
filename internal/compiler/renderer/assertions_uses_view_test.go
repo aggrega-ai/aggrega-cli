@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -38,15 +39,15 @@ func TestExtractNodeBaseContext_UsesKeysEveryConnectionByAliasUnderItsSocket(t *
 		},
 		{
 			name:  "one connection sits under its socket and its alias",
-			edges: []types.IREdge{{Source: "router", Target: "llama", Socket: "models", Alias: "local"}},
+			edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{Source: "router", Target: "llama", Socket: "models", Alias: "local", SocketDeclaration: types.SocketDeclarationDeclared}}...)...),
 			want:  map[string]any{"models": map[string]any{"local": conn("llama", "local")}},
 		},
 		{
 			name: "two connections on one socket are both kept",
-			edges: []types.IREdge{
-				{Source: "router", Target: "llama", Socket: "models", Alias: "local"},
-				{Source: "router", Target: "turbo", Socket: "models", Alias: "fast"},
-			},
+			edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "router", Target: "llama", Socket: "models", Alias: "local", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "router", Target: "turbo", Socket: "models", Alias: "fast", SocketDeclaration: types.SocketDeclarationDeclared},
+			}...)...),
 			want: map[string]any{"models": map[string]any{
 				"local": conn("llama", "local"),
 				"fast":  conn("turbo", "fast"),
@@ -54,10 +55,10 @@ func TestExtractNodeBaseContext_UsesKeysEveryConnectionByAliasUnderItsSocket(t *
 		},
 		{
 			name: "one alias on two sockets is two connections",
-			edges: []types.IREdge{
-				{Source: "router", Target: "llama", Socket: "models", Alias: "main"},
-				{Source: "router", Target: "store", Socket: "cache_store", Alias: "main"},
-			},
+			edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "router", Target: "llama", Socket: "models", Alias: "main", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "router", Target: "store", Socket: "cache_store", Alias: "main", SocketDeclaration: types.SocketDeclarationDeclared},
+			}...)...),
 			want: map[string]any{
 				"models":      map[string]any{"main": conn("llama", "main")},
 				"cache_store": map[string]any{"main": conn("store", "main")},
@@ -65,12 +66,12 @@ func TestExtractNodeBaseContext_UsesKeysEveryConnectionByAliasUnderItsSocket(t *
 		},
 		{
 			name:  "a list entry's connection is keyed by its target, which is its alias",
-			edges: []types.IREdge{{Source: "router", Target: "llama", Socket: "models", Alias: "llama"}},
+			edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{Source: "router", Target: "llama", Socket: "models", Alias: "llama", SocketDeclaration: types.SocketDeclarationDeclared}}...)...),
 			want:  map[string]any{"models": map[string]any{"llama": conn("llama", "llama")}},
 		},
 		{
 			name:  "a connection an attachment drew carries its origin",
-			edges: []types.IREdge{{Source: "router", Target: "llama", Socket: "models", Alias: "local", OriginFeature: "probe/marker"}},
+			edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{Source: "router", Target: "llama", Socket: "models", Alias: "local", OriginFeature: "probe/marker", SocketDeclaration: types.SocketDeclarationDeclared}}...)...),
 			want: map[string]any{"models": map[string]any{"local": map[string]any{
 				"target": "llama", "alias": "local", "origin_feature": "probe/marker",
 				"labels": map[string]any{}, "values": map[string]any{}, "features": map[string]any{},
@@ -78,10 +79,10 @@ func TestExtractNodeBaseContext_UsesKeysEveryConnectionByAliasUnderItsSocket(t *
 		},
 		{
 			name: "another node's connections and a socketless edge are left out",
-			edges: []types.IREdge{
-				{Source: "other", Target: "llama", Socket: "models", Alias: "local"},
-				{Source: "router", Target: "llama", Alias: "local"},
-			},
+			edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "other", Target: "llama", Socket: "models", Alias: "local", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "router", Target: "llama", Alias: "local", SocketDeclaration: types.SocketDeclarationDeclared},
+			}...)...),
 			want: map[string]any{},
 		},
 	} {
@@ -176,10 +177,10 @@ func evaluateOnSurface(t *testing.T, surface, body string) error {
 	graph.Spec.Nodes.Set("router", types.IRNode{Component: routerType})
 	graph.Spec.Nodes.Set("llama", types.IRNode{Component: modelType})
 	graph.Spec.Nodes.Set("turbo", types.IRNode{Component: modelType})
-	graph.Spec.Edges = []types.IREdge{
-		{Source: "router", Target: "llama", Socket: "models", Alias: "local"},
-		{Source: "router", Target: "turbo", Socket: "models", Alias: "fast"},
-	}
+	graph.Spec.Edges = irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+		{Source: "router", Target: "llama", Socket: "models", Alias: "local", SocketDeclaration: types.SocketDeclarationDeclared},
+		{Source: "router", Target: "turbo", Socket: "models", Alias: "fast", SocketDeclaration: types.SocketDeclarationDeclared},
+	}...)...)
 	attachments := types.OrderedMap[types.IRFeatureEntry]{}
 	attachments.Set("marker", types.IRFeatureEntry{Type: markerType, Values: omAny(t)})
 	graph.Spec.FeatureValuesMapping.Set("router", attachments)

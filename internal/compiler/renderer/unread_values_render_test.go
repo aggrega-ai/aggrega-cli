@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -17,16 +18,17 @@ import (
 // uvrEdgeInput extends the base input with a target node and one api->target
 // edge carrying the supplied per-connection values, so a real render reaches the
 // per-edge reading exactly as a build does.
-func uvrEdgeInput(edgeValues types.OrderedMap[any]) renderer.RendererInput {
+func uvrEdgeInput(t testing.TB, edgeValues types.OrderedMap[any]) renderer.RendererInput {
 	input := testInput()
 	input.Graph.Spec.Nodes.Set("db", types.IRNode{
 		Component:       "core/datastore/db",
 		ResolvedVersion: "1.0.0",
 		BoundaryPath:    "local/default",
 	})
-	input.Graph.Spec.Edges = []types.IREdge{{
+	input.Graph.Spec.Edges = irtest.RequireConformingEdges(t, []types.IREdge{{
 		Source: "api", Target: "db", Socket: "databases", Alias: "main", Values: edgeValues,
-	}}
+		SocketDeclaration: types.SocketDeclarationDeclared,
+	}}...)
 	return input
 }
 
@@ -69,7 +71,7 @@ containers:
 func uvrRender(t *testing.T, edgeValues types.OrderedMap[any], consumerMapping string) []string {
 	t.Helper()
 	result, err := renderer.RenderAll(context.Background(),
-		uvrEdgeInput(edgeValues), uvrLookup(consumerMapping), testHelmFactory(t))
+		uvrEdgeInput(t, edgeValues), uvrLookup(consumerMapping), testHelmFactory(t))
 	if err != nil {
 		t.Fatalf("RenderAll: %v", err)
 	}

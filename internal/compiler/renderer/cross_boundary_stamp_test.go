@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -67,7 +68,7 @@ func TestAssembledOutputRetainingALinkPlaceholder(t *testing.T) {
 }
 
 func TestStampEdgeSentinels(t *testing.T) {
-	edge := types.IREdge{Source: "api", Target: "db", Socket: "database"}
+	edge := irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "api", Target: "db", Socket: "database", SocketDeclaration: types.SocketDeclarationDeclared}))
 	var env types.OrderedMap[string]
 	env.Set("DB_HOST", "host") // delivered
 	env.Set("DB_PORT", "port") // not delivered — must stay absent
@@ -161,7 +162,7 @@ func TestStampEdgeSentinels_ACustomMechanismIsStampedAsEnvIs(t *testing.T) {
 					inject.Additional.Set(mech, keys)
 				}
 			}
-			edge := types.IREdge{Source: "api", Target: "db", Socket: "database", Inject: tc.edge}
+			edge := irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "api", Target: "db", Socket: "database", Inject: tc.edge, SocketDeclaration: types.SocketDeclarationDeclared}))
 
 			if changed := stampEdgeSentinels(&inject, edge); changed != tc.wantChanged {
 				t.Fatalf("stampEdgeSentinels reported changed=%v, want %v", changed, tc.wantChanged)
@@ -203,13 +204,13 @@ func TestStampEdgeSentinels_ACustomMechanismIsStampedAsEnvIs(t *testing.T) {
 // placeholder both under its own name and in the union view a template reads as
 // .context.inject.all, as the env key beside it does.
 func TestStampCrossBoundaryLinkSentinels_TheUnionViewCarriesACustomKeysPlaceholder(t *testing.T) {
-	edge := types.IREdge{Source: "api", Target: "db", Socket: "database"}
+	edge := irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "api", Target: "db", Socket: "database", SocketDeclaration: types.SocketDeclarationDeclared}))
 	var env, custom types.OrderedMap[string]
 	env.Set("DB_HOST", "host")
 	custom.Set("DB_HOST_REF", "host")
 	edge.Inject.Set("env", env)
 	edge.Inject.Set("ssm_ref", custom)
-	graph := &types.IRGraph{Spec: types.IRSpec{Edges: []types.IREdge{edge}}}
+	graph := &types.IRGraph{Spec: types.IRSpec{Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{edge}...)...)}}
 	links := newCrossBoundaryLinks()
 	links.fires[linkTripleOf(edge)] = true
 

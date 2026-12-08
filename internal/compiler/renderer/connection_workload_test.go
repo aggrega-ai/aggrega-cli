@@ -35,7 +35,7 @@ func markingContext(t *testing.T) *types.TemplateContext {
 	locators.Set("name", "gw-secret")
 	locators.Set("key", "token")
 	inject, injectRaw := BuildInjectPipe(nil)
-	return AssembleNodeContext("gw", markingGraph(), NodeProvides{"gw": types.OrderedMap[string]{}}, nil, inject, injectRaw, nil,
+	return AssembleNodeContext("gw", markingGraph(t), NodeProvides{"gw": types.OrderedMap[string]{}}, nil, inject, injectRaw, nil,
 		map[string]types.OrderedMap[string]{
 			"token": locators,
 			types.JoinConnectionAttachmentName("gpt", "credential"): locators,

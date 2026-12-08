@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer/wasmengine"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
@@ -199,9 +200,9 @@ func TestNonconformingProvider_LinkPatchNamesAbsentFile(t *testing.T) {
 			Files: map[string][]byte{emitted: []byte("kind: boundary\n")},
 		},
 	}
-	edge := types.IREdge{Source: "consumer", Target: "producer", Socket: "db"}
+	edge := irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "consumer", Target: "producer", Socket: "db", SocketDeclaration: types.SocketDeclarationDeclared}))
 
 	_, _, err := renderer.RunCrossBoundaryLinkPassForTest(
-		context.Background(), []types.IREdge{edge}, nodes, nil, factory, 2)
+		context.Background(), irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{edge}...)...), nodes, nil, factory, 2)
 	assertProviderRefusalEmitsCode(t, err, renderer.ErrLinkPatchFileNotEmitted(), "E0270")
 }

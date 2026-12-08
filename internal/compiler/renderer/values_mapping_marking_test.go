@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
@@ -172,14 +173,14 @@ func crossBoundaryMarkingContext(t *testing.T) (*types.TemplateContext, redact.K
 	provides := types.OrderedMap[string]{}
 	provides.Set("host", "!GetAtt Db.Endpoint.Address")
 	provides.Set("token", "t0ken")
-	edge := types.IREdge{Source: "consumer", Target: "producer", Socket: "db", Alias: "primary"}
+	edge := irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "consumer", Target: "producer", Socket: "db", Alias: "primary", SocketDeclaration: types.SocketDeclarationDeclared}))
 	links := newCrossBoundaryLinks()
 	links.fires[linkTripleOf(edge)] = true
 	links.aliases[linkTripleOf(edge)] = "primary"
 	uses := types.OrderedMap[types.EnrichedEdge]{}
 	uses.Set("primary", types.EnrichedEdge{Target: "producer", Socket: "db", Provides: provides})
 	ctx := &types.TemplateContext{Context: types.ContextBlock{InstanceID: "consumer", Uses: uses}}
-	stampCrossBoundaryLinkReads(ctx, "consumer", &types.IRGraph{Spec: types.IRSpec{Edges: []types.IREdge{edge}}}, links)
+	stampCrossBoundaryLinkReads(ctx, "consumer", &types.IRGraph{Spec: types.IRSpec{Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{edge}...)...)}}, links)
 	if linkReadsOf(ctx) == nil {
 		t.Fatal("the context carries no link read placeholders, so this case reads nothing it names")
 	}

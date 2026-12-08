@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -42,7 +43,7 @@ func renderUsedBy(t *testing.T, callers []string, attach bool) usedByRender {
 	var edges []types.IREdge
 	for _, caller := range callers {
 		nodes.Set(caller, types.IRNode{Component: "core/example/" + caller, ResolvedVersion: "1.0.0", BoundaryPath: "local/default"})
-		edges = append(edges, types.IREdge{Source: caller, Target: "api", Socket: "apis", Alias: "backend"})
+		edges = append(edges, irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: caller, Target: "api", Socket: "apis", Alias: "backend", SocketDeclaration: types.SocketDeclarationDeclared})))
 	}
 	input := renderer.RendererInput{
 		Graph: &types.IRGraph{

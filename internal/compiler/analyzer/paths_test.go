@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -20,10 +21,10 @@ func TestCalculatePaths_LinearChain(t *testing.T) {
 	graph := &types.IRGraph{
 		Spec: types.IRSpec{
 			Nodes: nodes,
-			Edges: []types.IREdge{
-				{Source: "a", Target: "b"},
-				{Source: "b", Target: "c"},
-			},
+			Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "a", Target: "b", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "b", Target: "c", SocketDeclaration: types.SocketDeclarationDeclared},
+			}...)...),
 		},
 	}
 
@@ -52,10 +53,10 @@ func TestCalculatePaths_CyclicGraph(t *testing.T) {
 	graph := &types.IRGraph{
 		Spec: types.IRSpec{
 			Nodes: nodes,
-			Edges: []types.IREdge{
-				{Source: "a", Target: "b"},
-				{Source: "b", Target: "a"},
-			},
+			Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "a", Target: "b", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "b", Target: "a", SocketDeclaration: types.SocketDeclarationDeclared},
+			}...)...),
 		},
 	}
 
@@ -86,12 +87,12 @@ func TestCalculatePaths_Diamond(t *testing.T) {
 	graph := &types.IRGraph{
 		Spec: types.IRSpec{
 			Nodes: nodes,
-			Edges: []types.IREdge{
-				{Source: "a", Target: "b"},
-				{Source: "a", Target: "c"},
-				{Source: "b", Target: "d"},
-				{Source: "c", Target: "d"},
-			},
+			Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "a", Target: "b", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "a", Target: "c", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "b", Target: "d", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "c", Target: "d", SocketDeclaration: types.SocketDeclarationDeclared},
+			}...)...),
 		},
 	}
 
@@ -132,9 +133,9 @@ func TestCalculatePaths_AttachedFeatures(t *testing.T) {
 	graph := &types.IRGraph{
 		Spec: types.IRSpec{
 			Nodes: nodes,
-			Edges: []types.IREdge{
-				{Source: "a", Target: "b"},
-			},
+			Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "a", Target: "b", SocketDeclaration: types.SocketDeclarationDeclared},
+			}...)...),
 			FeatureValuesMapping: func() types.OrderedMap[types.OrderedMap[types.IRFeatureEntry]] {
 				aInner := types.OrderedMap[types.IRFeatureEntry]{}
 				aInner.Set("monitoring", types.IRFeatureEntry{Type: "core/monitoring"})
@@ -171,11 +172,11 @@ func TestCalculatePaths_DeterministicOrder(t *testing.T) {
 	graph := &types.IRGraph{
 		Spec: types.IRSpec{
 			Nodes: nodes,
-			Edges: []types.IREdge{
-				{Source: "z", Target: "a"},
-				{Source: "m", Target: "a"},
-				{Source: "a", Target: "m"},
-			},
+			Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "z", Target: "a", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "m", Target: "a", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "a", Target: "m", SocketDeclaration: types.SocketDeclarationDeclared},
+			}...)...),
 		},
 	}
 
@@ -207,9 +208,9 @@ func TestCalculatePaths_PathIDs(t *testing.T) {
 	graph := &types.IRGraph{
 		Spec: types.IRSpec{
 			Nodes: nodes,
-			Edges: []types.IREdge{
-				{Source: "a", Target: "b"},
-			},
+			Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "a", Target: "b", SocketDeclaration: types.SocketDeclarationDeclared},
+			}...)...),
 		},
 	}
 

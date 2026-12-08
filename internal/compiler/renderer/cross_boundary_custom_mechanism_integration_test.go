@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
@@ -67,7 +68,7 @@ provides:
 // package's default boundary, the database in a boundary of its own, and the one
 // edge between them delivering the database's host under ssm_ref and the provides
 // key envFrom under env.
-func customMechanismLinkInput(envFrom string) (renderer.RendererInput, renderer.RecipeLookup) {
+func customMechanismLinkInput(t testing.TB, envFrom string) (renderer.RendererInput, renderer.RecipeLookup) {
 	input := testInput()
 
 	labels := types.OrderedMap[string]{}
@@ -83,10 +84,10 @@ func customMechanismLinkInput(envFrom string) (renderer.RendererInput, renderer.
 	var env, ssmRef types.OrderedMap[string]
 	env.Set("DB_HOST", envFrom)
 	ssmRef.Set("DB_HOST_REF", "host")
-	edge := types.IREdge{Source: customLinkConsumer, Target: customLinkProducer, Socket: "database", Alias: "primary"}
+	edge := irtest.ConformingEdge(t, types.IREdge{Source: customLinkConsumer, Target: customLinkProducer, Socket: "database", Alias: "primary", SocketDeclaration: types.SocketDeclarationDeclared})
 	edge.Inject.Set("env", env)
 	edge.Inject.Set("ssm_ref", ssmRef)
-	input.Graph.Spec.Edges = []types.IREdge{edge}
+	input.Graph.Spec.Edges = irtest.RequireConformingEdges(t, []types.IREdge{edge}...)
 
 	input.GraphView = crossProviderGraphFacts{
 		targets: map[string]string{
@@ -177,7 +178,7 @@ func TestRenderAll_ACustomMechanismAcrossStacksBecomesTheCrossStackReference(t *
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			input, lookup := customMechanismLinkInput(tc.envFrom)
+			input, lookup := customMechanismLinkInput(t, tc.envFrom)
 
 			result, err := renderer.RenderAll(context.Background(), input, lookup, wasmEngineFactory(t))
 			if err != nil {

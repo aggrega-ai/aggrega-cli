@@ -8,6 +8,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -87,9 +88,9 @@ func TestRehydrateInjectFromProvides(t *testing.T) {
 	envInject.Set("DB_PORT", "service_port")
 	edgeInject := types.OrderedMap[types.OrderedMap[string]]{}
 	edgeInject.Set("env", envInject)
-	edges := []types.IREdge{
-		{Source: "api", Target: "db", Inject: edgeInject},
-	}
+	edges := irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+		{Source: "api", Target: "db", Inject: edgeInject, SocketDeclaration: types.SocketDeclarationDeclared},
+	}...)...)
 
 	dbProv := types.OrderedMap[string]{}
 	dbProv.Set("host", "db.svc.cluster.local")
@@ -273,7 +274,7 @@ func TestRehydrateInjectFromProvides_CustomMechanism(t *testing.T) {
 			inject := emptyPipe()
 			edgeInject := types.OrderedMap[types.OrderedMap[string]]{}
 			edgeInject.Set(tt.mechanism, omStrInject(tt.deliveryKey, tt.providesKey))
-			edges := []types.IREdge{{Source: "api", Target: "db", Inject: edgeInject}}
+			edges := irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{Source: "api", Target: "db", Inject: edgeInject, SocketDeclaration: types.SocketDeclarationDeclared}}...)...)
 
 			allProvides := NodeProvides{"db": omStrInject("arn", "arn:aws:rds:eu-west-1:db-main")}
 
@@ -319,7 +320,7 @@ func TestRehydrateInjectFromProvides_CustomMechanismOrderIsSorted(t *testing.T) 
 	edgeInject.Set("vault", omStrInject("V", "arn"))
 	edgeInject.Set("azurekv", omStrInject("A", "arn"))
 	edgeInject.Set("ssm_param", omStrInject("S", "arn"))
-	edges := []types.IREdge{{Source: "api", Target: "db", Inject: edgeInject}}
+	edges := irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{Source: "api", Target: "db", Inject: edgeInject, SocketDeclaration: types.SocketDeclarationDeclared}}...)...)
 
 	RehydrateInjectFromProvides(&inject, edges, "api",
 		NodeProvides{"db": omStrInject("arn", "v")}, nil, RecipeLookup{}, nil)
@@ -348,7 +349,7 @@ func TestRehydrateInjectFromProvides_NoCustomMechanismLeavesAdditionalEmpty(t *t
 	edgeInject.Set("env", omStrInject("DB_URL", "host"))
 	edgeInject.Set("file", omStrInject("DB_CERT", "cert"))
 	edgeInject.Set("arg", omStrInject("--db", "host"))
-	edges := []types.IREdge{{Source: "api", Target: "db", Inject: edgeInject}}
+	edges := irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{Source: "api", Target: "db", Inject: edgeInject, SocketDeclaration: types.SocketDeclarationDeclared}}...)...)
 
 	RehydrateInjectFromProvides(&inject, edges, "api",
 		NodeProvides{"db": omStrInject("host", "db.svc", "cert", "/etc/db.pem")}, nil, RecipeLookup{}, nil)
@@ -373,7 +374,7 @@ func TestEdgeCustomMechanismWithNoResolvedKeysHasTheRuledShape(t *testing.T) {
 	edgeInject := types.OrderedMap[types.OrderedMap[string]]{}
 	edgeInject.Set("ssm_param", omStrInject("DB_ARN", "not_provided"))
 	edgeInject.Set("env", omStrInject("DB_URL", "also_not_provided"))
-	edges := []types.IREdge{{Source: "api", Target: "db", Inject: edgeInject}}
+	edges := irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{Source: "api", Target: "db", Inject: edgeInject, SocketDeclaration: types.SocketDeclarationDeclared}}...)...)
 
 	RehydrateInjectFromProvides(&inject, edges, "api",
 		NodeProvides{"db": omStrInject("arn", "arn:aws:rds:eu-west-1:db-main")}, nil, RecipeLookup{}, nil)

@@ -17,6 +17,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/internal/plugincondition"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
@@ -127,9 +128,9 @@ func armConnectToTokenStore(t *testing.T, c armSourcedCase, input *renderer.Rend
 	labels.Set("component.aggrega.ai/type", "resource")
 	input.Graph.Spec.Nodes.Set("db", types.IRNode{Component: armTokenStoreType, Labels: labels, ResolvedVersion: "1.0.0", BoundaryPath: "local/default"})
 	input.Graph.Spec.ValuesMapping.Set("db", json.RawMessage(`{}`))
-	input.Graph.Spec.Edges = append(input.Graph.Spec.Edges, types.IREdge{
+	input.Graph.Spec.Edges = append(input.Graph.Spec.Edges, irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{
 		Source: "api", Target: "db", Socket: "database", Alias: "db", SocketDeclaration: types.SocketDeclarationAdHoc,
-	})
+	})))
 
 	token := "{ type: string }"
 	if c.tokenSensitive {

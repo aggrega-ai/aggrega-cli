@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -21,7 +22,7 @@ import (
 // no outgoing connection, so the enumeration would enter each start node and
 // emit nothing, and a signal count over it could not tell a walk that did the
 // work from one that skipped it.
-func cancellationGraph(nodeCount int) *types.IRGraph {
+func cancellationGraph(t testing.TB, nodeCount int) *types.IRGraph {
 	labels := types.OrderedMap[string]{}
 	labels.Set(types.ComponentTypeLabel, "server")
 	nodes := types.OrderedMap[types.IRNode]{}
@@ -32,11 +33,12 @@ func cancellationGraph(nodeCount int) *types.IRGraph {
 			Labels:    labels,
 		})
 		if i+1 < nodeCount {
-			edges = append(edges, types.IREdge{
-				Source: fmt.Sprintf("c%d", i),
-				Target: fmt.Sprintf("c%d", i+1),
-				Socket: "next",
-			})
+			edges = append(edges, irtest.ConformingEdge(t, types.IREdge{
+				Source:            fmt.Sprintf("c%d", i),
+				Target:            fmt.Sprintf("c%d", i+1),
+				Socket:            "next",
+				SocketDeclaration: types.SocketDeclarationDeclared,
+			}))
 		}
 	}
 	return &types.IRGraph{Spec: types.IRSpec{Nodes: nodes, Edges: edges}}
@@ -91,7 +93,7 @@ func TestAnalyzeContextStopsPartwayOnACancelledCaller(t *testing.T) {
 
 		var reads int
 		signal := countingSignal{Context: context.Background(), reads: &reads, withdrawAfter: withdrawn}
-		result, err := AnalyzeContext(signal, cancellationGraph(nodeCount))
+		result, err := AnalyzeContext(signal, cancellationGraph(t, nodeCount))
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("err = %v; want the caller's withdrawal", err)
 		}
@@ -117,7 +119,7 @@ func TestAnalyzeContextStopsPartwayOnACancelledCaller(t *testing.T) {
 
 		var reads int
 		signal := countingSignal{Context: context.Background(), reads: &reads}
-		result, err := AnalyzeContext(signal, cancellationGraph(nodeCount))
+		result, err := AnalyzeContext(signal, cancellationGraph(t, nodeCount))
 		if err != nil {
 			t.Fatalf("derivation over a walk nothing cancelled returned %v", err)
 		}

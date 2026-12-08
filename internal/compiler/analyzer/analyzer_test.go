@@ -6,6 +6,7 @@ package analyzer
 import (
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -66,10 +67,10 @@ func TestAnalyze_PathsCalculated(t *testing.T) {
 	graph := &types.IRGraph{
 		Spec: types.IRSpec{
 			Nodes: nodes,
-			Edges: []types.IREdge{
-				{Source: "api", Target: "db", Socket: "databases"},
-				{Source: "gateway", Target: "api", Socket: "apis"},
-			},
+			Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "api", Target: "db", Socket: "databases", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "gateway", Target: "api", Socket: "apis", SocketDeclaration: types.SocketDeclarationDeclared},
+			}...)...),
 		},
 	}
 

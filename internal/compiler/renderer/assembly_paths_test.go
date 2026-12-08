@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/labels"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -60,10 +61,10 @@ func assemblyFixture(t *testing.T) (*types.Release, *types.IRGraph, RendererInpu
 		r.Spec.Capability = "compose"
 		recipes[id] = r
 	}
-	graph.Spec.Edges = []types.IREdge{
-		{Source: "adminer", Target: "db", Socket: "databases", Alias: "db"},
-		{Source: "left", Target: "right", Socket: "apis", Alias: "right"},
-	}
+	graph.Spec.Edges = irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+		{Source: "adminer", Target: "db", Socket: "databases", Alias: "db", SocketDeclaration: types.SocketDeclarationDeclared},
+		{Source: "left", Target: "right", Socket: "apis", Alias: "right", SocketDeclaration: types.SocketDeclarationDeclared},
+	}...)...)
 	input := RendererInput{ResolveResult: &resolver.ResolveResult{Release: rel, BoundaryInfra: perComponent}}
 	return rel, graph, input, recipes, dirEvals, perBoundary
 }

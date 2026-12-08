@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -23,7 +24,7 @@ func projOM(pairs ...any) types.OrderedMap[any] {
 // the supplied per-edge values/infra; an api→cache edge ("rel") is stamped
 // Release-origin; a db→log edge ("audit") gives the target a non-empty uses
 // context so the safety assertion is not trivially empty.
-func projGraph(edgeValues, edgeInfra types.OrderedMap[any]) *types.IRGraph {
+func projGraph(t testing.TB, edgeValues, edgeInfra types.OrderedMap[any]) *types.IRGraph {
 	nodes := types.OrderedMap[types.IRNode]{}
 	nodes.Set("api", types.IRNode{Component: "core/compute/api-server", ResolvedVersion: "1.0.0"})
 	nodes.Set("db", types.IRNode{Component: "core/datastore/postgres", ResolvedVersion: "2.0.0"})
@@ -32,11 +33,11 @@ func projGraph(edgeValues, edgeInfra types.OrderedMap[any]) *types.IRGraph {
 	return &types.IRGraph{
 		Spec: types.IRSpec{
 			Nodes: nodes,
-			Edges: []types.IREdge{
-				{Source: "api", Target: "db", Socket: "databases", Alias: "main", Values: edgeValues, Infra: edgeInfra},
-				{Source: "api", Target: "cache", Socket: "caches", Alias: "rel", OriginRelease: true},
-				{Source: "db", Target: "log", Socket: "logs", Alias: "audit"},
-			},
+			Edges: irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "api", Target: "db", Socket: "databases", Alias: "main", Values: edgeValues, Infra: edgeInfra, SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "api", Target: "cache", Socket: "caches", Alias: "rel", OriginRelease: true, SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "db", Target: "log", Socket: "logs", Alias: "audit", SocketDeclaration: types.SocketDeclarationDeclared},
+			}...),
 		},
 	}
 }
@@ -53,7 +54,7 @@ func projContext(t *testing.T, nodeID string, graph *types.IRGraph) *types.Templ
 // OriginRelease=true — the render-context representation of the ternary origin.
 func TestAssembleEnrichedUses_ProjectsValuesInfraAndOrigin(t *testing.T) {
 	t.Parallel()
-	ctx := projContext(t, "api", projGraph(projOM("pool_size", 20), projOM("storage_class", "fast")))
+	ctx := projContext(t, "api", projGraph(t, projOM("pool_size", 20), projOM("storage_class", "fast")))
 
 	main, ok := ctx.Context.Uses.Get("main")
 	if !ok {
@@ -88,8 +89,8 @@ func TestAssembleEnrichedUses_ProjectsValuesInfraAndOrigin(t *testing.T) {
 // end-to-end example.
 func TestAssembleNodeContext_TargetRenderInvariantWRTConsumerConfig(t *testing.T) {
 	t.Parallel()
-	withConfig := projGraph(projOM("pool_size", 20), projOM("storage_class", "fast"))
-	without := projGraph(types.OrderedMap[any]{}, types.OrderedMap[any]{})
+	withConfig := projGraph(t, projOM("pool_size", 20), projOM("storage_class", "fast"))
+	without := projGraph(t, types.OrderedMap[any]{}, types.OrderedMap[any]{})
 
 	marshal := func(c *types.TemplateContext) []byte {
 		b, err := json.Marshal(c)
@@ -120,7 +121,7 @@ func TestAssembleNodeContext_TargetRenderInvariantWRTConsumerConfig(t *testing.T
 // output.
 func TestConsumerRender_PerEdgeValueReachesOutput(t *testing.T) {
 	t.Parallel()
-	ctx := projContext(t, "api", projGraph(projOM("pool_size", 20), projOM("storage_class", "fast")))
+	ctx := projContext(t, "api", projGraph(t, projOM("pool_size", 20), projOM("storage_class", "fast")))
 
 	recipe := &types.Recipe{
 		Metadata: types.RecipeMetadata{Name: "consumer-recipe"},

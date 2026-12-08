@@ -15,6 +15,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -74,11 +75,11 @@ func connectionFactsGraph(t *testing.T) *types.IRGraph {
 		Metadata: types.IRMetadata{AggregateName: "facts"},
 		Spec: types.IRSpec{
 			Nodes: nodes,
-			Edges: []types.IREdge{
-				{Source: "router", Target: "llama", Socket: "models", Alias: "local", Values: omAny(t, "unauthenticated", true, "tier", "edge")},
-				{Source: "router", Target: "turbo", Socket: "models", Alias: "fast", Values: omAny(t, "unauthenticated", false)},
-				{Source: "router", Target: "redis", Socket: "cache_store", Alias: "store", Values: omAny(t, "database", "2")},
-			},
+			Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "router", Target: "llama", Socket: "models", Alias: "local", Values: omAny(t, "unauthenticated", true, "tier", "edge"), SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "router", Target: "turbo", Socket: "models", Alias: "fast", Values: omAny(t, "unauthenticated", false), SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "router", Target: "redis", Socket: "cache_store", Alias: "store", Values: omAny(t, "database", "2"), SocketDeclaration: types.SocketDeclarationDeclared},
+			}...)...),
 		},
 	}
 	graph.Spec.FeatureValuesMapping.Set("router", attachments)

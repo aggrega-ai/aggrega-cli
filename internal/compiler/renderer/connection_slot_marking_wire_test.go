@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
@@ -118,10 +119,10 @@ func renderConnectionWorkload(t *testing.T, socketSensitive bool) map[string]jso
 			Metadata: types.IRMetadata{AggregateName: "connection-workload-app"},
 			Spec: types.IRSpec{
 				Nodes: nodes,
-				Edges: []types.IREdge{
-					{Source: "router", Target: "gpt-model", Socket: "models", Alias: "gpt"},
-					{Source: "router", Target: "nim-model", Socket: "models", Alias: "nim"},
-				},
+				Edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+					{Source: "router", Target: "gpt-model", Socket: "models", Alias: "gpt", SocketDeclaration: types.SocketDeclarationDeclared},
+					{Source: "router", Target: "nim-model", Socket: "models", Alias: "nim", SocketDeclaration: types.SocketDeclarationDeclared},
+				}...)...),
 				FeatureValuesMapping: fvm,
 				Provenance:           types.IRProvenance{CompilerVersion: "test"},
 			},

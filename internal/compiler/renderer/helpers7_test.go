@@ -6,6 +6,7 @@ package renderer
 import (
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -56,11 +57,11 @@ func TestBuildBoundaryContext_AllBranches(t *testing.T) {
 	bfInner.Set("fr1", types.IRBoundaryFeature{Type: "feat/x", Infra: bfInfra})
 	graph.Spec.BoundaryFeatures.Set("infra", bfInner)
 
-	graph.Spec.Edges = []types.IREdge{
-		{Source: "internal", Target: "leaf", Socket: "in"},      // internal-to-internal
-		{Source: "internal", Target: "outside", Socket: "out"},  // outgoing cross-boundary
-		{Source: "outside", Target: "internal", Socket: "back"}, // incoming cross-boundary
-	}
+	graph.Spec.Edges = irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+		{Source: "internal", Target: "leaf", Socket: "in", SocketDeclaration: types.SocketDeclarationDeclared},      // internal-to-internal
+		{Source: "internal", Target: "outside", Socket: "out", SocketDeclaration: types.SocketDeclarationDeclared},  // outgoing cross-boundary
+		{Source: "outside", Target: "internal", Socket: "back", SocketDeclaration: types.SocketDeclarationDeclared}, // incoming cross-boundary
+	}...)...)
 
 	anns := map[string]types.OrderedMap[string]{}
 	annOM := types.OrderedMap[string]{}

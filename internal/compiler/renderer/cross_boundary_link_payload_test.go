@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -67,7 +68,7 @@ func TestCrossBoundaryLink_ReadKeysReachBothHalvesInProducerOrder(t *testing.T) 
 	provides.Set("protocol", "postgres")
 	provides.Set("database", "appdb")
 	allProvides := renderer.NodeProvides{"producer": provides}
-	edge := types.IREdge{Source: "consumer", Target: "producer", Socket: "db"}
+	edge := irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "consumer", Target: "producer", Socket: "db", SocketDeclaration: types.SocketDeclarationDeclared}))
 
 	for _, tc := range []struct {
 		name  string
@@ -89,7 +90,7 @@ func TestCrossBoundaryLink_ReadKeysReachBothHalvesInProducerOrder(t *testing.T) 
 				reads = append(reads, renderer.LinkReadForTest{Source: edge.Source, Target: edge.Target, Socket: edge.Socket, Key: key})
 			}
 			if _, _, err := renderer.RunCrossBoundaryLinkPassWithReadsForTest(
-				context.Background(), []types.IREdge{edge}, nodes, allProvides, nil, 2, reads); err != nil {
+				context.Background(), irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{edge}...)...), nodes, allProvides, nil, 2, reads); err != nil {
 				t.Fatalf("link pass: %v", err)
 			}
 			if !slices.Equal(rec.publishReadKeys, tc.want) {
@@ -121,7 +122,7 @@ func TestCrossBoundaryLink_EachHalfReceivesItsOwnEndsFiles(t *testing.T) {
 
 	warnings, _, err := renderer.RunCrossBoundaryLinkPassForTest(
 		context.Background(),
-		[]types.IREdge{{Source: "consumer", Target: "producer", Socket: "db"}},
+		irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{Source: "consumer", Target: "producer", Socket: "db", SocketDeclaration: types.SocketDeclarationDeclared}}...)...),
 		nodes, nil, nil, 2)
 	if err != nil {
 		t.Fatalf("link pass: %v", err)

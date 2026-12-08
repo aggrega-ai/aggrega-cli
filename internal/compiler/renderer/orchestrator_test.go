@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -313,9 +314,9 @@ func TestRenderAll_ProvidesResolved(t *testing.T) {
 	envInj.Set("DB_HOST", "host")
 	edgeInj := types.OrderedMap[types.OrderedMap[string]]{}
 	edgeInj.Set("env", envInj)
-	input.Graph.Spec.Edges = []types.IREdge{
-		{Source: "api", Target: "db", Socket: "databases", Alias: "main-db", Inject: edgeInj},
-	}
+	input.Graph.Spec.Edges = irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+		{Source: "api", Target: "db", Socket: "databases", Alias: "main-db", Inject: edgeInj, SocketDeclaration: types.SocketDeclarationDeclared},
+	}...)...)
 
 	lookup := renderer.RecipeLookup{
 		Recipe: func(_, componentType string) (*types.Recipe, bool) {

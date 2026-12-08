@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	frp "github.com/aggrega-ai/aggrega-cli/internal/compiler/featurerecipe_pipeline"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer/wasmengine"
@@ -72,8 +73,9 @@ func fixtureEngine(t *testing.T, loader *wasm.Loader, fixture string) renderer.P
 
 // linkEdge is the single cross-boundary uses edge every case wires: consumer
 // (source) uses producer (target) on the "db" socket.
-func linkEdge() types.IREdge {
-	return types.IREdge{Source: "consumer", Target: "producer", Socket: linkSocket}
+func linkEdge(t testing.TB) types.IREdge {
+	t.Helper()
+	return irtest.ConformingEdge(t, irtest.ConformingEdge(t, types.IREdge{Source: "consumer", Target: "producer", Socket: linkSocket, SocketDeclaration: types.SocketDeclarationDeclared}))
 }
 
 // TestCrossBoundaryLink_SameProviderWires proves a same-provider cross-boundary
@@ -91,7 +93,7 @@ func TestCrossBoundaryLink_SameProviderWires(t *testing.T) {
 	}
 
 	warnings, filesByPath, err := renderer.RunCrossBoundaryLinkPassForTest(
-		context.Background(), []types.IREdge{linkEdge()}, nodes, nil, factory, 2)
+		context.Background(), irtest.RequireConformingEdges(t, []types.IREdge{linkEdge(t)}...), nodes, nil, factory, 2)
 	if err != nil {
 		t.Fatalf("link pass: %v", err)
 	}
@@ -139,7 +141,7 @@ func TestCrossBoundaryLink_Deterministic(t *testing.T) {
 			"producer": {Path: "data", Provider: linkProvider, Engine: engine, Files: map[string][]byte{linkFile: []byte(linkFileInitYAML)}},
 		}
 		_, filesByPath, err := renderer.RunCrossBoundaryLinkPassForTest(
-			context.Background(), []types.IREdge{linkEdge()}, nodes, nil, factory, 2)
+			context.Background(), irtest.RequireConformingEdges(t, []types.IREdge{linkEdge(t)}...), nodes, nil, factory, 2)
 		if err != nil {
 			t.Fatalf("link pass: %v", err)
 		}
@@ -185,7 +187,7 @@ func TestCrossBoundaryLink_CrossProviderLeavesTheValuePipeInPlace(t *testing.T) 
 	}
 
 	warnings, filesByPath, err := renderer.RunCrossBoundaryLinkPassForTest(
-		context.Background(), []types.IREdge{linkEdge()}, nodes, nil, factory, 2)
+		context.Background(), irtest.RequireConformingEdges(t, []types.IREdge{linkEdge(t)}...), nodes, nil, factory, 2)
 	if err != nil {
 		t.Fatalf("a cross-provider crossing must not halt the pass: %v", err)
 	}
@@ -218,7 +220,7 @@ func TestCrossBoundaryLink_OpaqueTargetHalts(t *testing.T) {
 	}
 
 	_, _, err := renderer.RunCrossBoundaryLinkPassForTest(
-		context.Background(), []types.IREdge{linkEdge()}, nodes, nil, factory, 2)
+		context.Background(), irtest.RequireConformingEdges(t, []types.IREdge{linkEdge(t)}...), nodes, nil, factory, 2)
 	if !errors.Is(err, frp.ErrPipelineTargetOpaque()) {
 		t.Fatalf("want ErrPipelineTargetOpaque, got %v", err)
 	}
@@ -267,7 +269,7 @@ func TestCrossBoundaryLink_TemplateMayOnlyCopyALinkedValue(t *testing.T) {
 					t.Fatalf("evaluation panicked: %v", r)
 				}
 			}()
-			out, read, err := renderer.EvalOverLinkReadsForTest("artifacts[consumer/template.yaml]", tc.text, provides)
+			out, read, err := renderer.EvalOverLinkReadsForTest(t, "artifacts[consumer/template.yaml]", tc.text, provides)
 			if len(tc.halts) == 0 {
 				if err != nil {
 					t.Fatalf("a template copying the value halted: %v", err)

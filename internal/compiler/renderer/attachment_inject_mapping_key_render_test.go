@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -130,7 +131,7 @@ type pipeKeyRow struct {
 // attachment's values point it. One Feature for every attachment is deliberate:
 // what separates two attachments here is how each delivers, never which recipe it
 // binds, so the rows vary the authoring and nothing else.
-func pipeKeyInput(row pipeKeyRow) (renderer.RendererInput, renderer.RecipeLookup) {
+func pipeKeyInput(t testing.TB, row pipeKeyRow) (renderer.RendererInput, renderer.RecipeLookup) {
 	input := testInput()
 
 	api, _ := input.Graph.Spec.Nodes.Get("api")
@@ -148,9 +149,10 @@ func pipeKeyInput(row pipeKeyRow) (renderer.RendererInput, renderer.RecipeLookup
 		env.Set(row.connectionKey, "host")
 		connectionInject.Set("env", env)
 	}
-	input.Graph.Spec.Edges = []types.IREdge{{
+	input.Graph.Spec.Edges = irtest.RequireConformingEdges(t, []types.IREdge{{
 		Source: "api", Target: "db", Socket: "databases", Alias: "main", Inject: connectionInject,
-	}}
+		SocketDeclaration: types.SocketDeclarationDeclared,
+	}}...)
 
 	inner := types.OrderedMap[types.IRFeatureEntry]{}
 	order := make([]string, 0, len(row.attachments))
@@ -423,7 +425,7 @@ func TestRenderAll_TwoDeliveriesOnOneKeyGrid(t *testing.T) {
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
-			input, lookup := pipeKeyInput(row)
+			input, lookup := pipeKeyInput(t, row)
 			engine := &captureComposerEngine{}
 			factory := func(string) (renderer.Provider, error) { return engine, nil }
 
