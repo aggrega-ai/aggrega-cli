@@ -86,6 +86,9 @@ pub fn lint_rules(input: Vec<u8>) -> FnResult<Vec<u8>> {
         "name-matches-directory" => rules::name_matches_directory::classify(&input),
         "x-aggrega-discouragement" => rules::x_aggrega_discouragement::classify(&input),
         "plugin-default-limits" => rules::plugin_default_limits::classify(&input),
+        "sensitive-slot-pins-secret-kind" => {
+            rules::sensitive_slot_pins_secret_kind::classify(&input)
+        }
         "secret-slot-declares-sensitive" => {
             rules::secret_slot_declares_sensitive::classify(&input)
         }

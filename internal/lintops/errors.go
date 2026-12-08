@@ -148,6 +148,16 @@ var (
 			"which the rule dispatch neither invokes nor holds a view of."),
 	})
 
+	errSensitiveSlotPinsSecretKind = cerrors.Register("sensitive-slot-pins-secret-kind", cerrors.Meta{
+		ShortCode: "E0392",
+		Message: "an attachment slot declares that it handles secret material but admits a fill of " +
+			"any kind",
+		RulePlace: cerrors.RuleEvaluatedElsewhere("The publishing-linter guest evaluates an attachment slot's selector against what the slot " +
+			"declares about handling secret material, and this package raises the condition on the " +
+			"finding it returns. The rule runs inside the guest over content presented at publication, " +
+			"which the rule dispatch neither invokes nor holds a view of."),
+	})
+
 	errProvidesDeclaredByComponent = cerrors.Register("provides-declared-by-component", cerrors.Meta{
 		ShortCode: "E0285",
 		Message: "the Recipe publishes a provides key the Component it implements does not " +
@@ -235,6 +245,11 @@ func ErrPluginDefaultLimits() error { return errPluginDefaultLimits }
 // it handles it.
 func ErrSecretSlotDeclaresSensitive() error { return errSecretSlotDeclaresSensitive }
 
+// ErrSensitiveSlotPinsSecretKind fires when an attachment slot declares that it
+// handles secret material while its selector does not pin the Feature kind to
+// secret, so a Feature of any other kind can fill it.
+func ErrSensitiveSlotPinsSecretKind() error { return errSensitiveSlotPinsSecretKind }
+
 // ErrProvidesDeclaredByComponent fires when a Recipe publishes a provides key
 // the Component it implements does not declare.
 func ErrProvidesDeclaredByComponent() error { return errProvidesDeclaredByComponent }
@@ -300,6 +315,7 @@ var publishingRules = []publishingRule{
 	{condition: errXAggregaDiscouragement},
 	{condition: errPluginDefaultLimits},
 	{condition: errSecretSlotDeclaresSensitive},
+	{condition: errSensitiveSlotPinsSecretKind},
 	{condition: errProvidesDeclaredByComponent},
 	{condition: errMetricsCredentialAnnotationMatchesProvides},
 	{condition: errConnectionCredentialMatchesTargetKey, releaseScoped: true},

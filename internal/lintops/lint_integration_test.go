@@ -180,6 +180,7 @@ func participationCases() []participationCase {
 		{ruleID: "x-aggrega-discouragement", fixtureFile: "x_aggrega_in_schema.yaml"},
 		{ruleID: "plugin-default-limits", fixtureFile: "plugin_default_limits.yaml"},
 		{ruleID: "secret-slot-declares-sensitive", fixtureFile: "secret_slot_unmarked.yaml"},
+		{ruleID: "sensitive-slot-pins-secret-kind", fixtureFile: "sensitive_slot_unpinned.yaml"},
 		{ruleID: "provides-declared-by-component", fixtureFile: "provides_undeclared.yaml",
 			componentFixture: "provides_undeclared_component.yaml"},
 		{ruleID: "metrics-credential-annotation-matches-provides", fixtureFile: "metrics_credential_disagreement.yaml"},

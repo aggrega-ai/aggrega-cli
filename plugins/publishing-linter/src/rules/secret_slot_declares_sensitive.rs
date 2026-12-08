@@ -84,58 +84,26 @@ pub fn classify(input: &LinterInput) -> Vec<Diagnostic> {
 
     // The entity's own slots first, then each socket's in socket order, so
     // the finding order is stable across runs of the same input.
-    let mut findings = Vec::new();
-    if let Some(slots) = spec
-        .get("featuresSchema")
-        .and_then(serde_json::Value::as_object)
-    {
-        classify_slots(slots, None, &mut findings);
-    }
-    if input.entity_kind == "Component" {
-        if let Some(sockets) = spec
-            .get("usesSchema")
-            .and_then(serde_json::Value::as_object)
-        {
-            for (socket, entry) in sockets {
-                if let Some(slots) = entry
-                    .get("featuresSchema")
-                    .and_then(serde_json::Value::as_object)
-                {
-                    classify_slots(slots, Some(socket), &mut findings);
-                }
+    sensitivity::declared_slots(&input.entity_kind, spec)
+        .into_iter()
+        .filter_map(|declared| {
+            let selector = declared.slot.get("selector")?.as_str()?;
+            if !selector_pins_secret_kind(selector)
+                || sensitivity::slot_declares_sensitive(declared.slot)
+            {
+                return None;
             }
-        }
-    }
-    findings
-}
-
-/// Reads one declared slot set — the entity's own, or one socket's when
-/// `socket` names it — and appends a finding for each slot whose selector
-/// pins the secret kind while the slot declares no marker. One body serves
-/// both places, so a slot is judged identically wherever it is declared.
-fn classify_slots(
-    slots: &serde_json::Map<String, serde_json::Value>,
-    socket: Option<&str>,
-    findings: &mut Vec<Diagnostic>,
-) {
-    for (name, slot) in slots {
-        let Some(selector) = slot.get("selector").and_then(serde_json::Value::as_str) else {
-            continue;
-        };
-        if !selector_pins_secret_kind(selector) {
-            continue;
-        }
-        if sensitivity::slot_declares_sensitive(slot) {
-            continue;
-        }
-        findings.push(finding(name, socket, selector));
-    }
+            Some(finding(declared.name, declared.socket, selector))
+        })
+        .collect()
 }
 
 /// `selector_pins_secret_kind` reports whether a slot selector admits
 /// only a Feature whose kind label is `secret`. Clauses combine with AND,
-/// so one pinning clause is enough regardless of what the others say.
-fn selector_pins_secret_kind(selector: &str) -> bool {
+/// so one pinning clause is enough regardless of what the others say. The
+/// rule that judges the opposite case reads the selector through this same
+/// function.
+pub fn selector_pins_secret_kind(selector: &str) -> bool {
     split_clauses(selector)
         .into_iter()
         .any(|clause| clause_pins_secret_kind(clause.trim()))

@@ -1,0 +1,31 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: core/datastore/sensitive-slot-unpinned
+  version: 1.0.0
+  labels:
+    component.aggrega.ai/type: server
+    component.aggrega.ai/category: datastore
+spec:
+  featuresSchema:
+    # Declares that whatever fills it handles secret material, yet declares no
+    # selector, so a Feature of any kind can fill it, which is what the
+    # advisory reports.
+    credentials:
+      sensitive: true
+      inject:
+        - env
+    # A slot that declares the marker AND pins the fill to the secret kind, so
+    # the fixture also carries the silent half.
+    admin-credentials:
+      selector: "feature.aggrega.ai/kind=secret"
+      sensitive: true
+      inject:
+        - env
+    # A slot that declares no marker, which the advisory does not concern.
+    telemetry:
+      selector: "feature.aggrega.ai/kind=observability"
+  schema:
+    values:
+      host:
+        type: string

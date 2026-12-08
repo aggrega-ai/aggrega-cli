@@ -269,6 +269,50 @@ pub fn slot_declares_sensitive(slot: &Value) -> bool {
     slot.get(SENSITIVE_KEY) == Some(&Value::Bool(true))
 }
 
+/// One attachment slot as an entity declares it, with the socket whose
+/// declaration it is when it is not the entity's own.
+pub struct DeclaredSlot<'a> {
+    /// The dependency socket declaring the slot, or `None` for a slot in the
+    /// entity's own attachment block.
+    pub socket: Option<&'a str>,
+    /// The slot's name.
+    pub name: &'a str,
+    /// The authored slot mapping.
+    pub slot: &'a Value,
+}
+
+/// `declared_slots` lists the attachment slots an authored entity declares, in
+/// a stable order: the entity's own block (`spec.featuresSchema`) first, then
+/// each Component socket's (`spec.usesSchema.<socket>.featuresSchema`) in
+/// socket order. A Feature's dependency socket declares no slots, so a Feature
+/// is read for its own block alone. A block that is not a mapping declares
+/// nothing. Every rule that judges slots reads them through this one walk, so
+/// a slot is found identically wherever it is declared.
+pub fn declared_slots<'a>(entity_kind: &str, spec: &'a Value) -> Vec<DeclaredSlot<'a>> {
+    let mut slots = Vec::new();
+    if let Some(block) = spec.get("featuresSchema").and_then(Value::as_object) {
+        slots.extend(block.iter().map(|(name, slot)| DeclaredSlot {
+            socket: None,
+            name,
+            slot,
+        }));
+    }
+    if entity_kind == "Component" {
+        if let Some(sockets) = spec.get("usesSchema").and_then(Value::as_object) {
+            for (socket, entry) in sockets {
+                if let Some(block) = entry.get("featuresSchema").and_then(Value::as_object) {
+                    slots.extend(block.iter().map(|(name, slot)| DeclaredSlot {
+                        socket: Some(socket),
+                        name,
+                        slot,
+                    }));
+                }
+            }
+        }
+    }
+    slots
+}
+
 /// `pillar_property_names` reads the property names one pillar of an
 /// authored `spec.schema` exposes.
 ///

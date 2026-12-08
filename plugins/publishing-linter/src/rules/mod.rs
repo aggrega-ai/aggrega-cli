@@ -23,4 +23,5 @@ pub mod plugin_default_limits;
 pub mod provides_declared_by_component;
 pub mod schema_library_walker;
 pub mod secret_slot_declares_sensitive;
+pub mod sensitive_slot_pins_secret_kind;
 pub mod x_aggrega_discouragement;
