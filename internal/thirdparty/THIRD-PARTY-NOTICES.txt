@@ -2065,7 +2065,7 @@ gopkg.in/warnings.v0 v0.1.2
 
 gopkg.in/yaml.v3 v3.0.1
   License: Apache-2.0
-  Compiled into: aggrega, provider/cloudformation
+  Compiled into: provider/cloudformation
   Copyright:
     Copyright (c) 2006-2010 Kirill Simonov
     Copyright (c) 2006-2011 Kirill Simonov

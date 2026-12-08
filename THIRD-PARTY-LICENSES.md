@@ -237,7 +237,7 @@ Distinct licenses: 12 (see `LICENSES/`).
 | `gopkg.in/evanphx/json-patch.v4` | `v4.13.0` | go | aggrega, provider/helm | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
 | `gopkg.in/inf.v0` | `v0.9.1` | go | aggrega, provider/helm | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
 | `gopkg.in/warnings.v0` | `v0.1.2` | go | aggrega | `BSD-2-Clause` | [BSD-2-Clause](LICENSES/BSD-2-Clause.txt) |
-| `gopkg.in/yaml.v3` | `v3.0.1` | go | aggrega, provider/cloudformation | `Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt) |
+| `gopkg.in/yaml.v3` | `v3.0.1` | go | provider/cloudformation | `Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt) |
 | `helm.sh/helm/v4` | `v4.3.1` | go | aggrega, provider/helm | `Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt) |
 | `k8s.io/apiextensions-apiserver` | `v0.37.1` | go | aggrega, provider/helm | `Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt) |
 | `k8s.io/apimachinery` | `v0.37.1` | go | aggrega, provider/helm | `Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt) |
