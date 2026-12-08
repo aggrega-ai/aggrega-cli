@@ -33,8 +33,6 @@ type LinterInput struct {
 	Previous json.RawMessage `json:"previous,omitempty" yaml:"previous,omitempty" cbor:"previous,omitempty"`
 	// ImplementedComponent Parsed structure of the Component a linted Recipe names in spec.implements, resolved by the host. It is a related entity of a DIFFERENT kind from the one being linted, which is what distinguishes it from previous: previous carries another version of the same entity, while this carries the Component whose declared output contract the Recipe realizes. The host resolves it through the same catalog lookup a build uses, keyed on the Component's name, so all three pin forms spec.implements accepts (unversioned, exact, major-compatible range) reach the same entry. Omitted when the linted entity is not a Recipe, when it names no Component, or when no Component of that name is reachable in the workspace's catalog directories. An absent value means the comparison is unavailable, not that the contract is empty: a rule that reads this field emits no finding when it is absent.
 	ImplementedComponent json.RawMessage `json:"implemented_component,omitempty" yaml:"implemented_component,omitempty" cbor:"implemented_component,omitempty"`
-	// ImplementedFeature Parsed structure of the Feature a linted FeatureRecipe names in spec.implements, as JSON. It is a related entity of a DIFFERENT kind from the one being linted, as implemented_component is for a Recipe: this carries the Feature whose declared contract the FeatureRecipe realizes. Present only when the host supplies it; omitted otherwise. An absent value means the comparison is unavailable, not that the contract is empty: a rule that reads this field emits no finding when it is absent.
-	ImplementedFeature json.RawMessage `json:"implemented_feature,omitempty" yaml:"implemented_feature,omitempty" cbor:"implemented_feature,omitempty"`
 	// Release Parsed structure of the Release a release-scoped lint names, with its extends chain folded in, so a child Release carries what it inherits from its base. The host converts it from YAML to JSON as it does proposed. Its spec.parameters block holds the values that fulfil the Aggregate's parameters, so it is removed whole before the Release is handed over: a parameter's value can be the credential itself, no rule reads the block, and so no parameter value reaches a linter plugin through this field. Present only on the input of a rule that reads a whole Release, where proposed is the Aggregate this Release deploys, with its parameter values removed as proposed describes; omitted on every other input.
 	Release json.RawMessage `json:"release,omitempty" yaml:"release,omitempty" cbor:"release,omitempty"`
 	// Components The Component each component instance of the Aggregate is an instance of, keyed by the instance name the Aggregate gives it, which is the same key the Aggregate's and the Release's own components maps use. Each value is the Component the instance's type resolves to, with any extends chain folded in, converted to JSON as implemented_component is. An instance whose Component is not reachable in the workspace's catalog directories is absent, and a rule reads that absence as unavailable rather than as a Component declaring nothing. Present only beside release, on the input of a rule that reads a whole Release; omitted on every other input.
@@ -112,14 +110,6 @@ func (t LinterInput) MarshalJSON() ([]byte, error) {
 		first = false
 		buf.WriteString("\"implemented_component\":")
 		buf.Write(t.ImplementedComponent)
-	}
-	if len(t.ImplementedFeature) != 0 {
-		if !first {
-			buf.WriteByte(',')
-		}
-		first = false
-		buf.WriteString("\"implemented_feature\":")
-		buf.Write(t.ImplementedFeature)
 	}
 	if len(t.Release) != 0 {
 		if !first {
@@ -207,12 +197,6 @@ func (t *LinterInput) UnmarshalJSON(data []byte) error {
 			} else {
 				t.ImplementedComponent = raw
 			}
-		case "implemented_feature":
-			if raw, err := readRaw(dec, data); err != nil {
-				return err
-			} else {
-				t.ImplementedFeature = raw
-			}
 		case "release":
 			if raw, err := readRaw(dec, data); err != nil {
 				return err
@@ -261,7 +245,7 @@ func (t *LinterInput) UnmarshalJSON(data []byte) error {
 // would yield an empty value indistinguishable from a real one. The check
 // reads the object's own keys and does not descend.
 func (t *LinterInput) UnmarshalJSONStrict(data []byte) error {
-	if err := checkJSONKeySet(data, []string{"rule_id", "entity_kind", "proposed", "previous", "implemented_component", "implemented_feature", "release", "components", "source_path", "policies"}, []string{"rule_id", "entity_kind", "proposed"}); err != nil {
+	if err := checkJSONKeySet(data, []string{"rule_id", "entity_kind", "proposed", "previous", "implemented_component", "release", "components", "source_path", "policies"}, []string{"rule_id", "entity_kind", "proposed"}); err != nil {
 		return err
 	}
 	return t.UnmarshalJSON(data)
@@ -585,9 +569,6 @@ func (t LinterInput) appendCBOR(dst []byte) ([]byte, error) {
 	if t.SourcePath != "" {
 		n++
 	}
-	if len(t.ImplementedFeature) != 0 {
-		n++
-	}
 	if len(t.ImplementedComponent) != 0 {
 		n++
 	}
@@ -623,10 +604,6 @@ func (t LinterInput) appendCBOR(dst []byte) ([]byte, error) {
 	if t.SourcePath != "" {
 		dst = appendCBORTextString(dst, "source_path")
 		dst = appendCBORTextString(dst, t.SourcePath)
-	}
-	if len(t.ImplementedFeature) != 0 {
-		dst = appendCBORTextString(dst, "implemented_feature")
-		dst = appendCBORByteString(dst, t.ImplementedFeature)
 	}
 	if len(t.ImplementedComponent) != 0 {
 		dst = appendCBORTextString(dst, "implemented_component")
@@ -682,12 +659,6 @@ func (t *LinterInput) decodeCBOR(dec *cborDec) error {
 				return err
 			} else {
 				t.ImplementedComponent = json.RawMessage(v)
-			}
-		case "implemented_feature":
-			if v, err := dec.readByteString(); err != nil {
-				return err
-			} else {
-				t.ImplementedFeature = json.RawMessage(v)
 			}
 		case "release":
 			if v, err := dec.readByteString(); err != nil {
@@ -747,7 +718,7 @@ func (t *LinterInput) decodeCBOR(dec *cborDec) error {
 // would yield an empty value indistinguishable from a real one. The check
 // reads the map's own keys and does not descend.
 func (t *LinterInput) DecodeCBORStrict(data []byte) error {
-	if err := checkCBORKeySet(data, []string{"rule_id", "entity_kind", "proposed", "previous", "implemented_component", "implemented_feature", "release", "components", "source_path", "policies"}, []string{"rule_id", "entity_kind", "proposed"}); err != nil {
+	if err := checkCBORKeySet(data, []string{"rule_id", "entity_kind", "proposed", "previous", "implemented_component", "release", "components", "source_path", "policies"}, []string{"rule_id", "entity_kind", "proposed"}); err != nil {
 		return err
 	}
 	return t.DecodeCBOR(data)
