@@ -3137,14 +3137,9 @@ serde_derive 1.0.229
   Compiled into: governance/rego, governance/cel
   Copyright: none is stated in its license or notice files
 
-serde_json 1.0.149
+serde_json 1.0.157
   License: MIT OR Apache-2.0
-  Compiled into: linter/publishing
-  Copyright: none is stated in its license or notice files
-
-serde_json 1.0.151
-  License: MIT OR Apache-2.0
-  Compiled into: governance/rego, governance/cel
+  Compiled into: linter/publishing, governance/rego, governance/cel
   Copyright: none is stated in its license or notice files
 
 serde_yaml 0.9.34+deprecated

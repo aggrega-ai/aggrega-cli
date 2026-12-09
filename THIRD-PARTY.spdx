@@ -5,7 +5,7 @@ DocumentName: aggrega-cli-third-party
 DocumentNamespace: https://aggrega.ai/spdx/aggrega-cli-third-party
 Creator: Tool: gen-third-party-licenses.sh
 Created: 1970-01-01T00:00:00Z
-DocumentComment: <text>Third-party dependencies compiled into the shipped Aggrega CLI (the Go host binary and the WebAssembly plugins it embeds: provider/helm, provider/compose, provider/helm-chart, provider/terraform, provider/cloudformation, provider/arm, linter/publishing, parser/hcl, parser/toml, parser/yaml, parser/json, parser/jsonc, governance/label-injector, governance/selector-tagger, governance/rego, governance/cel). Generated deterministically; the creation timestamp is fixed so re-runs are byte-identical. License bodies are in the sibling LICENSES/ directory. Inputs digest: sha256:ef839a85ba82de7bd7a63a07251ab1c37cd4579ae0851ced1c70842683dfcbee.</text>
+DocumentComment: <text>Third-party dependencies compiled into the shipped Aggrega CLI (the Go host binary and the WebAssembly plugins it embeds: provider/helm, provider/compose, provider/helm-chart, provider/terraform, provider/cloudformation, provider/arm, linter/publishing, parser/hcl, parser/toml, parser/yaml, parser/json, parser/jsonc, governance/label-injector, governance/selector-tagger, governance/rego, governance/cel). Generated deterministically; the creation timestamp is fixed so re-runs are byte-identical. License bodies are in the sibling LICENSES/ directory. Inputs digest: sha256:daadf08b21c1ab0efb0ed162b3cb667a3f0766a2c5af22b53cf6773b8e9afb4a.</text>
 
 PackageName: Go standard library
 SPDXID: SPDXRef-Package-go-Go-standard-library-go1.26.11
@@ -3789,25 +3789,14 @@ PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
 PackageName: serde_json
-SPDXID: SPDXRef-Package-rust-serde-json-1.0.149
-PackageVersion: 1.0.149
-PackageDownloadLocation: https://static.crates.io/crates/serde_json/serde_json-1.0.149.crate
+SPDXID: SPDXRef-Package-rust-serde-json-1.0.157
+PackageVersion: 1.0.157
+PackageDownloadLocation: https://static.crates.io/crates/serde_json/serde_json-1.0.157.crate
 PackageLicenseConcluded: MIT OR Apache-2.0
 PackageLicenseDeclared: MIT OR Apache-2.0
 PackageCopyrightText: NOASSERTION
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/serde_json@1.0.149
-PackageComment: <text>Compiled into: linter/publishing</text>
-FilesAnalyzed: false
-
-PackageName: serde_json
-SPDXID: SPDXRef-Package-rust-serde-json-1.0.151
-PackageVersion: 1.0.151
-PackageDownloadLocation: https://static.crates.io/crates/serde_json/serde_json-1.0.151.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: NOASSERTION
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/serde_json@1.0.151
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
+ExternalRef: PACKAGE-MANAGER purl pkg:cargo/serde_json@1.0.157
+PackageComment: <text>Compiled into: linter/publishing, governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
 PackageName: serde_yaml
@@ -4822,8 +4811,7 @@ Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-core-1.0.228
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-core-1.0.229
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-derive-1.0.228
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-derive-1.0.229
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-json-1.0.149
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-json-1.0.151
+Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-json-1.0.157
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-yaml-0.9.34-deprecated
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-yaml-ng-0.10.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-shlex-2.0.1
