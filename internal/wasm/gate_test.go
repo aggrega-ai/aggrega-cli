@@ -5,8 +5,11 @@ package wasm
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
+
+	abi "github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
 )
@@ -108,9 +111,16 @@ func TestLoadAndDescribeFixture(t *testing.T) {
 		t.Fatalf("descriptor does not declare the %q export", StepExport.Name())
 	}
 
-	// The empty map in the binary encoding the step export reads: a step input
-	// carrying no documents.
-	out, err := InvokeExport(ctx, plugin, desc, StepExport, []byte{0xa0})
+	// A minimal valid step input in the binary encoding the step export reads:
+	// an empty document set, an empty context and the first step index, built
+	// through the abi types the host's own encoder uses.
+	payload, err := abi.FRPStepInput{
+		Context: json.RawMessage(`{}`),
+	}.EncodeCBOR()
+	if err != nil {
+		t.Fatalf("encode step input: %v", err)
+	}
+	out, err := InvokeExport(ctx, plugin, desc, StepExport, payload)
 	if err != nil {
 		t.Fatalf("InvokeExport(step): %v", err)
 	}

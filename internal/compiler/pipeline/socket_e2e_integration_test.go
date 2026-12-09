@@ -885,22 +885,13 @@ func verdictExportOverrideInputs(t *testing.T, export string) (pipeline.Inputs, 
 // an output the role's shape does not describe as if it were a result.
 //
 // The verdict export reports its verdict and the build proceeds. The two
-// non-verdict exports each read a payload the verdict role does not send and
-// return an output of a DIFFERENT shape. Neither carries a verdict, and neither
-// is an empty verdict list — an empty list is a legitimate allow, which is
-// exactly why a "no verdict fired" outcome cannot be distinguished from a
-// misdirected export by counting results. So each must halt, and the halt must
-// name the export the attachment dispatched, because that is what tells the
-// reader which line of configuration to change.
-//
-// What the halt says beyond the export depends on whether the misdirected export
-// speaks the same encoding as the role that dispatched it, because a field name
-// presupposes bytes the reader can read. Every governance role carries the binary
-// encoding, so both misdirections here stay within one encoding: each guest reads
-// the verdict payload it was handed and answers with its own envelope, and the
-// refusal names the field that envelope carries and the verdict shape does not
-// declare. Each row states the field it expects rather than the test assuming one
-// answer.
+// non-verdict exports are handed a payload the verdict role sends and their own
+// input shape does not describe. The guest refuses a payload missing a field its
+// input requires, so neither export returns anything, let alone a verdict. Each
+// must halt, and the halt must name the export the attachment dispatched,
+// because that is what tells the reader which line of configuration to change.
+// Each row states the required field the guest reports missing rather than the
+// test assuming one answer.
 func TestVerdictRoleRefusesForeignExportOutputE2E(t *testing.T) {
 	ctx := context.Background()
 
@@ -928,12 +919,12 @@ func TestVerdictRoleRefusesForeignExportOutputE2E(t *testing.T) {
 	for _, tc := range []struct {
 		export string
 		// wantInHalt is the detail the halt must carry after the export: the
-		// field of the misdirected export's own envelope that does not belong in
-		// a verdict.
+		// required field of the misdirected export's own input that the verdict
+		// payload does not carry.
 		wantInHalt string
 	}{
-		{export: "mutate", wantInHalt: `"patches"`},
-		{export: "transform_annotations", wantInHalt: `"injections"`},
+		{export: "mutate", wantInHalt: `missing required field "nodes"`},
+		{export: "transform_annotations", wantInHalt: `missing required field "targets"`},
 	} {
 		t.Run(tc.export, func(t *testing.T) {
 			var err error
@@ -954,9 +945,6 @@ func TestVerdictRoleRefusesForeignExportOutputE2E(t *testing.T) {
 			}
 			if !strings.Contains(msg, tc.wantInHalt) {
 				t.Errorf("the halt does not carry what identifies the misdirection (%q):\n%v", tc.wantInHalt, msg)
-			}
-			if !errors.Is(err, wasm.ErrWasmOutputShape()) {
-				t.Errorf("the halt must classify as the socket output-shape refusal:\n%v", msg)
 			}
 			if strings.Contains(stderr, governanceMultiroleVerdictMsg) {
 				t.Errorf("a non-verdict export must reach no verdict at all, yet a verdict recorded:\n%s", stderr)
