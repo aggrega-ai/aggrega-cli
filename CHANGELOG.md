@@ -4,6 +4,213 @@ This file lists the releases of the Aggrega compiler, its documentation, its edi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.5] - 2026-12-10
+
+### Added
+
+- An author now sees an advisory when an attachment slot declares `sensitive: true` but its selector does not pin the Feature kind to `secret`.
+- A boundary-scope Feature attachment's documents no longer inherit one host's output labels; they carry only the attachment's own labels.
+- An assembled artifact now lists components in the order the Aggregate declares them, and their attachments follow; a Compose file still sorts its services.
+- A build with several faulty nodes now reports the first fault in the order the Aggregate declares its components, and renderer walks follow that order.
+- A lock-time read of an undeclared local in a source field now halts with the same code a build gives.
+- `aggrega import` and the import tool now show a remediation hint an importer sends: a `suggestion:` line on the terminal, `suggest` in the answer.
+- `inspect` of a catalog Recipe or FeatureRecipe now shows each `$import:` path as written, not as an absolute path on this machine.
+- A workspace layer can write `halt_on_deprecated_severity: none` to switch off a deprecation halt threshold an outer layer set.
+- `aggrega/buildPreview` now accepts `outputParent` and names the directory a build sent the same value writes into; the editor sends it.
+- `inspect --output yaml` now reports a withdrawal recorded against the entity on the error stream, leaving the document unchanged.
+- A selector violation or unsatisfied slot selector now prints the label set that failed the match.
+- A workspace-configuration refusal now names the configuration file that holds the offending setting.
+- A `role` set on a provider or importer plugin attachment now halts the load, naming the field; remove it.
+- A Compose `artifacts:` fragment may write service labels as a list, read as a sourced file reads them.
+- The helm target now warns about a Workload volume no container mounts, as compose does; both word it as declared and unused.
+- `aggrega lint` warns, in every mode, when a Recipe, FeatureRecipe or Plugin declares a name or version that differs from its catalog directory.
+- A template in a Recipe's or library's artifact can call `declaredSensitive` to refuse a connection key or own value its producer declares sensitive.
+- The CLI reference shows each subcommand's synopsis, generated from the command itself.
+- `aggrega import` drafts an Aggregate, Release and Manifest from a CloudFormation or SAM template, mapping its resources onto the catalog's AWS Recipes.
+- `aggrega import` drafts an Aggregate, Release and Manifest from a Terraform configuration for AWS, Azure or Google Cloud, wrapping modules the catalog does not hold.
+- An unattended signing caller can match the missing identity token refusal by its condition, `ErrNoIdentityToken`, code `E0386`.
+- An Aggregate parameter slot now takes a bare type name for `valuesType` (`valuesType: string`), as a `schema:` pillar does.
+- `aggrega/buildPreview` now answers with `outputDirectory`, the directory a build would write into, so a preview and a build name each file one way.
+- The Go importer kit exports `LeftHeading`, the text opening each comment a drafted Release writes above a value it leaves for you.
+
+### Changed
+
+- Known limit: the publishing linter does not yet check a FeatureRecipe against the Feature it implements.
+- `plugin list -o json` and the MCP plugins tool list standalone artifacts as `artifacts-only` as well as `artifacts-standalone`; the latter is removed in 0.11.
+- `aggrega lint <entity>` no longer prints `lint passed` beside a finding it reported; the line appears only when nothing was reported.
+- With several linters attached, each lint finding names the plugin that produced it, in the row and under `origin` in `-o json`.
+- An entity document that fails to parse now halts with the word "envelope" once, not twice, in its message.
+- `aggrega plugin run-local --help` now says the answer is the guest's emission only: nothing is applied, injected or expanded.
+- `aggrega lint --help` now says its count covers Aggrega documents and that other YAML under the catalog directories is passed over.
+- A required socket no connection populates is now reported under the Aggregate author's category, since the connection is written in the Aggregate.
+- A component name refused for length now says to rename the component within the budget, or, where no name fits, to shorten the other part.
+- The Aggregate's `metadata.description` now has a description in the reference and in editor hovers.
+- A provider's halt-severity findings while rendering or assembling now halt under `E0388`, so a reader has a code to look up.
+- A transform plugin's refused output (E0017, E0385, E0069) now prints `POLICY_ERROR` in its head: the plugin or its policy is what to fix.
+- `aggrega lint` on one entity reports a document that fails its kind's schema as an advisory finding instead of passing without a word.
+- `aggrega lint <entity>` now judges a file's name and category directories from its absolute path, so a short relative path no longer skips those rules.
+- A linter plugin now sees a bare `valuesType: string` on an Aggregate parameter, so the version-bump check catches a changed value type.
+- A repeated list entry with the same content counts once, an empty `with`, `settings` or `sources` reading as absent, so `config capture` re-resolves cleanly.
+- An unfilled required slot is now reported at its component, and the message names the `features` key a fill belongs under.
+- A Release naming components the Aggregate does not declare now halts with E0261 naming every such component, whatever its entries configure.
+- A Release entry on a module component's alias the module drew no connection for is now checked against the socket's `infra` contract.
+- A boundary-scope FeatureRecipe provides value now has surrounding whitespace trimmed, and a failing one halts under the provides evaluation condition, as a component's does.
+- The compose target now warns when it overrides a `restartPolicy` authored on an init container.
+- A CloudFormation assembly refusal for a name two nodes contribute with different content, or a name the stack cannot address, now prints its short code.
+- A command that would write a lockfile the schema rejects now halts, naming the field, and leaves the existing lockfile in place.
+- A `parse:hcl` HCL attribute written as an expression (`1 + 2`, a conditional, a call) now reads as its source text, not its computed value.
+- An ARM import of a MySQL flexible server writing no database leaves `values.database` for you in the Aggregate, and the import asks for it.
+- An ARM, CloudFormation or Terraform import now asks, in its answers file, for each existing resource's identifier it leaves empty in the drafted Release.
+- A `$import` key at the root of a per-instance `values`, `infra` or `annotations` block, or an `appliesToAnyOf` map, now halts with E0383.
+- Builds halt where terraform values mappings write a declared-sensitive value into literal module inputs; deliver it through a referenced secret or the catalog's secret route.
+- A schema writing `unevaluatedProperties` or `unevaluatedItems` beside `allOf`, `$ref` or another applicator is refused at load; list the accepted properties in that schema object instead.
+- An annotation-transform plugin returning two injections for one annotation on one component now halts under E0385, naming both; the later no longer silently wins.
+- A schema using `$dynamicRef:` beside an `$id:` below its top, or a reference to a twice-declared anchor, is now refused when it loads.
+- A plugin whose output omits a key its socket requires now halts, naming the key; for verdict and parser outputs, once aggrega-abi is next released.
+- A pipeline step refused for its plugin's providers now lists the plugin's declared targets, and an own-scope step on a merging component states its fix.
+- The undeclared-pillar halt (E0029) no longer calls a FeatureRecipe's fault a Recipe's; it names the document carrying the template.
+- An unknown-reference halt (E0060) now says the template's scope defines the roots, instead of always naming the render context.
+- A failing assertion's halt names the assertion once in its chain, not twice.
+- An assistant tool's failure naming a halting condition now carries that condition's explanation and authoring-fix walk-through, as `explain-error` gives it.
+- The language server's `aggrega/releaseCandidates` now lists each Release and lockfile relative to the workspace root, the form `aggrega/irGraph` and other requests accept.
+- A component's own `subDirectory:` template is now checked before rendering by its boundary's rule, every offending template reported at its own key.
+- Fifteen ai-agent components now declare their SPDX licence, and the phidata and autogen entries name their successors, Agno and Microsoft Agent Framework.
+- Core provider and governance plugins run under tighter, measured memory and time ceilings instead of 256 MiB and five minutes each.
+
+### Fixed
+
+- The CloudFormation import drafts a Number parameter's default, supplied and allowed values as numbers and a String's as text, so the drafted Aggregate builds.
+- The empty `source:` halt on a Recipe or a FeatureRecipe now reads "source is an empty string" and names the entity kind in its parenthesis.
+- A binary built from a fresh clone or by `go install` names the plugin guests it lacks and how to build them, instead of panicking.
+- A stop delivered while a command or the editor indexes the catalog directories now ends the indexing rather than waiting for it to finish.
+- An extends fault on `validate --catalog` and `inspect` now opens with its bracketed category and short code.
+- A `git+https://` source in a Recipe is no longer read as a workspace path; it is carried through as written.
+- The compose partial-support advisory for a `persistentTemplate` volume now names that volume's own coordinate, so two such volumes stay distinct.
+- The compose advisory for a fragment that declares no service now names volumes, configs or models, the keys such a fragment can carry, not networks.
+- A finding that no `anyOf` branch matched now ends with the description the schema writes on that node, so the accepted forms are named.
+- A `when:` or `validate:` written inside a `$defs` entry now applies at each field referencing that entry, rather than to the object declaring it.
+- A `$schema` written below a schema's top no longer changes how that part is checked.
+- A CloudFormation duplicate-name refusal names the components involved, in the author's own word.
+- A plugins-trust.yaml record whose `plugin` is empty is now refused when read, naming its position; fix or remove that record.
+- A Compose assembly in which two services publish one host address, port and protocol now halts, naming both services.
+- A Recipe that `aggrega import --format terraform-schema` drafts writes a `${` in a text value or override as text, not as a Terraform reference.
+- A sourced CloudFormation template's `!Condition`, `!Transform`, `!GetStackOutput` and aliased short forms reach the stack as intrinsics.
+- A sourced CloudFormation template's short-form function written over a mapping, such as `!Base64` over `Fn::Sub`, reaches the stack as the function.
+- An ARM import drafts a list a resource writes, such as its tags, as one input rather than one per item.
+- Drafts imported from an ARM template build on arm where deploy-time text reads a template parameter: its literal value is written in its place.
+- Importing an ARM template that reads a member or an item inside a module's output drafts a Recipe publishing a valid ARM expression for it.
+- Importing an ARM template that reads a module attribute other than an output's value warns and comments, naming the entry and key to remove.
+- The Release an ARM import drafts names, with a warning, an environment list the template writes as one value, which the draft does not carry.
+- An ARM import's Release names each property a SQL server, or another parent folded into its children's instances, writes and the draft leaves unplaced.
+- An ARM template whose copied resource's instance would take another resource's ID imports: the copy takes an ID of its own instead of halting.
+- A directory import no longer hands importers the workspace's catalog folders or content cache, so a project beside a catalog keeps its own format.
+- A `spec` field that cannot import (`assertions`, `provides`, `locals`…) written `{$import: …}` is refused under `E0383`, naming the field, not read as an entry.
+- `aggrega lint` on a Recipe whose `provides` holds a `$import` key now says the build refuses it and to write the keys in place.
+- `aggrega pull --offline` reads a remote `source:` the lockfile pins and the cache holds from the cache, and still halts where the cache lacks it.
+- A Terraform build halts under `E0289` when a component reads a module of a component it `uses` that renders in another directory; use one directory.
+- A Terraform build halts when a module input reads a module its root configuration does not declare, naming each undeclared reference once.
+- `aggrega lint --pre-publish` compares an ArtifactLibrary bundle by bundle: a new bundle is minor, a removed or changed one major.
+- `aggrega lint --pre-publish` rates a MappingLibrary with a changed entry major even when another entry was added beside it.
+- A Release entry on a module component's connection that omits a key its socket's `infraSchema` requires now halts, as on a root component.
+- `aggrega validate --release`, the editor and the assistant tools refuse a Release importing a MappingLibrary, WorkloadLibrary or ArtifactLibrary no catalog holds, as a build does.
+- A CloudFormation or Terraform import reads an Amazon ECS container that omits `essential` as essential, so it picks the main container as ECS does.
+- `--workspace-root` now selects which CLI plugins register, not only where the run resolves.
+- An attachment with no type now halts under `E0099` naming it, even where the Manifest maps its name, and never satisfies a component's required socket.
+- A Release boundary attachment with no type now halts `E0099` at its own key in the Release, naming the file, as the editor shows.
+- A Release entry that inherits an attachment's type and adds `uses` now builds like the typed entry: the Feature's selector, socket and `origin_feature` apply.
+- A Release entry that inherits its attachment's type now halts under `E0171` when its `uses` names a socket the Feature does not declare.
+- A subsystem attachment written with `type: ""` now halts under `E0171` when its `uses` names a socket its component's Feature does not declare.
+- A finding about a connection a Release entry's `uses` draws, such as a selector violation, now points at that Release entry, not the Aggregate.
+- The assistant tools `describe-capabilities` and `explain-error` now accept every entity kind, WorkloadLibrary and ArtifactLibrary included, in their `kind` argument.
+- A library `$import:` or `$ref:` carrying a registry host, and an offline registry add without trust policy, now state the fault, then the remedy.
+- The assistant tools' build answer always carries `files` as a list, empty when the render is refused, never null.
+- A schema pillar body that fails to compile now halts with its own short code, E0387, naming the compact-form failure beneath it.
+- An E0387 halt for a schema pillar body states the compact-form failure once, in the terminal, the editor and the assistant tools.
+- A value violating a property whose `$ref` points into another declared property is now reported on every run, even beside a failing enclosing constraint.
+- Failures behind a `$ref:`, a `when:` branch or a recursive shape are now each reported at the value at fault, identically on every run.
+- A Workload with `form: reference` and no `endpoint` now halts with E0023, which names the missing endpoint, instead of a schema missing-property error.
+- A Workload declaring `endpoint` on a form other than `reference` now halts with E0019, which names the fix, instead of a schema error.
+- `aggrega validate` on one Workload file now refuses a reference without an endpoint and an endpoint, schedule or suspend on the wrong form.
+- The component identity, placement, collision and unmapped-mechanism halts now state the fault in their sentence and name what to change after it.
+- A fault in a Recipe bound to several components is now reported once instead of once per component.
+- A finding on a Feature a Release annotation added is reported at the annotation, as the operator's; `aggrega inspect` shows routed annotations at routing-entry paths.
+- A boundary attachment whose FeatureRecipe declares no boundary scope now reports its locals once per component, without an extra boundary-rooted report.
+- In the editor, a Release you repair outside the editor loses its cascade-failure diagnostic on the next active-release check.
+- The editor and assistant tools list every refusal, with its remedy, of a failed dependency resolution or import, and a build failure's whole cause chain.
+- The editor's messages and setting descriptions now call the process the language server, never the daemon.
+- Errors state the fault in their sentence and give the fix beside the finding, and an undeclared `uses` socket reads one wording at every position.
+- The assistant's lint tool, `catalog://` description and validate text now name the kinds each one actually checks or serves.
+- The assistant's validate tool leaves its error flag unset for an invalid target and says so; read `valid` for the verdict.
+- `aggrega inspect` now shows the directory and sync wave of a boundary nested inside another.
+- `aggrega inspect <component> --detail` now lists the Component's assertion names.
+- `--color` and `aggrega inspect --output` refuse an unknown value in the same words as the other flags.
+- `aggrega lint --plugin` help now states which export runs: the first configured linter attachment's.
+- `aggrega build --dry-run` stdout no longer carries the build time, so two dry runs of one Release compare equal.
+- `aggrega build --dry-run --output-parent <dir>` prints the would-be paths beneath `<dir>/dist`, matching the editor's preview of a build below the workspace root.
+- `aggrega inspect` of a SchemaLibrary now says it shows the authored form, with references unexpanded.
+- A locals fault in a boundary-scope FeatureRecipe is now reported once, not once for each component the boundary holds.
+- The extends-parent-not-found halt (`E0205`) now carries the class code `extends-parent-unresolved` (was `extends-merge-failed`) and the message `extends parent not found`; the short code is unchanged.
+- An extends-chain refusal's head now names the document, with the offending key as its locator.
+- A resolution halt now prints its refusal count (`resolution: N refusal(s)`) on the line after the last refusal.
+- The CloudFormation provider halts, naming the component and entry, on a stack output name over CloudFormation's 255-character limit.
+- A halt for a component type no Recipe implements now names the Recipes implementing a type it extends, so you can map to one.
+- Pull and resolution refusals now say `registry pull` or `local catalog verified read` instead of tier numbers.
+- Pull refusals for a cached verdict plugin now say `verdict plugin`, and a targeted upgrade with no lockfile points at the bare `--upgrade`.
+- A compose name-collision halt now names the boundary by its authored path, not the derived network name.
+- A name-collision halt is accurate when three or more entries collide, and the output-name condition no longer says two.
+- An editor advisory about a Recipe now names that Recipe in its message, so you can tell which document to open.
+- A refused lockfile-pinned entity is named by the identity its document declares in the refusal report.
+- A Rego policy collecting a wrongly shaped label or annotation decision is told which fields the decision names or lacks, not a type name.
+- A rules-document rule can report a decision under `report:` as well as `message:`; naming both, or neither, is refused.
+- The editor's Release diagnostic for an unresolved reference now leads with the one refused document declaring it, then lists the other refusals.
+- A Helm chart that fails to render now halts with E0292, naming the node, the failing step and the chart's own error.
+- `--fulcio-url`, `--rekor-url` and `explain` help now describe the configuration and published-reference lookups they perform.
+- A build and the editor now report every placement fault together: unplaced sub-modules, unplaced components and unresolved boundary entries.
+- A structured value spliced into a multi-line JSON template, such as a CloudFormation cross-stack reference, is now laid out like its siblings.
+- When every published version a pull could select is retracted, the halt now says "retracted" rather than "withdrawn", as the catalog does.
+- An ignored-annotation advisory now names its attachment, and a boundary attachment is named by instance and boundary path in every diagnostic, never an internal marker.
+- A pipeline step failure now names the failing step and its cause in the first line of the diagnostic.
+- A pull of a provider binding with every version withdrawn now names the plugins.providers entry with an explicit version as the way forward.
+- The language server and the editor now name the linter attachment that raised a finding when several ran.
+- A SchemaLibrary template body carrying `$instantiate`, or an untyped parameter bound to a mapping or sequence, now halts at the template.
+- A single-shot withdrawal in an offline workspace now refuses for the missing signing identity first, as a batch withdrawal does.
+- A build interrupted during its automatic pull now says it stopped before the lockfile was written, not only `context canceled`.
+- `aggrega validate` now prints every objection of a refused annotation binding, not only the first.
+- `aggrega validate` reports every unclaimed well-known annotation scope and every unknown schema pillar key in one run, and names the Plugin file.
+- `lint -o json` now reports the key path of the offending element for the schema-library rules.
+- Plugins built on aggrega-abi in Go or TypeScript now refuse a payload missing a required field at any depth, naming it, as Rust plugins do.
+- Unread-key warnings now cover a Recipe that imports its `valuesMapping`, `workload` or an `artifacts` entry from a file or a library.
+- A FeatureRecipe that writes an empty `source:` now halts at load with the empty-source error, as a Recipe does, instead of building as sourceless.
+- A `$ref:` value that YAML cut at a space before `#` now says a space before `#` starts a comment.
+- A rendered-name failure keeps its cause on one line, and an unexpected Workload key is no longer told to quote its value.
+- `aggrega plugin list` now lists governance and importer plugins under Configured plugins.
+- `registry add` and `plugin add` now create the config file named by `--config` or `AGGREGA_CONFIG` when it does not exist yet.
+- A finding positioned at a block because a key holds a dot, such as a Release attachment name or a filename, now names that entry.
+- `aggrega inspect` on an extending Feature now shows the schema it inherits from its base.
+- A build now halts on an artifacts `$import:` naming a missing library with `E0031`, and on one versioned with `@` with `E0027`.
+- A build now halts on a values-mapping or workload `$import:` naming a missing library with `E0046` or `E0065`, and on `@` with `E0045` or `E0064`.
+- A container port written as a map with an unknown key now halts with E0214 and names the key.
+- A Release's `directory:` or `subDirectory:` template refused with `E0049` or `E0060` now halts as `OPS_ERROR` rather than `CATALOG_ERROR`.
+- A build advisory's remediation hint now prints on a `suggestion:` line under the warning and is the `suggest` field of the build tool's advisories.
+- The Go and Rust plugin kits now export every socket payload type, including the render-policy, annotation-transform and pipeline-step ones.
+- The render-policy Rego example now gives a policy an HCL artifact in the host's parsed shape, where each block body is an array.
+- A Component or Feature may list keys it declares in both pillars on purpose under `spec.crossPillarKeys`; the pillar-overlap notice skips them.
+- A plugin's failure after an unpinned external input was declined now prints under E0126, opening its first caused-by line with the URL and `aggrega pull`.
+- A source URL in a scheme the git adapter does not read, such as `git+ssh://`, now halts before any clone, naming the schemes it reads.
+- A component's own delivery-block halts now label each value they name: mechanism, key, socket, alias, component type and permitted mechanisms.
+- Two Recipe output-label halts now open with `Recipe`, and the attachment slot-shape halt states its sentence once instead of twice.
+- Validation diagnostics name the offending key once, in the head, not again in the message.
+- A stop delivered during a provider's capability query, a catalog walk or `registry logout` now ends the run as a stop.
+- A failure that groups several findings now prints its header and each finding on its own line; a group of one prints as that finding.
+- Workspace socket-binding, external-input fetch and cached pull refusals now open with the action that failed, not an internal package name.
+- An ARM import of a container product now reads its default image and whole-image key under the names the container libraries use.
+- Rendered artifacts stamp `provider-version` with the version the embedded provider guest itself reports.
+- A Terraform import of a registry module leaves the Recipe's git ref for you, naming the version and both tag spellings, instead of guessing `v<version>`.
+- A `validate:` or `when:` predicate that cannot run on a value is now reported at its field, with every other finding, instead of passing silently.
+- A `validate:` or `when:` predicate under `items`, `additionalProperties` or `patternProperties` is now refused when the catalog loads, naming where it is written.
+- A `validate:` or `when:` predicate compares numbers by value, so `validate: '{{ lt . 10 }}'` on an integer field now runs.
+- `aggrega import` now drafts the Manifest of an Aggregate whose component value reads a number or boolean parameter, instead of halting.
+
 ## [0.10.4] - 2026-11-26
 
 ### Added

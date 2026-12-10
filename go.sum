@@ -80,6 +80,8 @@ github.com/aggrega-ai/aggrega-pdk/go v0.9.4 h1:yXmolyIxuilTRpNd7di9dS7Qw12dkdm9U
 github.com/aggrega-ai/aggrega-pdk/go v0.9.4/go.mod h1:A8v312icI3El+VVGzhjfQn7EDyhFtvqx+K7g8O37T40=
 github.com/aggrega-ai/aggrega-pdk/go v0.9.5 h1:GS+fK+jGqpILcoXDfnQANlvIgXvB8ziOLjoxacJuehg=
 github.com/aggrega-ai/aggrega-pdk/go v0.9.5/go.mod h1:A8v312icI3El+VVGzhjfQn7EDyhFtvqx+K7g8O37T40=
+github.com/aggrega-ai/aggrega-pdk/go v0.9.6 h1:bN6GRv/NUPFGX804jt3Th+dkIDAZGxwPpmfOK4J3otY=
+github.com/aggrega-ai/aggrega-pdk/go v0.9.6/go.mod h1:CXNdMezslCufAhMGvggpXy+HniIgLxQzcPyGiERfRjg=
 github.com/aggrega-ai/aggrega-schemas v0.13.2 h1:XPHc6DumoVrUTWXLwEQk/wgPw3X+p/w7l2P2riyv0tU=
 github.com/aggrega-ai/aggrega-schemas v0.13.2/go.mod h1:rsEPzUJDEhv8zXlS1dOTxEgVmYr74SfQ+w/awcpQ8as=
 github.com/aggrega-ai/aggrega-schemas v0.13.3 h1:po2Ou3PbNt/HPDKfR6fe1pqgpSl/9EZngrpz5Vh3Ngo=
@@ -90,6 +92,8 @@ github.com/aggrega-ai/aggrega-schemas v0.13.5 h1:bcTnHMGkTaW1C9Q0wGREU4XoGWskmks
 github.com/aggrega-ai/aggrega-schemas v0.13.5/go.mod h1:rsEPzUJDEhv8zXlS1dOTxEgVmYr74SfQ+w/awcpQ8as=
 github.com/aggrega-ai/aggrega-schemas v0.13.6 h1:lJdlmIB+bBSpdlJ2/aRPpRTJWjUKWyfHKhlf/wuMtBo=
 github.com/aggrega-ai/aggrega-schemas v0.13.6/go.mod h1:rsEPzUJDEhv8zXlS1dOTxEgVmYr74SfQ+w/awcpQ8as=
+github.com/aggrega-ai/aggrega-schemas v0.13.7 h1:GFucmbKggo43PejEvXM4r8cVpfdqqCsrgutKzkBA26E=
+github.com/aggrega-ai/aggrega-schemas v0.13.7/go.mod h1:rsEPzUJDEhv8zXlS1dOTxEgVmYr74SfQ+w/awcpQ8as=
 github.com/anmitsu/go-shlex v0.0.0-20200514113438-38f4b401e2be h1:9AeTilPcZAjCFIImctFaOjnTIavg87rW78vTPkQqLI8=
 github.com/anmitsu/go-shlex v0.0.0-20200514113438-38f4b401e2be/go.mod h1:ySMOLuWl6zY27l47sB3qLNK6tF2fkHG55UZxx8oIVo4=
 github.com/apparentlymart/go-textseg/v15 v15.0.0 h1:uYvfpb3DyLSCGWnctWKGj857c6ew1u1fNQOlOtuGxQY=
