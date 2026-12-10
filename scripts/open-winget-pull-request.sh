@@ -26,7 +26,7 @@
 #      <identifier> version <version>" when winget-pkgs holds no version of the
 #      package yet, else "Update: <identifier> to <version>".
 # The token in WINGET_PULL_REQUEST_TOKEN does all of it: a personal access token
-# (classic) with the public_repo and workflow scopes, of an account that may push
+# (classic) with the public_repo (or repo) and workflow scopes, of an account that may push
 # to the fork; workflow is needed because the fork's sync with an upstream whose
 # commits change workflow files is refused without it. It reaches gh through gh's own GH_TOKEN, and git as an Authorization header
 # through git's environment configuration (GIT_CONFIG_COUNT), so it is never
@@ -38,16 +38,18 @@
 # opens nothing and says the gate is off. A dry run opens nothing, pushes nothing
 # and syncs nothing, whatever the variable is: it prints the fork, the branch,
 # the files' paths and the title the pull request would have, and what the
-# variable would do on a real publish. It then checks the token, whatever the
-# variable is, with one read-only request to GitHub's API (so a dry run with a
-# token set reaches the network): GitHub must accept the token, and it must be
-# a personal access token (classic) carrying the public_repo and workflow scopes,
-# which GitHub reports in the X-OAuth-Scopes header of its answer; a fine-grained or App
-# token carries no such header and is refused. The dry run names the account and
-# the scopes the token carries. With no token set, a dry run refuses when the
-# variable is true, since a real publish would have none to push with, and
-# otherwise says no token is set and passes. A real publish with the gate on
-# runs the same check before it syncs anything.
+# variable would do on a real publish. With the variable anything but true it
+# says the gate is off and checks no token, since a real publish would use none.
+# With the variable true it checks the token in WINGET_PULL_REQUEST_TOKEN with
+# one read-only request to GitHub's API (so that dry run reaches the network):
+# GitHub must accept the token, and it must be a personal access token (classic)
+# carrying the workflow scope and either public_repo or repo, which includes
+# public_repo and is the scope GitHub requires before it grants workflow;
+# GitHub reports the scopes in the X-OAuth-Scopes header of its answer, and a
+# fine-grained or App token carries no such header and is refused. The dry run
+# names the account and the scopes the token carries, and refuses when no token
+# is set, since a real publish would have none to push with. A real publish with
+# the gate on runs the same check before it syncs anything.
 #
 # Usage:
 #   scripts/open-winget-pull-request.sh --pack <manifest-folder>
@@ -72,14 +74,14 @@
 #
 # Programs: bash, git 2.31 or later (it reads the token from GIT_CONFIG_COUNT),
 # gh, base64, mktemp and the shell's own utilities; the network on a real
-# publish with the gate on, and on a dry run with a token set; on no other path.
+# publish with the gate on, and on a dry run with the gate on; on no other path.
 #
 # Exits 0 when the pull request is opened, on a dry run, when the gate is off,
 # and when winget-pkgs already holds the version; 1, naming what it refused or
 # what failed, when the manifest is not three files carrying one identifier and
 # the given version, the tag is not v<version>, no token is set where one is
 # needed, GitHub does not accept the token or the token is not a personal access
-# token (classic) with the public_repo and workflow scopes, the fork already has the branch, or
+# token (classic) with the workflow scope and public_repo or repo, the fork already has the branch, or
 # a step against GitHub fails; 2 on a usage error.
 set -euo pipefail
 # The manifest's files are listed in one order on every machine.
@@ -210,8 +212,8 @@ fi
 
 # check_token — asks GitHub, with one request, whose token WINGET_PULL_REQUEST_TOKEN
 # is and which scopes it carries, and refuses unless GitHub accepts it and it is
-# a personal access token (classic) with the public_repo and workflow scopes
-# (workflow lets the fork's sync pass when upstream's new commits change workflow
+# a personal access token (classic) with the workflow scope and public_repo or
+# repo, which includes public_repo (workflow lets the fork's sync pass when upstream's new commits change workflow
 # files). It sets ACCOUNT_ID, LOGIN and SCOPES. gh reads the token from GH_TOKEN; nothing else
 # here holds one, and only the scope names and the login are ever printed.
 check_token() {
@@ -227,7 +229,7 @@ check_token() {
   ACCOUNT_ID="${account%% *}" LOGIN="${account#* }"
   [ -n "$ACCOUNT_ID" ] && [ -n "$LOGIN" ] && [ "$ACCOUNT_ID" != "$account" ] || refuse "GitHub named no account for the token; nothing was opened"
   if ! printf '%s\n' "$headers" | awk -F: 'tolower($1) == "x-oauth-scopes" { found = 1 } END { exit !found }'; then
-    refuse "the token in WINGET_PULL_REQUEST_TOKEN carries no X-OAuth-Scopes header, so it is not a personal access token (classic); the winget pull request needs a personal access token (classic) with the public_repo and workflow scopes, of an account that may push to $FORK; nothing was opened"
+    refuse "the token in WINGET_PULL_REQUEST_TOKEN carries no X-OAuth-Scopes header, so it is not a personal access token (classic); the winget pull request needs a personal access token (classic) with the public_repo (or repo) and workflow scopes, of an account that may push to $FORK; nothing was opened"
   fi
   SCOPES="$(awk -F: 'tolower($1) == "x-oauth-scopes" { sub(/^[^:]*:[ \t]*/, ""); print; exit }' <<<"$headers")"
   local -a listed
@@ -235,11 +237,11 @@ check_token() {
   for scope in "${listed[@]}"; do
     scope="${scope#"${scope%%[![:space:]]*}"}"
     scope="${scope%"${scope##*[![:space:]]}"}"
-    [ "$scope" = "public_repo" ] && has_repo=true
+    { [ "$scope" = "public_repo" ] || [ "$scope" = "repo" ]; } && has_repo=true
     [ "$scope" = "workflow" ] && has_workflow=true
   done
   if [ "$has_repo" != "true" ] || [ "$has_workflow" != "true" ]; then
-    refuse "the token in WINGET_PULL_REQUEST_TOKEN lacks the public_repo scope, the workflow scope or both: it carries the scopes: ${SCOPES:-none}; the winget pull request needs a personal access token (classic) with both, public_repo to push the branch and open the pull request, and workflow because the fork's sync with $UPSTREAM is refused whenever the upstream commits it brings change workflow files; nothing was opened"
+    refuse "the token in WINGET_PULL_REQUEST_TOKEN lacks the public_repo (or repo) scope, the workflow scope or both: it carries the scopes: ${SCOPES:-none}; the winget pull request needs a personal access token (classic) with both, public_repo to push the branch and open the pull request, and workflow because the fork's sync with $UPSTREAM is refused whenever the upstream commits it brings change workflow files; nothing was opened"
   fi
 }
 
@@ -257,13 +259,13 @@ if [ "$DRY" = "true" ]; then
   else
     say "dry run: the repository variable AGGREGA_WINGET_PULL_REQUEST is $gate_state, not true, so a real publish opens nothing; nothing is opened on a dry run"
   fi
-  if [ -n "$TOKEN" ]; then
+  if [ "$GATE" != "true" ]; then
+    say "dry run: the gate is off, so the token in WINGET_PULL_REQUEST_TOKEN is not checked"
+  elif [ -n "$TOKEN" ]; then
     check_token
     say "dry run: GitHub accepts the token in WINGET_PULL_REQUEST_TOKEN: the account $LOGIN, with the scopes: $SCOPES"
-  elif [ "$GATE" = "true" ]; then
-    refuse "dry run: the repository variable AGGREGA_WINGET_PULL_REQUEST is true but WINGET_PULL_REQUEST_TOKEN is empty, so a real publish could push nothing to $FORK or open anything on $UPSTREAM; nothing was opened"
   else
-    say "dry run: no token is set in WINGET_PULL_REQUEST_TOKEN, so the token is not checked"
+    refuse "dry run: the repository variable AGGREGA_WINGET_PULL_REQUEST is true but WINGET_PULL_REQUEST_TOKEN is empty, so a real publish could push nothing to $FORK or open anything on $UPSTREAM; nothing was opened"
   fi
   exit 0
 fi
