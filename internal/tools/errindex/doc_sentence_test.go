@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
 )
 
 // deactivatedSentence is the sentence the component-deactivated fact's Doc and
@@ -110,8 +112,8 @@ func TestRegistryDocSentenceMatchesTheEntityPage(t *testing.T) {
 	// This is a pin: the copies agree today, so it passes at once and fails
 	// only when one of them is reworded alone.
 	for _, page := range []string{
-		filepath.Join("..", "..", "..", "..", "aggrega-docs", "language-reference", "entities", "aggregate.md"),
-		filepath.Join("..", "..", "..", "..", "aggrega-docs", "language-reference", "errors", "fatal-halts.md"),
+		wasmtest.SiblingPath(t, "aggrega-docs", "language-reference", "entities", "aggregate.md"),
+		wasmtest.SiblingPath(t, "aggrega-docs", "language-reference", "errors", "fatal-halts.md"),
 	} {
 		b, err := os.ReadFile(page)
 		if err != nil {

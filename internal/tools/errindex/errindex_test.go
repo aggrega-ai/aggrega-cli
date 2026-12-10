@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
 )
 
 // scanFixture reads the fixture module and keys the result the way the generator
@@ -2924,7 +2926,7 @@ func TestFatalHaltEntryWithoutCoversIsRefused(t *testing.T) {
 // asserts it has no entry-level heading without a coverage declaration.
 func TestFatalHaltPageEveryEntryDeclaresCoverage(t *testing.T) {
 	t.Parallel()
-	docsRoot := filepath.Join("..", "..", "..", "..", "aggrega-docs")
+	docsRoot := wasmtest.SiblingPath(t, "aggrega-docs")
 	entries, bare, err := readPage(docsRoot)
 	if err != nil {
 		t.Fatalf("readPage: %v", err)
