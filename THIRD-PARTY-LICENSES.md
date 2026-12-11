@@ -76,7 +76,7 @@ Distinct licenses: 12 (see `LICENSES/`).
 
 | Component | Version | Ecosystem | Compiled into | SPDX | License text |
 | --- | --- | --- | --- | --- | --- |
-| `Go standard library` | `go1.26.11` | go | aggrega, provider/helm, provider/compose, provider/helm-chart, provider/terraform, provider/cloudformation, provider/arm, parser/hcl, parser/toml, parser/yaml, parser/json, parser/jsonc, governance/label-injector, governance/selector-tagger | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
+| `Go standard library` | `go1.26.12` | go | aggrega, provider/helm, provider/compose, provider/helm-chart, provider/terraform, provider/cloudformation, provider/arm, parser/hcl, parser/toml, parser/yaml, parser/json, parser/jsonc, governance/label-injector, governance/selector-tagger | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
 | `Azure Verified Modules module index` | `ef1f2199f8c29d5489261aff8d4b5dc92178d1b8` | data | the ARM importer's source, plugins/internal/armimport | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `Rust standard library` | `1.85.1` | rust | linter/publishing | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `Rust standard library` | `1.98.1` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
@@ -221,9 +221,9 @@ Distinct licenses: 12 (see `LICENSES/`).
 | `go.opentelemetry.io/proto/otlp` | `v1.11.0` | go | aggrega | `Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt) |
 | `go.yaml.in/yaml/v2` | `v2.4.4` | go | aggrega, provider/helm | `Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt) |
 | `go.yaml.in/yaml/v3` | `v3.0.5` | go | aggrega, provider/helm, provider/compose, provider/helm-chart, provider/terraform, provider/cloudformation, provider/arm, parser/hcl, parser/toml, parser/yaml, parser/json, parser/jsonc, governance/label-injector, governance/selector-tagger | `Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt) |
-| `golang.org/x/crypto` | `v0.59.0` | go | aggrega, provider/helm | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
+| `golang.org/x/crypto` | `v0.60.0` | go | aggrega, provider/helm | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
 | `golang.org/x/mod` | `v0.42.0` | go | aggrega | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
-| `golang.org/x/net` | `v0.62.0` | go | aggrega, provider/helm | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
+| `golang.org/x/net` | `v0.64.0` | go | aggrega, provider/helm | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
 | `golang.org/x/oauth2` | `v0.36.0` | go | aggrega, provider/helm | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
 | `golang.org/x/sync` | `v0.25.0` | go | aggrega | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
 | `golang.org/x/sys` | `v0.50.0` | go | aggrega | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
