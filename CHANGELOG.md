@@ -4,6 +4,24 @@ This file lists the releases of the Aggrega compiler, its documentation, its edi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.6] - 2026-12-11
+
+### Added
+
+- A project sets a plugin's timeout and memory limits, core plugins included, with `plugins.runtime` in `.aggrega-config.yaml`; the execution-ceiling halt names it.
+- A Terraform import writes each variable's default and supplied value in its declared type, and warns of text a number variable cannot hold.
+- The home site, documentation, catalog, editor extension and demo-video subtitles are in Bengali.
+- The home site, documentation, catalog, editor extension and demo-video subtitles are in Urdu.
+- A CloudFormation or Terraform import of an RDS instance attaches core/generated-secret on its password slot; any other unfilled required credential slot is named and answerable.
+
+### Fixed
+
+- Eight core governance and provider plugins, compose and terraform among them, again run up to 300 s in 4096 memory pages.
+
+### Security
+
+- The aggrega binary is built with Go 1.26.12 and golang.org/x/net 0.64.0, which fix the advisories reported against their earlier versions.
+
 ## [0.10.5] - 2026-12-10
 
 ### Added
