@@ -426,6 +426,14 @@ func (r owedReader) attachments(n *yaml.Node, data []byte, path []string, alias 
 		if alias != "" {
 			name = types.JoinConnectionAttachmentName(alias, slot)
 		}
+		if key, written := mappingEntry(att, "type"); written != nil && written.Kind == yaml.ScalarNode &&
+			written.Value == "" {
+			// An attachment whose type the draft left empty is owed the feature type, which
+			// no Feature's schema can describe, there being none to read.
+			out = append(out, validateops.Placeholder{Keys: slices.Concat(path, []string{slot, "type"}),
+				Takes: "the feature type attached at the slot " + slot, Key: key})
+			return
+		}
 		typ := r.featureTypeOf(scalarValue(mappingValue(att, "type")), name)
 		if typ == "" {
 			return

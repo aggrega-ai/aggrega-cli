@@ -10,6 +10,9 @@ spec:
     # The resource OrdersDb.
     orders-db:
       type: core/datastore/postgres
+      features:
+        password:
+          type: core/generated-secret
     # The resource Worker.
     worker:
       type: core/compute/worker

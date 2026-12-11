@@ -38,6 +38,7 @@ var Format = cloudimport.Format{
 	Table:           Table(),
 	Types:           typeRules,
 	Attach:          attachRules,
+	Generated:       GeneratedSlots,
 	Key:             Key,
 	InstanceComment: instanceComment,
 	Pointer:         pointer,

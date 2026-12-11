@@ -42,6 +42,13 @@ type Format struct {
 	// the source's secret and the decision says the build halts there. Nil
 	// replaces none.
 	Admitted func(recipe, slot string) (string, bool)
+	// Generated, where set, gives the credential slots of the Recipe named
+	// recipe whose assertions admit core/generated-secret alone: the service
+	// the Recipe deploys generates that credential, so the instance of a node a
+	// row maps takes an attachment of that type at each, declared in the
+	// Aggregate with no value, whatever the source writes there or leaves
+	// unwritten. Nil gives none.
+	Generated func(recipe string) []string
 	// Attach are the format's attach rules: the types whose nodes it writes as
 	// a Feature attachment on another node's instance rather than as an
 	// instance of their own, as [AttachRule] says.

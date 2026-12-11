@@ -1,0 +1,22 @@
+{
+  // A MySQL flexible server whose template writes no administrator password,
+  // placed in a subnet of a virtual network the operator owns.
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": { "type": "string", "defaultValue": "westeurope" }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.DBforMySQL/flexibleServers",
+      "apiVersion": "2023-12-30",
+      "name": "mysql-main",
+      "location": "[parameters('location')]",
+      "sku": { "name": "Standard_B1ms", "tier": "Burstable" },
+      "properties": {
+        "version": "8.0.21",
+        "administratorLogin": "mysqladmin"
+      }
+    }
+  ]
+}

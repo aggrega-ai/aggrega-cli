@@ -94,8 +94,9 @@ Resources:
 
 // TestRdsMasterPasswordIsNamedNeverAttached names, in the decision on a
 // mapped RDS instance, the master password it writes, which is never
-// attached, and ManageMasterUserPassword, the Recipe's own; nothing is
-// attached at the instance's slot, and no value is written.
+// attached, and ManageMasterUserPassword, the Recipe's own; the instance's
+// slot takes core/generated-secret in the Aggregate, whichever of the two the
+// source writes, and no value is written.
 func TestRdsMasterPasswordIsNamedNeverAttached(t *testing.T) {
 	t.Parallel()
 	text := `AWSTemplateFormatVersion: "2010-09-09"
@@ -124,8 +125,18 @@ Resources:
 			"generate the master password and keep it in AWS Secrets Manager")
 	holds(t, "the decision on Managed", mappedTo(t, out, "Managed", "core/datastore/postgres").Rationale,
 		"it writes Properties.ManageMasterUserPassword, which the Recipe writes true itself")
+	slot := "the Recipe postgres-rds admits only core/generated-secret at the slot password, as it has the service " +
+		"generate that credential, so the instance takes it there, declared with no value"
+	holds(t, "the decision on Written", mappedTo(t, out, "Written", "core/datastore/postgres").Rationale, slot)
+	holds(t, "the decision on Managed", mappedTo(t, out, "Managed", "core/datastore/postgres").Rationale, slot)
+	holds(t, "the Aggregate", fileText(t, out, "aggregate.yaml"), "      features:\n        password:\n          type: "+
+		"core/generated-secret\n")
+	if got := strings.Count(fileText(t, out, "aggregate.yaml"), "type: core/generated-secret"); got != 2 {
+		t.Errorf("the Aggregate attaches core/generated-secret %d times, want once on each instance", got)
+	}
+	lacks(t, "release.yaml", fileText(t, out, "release.yaml"), "features:")
 	for _, path := range []string{"aggregate.yaml", "release.yaml"} {
-		lacks(t, path, fileText(t, out, path), "features:", "never-written-default")
+		lacks(t, path, fileText(t, out, path), "never-written-default")
 	}
 }
 

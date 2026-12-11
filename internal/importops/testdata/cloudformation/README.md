@@ -13,3 +13,5 @@ Every template here is written for these tests.
 | `owed/function-zip/` | A SAM function packaged as a `.zip`, stating its runtime and its role, whose container image the import leaves for the answers file. |
 | `owed/function-image/` | A Lambda function run from a container image, stating its role and no runtime, whose runtime the import leaves for the answers file. |
 | `owed/bucket/` | An S3 bucket, whose Region the import leaves for the answers file. |
+| `generated-secret/managed/` | A MariaDB instance asking RDS to manage its master password. The case imports it, builds the drafts and reads the stack template the build writes. |
+| `generated-secret/parameter/` | A MariaDB instance writing its master password as a `NoEcho` parameter. The case imports it and builds the drafts the same way. |

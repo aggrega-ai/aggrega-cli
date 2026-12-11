@@ -1804,13 +1804,24 @@ func AdmittedFeature(recipe, slot string) (string, bool) {
 	return "", false
 }
 
+// GeneratedSlots returns the credential slots of the Recipe named recipe whose
+// assertions admit core/generated-secret alone, as the hub held them at
+// TableRevision: the service the Recipe deploys generates that credential.
+func GeneratedSlots(recipe string) []string {
+	var out []string
+	for _, s := range generatedSlotFeatures {
+		if s.Recipe == recipe && s.Feature == generatedSecret {
+			out = append(out, s.Slot)
+		}
+	}
+	return out
+}
+
 // generatesSecret reports whether the Recipe named recipe admits
 // core/generated-secret alone at a credential slot: the service it deploys
 // generates that credential, as the hub held the Recipe at TableRevision.
 func generatesSecret(recipe string) bool {
-	return slices.ContainsFunc(generatedSlotFeatures, func(s SlotFeature) bool {
-		return s.Recipe == recipe && s.Feature == generatedSecret
-	})
+	return len(GeneratedSlots(recipe)) > 0
 }
 
 // generatedSecret is the feature type of a credential the service a Recipe

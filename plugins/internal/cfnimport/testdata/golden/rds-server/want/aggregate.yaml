@@ -19,6 +19,9 @@ spec:
       values:
         database: "orders"
         user: "orders_app"
+      features:
+        password:
+          type: core/generated-secret
       uses:
         # Not wired: OrdersDb reads the identifier of OrdersDbParams at Properties.DBParameterGroupName; the Recipe of core/datastore/postgres reads no neighbour's value there.
         orders-db-params:

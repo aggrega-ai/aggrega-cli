@@ -721,7 +721,8 @@ func Import(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, opts Opt
 	if err != nil {
 		return Result{}, err
 	}
-	composed = append(overlaid, composed...)
+	draft, slotDiags := leaveRequiredSlots(draft, recipes)
+	composed = append(append(overlaid, composed...), slotDiags...)
 	diagnostics := imported.Diagnostics
 	if defaultNotice != nil {
 		diagnostics = append([]abi.Diagnostic{*defaultNotice}, diagnostics...)

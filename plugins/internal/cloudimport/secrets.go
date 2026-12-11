@@ -238,7 +238,7 @@ func (w *aggregateWriter) slotSecrets(cl *Classified) []slotSecret {
 // reads it, by a writer of its own whose reports are dropped, as the writers
 // of the Aggregate and the Release report them.
 func admit(in aggrega.ImportInput, f Format, g *Graph, out []Classified) {
-	if f.Admitted == nil {
+	if f.Admitted == nil && f.Generated == nil {
 		return
 	}
 	w := newAggregateWriter(in, f, g, out, true)
@@ -247,7 +247,11 @@ func admit(in aggrega.ImportInput, f Format, g *Graph, out []Classified) {
 		if !mappedByRow(cl) || cl.Key == "" {
 			continue
 		}
-		for _, s := range w.slotSecrets(cl) {
+		secrets := w.slotSecrets(cl)
+		for _, s := range secrets {
+			if f.Admitted == nil {
+				break
+			}
 			feature, only := f.Admitted(cl.Row.Recipe, s.slot)
 			if !only || feature == s.form {
 				continue
@@ -271,6 +275,33 @@ func admit(in aggrega.ImportInput, f Format, g *Graph, out []Classified) {
 					"instance %s takes %s there in its place", admits, cl.Key, feature))
 			}
 		}
+		generated(f, cl, secrets)
+	}
+}
+
+// generatedSecretFeature is the feature type of a credential the service a Recipe
+// deploys generates.
+const generatedSecretFeature = "core/generated-secret"
+
+// generated gives the instance of cl, a node a row maps, an attachment of
+// core/generated-secret at each slot the format's Generated says its Recipe
+// admits it alone at, where no secret of the source's — those secrets lists —
+// and no replacement already takes the slot: the attachment is declared in
+// the Aggregate with no value, and the decision on the node says so.
+func generated(f Format, cl *Classified, secrets []slotSecret) {
+	if f.Generated == nil {
+		return
+	}
+	for _, slot := range f.Generated(cl.Row.Recipe) {
+		if cl.replaced(slot) || slices.ContainsFunc(secrets, func(s slotSecret) bool {
+			return s.slot == slot && s.form == generatedSecretFeature
+		}) {
+			continue
+		}
+		cl.Replaced = append(cl.Replaced, Replacement{Slot: slot, Feature: generatedSecretFeature})
+		cl.Decision.Rationale = joinNonEmpty("; ", cl.Decision.Rationale, fmt.Sprintf("the Recipe %s admits only "+
+			"%s at the slot %s, as it has the service generate that credential, so the instance takes it there, "+
+			"declared with no value", cl.Row.Recipe, generatedSecretFeature, slot))
 	}
 }
 

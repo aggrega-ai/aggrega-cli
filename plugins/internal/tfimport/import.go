@@ -83,6 +83,7 @@ var Format = cloudimport.Format{
 	Table:         Table(),
 	Types:         typeRules,
 	Admitted:      AdmittedFeature,
+	Generated:     GeneratedSlots,
 	Attach:        attachRules,
 	PointerNote:   func(n *cloudimport.Node) string { return pointerNote(nil, n) },
 	Draft:         terraform.Format,

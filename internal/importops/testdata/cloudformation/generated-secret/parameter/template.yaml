@@ -1,0 +1,22 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Orders database whose master password the template takes as a parameter.
+Parameters:
+  DbPassword:
+    Type: String
+    NoEcho: true
+Resources:
+  OrdersDb:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: mariadb
+      EngineVersion: "10.11"
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      DBName: orders
+      MasterUsername: admin
+      MasterUserPassword: !Ref DbPassword
+Outputs:
+  Address:
+    Value: !GetAtt OrdersDb.Endpoint.Address

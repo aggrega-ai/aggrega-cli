@@ -19,6 +19,9 @@ spec:
       values:
         database: "ledger"
         user: "ledger"
+      features:
+        password:
+          type: core/generated-secret
     # The resource aws_ecs_service.api.
     ecs-service-api:
       type: core/compute/server
@@ -36,6 +39,9 @@ spec:
       values:
         database: "orders"
         user: "orders"
+      features:
+        password:
+          type: core/generated-secret
     # The resource module.report.
     report:
       type: core/compute/function

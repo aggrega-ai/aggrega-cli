@@ -13,6 +13,9 @@ spec:
       values:
         database: "orders"
         user: "orders"
+      features:
+        password:
+          type: core/generated-secret
     # The resource google_sql_database_instance.ledger.
     sql-database-instance-ledger:
       type: core/datastore/postgres
