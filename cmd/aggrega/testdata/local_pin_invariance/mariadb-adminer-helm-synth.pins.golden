@@ -19,16 +19,16 @@ entities:
         - manifest.spec.mappings.components.type.core/datastore/mariadb:1.0.0
     - kind: component
       uri: core/devtool/adminer
-      resolved_version: 1.0.0
-      digest: sha256:a679d368a28c01f4fbe9a40c8a9fd427bb02fd964f8906eaf35412fb08a1cf9d
+      resolved_version: 1.1.0
+      digest: sha256:e93c023733b0ed56e167ac371f90028db698ab73f4b10fa6fb9455bb8b266de1
       referenced_from:
         - aggregate.spec.components.web.type
     - kind: component
-      uri: core/devtool/adminer:1.0.0
-      resolved_version: 1.0.0
-      digest: sha256:a679d368a28c01f4fbe9a40c8a9fd427bb02fd964f8906eaf35412fb08a1cf9d
+      uri: core/devtool/adminer:1.1.0
+      resolved_version: 1.1.0
+      digest: sha256:e93c023733b0ed56e167ac371f90028db698ab73f4b10fa6fb9455bb8b266de1
       referenced_from:
-        - manifest.spec.mappings.components.type.core/devtool/adminer:1.0.0
+        - manifest.spec.mappings.components.type.core/devtool/adminer:1.1.0
     - kind: feature
       uri: core/secret-provided
       resolved_version: 1.0.0
@@ -58,7 +58,7 @@ entities:
       resolved_version: 1.0.0
       digest: sha256:38f5dd80d95ba6871f7189d3babfe445f395ad4a5f8ff99843297c27c199f6a2
       referenced_from:
-        - manifest.spec.mappings.components.type.core/devtool/adminer:1.0.0
+        - manifest.spec.mappings.components.type.core/devtool/adminer:1.1.0
     - kind: feature_recipe
       uri: helm/env-secret:1.0.0
       resolved_version: 1.0.0
@@ -80,7 +80,7 @@ entities:
     - kind: manifest
       uri: manifest-helm-synth
       resolved_version: ""
-      digest: sha256:568219174d8c1e744f5b1f489a6f35db05259965b896135391eecde71ec0e889
+      digest: sha256:c5f8cc9770caf811c2b85798f5a5ecc54ae94df0eafe5ab050fd41eeeffee880
       referenced_from:
         - release.spec.manifest
 external_inputs: []

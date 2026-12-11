@@ -336,7 +336,7 @@ func TestTerraformSourcedExampleRenderDeterminism(t *testing.T) {
 	assertByteIdenticalTrees(t, run1, run2)
 
 	// Module files vendor byte-for-byte from the recipe's local module.
-	moduleRoot := filepath.Join(catalogRoot, "recipe", "terraform", "mariadb-rds-module", "1.0.0", "module")
+	moduleRoot := filepath.Join(catalogRoot, "recipe", "terraform", "mariadb-rds-module", "1.1.0", "module")
 	for _, name := range []string{"main.tf", "variables.tf"} {
 		want, err := os.ReadFile(filepath.Join(moduleRoot, name))
 		if err != nil {
@@ -352,7 +352,7 @@ func TestTerraformSourcedExampleRenderDeterminism(t *testing.T) {
 	// arguments, with keys in deterministic (sorted) order. An argument is an
 	// expression the engine evaluates, which is what a value written as a pointer
 	// needs; a variables file beside the module's own files would be read as data
-	// instead. subnet_id is the DB subnet group name the Release supplies under
+	// instead. db_subnet_group_name is the DB subnet group name the Release supplies under
 	// infra.overrides: the recipe reads it from the operator's pillar rather than
 	// naming a Terraform data source, so what lands here is a plain string with
 	// nothing left to resolve. instance_class comes from the same pillar and falls
@@ -369,13 +369,13 @@ func TestTerraformSourcedExampleRenderDeterminism(t *testing.T) {
   allocated_storage       = 100
   backup_retention_period = 14
   db_name                 = "appdb"
+  db_subnet_group_name    = "production-private-db-subnets"
   engine_version          = "11.4"
   instance_class          = "db.t3.small"
   multi_az                = true
   port                    = 3306
   skip_final_snapshot     = false
   storage_type            = "gp3"
-  subnet_id               = "production-private-db-subnets"
 }
 `
 	gotRoot := distFile(t, run1, "aggrega.modules.tf")
