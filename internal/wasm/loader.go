@@ -678,6 +678,10 @@ type Plugin struct {
 	// not yield into a loud cancellation. Zero disables the ceiling; no load path
 	// produces a zero, since effectiveTimeoutMs substitutes the platform default.
 	callTimeout time.Duration
+	// maxMemoryPages is the cap on the guest's linear memory, in pages, resolved
+	// at load from the spec or the platform default; memoryAtCap compares the
+	// guest's memory with it after a failed call.
+	maxMemoryPages uint32
 	// hostTime accumulates the time this instance spends inside host functions
 	// during one export invocation, on the clock callUnderGuestTimeCap measures
 	// the guest in, so that time stays off the guest's ceiling. It is reset per
@@ -1010,6 +1014,7 @@ func (l *Loader) loadCore(
 		stdout:         stdout,
 		stderr:         stderr,
 		callTimeout:    time.Duration(effectiveTimeoutMs(spec)) * time.Millisecond,
+		maxMemoryPages: effectiveMaxPages(spec),
 	}
 
 	// WithCloseOnContextDone is what makes a cancelled call context unwind a
@@ -1600,11 +1605,13 @@ func (p *Plugin) callRaw(ctx context.Context, funcName string, input []byte) (ex
 	// where the refusals a call's fetches meet start describing that call alone.
 	ctx = contextWithCallingPlugin(ctx, p)
 	p.clearFetchRefusals()
+	atCap := false
 	err = p.callUnderGuestTimeCap(ctx, funcName, func(ctx context.Context) error {
 		var callErr error
 		output, callErr = callWithPanicRecovery(p.name, funcName, func() ([]byte, error) {
 			code, out, e := p.plugin.CallWithContext(ctx, funcName, input)
 			if e != nil {
+				atCap = ctx.Err() == nil && p.memoryAtCap()
 				return nil, fmt.Errorf("wasm: plugin %q call to %s: %w", p.name, funcName, e)
 			}
 			exitCode = code
@@ -1612,10 +1619,23 @@ func (p *Plugin) callRaw(ctx context.Context, funcName string, input []byte) (ex
 		})
 		return callErr
 	})
+	if err != nil && atCap {
+		err = fmt.Errorf("plugin %q call to %s failed with its memory at its %d-page limit (%d MiB); a plugin that "+
+			"needs more memory %s: %w", p.name, funcName, p.maxMemoryPages,
+			uint64(p.maxMemoryPages)*wasmPageBytes>>20, raisingClause("maxMemoryPages"), err)
+	}
 	if err != nil {
 		return 0, nil, err
 	}
 	return exitCode, output, nil
+}
+
+// memoryAtCap reports whether the guest's linear memory stands at its page cap,
+// the one fact the host sees of a guest that reached the limit: a refused
+// memory.grow leaves no event, only a guest that then traps.
+func (p *Plugin) memoryAtCap() bool {
+	mem := p.plugin.Memory()
+	return mem != nil && p.maxMemoryPages > 0 && uint64(mem.Size()) == uint64(p.maxMemoryPages)*wasmPageBytes
 }
 
 // callWithPanicRecovery invokes f and converts any panic into an error

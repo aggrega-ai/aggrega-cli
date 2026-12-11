@@ -80,3 +80,15 @@ func effectiveTimeoutMs(spec PluginSpec) uint64 {
 	}
 	return DefaultTimeoutMs
 }
+
+// raisingClause is the text that says how a plugin's limit is raised, shared by
+// every halt that names a limit: field is the spec.runtime field, timeoutMs or
+// maxMemoryPages, the plugin's own Plugin entity carries, and a workspace sets
+// the same field for a plugin it does not author in a plugins.runtime entry.
+func raisingClause(field string) string {
+	return "raises spec.runtime." + field + " in its Plugin entity, and a workspace raises it for a plugin it does " +
+		"not author with a plugins.runtime entry in .aggrega-config.yaml"
+}
+
+// wasmPageBytes is the size of one Wasm page.
+const wasmPageBytes = 64 * 1024

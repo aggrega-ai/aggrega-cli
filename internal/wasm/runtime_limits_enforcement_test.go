@@ -53,6 +53,21 @@ var spinLoopWasm = []byte{
 	0x03, 0x40, 0x0c, 0x00, 0x0b, 0x41, 0x00, 0x0b,
 }
 
+// trapWasm is a real wasm32 module, written by hand from a WAT source that
+// imports nothing, exporting a "trap" function whose body is unreachable: it
+// traps with its memory far below any cap. The WAT source:
+//
+//	(module
+//	  (memory (export "memory") 1)
+//	  (func (export "trap") (result i32)
+//	    unreachable))
+var trapWasm = []byte{
+	0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x05, 0x01, 0x60, 0x00, 0x01, 0x7f, 0x03,
+	0x02, 0x01, 0x00, 0x05, 0x03, 0x01, 0x00, 0x01, 0x07, 0x11, 0x02, 0x06, 0x6d, 0x65, 0x6d, 0x6f,
+	0x72, 0x79, 0x02, 0x00, 0x04, 0x74, 0x72, 0x61, 0x70, 0x00, 0x00, 0x0a, 0x05, 0x01, 0x03, 0x00,
+	0x00, 0x0b,
+}
+
 // memoryTrapCapPages is the memory cap used by the memory-trap proof. The Extism
 // runtime injects its own linear memory with a 16-page minimum, so a cap below 16
 // is rejected at instantiation; 16 is the smallest cap that loads, which means
@@ -81,6 +96,35 @@ func TestLoaderEnforcesMemoryCapTrapsAtCall(t *testing.T) {
 	_, callErr := plugin.Call(context.Background(), "grow", nil)
 	if callErr == nil {
 		t.Fatalf("a guest growing memory past its cap must trap; Call returned nil error")
+	}
+	// The halt states the one fact the host sees, the memory at its limit, and
+	// how to raise the limit if that is the cause; it never claims the cause.
+	const wantHead = `plugin "grow-loop" call to grow failed with its memory at its 16-page limit (1 MiB); ` +
+		"a plugin that needs more memory raises spec.runtime.maxMemoryPages in its Plugin entity, " +
+		"and a workspace raises it for a plugin it does not author with a plugins.runtime entry in .aggrega-config.yaml: "
+	if !strings.HasPrefix(callErr.Error(), wantHead) {
+		t.Fatalf("Call error =\n  %v\nwant it to begin\n  %s", callErr, wantHead)
+	}
+}
+
+// TestLoaderAddsNoMemoryClauseToATrapBelowItsCap proves the memory clause
+// appears only where its fact holds: a guest that traps with its memory well
+// under the cap keeps the runtime's own error.
+func TestLoaderAddsNoMemoryClauseToATrapBelowItsCap(t *testing.T) {
+	loader := &Loader{}
+	plugin, err := loader.Load(context.Background(), PluginSpec{Name: "trap", Bytes: trapWasm,
+		MaxMemoryPages: 1024})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	defer plugin.Close(context.Background())
+	_, callErr := plugin.Call(context.Background(), "trap", nil)
+	if callErr == nil {
+		t.Fatalf("an unreachable guest must trap; Call returned nil error")
+	}
+	if strings.Contains(callErr.Error(), "page limit") || !strings.HasPrefix(callErr.Error(),
+		`wasm: plugin "trap" call to trap: `) {
+		t.Fatalf("Call error = %v, want the runtime's error without a memory clause", callErr)
 	}
 }
 
