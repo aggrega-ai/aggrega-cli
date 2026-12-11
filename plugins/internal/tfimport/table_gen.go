@@ -9,7 +9,7 @@ import "github.com/aggrega-ai/aggrega-cli/plugins/internal/cloudimport"
 
 // TableRevision is the last aggrega-hub commit that changed the terraform Recipes, or the
 // Components and libraries they read, the generated rows were read from.
-const TableRevision = "4eb165ee47c22b6a8be97089c128a39f75dc11b6"
+const TableRevision = "aa521e863627951b096f4d4615bc8676e52292e9"
 
 // generatedRows are the mapping table's rows read from the hub's terraform Recipes,
 // one per Recipe whose text names its resource, ordered by key, When and
@@ -2209,7 +2209,7 @@ var generatedRows = []cloudimport.Row{
 		Requires: []cloudimport.Requirement{
 			{Key: "values.database", Type: "string"},
 		},
-		Origin: "generated aggrega-catalog/recipe/terraform/mysql-cloud-sql/1.0.0/recipe.yaml",
+		Origin: "generated aggrega-catalog/recipe/terraform/mysql-cloud-sql/1.0.1/recipe.yaml",
 	},
 	{
 		Key:       "terraform-google-modules/sql-db/google//modules/postgresql",
