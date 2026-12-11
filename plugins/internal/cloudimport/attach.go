@@ -404,7 +404,9 @@ func (c *classifier) attach(ordered []*Classified) {
 // first taking r's Others, that the Recipe realizing it admits only another
 // feature type at t's slot, as r's Admitted says, so the build halts there
 // until the instance takes an attachment of that type of its own; a format
-// with an Admitted of its own replaces the attachment instead ([admit]).
+// with an Admitted of its own replaces the attachment instead ([admit]). Where
+// the slot is one the format's Generated gives, the decision says instead that
+// the reader is not carried and the service generates the credential.
 func (c *classifier) refusedAt(t attachTarget, r *AttachRule) {
 	reader := c.out[t.into]
 	if c.f.Admitted != nil || r.Admitted == nil || reader == nil || reader.Row == nil {
@@ -412,6 +414,14 @@ func (c *classifier) refusedAt(t attachTarget, r *AttachRule) {
 	}
 	feature, only := r.Admitted(reader.Row.Recipe, t.slot)
 	if !only || feature == r.Others {
+		return
+	}
+	if feature == generatedSecretFeature && c.f.Generated != nil &&
+		slices.Contains(c.f.Generated(reader.Row.Recipe), t.slot) {
+		reader.Decision.Rationale = joinNonEmpty("; ", reader.Decision.Rationale, fmt.Sprintf("the Recipe %s admits "+
+			"only %s at the slot %s, as it has the service generate that credential, so the %s the source reads "+
+			"there is not carried, the instance takes %s at that slot and the service generates the credential",
+			reader.Row.Recipe, feature, t.slot, r.Others, feature))
 		return
 	}
 	reader.Decision.Rationale = joinNonEmpty("; ", reader.Decision.Rationale, fmt.Sprintf("the Recipe %s admits "+

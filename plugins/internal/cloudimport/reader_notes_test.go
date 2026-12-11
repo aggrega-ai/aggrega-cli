@@ -282,3 +282,48 @@ func TestNodeReadInADraftedNodeIsANodeOfItsOwn(t *testing.T) {
 		t.Errorf("the app does not read the part by reference:\n%s", block)
 	}
 }
+
+// TestAttachLaterReaderAtAGeneratedSlotIsDecidedNotHalting decides a reader
+// after the first, taking the kit's referenced secret, at a slot the format's
+// Generated gives its Recipe, as not carried, the service generating the
+// credential, and never as halting; a slot the hook does not give keeps the
+// halting decision.
+func TestAttachLaterReaderAtAGeneratedSlotIsDecidedNotHalting(t *testing.T) {
+	const generates = "the Recipe toy-postgres admits only core/generated-secret at the slot admin_password, as it " +
+		"has the service generate that credential, so the core/referenced-secret the source reads there is not " +
+		"carried, the instance takes core/generated-secret at that slot and the service generates the credential"
+	const halts = "the Recipe toy-postgres admits only core/generated-secret at the slot admin_password, where the " +
+		"instance takes core/referenced-secret, so the build halts at that slot: give the instance a " +
+		"core/generated-secret of its own"
+	for _, c := range []struct {
+		case_     string
+		generated func(string) []string
+		want      string
+		lacks     string
+	}{
+		{"filled by the hook", func(string) []string { return []string{"admin_password"} }, generates, "halts"},
+		{"not filled by the hook", nil, halts, "generate that credential"},
+	} {
+		t.Run(c.case_, func(t *testing.T) {
+			rule := generatedSecret()
+			rule.Admitted = func(recipe, slot string) (string, bool) {
+				return "core/generated-secret", recipe == "toy-postgres" && slot == "admin_password"
+			}
+			f := toyFormat(nil)
+			f.Attach = []AttachRule{rule}
+			f.Generated = c.generated
+			g := &Graph{Format: "toy", Read: []string{"main.json"}, Nodes: []*Node{
+				toyReader("dbA", readsSecret("dbSecret"), "dbB"), toyReader("dbB", readsSecret("dbSecret")),
+				toySecret("dbSecret", "orders-db", true)}}
+			cls, diags := Classify(toyInput(t, "cloudformation", "", []string{"main.json"}), f, g)
+			noHalt(t, diags)
+			got := classOf(t, cls, "dbA").Decision.Rationale
+			if !strings.Contains(got, c.want) {
+				t.Errorf("the later reader's decision is %q, want it to hold %q", got, c.want)
+			}
+			if strings.Contains(got, c.lacks) {
+				t.Errorf("the later reader's decision holds %q: %q", c.lacks, got)
+			}
+		})
+	}
+}
