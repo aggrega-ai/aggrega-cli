@@ -231,6 +231,30 @@ func (p VersionPin) Fault() error {
 // values; it returns nil and false otherwise.
 func (p VersionPin) Malformed() (*VersionPinError, bool) { return p.fault, p.fault != nil }
 
+// Admits reports whether a reference written with this pin applies to an entity
+// at version, under the version select's rule for a pinned reference: an exact
+// pin admits the version written exactly as it, and a caret pin a semantic
+// version that carries no pre-release and falls inside its range. A caret pin
+// whose range does not parse admits nothing. A reference without a pin admits
+// every version, the empty one included.
+//
+// It is the one statement of that rule: the version select asks it of each
+// candidate for a pinned reference, and a setting keyed by a versioned reference
+// asks it of the one version in hand.
+func (p VersionPin) Admits(version string) bool {
+	if !p.hasPin {
+		return true
+	}
+	if !p.IsCaret() {
+		return p.pin == version
+	}
+	if p.rng == nil {
+		return false
+	}
+	parsed, err := semver.NewVersion(version)
+	return err == nil && parsed.Prerelease() == "" && p.rng.Check(parsed)
+}
+
 // BareCapability returns the capability a `capability:` binding names, with any
 // version pin removed.
 //

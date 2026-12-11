@@ -10,7 +10,8 @@ package wasm
 // MaxMemoryPages zero, so a zero is "apply the default cap", never "unbounded".
 // It is a tunable platform value, not a fundamental limit: a plugin with a
 // legitimately larger footprint raises its own cap through the entity's runtime
-// block.
+// block, and a workspace raises it for a plugin it does not author through
+// plugins.runtime.
 const DefaultMaxMemoryPages uint32 = 1024
 
 // DescribeMaxMemoryPages is the memory cap applied when describing a plugin that
@@ -28,7 +29,8 @@ const DescribeMaxMemoryPages uint32 = 4096
 // whose spec leaves TimeoutMs zero, so a zero is "apply the default cap", never
 // "uncancellable". It is a tunable platform value: a plugin with a legitimately
 // longer-running export raises its own ceiling through the entity's runtime
-// block.
+// block, and a workspace raises it for a plugin it does not author through
+// plugins.runtime.
 //
 // It is a LIVENESS CEILING — it separates a guest that returns from one that
 // will not yield — and it must not be read as a performance budget for an

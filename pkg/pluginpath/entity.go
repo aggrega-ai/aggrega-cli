@@ -46,7 +46,7 @@ var errPluginEntityNotFound = cerrors.Register("plugin-entity-not-found", cerror
 //
 // entityToArtifact translates a Plugin entity URI to its .wasm artifact
 // reference (the entity's bare identity), the entity's authored capability claim,
-// the entity's authored runtime limits, and the entity's machine-owned command
+// the runtime limits the plugin runs under, and the entity's machine-owned command
 // mirror, returning false when no Plugin entity matches the URI. The caller
 // supplies it as a closure over the catalog's Plugin accessor, so this package
 // does not depend on the Plugin entity's shape; resolving the entity once here yields the artifact

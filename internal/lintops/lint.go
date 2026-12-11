@@ -648,8 +648,10 @@ func ResolveLinterPlugins(cliFlag string, wsCfg workspaceconfig.Config, trusted 
 		// linter opts in, so it falls back to the built-in publishing-linter
 		// embedded in the binary, resolved through the cascade so its embed tier
 		// serves it. Like the --plugin escape hatch, the built-in path carries a
-		// nil capability claim and the platform default caps. A socket that opted
-		// out would resolve no default here.
+		// nil capability claim; it reads no Plugin entity, so it runs under the
+		// limits a plugins.runtime entry for its identity sets, or the platform
+		// default caps where none does. A socket that opted out would resolve no
+		// default here.
 		if !workspaceconfig.SocketPrefersCapabilityDefault(workspaceconfig.SocketLinter) {
 			return nil, fmt.Errorf("no linter plugin configured and the linter socket does not fall back to an embedded default")
 		}
@@ -657,6 +659,7 @@ func ResolveLinterPlugins(cliFlag string, wsCfg workspaceconfig.Config, trusted 
 		if err != nil {
 			return nil, err
 		}
+		resolved.Limits = resolver.UnauthoredRuntimeLimits(embedded.PublishingLinterURI, wsCfg.Plugins.Runtime)
 		return []LinterAttachment{{Plugin: resolved}}, nil
 	}
 	front := pluginpath.EntityLookup(func(entityURI string) (string, *pluginpath.PluginContractClaim, *pluginpath.PluginRuntimeLimits, *[]pluginpath.PluginCommandMirror, bool) {
@@ -667,7 +670,7 @@ func ResolveLinterPlugins(cliFlag string, wsCfg workspaceconfig.Config, trusted 
 		if !ok {
 			return "", nil, nil, nil, false
 		}
-		return entity.ArtifactReference(), resolver.PluginContractClaim(entity), resolver.PluginRuntimeLimits(entity), resolver.PluginCommandsMirror(entity), true
+		return entity.ArtifactReference(), resolver.PluginContractClaim(entity), resolver.PluginRuntimeLimits(entity, wsCfg.Plugins.Runtime), resolver.PluginCommandsMirror(entity), true
 	}, cascade.Resolve, pluginpath.SurfacePermissive)
 
 	// Verdict socket: an entity-URI that the pinned / Tier-1 cascade does not
@@ -754,7 +757,7 @@ func linterCacheResolve(workspaceRoot string, wsCfg workspaceconfig.Config, trus
 		CacheDir:      wsCfg.ResolvedArtifactCacheDir(),
 	}
 	return func(uri string) (pluginpath.ResolvedPlugin, error) {
-		return resolver.ResolveVerdictPluginFromCache(sources, trusted, cacheRead, uri)
+		return resolver.ResolveVerdictPluginFromCache(sources, trusted, wsCfg.Plugins.Runtime, cacheRead, uri)
 	}
 }
 

@@ -403,6 +403,9 @@ func validateBytes(data []byte, path string) error {
 	if err := checkVerdictAttachmentsNamePlugin(probe, path); err != nil {
 		return err
 	}
+	if err := checkPluginRuntimeEntries(probe, path); err != nil {
+		return err
+	}
 	_, err := envelope.ValidateBytes(envelope.KindAggregaConfig, data, path)
 	var envErr *envelope.Error
 	if errors.As(err, &envErr) {

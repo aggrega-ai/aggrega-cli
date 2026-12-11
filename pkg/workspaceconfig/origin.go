@@ -575,6 +575,7 @@ func originFields() []originField {
 		ls("plugins.importer", func(c Config) string { return joinPluginRefs(c.Plugins.Importer) }),
 		ls("plugins.providers", func(c Config) string { return joinPluginRefs(c.Plugins.Providers) }),
 		ls("plugins.cli", func(c Config) string { return joinCLIRefs(c.Plugins.CLI) }),
+		ls(pluginRuntimeKey, func(c Config) string { return joinRuntimeSettings(c.Plugins.Runtime) }),
 		ls("registries", func(c Config) string { return joinRegistries(c.Registries) }),
 	}
 }
@@ -625,6 +626,26 @@ func joinPluginRefs(refs []PluginRef) string {
 		default:
 			parts = append(parts, r.URI)
 		}
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
+}
+
+// joinRuntimeSettings renders the plugins.runtime list in list order, each entry
+// as its uri followed by the limits it sets.
+func joinRuntimeSettings(entries PluginRuntimeSettings) string {
+	if len(entries) == 0 {
+		return "[]"
+	}
+	parts := make([]string, 0, len(entries))
+	for _, e := range entries {
+		var limits []string
+		if e.TimeoutMs != 0 {
+			limits = append(limits, "timeoutMs="+strconv.FormatUint(e.TimeoutMs, 10))
+		}
+		if e.MaxMemoryPages != 0 {
+			limits = append(limits, "maxMemoryPages="+strconv.FormatUint(uint64(e.MaxMemoryPages), 10))
+		}
+		parts = append(parts, e.URI+"("+strings.Join(limits, " ")+")")
 	}
 	return "[" + strings.Join(parts, ", ") + "]"
 }

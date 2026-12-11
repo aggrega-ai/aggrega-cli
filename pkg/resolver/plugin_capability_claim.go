@@ -6,6 +6,7 @@ package resolver
 import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
+	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
 // PluginContractClaim maps a catalog Plugin entity's authored
@@ -153,23 +154,59 @@ func pluginCommandFlagsMirror(flags []types.PluginCommandFlag) []pluginpath.Plug
 	return out
 }
 
-// PluginRuntimeLimits maps a catalog Plugin entity's authored runtime
-// resource limits into the neutral limits the plugin entity-front attaches to a
-// resolved plugin, so the loader caps the plugin's memory and per-call execution.
-// It is the single home of the entity → neutral-limits mapping; both plugin
-// sockets that front the cascade with the entity translation call it rather than
-// each re-spelling the field copy.
+// PluginRuntimeLimits returns the runtime resource limits a plugin loaded
+// through its Plugin entity runs under, in the neutral shape the plugin
+// entity-front attaches to a resolved plugin, so the loader caps the plugin's
+// memory and per-call execution. Each limit is the one the workspace's
+// plugins.runtime entry for the plugin sets, where an entry applies to it
+// (workspaceconfig.PluginRuntimeSettings.For) and sets that limit, and otherwise
+// the one the entity authors in its spec.runtime block. A setting replaces the
+// entity's value in either direction: the workspace states the limit it runs the
+// plugin under, and a limit is no input the plugin renders from — a call that
+// passes one halts the build — so neither direction can change what a build
+// renders.
 //
-// An entity with no runtime block authors no limits and yields nil; the loader
-// then applies the platform default cap, so a load is never unbounded. Limits are
-// a sibling of the capability claim, not part of it: a plugin does not
-// self-report limits, so there is no describe()-vs-entity cross-check to feed.
-func PluginRuntimeLimits(entity types.Plugin) *pluginpath.PluginRuntimeLimits {
-	if entity.Spec.Runtime == nil {
+// It is the single home of the effective-limits composition; every surface that
+// loads a plugin through its entity calls it rather than re-spelling the field
+// copy or the override.
+//
+// A plugin whose entity authors no runtime block and that no entry applies to
+// yields nil; the loader then applies the platform default cap, so a load is
+// never unbounded. A limit neither side sets is zero, which the loader reads the
+// same way. Limits are a sibling of the capability claim, not part of it: a
+// plugin does not self-report limits, so there is no describe()-vs-entity
+// cross-check to feed.
+func PluginRuntimeLimits(entity types.Plugin, settings workspaceconfig.PluginRuntimeSettings) *pluginpath.PluginRuntimeLimits {
+	return runtimeLimits(entity.Spec.Runtime, entity.Coordinate(), entity.Metadata.Version, settings)
+}
+
+// UnauthoredRuntimeLimits returns the runtime resource limits for a plugin the
+// compiler loads by its identity coordinate without reading a Plugin entity:
+// the limits the plugins.runtime entry for coordinate sets, or nil where none
+// applies, in which case the loader applies the platform default cap. Such a
+// plugin carries no version, so only an entry written without one applies to it.
+func UnauthoredRuntimeLimits(coordinate string, settings workspaceconfig.PluginRuntimeSettings) *pluginpath.PluginRuntimeLimits {
+	return runtimeLimits(nil, coordinate, "", settings)
+}
+
+// runtimeLimits composes authored, the runtime block a Plugin entity declares
+// (nil where it declares none or there is no entity), with the plugins.runtime
+// entry that applies to the plugin at coordinate and version.
+func runtimeLimits(authored *types.PluginRuntime, coordinate, version string, settings workspaceconfig.PluginRuntimeSettings) *pluginpath.PluginRuntimeLimits {
+	setting, set := settings.For(coordinate, version)
+	if authored == nil && !set {
 		return nil
 	}
-	return &pluginpath.PluginRuntimeLimits{
-		MaxMemoryPages: entity.Spec.Runtime.MaxMemoryPages,
-		TimeoutMs:      entity.Spec.Runtime.TimeoutMs,
+	var limits pluginpath.PluginRuntimeLimits
+	if authored != nil {
+		limits.MaxMemoryPages = authored.MaxMemoryPages
+		limits.TimeoutMs = authored.TimeoutMs
 	}
+	if setting.MaxMemoryPages != 0 {
+		limits.MaxMemoryPages = setting.MaxMemoryPages
+	}
+	if setting.TimeoutMs != 0 {
+		limits.TimeoutMs = setting.TimeoutMs
+	}
+	return &limits
 }

@@ -5,6 +5,7 @@ package wasm
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 )
@@ -124,6 +125,15 @@ func TestLoaderEnforcesTimeoutCancelsSpinningCall(t *testing.T) {
 	case callErr := <-done:
 		if callErr == nil {
 			t.Fatalf("a spinning guest past its timeout must be cancelled; Call returned nil error")
+		}
+		// The halt names the ceiling spent and both settings that raise it: the
+		// plugin's own entity field, and the workspace setting that raises it for
+		// a plugin the workspace does not author.
+		const wantHead = `wasm: plugin "spin-loop" call to spin ran past its 50ms execution ceiling and was cancelled; ` +
+			"a plugin that legitimately runs longer raises spec.runtime.timeoutMs in its Plugin entity, " +
+			"and a workspace raises it for a plugin it does not author with a plugins.runtime entry in .aggrega-config.yaml: "
+		if !strings.HasPrefix(callErr.Error(), wantHead) {
+			t.Fatalf("Call error =\n  %v\nwant it to begin\n  %s", callErr, wantHead)
 		}
 	case <-time.After(outerDeadline):
 		t.Fatalf("Call did not return within %s — the per-call timeout did not cancel the spinning guest", outerDeadline)

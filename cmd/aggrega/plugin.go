@@ -369,6 +369,10 @@ type pluginResolutionInputs struct {
 	// it nil, which disables that tier, so the install path, the listing and the
 	// runtime plugin runner resolve exactly as they would without it.
 	colocatedDirs map[string]pluginpath.ColocatedDir
+
+	// runtime is the workspace's plugins.runtime list, which sets the limits a
+	// plugin resolved through its Plugin entity runs under.
+	runtime workspaceconfig.PluginRuntimeSettings
 }
 
 // reportUnrecordedPlugin tells the reader of this command, on its error stream,
@@ -436,7 +440,7 @@ func resolvePluginURIIn(uri string, in pluginResolutionInputs) (pluginpath.Resol
 			if !ok {
 				return "", nil, nil, nil, false
 			}
-			return entity.ArtifactReference(), resolver.PluginContractClaim(entity), resolver.PluginRuntimeLimits(entity), resolver.PluginCommandsMirror(entity), true
+			return entity.ArtifactReference(), resolver.PluginContractClaim(entity), resolver.PluginRuntimeLimits(entity, in.runtime), resolver.PluginCommandsMirror(entity), true
 		}, cascade.Resolve, pluginpath.SurfacePermissive)
 		resolved, err := front(uri)
 		if err == nil {
@@ -490,6 +494,7 @@ func workspacePluginResolutionInputs(rw *workspaceconfig.ResolvedWorkspace) plug
 		workspaceRoot: rw.Root(),
 		cacheDir:      wsCfg.ResolvedArtifactCacheDir(),
 		pins:          pins,
+		runtime:       wsCfg.Plugins.Runtime,
 	}
 	// An installed CLI plugin's bytes are read from where this resolution caches a
 	// command extension, and then from the machine-wide cache where that is somewhere

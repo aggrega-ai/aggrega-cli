@@ -70,7 +70,7 @@ func TestVerdictPluginTrustedDigestDisagreementHalts(t *testing.T) {
 		PinVersions: map[string]string{artifactRef: stale},
 	}}
 
-	_, err := ResolveVerdictPluginFromCache(sources, trusted, read, "any/uri")
+	_, err := ResolveVerdictPluginFromCache(sources, trusted, nil, read, "any/uri")
 	if err == nil {
 		t.Fatal("a recorded digest disagreeing with the cached manifest must halt; got a clean resolution")
 	}
@@ -104,7 +104,7 @@ func TestVerdictPluginAgreeingTrustedDigestStillReadsEntity(t *testing.T) {
 		PinVersions: map[string]string{artifactRef: wasmDigest},
 	}}
 
-	resolved, err := ResolveVerdictPluginFromCache(sources, trusted, read, "any/uri")
+	resolved, err := ResolveVerdictPluginFromCache(sources, trusted, nil, read, "any/uri")
 	if err != nil {
 		t.Fatalf("an agreeing recorded digest must resolve; got %v", err)
 	}
@@ -132,7 +132,7 @@ func TestVerdictPluginAgreeingTrustedDigestStillReadsEntity(t *testing.T) {
 func TestVerdictPluginWithoutTrustedDigestIsUnchanged(t *testing.T) {
 	sources, read, _, _ := verdictPluginFixture(t)
 
-	resolved, err := ResolveVerdictPluginFromCache(sources, VerdictPluginTrust{}, read, "any/uri")
+	resolved, err := ResolveVerdictPluginFromCache(sources, VerdictPluginTrust{}, nil, read, "any/uri")
 	if err != nil {
 		t.Fatalf("no recorded digest must resolve exactly as before; got %v", err)
 	}
@@ -155,7 +155,7 @@ func TestVerdictPluginTrustedDigestForAnotherPluginDoesNotApply(t *testing.T) {
 		PinVersions: map[string]string{"governance/someone-else": stale},
 	}}
 
-	if _, err := ResolveVerdictPluginFromCache(sources, trusted, read, "any/uri"); err != nil {
+	if _, err := ResolveVerdictPluginFromCache(sources, trusted, nil, read, "any/uri"); err != nil {
 		t.Fatalf("a record addressed to another plugin must not govern this one; got %v", err)
 	}
 }
@@ -197,7 +197,7 @@ func TestTheBinarysOwnModuleRunsAndAnyOtherIsHeldToItsCachedManifest(t *testing.
 					t.Fatalf("rewrite the cached module: %v", err)
 				}
 			}
-			resolved, err := ResolveVerdictPluginFromCache(sources, VerdictPluginTrust{}, read, "any/uri")
+			resolved, err := ResolveVerdictPluginFromCache(sources, VerdictPluginTrust{}, nil, read, "any/uri")
 			if row.refused == nil {
 				if err != nil {
 					t.Fatalf("want the module to resolve; got %v", err)
@@ -245,7 +245,7 @@ func TestVerdictPluginEmptyRecordedDigestIsNotAPinOfZero(t *testing.T) {
 		PinVersions: map[string]string{artifactRef: ""},
 	}}
 
-	if _, err := ResolveVerdictPluginFromCache(sources, trusted, read, "any/uri"); err != nil {
+	if _, err := ResolveVerdictPluginFromCache(sources, trusted, nil, read, "any/uri"); err != nil {
 		t.Fatalf("an empty recorded digest must not halt the resolution; got %v", err)
 	}
 }
@@ -284,7 +284,7 @@ func TestVerdictPluginLoadReHashesTheRecordedBundle(t *testing.T) {
 				PinVersions:   map[string]string{artifactRef: wasmDigest},
 				BundleDigests: map[string]string{artifactRef: bundleDigest},
 			}}
-			resolved, err := ResolveVerdictPluginFromCache(sources, trusted, read, "any/uri")
+			resolved, err := ResolveVerdictPluginFromCache(sources, trusted, nil, read, "any/uri")
 			if row.want == nil {
 				if err != nil {
 					t.Fatalf("an intact recorded bundle must load; got %v", err)
@@ -310,7 +310,7 @@ func TestVerdictPluginLoadReHashesTheRecordedBundle(t *testing.T) {
 	t.Run("a bundle recorded for another plugin", func(t *testing.T) {
 		sources, read, _, _ := verdictPluginFixture(t)
 		trusted := VerdictPluginTrust{PinMaps: pluginpath.PinMaps{BundleDigests: map[string]string{"governance/someone-else": bundleDigest}}}
-		if _, err := ResolveVerdictPluginFromCache(sources, trusted, read, "any/uri"); err != nil {
+		if _, err := ResolveVerdictPluginFromCache(sources, trusted, nil, read, "any/uri"); err != nil {
 			t.Fatalf("a bundle recorded for another plugin must not govern this one; got %v", err)
 		}
 	})
@@ -337,7 +337,7 @@ func TestVerdictPluginLoadConsultsTheSignatureRequirementFirst(t *testing.T) {
 	}
 	sources := VerdictPluginTierSources{WorkspaceRoot: t.TempDir(), CacheDir: ".aggrega/cache"}
 
-	_, err := ResolveVerdictPluginFromCache(sources, trusted, read, "linter/unsigned-gate:1.0.0")
+	_, err := ResolveVerdictPluginFromCache(sources, trusted, nil, read, "linter/unsigned-gate:1.0.0")
 	if !errors.Is(err, refused) {
 		t.Fatalf("the hold's refusal must be the load's; got %v", err)
 	}
@@ -349,7 +349,7 @@ func TestVerdictPluginLoadConsultsTheSignatureRequirementFirst(t *testing.T) {
 	// The control: the same load with a hold that admits the plugin goes on to read
 	// the bytes, and fails there, so the refusal above is the hold's.
 	trusted.HoldUnrecorded = func(string, string) error { return nil }
-	_, err = ResolveVerdictPluginFromCache(sources, trusted, read, "linter/unsigned-gate:1.0.0")
+	_, err = ResolveVerdictPluginFromCache(sources, trusted, nil, read, "linter/unsigned-gate:1.0.0")
 	if err == nil || errors.Is(err, refused) {
 		t.Fatalf("with the hold admitting the plugin the load must reach the cache and miss there; got %v", err)
 	}

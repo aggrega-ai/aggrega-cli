@@ -377,7 +377,7 @@ func loadCarriedImporter(ctx context.Context, rw *workspaceconfig.ResolvedWorksp
 		return wasm.PluginSpec{}, err
 	}
 	resolved.Contract = resolver.PluginContractClaim(p)
-	resolved.Limits = resolver.PluginRuntimeLimits(p)
+	resolved.Limits = resolver.PluginRuntimeLimits(p, rw.Config().Plugins.Runtime)
 	resolved.Commands = resolver.PluginCommandsMirror(p)
 	return resolver.PluginSpec(p.Coordinate(), resolved), nil
 }

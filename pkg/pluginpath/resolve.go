@@ -145,9 +145,10 @@ type ResolvedPlugin struct {
 	// skipped.
 	Contract *PluginContractClaim
 
-	// Limits is the entity's authored runtime resource limits (memory and
-	// per-call execution), attached by the entity-fronted Lookup (EntityLookup)
-	// from the in-hand Plugin entity. Like Contract it is neutral — a
+	// Limits is the runtime resource limits (memory and per-call execution) the
+	// plugin runs under — the in-hand Plugin entity's authored limits, as the
+	// workspace's plugins.runtime setting replaces them — attached by the
+	// entity-fronted Lookup (EntityLookup). Like Contract it is neutral — a
 	// pluginpath-owned shape carrying no internal/wasm dependency; the loader's
 	// caller maps it onto the load spec. Unlike Contract the limits are not
 	// cross-checked against the plugin (a plugin does not self-report limits),
@@ -191,12 +192,12 @@ type PluginCommandFlagMirror struct {
 	Default     string
 }
 
-// PluginRuntimeLimits is the neutral, pluginpath-owned shape of an entity's
-// authored runtime resource limits: the linear-memory cap (in Wasm pages) and
+// PluginRuntimeLimits is the neutral, pluginpath-owned shape of the runtime
+// resource limits a plugin runs under: the linear-memory cap (in Wasm pages) and
 // the per-call execution cap (in milliseconds). It carries no dependency on
 // internal/wasm; the loader's caller maps it onto the load spec. A zero field
-// means the entity declared no limit for that dimension — the loader substitutes
-// the platform default cap, so a zero is "apply default", never "unbounded".
+// means no limit was declared for that dimension — the loader substitutes the
+// platform default cap, so a zero is "apply default", never "unbounded".
 type PluginRuntimeLimits struct {
 	// MaxMemoryPages caps the plugin's linear memory in Wasm pages (64 KiB per
 	// page). Zero applies the platform default cap.

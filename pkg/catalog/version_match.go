@@ -129,8 +129,6 @@ func selectEntityVersionWhere[V any](index map[string]V, callerURI string, meta 
 	pin := types.ParseVersionPin(callerURI)
 	base := pin.Base()
 	_, hasVer := pin.Pin()
-	caret := pin.IsCaret()
-	constraint := pin.Range()
 
 	var cands []versionCandidate
 	for k, v := range index {
@@ -153,14 +151,11 @@ func selectEntityVersionWhere[V any](index map[string]V, callerURI string, meta 
 	sort.Slice(cands, func(i, j int) bool { return cands[i].key < cands[j].key })
 
 	satisfies := func(c versionCandidate) bool {
-		switch {
-		case !hasVer: // unversioned -> any non-prerelease semver
+		if !hasVer { // unversioned -> any non-prerelease semver
 			return c.parsed != nil && c.parsed.Prerelease() == ""
-		case caret: // caret -> non-prerelease semver within range
-			return c.parsed != nil && c.parsed.Prerelease() == "" && constraint != nil && constraint.Check(c.parsed)
-		default: // exact -> literal version match
-			return pinNamesExactly(pin, c.raw)
 		}
+		// exact -> literal version match; caret -> non-prerelease semver within range
+		return pin.Admits(c.raw)
 	}
 
 	admitted := func(c versionCandidate) bool { return admits == nil || admits(c.raw) }
@@ -337,8 +332,8 @@ func selectCapabilityScopedVersion[V any](index map[string]V, uri string, meta f
 // form of the version select's rule, and its one statement, so a caller asking
 // whether a pin selects one particular entity asks it here.
 func pinNamesExactly(pin types.VersionPin, version string) bool {
-	pinned, hasVersion := pin.Pin()
-	return hasVersion && !pin.IsCaret() && pinned == version
+	_, hasVersion := pin.Pin()
+	return hasVersion && !pin.IsCaret() && pin.Admits(version)
 }
 
 // versionCandidate is one catalog entry sharing the looked-up base name, paired

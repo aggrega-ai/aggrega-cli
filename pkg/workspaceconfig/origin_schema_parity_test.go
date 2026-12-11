@@ -74,6 +74,11 @@ var originSchemaPropertyFreeKeywords = map[string]bool{
 	"uniqueItems":      true,
 	"writeOnly":        true,
 
+	// A floor on how many properties an object carries. It constrains an object
+	// rather than a scalar, but its value is a number and never a schema, so it
+	// cannot hide a declared setting.
+	"minProperties": true,
+
 	// An annotation declaring the value at its position sensitive. It constrains
 	// nothing and nothing reads its value as a schema — only the boolean true
 	// declares anything — so it carries no subschema and cannot hide a declared

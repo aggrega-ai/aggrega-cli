@@ -29,7 +29,7 @@ func (c verdictGateCase) load(t *testing.T, cfg workspaceconfig.Config, composed
 		t.Fatalf("compose the record's contribution: %v", err)
 	}
 	sources := resolver.VerdictPluginTierSources{WorkspaceRoot: c.root, CacheDir: c.cacheDir}
-	_, err = resolver.ResolveVerdictPluginFromCache(sources, trusted, c.view.PluginFromCacheByURI, c.seeded.URI)
+	_, err = resolver.ResolveVerdictPluginFromCache(sources, trusted, nil, c.view.PluginFromCacheByURI, c.seeded.URI)
 	return err
 }
 

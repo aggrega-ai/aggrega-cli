@@ -181,8 +181,10 @@ func (a *hostTimeAccount) reset(clock executionClock) {
 // A call the ceiling cancels is reported as such rather than surfacing the
 // runtime's bare cancellation text, which says only that a module closed and
 // leaves the author to guess why. The wrap names the ceiling that was spent and
-// the field that raises it, and it keeps the underlying error wrapped so a
-// caller matching on the runtime's own error still matches.
+// the two settings that raise it — the plugin's own entity field, and the
+// workspace setting that raises it for a plugin the workspace does not author —
+// and it keeps the underlying error wrapped so a caller matching on the
+// runtime's own error still matches.
 func (p *Plugin) callUnderGuestTimeCap(ctx context.Context, funcName string, call func(context.Context) error) error {
 	if p.callTimeout <= 0 {
 		return call(ctx)
@@ -223,7 +225,7 @@ func (p *Plugin) callUnderGuestTimeCap(ctx context.Context, funcName string, cal
 
 	err := call(ctx)
 	if err != nil && ceilingSpent.Load() {
-		return fmt.Errorf("wasm: plugin %q call to %s ran past its %s execution ceiling and was cancelled; a plugin that legitimately runs longer raises spec.runtime.timeoutMs: %w",
+		return fmt.Errorf("wasm: plugin %q call to %s ran past its %s execution ceiling and was cancelled; a plugin that legitimately runs longer raises spec.runtime.timeoutMs in its Plugin entity, and a workspace raises it for a plugin it does not author with a plugins.runtime entry in .aggrega-config.yaml: %w",
 			p.name, funcName, p.callTimeout, err)
 	}
 	return err

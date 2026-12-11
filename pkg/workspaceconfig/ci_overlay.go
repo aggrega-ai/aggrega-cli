@@ -91,8 +91,15 @@ func ciNonAdditiveKeysIn(root map[string]any) []string {
 	for _, k := range sortedMapKeys(root) {
 		switch k {
 		case "plugins":
-			// Fully additive: every plugins sub-key is one of the four
-			// sockets, the provider bindings, or an `_append` companion.
+			// Additive save runtime: every other plugins sub-key is one of the
+			// four sockets, the provider bindings, or an `_append` companion.
+			// The runtime list whole-replaces per layer and has no companion, so
+			// it carries no additive meaning.
+			if block, ok := root[k].(map[string]any); ok {
+				if _, present := block["runtime"]; present {
+					ignored = append(ignored, pluginRuntimeKey)
+				}
+			}
 		case "workspace":
 			ignored = append(ignored, ignoredSubKeys("workspace", root[k], "catalog_dirs", "catalog_dirs_append")...)
 		case "signing":

@@ -108,7 +108,7 @@ func resolveTransformSocketPluginFromCache(inputs Inputs, catalogLookup resolver
 		WorkspaceRoot: inputs.WorkspaceRoot,
 		CacheDir:      inputs.WorkspaceConfig.ResolvedArtifactCacheDir(),
 	}
-	return resolver.ResolveVerdictPluginFromCache(sources, resolver.VerdictPluginTrust{}, catalogLookup.PluginFromCache, versionedEntityRef(catalogLookup, entityURI))
+	return resolver.ResolveVerdictPluginFromCache(sources, resolver.VerdictPluginTrust{}, inputs.WorkspaceConfig.Plugins.Runtime, catalogLookup.PluginFromCache, versionedEntityRef(catalogLookup, entityURI))
 }
 
 // versionedEntityRef returns the reference the content cache holds a Plugin
@@ -152,7 +152,7 @@ func resolveVerdictSocketPluginFromCache(inputs Inputs, catalogLookup resolver.C
 	// is the ordinary first-run state and resolves against the manifest-derived
 	// digest alone; a recorded digest is compared against it and a disagreement
 	// halts, and a recorded signature's cached bundle is re-hashed.
-	return resolver.ResolveVerdictPluginFromCache(sources, inputs.VerdictPluginTrust, catalogLookup.PluginFromCache, entityURI)
+	return resolver.ResolveVerdictPluginFromCache(sources, inputs.VerdictPluginTrust, inputs.WorkspaceConfig.Plugins.Runtime, catalogLookup.PluginFromCache, entityURI)
 }
 
 // invokeSocketPlugin is the one dispatch every governance role shares — the two
@@ -699,7 +699,7 @@ func parserSeam(inputs Inputs, catalogLookup resolver.CatalogLookup) (parsersock
 			return wasm.PluginSpec{}, err
 		}
 		resolved.Contract = resolver.PluginContractClaim(p)
-		resolved.Limits = resolver.PluginRuntimeLimits(p)
+		resolved.Limits = resolver.PluginRuntimeLimits(p, inputs.WorkspaceConfig.Plugins.Runtime)
 		return resolver.PluginSpec(pluginRefName(p.Coordinate()), resolved), nil
 	}
 	return res, load

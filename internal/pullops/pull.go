@@ -2193,6 +2193,7 @@ func wasmAsABuildReadsIt(lazyView *catalog.LazyLookup, read catalog.CachedPlugin
 			CacheDir:      cacheDir,
 		},
 		resolver.VerdictPluginTrust{},
+		nil,
 		func(string) (types.Plugin, string, bool, error) { return read.Entity, read.WasmDigest, true, nil },
 		uri)
 	if err != nil {

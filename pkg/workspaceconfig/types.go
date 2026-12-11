@@ -701,16 +701,63 @@ type BuildConfig struct {
 // the base already composes, CLI needs no `_append` companion — it is
 // single-named (one `cli` key at every scope), and where the entry sits
 // decides its reach.
+//
+// Runtime attaches nothing: it sets the runtime limits a plugin is loaded
+// under, in place of the ones the plugin's Plugin entity declares. It follows
+// the whole-replace-per-layer base semantic and has no `_append` companion, and
+// the CI-owned overlay does not read it.
 type PluginsConfig struct {
-	Governance       []PluginRef    `yaml:"governance"`
-	GovernanceAppend []PluginRef    `yaml:"governance_append"`
-	Linter           []PluginRef    `yaml:"linter"`
-	LinterAppend     []PluginRef    `yaml:"linter_append"`
-	Importer         []PluginRef    `yaml:"importer"`
-	ImporterAppend   []PluginRef    `yaml:"importer_append"`
-	Providers        []PluginRef    `yaml:"providers"`
-	ProvidersAppend  []PluginRef    `yaml:"providers_append"`
-	CLI              []CLIPluginRef `yaml:"cli"`
+	Governance       []PluginRef           `yaml:"governance"`
+	GovernanceAppend []PluginRef           `yaml:"governance_append"`
+	Linter           []PluginRef           `yaml:"linter"`
+	LinterAppend     []PluginRef           `yaml:"linter_append"`
+	Importer         []PluginRef           `yaml:"importer"`
+	ImporterAppend   []PluginRef           `yaml:"importer_append"`
+	Providers        []PluginRef           `yaml:"providers"`
+	ProvidersAppend  []PluginRef           `yaml:"providers_append"`
+	CLI              []CLIPluginRef        `yaml:"cli"`
+	Runtime          PluginRuntimeSettings `yaml:"runtime"`
+}
+
+// PluginRuntimeSetting is one plugins.runtime entry: the runtime limits one
+// plugin runs under in this workspace. URI names the plugin by its bare
+// identity, `<pluginType>/<name>`, optionally followed by a version pin in the
+// three forms every pin takes; TimeoutMs and MaxMemoryPages carry the meaning
+// and unit of the Plugin entity's own spec.runtime fields. A zero field is one
+// the entry does not set — the schema refuses a written zero — so the plugin's
+// own value for that limit stands.
+type PluginRuntimeSetting struct {
+	URI            string `yaml:"uri"`
+	TimeoutMs      uint64 `yaml:"timeoutMs,omitempty"`
+	MaxMemoryPages uint32 `yaml:"maxMemoryPages,omitempty"`
+}
+
+// PluginRuntimeSettings is the plugins.runtime list. The configuration loads
+// only a list in which each plugin identity is named by one entry, so at most
+// one entry names a given plugin.
+type PluginRuntimeSettings []PluginRuntimeSetting
+
+// For returns the entry that applies to the plugin whose identity coordinate is
+// coordinate, at version, and whether one does. An entry applies when its uri,
+// with any version pin split off, is the coordinate and its pin admits the
+// version (types.VersionPin.Admits): an entry without a pin applies to every
+// version, and a pinned entry to none where version is empty, since there is no
+// version for the pin to admit.
+//
+// It is the one reading of which entry governs a plugin; the effective limits
+// are composed from it by resolver.PluginRuntimeLimits.
+func (s PluginRuntimeSettings) For(coordinate, version string) (PluginRuntimeSetting, bool) {
+	for _, entry := range s {
+		pin := types.ParseVersionPin(entry.URI)
+		if pin.Base() != coordinate {
+			continue
+		}
+		if pin.Admits(version) {
+			return entry, true
+		}
+		return PluginRuntimeSetting{}, false
+	}
+	return PluginRuntimeSetting{}, false
 }
 
 // CLIPluginRef pins one CLI-extension plugin installed as a top-level aggrega

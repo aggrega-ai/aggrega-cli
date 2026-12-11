@@ -11,6 +11,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
+	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
 // VerdictPluginTierSources is the caller-agnostic projection of the artifact
@@ -149,12 +150,16 @@ type VerdictPluginTrust struct {
 // gate — is not tier-bound: it compares the configuration against the record
 // before any resolution runs.
 //
+// runtime is the workspace's plugins.runtime list, composed with the entity's own
+// runtime block into the limits the resolved plugin carries
+// (PluginRuntimeLimits); a caller that reads only the bytes passes nil.
+//
 // pluginFromCache reads a Plugin entity from the content cache by URI, returning
 // the parsed entity, the .wasm layer content digest, a found flag, and any read
 // error; the caller supplies it as a closure over its own cache-backed catalog
 // view. A nil pluginFromCache, or a clean cache miss, halts with a message
 // naming the plugin and wrapping oci.ErrFetchNotFound.
-func ResolveVerdictPluginFromCache(sources VerdictPluginTierSources, trusted VerdictPluginTrust, pluginFromCache func(uri string) (types.Plugin, string, bool, error), uri string) (pluginpath.ResolvedPlugin, error) {
+func ResolveVerdictPluginFromCache(sources VerdictPluginTierSources, trusted VerdictPluginTrust, runtime workspaceconfig.PluginRuntimeSettings, pluginFromCache func(uri string) (types.Plugin, string, bool, error), uri string) (pluginpath.ResolvedPlugin, error) {
 	if pluginFromCache == nil {
 		return pluginpath.ResolvedPlugin{}, fmt.Errorf("resolve cached plugin %q: no cache-backed catalog lookup: %w", uri, oci.ErrFetchNotFound())
 	}
@@ -238,7 +243,7 @@ func ResolveVerdictPluginFromCache(sources VerdictPluginTierSources, trusted Ver
 	}
 	resolved.Version = entity.Metadata.Version
 	resolved.Contract = PluginContractClaim(entity)
-	resolved.Limits = PluginRuntimeLimits(entity)
+	resolved.Limits = PluginRuntimeLimits(entity, runtime)
 	return resolved, nil
 }
 

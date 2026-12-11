@@ -123,3 +123,32 @@ func TestVersionPinErrorNamesTheReferenceThePinAndTheForms(t *testing.T) {
 		t.Errorf("At mutated the parser's own fault: Where = %q", pe.Where)
 	}
 }
+
+// TestVersionPinAdmits pins the rule a pinned reference applies to one version:
+// an exact pin admits the version written exactly as it, a caret pin a semantic
+// version without a pre-release inside its range, a caret pin whose range does
+// not parse nothing, and a reference without a pin every version.
+func TestVersionPinAdmits(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		reference, version string
+		want               bool
+	}{
+		{"provider/helm", "0.10.6", true},
+		{"provider/helm", "", true},
+		{"provider/helm", "1.0.0-rc.1", true},
+		{"provider/helm:1.2.0", "1.2.0", true},
+		{"provider/helm:1.2.0", "1.2.1", false},
+		{"provider/helm:1.2.0", "", false},
+		{"provider/helm:^1.2.0", "1.9.3", true},
+		{"provider/helm:^1.2.0", "1.1.0", false},
+		{"provider/helm:^1.2.0", "2.0.0", false},
+		{"provider/helm:^1.2.0", "1.3.0-rc.1", false},
+		{"provider/helm:^1.2.0", "", false},
+		{"provider/helm:^x", "1.2.0", false},
+	} {
+		if got := ParseVersionPin(tc.reference).Admits(tc.version); got != tc.want {
+			t.Errorf("ParseVersionPin(%q).Admits(%q) = %v; want %v", tc.reference, tc.version, got, tc.want)
+		}
+	}
+}

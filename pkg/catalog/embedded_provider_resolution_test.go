@@ -94,7 +94,7 @@ func entityFront(lookup resolver.CatalogLookup, cascade pluginpath.Lookup) plugi
 		if !ok {
 			return "", nil, nil, nil, false
 		}
-		return p.ArtifactReference(), resolver.PluginContractClaim(p), resolver.PluginRuntimeLimits(p), resolver.PluginCommandsMirror(p), true
+		return p.ArtifactReference(), resolver.PluginContractClaim(p), resolver.PluginRuntimeLimits(p, nil), resolver.PluginCommandsMirror(p), true
 	}, cascade, pluginpath.SurfaceEntityOnly)
 }
 
