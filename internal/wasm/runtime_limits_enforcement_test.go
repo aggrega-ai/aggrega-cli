@@ -129,7 +129,7 @@ func TestLoaderEnforcesTimeoutCancelsSpinningCall(t *testing.T) {
 		// The halt names the ceiling spent and both settings that raise it: the
 		// plugin's own entity field, and the workspace setting that raises it for
 		// a plugin the workspace does not author.
-		const wantHead = `wasm: plugin "spin-loop" call to spin ran past its 50ms execution ceiling and was cancelled; ` +
+		const wantHead = `plugin "spin-loop" call to spin ran past its 50ms execution ceiling and was cancelled; ` +
 			"a plugin that legitimately runs longer raises spec.runtime.timeoutMs in its Plugin entity, " +
 			"and a workspace raises it for a plugin it does not author with a plugins.runtime entry in .aggrega-config.yaml: "
 		if !strings.HasPrefix(callErr.Error(), wantHead) {

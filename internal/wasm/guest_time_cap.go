@@ -225,7 +225,7 @@ func (p *Plugin) callUnderGuestTimeCap(ctx context.Context, funcName string, cal
 
 	err := call(ctx)
 	if err != nil && ceilingSpent.Load() {
-		return fmt.Errorf("wasm: plugin %q call to %s ran past its %s execution ceiling and was cancelled; a plugin that legitimately runs longer raises spec.runtime.timeoutMs in its Plugin entity, and a workspace raises it for a plugin it does not author with a plugins.runtime entry in .aggrega-config.yaml: %w",
+		return fmt.Errorf("plugin %q call to %s ran past its %s execution ceiling and was cancelled; a plugin that legitimately runs longer raises spec.runtime.timeoutMs in its Plugin entity, and a workspace raises it for a plugin it does not author with a plugins.runtime entry in .aggrega-config.yaml: %w",
 			p.name, funcName, p.callTimeout, err)
 	}
 	return err
