@@ -361,3 +361,24 @@ func TestReadParamsDefaultPastTheBudgetKeepsWhatItOwes(t *testing.T) {
 		t.Errorf("a default past the budget owes %q, want the budget named", o.Owed)
 	}
 }
+
+// TestReadParamsDefaultInDeclaredType reads a default written in a type other
+// than the one its variable declares as Terraform converts it, and keeps the
+// text a number cannot be made of as a value the draft does not write.
+func TestReadParamsDefaultInDeclaredType(t *testing.T) {
+	vars, diags := paramsOf(t, "params/numtext")
+	noDiagnostics(t, diags)
+	refused := cloudimport.Opaque{Text: `"abc"`, Target: formatName, Owed: "it is text Terraform cannot convert to " +
+		"the number the variable declares, and refuses"}
+	want := []cloudimport.Parameter{
+		{Name: "text", Type: "number", Default: lit("5")},
+		{Name: "padded", Type: "number", Default: lit("2.50")},
+		{Name: "flag", Type: "bool", Default: lit("true")},
+		{Name: "count_text", Type: "string", Default: cloudimport.Text("5")},
+		{Name: "on_text", Type: "string", Default: cloudimport.Text("false")},
+		{Name: "word", Type: "number", Default: refused},
+	}
+	if !reflect.DeepEqual(vars.Params, want) {
+		t.Errorf("parameters\n%#v\nwant\n%#v", vars.Params, want)
+	}
+}

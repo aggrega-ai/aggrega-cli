@@ -174,7 +174,7 @@ func declaredParams(root *config) ([]cloudimport.Parameter, []string, map[string
 			p.Description = descriptionOf(a.Expr)
 		}
 		if a, ok := content.Attributes["default"]; ok {
-			p.Default = s.defaultOf(a.Expr)
+			p.Default = typedValue(p.Type, s.defaultOf(a.Expr))
 		}
 		if a, ok := content.Attributes["sensitive"]; ok {
 			p.Secure, _ = boolOf(a.Expr)
@@ -229,6 +229,44 @@ func (s *scope) defaultOf(expr hcl.Expression) cloudimport.Value {
 		return o
 	}
 	return cloudimport.Opaque{Text: exprText(expr, src), Target: formatName, Owed: writtenAsExpression}
+}
+
+// typedValue returns the literal v as the variable type typ holds it, as
+// Terraform converts a value to the type a variable declares: text that is a
+// number is that number, its digits as written, for a number; text that is
+// true or false is that boolean, for a bool; a number or a boolean is its text,
+// for a string. A value of a type Terraform converts no further, null, and a
+// value that is not a literal are returned as they are. Text a number or a
+// bool declares and Terraform cannot convert is not carried, as Terraform
+// refuses it: it is kept as text the draft does not write, which value-not-carried
+// names.
+func typedValue(typ string, v cloudimport.Value) cloudimport.Value {
+	lit, ok := v.(cloudimport.Literal)
+	if !ok {
+		return v
+	}
+	text, isText := schemadraft.JSONText(lit.JSON)
+	raw := bytes.TrimSpace(lit.JSON)
+	switch {
+	case typ == "string" && !isText && (jsonNumber.Match(raw) || string(raw) == "true" || string(raw) == "false"):
+		return cloudimport.Text(string(raw))
+	case !isText:
+		return v
+	case typ == "number":
+		if n, err := cty.ParseNumberVal(text); err == nil {
+			if converted, ok := literalRaw(n, text); ok {
+				return cloudimport.Literal{JSON: converted}
+			}
+		}
+	case typ == "bool":
+		if text == "true" || text == "false" {
+			return cloudimport.Literal{JSON: json.RawMessage(text)}
+		}
+	default:
+		return v
+	}
+	return cloudimport.Opaque{Text: string(lit.JSON), Target: formatName, Owed: "it is text Terraform cannot convert " +
+		"to the " + typ + " the variable declares, and refuses"}
 }
 
 // verbatim returns the JSON value an expression of the JSON syntax, written
@@ -375,7 +413,7 @@ func supply(params []cloudimport.Parameter, strict map[string]bool, f file, pars
 		if lit, ok := v.(cloudimport.Literal); ok && string(lit.JSON) == "null" && strict[e.Key] {
 			v = nil
 		}
-		params[i].Supplied = v
+		params[i].Supplied = typedValue(params[i].Type, v)
 	}
 	return diags
 }
