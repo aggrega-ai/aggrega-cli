@@ -367,18 +367,47 @@ func TestReadParamsDefaultPastTheBudgetKeepsWhatItOwes(t *testing.T) {
 // text a number cannot be made of as a value the draft does not write.
 func TestReadParamsDefaultInDeclaredType(t *testing.T) {
 	vars, diags := paramsOf(t, "params/numtext")
-	noDiagnostics(t, diags)
-	refused := cloudimport.Opaque{Text: `"abc"`, Target: formatName, Owed: "it is text Terraform cannot convert to " +
-		"the number the variable declares, and refuses"}
+	if len(diags) != 1 {
+		t.Fatalf("diagnostics = %+v, want one", diags)
+	}
+	d := onlyCode(t, diags, cloudimport.CodeValueNotCarried)
+	wantMsg := `the variable word is a number and its default in main.tf gives it the value "abc", which is no number, ` +
+		`so it is not carried: write a whole or decimal number such as 300 or 0.5`
+	if d.Message != wantMsg || d.SourceRef != "main.tf" {
+		t.Errorf("warning %q at %q, want %q at main.tf", d.Message, d.SourceRef, wantMsg)
+	}
 	want := []cloudimport.Parameter{
 		{Name: "text", Type: "number", Default: lit("5")},
 		{Name: "padded", Type: "number", Default: lit("2.50")},
 		{Name: "flag", Type: "bool", Default: lit("true")},
 		{Name: "count_text", Type: "string", Default: cloudimport.Text("5")},
 		{Name: "on_text", Type: "string", Default: cloudimport.Text("false")},
-		{Name: "word", Type: "number", Default: refused},
+		{Name: "word", Type: "number"},
 	}
 	if !reflect.DeepEqual(vars.Params, want) {
 		t.Errorf("parameters\n%#v\nwant\n%#v", vars.Params, want)
+	}
+}
+
+// TestReadParamsSuppliedInDeclaredType reads a value a variable file supplies
+// in a type other than the one its variable declares as Terraform converts it,
+// and warns, as value-not-carried, of text a number cannot be made of.
+func TestReadParamsSuppliedInDeclaredType(t *testing.T) {
+	vars, diags := paramsOf(t, "varfiles/typed")
+	got := supplied(vars.Params)
+	if want := lit("8"); !reflect.DeepEqual(got["size"], want) {
+		t.Errorf("size supplied %#v, want %#v", got["size"], want)
+	}
+	if want := cloudimport.Text("42"); !reflect.DeepEqual(got["label"], want) {
+		t.Errorf("label supplied %#v, want %#v", got["label"], want)
+	}
+	if got["ratio"] != nil {
+		t.Errorf("ratio supplied %#v, want none", got["ratio"])
+	}
+	d := onlyCode(t, diags, cloudimport.CodeValueNotCarried)
+	wantMsg := `the variable ratio is a number and the variable file terraform.tfvars gives it the value "abc", which is no number, ` +
+		`so it is not carried: write a whole or decimal number such as 300 or 0.5`
+	if d.Message != wantMsg || d.SourceRef != "terraform.tfvars" {
+		t.Errorf("warning %q at %q, want %q at terraform.tfvars", d.Message, d.SourceRef, wantMsg)
 	}
 }

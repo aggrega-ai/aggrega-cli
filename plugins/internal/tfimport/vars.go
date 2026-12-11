@@ -78,9 +78,9 @@ type variables struct {
 func readParams(root *config, vars []file, parse cloudimport.ParseFunc) (variables, []aggrega.Diagnostic) {
 	var out variables
 	var strict map[string]bool
-	out.Params, out.Notes, strict = declaredParams(root)
-	read, others := varFiles(root.Dir, vars)
 	var diags []aggrega.Diagnostic
+	out.Params, out.Notes, strict, diags = declaredParams(root)
+	read, others := varFiles(root.Dir, vars)
 	if len(others) > 0 {
 		diags = append(diags, cloudimport.Report(cloudimport.CodeParameterFilesNotRead, "the root module's directory "+
 			"holds several variable files Terraform reads only where a command names one, "+
@@ -151,7 +151,8 @@ func varFiles(dir string, files []file) ([]file, []string) {
 // declaredParams returns the parameters the variable blocks of root declare,
 // in order, the notes naming what of them the draft does not carry, and the
 // names of those declared nullable = false.
-func declaredParams(root *config) ([]cloudimport.Parameter, []string, map[string]bool) {
+func declaredParams(root *config) ([]cloudimport.Parameter, []string, map[string]bool, []aggrega.Diagnostic) {
+	var diags []aggrega.Diagnostic
 	var params []cloudimport.Parameter
 	var notes []string
 	strict := map[string]bool{}
@@ -174,7 +175,13 @@ func declaredParams(root *config) ([]cloudimport.Parameter, []string, map[string
 			p.Description = descriptionOf(a.Expr)
 		}
 		if a, ok := content.Attributes["default"]; ok {
-			p.Default = typedValue(p.Type, s.defaultOf(a.Expr))
+			var why string
+			p.Default, why = typedValue(name, p.Type, s.defaultOf(a.Expr), "its default in "+b.File)
+			if why != "" {
+				d := cloudimport.Report(cloudimport.CodeValueNotCarried, why)
+				d.SourceRef = b.File
+				diags = append(diags, d)
+			}
 		}
 		if a, ok := content.Attributes["sensitive"]; ok {
 			p.Secure, _ = boolOf(a.Expr)
@@ -196,7 +203,7 @@ func declaredParams(root *config) ([]cloudimport.Parameter, []string, map[string
 		}
 		params = append(params, p)
 	}
-	return params, notes, strict
+	return params, notes, strict, diags
 }
 
 // writtenAsExpression is why a variable's default that reads something or
@@ -237,36 +244,37 @@ func (s *scope) defaultOf(expr hcl.Expression) cloudimport.Value {
 // true or false is that boolean, for a bool; a number or a boolean is its text,
 // for a string. A value of a type Terraform converts no further, null, and a
 // value that is not a literal are returned as they are. Text a number or a
-// bool declares and Terraform cannot convert is not carried, as Terraform
-// refuses it: it is kept as text the draft does not write, which value-not-carried
-// names.
-func typedValue(typ string, v cloudimport.Value) cloudimport.Value {
+// bool declares and Terraform cannot convert, which it refuses, is not
+// carried: the value returned is nil and the text names why, as the
+// value-not-carried warning gives it.
+func typedValue(name, typ string, v cloudimport.Value, where string) (cloudimport.Value, string) {
 	lit, ok := v.(cloudimport.Literal)
 	if !ok {
-		return v
+		return v, ""
 	}
 	text, isText := schemadraft.JSONText(lit.JSON)
 	raw := bytes.TrimSpace(lit.JSON)
 	switch {
 	case typ == "string" && !isText && (jsonNumber.Match(raw) || string(raw) == "true" || string(raw) == "false"):
-		return cloudimport.Text(string(raw))
+		return cloudimport.Text(string(raw)), ""
 	case !isText:
-		return v
+		return v, ""
 	case typ == "number":
 		if n, err := cty.ParseNumberVal(text); err == nil {
 			if converted, ok := literalRaw(n, text); ok {
-				return cloudimport.Literal{JSON: converted}
+				return cloudimport.Literal{JSON: converted}, ""
 			}
 		}
+		return nil, "the variable " + name + " is a number and " + where + " gives it the value " + string(lit.JSON) +
+			", which is no number, so it is not carried: write a whole or decimal number such as 300 or 0.5"
 	case typ == "bool":
 		if text == "true" || text == "false" {
-			return cloudimport.Literal{JSON: json.RawMessage(text)}
+			return cloudimport.Literal{JSON: json.RawMessage(text)}, ""
 		}
-	default:
-		return v
+		return nil, "the variable " + name + " is a bool and " + where + " gives it the value " + string(lit.JSON) +
+			", which is neither true nor false, so it is not carried: write true or false"
 	}
-	return cloudimport.Opaque{Text: string(lit.JSON), Target: formatName, Owed: "it is text Terraform cannot convert " +
-		"to the " + typ + " the variable declares, and refuses"}
+	return v, ""
 }
 
 // verbatim returns the JSON value an expression of the JSON syntax, written
@@ -413,7 +421,13 @@ func supply(params []cloudimport.Parameter, strict map[string]bool, f file, pars
 		if lit, ok := v.(cloudimport.Literal); ok && string(lit.JSON) == "null" && strict[e.Key] {
 			v = nil
 		}
-		params[i].Supplied = typedValue(params[i].Type, v)
+		typed, why := typedValue(e.Key, params[i].Type, v, "the variable file "+f.Name)
+		if why != "" {
+			d := cloudimport.Report(cloudimport.CodeValueNotCarried, why)
+			d.SourceRef = f.Name
+			diags = append(diags, d)
+		}
+		params[i].Supplied = typed
 	}
 	return diags
 }
