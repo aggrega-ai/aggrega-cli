@@ -6,6 +6,7 @@ package workspaceconfig
 import (
 	"fmt"
 	"os"
+	"slices"
 
 	"go.yaml.in/yaml/v3"
 
@@ -83,6 +84,7 @@ type appendSlices struct {
 	Linter      []PluginRef
 	Importer    []PluginRef
 	Providers   []PluginRef
+	Runtime     PluginRuntimeSettings
 	CLI         []CLIPluginRef
 	Releases    types.OrderedMap[ReleaseCatalogConfig]
 }
@@ -99,6 +101,7 @@ func captureAppends(cfg Config) appendSlices {
 		Linter:      cfg.Plugins.LinterAppend,
 		Importer:    cfg.Plugins.ImporterAppend,
 		Providers:   cfg.Plugins.ProvidersAppend,
+		Runtime:     cfg.Plugins.RuntimeAppend,
 		CLI:         cfg.Plugins.CLI,
 		Releases:    cfg.Workspace.Releases,
 	}
@@ -119,6 +122,7 @@ func stripAppends(cfg *Config) {
 	cfg.Plugins.LinterAppend = nil
 	cfg.Plugins.ImporterAppend = nil
 	cfg.Plugins.ProvidersAppend = nil
+	cfg.Plugins.RuntimeAppend = nil
 	cfg.Plugins.CLI = nil
 	cfg.Workspace.Releases = types.OrderedMap[ReleaseCatalogConfig]{}
 }
@@ -137,9 +141,37 @@ func applyAppends(merged *Config, layers ...appendSlices) {
 		merged.Plugins.Linter = append(merged.Plugins.Linter, layer.Linter...)
 		merged.Plugins.Importer = append(merged.Plugins.Importer, layer.Importer...)
 		merged.Plugins.Providers = append(merged.Plugins.Providers, layer.Providers...)
+		merged.Plugins.Runtime = composeRuntime(merged.Plugins.Runtime, layer.Runtime)
 		merged.Plugins.CLI = append(merged.Plugins.CLI, layer.CLI...)
 		foldReleaseCatalogs(&merged.Workspace.Releases, layer.Releases)
 	}
+}
+
+// composeRuntime adds a layer's plugins.runtime_append entries onto the
+// plugins.runtime list composed so far. A plugin is named by its identity, the
+// uri with any version pin split off, and one entry governs it: an added entry
+// naming a plugin an earlier entry names replaces that entry as a whole, in its
+// place, whatever version either pins; any other added entry joins the end. So
+// the file read later in the cascade wins, and the result keeps the order the
+// entries first appeared in. The inputs are not modified.
+func composeRuntime(base, added PluginRuntimeSettings) PluginRuntimeSettings {
+	out := make(PluginRuntimeSettings, len(base), len(base)+len(added))
+	copy(out, base)
+	for _, entry := range added {
+		identity := types.ParseVersionPin(entry.URI).Base()
+		at := slices.IndexFunc(out, func(e PluginRuntimeSetting) bool {
+			return types.ParseVersionPin(e.URI).Base() == identity
+		})
+		if at < 0 {
+			out = append(out, entry)
+			continue
+		}
+		out[at] = entry
+	}
+	if len(out) == 0 {
+		return base
+	}
+	return out
 }
 
 // signingPolicyAccumulator composes the org-wide signing policy across the

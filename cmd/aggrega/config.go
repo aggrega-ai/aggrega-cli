@@ -75,8 +75,9 @@ piece exists for the shape it solves:
 
   Extending a list instead of replacing it. A nearer file's list replaces the
   farther one's. The companions catalog_dirs_append, governance_append,
-  linter_append, importer_append and providers_append concatenate onto the
-  resolved list at each layer instead of shadowing it.
+  linter_append, importer_append, providers_append and runtime_append add to
+  the resolved list at each layer instead of shadowing it; a runtime_append
+  entry naming a plugin a farther file's entry names replaces that entry.
 
   A file your pipeline owns. .aggrega-config-append-ci.yaml may sit beside the
   hand-authored file in any of those directories, so automation can overwrite

@@ -48,6 +48,7 @@ func foldCIAdditive(cfg Config) appendSlices {
 		Linter:      concat(cfg.Plugins.Linter, cfg.Plugins.LinterAppend),
 		Importer:    concat(cfg.Plugins.Importer, cfg.Plugins.ImporterAppend),
 		Providers:   concat(cfg.Plugins.Providers, cfg.Plugins.ProvidersAppend),
+		Runtime:     cfg.Plugins.RuntimeAppend,
 		CLI:         concat(cfg.Plugins.CLI, nil),
 	}
 }
@@ -93,8 +94,8 @@ func ciNonAdditiveKeysIn(root map[string]any) []string {
 		case "plugins":
 			// Additive save runtime: every other plugins sub-key is one of the
 			// four sockets, the provider bindings, or an `_append` companion.
-			// The runtime list whole-replaces per layer and has no companion, so
-			// it carries no additive meaning.
+			// The runtime list whole-replaces per layer, so it carries no
+			// additive meaning; its companion runtime_append does.
 			if block, ok := root[k].(map[string]any); ok {
 				if _, present := block["runtime"]; present {
 					ignored = append(ignored, pluginRuntimeKey)

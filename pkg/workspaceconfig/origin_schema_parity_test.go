@@ -318,6 +318,7 @@ var originExemptions = []originExemption{
 	{"plugins.importer_append", "plugins.importer", originAppendCompanionReason},
 	{"plugins.linter_append", "plugins.linter", originAppendCompanionReason},
 	{"plugins.providers_append", "plugins.providers", originAppendCompanionReason},
+	{"plugins.runtime_append", "plugins.runtime", originAppendCompanionReason},
 	{"workspace.catalog_dirs_append", "workspace.catalog_dirs", originAppendCompanionReason},
 }
 

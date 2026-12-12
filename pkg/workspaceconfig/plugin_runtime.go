@@ -11,12 +11,17 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
-// pluginRuntimeKey is the plugins.runtime list as a refusal names it.
-const pluginRuntimeKey = "plugins.runtime"
+// pluginRuntimeKey is the plugins.runtime list as a refusal names it, and
+// pluginRuntimeAppendKey its `_append` companion.
+const (
+	pluginRuntimeKey       = "plugins.runtime"
+	pluginRuntimeAppendKey = "plugins.runtime_append"
+)
 
-// checkPluginRuntimeEntries refuses a plugins.runtime entry no plugin could ever
-// answer, one that sets no limit, and a second entry naming a plugin an earlier
-// entry names, naming the file, the entry's position and the uri as written.
+// checkPluginRuntimeEntries refuses, across a file's plugins.runtime and
+// plugins.runtime_append lists, an entry no plugin could ever answer, one that
+// sets no limit, and a second entry naming a plugin an earlier one names,
+// naming the file, the entry's key and position and the uri as written.
 //
 // An entry applies to the plugin whose identity its uri names, compared with the
 // plugin's identity coordinate and nothing else (PluginRuntimeSettings.For). So
@@ -24,16 +29,16 @@ const pluginRuntimeKey = "plugins.runtime"
 // file path, a bare name, or a first segment that is no plugin type — and one
 // whose version pin is none of the forms a pin takes, would be read by nothing,
 // and the limits it sets would be dropped without a word. Two entries naming one
-// identity, at one version or at two, would leave which of them governs a plugin
-// to their order in the list, so the second is refused instead. An entry setting
-// neither limit changes nothing; the schema refuses it too, by its property
-// count, and this check names the fix where the schema can only count.
+// identity in one file, at one version or at two, would leave which of them
+// governs a plugin to their order, so the second is refused instead. An entry
+// setting neither limit changes nothing; the schema refuses it too, by its
+// property count, and this check names the fix where the schema can only count.
 //
-// The list is whole-replaced per layer and has no `_append` companion, so the
-// list a configuration resolves to is the one some single file wrote, and a
-// check of each file is a check of every list that can resolve. Like the other
-// checks ahead of the schema, it leaves an entry of another shape, and a uri
-// that is not a string, to the schema to report.
+// The rule holds file by file. Between files, the composition settles which
+// entry governs a plugin: an entry in a file read later replaces one in a file
+// read earlier (composeRuntime). Like the other checks ahead of the schema, it
+// leaves an entry of another shape, and a uri that is not a string, to the
+// schema to report.
 func checkPluginRuntimeEntries(probe any, path string) error {
 	root, ok := probe.(map[string]any)
 	if !ok {
@@ -43,38 +48,44 @@ func checkPluginRuntimeEntries(probe any, path string) error {
 	if !ok {
 		return nil
 	}
-	entries, _ := plugins["runtime"].([]any)
-	first := make(map[string]int, len(entries))
-	for i, item := range entries {
-		entry, ok := item.(map[string]any)
-		if !ok {
-			continue
+	type position struct {
+		key   string
+		index int
+	}
+	first := make(map[string]position)
+	for _, key := range []string{pluginRuntimeKey, pluginRuntimeAppendKey} {
+		entries, _ := plugins[strings.TrimPrefix(key, "plugins.")].([]any)
+		for i, item := range entries {
+			entry, ok := item.(map[string]any)
+			if !ok {
+				continue
+			}
+			uri, ok := entry["uri"].(string)
+			if !ok {
+				continue
+			}
+			pin := types.ParseVersionPin(uri)
+			if why := pluginIdentityFault(pin.Base()); why != "" {
+				return fmt.Errorf("%s: %s[%d] names %q, %s; an entry names its plugin by its identity, `<pluginType>/<name>` — the Plugin entity's metadata.pluginType and metadata.name joined by a slash, such as `provider/helm` — with an optional `:<version>`: %w",
+					path, key, i, uri, why, ErrConfigInvalid())
+			}
+			if fault, malformed := pin.Malformed(); malformed {
+				return fmt.Errorf("%s: %s[%d]: %v: %w", path, key, i, fault, ErrConfigInvalid())
+			}
+			_, timeout := entry["timeoutMs"]
+			_, memory := entry["maxMemoryPages"]
+			if !timeout && !memory {
+				return fmt.Errorf("%s: %s[%d] names %q and sets no limit; set `timeoutMs`, `maxMemoryPages` or both: %w",
+					path, key, i, uri, ErrConfigInvalid())
+			}
+			earlier, named := first[pin.Base()]
+			if !named {
+				first[pin.Base()] = position{key, i}
+				continue
+			}
+			return fmt.Errorf("%s: %s[%d] and %s[%d] both name plugin %q; keep one entry per plugin, whose uri may pin the versions it applies to: %w",
+				path, earlier.key, earlier.index, key, i, pin.Base(), ErrConfigInvalid())
 		}
-		uri, ok := entry["uri"].(string)
-		if !ok {
-			continue
-		}
-		pin := types.ParseVersionPin(uri)
-		if why := pluginIdentityFault(pin.Base()); why != "" {
-			return fmt.Errorf("%s: %s[%d] names %q, %s; an entry names its plugin by its identity, `<pluginType>/<name>` — the Plugin entity's metadata.pluginType and metadata.name joined by a slash, such as `provider/helm` — with an optional `:<version>`: %w",
-				path, pluginRuntimeKey, i, uri, why, ErrConfigInvalid())
-		}
-		if fault, malformed := pin.Malformed(); malformed {
-			return fmt.Errorf("%s: %s[%d]: %v: %w", path, pluginRuntimeKey, i, fault, ErrConfigInvalid())
-		}
-		_, timeout := entry["timeoutMs"]
-		_, memory := entry["maxMemoryPages"]
-		if !timeout && !memory {
-			return fmt.Errorf("%s: %s[%d] names %q and sets no limit; set `timeoutMs`, `maxMemoryPages` or both: %w",
-				path, pluginRuntimeKey, i, uri, ErrConfigInvalid())
-		}
-		earlier, named := first[pin.Base()]
-		if !named {
-			first[pin.Base()] = i
-			continue
-		}
-		return fmt.Errorf("%s: %s[%d] and %s[%d] both name plugin %q; keep one entry per plugin, whose uri may pin the versions it applies to: %w",
-			path, pluginRuntimeKey, earlier, pluginRuntimeKey, i, pin.Base(), ErrConfigInvalid())
 	}
 	return nil
 }

@@ -704,8 +704,8 @@ type BuildConfig struct {
 //
 // Runtime attaches nothing: it sets the runtime limits a plugin is loaded
 // under, in place of the ones the plugin's Plugin entity declares. It follows
-// the whole-replace-per-layer base semantic and has no `_append` companion, and
-// the CI-owned overlay does not read it.
+// the whole-replace-per-layer base semantic; RuntimeAppend is its `_append`
+// companion. The CI-owned overlay reads RuntimeAppend and not Runtime.
 type PluginsConfig struct {
 	Governance       []PluginRef           `yaml:"governance"`
 	GovernanceAppend []PluginRef           `yaml:"governance_append"`
@@ -717,6 +717,7 @@ type PluginsConfig struct {
 	ProvidersAppend  []PluginRef           `yaml:"providers_append"`
 	CLI              []CLIPluginRef        `yaml:"cli"`
 	Runtime          PluginRuntimeSettings `yaml:"runtime"`
+	RuntimeAppend    PluginRuntimeSettings `yaml:"runtime_append"`
 }
 
 // PluginRuntimeSetting is one plugins.runtime entry: the runtime limits one
@@ -732,9 +733,11 @@ type PluginRuntimeSetting struct {
 	MaxMemoryPages uint32 `yaml:"maxMemoryPages,omitempty"`
 }
 
-// PluginRuntimeSettings is the plugins.runtime list. The configuration loads
-// only a list in which each plugin identity is named by one entry, so at most
-// one entry names a given plugin.
+// PluginRuntimeSettings is the plugins.runtime list. A file loads only if it
+// names each plugin identity once across plugins.runtime and
+// plugins.runtime_append, and composing the files replaces an earlier file's
+// entry for a plugin with a later file's (composeRuntime), so the list a
+// resolved configuration carries has at most one entry naming a given plugin.
 type PluginRuntimeSettings []PluginRuntimeSetting
 
 // For returns the entry that applies to the plugin whose identity coordinate is
