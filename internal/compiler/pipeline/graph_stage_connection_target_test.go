@@ -5,6 +5,7 @@ package pipeline
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"testing"
 
@@ -166,5 +167,80 @@ func TestACleanCompositionRaisesNeitherConnectionTargetRule(t *testing.T) {
 	}
 	if len(out.IRGraph.Spec.Edges) < 2 {
 		t.Fatalf("the fixture graph holds %d connection(s); a control cannot vouch for rules that were barely asked", len(out.IRGraph.Spec.Edges))
+	}
+}
+
+// emitConnectionTargetFixture drives the fixture with the supplied Aggregate text
+// through the entry an emitting surface takes, render included unless skipRender
+// says otherwise, and hands back the outcome beside the error.
+//
+// The outcome is the point: whether the run began its render is what separates a
+// refusal raised ahead of the render from one raised inside it, and a helper
+// returning only the payload of a finished run would discard it.
+func emitConnectionTargetFixture(t *testing.T, aggregate []byte, skipRender bool) (Outcome, error) {
+	t.Helper()
+	inputs, cat := recipeResolutionInputs(t, string(aggregate), string(bytesOf(t, invocationManifestPath)))
+	return RunPipeline(
+		context.Background(),
+		inputs,
+		cat.CatalogLookup(),
+		cat.RecipeLookupWithManifest(inputs.Manifest),
+		cat.SubAggregateLoader(),
+		Options{
+			SkipRender:               skipRender,
+			RecipeResolutionVerifier: cat.VerifyRecipeResolution,
+		},
+	)
+}
+
+// TestAConnectionToNoComponentIsRefusedBeforeRender proves the render never meets
+// a connection whose target is not a component of the graph.
+//
+// The render reads a connection's target in two places that pass over such a
+// connection without a word: the delivery into the consumer's inject pipe reads
+// the target's provides by node, and the consumer's view of its connections reads
+// the target node itself. Both are safe only because no such connection reaches
+// them, so the proof drives a build that emits, render included, and asserts the
+// refusal is the dangling-target condition and that the run stopped before its
+// render began.
+//
+// The control runs first: the fixture as committed passes every gate ahead of the
+// render, so a refusal below is the misdirected targets' and not the fixture's.
+func TestAConnectionToNoComponentIsRefusedBeforeRender(t *testing.T) {
+	if _, err := emitConnectionTargetFixture(t, readAggregate(t), true); err != nil {
+		t.Fatalf("the committed fixture must pass every gate ahead of the render: %v", err)
+	}
+
+	outcome, err := emitConnectionTargetFixture(t, misdirectTwoTargetsAtNothing(t, readAggregate(t)), false)
+	if err == nil {
+		t.Fatal("a build whose connections reach no component must halt")
+	}
+	if !errors.Is(err, topology.ErrDanglingUsesTarget()) {
+		t.Errorf("the halt must be the dangling-target condition; got %v", err)
+	}
+	if errors.Is(err, topology.ErrUsesPrunedComponent()) {
+		t.Errorf("no target here was switched off, yet the halt carries the switched-off condition: %v", err)
+	}
+	if outcome.ReachedRender() {
+		t.Error("the run began its render; the dangling-target condition must stop it before the render reads the connection")
+	}
+}
+
+// TestAConnectionToASwitchedOffComponentIsRefusedBeforeRender is the sibling over
+// the other half of one absence: a target its activation toggle removed is no node
+// of the graph either, and is refused before the render on its own condition.
+func TestAConnectionToASwitchedOffComponentIsRefusedBeforeRender(t *testing.T) {
+	outcome, err := emitConnectionTargetFixture(t, switchOffTheTargetOfAConnection(t, readAggregate(t)), false)
+	if err == nil {
+		t.Fatal("a build whose connection reaches a switched-off component must halt")
+	}
+	if !errors.Is(err, topology.ErrUsesPrunedComponent()) {
+		t.Errorf("the halt must be the switched-off-target condition; got %v", err)
+	}
+	if errors.Is(err, topology.ErrDanglingUsesTarget()) {
+		t.Errorf("a switched-off target must not also be refused as a name nothing answers to: %v", err)
+	}
+	if outcome.ReachedRender() {
+		t.Error("the run began its render; the switched-off-target condition must stop it before the render reads the connection")
 	}
 }

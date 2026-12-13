@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
 	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
@@ -170,6 +171,158 @@ func TestAValidationRefusesAReferenceAModuleMakesThatNothingResolves(t *testing.
 			}
 			if cerr.Stage != ClosureStageComputeClosure {
 				t.Errorf("refused at stage %d; want the closure-compute stage %d", cerr.Stage, ClosureStageComputeClosure)
+			}
+		})
+	}
+}
+
+// connectionTargetWeb is a Component with one dependency socket that delivers
+// through env, so a connection on it can carry a delivery entry.
+const connectionTargetWeb = `apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: example/web
+  version: "1.0.0"
+  labels:
+    component.aggrega.ai/type: "server"
+spec:
+  usesSchema:
+    store:
+      selector: "component.aggrega.ai/type=stateful-server"
+      inject: [env]
+`
+
+// connectionTargetStore is the Component the connection points at when its type
+// is held: it publishes one key, host.
+const connectionTargetStore = `apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: example/store
+  version: "1.0.0"
+  labels:
+    component.aggrega.ai/type: "stateful-server"
+spec:
+  schema:
+    provides:
+      host: { type: string }
+`
+
+// connectionTargetRoot wires web to db, whose type is left to the row, with a
+// delivery entry reading a key the store publishes under no name: the fault the
+// published-key rule refuses when it can read the target's contract.
+const connectionTargetRoot = `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: connection-target-app
+  version: "1.0.0"
+spec:
+  components:
+    web:
+      type: example/web
+      uses:
+        store:
+          main:
+            target: db
+            inject:
+              env:
+                - in: DB_HOST
+                  from: nothost
+    db:
+      type: %s
+`
+
+const connectionTargetRelease = `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: connection-target-release
+  environment: test
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate.yaml
+  manifest: ./manifest.yaml
+  boundaries:
+    main:
+      directory: ./dist/main
+      components:
+        web: {}
+        db: {}
+`
+
+// TestAConnectionTargetOfATypeNoCatalogHoldsIsRefusedBeforeThePublishedKeyRules
+// proves a build never asks the rules over what a delivery entry reads about a
+// target whose type the catalog holds no entry for.
+//
+// Those rules end without a finding on such a target, because a contract nobody
+// found reads empty exactly as a contract declaring nothing does. That is safe
+// only while the type is refused first, so the proof drives the operation an
+// artifact-producing surface runs and asserts the refusal is the
+// unresolvable-reference condition, raised at the closure resolution, and is
+// neither the published-key condition nor the disagreement between the
+// compiler's own views of the catalog.
+//
+// The control is the same connection fault with the target's type held: the
+// published-key rule is reached and refuses the entry, so the row below is
+// refused for the missing type and not for anything else the fixture carries.
+func TestAConnectionTargetOfATypeNoCatalogHoldsIsRefusedBeforeThePublishedKeyRules(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name       string
+		targetType string
+		want       error
+		notWant    []error
+		wantGate   PreviewGate
+	}{
+		{
+			name:       "the target's type is held, so the published-key rule refuses the entry",
+			targetType: "example/store",
+			want:       resolver.ErrInvalidInjectKey(),
+			notWant:    []error{closure.ErrUnresolvableURI()},
+		},
+		{
+			name:       "the target's type is held by no catalog, so the closure resolution refuses it first",
+			targetType: "example/absent",
+			want:       closure.ErrUnresolvableURI(),
+			notWant:    []error{resolver.ErrInvalidInjectKey(), resolver.ErrGuardEntityViewInconsistency()},
+			wantGate:   GateClosureResolution,
+		},
+	} {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			catalogDir := filepath.Join(root, "catalog")
+			writeCancelFixture(t, filepath.Join(catalogDir, "components", "web.yaml"), connectionTargetWeb)
+			writeCancelFixture(t, filepath.Join(catalogDir, "components", "store.yaml"), connectionTargetStore)
+			writeCancelFixture(t, filepath.Join(root, "aggregate.yaml"), fmt.Sprintf(connectionTargetRoot, tc.targetType))
+			writeCancelFixture(t, filepath.Join(root, "manifest.yaml"), moduleRefManifest)
+			releasePath := filepath.Join(root, "release.yaml")
+			writeCancelFixture(t, releasePath, connectionTargetRelease)
+
+			preview, err := PreviewForArtifact(
+				context.Background(),
+				NewPreviewInputs(
+					NoExternalInputs(),
+					catalog.NewLazyLookup(root, "", []string{catalogDir}, nil).ForRequest(nil),
+					releasePath,
+					root,
+					workspaceconfig.Default(),
+					"test",
+				),
+				pipeline.Options{},
+			)
+			if err == nil {
+				t.Fatal("the build must halt")
+			}
+			if !errors.Is(err, tc.want) {
+				t.Errorf("want %v; got %v", tc.want, err)
+			}
+			for _, other := range tc.notWant {
+				if errors.Is(err, other) {
+					t.Errorf("the halt carries %v, which this fault must not reach: %v", other, err)
+				}
+			}
+			if tc.wantGate != GateNone && preview.FailedGate != tc.wantGate {
+				t.Errorf("refused at gate %d; want gate %d", preview.FailedGate, tc.wantGate)
 			}
 		})
 	}
