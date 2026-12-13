@@ -1494,7 +1494,11 @@ func mergeLeaf(
 		*pillarProv = types.OrderedMap[types.FieldProvenance]{}
 	}
 	take := func(prov types.FieldProvenance) {
-		types.SetLeafAtPath(pillarTree, key.leaf, incomingValue)
+		// A leaf can be a mapping, an empty one being a leaf of its own, and a
+		// later contribution writes beneath it in place; kept as it is, it would
+		// stay shared with the block it was read from, and that write would reach
+		// the block and every other component's attachment taking the leaf from it.
+		types.SetLeafAtPath(pillarTree, key.leaf, types.CopyTree(incomingValue))
 		pillarProv.Set(key.leaf, prov)
 		owners[key] = incoming
 	}
