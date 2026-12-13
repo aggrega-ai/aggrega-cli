@@ -9,6 +9,7 @@ import (
 	"fmt"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/diffcapture"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -833,6 +834,12 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 		}
 	}
 
+	// Every input the edge pass read is final here, and so is every edge it drew,
+	// before any rule below can halt the build.
+	if diffcapture.Enabled {
+		captureComposition(ctx, cfg, flat, declaredExports, edges)
+	}
+
 	// An edge whose target answers to no surviving component is NOT refused here.
 	// The rules that refuse it are declared over the finalised graph, where the
 	// target a connection resolved to is a named fact and the connection is
@@ -1067,6 +1074,100 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 	}
 
 	return result, nil
+}
+
+// captureComposition hands the build's capture the component instances
+// flattening met, the connection entries the edge pass of [BuildContext] reads
+// for each component — its own dependency block, its attachments', its
+// subsystems', its boundaries' and the Release's own entries — with the export
+// aliases and the removed components, and the edges the pass drew.
+//
+// Each surface is read through the reader the edge pass reads it through, so
+// the entries recorded are the entries the edges were drawn from.
+func captureComposition(ctx context.Context, cfg BuildConfig, flat *flattenResult, declaredExports types.OrderedMap[string], edges []NormalizedEdge) {
+	payloads := resolver.InjectMechanismPayloads
+	featureUses := func(featureType, instance, surface string, uses types.OrderedMap[types.FeatureUsesSocketValue]) diffcapture.FeatureUses {
+		return diffcapture.FeatureUses{
+			Type:     featureType,
+			Instance: instance,
+			Surface:  surface,
+			Uses:     diffcapture.UsesOf(types.FeatureUsesConnections(uses), payloads),
+		}
+	}
+
+	authored := make(diffcapture.List[diffcapture.AuthoredNode], 0, flat.Nodes.Len()+flat.Pruned.Len())
+	for nodeID := range flat.Nodes.All() {
+		authored = append(authored, diffcapture.AuthoredNode{ID: nodeID, Active: true})
+	}
+	for nodeID := range flat.Pruned.All() {
+		authored = append(authored, diffcapture.AuthoredNode{ID: nodeID, Active: false})
+	}
+	diffcapture.AuthoredNodes(ctx, authored)
+
+	release := cfg.Release.Release()
+	connections := diffcapture.Connections{
+		Nodes:   diffcapture.List[diffcapture.ConnectionNode]{},
+		Exports: diffcapture.Pairs[string, string]{},
+		Pruned:  diffcapture.List[string]{},
+	}
+	for nodeID, node := range flat.Nodes.All() {
+		entry := diffcapture.ConnectionNode{
+			ID:          nodeID,
+			Prefix:      node.SourceAggregate,
+			Component:   diffcapture.UsesOf(node.Uses, payloads),
+			Attachments: diffcapture.List[diffcapture.FeatureUses]{},
+			Scope:       diffcapture.List[diffcapture.FeatureUses]{},
+			Boundary:    diffcapture.List[diffcapture.FeatureUses]{},
+			Release:     diffcapture.Pairs[string, diffcapture.Pairs[string, diffcapture.ReleaseEntry]]{},
+		}
+		for _, fa := range flat.FeatureAttachments[nodeID] {
+			entry.Attachments = append(entry.Attachments,
+				featureUses(fa.Feature.Type, fa.InstanceName, constraint.ContributionAggregateComponent, fa.Feature.Uses))
+		}
+		for _, sf := range node.ScopeFeatureUses {
+			entry.Scope = append(entry.Scope, featureUses(sf.featureType, sf.instanceName, sf.surface, sf.uses))
+		}
+		if release != nil {
+			for _, bf := range boundaryFeatureUses(release.Spec.Boundaries, node.BoundaryPath, nodeID) {
+				entry.Boundary = append(entry.Boundary, featureUses(bf.featureType, bf.instanceName, bf.surface, bf.uses))
+			}
+			if ruses, ok := releaseComponentUses(release.Spec.Boundaries, node.BoundaryPath, nodeID); ok {
+				for socket, aliases := range ruses.All() {
+					written := diffcapture.Pairs[string, diffcapture.ReleaseEntry]{}
+					for alias, e := range aliases.All() {
+						written.Set(alias, diffcapture.ReleaseEntry{Target: e.Target, Creates: resolver.ReleaseEntryCreatesEdge(e)})
+					}
+					entry.Release.Set(socket, written)
+				}
+			}
+		}
+		connections.Nodes = append(connections.Nodes, entry)
+	}
+	for alias, target := range declaredExports.All() {
+		connections.Exports.Set(alias, target)
+	}
+	for nodeID := range flat.Pruned.All() {
+		connections.Pruned = append(connections.Pruned, nodeID)
+	}
+	diffcapture.AuthoredConnections(ctx, connections)
+
+	drawn := make(diffcapture.List[diffcapture.Edge], 0, len(edges))
+	for _, e := range edges {
+		drawn = append(drawn, diffcapture.Edge{
+			Source:                e.Source,
+			Target:                e.Target,
+			AuthoredTarget:        e.AuthoredTarget,
+			AddressedTarget:       e.AddressedTarget,
+			Socket:                e.Socket,
+			Alias:                 e.Alias,
+			OriginFeature:         e.OriginFeature,
+			OriginFeatureInstance: e.OriginFeatureInstance,
+			OriginSurface:         e.OriginSurface,
+			OriginRelease:         e.OriginRelease,
+			Inject:                diffcapture.InjectOf(e.Inject, payloads),
+		})
+	}
+	diffcapture.TopologyEdges(ctx, drawn)
 }
 
 // guardSubAggregateNodes runs the resolver's conformance validators over the

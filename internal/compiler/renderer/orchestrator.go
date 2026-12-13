@@ -16,8 +16,10 @@ import (
 
 	abi "github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/diffcapture"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/parse"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/trace"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
@@ -524,10 +526,12 @@ type pendingDispatch struct {
 
 // boundaryFileContribution is one contributor's declaration of one file for its
 // dispatch group's shared output: the file and the authoring-level label of the
-// contributor that declared it.
+// contributor that declared it, with the coordinates of every contributor the
+// label names held apart, as [derivedKeyProducer] holds them.
 type boundaryFileContribution struct {
-	file     boundaryArtifact
-	producer string
+	file         boundaryArtifact
+	producer     string
+	contributors []derivedKeyProducer
 }
 
 // mergeBoundaryFiles reduces a dispatch group's shared-file declarations to the
@@ -569,12 +573,18 @@ func mergeBoundaryFiles(declared []boundaryFileContribution) []boundaryFileContr
 			continue
 		}
 		var producers []string
+		var contributors []derivedKeyProducer
 		for _, d := range group {
 			if !slices.Contains(producers, d.producer) {
 				producers = append(producers, d.producer)
 			}
+			for _, c := range d.contributors {
+				if !slices.Contains(contributors, c) {
+					contributors = append(contributors, c)
+				}
+			}
 		}
-		out = append(out, boundaryFileContribution{file: group[0].file, producer: joinWithAnd(producers)})
+		out = append(out, boundaryFileContribution{file: group[0].file, producer: joinWithAnd(producers), contributors: contributors})
 	}
 	return out
 }
@@ -1068,6 +1078,9 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	input.stepDescriptors = newStepDescriptorMemo()
 
 	graph := input.Graph
+	if diffcapture.Enabled {
+		diffcapture.Graph(ctx, graph)
+	}
 	result := &RenderResult{
 		Files: make(map[string]AssembledFile),
 	}
@@ -1428,6 +1441,10 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 			}
 			declaredProvides[nodeID] = resolver.ComponentProvidesKeys(comp, input.CatalogLookup.SchemaLibraries)
 		}
+	}
+
+	if diffcapture.Enabled {
+		diffcapture.Provides(ctx, nodeIDs, allProvides, declaredProvides)
 	}
 
 	// Producer-fulfilment (Component↔Recipe), asked of the presentation of what
@@ -1858,8 +1875,17 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 			}
 		}
 
+		if diffcapture.Enabled {
+			diffcapture.SelfInjectEntries(ctx, nodeID, captureSelfInjectEntries(node.SelfInject, inject))
+			diffcapture.Pipe(ctx, nodeID, diffcapture.StageSelf, inject)
+		}
+
 		// Pass 2b: Rehydrate inject from uses-edge provides
 		RehydrateInjectFromProvides(&inject, graph.Spec.Edges, nodeID, allProvides, graph, recipeLookup, boundaryFRState)
+		if diffcapture.Enabled {
+			captureAugmentation(ctx, graph, nodeID, recipeLookup, boundaryFRState)
+			diffcapture.Pipe(ctx, nodeID, diffcapture.StageEdges, inject)
+		}
 
 		// Attachment-level inject (feature.inject / secret.inject): resolve each
 		// authored delivery key's provides-key reference against the attachment's
@@ -1878,6 +1904,9 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 			}, readers.feature, boundaryFRState, readsInjectDirective)
 		if err != nil {
 			return nil, cerrors.Wrap(err, cerrors.DeveloperError, cerrors.SourceLocation{Instance: nodeID}, fmt.Sprintf("node %q attachment inject", nodeID))
+		}
+		if diffcapture.Enabled {
+			diffcapture.Pipe(ctx, nodeID, diffcapture.StageAttachments, inject)
 		}
 
 		// Retain what every surface asked this node's pipe for, then ask the rule
@@ -1911,11 +1940,17 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		if err != nil {
 			return nil, cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{Instance: nodeID}, fmt.Sprintf("node %q attachment provides", nodeID))
 		}
+		if diffcapture.Enabled {
+			diffcapture.AttachmentInject(ctx, nodeID, captureAttachmentInject(graph, nodeID, recipeLookup, attachmentProvides))
+		}
 
 		// Build template context
 		tmplCtx := AssembleNodeContext(nodeID, graph, allProvides, declaredProvides, inject, injectRaw, renderedNames, attachmentProvides)
 		if release != nil {
 			AssembleNodeContextWithRelease(tmplCtx, release)
+		}
+		if diffcapture.Enabled {
+			diffcapture.Uses(ctx, nodeID, tmplCtx.Context.Uses)
 		}
 
 		// The node's redaction set, assembled once here where the catalog, the
@@ -2182,8 +2217,15 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		// does not cross a boundary, so a build holding no such edge evaluates its
 		// values mappings against exactly the pipe it did before. Which edges cross
 		// is the render's one classification, taken before the walk.
+		if diffcapture.Enabled {
+			diffcapture.StampBefore(ctx, nodeID, tmplCtx.Context.Inject)
+		}
 		if err := stampCrossBoundaryLinkSentinels(tmplCtx, nodeID, graph, crossLinks); err != nil {
 			return nil, cerrors.Wrap(err, cerrors.OpsError, cerrors.SourceLocation{Instance: nodeID}, fmt.Sprintf("cross-boundary link stamp node %q", nodeID))
+		}
+		if diffcapture.Enabled {
+			firing, placeholders := captureStampedLinks(graph, nodeID, crossLinks)
+			diffcapture.Stamp(ctx, nodeID, tmplCtx.Context.Inject, firing, placeholders)
 		}
 
 		// Phase B.1 — valuesMapping → state.ResolvedValues.
@@ -2733,7 +2775,9 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		// producers.
 		for _, f := range state.BoundaryArtifacts {
 			dispatch[key].boundaryFiles = append(dispatch[key].boundaryFiles,
-				boundaryFileContribution{file: f, producer: boundaryFileProducerLabel(nodeProducer)})
+				boundaryFileContribution{
+					file: f, producer: boundaryFileProducerLabel(nodeProducer), contributors: []derivedKeyProducer{nodeProducer},
+				})
 		}
 		dispatch[key].nodeAnnotations[nodeID] = nodeCtx.Annotations
 		dispatch[key].nodeComponent[nodeID] = node.Component
@@ -3400,6 +3444,9 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 			assemblyProducer := "the " + key.Provider + " assembly"
 			for p, af := range boundaryFiles {
 				groupFiles.put(p, af, assemblyProducer)
+				if diffcapture.Enabled {
+					diffcapture.Placement(ctx, dispatchPrefix+p, captureAssemblyProducer(key.Provider, pd.contributingBoundaries))
+				}
 			}
 			// Node files go under the per-node sub-directory the provider declared
 			// (or flat where it declares no nesting). The segment is the provider's
@@ -3431,6 +3478,9 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 				nodeFormats := pd.formats[nodeID]
 				for p, c := range nodeFiles {
 					groupFiles.put(nodeRel+p, AssembledFile{Content: c, Format: nodeFormats[p]}, producer)
+					if diffcapture.Enabled {
+						diffcapture.Placement(ctx, dispatchPrefix+nodeRel+p, captureProducer(pd.producerOf(nodeID)))
+					}
 				}
 			}
 		} else {
@@ -3483,6 +3533,9 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 						path = artifactsDir + p
 					}
 					groupFiles.put(path, AssembledFile{Content: c, Format: nodeFormats[p]}, producer)
+					if diffcapture.Enabled {
+						diffcapture.Placement(ctx, dispatchPrefix+path, captureProducer(pd.producerOf(nodeID)))
+					}
 				}
 			}
 		}
@@ -3500,6 +3553,9 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		// refused before the first node rendered.
 		for _, f := range mergeBoundaryFiles(pd.boundaryFiles) {
 			groupFiles.put(f.file.name, AssembledFile{Content: f.file.content}, f.producer)
+			if diffcapture.Enabled {
+				diffcapture.Placement(ctx, dispatchPrefix+f.file.name, captureBoundaryFileProducer(f.contributors))
+			}
 		}
 
 		files, producers := groupFiles.resolve()
@@ -3516,6 +3572,9 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	// in different dispatch groups — through the providers' link exports, editing
 	// the retained assembled artifacts in place. Inert on inputs whose providers
 	// advertise no linking (no file change, no warning).
+	if diffcapture.Enabled {
+		diffcapture.BeforeLink(ctx, assembledOutputPaths(orderedDispatch, assembledByDispatch))
+	}
 	releaseID := releaseNameOf(input)
 	linkWarnings, err := wireCrossBoundaryLinks(ctx, graph, allProvides, nodeDispatch, nodeEngine, nodeAnnotations, assembledByDispatch, engineFactory, input.YAMLIndent, releaseID, crossLinks)
 	if err != nil {
@@ -3558,6 +3617,10 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		sort.Strings(outputPaths)
 		result.Contributions[i].OutputPaths = outputPaths
 		result.Contributions[i].PathProducers = pathProducers
+	}
+	if diffcapture.Enabled {
+		diffcapture.Outputs(ctx, slices.Collect(maps.Keys(result.Files)))
+		diffcapture.Universe(ctx, captureUniverse(graph, nodeIDs, nodeRecipes, recipeLookup))
 	}
 
 	// Present what this render produced, with the facts complete earlier answered
@@ -4191,4 +4254,200 @@ func evaluateAllBoundaryDirectories(
 		return nil, firstErr
 	}
 	return out, nil
+}
+
+// captureSelfInjectEntries reads a component's own injection block for the
+// build's capture as its delivery read it: each mechanism in the delivery's
+// order, and each entry by its delivery key, as the own provides key it reads
+// or, for a value template, the text the delivery wrote into pipe.
+func captureSelfInjectEntries(block *types.InjectBlock, pipe types.InjectPipe) diffcapture.SelfEntries {
+	out := diffcapture.SelfEntries{}
+	for mech, raw := range selfInjectMechanisms(block) {
+		delivered, _ := injectPipeMechanism(&pipe, mech)
+		entries := diffcapture.Pairs[string, diffcapture.SelfEntry]{}
+		written := normalizeSelfInjectEntries(raw)
+		for key, entry := range written.All() {
+			if from, ok := entry.providesKey(); ok {
+				entries.Set(key, diffcapture.SelfFrom(from))
+				continue
+			}
+			value, _ := delivered.Get(key)
+			entries.Set(key, diffcapture.SelfValue(value))
+		}
+		out.Set(mech, entries)
+	}
+	return out
+}
+
+// captureAugmentation hands the build's capture the bag a boundary-scope
+// FeatureRecipe's one evaluation adds over each of a node's edges. It asks the
+// question the connection delivery asks of an edge, through the same resolution,
+// and records an answer only where the delivery merged one.
+func captureAugmentation(
+	ctx context.Context, graph *types.IRGraph, nodeID string, recipeLookup RecipeLookup, boundaryFRState *BoundaryFRState,
+) {
+	if graph == nil || boundaryFRState == nil || recipeLookup.FeatureRecipe == nil {
+		return
+	}
+	consumer, _ := graph.Spec.Nodes.Get(nodeID)
+	for i, edge := range graph.Spec.Edges {
+		if edge.Source != nodeID || edge.Inject.Len() == 0 || edge.OriginFeature == "" || edge.OriginFeatureInstance == "" {
+			continue
+		}
+		fr, found := recipeLookup.FeatureRecipe(edge.OriginFeatureInstance, edge.OriginFeature)
+		if !found || fr.Spec.ExecutionScope != executionScopeBoundary {
+			continue
+		}
+		if made, hit := resolveBoundaryScopeFREvaluation(boundaryFRState, consumer.BoundaryPath, edge.OriginFeatureInstance); hit {
+			diffcapture.Augment(ctx, nodeID, i, made.Provides)
+		}
+	}
+}
+
+// captureAttachmentInject reads, for the build's capture, the attachment
+// inject blocks a node's attachment delivery reads — those of its attachments
+// that write one and whose FeatureRecipe the lookup finds, in the node's
+// attachment order — each with the provides it is read against, which the
+// node's attachment bag holds wherever an evaluation was made.
+func captureAttachmentInject(
+	graph *types.IRGraph, nodeID string, recipeLookup RecipeLookup, provides map[string]types.OrderedMap[string],
+) diffcapture.List[diffcapture.AttachmentInjectBlock] {
+	out := diffcapture.List[diffcapture.AttachmentInjectBlock]{}
+	if recipeLookup.FeatureRecipe == nil {
+		return out
+	}
+	entries, _ := graph.Spec.FeatureValuesMapping.Get(nodeID)
+	for name, entry := range entries.All() {
+		if entry.Inject.Len() == 0 {
+			continue
+		}
+		if _, found := recipeLookup.FeatureRecipe(name, entry.Type); !found {
+			continue
+		}
+		block := diffcapture.AttachmentInjectBlock{Attachment: name, Mapping: diffcapture.MappingOf(entry.Inject)}
+		if bag, evaluated := provides[name]; evaluated {
+			read := diffcapture.BagOf(bag)
+			block.Provides = &read
+		}
+		out = append(out, block)
+	}
+	return out
+}
+
+// captureStampedLinks reads, for the build's capture, the positions of a node's
+// edges the cross-boundary placeholder stamp fires for, and the placeholder each
+// provides key those edges' mappings read is written as.
+func captureStampedLinks(
+	graph *types.IRGraph, nodeID string, links *crossBoundaryLinks,
+) (diffcapture.List[int], diffcapture.Pairs[diffcapture.LinkKey, string]) {
+	firing := diffcapture.List[int]{}
+	placeholders := diffcapture.Pairs[diffcapture.LinkKey, string]{}
+	if graph == nil {
+		return firing, placeholders
+	}
+	for i, edge := range graph.Spec.Edges {
+		if edge.Source != nodeID || !links.firing(edge) {
+			continue
+		}
+		firing = append(firing, i)
+		for _, keymap := range deliveryMappingMechanisms(edge.Inject) {
+			for _, providesKey := range keymap.All() {
+				placeholders.Set(
+					diffcapture.LinkKey{Source: edge.Source, Target: edge.Target, Socket: edge.Socket, ProvidesKey: providesKey},
+					rendercore.CrossBoundaryLinkSentinel(edge.Source, edge.Target, edge.Socket, providesKey))
+			}
+		}
+	}
+	return firing, placeholders
+}
+
+// captureProducer states a contributor to the build's capture by the
+// coordinates it is held under.
+func captureProducer(producer derivedKeyProducer) diffcapture.Producer {
+	return diffcapture.Producer{Kind: producer.kind, Name: producer.name, Scope: producer.scope}
+}
+
+// captureBoundaryFileProducer states a file declared for a boundary's shared
+// output to the build's capture by every contributor that declared it.
+func captureBoundaryFileProducer(contributors []derivedKeyProducer) diffcapture.Producer {
+	out := diffcapture.Producer{Kind: diffcapture.ProducerBoundaryFile, Contributors: diffcapture.List[diffcapture.Producer]{}}
+	for _, c := range contributors {
+		out.Contributors = append(out.Contributors, captureProducer(c))
+	}
+	return out
+}
+
+// captureAssemblyProducer states a provider's assembly of a group to the
+// build's capture by the provider and the boundaries whose contributors the
+// group holds.
+func captureAssemblyProducer(provider string, boundaries []string) diffcapture.Producer {
+	return diffcapture.Producer{
+		Kind:       diffcapture.ProducerAssembly,
+		Provider:   provider,
+		Boundaries: diffcapture.List[string](slices.Clone(boundaries)),
+	}
+}
+
+// assembledOutputPaths lists, for the build's capture, every output path the
+// dispatch groups assembled.
+func assembledOutputPaths(order []dispatchKey, assembled map[dispatchKey]*assembledGroup) []string {
+	var paths []string
+	for _, key := range order {
+		grp := assembled[key]
+		for _, p := range slices.Sorted(maps.Keys(grp.files)) {
+			paths = append(paths, grp.prefix+p)
+		}
+	}
+	return paths
+}
+
+// captureUniverse states, for the build's capture, every producer the build's
+// declarations admit, read from the bindings rather than from the output: each
+// node bound to a Recipe; each node and attachment bound to a FeatureRecipe that
+// renders with its component; each boundary and boundary attachment bound to one
+// that renders once for its boundary; and, by provider, each boundary holding a
+// node or a boundary attachment that renders through that provider.
+func captureUniverse(
+	graph *types.IRGraph, nodeIDs []string, nodeRecipes map[string]*types.Recipe, recipeLookup RecipeLookup,
+) diffcapture.ProducerUniverse {
+	u := diffcapture.ProducerUniverse{
+		Recipes:          diffcapture.List[string]{},
+		FeatureRecipes:   diffcapture.List[diffcapture.Couple]{},
+		BoundaryFeatures: diffcapture.List[diffcapture.Couple]{},
+		Assemblies:       diffcapture.Pairs[string, diffcapture.List[string]]{},
+	}
+	assembles := func(capability, boundary string) {
+		provider := ProviderEngineKind(capability)
+		boundaries, _ := u.Assemblies.Get(provider)
+		if !slices.Contains(boundaries, boundary) {
+			u.Assemblies.Set(provider, append(slices.Clone(boundaries), boundary))
+		}
+	}
+	for _, nodeID := range nodeIDs {
+		node, _ := graph.Spec.Nodes.Get(nodeID)
+		if recipe := nodeRecipes[nodeID]; recipe != nil {
+			u.Recipes = append(u.Recipes, nodeID)
+			assembles(recipe.Spec.Capability, node.BoundaryPath)
+		}
+		if recipeLookup.FeatureRecipe == nil {
+			continue
+		}
+		attachments, _ := graph.Spec.FeatureValuesMapping.Get(nodeID)
+		for name, entry := range attachments.All() {
+			if fr, found := recipeLookup.FeatureRecipe(name, entry.Type); found && fr.Spec.ExecutionScope != executionScopeBoundary {
+				u.FeatureRecipes = append(u.FeatureRecipes, diffcapture.Couple{nodeID, name})
+			}
+		}
+	}
+	if recipeLookup.FeatureRecipe != nil {
+		for boundary, features := range graph.Spec.BoundaryFeatures.All() {
+			for name, feature := range features.All() {
+				if fr, found := recipeLookup.FeatureRecipe(name, feature.Type); found && fr.Spec.ExecutionScope == executionScopeBoundary {
+					u.BoundaryFeatures = append(u.BoundaryFeatures, diffcapture.Couple{boundary, name})
+					assembles(fr.Spec.Capability, boundary)
+				}
+			}
+		}
+	}
+	return u
 }

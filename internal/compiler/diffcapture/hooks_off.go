@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Cognitio s.r.l.
+
+//go:build !verification
+
+package diffcapture
+
+import (
+	"context"
+
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
+)
+
+// Enabled reports whether this build records. It is false without the
+// verification build tag, so every call site guarded by it is removed by the
+// compiler, and every hook below does nothing.
+const Enabled = false
+
+// AuthoredNodes records the component instances flattening met.
+func AuthoredNodes(ctx context.Context, nodes List[AuthoredNode]) {}
+
+// AuthoredConnections records the connection entries the edge pass reads.
+func AuthoredConnections(ctx context.Context, connections Connections) {}
+
+// TopologyEdges records the edges the composition drew.
+func TopologyEdges(ctx context.Context, edges List[Edge]) {}
+
+// Graph records the graph's node identities and edges.
+func Graph(ctx context.Context, graph *types.IRGraph) {}
+
+// Provides records every node's evaluated provides and, for the nodes whose
+// declaration was read, the provides keys its Component declares, both in the
+// order given.
+func Provides(ctx context.Context, order []string, provides map[string]types.OrderedMap[string], declared map[string]map[string]bool) {
+}
+
+// SelfInjectEntries records a component's own injection block as its delivery
+// read it.
+func SelfInjectEntries(ctx context.Context, node string, entries SelfEntries) {}
+
+// Pipe records a node's pipe at one stage.
+func Pipe(ctx context.Context, node string, stage Stage, pipe types.InjectPipe) {}
+
+// Augment records the bag a boundary-scope FeatureRecipe's evaluation adds
+// over the target bag of the edge at edgeIndex, whose source is node.
+func Augment(ctx context.Context, node string, edgeIndex int, bag types.OrderedMap[string]) {}
+
+// AttachmentInject records the attachment inject blocks a node's attachment
+// delivery read.
+func AttachmentInject(ctx context.Context, node string, entries List[AttachmentInjectBlock]) {}
+
+// Uses records a node's connection view.
+func Uses(ctx context.Context, node string, uses types.OrderedMap[types.EnrichedEdge]) {}
+
+// StampBefore records a node's pipe as the cross-boundary placeholder stamp
+// finds it.
+func StampBefore(ctx context.Context, node string, pipe types.InjectPipe) {}
+
+// Stamp records a node's pipe as the stamp left it, the positions of the edges
+// it fired for, and the placeholders those edges' provides keys are written as.
+func Stamp(ctx context.Context, node string, pipe types.InjectPipe, firing List[int], placeholders Pairs[LinkKey, string]) {
+}
+
+// Placement records that producer placed a file at an output path.
+func Placement(ctx context.Context, path string, producer Producer) {}
+
+// BeforeLink records the output paths before the cross-boundary link pass.
+func BeforeLink(ctx context.Context, paths []string) {}
+
+// Outputs records the build's output paths, sorted as the build lists its
+// output, each with the producers placed there: each producer once, in the order
+// of its coordinates, since placements arrive in no order of their own.
+func Outputs(ctx context.Context, paths []string) {}
+
+// Universe records every producer the build's declarations admit.
+func Universe(ctx context.Context, universe ProducerUniverse) {}
