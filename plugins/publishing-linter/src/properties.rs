@@ -307,13 +307,20 @@ proptest! {
         }
     }
 
-    /// The same bytes give the same result twice: the same bytes, or the same
+    /// The same bytes give the same result twice, and again after the
+    /// evaluation has run on a different input: the same bytes, or the same
     /// error text.
     #[test]
-    fn identical_input_identical_output(bytes in prop_oneof![wire(), damaged_wire()]) {
+    fn identical_input_identical_output(
+        bytes in prop_oneof![wire(), damaged_wire()],
+        unrelated in prop_oneof![wire(), damaged_wire()],
+    ) {
         let first = lint(&bytes).map_err(|e| e.to_string());
         let second = lint(&bytes).map_err(|e| e.to_string());
-        prop_assert_eq!(first, second);
+        prop_assert_eq!(&first, &second);
+        let _ = lint(&unrelated);
+        let third = lint(&bytes).map_err(|e| e.to_string());
+        prop_assert_eq!(first, third);
     }
 
     /// No generated or damaged input panics the evaluation.
