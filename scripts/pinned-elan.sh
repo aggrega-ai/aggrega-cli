@@ -2,9 +2,9 @@
 # aggrega-cli/scripts/pinned-elan.sh — install elan, the Lean toolchain manager,
 # at one pinned release, checked against the SHA-256 pinned here, into a
 # directory of the caller's, and install the Lean toolchain a project names from
-# its release archive, checked the same way. The release workflow's verification
-# job and a contributor's setup both install Lean through this script and never
-# through one the machine happens to carry.
+# its release archive, checked the same way. The full-checks workflow's
+# lean-model job and a contributor's setup both install Lean through this script
+# and never through one the machine happens to carry.
 #
 #   install <dir>
 #       Fetches the elan release archive for this machine's platform from the
