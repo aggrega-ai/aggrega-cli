@@ -362,7 +362,8 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 		if err != nil {
 			return rendercore.RenderNodeOutput{}, err
 		}
-		// The sourced render reads the omit entries and the node's identity and build provenance from the context.
+		// The sourced render reads the omit entries and the node's identity and build
+		// provenance from the context.
 		nodeCtx := rendercore.NodeContextFromInput(in)
 		// The resources the node's omit entries name leave every template here,
 		// before anything below reads them, so a left-out resource is neither

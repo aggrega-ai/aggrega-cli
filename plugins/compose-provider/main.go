@@ -248,7 +248,9 @@ func renderSourcedFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNod
 	base := proj.Files[0]
 
 	values := rendercore.OrderedMapToPlain(&in.Node.Values)
-	// The sourced render reads the omit entries, the release annotations, the YAML indentation width, the sensitivity markings and the node's identity and build provenance from the context.
+	// The sourced render reads the omit entries, the release annotations, the YAML
+	// indentation width, the sensitivity markings and the node's identity and
+	// build provenance from the context.
 	nodeCtx := rendercore.NodeContextFromInput(in)
 
 	rendered, err := composecore.RenderSourcedCore(base.Content, base.Path, values, nodeCtx)
@@ -325,7 +327,10 @@ func renderSynthFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNodeO
 		return rendercore.RenderNodeOutput{}, errors.New("compose-provider: render_node input carries no workload projection")
 	}
 
-	// The synthesis reads the release annotations, the YAML indentation width, the sensitivity markings, the node's attachments (a reference node, which compose realizes as no service, refuses one carrying material declared sensitive) and the node's identity and build provenance from the context.
+	// The synthesis reads the release annotations, the YAML indentation width, the
+	// sensitivity markings, the node's attachments (a reference node, which
+	// compose realizes as no service, refuses one carrying material declared
+	// sensitive) and the node's identity and build provenance from the context.
 	nodeCtx := rendercore.NodeContextFromInput(in)
 
 	emitted, diags, err := composecore.SynthesizeWorkloadCore(&in.WorkloadProjection.Workload, nodeCtx)

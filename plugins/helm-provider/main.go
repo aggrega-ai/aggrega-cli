@@ -190,6 +190,7 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 	// render emitted, which a Feature attached to this node or to one this node
 	// connects to can read. Both come from one read of the emitted files, so the
 	// facts describe exactly the documents the names were taken from.
+	// The effective namespace reads the release annotations from the context.
 	declared, facts, err := helmcore.ReportEmitted(out.Files, helmcore.EffectiveNamespace(rendercore.NodeContextFromInput(in)))
 	if err != nil {
 		return rendercore.RenderNodeOutput{}, err
@@ -307,7 +308,9 @@ func renderSourcedFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNod
 	load := func() (*chart.Chart, error) { return loader.LoadFiles(bufs) }
 
 	values := rendercore.OrderedMapToPlain(&in.Node.Values)
-	// The chart render reads the omit entries, the release annotations, the YAML indentation width, the sensitivity markings and the node's identity and build provenance from the context.
+	// The chart render reads the omit entries, the release annotations, the YAML
+	// indentation width, the sensitivity markings and the node's identity and
+	// build provenance from the context.
 	nodeCtx := rendercore.NodeContextFromInput(in)
 
 	rendered, err := helmcore.RenderChartWithholding(context.Background(), load, values, nodeCtx,
@@ -345,7 +348,9 @@ func renderSynthFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNodeO
 		return rendercore.RenderNodeOutput{}, errors.New("helm-provider: render_node input carries no workload projection")
 	}
 
-	// The synthesis reads the release annotations, the YAML indentation width, the sensitivity markings and the node's identity and build provenance from the context.
+	// The synthesis reads the release annotations, the YAML indentation width, the
+	// sensitivity markings and the node's identity and build provenance from the
+	// context.
 	nodeCtx := rendercore.NodeContextFromInput(in)
 
 	emitted, diags, err := helmcore.SynthesizeWorkloadCore(&in.WorkloadProjection.Workload, in.WorkloadProjection.AttachmentProvides, nodeCtx)

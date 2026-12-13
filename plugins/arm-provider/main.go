@@ -217,7 +217,8 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 		if err != nil {
 			return rendercore.RenderNodeOutput{}, err
 		}
-		// The sourced render reads the omit entries and the node's identity and build provenance from the context.
+		// The sourced render reads the omit entries and the node's identity and build
+		// provenance from the context.
 		nodeCtx := rendercore.NodeContextFromInput(in)
 		fragment, symbol, omitted, err := armcore.RenderSourced(armcore.SourcedNode{
 			Identity:        identity,

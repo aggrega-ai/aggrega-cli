@@ -301,6 +301,7 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 		// labels/annotations are intentionally unused here — terraform config is
 		// not Kubernetes YAML, so provenance rides via the shared HCL-comment
 		// formatter over nodeCtx rather than metadata splicing.
+		// The placement reads the node's identity and build provenance from the context.
 		out.Files = terraformcore.PlaceArtifacts(*in.ArtifactsProjection, rendercore.NodeContextFromInput(in))
 		// An authored body's module calls are read the way a vendored module's
 		// are, from the bodies as the Recipe authored them. The warnings travel
