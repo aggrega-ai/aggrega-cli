@@ -715,6 +715,18 @@ func nodeProducerLabel(producer derivedKeyProducer) string {
 	return label + " " + derivedNameScopeCaption(producer.kind) + " " + producer.scope
 }
 
+// boundaryFileProducerLabel names a contributor as the declarer of files for its
+// boundary's shared output, apart from the contributor as the author of its own
+// output. The two are different producers: a shared file landing on a path the same
+// contributor's own output occupies is a collision between them, and one label for
+// both would present that pair to the rule over assembled output as a single
+// producer. The suffix is composed over [nodeProducerLabel], so every coordinate
+// that label carries is kept, and no label [nodeProducerLabel] returns ends with it:
+// names and scopes are drawn from alphabets without spaces.
+func boundaryFileProducerLabel(producer derivedKeyProducer) string {
+	return nodeProducerLabel(producer) + " boundary block"
+}
+
 // nodeOutputSegment is the directory a nesting assembler's dispatch group places
 // one contributor's files under, composed from the coordinates that identify that
 // contributor in the author's own input.
@@ -2713,12 +2725,13 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		// directly and an entry stating that again would be a second copy of it.
 		dispatch[key].nodeProducer[nodeID] = nodeProducer
 		// The files this node's Recipe contributes to the boundary's shared output
-		// join the group under the same label its own files are attributed by, so a
-		// finding about a shared file names the contributor as every other finding
-		// about the group does.
+		// join the group under their own label, a coordinate beyond the one its own
+		// files are attributed by, so a shared file landing on a path the same node's
+		// output occupies reaches the rule over the group's assembled output as two
+		// producers.
 		for _, f := range state.BoundaryArtifacts {
 			dispatch[key].boundaryFiles = append(dispatch[key].boundaryFiles,
-				boundaryFileContribution{file: f, producer: nodeProducerLabel(nodeProducer)})
+				boundaryFileContribution{file: f, producer: boundaryFileProducerLabel(nodeProducer)})
 		}
 		dispatch[key].nodeAnnotations[nodeID] = nodeCtx.Annotations
 		dispatch[key].nodeComponent[nodeID] = node.Component

@@ -221,3 +221,33 @@ func TestABoundaryArtifactNamedLikeTheAssembledRootHalts(t *testing.T) {
 		}
 	}
 }
+
+// TestABoundaryFileAtAContributorsOwnPathHalts declares a shared file whose name
+// reaches into the module the same component's own artifact is written to, so a
+// shared file and the component's own file meet on one path. Neither is the file
+// the author meant to keep, so the build halts under the assembled-output
+// collision, naming the path and the component once as the author of its own
+// output and once as the declarer of the shared file. A shared file at a path no
+// contributor writes still builds.
+func TestABoundaryFileAtAContributorsOwnPathHalts(t *testing.T) {
+	t.Parallel()
+
+	const own = "modules/api/api.tf.json"
+	_, err := renderBoundaryArtifacts(t, []boundaryArtifactsComponent{
+		{name: "api", shared: map[string]string{own: "{}\n"}, order: []string{own}},
+	})
+	if !errors.Is(err, renderer.ErrAssembledOutputCollision()) {
+		t.Fatalf("got %v, want the assembled-output collision", err)
+	}
+	for _, want := range []string{boundaryArtifactsRootDir + "/" + own, "component api boundary block"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the halt does not name %q: %v", want, err)
+		}
+	}
+
+	if _, err := renderBoundaryArtifacts(t, []boundaryArtifactsComponent{
+		{name: "api", shared: map[string]string{"modules/api/extra.tf": "# beside\n"}, order: []string{"modules/api/extra.tf"}},
+	}); err != nil {
+		t.Errorf("a shared file at a path no contributor writes must build: %v", err)
+	}
+}
