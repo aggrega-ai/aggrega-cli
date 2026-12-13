@@ -402,9 +402,10 @@ jobs:
         run: lake build
 
       - name: Hold the compiler to the model and print the verification report
-        # The script runs the tests tagged verification, with the same run
-        # filter and timeout as before, and prints the report of what is proved
-        # and what the comparison covered to this log.
+        # The script runs the tests tagged verification matching
+        # ^TestDifferentialModel, with -count=1 and a 120-minute timeout, and
+        # prints the report of what is proved and what the comparison covered
+        # to this log.
         working-directory: aggrega-cli
         run: |
           set -euo pipefail

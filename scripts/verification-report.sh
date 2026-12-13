@@ -3,7 +3,7 @@
 # the Lean model of the compiler's core proves and what the comparison of the
 # compiler to that model covered, from a run it makes itself.
 #
-# It runs four things, in this order, from the repository root:
+# It runs, in this order, from the repository root:
 #   1. `lake build` in verification/, which checks every proof and runs the
 #      audit that refuses an unproven theorem;
 #   2. the report executable, `lake exe aggrega-model-report`, which prints each
@@ -21,7 +21,7 @@
 # The report goes to standard output, as Markdown: the aggrega-cli commit and
 # whether the working tree differs from it, the Lean toolchain, the theorems, the
 # routes, and the counts per bridge test. Progress and failures go to standard
-# error. Run it with lake, lean and go on the PATH; with no lake there, the
+# error. Run it with lake, lean, go, jq and git on the PATH; with no lake there, the
 # elan in ELAN_HOME, or in ~/.elan, is used. The bridge needs the compiler binary
 # and the sibling repositories the verification tests name.
 #
@@ -64,6 +64,7 @@ step() {
   "$@" >"$work/$name.out" 2>"$work/$name.err" || rc=$?
   if [ "$rc" -ne 0 ]; then
     echo "verification-report: the step '$name' failed with exit code $rc" >&2
+    tail -n 60 "$work/$name.out" >&2
     tail -n 60 "$work/$name.err" >&2
     return "$rc"
   fi

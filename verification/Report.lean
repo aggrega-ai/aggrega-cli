@@ -32,7 +32,7 @@ structure Route where
 
 /-- The routes beyond a component's own connections. Each standing is argued in the module doc of
 `AggregaModel.Theorems.Wiring`, under "Routes beyond a component's own connections". This list
-restates those four entries on purpose, as the report's data: the prose there is the argument and
+restates those entries on purpose, as the report's data: the prose there is the argument and
 this list is what the report prints, and the two are kept as a pair. -/
 def routes : List Route := [
   { route := "A boundary-scope FeatureRecipe attached on a connection reads the target's whole provides, and the connection reads its evaluation over them"
