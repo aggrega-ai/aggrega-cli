@@ -31,3 +31,24 @@ var errFeatureTypeMismatch = cerrors.Register("feature-type-mismatch", cerrors.M
 	Message:   "feature type mismatch between Aggregate and Release",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
+
+// ErrPillarValueHasNoEncoding is the fatal-halt sentinel for a node whose values
+// or infra payload holds a value the build cannot carry: a number JSON has no
+// form for (.nan, .inf, -.inf), or a map with a key that is not text. The graph
+// stores each node's pillars as JSON, so such a node would otherwise be built
+// with that whole pillar empty and every template reading it would see nothing.
+//
+// The condition is the encoder's own refusal, raised where each node's merged
+// payload (authored values or infra plus the defaults its Component's schema
+// declares) is first marshalled. The detail names the node, the pillar and the
+// key path of the first value with no JSON form.
+func ErrPillarValueHasNoEncoding() error { return errPillarValueHasNoEncoding }
+
+var errPillarValueHasNoEncoding = cerrors.Register("pillar-value-has-no-encoding", cerrors.Meta{
+	ShortCode: "E0394",
+	Message: "a component's values or infra hold a value the build cannot carry: a non-finite number " +
+		"(.nan, .inf, -.inf) or a map with a key that is not text",
+	RulePlace: cerrors.RuleNoStageReaches("the encoding of each node's merged payload (authored values or " +
+		"infra plus the defaults its Component's schema declares) while the graph is built, before any " +
+		"stage holds the payload"),
+})

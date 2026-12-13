@@ -259,12 +259,12 @@ func (s AttachmentSites) contributionsOf(node, attachment string) []constraint.A
 // are the consumer side of the cross-package determinism contract — see
 // this package's doc.go for the full statement.
 //
-// Error model. The function only returns an error if collectNodeFeatures
-// fails — which today happens exclusively on ErrFeatureTypeMismatch.
-// All other operations either succeed or fall through (missing
-// CatalogLookup, missing Release, JSON-marshal failures on values/infra
-// mapping leave the slot empty rather than aborting). Each caller adds its
-// own context prefix when wrapping the returned error.
+// Error model. The function returns an error if collectNodeFeatures fails
+// (ErrFeatureTypeMismatch), if the attachment gates join violations, or if a
+// node's values or infra payload has no JSON form (ErrPillarValueHasNoEncoding):
+// a node is never built with a pillar silently emptied. Other operations either succeed or fall through (missing
+// CatalogLookup, missing Release). Each caller adds its own context prefix when
+// wrapping the returned error.
 func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, FeatureOrder, AttachmentSites, error) {
 	topo := cfg.Topology
 	res := cfg.ResolveResult
@@ -383,10 +383,11 @@ func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, Fea
 		// keys the Aggregate omitted (author values win).
 		filledValues := mergeSchemaDefaults(topoNode.Values, valueDefaults)
 		if filledValues.Len() > 0 {
-			raw, err := json.Marshal(filledValues)
-			if err == nil {
-				valuesMapping.Set(nodeID, raw)
+			raw, err := marshalPillar(nodeID, types.PillarValues, filledValues)
+			if err != nil {
+				return nil, nil, AttachmentSites{}, err
 			}
+			valuesMapping.Set(nodeID, raw)
 		}
 
 		// Infra mapping from boundary infra plus declared schema defaults for
@@ -397,10 +398,11 @@ func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, Fea
 		}
 		filledInfra := mergeSchemaDefaults(baseInfra, infraDefaults)
 		if filledInfra.Len() > 0 {
-			raw, err := json.Marshal(filledInfra)
-			if err == nil {
-				infraMapping.Set(nodeID, raw)
+			raw, err := marshalPillar(nodeID, types.PillarInfra, filledInfra)
+			if err != nil {
+				return nil, nil, AttachmentSites{}, err
 			}
+			infraMapping.Set(nodeID, raw)
 		}
 
 		// The node's own per-leaf sensitivity marking, over the SAME two
