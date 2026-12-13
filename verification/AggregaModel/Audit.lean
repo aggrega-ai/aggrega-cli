@@ -52,7 +52,18 @@ def theorems : List Name := [
   `OMap.ext,
   `OMap.ofPairs_ok_iff,
   `OMap.entries_of_ofPairs,
-  `OMap.ofPairs_entries
+  `OMap.ofPairs_entries,
+  `Wiring.selfPipe_sound,
+  `Wiring.selfPipe_complete,
+  `Wiring.selfPipe_every_entry_delivered,
+  `Wiring.edgePipe_sound,
+  `Wiring.edgePipe_complete,
+  `Wiring.edgePipe_every_entry_delivered,
+  `Wiring.attachmentPipe_sound,
+  `Wiring.attachmentPipe_complete,
+  `Wiring.attachmentPipe_every_entry_delivered,
+  `Wiring.mechanism_order,
+  `Wiring.all_order
 ]
 
 /-- The axioms a listed theorem may rest on. -/

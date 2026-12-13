@@ -4,6 +4,8 @@
 import AggregaModel.OMap
 import AggregaModel.IR
 import AggregaModel.Record
+import AggregaModel.Wiring
+import AggregaModel.Theorems.Wiring
 
 /-!
 # AggregaModel
