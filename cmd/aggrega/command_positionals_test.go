@@ -168,9 +168,21 @@ func TestABooleanWhenFlagGivenFalseLeavesTheDefaultForm(t *testing.T) {
 				}
 				err := cmd.Args(cmd, make([]string, n))
 				accepted := n >= min && (max < 0 || n <= max)
-				if accepted != (err == nil) {
-					t.Errorf("%s form %d flags set false, %d arguments: err = %v, want the default form's bounds %d..%d",
-						path, i+1, n, err, min, max)
+				if accepted {
+					if err != nil {
+						t.Errorf("%s form %d flags set false, %d arguments: refused (%v), want the default form's bounds %d..%d",
+							path, i+1, n, err, min, max)
+					}
+					continue
+				}
+				var ce *cliargs.CountError
+				if !errors.As(err, &ce) {
+					t.Errorf("%s form %d flags set false, %d arguments: err = %v, want a count refusal", path, i+1, n, err)
+					continue
+				}
+				if ce.Got != n || ce.Path != cmd.CommandPath() || !reflect.DeepEqual(ce.Form, def) {
+					t.Errorf("%s form %d flags set false, %d arguments: refusal Got=%d Path=%q Form=%+v, want the default form %+v",
+						path, i+1, n, ce.Got, ce.Path, ce.Form, def)
 				}
 			}
 		}

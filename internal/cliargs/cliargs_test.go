@@ -298,18 +298,21 @@ func TestCountRefusalIsTyped(t *testing.T) {
 // TestBooleanFlagSelectsItsFormOnlyWhenTrue holds that a boolean flag given as
 // false leaves the default form in force, and given as true selects its own.
 func TestBooleanFlagSelectsItsFormOnlyWhenTrue(t *testing.T) {
+	// Each row's form is the declared literal the flags select, not the
+	// result of the selector under test.
 	rows := []struct {
 		name  string
 		set   map[string]string
 		args  int
 		allow bool
+		form  Form // the declared form a refusal must report
 	}{
-		{"example=false keeps the default form: one argument accepted", map[string]string{"example": "false"}, 1, true},
-		{"example=false keeps the default form: three arguments refused", map[string]string{"example": "false"}, 3, false},
-		{"example=true selects the example form: three arguments refused", map[string]string{"example": "true"}, 3, false},
-		{"example=true selects the example form: one argument accepted", map[string]string{"example": "true"}, 1, true},
-		{"example=true list=false keeps the example form: one argument accepted", map[string]string{"example": "true", "list": "false"}, 1, true},
-		{"example=true list=true selects the list form: one argument refused", map[string]string{"example": "true", "list": "true"}, 1, false},
+		{"example=false keeps the default form: one argument accepted", map[string]string{"example": "false"}, 1, true, draftForms.Forms[0]},
+		{"example=false keeps the default form: three arguments refused", map[string]string{"example": "false"}, 3, false, draftForms.Forms[0]},
+		{"example=true selects the example form: three arguments refused", map[string]string{"example": "true"}, 3, false, draftForms.Forms[1]},
+		{"example=true selects the example form: one argument accepted", map[string]string{"example": "true"}, 1, true, draftForms.Forms[1]},
+		{"example=true list=false keeps the example form: one argument accepted", map[string]string{"example": "true", "list": "false"}, 1, true, draftForms.Forms[1]},
+		{"example=true list=true selects the list form: one argument refused", map[string]string{"example": "true", "list": "true"}, 1, false, draftForms.Forms[2]},
 	}
 	for _, r := range rows {
 		t.Run(r.name, func(t *testing.T) {
@@ -322,11 +325,18 @@ func TestBooleanFlagSelectsItsFormOnlyWhenTrue(t *testing.T) {
 				}
 			}
 			err := cmd.Args(cmd, make([]string, r.args))
-			if r.allow && err != nil {
-				t.Fatalf("%d arguments refused: %v", r.args, err)
+			if r.allow {
+				if err != nil {
+					t.Fatalf("%d arguments refused: %v", r.args, err)
+				}
+				return
 			}
-			if !r.allow && err == nil {
-				t.Fatalf("%d arguments accepted, want a refusal", r.args)
+			var ce *CountError
+			if !errors.As(err, &ce) {
+				t.Fatalf("%d arguments: refusal %v is not a *CountError", r.args, err)
+			}
+			if ce.Got != r.args || !reflect.DeepEqual(ce.Form, r.form) {
+				t.Fatalf("CountError Got=%d Form=%+v; want Got=%d Form=%+v", ce.Got, ce.Form, r.args, r.form)
 			}
 		})
 	}
