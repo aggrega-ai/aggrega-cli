@@ -15,3 +15,9 @@ autoImplicit = false
 [[lean_lib]]
 name = "AggregaModel"
 roots = ["AggregaModel", "AggregaModel.Audit"]
+
+# The model's executable: it reads capture records and answers each from the
+# library.
+[[lean_exe]]
+name = "aggrega-model"
+root = "Main"
