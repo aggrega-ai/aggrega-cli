@@ -29,6 +29,7 @@
 package clisurface
 
 import (
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -67,12 +68,20 @@ type Descriptor struct {
 	Parent string
 	// Use is the command's usage declaration, whose first token is the
 	// command name and whose remaining tokens are the positional-argument
-	// summary the command declares.
+	// summary. A command that declares its positional arguments has the
+	// summary composed from that declaration.
 	Use string
 	// Synopsis is the command's full usage line: the invocation path, the
 	// positional-argument summary, and a flags marker when the command
 	// accepts flags.
 	Synopsis string
+	// Positional is the command's declared positional contract, decoded
+	// verbatim from the declaration the command carries. It is the zero value
+	// when PositionalDeclared is false.
+	Positional cliargs.Positional
+	// PositionalDeclared reports whether the command declares its positional
+	// arguments.
+	PositionalDeclared bool
 	// Short is the command's one-line help.
 	Short string
 	// Long is the command's long-form help, empty when it declares none.
@@ -134,18 +143,21 @@ func Children(cat []Descriptor, parentPath string) []Descriptor {
 }
 
 func describe(cmd *cobra.Command, parent string) Descriptor {
+	positional, declared := cliargs.Of(cmd)
 	return Descriptor{
-		Name:            cmd.Name(),
-		Path:            cmd.CommandPath(),
-		Parent:          parent,
-		Use:             cmd.Use,
-		Synopsis:        cmd.UseLine(),
-		Short:           cmd.Short,
-		Long:            cmd.Long,
-		Hidden:          cmd.Hidden,
-		LocalFlags:      describeFlags(cmd.LocalFlags()),
-		InheritedFlags:  describeFlags(cmd.InheritedFlags()),
-		PersistentFlags: describeFlags(cmd.PersistentFlags()),
+		Positional:         positional,
+		PositionalDeclared: declared,
+		Name:               cmd.Name(),
+		Path:               cmd.CommandPath(),
+		Parent:             parent,
+		Use:                cmd.Use,
+		Synopsis:           cmd.UseLine(),
+		Short:              cmd.Short,
+		Long:               cmd.Long,
+		Hidden:             cmd.Hidden,
+		LocalFlags:         describeFlags(cmd.LocalFlags()),
+		InheritedFlags:     describeFlags(cmd.InheritedFlags()),
+		PersistentFlags:    describeFlags(cmd.PersistentFlags()),
 	}
 }
 

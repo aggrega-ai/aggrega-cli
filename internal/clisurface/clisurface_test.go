@@ -8,6 +8,7 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/spf13/cobra"
 )
 
@@ -253,4 +254,36 @@ func hasFlag(flags []Flag, name string) bool {
 		}
 	}
 	return false
+}
+
+// TestCatalogCarriesTheDeclaredPositionals covers a command that declares its
+// positional arguments and one that does not: the declared one carries the
+// declaration verbatim and a usage line composed from it, the other carries
+// neither.
+func TestCatalogCarriesTheDeclaredPositionals(t *testing.T) {
+	root := newTree()
+	declared := cliargs.Positional{Forms: []cliargs.Form{
+		{Args: []cliargs.Arg{{Name: "kind"}, {Name: "name", Optional: true}}},
+		{When: []string{"example"}, Args: []cliargs.Arg{{Name: "name"}}},
+	}}
+	cmd := &cobra.Command{Use: "draft", Short: "scaffold", Run: func(*cobra.Command, []string) {}}
+	cmd.Flags().Bool("example", false, "")
+	cliargs.Declare(cmd, declared, nil)
+	root.AddCommand(cmd)
+
+	byPath := map[string]Descriptor{}
+	for _, d := range Catalog(root) {
+		byPath[d.Path] = d
+	}
+	got := byPath["aggrega draft"]
+	if !got.PositionalDeclared || !reflect.DeepEqual(got.Positional, declared) {
+		t.Fatalf("declared command: PositionalDeclared=%v Positional=%+v", got.PositionalDeclared, got.Positional)
+	}
+	if want := "draft <kind> [name] | --example <name>"; got.Use != want {
+		t.Fatalf("Use = %q, want %q", got.Use, want)
+	}
+	plain := byPath["aggrega build"]
+	if plain.PositionalDeclared || !reflect.DeepEqual(plain.Positional, cliargs.Positional{}) {
+		t.Fatalf("undeclared command: PositionalDeclared=%v Positional=%+v", plain.PositionalDeclared, plain.Positional)
+	}
 }
