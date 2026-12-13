@@ -5,7 +5,7 @@ DocumentName: aggrega-cli-third-party
 DocumentNamespace: https://aggrega.ai/spdx/aggrega-cli-third-party
 Creator: Tool: gen-third-party-licenses.sh
 Created: 1970-01-01T00:00:00Z
-DocumentComment: <text>Third-party dependencies compiled into the shipped Aggrega CLI (the Go host binary and the WebAssembly plugins it embeds: provider/helm, provider/compose, provider/helm-chart, provider/terraform, provider/cloudformation, provider/arm, linter/publishing, parser/hcl, parser/toml, parser/yaml, parser/json, parser/jsonc, governance/label-injector, governance/selector-tagger, governance/rego, governance/cel). Generated deterministically; the creation timestamp is fixed so re-runs are byte-identical. License bodies are in the sibling LICENSES/ directory. Inputs digest: sha256:80e8e38464ea2ad50aed4b71dbd5d4a4a8be31f14a19be0ce7d684d315b99b93.</text>
+DocumentComment: <text>Third-party dependencies compiled into the shipped Aggrega CLI (the Go host binary and the WebAssembly plugins it embeds: provider/helm, provider/compose, provider/helm-chart, provider/terraform, provider/cloudformation, provider/arm, linter/publishing, parser/hcl, parser/toml, parser/yaml, parser/json, parser/jsonc, governance/label-injector, governance/selector-tagger, governance/rego, governance/cel). Generated deterministically; the creation timestamp is fixed so re-runs are byte-identical. License bodies are in the sibling LICENSES/ directory. Inputs digest: sha256:12b262484990a5eb48f039aa9030ed65bd895115c206c3662281a1c395149074.</text>
 
 PackageName: Go standard library
 SPDXID: SPDXRef-Package-go-Go-standard-library-go1.26.12
@@ -2078,18 +2078,6 @@ ExternalRef: PACKAGE-MANAGER purl pkg:cargo/allocator-api2@0.2.21
 PackageComment: <text>Compiled into: governance/rego</text>
 FilesAnalyzed: false
 
-PackageName: android_system_properties
-SPDXID: SPDXRef-Package-rust-android-system-properties-0.1.6
-PackageVersion: 0.1.6
-PackageDownloadLocation: https://static.crates.io/crates/android_system_properties/android_system_properties-0.1.6.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright 2016 Nicolas Silva
-Copyright (c) 2013 Nicolas Silva</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/android_system_properties@0.1.6
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
 PackageName: antlr4rust
 SPDXID: SPDXRef-Package-rust-antlr4rust-0.5.2
 PackageVersion: 0.5.2
@@ -2120,28 +2108,6 @@ PackageLicenseConcluded: MIT OR Apache-2.0
 PackageLicenseDeclared: MIT OR Apache-2.0
 PackageCopyrightText: NOASSERTION
 ExternalRef: PACKAGE-MANAGER purl pkg:cargo/anyhow@1.0.104
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: autocfg
-SPDXID: SPDXRef-Package-rust-autocfg-1.5.0
-PackageVersion: 1.5.0
-PackageDownloadLocation: https://static.crates.io/crates/autocfg/autocfg-1.5.0.crate
-PackageLicenseConcluded: Apache-2.0 OR MIT
-PackageLicenseDeclared: Apache-2.0 OR MIT
-PackageCopyrightText: <text>Copyright (c) 2018 Josh Stone</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/autocfg@1.5.0
-PackageComment: <text>Compiled into: linter/publishing</text>
-FilesAnalyzed: false
-
-PackageName: autocfg
-SPDXID: SPDXRef-Package-rust-autocfg-1.5.1
-PackageVersion: 1.5.1
-PackageDownloadLocation: https://static.crates.io/crates/autocfg/autocfg-1.5.1.crate
-PackageLicenseConcluded: Apache-2.0 OR MIT
-PackageLicenseDeclared: Apache-2.0 OR MIT
-PackageCopyrightText: <text>Copyright (c) 2018 Josh Stone</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/autocfg@1.5.1
 PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
@@ -2189,17 +2155,6 @@ ExternalRef: PACKAGE-MANAGER purl pkg:cargo/bit-vec@0.8.0
 PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
-PackageName: bitflags
-SPDXID: SPDXRef-Package-rust-bitflags-2.13.1
-PackageVersion: 2.13.1
-PackageDownloadLocation: https://static.crates.io/crates/bitflags/bitflags-2.13.1.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2014 The Rust Project Developers</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/bitflags@2.13.1
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
 PackageName: borrow-or-share
 SPDXID: SPDXRef-Package-rust-borrow-or-share-0.2.4
 PackageVersion: 0.2.4
@@ -2220,17 +2175,6 @@ PackageLicenseDeclared: MIT OR Apache-2.0
 PackageCopyrightText: <text>Copyright (c) 2018-2019 Andrew Gallant</text>
 ExternalRef: PACKAGE-MANAGER purl pkg:cargo/bstr@1.13.1
 PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
-PackageName: bumpalo
-SPDXID: SPDXRef-Package-rust-bumpalo-3.20.3
-PackageVersion: 3.20.3
-PackageDownloadLocation: https://static.crates.io/crates/bumpalo/bumpalo-3.20.3.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2019 Nick Fitzgerald</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/bumpalo@3.20.3
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
 PackageName: bytecount
@@ -2296,17 +2240,6 @@ PackageLicenseConcluded: MIT
 PackageLicenseDeclared: MIT
 PackageCopyrightText: <text>Copyright (c) 2018 Carl Lerche</text>
 ExternalRef: PACKAGE-MANAGER purl pkg:cargo/bytes@1.12.1
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: cc
-SPDXID: SPDXRef-Package-rust-cc-1.4.4
-PackageVersion: 1.4.4
-PackageDownloadLocation: https://static.crates.io/crates/cc/cc-1.4.4.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2014 Alex Crichton</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/cc@1.4.4
 PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
@@ -2378,28 +2311,6 @@ ExternalRef: PACKAGE-MANAGER purl pkg:cargo/cobs@0.3.0
 PackageComment: <text>Compiled into: governance/rego</text>
 FilesAnalyzed: false
 
-PackageName: core-foundation-sys
-SPDXID: SPDXRef-Package-rust-core-foundation-sys-0.8.7
-PackageVersion: 0.8.7
-PackageDownloadLocation: https://static.crates.io/crates/core-foundation-sys/core-foundation-sys-0.8.7.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2012-2013 Mozilla Foundation</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/core-foundation-sys@0.8.7
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: cpufeatures
-SPDXID: SPDXRef-Package-rust-cpufeatures-0.3.0
-PackageVersion: 0.3.0
-PackageDownloadLocation: https://static.crates.io/crates/cpufeatures/cpufeatures-0.3.0.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2020-2025 The RustCrypto Project Developers</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/cpufeatures@0.3.0
-PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
 PackageName: crc32fast
 SPDXID: SPDXRef-Package-rust-crc32fast-1.5.0
 PackageVersion: 1.5.0
@@ -2464,28 +2375,6 @@ PackageLicenseConcluded: MIT
 PackageLicenseDeclared: MIT
 PackageCopyrightText: <text>Copyright (c) 2019 Simon Johnston</text>
 ExternalRef: PACKAGE-MANAGER purl pkg:cargo/email_address@0.2.9
-PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
-PackageName: embedded-io
-SPDXID: SPDXRef-Package-rust-embedded-io-0.4.0
-PackageVersion: 0.4.0
-PackageDownloadLocation: https://static.crates.io/crates/embedded-io/embedded-io-0.4.0.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2022 The embedded-io authors</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/embedded-io@0.4.0
-PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
-PackageName: embedded-io
-SPDXID: SPDXRef-Package-rust-embedded-io-0.6.1
-PackageVersion: 0.6.1
-PackageDownloadLocation: https://static.crates.io/crates/embedded-io/embedded-io-0.6.1.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2023 The embedded-io authors</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/embedded-io@0.6.1
 PackageComment: <text>Compiled into: governance/rego</text>
 FilesAnalyzed: false
 
@@ -2610,17 +2499,6 @@ ExternalRef: PACKAGE-MANAGER purl pkg:cargo/filetime@0.2.29
 PackageComment: <text>Compiled into: governance/rego</text>
 FilesAnalyzed: false
 
-PackageName: find-msvc-tools
-SPDXID: SPDXRef-Package-rust-find-msvc-tools-0.1.11
-PackageVersion: 0.1.11
-PackageDownloadLocation: https://static.crates.io/crates/find-msvc-tools/find-msvc-tools-0.1.11.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2014 Alex Crichton</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/find-msvc-tools@0.1.11
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
 PackageName: flate2
 SPDXID: SPDXRef-Package-rust-flate2-1.1.9
 PackageVersion: 1.1.9
@@ -2674,42 +2552,6 @@ PackageLicenseDeclared: MIT OR Apache-2.0
 PackageCopyrightText: <text>Copyright (c) 2014 The Rust Project Developers</text>
 ExternalRef: PACKAGE-MANAGER purl pkg:cargo/fraction@0.15.4
 PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
-PackageName: futures-core
-SPDXID: SPDXRef-Package-rust-futures-core-0.3.34
-PackageVersion: 0.3.34
-PackageDownloadLocation: https://static.crates.io/crates/futures-core/futures-core-0.3.34.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2016 Alex Crichton
-Copyright (c) 2017 The Tokio Authors</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/futures-core@0.3.34
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: futures-task
-SPDXID: SPDXRef-Package-rust-futures-task-0.3.34
-PackageVersion: 0.3.34
-PackageDownloadLocation: https://static.crates.io/crates/futures-task/futures-task-0.3.34.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2016 Alex Crichton
-Copyright (c) 2017 The Tokio Authors</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/futures-task@0.3.34
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: futures-util
-SPDXID: SPDXRef-Package-rust-futures-util-0.3.34
-PackageVersion: 0.3.34
-PackageDownloadLocation: https://static.crates.io/crates/futures-util/futures-util-0.3.34.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2016 Alex Crichton
-Copyright (c) 2017 The Tokio Authors</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/futures-util@0.3.34
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
 PackageName: getrandom
@@ -2767,30 +2609,6 @@ PackageLicenseDeclared: MIT OR Apache-2.0
 PackageCopyrightText: <text>Copyright (c) 2016 Amanieu d'Antras</text>
 ExternalRef: PACKAGE-MANAGER purl pkg:cargo/hashbrown@0.17.1
 PackageComment: <text>Compiled into: linter/publishing, governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: iana-time-zone
-SPDXID: SPDXRef-Package-rust-iana-time-zone-0.1.65
-PackageVersion: 0.1.65
-PackageDownloadLocation: https://static.crates.io/crates/iana-time-zone/iana-time-zone-0.1.65.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright 2020 Andrew Straw
-Copyright (c) 2020 Andrew D. Straw</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/iana-time-zone@0.1.65
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: iana-time-zone-haiku
-SPDXID: SPDXRef-Package-rust-iana-time-zone-haiku-0.1.2
-PackageVersion: 0.1.2
-PackageDownloadLocation: https://static.crates.io/crates/iana-time-zone-haiku/iana-time-zone-haiku-0.1.2.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright 2020 Andrew Straw
-Copyright (c) 2020 Andrew D. Straw</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/iana-time-zone-haiku@0.1.2
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
 PackageName: icu_collections
@@ -2943,17 +2761,6 @@ ExternalRef: PACKAGE-MANAGER purl pkg:cargo/itoa@1.0.18
 PackageComment: <text>Compiled into: linter/publishing, governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
-PackageName: js-sys
-SPDXID: SPDXRef-Package-rust-js-sys-0.3.104
-PackageVersion: 0.3.104
-PackageDownloadLocation: https://static.crates.io/crates/js-sys/js-sys-0.3.104.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2014 Alex Crichton</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/js-sys@0.3.104
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
 PackageName: jsonschema
 SPDXID: SPDXRef-Package-rust-jsonschema-0.46.10
 PackageVersion: 0.46.10
@@ -2987,17 +2794,6 @@ ExternalRef: PACKAGE-MANAGER purl pkg:cargo/lazy_static@1.5.0
 PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
-PackageName: libc
-SPDXID: SPDXRef-Package-rust-libc-0.2.189
-PackageVersion: 0.2.189
-PackageDownloadLocation: https://static.crates.io/crates/libc/libc-0.2.189.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) The Rust Project Developers</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/libc@0.2.189
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
 PackageName: litemap
 SPDXID: SPDXRef-Package-rust-litemap-0.8.3
 PackageVersion: 0.8.3
@@ -3019,28 +2815,6 @@ PackageLicenseDeclared: MIT OR Apache-2.0
 PackageCopyrightText: <text>Copyright (c) 2016 The Rust Project Developers</text>
 ExternalRef: PACKAGE-MANAGER purl pkg:cargo/lock_api@0.4.14
 PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: log
-SPDXID: SPDXRef-Package-rust-log-0.4.33
-PackageVersion: 0.4.33
-PackageDownloadLocation: https://static.crates.io/crates/log/log-0.4.33.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2014 The Rust Project Developers</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/log@0.4.33
-PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
-PackageName: log
-SPDXID: SPDXRef-Package-rust-log-0.4.34
-PackageVersion: 0.4.34
-PackageDownloadLocation: https://static.crates.io/crates/log/log-0.4.34.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2014 The Rust Project Developers</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/log@0.4.34
-PackageComment: <text>Compiled into: governance/cel</text>
 FilesAnalyzed: false
 
 PackageName: lru
@@ -3345,17 +3119,6 @@ ExternalRef: PACKAGE-MANAGER purl pkg:cargo/phf_shared@0.12.1
 PackageComment: <text>Compiled into: governance/rego</text>
 FilesAnalyzed: false
 
-PackageName: pin-project-lite
-SPDXID: SPDXRef-Package-rust-pin-project-lite-0.2.17
-PackageVersion: 0.2.17
-PackageDownloadLocation: https://static.crates.io/crates/pin-project-lite/pin-project-lite-0.2.17.crate
-PackageLicenseConcluded: Apache-2.0 OR MIT
-PackageLicenseDeclared: Apache-2.0 OR MIT
-PackageCopyrightText: NOASSERTION
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/pin-project-lite@0.2.17
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
 PackageName: postcard
 SPDXID: SPDXRef-Package-rust-postcard-1.1.3
 PackageVersion: 1.1.3
@@ -3489,28 +3252,6 @@ ExternalRef: PACKAGE-MANAGER purl pkg:cargo/quote@1.0.47
 PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
-PackageName: r-efi
-SPDXID: SPDXRef-Package-rust-r-efi-5.3.0
-PackageVersion: 5.3.0
-PackageDownloadLocation: https://static.crates.io/crates/r-efi/r-efi-5.3.0.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0 OR LGPL-2.1-or-later
-PackageCopyrightText: NOASSERTION
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/r-efi@5.3.0
-PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
-PackageName: r-efi
-SPDXID: SPDXRef-Package-rust-r-efi-6.0.0
-PackageVersion: 6.0.0
-PackageDownloadLocation: https://static.crates.io/crates/r-efi/r-efi-6.0.0.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0 OR LGPL-2.1-or-later
-PackageCopyrightText: NOASSERTION
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/r-efi@6.0.0
-PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
 PackageName: rand
 SPDXID: SPDXRef-Package-rust-rand-0.10.2
 PackageVersion: 0.10.2
@@ -3532,17 +3273,6 @@ PackageLicenseDeclared: MIT OR Apache-2.0
 PackageCopyrightText: <text>Copyright (c) 2018-2026 The Rand Project Developers</text>
 ExternalRef: PACKAGE-MANAGER purl pkg:cargo/rand_core@0.10.1
 PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
-PackageName: redox_syscall
-SPDXID: SPDXRef-Package-rust-redox-syscall-0.5.18
-PackageVersion: 0.5.18
-PackageDownloadLocation: https://static.crates.io/crates/redox_syscall/redox_syscall-0.5.18.crate
-PackageLicenseConcluded: MIT
-PackageLicenseDeclared: MIT
-PackageCopyrightText: <text>Copyright (c) 2017 Redox OS Developers</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/redox_syscall@0.5.18
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
 PackageName: ref-cast
@@ -3678,17 +3408,6 @@ ExternalRef: PACKAGE-MANAGER purl pkg:cargo/rmp-serde@1.3.1
 PackageComment: <text>Compiled into: linter/publishing, governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
-PackageName: rustversion
-SPDXID: SPDXRef-Package-rust-rustversion-1.0.23
-PackageVersion: 1.0.23
-PackageDownloadLocation: https://static.crates.io/crates/rustversion/rustversion-1.0.23.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: NOASSERTION
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/rustversion@1.0.23
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
 PackageName: ryu
 SPDXID: SPDXRef-Package-rust-ryu-1.0.23
 PackageVersion: 1.0.23
@@ -3822,18 +3541,6 @@ ExternalRef: PACKAGE-MANAGER purl pkg:cargo/serde_yaml_ng@0.10.0
 PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
-PackageName: shlex
-SPDXID: SPDXRef-Package-rust-shlex-2.0.1
-PackageVersion: 2.0.1
-PackageDownloadLocation: https://static.crates.io/crates/shlex/shlex-2.0.1.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright 2015 Nicholas Allegra (comex).
-Copyright (c) 2015 Nicholas Allegra (comex).</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/shlex@2.0.1
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
 PackageName: simd-adler32
 SPDXID: SPDXRef-Package-rust-simd-adler32-0.3.10
 PackageVersion: 0.3.10
@@ -3855,17 +3562,6 @@ PackageCopyrightText: <text>Copyright 2012-2016 The Rust Project Developers.
 Copyright 2016-2026 Frank Denis.</text>
 ExternalRef: PACKAGE-MANAGER purl pkg:cargo/siphasher@1.0.3
 PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
-PackageName: slab
-SPDXID: SPDXRef-Package-rust-slab-0.4.12
-PackageVersion: 0.4.12
-PackageDownloadLocation: https://static.crates.io/crates/slab/slab-0.4.12.crate
-PackageLicenseConcluded: MIT
-PackageLicenseDeclared: MIT
-PackageCopyrightText: <text>Copyright (c) 2019 Carl Lerche</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/slab@0.4.12
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
 PackageName: smallvec
@@ -4157,17 +3853,6 @@ ExternalRef: PACKAGE-MANAGER purl pkg:cargo/uuid-simd@0.8.0
 PackageComment: <text>Compiled into: governance/rego</text>
 FilesAnalyzed: false
 
-PackageName: version_check
-SPDXID: SPDXRef-Package-rust-version-check-0.9.5
-PackageVersion: 0.9.5
-PackageDownloadLocation: https://static.crates.io/crates/version_check/version_check-0.9.5.crate
-PackageLicenseConcluded: MIT/Apache-2.0
-PackageLicenseDeclared: MIT/Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2017-2018 Sergio Benitez</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/version_check@0.9.5
-PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
 PackageName: vsimd
 SPDXID: SPDXRef-Package-rust-vsimd-0.8.0
 PackageVersion: 0.8.0
@@ -4177,127 +3862,6 @@ PackageLicenseDeclared: MIT
 PackageCopyrightText: NOASSERTION
 ExternalRef: PACKAGE-MANAGER purl pkg:cargo/vsimd@0.8.0
 PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
-PackageName: wasip2
-SPDXID: SPDXRef-Package-rust-wasip2-1.0.4-wasi-0.2.12
-PackageVersion: 1.0.4+wasi-0.2.12
-PackageDownloadLocation: https://static.crates.io/crates/wasip2/wasip2-1.0.4+wasi-0.2.12.crate
-PackageLicenseConcluded: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
-PackageLicenseDeclared: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
-PackageCopyrightText: NOASSERTION
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/wasip2@1.0.4+wasi-0.2.12
-PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
-PackageName: wasm-bindgen
-SPDXID: SPDXRef-Package-rust-wasm-bindgen-0.2.127
-PackageVersion: 0.2.127
-PackageDownloadLocation: https://static.crates.io/crates/wasm-bindgen/wasm-bindgen-0.2.127.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2014 Alex Crichton</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/wasm-bindgen@0.2.127
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: wasm-bindgen-macro
-SPDXID: SPDXRef-Package-rust-wasm-bindgen-macro-0.2.127
-PackageVersion: 0.2.127
-PackageDownloadLocation: https://static.crates.io/crates/wasm-bindgen-macro/wasm-bindgen-macro-0.2.127.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2014 Alex Crichton</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/wasm-bindgen-macro@0.2.127
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: wasm-bindgen-macro-support
-SPDXID: SPDXRef-Package-rust-wasm-bindgen-macro-support-0.2.127
-PackageVersion: 0.2.127
-PackageDownloadLocation: https://static.crates.io/crates/wasm-bindgen-macro-support/wasm-bindgen-macro-support-0.2.127.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2014 Alex Crichton</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/wasm-bindgen-macro-support@0.2.127
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: wasm-bindgen-shared
-SPDXID: SPDXRef-Package-rust-wasm-bindgen-shared-0.2.127
-PackageVersion: 0.2.127
-PackageDownloadLocation: https://static.crates.io/crates/wasm-bindgen-shared/wasm-bindgen-shared-0.2.127.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) 2014 Alex Crichton</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/wasm-bindgen-shared@0.2.127
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: windows-core
-SPDXID: SPDXRef-Package-rust-windows-core-0.62.2
-PackageVersion: 0.62.2
-PackageDownloadLocation: https://static.crates.io/crates/windows-core/windows-core-0.62.2.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) Microsoft Corporation.</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/windows-core@0.62.2
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: windows-implement
-SPDXID: SPDXRef-Package-rust-windows-implement-0.60.2
-PackageVersion: 0.60.2
-PackageDownloadLocation: https://static.crates.io/crates/windows-implement/windows-implement-0.60.2.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) Microsoft Corporation.</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/windows-implement@0.60.2
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: windows-interface
-SPDXID: SPDXRef-Package-rust-windows-interface-0.59.3
-PackageVersion: 0.59.3
-PackageDownloadLocation: https://static.crates.io/crates/windows-interface/windows-interface-0.59.3.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) Microsoft Corporation.</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/windows-interface@0.59.3
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: windows-link
-SPDXID: SPDXRef-Package-rust-windows-link-0.2.1
-PackageVersion: 0.2.1
-PackageDownloadLocation: https://static.crates.io/crates/windows-link/windows-link-0.2.1.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) Microsoft Corporation.</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/windows-link@0.2.1
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: windows-result
-SPDXID: SPDXRef-Package-rust-windows-result-0.4.1
-PackageVersion: 0.4.1
-PackageDownloadLocation: https://static.crates.io/crates/windows-result/windows-result-0.4.1.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) Microsoft Corporation.</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/windows-result@0.4.1
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: windows-strings
-SPDXID: SPDXRef-Package-rust-windows-strings-0.5.1
-PackageVersion: 0.5.1
-PackageDownloadLocation: https://static.crates.io/crates/windows-strings/windows-strings-0.5.1.crate
-PackageLicenseConcluded: MIT OR Apache-2.0
-PackageLicenseDeclared: MIT OR Apache-2.0
-PackageCopyrightText: <text>Copyright (c) Microsoft Corporation.</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/windows-strings@0.5.1
-PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
 FilesAnalyzed: false
 
 PackageName: winnow
@@ -4320,17 +3884,6 @@ PackageLicenseDeclared: MIT
 PackageCopyrightText: NOASSERTION
 ExternalRef: PACKAGE-MANAGER purl pkg:cargo/winnow@1.0.4
 PackageComment: <text>Compiled into: governance/rego, governance/cel</text>
-FilesAnalyzed: false
-
-PackageName: wit-bindgen
-SPDXID: SPDXRef-Package-rust-wit-bindgen-0.57.1
-PackageVersion: 0.57.1
-PackageDownloadLocation: https://static.crates.io/crates/wit-bindgen/wit-bindgen-0.57.1.crate
-PackageLicenseConcluded: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
-PackageLicenseDeclared: Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
-PackageCopyrightText: NOASSERTION
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/wit-bindgen@0.57.1
-PackageComment: <text>Compiled into: governance/rego</text>
 FilesAnalyzed: false
 
 PackageName: writeable
@@ -4378,18 +3931,6 @@ PackageLicenseDeclared: BSD-2-Clause OR Apache-2.0 OR MIT
 PackageCopyrightText: <text>Copyright 2023 The Fuchsia Authors
 Copyright 2019 The Fuchsia Authors.</text>
 ExternalRef: PACKAGE-MANAGER purl pkg:cargo/zerocopy@0.8.56
-PackageComment: <text>Compiled into: governance/rego</text>
-FilesAnalyzed: false
-
-PackageName: zerocopy-derive
-SPDXID: SPDXRef-Package-rust-zerocopy-derive-0.8.56
-PackageVersion: 0.8.56
-PackageDownloadLocation: https://static.crates.io/crates/zerocopy-derive/zerocopy-derive-0.8.56.crate
-PackageLicenseConcluded: BSD-2-Clause OR Apache-2.0 OR MIT
-PackageLicenseDeclared: BSD-2-Clause OR Apache-2.0 OR MIT
-PackageCopyrightText: <text>Copyright 2023 The Fuchsia Authors
-Copyright 2019 The Fuchsia Authors.</text>
-ExternalRef: PACKAGE-MANAGER purl pkg:cargo/zerocopy-derive@0.8.56
 PackageComment: <text>Compiled into: governance/rego</text>
 FilesAnalyzed: false
 
@@ -4658,43 +4199,33 @@ Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-ahash-0.8.12
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-aho-corasick-1.1.4
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-aho-corasick-1.1.5
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-allocator-api2-0.2.21
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-android-system-properties-0.1.6
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-antlr4rust-0.5.2
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-anyhow-1.0.103
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-anyhow-1.0.104
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-autocfg-1.5.0
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-autocfg-1.5.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-base64-0.22.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-better-any-0.2.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-bit-set-0.8.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-bit-vec-0.8.0
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-bitflags-2.13.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-borrow-or-share-0.2.4
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-bstr-1.13.1
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-bumpalo-3.20.3
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-bytecount-0.6.9
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-bytemuck-1.25.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-bytemuck-1.25.2
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-byteorder-1.5.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-bytes-1.11.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-bytes-1.12.1
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-cc-1.4.4
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-cel-0.14.3
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-cfg-if-1.0.4
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-chacha20-0.10.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-chrono-0.4.45
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-chrono-tz-0.10.4
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-cobs-0.3.0
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-core-foundation-sys-0.8.7
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-cpufeatures-0.3.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-crc32fast-1.5.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-data-encoding-2.11.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-displaydoc-0.2.7
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-either-1.16.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-either-1.18.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-email-address-0.2.9
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-embedded-io-0.4.0
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-embedded-io-0.6.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-equivalent-1.0.2
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-extism-convert-1.21.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-extism-convert-1.30.0
@@ -4706,22 +4237,16 @@ Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-extism-pdk-1.4.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-extism-pdk-derive-1.4.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-fancy-regex-0.18.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-filetime-0.2.29
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-find-msvc-tools-0.1.11
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-flate2-1.1.9
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-fluent-uri-0.4.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-foldhash-0.2.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-form-urlencoded-1.2.3
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-fraction-0.15.4
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-futures-core-0.3.34
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-futures-task-0.3.34
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-futures-util-0.3.34
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-getrandom-0.3.4
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-getrandom-0.4.3
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-globset-0.4.20
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-hashbrown-0.16.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-hashbrown-0.17.1
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-iana-time-zone-0.1.65
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-iana-time-zone-haiku-0.1.2
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-icu-collections-2.3.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-icu-locale-core-2.3.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-icu-normalizer-2.3.0
@@ -4735,15 +4260,11 @@ Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-indexmap-2.14.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-ipnet-2.12.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-itertools-0.14.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-itoa-1.0.18
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-js-sys-0.3.104
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-jsonschema-0.46.10
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-jsonschema-regex-0.46.10
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-lazy-static-1.5.0
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-libc-0.2.189
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-litemap-0.8.3
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-lock-api-0.4.14
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-log-0.4.33
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-log-0.4.34
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-lru-0.18.2
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-manyhow-0.11.4
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-manyhow-macros-0.11.4
@@ -4771,7 +4292,6 @@ Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-pastey-0.2.3
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-percent-encoding-2.3.2
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-phf-0.12.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-phf-shared-0.12.1
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-pin-project-lite-0.2.17
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-postcard-1.1.3
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-potential-utf-0.1.6
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-proc-macro-crate-3.5.0
@@ -4784,11 +4304,8 @@ Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-prost-derive-0.14.
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-prost-derive-0.14.4
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-quote-1.0.45
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-quote-1.0.47
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-r-efi-5.3.0
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-r-efi-6.0.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-rand-0.10.2
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-rand-core-0.10.1
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-redox-syscall-0.5.18
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-ref-cast-1.0.27
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-ref-cast-impl-1.0.27
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-referencing-0.46.10
@@ -4801,7 +4318,6 @@ Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-regex-syntax-0.8.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-regorus-0.10.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-rmp-0.8.15
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-rmp-serde-1.3.1
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-rustversion-1.0.23
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-ryu-1.0.23
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-scopeguard-1.2.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-semver-1.0.28
@@ -4814,10 +4330,8 @@ Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-derive-1.0.2
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-json-1.0.157
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-yaml-0.9.34-deprecated
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-serde-yaml-ng-0.10.0
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-shlex-2.0.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-simd-adler32-0.3.10
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-siphasher-1.0.3
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-slab-0.4.12
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-smallvec-1.15.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-smallvec-1.15.2
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-spin-0.10.1
@@ -4844,27 +4358,13 @@ Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-utf8-iter-1.0.4
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-uuid-1.24.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-uuid-1.25.0
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-uuid-simd-0.8.0
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-version-check-0.9.5
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-vsimd-0.8.0
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-wasip2-1.0.4-wasi-0.2.12
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-wasm-bindgen-0.2.127
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-wasm-bindgen-macro-0.2.127
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-wasm-bindgen-macro-support-0.2.127
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-wasm-bindgen-shared-0.2.127
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-windows-core-0.62.2
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-windows-implement-0.60.2
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-windows-interface-0.59.3
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-windows-link-0.2.1
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-windows-result-0.4.1
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-windows-strings-0.5.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-winnow-1.0.3
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-winnow-1.0.4
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-wit-bindgen-0.57.1
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-writeable-0.6.4
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-yoke-0.8.3
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-yoke-derive-0.8.2
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-zerocopy-0.8.56
-Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-zerocopy-derive-0.8.56
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-zerofrom-0.1.8
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-zerofrom-derive-0.1.7
 Relationship: SPDXRef-DOCUMENT DESCRIBES SPDXRef-Package-rust-zerotrie-0.2.5

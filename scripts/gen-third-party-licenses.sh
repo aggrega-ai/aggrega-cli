@@ -65,9 +65,12 @@
 #     for no attribution) and emmalloc (not linked by default) are not listed.
 #     All of it is read from the pinned texts under third-party/toolchain/
 #     (fetched by scripts/fetch-toolchain-notices.sh), never from the network.
-#   - Rust crates come from parsing the Cargo.lock in each embedded Rust row's
-#     source directory; only crates with a crates.io registry source are
-#     third-party, and each entry is labelled with the guests that pull it in.
+#   - Rust crates come from `cargo tree --edges normal --target wasm32-wasip1
+#     --locked --offline` in each embedded Rust row's source directory: the crates
+#     its release build links, from the committed Cargo.lock. Dev- and build-only
+#     dependencies are not listed. Only crates with a crates.io registry source are
+#     third-party, and each entry is labelled with the guests that pull it in. A
+#     guest cargo cannot resolve offline stops the script.
 #   - First-party code is excluded, as our own Apache-2.0 code: the Go modules
 #     under github.com/aggrega-ai/, the Rust crates named in
 #     THIRD_PARTY_FIRST_PARTY_CRATES, and the in-workspace Rust path crates. The
@@ -626,17 +629,20 @@ add_src() {
 
 # --- Guest set: the embedded rows of the core-plugin list --------------------
 
-# cargo_lock_crates <Cargo.lock> : "name version" for every crate with a crates.io
-# registry source (registry crates are third-party; path crates are first-party).
-cargo_lock_crates() {
-	awk '
-		/^\[\[package\]\]/ { name=""; ver=""; src=0 }
-		/^name = /    { gsub(/"/,""); name=$3 }
-		/^version = / { gsub(/"/,""); ver=$3 }
-		/^source = "registry/ { src=1 }
-		/^$/          { if (src && name && ver) print name, ver }
-		END           { if (src && name && ver) print name, ver }
-	' "$1" | sort -u
+# linked_rust_crates <guest dir> : "name version" for every crates.io registry
+# crate the guest's wasm32-wasip1 release build links: its normal dependencies for
+# that target, resolved offline from the committed Cargo.lock. Dev- and build-only
+# dependencies are not linked and are not listed; path and git crates carry a
+# source location in the tree and are not listed (path crates are first-party). A guest cargo cannot resolve
+# this way stops the script, naming it; the lockfile is never used as a fallback.
+linked_rust_crates() {
+	local tree
+	if ! tree="$(cd "$1" && cargo tree --edges normal --target wasm32-wasip1 --locked --offline --prefix none --format '{p}' 2>&1)"; then
+		echo "gen-third-party-licenses: ERROR: cannot enumerate the crates $2 links (cargo tree --locked --offline in $1):" >&2
+		printf '%s\n' "$tree" >&2
+		return 1
+	fi
+	awk '$2 ~ /^v[0-9]/ && !/\([^)]*\// { print $1, substr($2, 2) }' <<< "$tree" | sort -u
 }
 
 # guest_rust_channel <source> : the Rust channel the guest at <source> builds with:
@@ -818,7 +824,7 @@ while IFS=$'\x1f' read -r socket name src toolchain extra embed dir; do
 			echo "gen-third-party-licenses: ERROR: $label has no $lock" >&2
 			exit 1
 		fi
-		cargo_lock_crates "$lock" > "$WORK/sets/$n.txt"
+		linked_rust_crates "$src" "$label" > "$WORK/sets/$n.txt" || exit 1
 		printf '%s\t%s\n' "$label" "$WORK/sets/$n.txt" >> "$WORK/rust-sets.list"
 		printf '%s\t%s\n' "$label" "$src" >> "$WORK/rust-src.list"
 		channel="$(guest_rust_channel "$src")" || exit 1

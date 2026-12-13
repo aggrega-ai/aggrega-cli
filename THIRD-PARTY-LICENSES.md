@@ -67,7 +67,7 @@ best-effort. For Rust crates it is read verbatim from the crate's `Cargo.toml`
 | Ecosystem | Third-party dependencies |
 | --- | --- |
 | Go | 167 |
-| Rust | 219 |
+| Rust | 178 |
 | TypeScript | 0 |
 
 Distinct licenses: 12 (see `LICENSES/`).
@@ -259,43 +259,33 @@ Distinct licenses: 12 (see `LICENSES/`).
 | `aho-corasick` | `1.1.4` | rust | linter/publishing | `Unlicense OR MIT` | [MIT](LICENSES/MIT.txt), [Unlicense](LICENSES/Unlicense.txt) |
 | `aho-corasick` | `1.1.5` | rust | governance/rego, governance/cel | `Unlicense OR MIT` | [MIT](LICENSES/MIT.txt), [Unlicense](LICENSES/Unlicense.txt) |
 | `allocator-api2` | `0.2.21` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `android_system_properties` | `0.1.6` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `antlr4rust` | `0.5.2` | rust | governance/cel | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
 | `anyhow` | `1.0.103` | rust | linter/publishing | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `anyhow` | `1.0.104` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `autocfg` | `1.5.0` | rust | linter/publishing | `Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `autocfg` | `1.5.1` | rust | governance/rego, governance/cel | `Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `base64` | `0.22.1` | rust | linter/publishing, governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `better_any` | `0.2.1` | rust | governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `bit-set` | `0.8.0` | rust | governance/rego, governance/cel | `Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `bit-vec` | `0.8.0` | rust | governance/rego, governance/cel | `Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `bitflags` | `2.13.1` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `borrow-or-share` | `0.2.4` | rust | governance/rego | `MIT-0` | [MIT-0](LICENSES/MIT-0.txt) |
 | `bstr` | `1.13.1` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `bumpalo` | `3.20.3` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `bytecount` | `0.6.9` | rust | governance/rego | `Apache-2.0/MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `bytemuck` | `1.25.0` | rust | linter/publishing | `Zlib OR Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt), [Zlib](LICENSES/Zlib.txt) |
 | `bytemuck` | `1.25.2` | rust | governance/rego, governance/cel | `Zlib OR Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt), [Zlib](LICENSES/Zlib.txt) |
 | `byteorder` | `1.5.0` | rust | governance/cel | `Unlicense OR MIT` | [MIT](LICENSES/MIT.txt), [Unlicense](LICENSES/Unlicense.txt) |
 | `bytes` | `1.11.1` | rust | linter/publishing | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `bytes` | `1.12.1` | rust | governance/rego, governance/cel | `MIT` | [MIT](LICENSES/MIT.txt) |
-| `cc` | `1.4.4` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `cel` | `0.14.3` | rust | governance/cel | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `cfg-if` | `1.0.4` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `chacha20` | `0.10.1` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `chrono` | `0.4.45` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `chrono-tz` | `0.10.4` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `cobs` | `0.3.0` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `core-foundation-sys` | `0.8.7` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `cpufeatures` | `0.3.0` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `crc32fast` | `1.5.0` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `data-encoding` | `2.11.1` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `displaydoc` | `0.2.7` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `either` | `1.16.0` | rust | linter/publishing | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `either` | `1.18.0` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `email_address` | `0.2.9` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
-| `embedded-io` | `0.4.0` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `embedded-io` | `0.6.1` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `equivalent` | `1.0.2` | rust | linter/publishing, governance/rego, governance/cel | `Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `extism-convert` | `1.21.0` | rust | linter/publishing | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
 | `extism-convert` | `1.30.0` | rust | governance/rego, governance/cel | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
@@ -307,22 +297,16 @@ Distinct licenses: 12 (see `LICENSES/`).
 | `extism-pdk-derive` | `1.4.1` | rust | linter/publishing, governance/rego, governance/cel | `BSD-3-Clause` | [BSD-3-Clause](LICENSES/BSD-3-Clause.txt) |
 | `fancy-regex` | `0.18.0` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `filetime` | `0.2.29` | rust | governance/rego | `MIT/Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `find-msvc-tools` | `0.1.11` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `flate2` | `1.1.9` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `fluent-uri` | `0.4.1` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `foldhash` | `0.2.0` | rust | governance/rego | `Zlib` | [Zlib](LICENSES/Zlib.txt) |
 | `form_urlencoded` | `1.2.3` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `fraction` | `0.15.4` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `futures-core` | `0.3.34` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `futures-task` | `0.3.34` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `futures-util` | `0.3.34` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `getrandom` | `0.3.4` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `getrandom` | `0.4.3` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `globset` | `0.4.20` | rust | governance/rego | `Unlicense OR MIT` | [MIT](LICENSES/MIT.txt), [Unlicense](LICENSES/Unlicense.txt) |
 | `hashbrown` | `0.16.1` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `hashbrown` | `0.17.1` | rust | linter/publishing, governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `iana-time-zone` | `0.1.65` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `iana-time-zone-haiku` | `0.1.2` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `icu_collections` | `2.3.0` | rust | governance/rego | `Unicode-3.0` | [Unicode-3.0](LICENSES/Unicode-3.0.txt) |
 | `icu_locale_core` | `2.3.0` | rust | governance/rego | `Unicode-3.0` | [Unicode-3.0](LICENSES/Unicode-3.0.txt) |
 | `icu_normalizer` | `2.3.0` | rust | governance/rego | `Unicode-3.0` | [Unicode-3.0](LICENSES/Unicode-3.0.txt) |
@@ -336,15 +320,11 @@ Distinct licenses: 12 (see `LICENSES/`).
 | `ipnet` | `2.12.1` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `itertools` | `0.14.0` | rust | linter/publishing, governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `itoa` | `1.0.18` | rust | linter/publishing, governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `js-sys` | `0.3.104` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `jsonschema` | `0.46.10` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `jsonschema-regex` | `0.46.10` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `lazy_static` | `1.5.0` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `libc` | `0.2.189` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `litemap` | `0.8.3` | rust | governance/rego | `Unicode-3.0` | [Unicode-3.0](LICENSES/Unicode-3.0.txt) |
 | `lock_api` | `0.4.14` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `log` | `0.4.33` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `log` | `0.4.34` | rust | governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `lru` | `0.18.2` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `manyhow` | `0.11.4` | rust | linter/publishing, governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `manyhow-macros` | `0.11.4` | rust | linter/publishing, governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
@@ -372,7 +352,6 @@ Distinct licenses: 12 (see `LICENSES/`).
 | `percent-encoding` | `2.3.2` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `phf` | `0.12.1` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `phf_shared` | `0.12.1` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
-| `pin-project-lite` | `0.2.17` | rust | governance/rego, governance/cel | `Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `postcard` | `1.1.3` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `potential_utf` | `0.1.6` | rust | governance/rego | `Unicode-3.0` | [Unicode-3.0](LICENSES/Unicode-3.0.txt) |
 | `proc-macro-crate` | `3.5.0` | rust | linter/publishing, governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
@@ -385,11 +364,8 @@ Distinct licenses: 12 (see `LICENSES/`).
 | `prost-derive` | `0.14.4` | rust | governance/rego, governance/cel | `Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt) |
 | `quote` | `1.0.45` | rust | linter/publishing | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `quote` | `1.0.47` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `r-efi` | `5.3.0` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `r-efi` | `6.0.0` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `rand` | `0.10.2` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `rand_core` | `0.10.1` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `redox_syscall` | `0.5.18` | rust | governance/rego, governance/cel | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `ref-cast` | `1.0.27` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `ref-cast-impl` | `1.0.27` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `referencing` | `0.46.10` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
@@ -402,7 +378,6 @@ Distinct licenses: 12 (see `LICENSES/`).
 | `regorus` | `0.10.1` | rust | governance/rego | `MIT AND Apache-2.0 AND BSD-3-Clause` | [Apache-2.0](LICENSES/Apache-2.0.txt), [BSD-3-Clause](LICENSES/BSD-3-Clause.txt), [MIT](LICENSES/MIT.txt) |
 | `rmp` | `0.8.15` | rust | linter/publishing, governance/rego, governance/cel | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `rmp-serde` | `1.3.1` | rust | linter/publishing, governance/rego, governance/cel | `MIT` | [MIT](LICENSES/MIT.txt) |
-| `rustversion` | `1.0.23` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `ryu` | `1.0.23` | rust | governance/rego, governance/cel | `Apache-2.0 OR BSL-1.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [BSL-1.0](LICENSES/BSL-1.0.txt) |
 | `scopeguard` | `1.2.0` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `semver` | `1.0.28` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
@@ -415,10 +390,8 @@ Distinct licenses: 12 (see `LICENSES/`).
 | `serde_json` | `1.0.157` | rust | linter/publishing, governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `serde_yaml` | `0.9.34+deprecated` | rust | governance/rego | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `serde_yaml_ng` | `0.10.0` | rust | governance/rego, governance/cel | `MIT` | [MIT](LICENSES/MIT.txt) |
-| `shlex` | `2.0.1` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `simd-adler32` | `0.3.10` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `siphasher` | `1.0.3` | rust | governance/rego | `MIT/Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `slab` | `0.4.12` | rust | governance/rego, governance/cel | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `smallvec` | `1.15.1` | rust | linter/publishing | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `smallvec` | `1.15.2` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `spin` | `0.10.1` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
@@ -445,27 +418,13 @@ Distinct licenses: 12 (see `LICENSES/`).
 | `uuid` | `1.24.1` | rust | governance/rego | `Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `uuid` | `1.25.0` | rust | governance/cel | `Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `uuid-simd` | `0.8.0` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
-| `version_check` | `0.9.5` | rust | governance/rego | `MIT/Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `vsimd` | `0.8.0` | rust | governance/rego | `MIT` | [MIT](LICENSES/MIT.txt) |
-| `wasip2` | `1.0.4+wasi-0.2.12` | rust | governance/rego | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `wasm-bindgen` | `0.2.127` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `wasm-bindgen-macro` | `0.2.127` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `wasm-bindgen-macro-support` | `0.2.127` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `wasm-bindgen-shared` | `0.2.127` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `windows-core` | `0.62.2` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `windows-implement` | `0.60.2` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `windows-interface` | `0.59.3` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `windows-link` | `0.2.1` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `windows-result` | `0.4.1` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
-| `windows-strings` | `0.5.1` | rust | governance/rego, governance/cel | `MIT OR Apache-2.0` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `winnow` | `1.0.3` | rust | linter/publishing | `MIT` | [MIT](LICENSES/MIT.txt) |
 | `winnow` | `1.0.4` | rust | governance/rego, governance/cel | `MIT` | [MIT](LICENSES/MIT.txt) |
-| `wit-bindgen` | `0.57.1` | rust | governance/rego | `Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [MIT](LICENSES/MIT.txt) |
 | `writeable` | `0.6.4` | rust | governance/rego | `Unicode-3.0` | [Unicode-3.0](LICENSES/Unicode-3.0.txt) |
 | `yoke` | `0.8.3` | rust | governance/rego | `Unicode-3.0` | [Unicode-3.0](LICENSES/Unicode-3.0.txt) |
 | `yoke-derive` | `0.8.2` | rust | governance/rego | `Unicode-3.0` | [Unicode-3.0](LICENSES/Unicode-3.0.txt) |
 | `zerocopy` | `0.8.56` | rust | governance/rego | `BSD-2-Clause OR Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [BSD-2-Clause](LICENSES/BSD-2-Clause.txt), [MIT](LICENSES/MIT.txt) |
-| `zerocopy-derive` | `0.8.56` | rust | governance/rego | `BSD-2-Clause OR Apache-2.0 OR MIT` | [Apache-2.0](LICENSES/Apache-2.0.txt), [BSD-2-Clause](LICENSES/BSD-2-Clause.txt), [MIT](LICENSES/MIT.txt) |
 | `zerofrom` | `0.1.8` | rust | governance/rego | `Unicode-3.0` | [Unicode-3.0](LICENSES/Unicode-3.0.txt) |
 | `zerofrom-derive` | `0.1.7` | rust | governance/rego | `Unicode-3.0` | [Unicode-3.0](LICENSES/Unicode-3.0.txt) |
 | `zerotrie` | `0.2.5` | rust | governance/rego | `Unicode-3.0` | [Unicode-3.0](LICENSES/Unicode-3.0.txt) |
