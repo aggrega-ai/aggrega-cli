@@ -3595,9 +3595,10 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	//
 	// The per-path attribution is rekeyed onto the same full paths as it is
 	// carried over, so one key set serves both and a reader holding a path from
-	// one can ask the other about it. A path the link pass introduced carries no
-	// contributor, which is the truthful answer: it was written by that pass
-	// rather than placed by any producer.
+	// one can ask the other about it. Every path a group holds was placed through
+	// the group's file set, which recorded the contributors that placed it, and
+	// the link pass rewrites the content of files a group already holds and adds
+	// no path, so every path carries the contributors that placed it.
 	//
 	// The records are indexed by position rather than searched for: they were
 	// appended in this same order, over this same key set, so the i-th record is
