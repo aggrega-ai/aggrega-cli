@@ -535,7 +535,10 @@ func expandBindingStructured(
 			continue
 		}
 		if pillar == types.PillarInfra {
-			types.SetLeafAtPath(&out.Infra, subkey, subvalue)
+			// Copied, because the subvalue belongs to the authored annotation, which
+			// every component inheriting it shares, and a later subkey routed
+			// beneath this one writes into what is stored here.
+			types.SetLeafAtPath(&out.Infra, subkey, types.CopyTree(subvalue))
 		}
 		// A subkey routing to the other side's pillar contributes nothing here, on
 		// the reading the scalar branch states: the partition is a declared rule
@@ -601,7 +604,8 @@ func synthesizeAggregateFeatureFromAnnotation(
 				continue
 			}
 			if pillar == types.PillarValues {
-				types.SetLeafAtPath(&out.Values, subkey, subvalue)
+				// Copied for the reason the Release-side branch states.
+				types.SetLeafAtPath(&out.Values, subkey, types.CopyTree(subvalue))
 			}
 		}
 		return out, errs
