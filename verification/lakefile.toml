@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+
+name = "verification"
+defaultTargets = ["AggregaModel"]
+
+# A warning fails the build, so a proof left as `sorry` cannot pass, and no
+# variable is bound implicitly.
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+
+# The library has two roots: AggregaModel imports every module of the model,
+# and AggregaModel.Audit imports AggregaModel and checks what it reaches.
+[[lean_lib]]
+name = "AggregaModel"
+roots = ["AggregaModel", "AggregaModel.Audit"]

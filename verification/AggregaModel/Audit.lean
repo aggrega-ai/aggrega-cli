@@ -1,0 +1,122 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 Cognitio s.r.l.
+
+import Lean
+import AggregaModel
+
+/-!
+# The proof audit
+
+`Audit.theorems` lists every theorem the model states, by its full name. Building this module
+runs `Audit.check`, which fails the build, naming each fault, when
+
+- the list is empty;
+- a listed name is not a theorem declared in a module of the model;
+- a listed theorem rests on an axiom other than Lean's standard three, `propext`,
+  `Classical.choice` and `Quot.sound`, as `Lean.collectAxioms` reports it (a proof left as `sorry`
+  rests on `sorryAx`);
+- a module of the model declares an axiom.
+
+The modules of the model are `AggregaModel`, the modules under it that this module imports, and
+this module. It imports `AggregaModel`, the library's other root, so the audit reaches every
+module that root imports. The lakefile sets `warningAsError`, so a `sorry` already fails the
+module that holds it; the audit also refuses a `sorry` where that option is turned off, and it
+refuses an axiom, which no warning reports.
+-/
+
+open Lean Elab Command
+
+namespace Audit
+
+/-- Every theorem the model states, by its full name. -/
+def theorems : List Name := [
+  `OMap.eq_of_entries,
+  `OMap.keys_nodup,
+  `OMap.keys_empty,
+  `OMap.get?_empty,
+  `OMap.mem_keys_iff_isSome,
+  `OMap.get?_eq_none_iff,
+  `OMap.get?_eq_some_iff,
+  `OMap.get?_set,
+  `OMap.get?_set_self,
+  `OMap.get?_set_ne,
+  `OMap.keys_set_mem,
+  `OMap.keys_set_not_mem,
+  `OMap.mem_keys_set,
+  `OMap.get?_delete,
+  `OMap.keys_delete,
+  `OMap.get?_filter,
+  `OMap.keys_filter,
+  `OMap.get?_map,
+  `OMap.keys_map,
+  `OMap.ext,
+  `OMap.ofPairs_ok_iff,
+  `OMap.entries_of_ofPairs,
+  `OMap.ofPairs_entries
+]
+
+/-- The axioms a listed theorem may rest on. -/
+def standardAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
+
+/-- Whether `mod` is a module of the model: `AggregaModel` or a module under it. -/
+def isModelModule (mod : Name) : Bool := (`AggregaModel).isPrefixOf mod
+
+/-- The module that declares `n`: an imported module, or the module being built. -/
+def moduleOf (env : Environment) (n : Name) : Name :=
+  match env.getModuleIdxFor? n with
+  | some idx => env.header.moduleNames[idx.toNat]?.getD .anonymous
+  | none => env.mainModule
+
+/-- Every axiom declared in a module of the model, with the module that declares it. -/
+def declaredAxioms (env : Environment) : Array (Name × Name) := Id.run do
+  let mut found := #[]
+  for mod in env.header.moduleNames, data in env.header.moduleData do
+    if isModelModule mod then
+      for c in data.constants do
+        if c matches .axiomInfo _ then
+          found := found.push (c.name, mod)
+  if isModelModule env.mainModule then
+    found := env.constants.foldStage2
+      (fun (acc : Array (Name × Name)) n c =>
+        if c matches .axiomInfo _ then acc.push (n, env.mainModule) else acc)
+      found
+  return found
+
+/-- What the audit refuses, one line per fault; empty when every check holds. -/
+def findings : CommandElabM (Array String) := do
+  let env ← getEnv
+  let mut out := #[]
+  if theorems.isEmpty then
+    out := out.push "the audit lists no theorem"
+  for n in theorems do
+    match env.find? n with
+    | none =>
+      out := out.push s!"{n} is listed, and no declaration has that name"
+    | some (.thmInfo _) =>
+      if !isModelModule (moduleOf env n) then
+        out := out.push s!"{n} is listed, and it is declared in {moduleOf env n}, outside the model"
+      else
+        let axioms ← collectAxioms n
+        if axioms.contains ``sorryAx then
+          out := out.push s!"{n} is not proved: its proof uses sorry"
+        else
+          let foreign := axioms.filter (fun a => !standardAxioms.contains a)
+          unless foreign.isEmpty do
+            let named := ", ".intercalate (foreign.toList.map toString)
+            out := out.push
+              s!"{n} rests on {named}, beyond propext, Classical.choice and Quot.sound"
+    | some _ =>
+      out := out.push s!"{n} is listed, and it is not a theorem"
+  for (ax, mod) in declaredAxioms env do
+    out := out.push s!"the axiom {ax} is declared in {mod}; a module of the model declares none"
+  return out
+
+/-- Throws, naming every fault, unless the audit finds none. -/
+def check : CommandElabM Unit := do
+  let faults ← findings
+  unless faults.isEmpty do
+    throwError "the proof audit fails:\n{"\n".intercalate faults.toList}"
+
+end Audit
+
+run_cmd Audit.check
