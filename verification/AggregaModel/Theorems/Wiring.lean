@@ -19,6 +19,36 @@ An entry whose `in:` is empty is read by no delivery and never reaches these map
 
 `mechanism_order` states the order of the pipe's mechanisms and `all_order` the order and values of
 its merged view `.all`.
+
+`noninterference` states that a component's pipe and its `uses` read the provides of no component
+but itself and the targets of its connections: its own provides, because its own injection block
+reads them, and its targets', because its connections do. `uses_projection` states what `uses`
+holds: the component's connections to nodes, each under its alias, with its target's provides
+narrowed to the target's declaration. `stamp_only_delivered` states what the cross-boundary
+placeholder stamp changes: only a value the pipe holds under a key a firing connection names, which
+takes that connection's placeholder. `stamp_replaces_delivered` adds that, under the conditions
+completeness needs, such a value is one the connection delivered.
+
+## Routes beyond a component's own connections
+
+Four more routes carry a component's provides, or rewrite what a pipe holds, and each stands as
+follows.
+
+- A FeatureRecipe rendering once for its boundary reads every connection with an end in that
+  boundary, with the target's whole provides. Where a component's connection is drawn by an
+  attachment bound to such a FeatureRecipe, the connection reads that FeatureRecipe's evaluation
+  written over its target's provides (`edgeBag`). This is a route the author declares by attaching
+  the FeatureRecipe, and `noninterference` covers it: it holds that evaluation fixed for each of the
+  component's connections.
+- A Feature attached to a component reads, in its own render, the provides of each component that
+  connects to it, narrowed to that component's declaration. This reaches the attachments of the
+  connection's target, not the pipe or the `uses` of the component that connects; the theorems here
+  do not cover it.
+- The provider's link exports receive the provides of each connection the cross-boundary link pass
+  wires, to shape a provider-native reference in place of the placeholder the stamp wrote; the
+  theorems here do not cover them.
+- An attached FeatureRecipe's `injectMapping` may rewrite the pipe after the three deliveries.
+  `nodePipes` is the pipe before those overlays, and the stamp runs after them.
 -/
 
 namespace Wiring
@@ -839,5 +869,711 @@ theorem all_order (p : Pipe) (k : String) :
   refine ⟨?_, ?_⟩
   · rw [get?_foldSources, OMap.get?_empty, Option.or_none]
   · rw [keys_foldSources, OMap.keys_empty]
+
+/-! ## Supporting lemmas for the views of the connections -/
+
+section Views
+
+private theorem foldl_congr_of_mem {α β : Type} {f g : β → α → β} :
+    ∀ (l : List α) (b : β), (∀ x ∈ l, ∀ b, f b x = g b x) → l.foldl f b = l.foldl g b
+  | [], _, _ => rfl
+  | x :: rest, b, h => by
+    rw [List.foldl_cons, List.foldl_cons, h x List.mem_cons_self b]
+    exact foldl_congr_of_mem rest _ (fun y hy => h y (List.mem_cons_of_mem _ hy))
+
+private theorem mem_of_mem_zipIdx {edges : List Edge} {e : Edge} {i : Nat}
+    (h : (e, i) ∈ edges.zipIdx) : e ∈ edges := by
+  have hfst : edges.zipIdx.map Prod.fst = edges := List.zipIdx_map_fst 0 edges
+  rw [← hfst]
+  exact List.mem_map_of_mem (f := Prod.fst) h
+
+private theorem edgePipe_congr {provides provides' : String → Option Bag}
+    {augment augment' : Nat → Option Bag} {edges : List Edge} {c : String} (start : Pipe)
+    (htargets : ∀ e ∈ edges, e.source = c → provides e.target = provides' e.target)
+    (haugment : ∀ e i, (e, i) ∈ edges.zipIdx → e.source = c → augment i = augment' i) :
+    edgePipe provides augment edges c start = edgePipe provides' augment' edges c start := by
+  unfold edgePipe
+  congr 1
+  apply foldl_congr_of_mem
+  intro ei hmem p
+  obtain ⟨e, i⟩ := ei
+  unfold deliverEdge
+  dsimp only
+  by_cases hs : e.source = c
+  · have hb : edgeBag provides augment e i = edgeBag provides' augment' e i := by
+      unfold edgeBag
+      rw [haugment e i hmem hs, htargets e (mem_of_mem_zipIdx hmem) hs]
+    rw [hb]
+  · simp [hs]
+
+private theorem source_of_projected {nodes : List String} {c : String} {e : Edge}
+    (h : projected nodes c e = true) : e.source = c := by
+  simp only [projected, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact h.1
+
+private theorem uses_congr {provides provides' : String → Option Bag}
+    {declared declared' : String → Option (List String)} {nodes : List String} {edges : List Edge}
+    {c : String}
+    (htargets : ∀ e ∈ edges, e.source = c → provides e.target = provides' e.target)
+    (hdeclared : ∀ e ∈ edges, e.source = c → declared e.target = declared' e.target) :
+    uses provides declared nodes edges c = uses provides' declared' nodes edges c := by
+  unfold uses
+  apply foldl_congr_of_mem
+  intro e he acc
+  by_cases hp : projected nodes c e = true
+  · have hs := source_of_projected hp
+    have hu : useOf provides declared e = useOf provides' declared' e := by
+      unfold useOf narrow
+      rw [hdeclared e he hs, htargets e he hs]
+    simp [hp, hu]
+  · simp [hp]
+
+private theorem firstPositions_fresh :
+    ∀ (acc l : List String), (acc ++ l).Nodup → firstPositions acc l = acc ++ l
+  | acc, [], _ => by rw [firstPositions_nil, List.append_nil]
+  | acc, n :: rest, h => by
+    have hn : n ∉ acc := fun hm => (List.nodup_append.mp h).2.2 n hm n List.mem_cons_self rfl
+    rw [firstPositions_cons, ite_eq_right hn,
+      firstPositions_fresh (acc ++ [n]) rest (by simpa using h)]
+    simp
+
+end Views
+
+/-! ## Non-interference -/
+
+/-- A component's pipe and its `uses` read no provides but its own and those of its connections'
+targets. Where two builds agree on component `c`'s own provides, on the provides and the declaration
+of the target of each of `c`'s connections, and on the bag a FeatureRecipe rendering once for its
+boundary adds for each of `c`'s connections, `c`'s pipe at every stage and its `uses` are the same in
+both. `c`'s own injection block and its attachments' blocks, each with the evaluation it is read
+against, are the same in both. -/
+theorem noninterference {entries : SelfEntries} {blocks : List AttachmentInjectBlock}
+    {nodes : List String} {edges : List Edge} {c : String}
+    {provides provides' : String → Option Bag} {augment augment' : Nat → Option Bag}
+    {declared declared' : String → Option (List String)}
+    (hown : provides c = provides' c)
+    (htargets : ∀ e ∈ edges, e.source = c → provides e.target = provides' e.target)
+    (haugment : ∀ e i, (e, i) ∈ edges.zipIdx → e.source = c → augment i = augment' i)
+    (hdeclared : ∀ e ∈ edges, e.source = c → declared e.target = declared' e.target) :
+    nodePipes entries blocks provides augment edges c =
+        nodePipes entries blocks provides' augment' edges c ∧
+      uses provides declared nodes edges c = uses provides' declared' nodes edges c := by
+  refine ⟨?_, uses_congr htargets hdeclared⟩
+  have hself : selfPipe entries ((provides c).getD OMap.empty) =
+      selfPipe entries ((provides' c).getD OMap.empty) := by rw [hown]
+  simp only [nodePipes]
+  rw [hself, edgePipe_congr _ htargets haugment]
+
+/-! ## The uses projection -/
+
+/-- No two of component `c`'s connections to nodes are held under one key in its `uses`. -/
+structure AliasesUnique (nodes : List String) (edges : List Edge) (c : String) : Prop where
+  /-- `duplicate-connection-alias` (E0319) refuses a connection of a component under an alias another
+  connection of the component already holds, on any socket. The key `uses` holds a connection to a
+  node under is that alias: a keyed entry's alias is a name the schemas require to be non-empty, and
+  a list entry's alias is its target as written, which names a node only where it is not empty. -/
+  distinct : ((edges.filter (projected nodes c)).map connectionAlias).Nodup
+
+/-- Where no two of component `c`'s connections to nodes share an alias, `uses` holds exactly those
+connections, in the graph's order: each under its alias, or its target where it carries none, with
+its target, its socket, and its target's provides narrowed to the target's declaration. -/
+theorem uses_projection {provides : String → Option Bag} {declared : String → Option (List String)}
+    {nodes : List String} {edges : List Edge} {c : String} (hu : AliasesUnique nodes edges c) :
+    (uses provides declared nodes edges c).entries =
+      (edges.filter (projected nodes c)).map
+        (fun e => (connectionAlias e, useOf provides declared e)) := by
+  have hkeys : ((edges.filter (projected nodes c)).map
+      (fun e => (connectionAlias e, useOf provides declared e))).map Prod.fst =
+        (edges.filter (projected nodes c)).map connectionAlias := by
+    simp [List.map_map]
+  have hnd : (((edges.filter (projected nodes c)).map
+      (fun e => (connectionAlias e, useOf provides declared e))).map Prod.fst).Nodup := by
+    rw [hkeys]
+    exact hu.distinct
+  have hfold : uses provides declared nodes edges c = foldSet OMap.empty
+      ((edges.filter (projected nodes c)).map
+        (fun e => (connectionAlias e, useOf provides declared e))) := by
+    unfold uses foldSet
+    rw [List.foldl_map, List.foldl_filter]
+  have h := OMap.ext (m₁ := uses provides declared nodes edges c) (m₂ := ⟨_, hnd⟩) ?_ ?_
+  · exact congrArg OMap.entries h
+  · rw [hfold, keys_foldSet, OMap.keys_empty, firstPositions_fresh [] _ (by simpa using hnd)]
+    rfl
+  · intro k
+    rw [hfold, get?_foldSet k OMap.empty _ hnd, OMap.get?_empty, Option.or_none]
+    rfl
+
+/-! ## The cross-boundary placeholder stamp -/
+
+section Stamp
+
+/-! ### Folds that carry a flag -/
+
+private theorem foldl_flag_mono {α β : Type} (f : β × Bool → α → β × Bool)
+    (hmono : ∀ acc x, acc.2 = true → (f acc x).2 = true) :
+    ∀ (l : List α) (acc : β × Bool), acc.2 = true → (l.foldl f acc).2 = true
+  | [], _, h => h
+  | x :: rest, acc, h => foldl_flag_mono f hmono rest (f acc x) (hmono acc x h)
+
+private theorem foldl_unflagged {α β : Type} (f : β × Bool → α → β × Bool)
+    (hmono : ∀ acc x, acc.2 = true → (f acc x).2 = true)
+    (hkeep : ∀ acc x, (f acc x).2 = false → f acc x = acc) :
+    ∀ (l : List α) (acc : β × Bool), (l.foldl f acc).2 = false → l.foldl f acc = acc
+  | [], _, _ => rfl
+  | x :: rest, acc, h => by
+    rw [List.foldl_cons] at h ⊢
+    have hx : (f acc x).2 = false := by
+      cases hfx : (f acc x).2 with
+      | false => rfl
+      | true =>
+        rw [foldl_flag_mono f hmono rest (f acc x) hfx] at h
+        cases h
+    rw [foldl_unflagged f hmono hkeep rest (f acc x) h, hkeep acc x hx]
+
+private theorem foldl_keeps {α β γ : Type} (f : β × Bool → α → β × Bool) (g : β → γ)
+    (h : ∀ acc x, g (f acc x).1 = g acc.1) :
+    ∀ (l : List α) (acc : β × Bool), g (l.foldl f acc).1 = g acc.1
+  | [], _ => rfl
+  | x :: rest, acc => by
+    rw [List.foldl_cons, foldl_keeps f g h rest (f acc x), h acc x]
+
+/-! ### One mechanism's map -/
+
+private theorem stampKey_mono (ph : String → String) (acc : Bag × Bool) (kp : String × String)
+    (h : acc.2 = true) : (stampKey ph acc kp).2 = true := by
+  unfold stampKey
+  split
+  · rfl
+  · exact h
+
+private theorem stampKey_keep (ph : String → String) (acc : Bag × Bool) (kp : String × String)
+    (h : (stampKey ph acc kp).2 = false) : stampKey ph acc kp = acc := by
+  by_cases hs : (acc.1.get? kp.1).isSome = true
+  · simp [stampKey, hs] at h
+  · simp [stampKey, hs]
+
+private theorem stampKey_keys (ph : String → String) (acc : Bag × Bool) (kp : String × String) :
+    (stampKey ph acc kp).1.keys = acc.1.keys := by
+  by_cases hs : (acc.1.get? kp.1).isSome = true
+  · simp only [stampKey, hs, ite_true]
+    exact OMap.keys_set_mem (OMap.mem_keys_iff_isSome.mpr hs)
+  · simp [stampKey, hs]
+
+private theorem get?_stampKeyFold (ph : String → String) (k : String) :
+    ∀ (acc : Bag × Bool) (l : List (String × String)), (l.map Prod.fst).Nodup →
+      (l.foldl (stampKey ph) acc).1.get? k =
+        (acc.1.get? k).map (fun v => ((OMap.lookup k l).map ph).getD v)
+  | acc, [], _ => by simp [OMap.lookup]
+  | acc, (k₀, p₀) :: rest, hnd => by
+    rw [List.foldl_cons]
+    simp only [List.map_cons, List.nodup_cons] at hnd
+    rw [get?_stampKeyFold ph k _ rest hnd.2]
+    by_cases hk : k₀ = k
+    · subst hk
+      rw [lookup_eq_none hnd.2 hnd.1, lookup_cons_self]
+      cases hg : acc.1.get? k₀ with
+      | none => simp [stampKey, hg]
+      | some w => simp [stampKey, hg]
+    · rw [lookup_cons_ne hk]
+      by_cases hs : (acc.1.get? k₀).isSome = true
+      · simp [stampKey, hs, OMap.get?_set_ne (Ne.symm hk)]
+      · simp [stampKey, hs]
+
+private theorem stampKeyFold_flag (ph : String → String) :
+    ∀ (acc : Bag × Bool) (l : List (String × String)),
+      (l.foldl (stampKey ph) acc).2 = true →
+        acc.2 = true ∨ ∃ kp ∈ l, (acc.1.get? kp.1).isSome = true
+  | acc, [], h => Or.inl h
+  | acc, kp :: rest, h => by
+    rw [List.foldl_cons] at h
+    by_cases hs : (acc.1.get? kp.1).isSome = true
+    · exact Or.inr ⟨kp, List.mem_cons_self, hs⟩
+    · have hst : stampKey ph acc kp = acc := by simp [stampKey, hs]
+      rw [hst] at h
+      rcases stampKeyFold_flag ph acc rest h with h | ⟨kp', hm, hs'⟩
+      · exact Or.inl h
+      · exact Or.inr ⟨kp', List.mem_cons_of_mem _ hm, hs'⟩
+
+private theorem get?_stampKeys (ph : String → String) (dest : Bag) (km : OMap String) (k : String) :
+    (stampKeys ph dest km).1.get? k = (dest.get? k).map (fun v => ((km.get? k).map ph).getD v) :=
+  get?_stampKeyFold ph k (dest, false) km.entries km.distinct
+
+private theorem keys_stampKeys (ph : String → String) (dest : Bag) (km : OMap String) :
+    (stampKeys ph dest km).1.keys = dest.keys :=
+  foldl_keeps (stampKey ph) OMap.keys (stampKey_keys ph) km.entries (dest, false)
+
+private theorem stampKeys_unflagged (ph : String → String) (dest : Bag) (km : OMap String)
+    (h : (stampKeys ph dest km).2 = false) : (stampKeys ph dest km).1 = dest := by
+  unfold stampKeys at h ⊢
+  rw [foldl_unflagged (stampKey ph) (stampKey_mono ph) (stampKey_keep ph) km.entries (dest, false)
+    h]
+
+private theorem mech_of_stamped {ph : String → String} {q : Pipe} {n : String} {km : OMap String}
+    (h : (stampKeys ph (q.held n) km).2 = true) : q.mech n = some (q.held n) := by
+  rcases stampKeyFold_flag ph (q.held n, false) km.entries h with h | ⟨kp, _, hs⟩
+  · cases h
+  · unfold Pipe.held at hs ⊢
+    cases hm : q.mech n with
+    | none =>
+      rw [hm] at hs
+      simp at hs
+    | some b => rfl
+
+/-! ### One mechanism of a connection -/
+
+private theorem all_update (p : Pipe) (n : String) (f : Bag → Bag) :
+    (p.update n f).all = p.all := by
+  unfold Pipe.update
+  split
+  · rfl
+  · split
+    · rfl
+    · split <;> rfl
+
+private theorem mech_stampMechanism_ne (placeholder : LinkKey → String) (e : Edge)
+    (acc : Pipe × Bool) (n : String) (km : OMap String) {m : String} (h : m ≠ n) :
+    (stampMechanism placeholder e acc (n, km)).1.mech m = acc.1.mech m := by
+  dsimp only [stampMechanism]
+  split
+  · exact (mech_update _ _ _ _).trans (ite_eq_right h)
+  · rfl
+
+private theorem get_stampMechanism (placeholder : LinkKey → String) (e : Edge) (acc : Pipe × Bool)
+    (n : String) (km : OMap String) (m k : String) :
+    (stampMechanism placeholder e acc (n, km)).1.get m k =
+      if m = n then
+        (stampKeys (fun pk => placeholder (linkKey e pk)) (acc.1.held n) km).1.get? k
+      else acc.1.get m k := by
+  dsimp only [stampMechanism]
+  split
+  · unfold Pipe.get
+    rw [mech_update]
+    by_cases hm : m = n
+    · simp [hm]
+    · simp [hm]
+  · rename_i hr
+    by_cases hm : m = n
+    · subst hm
+      rw [ite_eq_left rfl, stampKeys_unflagged _ _ _ (by simpa using hr), held_eq_get]
+    · rw [ite_eq_right hm]
+
+private theorem mech_keys_stampMechanism (placeholder : LinkKey → String) (e : Edge)
+    (acc : Pipe × Bool) (n : String) (km : OMap String) (m : String) :
+    ((stampMechanism placeholder e acc (n, km)).1.mech m).map OMap.keys =
+      (acc.1.mech m).map OMap.keys := by
+  by_cases hm : m = n
+  · subst hm
+    dsimp only [stampMechanism]
+    split
+    · rename_i hr
+      rw [mech_update, ite_eq_left rfl, mech_of_stamped hr]
+      simp only [Option.map_some]
+      rw [keys_stampKeys]
+    · rfl
+  · rw [mech_stampMechanism_ne _ _ _ _ _ hm]
+
+private theorem additional_keys_stampMechanism (placeholder : LinkKey → String) (e : Edge)
+    (acc : Pipe × Bool) (n : String) (km : OMap String) :
+    (stampMechanism placeholder e acc (n, km)).1.additional.keys =
+      acc.1.additional.keys := by
+  dsimp only [stampMechanism]
+  split
+  · rename_i hr
+    have hmech := mech_of_stamped hr
+    dsimp only
+    rw [additional_update]
+    cases hc : isCore n
+    · have h1 : n ≠ "env" ∧ n ≠ "file" ∧ n ≠ "arg" := by
+        simpa [isCore, coreMechanisms] using hc
+      have hget : acc.1.mech n = acc.1.additional.get? n := by
+        unfold Pipe.mech
+        simp [h1.1, h1.2.1, h1.2.2]
+      rw [hget] at hmech
+      have hmem : n ∈ acc.1.additional.keys := OMap.mem_keys_iff_isSome.mpr (by rw [hmech]; rfl)
+      simp [firstPositions_cons, firstPositions_nil, hmem]
+    · simp
+  · rfl
+
+private theorem all_stampMechanism (placeholder : LinkKey → String) (e : Edge) (acc : Pipe × Bool)
+    (n : String) (km : OMap String) :
+    (stampMechanism placeholder e acc (n, km)).1.all = acc.1.all := by
+  dsimp only [stampMechanism]
+  split
+  · exact all_update _ _ _
+  · rfl
+
+private theorem stampMechanism_mono (placeholder : LinkKey → String) (e : Edge)
+    (acc : Pipe × Bool) (mk : String × OMap String) (h : acc.2 = true) :
+    (stampMechanism placeholder e acc mk).2 = true := by
+  dsimp only [stampMechanism]
+  split
+  · rfl
+  · exact h
+
+private theorem stampMechanism_keep (placeholder : LinkKey → String) (e : Edge)
+    (acc : Pipe × Bool) (mk : String × OMap String)
+    (h : (stampMechanism placeholder e acc mk).2 = false) :
+    stampMechanism placeholder e acc mk = acc := by
+  dsimp only [stampMechanism] at h ⊢
+  split
+  · rename_i hr
+    rw [ite_eq_left hr] at h
+    cases h
+  · rfl
+
+/-! ### One connection -/
+
+/-- What connection `e`'s mapping names local key `k` under mechanism `m` as. -/
+private def edgeName (e : Edge) (m k : String) : Option String :=
+  ((edgeMapping e).get? m).bind (fun km => km.get? k)
+
+private theorem edgeName_isSome {e : Edge} {m k : String} :
+    (edgeName e m k).isSome = true ↔ Names (edgeMapping e) m k := by
+  unfold edgeName Names
+  cases hm : (edgeMapping e).get? m with
+  | none => simp
+  | some km =>
+    cases hk : km.get? k with
+    | none => simp [hk]
+    | some p => simp [hk]
+
+private theorem get_stampMechanismFold (placeholder : LinkKey → String) (e : Edge) (m k : String) :
+    ∀ (acc : Pipe × Bool) (l : List (String × OMap String)), (l.map Prod.fst).Nodup →
+      (l.foldl (stampMechanism placeholder e) acc).1.get m k =
+        match OMap.lookup m l with
+        | some km => (stampKeys (fun pk => placeholder (linkKey e pk)) (acc.1.held m) km).1.get? k
+        | none => acc.1.get m k
+  | acc, [], _ => rfl
+  | acc, (n, km₀) :: rest, hnd => by
+    rw [List.foldl_cons]
+    simp only [List.map_cons, List.nodup_cons] at hnd
+    rw [get_stampMechanismFold placeholder e m k _ rest hnd.2]
+    by_cases hmn : n = m
+    · subst hmn
+      rw [lookup_eq_none hnd.2 hnd.1, lookup_cons_self]
+      dsimp only
+      rw [get_stampMechanism, ite_eq_left rfl]
+    · rw [lookup_cons_ne hmn]
+      have hheld : (stampMechanism placeholder e acc (n, km₀)).1.held m = acc.1.held m := by
+        unfold Pipe.held
+        rw [mech_stampMechanism_ne _ _ _ _ _ (Ne.symm hmn)]
+      cases OMap.lookup m rest with
+      | some km => simp only [hheld]
+      | none =>
+        dsimp only
+        rw [get_stampMechanism, ite_eq_right (Ne.symm hmn)]
+
+private theorem get_stampEdge (placeholder : LinkKey → String) (acc : Pipe × Bool) (e : Edge)
+    (m k : String) :
+    (stampEdge placeholder acc e).1.get m k =
+      (acc.1.get m k).map
+        (fun v => ((edgeName e m k).map (fun pk => placeholder (linkKey e pk))).getD v) := by
+  unfold stampEdge
+  rw [get_stampMechanismFold placeholder e m k acc _ (nodup_mechanisms _), lookup_mechanisms]
+  unfold edgeName
+  cases (edgeMapping e).get? m with
+  | none => simp
+  | some km =>
+    dsimp only
+    rw [get?_stampKeys, held_eq_get]
+    rfl
+
+private theorem stampEdge_keeps {γ : Type} (placeholder : LinkKey → String) (g : Pipe → γ)
+    (h : ∀ (e : Edge) (acc : Pipe × Bool) (n : String) (km : OMap String),
+      g (stampMechanism placeholder e acc (n, km)).1 = g acc.1)
+    (acc : Pipe × Bool) (e : Edge) : g (stampEdge placeholder acc e).1 = g acc.1 :=
+  foldl_keeps (stampMechanism placeholder e) g (fun acc' x => h e acc' x.1 x.2) _ acc
+
+private theorem stampEdge_mono (placeholder : LinkKey → String) (acc : Pipe × Bool) (e : Edge)
+    (h : acc.2 = true) : (stampEdge placeholder acc e).2 = true :=
+  foldl_flag_mono (stampMechanism placeholder e) (stampMechanism_mono placeholder e) _ acc h
+
+private theorem stampEdge_keep (placeholder : LinkKey → String) (acc : Pipe × Bool) (e : Edge)
+    (h : (stampEdge placeholder acc e).2 = false) : stampEdge placeholder acc e = acc :=
+  foldl_unflagged (stampMechanism placeholder e) (stampMechanism_mono placeholder e)
+    (stampMechanism_keep placeholder e) _ acc h
+
+/-! ### The connections of the component -/
+
+variable (placeholder : LinkKey → String) (firing : Edge → Nat → Bool) (c : String)
+
+private theorem stampStep_mono (acc : Pipe × Bool) (ei : Edge × Nat) (h : acc.2 = true) :
+    (stampStep placeholder firing c acc ei).2 = true := by
+  unfold stampStep
+  split
+  · exact stampEdge_mono placeholder acc ei.1 h
+  · exact h
+
+private theorem stampStep_keep (acc : Pipe × Bool) (ei : Edge × Nat)
+    (h : (stampStep placeholder firing c acc ei).2 = false) :
+    stampStep placeholder firing c acc ei = acc := by
+  unfold stampStep at h ⊢
+  split
+  · rename_i hc
+    rw [ite_eq_left hc] at h
+    exact stampEdge_keep placeholder acc ei.1 h
+  · rfl
+
+private theorem stampFold_keeps {γ : Type} (g : Pipe → γ)
+    (h : ∀ (e : Edge) (acc : Pipe × Bool) (n : String) (km : OMap String),
+      g (stampMechanism placeholder e acc (n, km)).1 = g acc.1) :
+    ∀ (L : List (Edge × Nat)) (acc : Pipe × Bool),
+      g (L.foldl (stampStep placeholder firing c) acc).1 = g acc.1 :=
+  foldl_keeps _ g (fun acc ei => by
+    unfold stampStep
+    split
+    · exact stampEdge_keeps placeholder g h acc ei.1
+    · rfl)
+
+/-- The value one connection leaves at `m` and `k` over a held value `v`: its placeholder for the
+provides key it names the key as, where it fires for `c` and names the key, and `v` otherwise. -/
+private def stampedStep (m k : String) (v : String) (ei : Edge × Nat) : String :=
+  if ei.1.source = c ∧ firing ei.1 ei.2 = true then
+    ((edgeName ei.1 m k).map (fun pk => placeholder (linkKey ei.1 pk))).getD v
+  else v
+
+/-- The value the connections `L`, in order, leave at `m` and `k` over a held value `v`. -/
+private def stampedValue (m k : String) (L : List (Edge × Nat)) (v : String) : String :=
+  L.foldl (stampedStep placeholder firing c m k) v
+
+private theorem stampedValue_cons (m k : String) (ei : Edge × Nat) (rest : List (Edge × Nat))
+    (v : String) :
+    stampedValue placeholder firing c m k (ei :: rest) v =
+      stampedValue placeholder firing c m k rest (stampedStep placeholder firing c m k v ei) := rfl
+
+private theorem get_stampFold (m k : String) :
+    ∀ (acc : Pipe × Bool) (L : List (Edge × Nat)),
+      (L.foldl (stampStep placeholder firing c) acc).1.get m k =
+        (acc.1.get m k).map (stampedValue placeholder firing c m k L)
+  | acc, [] => by
+    rw [List.foldl_nil]
+    cases acc.1.get m k <;> rfl
+  | acc, (e, i) :: rest => by
+    rw [List.foldl_cons, get_stampFold m k _ rest]
+    by_cases hf : e.source = c ∧ firing e i = true
+    · have hstep : stampStep placeholder firing c acc (e, i) = stampEdge placeholder acc e := by
+        unfold stampStep
+        exact ite_eq_left hf
+      rw [hstep, get_stampEdge]
+      cases acc.1.get m k with
+      | none => rfl
+      | some v =>
+        simp only [Option.map_some]
+        rw [stampedValue_cons]
+        unfold stampedStep
+        dsimp only
+        rw [ite_eq_left hf]
+    · have hstep : stampStep placeholder firing c acc (e, i) = acc := by
+        unfold stampStep
+        exact ite_eq_right hf
+      rw [hstep]
+      cases acc.1.get m k with
+      | none => rfl
+      | some v =>
+        simp only [Option.map_some]
+        rw [stampedValue_cons]
+        unfold stampedStep
+        dsimp only
+        rw [ite_eq_right hf]
+
+private theorem stampedValue_unnamed (m k : String) :
+    ∀ (L : List (Edge × Nat)) (v : String),
+      (∀ e i, (e, i) ∈ L → e.source = c → firing e i = true → ¬ Names (edgeMapping e) m k) →
+        stampedValue placeholder firing c m k L v = v
+  | [], _, _ => rfl
+  | (e, i) :: rest, v, h => by
+    rw [stampedValue_cons]
+    have hv : stampedStep placeholder firing c m k v (e, i) = v := by
+      unfold stampedStep
+      dsimp only
+      by_cases hf : e.source = c ∧ firing e i = true
+      · rw [ite_eq_left hf]
+        cases hname : edgeName e m k with
+        | none => rfl
+        | some pk =>
+          exact absurd (edgeName_isSome.mp (by rw [hname]; rfl))
+            (h e i List.mem_cons_self hf.1 hf.2)
+      · rw [ite_eq_right hf]
+    rw [hv]
+    exact stampedValue_unnamed m k rest v (fun e' i' hm => h e' i' (List.mem_cons_of_mem _ hm))
+
+private theorem zipIdx_pairwise_lt {α : Type} :
+    ∀ (l : List α) (k : Nat), (l.zipIdx k).Pairwise (fun a b => a.2 < b.2)
+  | [], _ => List.Pairwise.nil
+  | _ :: rest, k => by
+    rw [List.zipIdx_cons, List.pairwise_cons]
+    refine ⟨fun b hb => ?_, zipIdx_pairwise_lt rest (k + 1)⟩
+    have := List.le_snd_of_mem_zipIdx hb
+    simp only
+    omega
+
+private theorem stampedValue_last (m k : String) {e : Edge} {i : Nat} {pk : String}
+    (hs : e.source = c) (hf : firing e i = true) (hname : edgeName e m k = some pk) :
+    ∀ (L : List (Edge × Nat)) (v : String), L.Pairwise (fun a b => a.2 < b.2) → (e, i) ∈ L →
+      (∀ e' i', (e', i') ∈ L → i < i' → e'.source = c → firing e' i' = true →
+        ¬ Names (edgeMapping e') m k) →
+        stampedValue placeholder firing c m k L v = placeholder (linkKey e pk)
+  | [], _, _, hmem, _ => by simp at hmem
+  | (e₀, i₀) :: rest, v, hpw, hmem, hlater => by
+    rw [List.pairwise_cons] at hpw
+    rw [stampedValue_cons]
+    rcases List.mem_cons.mp hmem with heq | hrest
+    · simp only [Prod.mk.injEq] at heq
+      obtain ⟨rfl, rfl⟩ := heq
+      have hstep : stampedStep placeholder firing c m k v (e, i) = placeholder (linkKey e pk) := by
+        unfold stampedStep
+        dsimp only
+        rw [ite_eq_left ⟨hs, hf⟩, hname]
+        rfl
+      rw [hstep]
+      apply stampedValue_unnamed
+      intro e' i' hm' hs' hf'
+      exact hlater e' i' (List.mem_cons_of_mem _ hm') (hpw.1 (e', i') hm') hs' hf'
+    · exact stampedValue_last m k hs hf hname rest _ hpw.2 hrest
+        (fun e' i' hm' => hlater e' i' (List.mem_cons_of_mem _ hm'))
+
+/-- The stamp's fold over the graph's edges, with whether any value changed. -/
+private def stampFold (edges : List Edge) (p : Pipe) : Pipe × Bool :=
+  edges.zipIdx.foldl (stampStep placeholder firing c) (p, false)
+
+private theorem stamp_eq (edges : List Edge) (p : Pipe) :
+    stamp placeholder firing edges c p =
+      if (stampFold placeholder firing c edges p).2 then
+        withAll (stampFold placeholder firing c edges p).1
+      else (stampFold placeholder firing c edges p).1 := rfl
+
+private theorem stamp_keeps {γ : Type} (g : Pipe → γ) (hall : ∀ q, g (withAll q) = g q)
+    (h : ∀ (e : Edge) (acc : Pipe × Bool) (n : String) (km : OMap String),
+      g (stampMechanism placeholder e acc (n, km)).1 = g acc.1)
+    (edges : List Edge) (p : Pipe) : g (stamp placeholder firing edges c p) = g p := by
+  have hk := stampFold_keeps placeholder firing c g h edges.zipIdx (p, false)
+  rw [stamp_eq]
+  split
+  · rw [hall]
+    exact hk
+  · exact hk
+
+private theorem get_stamp (edges : List Edge) (p : Pipe) (m k : String) :
+    (stamp placeholder firing edges c p).get m k =
+      (p.get m k).map (stampedValue placeholder firing c m k edges.zipIdx) := by
+  have h := get_stampFold placeholder firing c m k (p, false) edges.zipIdx
+  rw [stamp_eq]
+  by_cases hr : (stampFold placeholder firing c edges p).2 = true
+  · rw [ite_eq_left hr, get_withAll]
+    exact h
+  · rw [ite_eq_right hr]
+    exact h
+
+end Stamp
+
+/-- What the cross-boundary placeholder stamp changes in component `c`'s pipe, under mechanism `m`
+and local key `k`:
+
+- every mechanism keeps its keys, in their order, and the pipe holds the same custom mechanisms;
+- a value changes only where the pipe held the key and a firing connection of `c` names the key under
+  the mechanism;
+- where the last firing connection of `c` in the graph's order that names the key names it as
+  provides key `pk`, the key holds that connection's placeholder for `pk`, if the pipe held it, and
+  stays absent otherwise; so where two firing connections name one key, the later one's placeholder
+  stands;
+- where the pipe's merged view `.all` was current, it is after the stamp.
+
+The stamp checks that the pipe holds the key and that the connection's mapping names it; that the
+connection delivered it is `stamp_replaces_delivered`. -/
+theorem stamp_only_delivered (placeholder : LinkKey → String) (firing : Edge → Nat → Bool)
+    (edges : List Edge) (c : String) (p : Pipe) (m k : String) :
+    ((stamp placeholder firing edges c p).mech m).map OMap.keys = (p.mech m).map OMap.keys ∧
+    (stamp placeholder firing edges c p).additional.keys = p.additional.keys ∧
+    ((stamp placeholder firing edges c p).get m k ≠ p.get m k →
+      (p.get m k).isSome ∧ ∃ e i, (e, i) ∈ edges.zipIdx ∧ e.source = c ∧ firing e i = true ∧
+        Names (edgeMapping e) m k) ∧
+    (∀ e i km pk, (e, i) ∈ edges.zipIdx → e.source = c → firing e i = true →
+      (edgeMapping e).get? m = some km → km.get? k = some pk →
+      (∀ e' i', (e', i') ∈ edges.zipIdx → i < i' → e'.source = c → firing e' i' = true →
+        ¬ Names (edgeMapping e') m k) →
+      (stamp placeholder firing edges c p).get m k =
+        (p.get m k).map (fun _ => placeholder (linkKey e pk))) ∧
+    (p.all = allOf p →
+      (stamp placeholder firing edges c p).all = allOf (stamp placeholder firing edges c p)) := by
+  have hget := get_stamp placeholder firing c edges p m k
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · exact stamp_keeps placeholder firing c (fun q => (q.mech m).map OMap.keys) (fun _ => rfl)
+      (fun e acc n km => mech_keys_stampMechanism placeholder e acc n km m) edges p
+  · exact stamp_keeps placeholder firing c (fun q => q.additional.keys) (fun _ => rfl)
+      (fun e acc n km => additional_keys_stampMechanism placeholder e acc n km) edges p
+  · intro hne
+    rw [hget] at hne
+    cases hp : p.get m k with
+    | none =>
+      rw [hp] at hne
+      exact absurd rfl hne
+    | some v =>
+      refine ⟨rfl, ?_⟩
+      by_cases hex : ∃ e i, (e, i) ∈ edges.zipIdx ∧ e.source = c ∧ firing e i = true ∧
+          Names (edgeMapping e) m k
+      · exact hex
+      · exfalso
+        apply hne
+        rw [hp, Option.map_some,
+          stampedValue_unnamed placeholder firing c m k edges.zipIdx v
+            (fun e i hm hs hf hn => hex ⟨e, i, hm, hs, hf, hn⟩)]
+  · intro e i km pk he hs hf hm hk hlater
+    rw [hget]
+    have hname : edgeName e m k = some pk := by
+      unfold edgeName
+      rw [hm]
+      exact hk
+    cases p.get m k with
+    | none => rfl
+    | some v =>
+      rw [Option.map_some, Option.map_some,
+        stampedValue_last placeholder firing c m k hs hf hname edges.zipIdx v
+          (zipIdx_pairwise_lt edges 0) he hlater]
+  · intro hall
+    rw [stamp_eq]
+    by_cases hr : (stampFold placeholder firing c edges p).2 = true
+    · rw [ite_eq_left hr]
+      rfl
+    · rw [ite_eq_right hr]
+      have hfold : stampFold placeholder firing c edges p = (p, false) :=
+        foldl_unflagged (stampStep placeholder firing c) (stampStep_mono placeholder firing c)
+          (stampStep_keep placeholder firing c) edges.zipIdx (p, false)
+          (by simpa [stampFold] using hr)
+      rw [hfold]
+      exact hall
+
+/-- Where the connections of `c` never deliver one key twice, nor a key already held, every entry of
+a connection reads a key its bag holds, and no attachment's block names a key already held, a key a
+firing connection of `c` names is one that connection delivered, and the stamp replaces that value
+with the connection's placeholder. The pipe is the one the connections and then the attachments
+delivered into `start`, which no attached FeatureRecipe's `injectMapping` rewrote. -/
+theorem stamp_replaces_delivered {provides : String → Option Bag} {augment : Nat → Option Bag}
+    {edges : List Edge} {c : String} {start : Pipe} {blocks : List AttachmentInjectBlock}
+    {placeholder : LinkKey → String} {firing : Edge → Nat → Bool}
+    {e : Edge} {i : Nat} {m k pk : String} {km : OMap String}
+    (hnc : EdgesNoCollision edges c start) (hpub : EdgesPublished provides augment edges c)
+    (hanc : AttachmentsNoCollision blocks (edgePipe provides augment edges c start))
+    (he : (e, i) ∈ edges.zipIdx) (hs : e.source = c) (hf : firing e i = true)
+    (hm : (edgeMapping e).get? m = some km) (hk : km.get? k = some pk) :
+    ∃ v, EdgeDelivers provides augment c e i m k v ∧
+      (attachmentPipe blocks (edgePipe provides augment edges c start)).get m k = some v ∧
+      (stamp placeholder firing edges c
+          (attachmentPipe blocks (edgePipe provides augment edges c start))).get m k =
+        some (placeholder (linkKey e pk)) := by
+  obtain ⟨v, hd, hv⟩ := edgePipe_every_entry_delivered hnc hpub he hs hm hk
+  have hpipe : (attachmentPipe blocks (edgePipe provides augment edges c start)).get m k = some v :=
+    attachmentPipe_complete hanc (Or.inl hv)
+  refine ⟨v, hd, hpipe, ?_⟩
+  have hlater : ∀ e' i', (e', i') ∈ edges.zipIdx → i < i' → e'.source = c →
+      firing e' i' = true → ¬ Names (edgeMapping e') m k := by
+    intro e' i' he' hii' hs' _ hn'
+    obtain ⟨hi, he₀⟩ := List.mem_zipIdx' he
+    obtain ⟨hi', he₀'⟩ := List.mem_zipIdx' he'
+    have hr := (List.pairwise_iff_getElem.mp hnc.apart) i i' hi hi' hii'
+    rw [← he₀, ← he₀'] at hr
+    exact hr hs hs' m k ⟨km, pk, hm, hk⟩ hn'
+  rw [(stamp_only_delivered placeholder firing edges c _ m k).2.2.2.1 e i km pk he hs hf hm hk
+    hlater, hpipe]
+  rfl
 
 end Wiring

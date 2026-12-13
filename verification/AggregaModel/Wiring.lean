@@ -23,6 +23,14 @@ mechanism is custom: it is present once a source names it, and empty where nothi
 resolved. A mapping's mechanisms are visited env, file, arg, then the custom ones sorted, which is
 `mechanisms`. The merged view `.all` is `allOf`.
 
+`nodePipes` gives the pipe at each of the three stages. Two more views of a component's connections
+follow them:
+
+- `uses`: the connections as its templates read them at `.context.uses`, keyed by alias, each with
+  its target's provides narrowed to the keys the target's Component declares (`narrow`).
+- `stamp`: the cross-boundary placeholder stamp, which writes a placeholder over each key the pipe
+  holds that a connection the cross-boundary link pass wires names in its mapping.
+
 Text is compared as the compiler's `sort.Strings` compares it, byte by byte: `String`'s order in
 Lean is the order of its UTF-8 bytes.
 -/
@@ -245,6 +253,108 @@ def BlockDelivers (b : AttachmentInjectBlock) (m k v : String) : Prop :=
   ∃ km p bag, b.mapping.get? m = some km ∧ km.get? k = some p ∧ b.provides = some bag ∧
     bag.get? p = some v
 
+/-! ## A component's pipe, stage by stage -/
+
+/-- Component `c`'s pipe at each stage: `self` once its own injection block delivered, reading its
+own provides (an empty bag where it has none); `edges` once its connections delivered into that; and
+`attachments` once its attachments delivered into that. It models the three deliveries `renderAll`
+runs for a node, in that order. The attached FeatureRecipes' `injectMapping` overlays and the
+cross-boundary placeholder stamp run after the last stage. -/
+def nodePipes (entries : SelfEntries) (blocks : List AttachmentInjectBlock)
+    (provides : String → Option Bag) (augment : Nat → Option Bag) (edges : List Edge) (c : String) :
+    NodePipes :=
+  let own := selfPipe entries ((provides c).getD OMap.empty)
+  let connected := edgePipe provides augment edges c own
+  { self := some own, edges := some connected,
+    attachments := some (attachmentPipe blocks connected) }
+
+/-! ## The connections as templates read them -/
+
+/-- The provides bag of `target` as a consumer reads it: where `target`'s declaration was read
+(`declared target` is `some`), only the keys its Component declares, in the bag's own order; where
+none was read, the whole bag. It models `narrowToDeclared`. -/
+def narrow (declared : String → Option (List String)) (target : String) (bag : Bag) : Bag :=
+  match declared target with
+  | some keys => bag.filter (fun k => decide (k ∈ keys))
+  | none => bag
+
+/-- The key a connection is held under in its consumer's `uses`: its alias, or its target where it
+carries none. It models `connectionAlias`. -/
+def connectionAlias (e : Edge) : String := if e.alias = "" then e.target else e.alias
+
+/-- What a consumer's templates read of connection `e`: its target, its socket, and the target's
+provides narrowed by `narrow`. A target with no provides reads an empty bag. -/
+def useOf (provides : String → Option Bag) (declared : String → Option (List String)) (e : Edge) :
+    UsesEntry :=
+  { target := e.target, socket := e.socket,
+    provides := narrow declared e.target ((provides e.target).getD OMap.empty) }
+
+/-- Whether `uses` carries connection `e` for component `c`: `c` is its source and its target is a
+node of the graph. -/
+def projected (nodes : List String) (c : String) (e : Edge) : Bool :=
+  decide (e.source = c) && decide (e.target ∈ nodes)
+
+/-- Component `c`'s connections as its templates read them at `.context.uses`: the graph's edges in
+order, skipping an edge whose source is not `c` and one whose target is not a node, each written with
+`OMap.set` under its `connectionAlias`, so an alias written twice would keep its first position and
+take the later connection's entry. It models `AssembleEnrichedUses`, before the cross-boundary link
+stamp writes read placeholders into a linked connection's provides. -/
+def uses (provides : String → Option Bag) (declared : String → Option (List String))
+    (nodes : List String) (edges : List Edge) (c : String) : OMap UsesEntry :=
+  edges.foldl
+    (fun acc e => if projected nodes c e then acc.set (connectionAlias e) (useOf provides declared e)
+      else acc)
+    OMap.empty
+
+/-! ## The cross-boundary placeholder stamp -/
+
+/-- The coordinates a placeholder for connection `e` and provides key `providesKey` stands for: the
+connection's source, target and socket, and the provides key. -/
+def linkKey (e : Edge) (providesKey : String) : LinkKey :=
+  { source := e.source, target := e.target, socket := e.socket, providesKey }
+
+/-- One local key of one mechanism's map: where the bag holds the local key, its value is replaced by
+`ph` of the provides key the map gives it, and the change is reported; a local key the bag lacks
+stays absent. -/
+def stampKey (ph : String → String) (acc : Bag × Bool) (kp : String × String) : Bag × Bool :=
+  if (acc.1.get? kp.1).isSome then (acc.1.set kp.1 (ph kp.2), true) else acc
+
+/-- Each local key of one mechanism's map, in order, into `dest`, with whether any value changed. -/
+def stampKeys (ph : String → String) (dest : Bag) (km : OMap String) : Bag × Bool :=
+  km.entries.foldl (stampKey ph) (dest, false)
+
+/-- One mechanism of connection `e`'s mapping, stamped into the bag the pipe holds under it. The bag
+is written back only where a value changed, so a custom mechanism the pipe does not hold stays
+absent; the flag records that something changed. It models one turn of the loop in
+`stampEdgeSentinels`, with the `keep` of `injectPipeMechanism`. -/
+def stampMechanism (placeholder : LinkKey → String) (e : Edge) (acc : Pipe × Bool)
+    (mk : String × OMap String) : Pipe × Bool :=
+  let r := stampKeys (fun pk => placeholder (linkKey e pk)) (acc.1.held mk.1) mk.2
+  if r.2 then (acc.1.update mk.1 (fun _ => r.1), true) else acc
+
+/-- Connection `e`'s mapping stamped into the pipe, mechanism by mechanism in the order `mechanisms`
+gives. It models `stampEdgeSentinels`. -/
+def stampEdge (placeholder : LinkKey → String) (acc : Pipe × Bool) (e : Edge) : Pipe × Bool :=
+  (mechanisms (edgeMapping e)).foldl (stampMechanism placeholder e) acc
+
+/-- One step of the stamp: the connection at position `i` of the graph is stamped when `c` is its
+source and `firing` admits it; otherwise the pipe is left as it was. -/
+def stampStep (placeholder : LinkKey → String) (firing : Edge → Nat → Bool) (c : String)
+    (acc : Pipe × Bool) (ei : Edge × Nat) : Pipe × Bool :=
+  if ei.1.source = c ∧ firing ei.1 ei.2 = true then stampEdge placeholder acc ei.1 else acc
+
+/-- Component `c`'s pipe once the cross-boundary placeholder stamp ran over it: the graph's edges in
+order, each at its position, every local key a firing connection of `c` maps that the pipe holds
+taking the placeholder of that connection and its provides key, and the merged view rebuilt where a
+value changed. `firing` says which connections the cross-boundary link pass wires (the code decides
+by the connection's source, target and socket), and `placeholder` is the placeholder text for a
+connection's coordinates and a provides key, which the code computes as a digest of the four. It
+models `stampCrossBoundaryLinkSentinels`. -/
+def stamp (placeholder : LinkKey → String) (firing : Edge → Nat → Bool) (edges : List Edge)
+    (c : String) (p : Pipe) : Pipe :=
+  let r := edges.zipIdx.foldl (stampStep placeholder firing c) (p, false)
+  if r.2 then withAll r.1 else r.1
+
 /-! ## Examples
 
 Each check computes a pipe over literal inputs; they run during the build. -/
@@ -328,5 +438,68 @@ private def noAugment : Nat → Option Bag := fun _ => none
 #guard ((attachmentPipe
     [{ attachment := "y", mapping := omap [("custom", omap [("C", "p")])], provides := none }]
     emptyPipe).mech "custom").map (·.entries) = some []
+
+/-- The connections of `c` the `uses` examples read: one under an alias, one with none, one to an id
+that is not a node, and one of another component. -/
+private def usesEdges : List Edge :=
+  [{ edge "c" "t" OMap.empty with alias := "db" }, { edge "c" "u" OMap.empty with alias := "" },
+   edge "c" "gone" OMap.empty, edge "other" "t" OMap.empty]
+
+-- A connection is held under its alias, and under its target where it carries none; a connection to
+-- an id that is not a node is skipped, and so is a connection of another component.
+#guard (uses (bags [("t", omap [("p", "1")])]) (fun _ => none) ["t", "u"] usesEdges "c").keys
+  = ["db", "u"]
+
+-- A target that is a node with no provides is present, with an empty bag.
+#guard ((uses (bags [("t", omap [("p", "1")])]) (fun _ => none) ["t", "u"] usesEdges "c").get?
+    "u").map (·.provides.entries) = some []
+
+-- A declaration read narrows the bag to the keys it declares, in the bag's own order, the keys that
+-- stress the encodings included.
+#guard ((uses (bags [("t", omap [("", "e"), ("/", "s"), ("~", "t"), (".", "d"), ("ключ", "k"),
+                                 ("x", "1")])])
+    (fun n => if n = "t" then some ["ключ", "", ".", "/"] else none) ["t"]
+    [edge "c" "t" OMap.empty] "c").get? "t").map (·.provides.entries)
+  = some [("", "e"), ("/", "s"), (".", "d"), ("ключ", "k")]
+
+-- No declaration read leaves the bag whole; a declaration of no key leaves it empty.
+#guard (narrow (fun _ => none) "t" (omap [("b", "2"), ("a", "1")])).entries
+  = [("b", "2"), ("a", "1")]
+#guard (narrow (fun _ => some []) "t" (omap [("a", "1")])).entries = []
+
+/-- A placeholder spelling out the coordinates it stands for. -/
+private def ph (l : LinkKey) : String :=
+  l.source ++ ">" ++ l.target ++ "@" ++ l.socket ++ ":" ++ l.providesKey
+
+/-- A pipe holding two env keys, with its merged view. -/
+private def stampedPipe : Pipe := withAll { emptyPipe with env := omap [("ключ", "1"), ("D", "2")] }
+
+/-- A firing connection naming a key the pipe holds, one it lacks and a custom mechanism the pipe
+does not hold, and a connection that does not fire. -/
+private def stampExampleEdges : List Edge :=
+  [edge "c" "t" (omap [("env", omap [("ключ", "p"), ("B", "missing")]),
+                       ("zeta", omap [("Z", "p")])]),
+   edge "c" "u" (omap [("env", omap [("D", "q")])])]
+
+-- The firing connection's placeholder replaces the key the pipe holds; a key the pipe lacks stays
+-- absent; the connection that does not fire leaves its key alone; `.all` is rebuilt.
+#guard (stamp ph (fun _ i => i == 0) stampExampleEdges "c" stampedPipe).env.entries
+  = [("ключ", "c>t@s:p"), ("D", "2")]
+#guard (stamp ph (fun _ i => i == 0) stampExampleEdges "c" stampedPipe).all.entries
+  = [("ключ", "c>t@s:p"), ("D", "2")]
+
+-- A custom mechanism the pipe does not hold stays absent.
+#guard ((stamp ph (fun _ i => i == 0) stampExampleEdges "c" stampedPipe).mech "zeta").isNone
+
+-- Where two firing connections name one key, the later one's placeholder stands.
+#guard (stamp ph (fun _ _ => true)
+    [edge "c" "t" (omap [("env", omap [("K", "p")])]),
+     edge "c" "u" (omap [("env", omap [("K", "q")])])]
+    "c" { emptyPipe with env := omap [("K", "v")] }).env.entries = [("K", "c>u@s:q")]
+
+-- A stamp that changes no value leaves the merged view as it stood.
+#guard (stamp ph (fun _ _ => true) stampExampleEdges "c"
+    { emptyPipe with env := omap [("other", "1")], all := omap [("as", "it stood")] }).all.entries
+  = [("as", "it stood")]
 
 end Wiring
