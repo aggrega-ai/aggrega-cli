@@ -8,6 +8,8 @@ import AggregaModel.Wiring
 import AggregaModel.Theorems.Wiring
 import AggregaModel.Emission
 import AggregaModel.Theorems.Emission
+import AggregaModel.Order
+import AggregaModel.Theorems.Order
 
 /-!
 # AggregaModel

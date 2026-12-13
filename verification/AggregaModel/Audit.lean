@@ -77,7 +77,15 @@ def theorems : List Name := [
   `Emission.verdict_unproduced,
   `Emission.verdict_foreign,
   `Emission.outputs_produced,
-  `Emission.link_keeps_paths
+  `Emission.link_keeps_paths,
+  `Emission.blockEntries_map_drawn,
+  `Emission.isRelease_of_mem_blockEntries,
+  `Order.build_enumeration_independent,
+  `Order.edge_order,
+  `Order.resolve_perm_invariant,
+  `Order.encode_eq,
+  `Order.encode_injective,
+  `Order.read_encode
 ]
 
 /-- The axioms a listed theorem may rest on. -/

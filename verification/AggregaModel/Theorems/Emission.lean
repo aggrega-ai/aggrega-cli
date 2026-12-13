@@ -152,7 +152,8 @@ private theorem componentEntries_map_drawn (n : ConnectionNode) (ni : Nat) :
   · exact flatMap_zipIdx_eq (fun p => by rw [usesEntries_map_drawn _ _ rfl]; rfl)
   · exact flatMap_zipIdx_eq (fun p => by rw [usesEntries_map_drawn _ _ rfl]; rfl)
 
-private theorem blockEntries_map_drawn (C : Connections) :
+/-- The authored blocks' entries draw, in order, the edges the authored blocks draw. -/
+theorem blockEntries_map_drawn (C : Connections) :
     (blockEntries C).map drawn = C.nodes.flatMap blockEdges := by
   unfold blockEntries
   rw [List.map_flatMap]
@@ -316,7 +317,8 @@ private theorem mem_releaseEntriesOf {n : ConnectionNode} {ni : Nat} {a : Entry}
 private theorem isRelease_of_rank {p : Place} (h : p.rank < 4) : p.isRelease = false := by
   cases p <;> first | rfl | (simp [Place.rank] at h)
 
-private theorem isRelease_of_mem_blockEntries {C : Connections} {a : Entry}
+/-- An entry of an authored block is not one of the Release's own entries. -/
+theorem isRelease_of_mem_blockEntries {C : Connections} {a : Entry}
     (h : a ∈ blockEntries C) : a.block.place.isRelease = false := by
   obtain ⟨nk, _, ha⟩ := List.mem_flatMap.mp h
   exact isRelease_of_rank (mem_componentEntries ha).2
