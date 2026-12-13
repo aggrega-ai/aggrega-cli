@@ -4,6 +4,7 @@
 package cliargs
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 
@@ -252,5 +253,43 @@ func TestDeclarationTravelsWithTheCommand(t *testing.T) {
 	}
 	if _, ok := Of(&cobra.Command{Use: "plain"}); ok {
 		t.Fatal("an undeclared command reports a declaration")
+	}
+}
+
+func TestOfRefusesAnAnnotationDeclareDidNotWrite(t *testing.T) {
+	cases := []struct{ name, raw string }{
+		{"bad JSON", "{not json"},
+		{"no forms", `{"Forms":[]}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cmd := &cobra.Command{Use: "x", Annotations: map[string]string{Annotation: c.raw}}
+			panicked := func() (p bool) {
+				defer func() { p = recover() != nil }()
+				Of(cmd)
+				return false
+			}()
+			if !panicked {
+				t.Fatal("Of read an annotation Declare did not write")
+			}
+		})
+	}
+}
+
+// TestCountRefusalIsTyped recognizes a refusal through errors.As and reads the
+// selected form and the count from it, without matching text.
+func TestCountRefusalIsTyped(t *testing.T) {
+	cmd := draftCommand(t, nil)
+	_ = cmd.Flags().Set("example", "true")
+	args := []string{"a", "b", "c"}
+	err := cmd.Args(cmd, args)
+	var ce *CountError
+	if !errors.As(err, &ce) {
+		t.Fatalf("refusal %T is not a *CountError", err)
+	}
+	declared, _ := Of(cmd)
+	wantForm := declared.Select(func(f string) bool { return cmd.Flags().Changed(f) })
+	if ce.Got != len(args) || ce.Path != cmd.CommandPath() || !reflect.DeepEqual(ce.Form, wantForm) {
+		t.Fatalf("CountError Path=%q Got=%d Form=%+v; want the selected form %+v", ce.Path, ce.Got, ce.Form, wantForm)
 	}
 }

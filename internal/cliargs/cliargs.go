@@ -150,7 +150,7 @@ func Declare(cmd *cobra.Command, p Positional, check cobra.PositionalArgs) {
 		if len(args) >= min && (max < 0 || len(args) <= max) {
 			return nil
 		}
-		return refusal(c.CommandPath(), f, min, max, len(args))
+		return &CountError{Path: c.CommandPath(), Form: f, Got: len(args)}
 	}
 	raw, err := json.Marshal(p)
 	if err != nil {
@@ -163,15 +163,19 @@ func Declare(cmd *cobra.Command, p Positional, check cobra.PositionalArgs) {
 }
 
 // Of returns the declaration Declare recorded on cmd, and false when cmd has
-// none.
+// none. It panics on an annotation that Declare did not write, since only
+// Declare records one.
 func Of(cmd *cobra.Command) (Positional, bool) {
 	raw, ok := cmd.Annotations[Annotation]
 	if !ok {
 		return Positional{}, false
 	}
 	var p Positional
-	if err := json.Unmarshal([]byte(raw), &p); err != nil || len(p.Forms) == 0 {
-		return Positional{}, false
+	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+		panic(fmt.Sprintf("positional annotation of %q cannot be read: %v", cmd.Name(), err))
+	}
+	if len(p.Forms) == 0 {
+		panic(fmt.Sprintf("positional annotation of %q declares no forms", cmd.Name()))
 	}
 	return p, true
 }
@@ -209,7 +213,21 @@ func validate(cmd *cobra.Command, p Positional) {
 	}
 }
 
-func refusal(path string, f Form, min, max, got int) error {
+// CountError is the refusal a command's validator returns when the number of
+// positional arguments is outside the selected form's bounds.
+type CountError struct {
+	// Path is the command's full invocation path.
+	Path string
+	// Form is the form the command's flags selected.
+	Form Form
+	// Got is the number of positional arguments received.
+	Got int
+}
+
+// Error composes the refusal: the command path, what the selected form takes,
+// the form's usage and selecting flags, and the count received.
+func (e *CountError) Error() string {
+	min, max := e.Form.Bounds()
 	var phrase string
 	switch {
 	case max == min:
@@ -221,18 +239,18 @@ func refusal(path string, f Form, min, max, got int) error {
 	default:
 		phrase = fmt.Sprintf("%d to %d positional arguments", min, max)
 	}
-	s := path + " takes " + phrase
-	if u := f.usage(); u != "" {
+	s := e.Path + " takes " + phrase
+	if u := e.Form.usage(); u != "" {
 		s += " (" + u + ")"
 	}
-	if len(f.When) > 0 {
-		flags := make([]string, len(f.When))
-		for i, w := range f.When {
+	if len(e.Form.When) > 0 {
+		flags := make([]string, len(e.Form.When))
+		for i, w := range e.Form.When {
 			flags[i] = "--" + w
 		}
 		s += " with " + strings.Join(flags, " ")
 	}
-	return fmt.Errorf("%s, and received %d", s, got)
+	return fmt.Sprintf("%s, and received %d", s, e.Got)
 }
 
 // count phrases n positional arguments, reading "one" and "no" in words.
