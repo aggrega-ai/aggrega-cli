@@ -63,7 +63,11 @@ def theorems : List Name := [
   `Wiring.attachmentPipe_complete,
   `Wiring.attachmentPipe_every_entry_delivered,
   `Wiring.mechanism_order,
-  `Wiring.all_order
+  `Wiring.all_order,
+  `Emission.nodes_exactly_authored,
+  `Emission.edgeLoop_eq,
+  `Emission.edges_bijection,
+  `Emission.release_never_retargets
 ]
 
 /-- The axioms a listed theorem may rest on. -/

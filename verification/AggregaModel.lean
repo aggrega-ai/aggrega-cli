@@ -6,6 +6,8 @@ import AggregaModel.IR
 import AggregaModel.Record
 import AggregaModel.Wiring
 import AggregaModel.Theorems.Wiring
+import AggregaModel.Emission
+import AggregaModel.Theorems.Emission
 
 /-!
 # AggregaModel
