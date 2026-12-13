@@ -17,12 +17,12 @@ const IRKind = "IR"
 
 // AttachmentOrigin is the provenance of a Feature attachment (or of one leaf in
 // its values/infra payload): whether it was authored explicitly, contributed by
-// the annotation-driven expansion pass, or — at the attachment top level — a mix
-// of both. It is a distinct string type so the wire shape is unchanged (a plain
-// JSON string) while the value set is single-sourced here rather than re-spelled
-// as string literals across the IR builder. The ir-v1beta1
-// IRFeatureEntry.origin enum is the cross-language contract for the same
-// value set.
+// the annotation-driven expansion pass, or — at the attachment top level — drawn
+// from more than one source. It is a distinct string type so the wire shape is
+// unchanged (a plain JSON string) while the value set is single-sourced here
+// rather than re-spelled as string literals across the IR builder. The
+// ir-v1beta1 IRFeatureEntry.origin enum is the cross-language contract for the
+// same value set.
 type AttachmentOrigin string
 
 const (
@@ -32,8 +32,11 @@ const (
 	// OriginAnnotation marks a Feature attachment or leaf contributed by the
 	// annotation-driven expansion pass.
 	OriginAnnotation AttachmentOrigin = "annotation"
-	// OriginMixed marks an attachment whose leaves carry a mix of explicit and
-	// annotation provenance; per-leaf detail then lives in the provenance maps.
+	// OriginMixed marks an attachment whose leaves come from more than one
+	// source: explicit leaves beside annotation leaves, or annotation leaves
+	// that do not all come from one expansion (one side, annotation key and
+	// source), as when one annotation key is expanded from both the Aggregate
+	// and the Release. Per-leaf detail then lives in the provenance maps.
 	// Reachable only at the attachment top level, never on a single leaf's
 	// FieldProvenance.
 	OriginMixed AttachmentOrigin = "mixed"

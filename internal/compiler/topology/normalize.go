@@ -18,10 +18,10 @@ import (
 //   - Verbose form — alias-keyed map. `socket: {"hr-db": {"target":
 //     "corporate-hr", "inject": {...}}}`. Each entry produces one edge;
 //     the map key becomes Alias and the entry's Target field becomes the
-//     edge's Target. Target defaults to the alias when the entry omits
-//     it. Each alias must map to an entry object; a bare-string alias
-//     value (`"my-db": "target-name"`) is rejected at unmarshal by the
-//     typed VerboseUsesEntry hooks.
+//     edge's Target. An empty Target reads as the alias. Each alias must
+//     map to an entry object; a bare-string alias value
+//     (`"my-db": "target-name"`) is rejected at unmarshal by the typed
+//     VerboseUsesEntry hooks.
 //
 // Resolver-side guarantees from upstream Step 1 mean every socket name
 // this function sees is already known to the source entity's
@@ -85,11 +85,13 @@ func normalizeUses(uses types.OrderedMap[types.UsesSocketValue], sourceNodeID, o
 
 // buildVerboseEdge constructs one NormalizedEdge from a typed verbose-form
 // entry. Target defaults to the alias when the entry's Target field is
-// empty after unmarshal — matching the schema's documented default for
-// the verbose form's omitted-target shape. The entry's Inject pointer
-// (nil when absent) carries through into the edge's Inject field directly;
-// the InjectBlock's Env / File / Arg / Additional fields populate via
-// standard YAML and JSON struct unmarshal of the inject mapping.
+// empty after unmarshal. The schemas require `target` on the verbose form
+// and admit an empty string, so a validated document reaches the default by
+// writing `target: ""`; an entry that omits the key reaches it only where no
+// schema validation ran first. The entry's Inject pointer (nil when absent)
+// carries through into the edge's Inject field directly; the InjectBlock's
+// Env / File / Arg / Additional fields populate via standard YAML and JSON
+// struct unmarshal of the inject mapping.
 func buildVerboseEdge(source, socket, alias string, entry types.VerboseUsesEntry, originFeature, originFeatureInstance string) NormalizedEdge {
 	target := entry.Target
 	if target == "" {

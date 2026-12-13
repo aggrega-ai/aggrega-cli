@@ -22,7 +22,7 @@ import (
 //
 //   - Verbose form — alias-keyed map. Each entry produces an edge whose
 //     Alias is the map key and whose Target is the entry's `target`
-//     field (downstream callers default Target to the alias when absent).
+//     field (downstream callers read an empty Target as the alias).
 //     Authored as `socket: { "alias": { "target": "name", "inject": {...} } }`.
 //
 // MarshalYAML and MarshalJSON emit the form whose corresponding field is
@@ -43,14 +43,16 @@ type UsesSocketValue struct {
 
 // VerboseUsesEntry is one entry of a verbose-form `uses:` socket on a
 // component's own block. An alias maps to an entry object — the map form
-// `{ "target": "name", "inject": {...} }`. Target may be omitted in the source;
-// downstream callers default Target to the alias key when the field is empty
-// after unmarshal. A bare scalar value for an alias (`"alias": "target-name"`)
-// is rejected at unmarshal, naming the alias and the required form.
+// `{ "target": "name", "inject": {...} }`. The schema requires `target` on
+// this form and admits an empty string; downstream callers default Target to
+// the alias key when the field is empty after unmarshal. A bare scalar value
+// for an alias (`"alias": "target-name"`) is rejected at unmarshal, naming the
+// alias and the required form.
 type VerboseUsesEntry struct {
-	// Target is the destination instance name. Empty after unmarshal of
-	// a map-form entry that omits the `target:` field; downstream callers
-	// default Target to the alias key in that case.
+	// Target is the destination instance name. Empty after unmarshal of a
+	// map-form entry that writes `target: ""`, or of one that omits the key,
+	// which the schema refuses; downstream callers default Target to the
+	// alias key in either case.
 	Target string `yaml:"target,omitempty" json:"target,omitempty"`
 
 	// Inject carries optional inject directives the entry binds to the
