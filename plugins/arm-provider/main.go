@@ -217,7 +217,8 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 		if err != nil {
 			return rendercore.RenderNodeOutput{}, err
 		}
-		nodeCtx := nodeCtxFromInput(in)
+		// The sourced render reads the omit entries and the node's identity and build provenance from the context.
+		nodeCtx := rendercore.NodeContextFromInput(in)
 		fragment, symbol, omitted, err := armcore.RenderSourced(armcore.SourcedNode{
 			Identity:        identity,
 			Path:            path,
@@ -299,34 +300,6 @@ func validateNodeOutput() (rendercore.ValidateNodeOutput, error) {
 		out.Diagnostics = armcore.ValidateTemplate(path, content)
 	}
 	return out, nil
-}
-
-// nodeCtxFromInput reconstructs the render context from the wire input's node
-// projection: the identity and build provenance every stamped resource carries
-// (component-id, provider identity, boundary path, sync wave, Recipe
-// identity, the Recipe's own output labels and build identity), and the omit
-// entries the input carries. It exists for the sourced path, where the payload
-// carries the node's provenance rather than the per-entry halves an artifacts
-// projection computes per entry.
-func nodeCtxFromInput(in rendercore.RenderNodeInput) rendercore.NodeRenderContext {
-	return rendercore.NodeRenderContext{
-		NodeID:           in.Node.ID,
-		Omits:            rendercore.ResolvedOmitsOf(in.Omits),
-		BoundaryPath:     in.Node.BoundaryPath,
-		SyncWave:         in.Node.SyncWave,
-		RecipeName:       in.Node.RecipeName,
-		RecipeVersion:    in.Node.RecipeVersion,
-		LabelComponentID: in.Node.LabelComponentID,
-		DerivedNameBasis: in.Node.DerivedNameBasis,
-		OutputLabels:     in.Node.OutputLabels,
-		ProviderName:     in.Node.Provenance.ProviderName,
-		ProviderVersion:  in.Node.Provenance.ProviderVersion,
-		Provenance: rendercore.ProvenanceContext{
-			CompilerVersion: in.Node.Provenance.CompilerVersion,
-			AggregateName:   in.Node.Provenance.AggregateName,
-			Environment:     in.Node.Provenance.Environment,
-		},
-	}
 }
 
 // firstFile returns the bytes of the one file the host packed for a selection.

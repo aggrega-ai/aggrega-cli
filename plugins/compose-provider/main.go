@@ -248,7 +248,8 @@ func renderSourcedFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNod
 	base := proj.Files[0]
 
 	values := rendercore.OrderedMapToPlain(&in.Node.Values)
-	nodeCtx := nodeCtxFromInput(in)
+	// The sourced render reads the omit entries, the release annotations, the YAML indentation width, the sensitivity markings and the node's identity and build provenance from the context.
+	nodeCtx := rendercore.NodeContextFromInput(in)
 
 	rendered, err := composecore.RenderSourcedCore(base.Content, base.Path, values, nodeCtx)
 	if err != nil {
@@ -324,7 +325,8 @@ func renderSynthFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNodeO
 		return rendercore.RenderNodeOutput{}, errors.New("compose-provider: render_node input carries no workload projection")
 	}
 
-	nodeCtx := nodeCtxFromInput(in)
+	// The synthesis reads the release annotations, the YAML indentation width, the sensitivity markings, the node's attachments (a reference node, which compose realizes as no service, refuses one carrying material declared sensitive) and the node's identity and build provenance from the context.
+	nodeCtx := rendercore.NodeContextFromInput(in)
 
 	emitted, diags, err := composecore.SynthesizeWorkloadCore(&in.WorkloadProjection.Workload, nodeCtx)
 	if err != nil {
@@ -342,61 +344,12 @@ func renderSynthFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNodeO
 	return out, nil
 }
 
-// The guest glue below (nodeCtxFromInput, orderedStringMapToPlain, sortedKeys) is
-// byte-identical-critical: it reconstructs the
-// render context the render cores stamp from off the wire. The value-flattening
-// that renormalizes wire numerics is single-sourced in the renderer package
+// The guest glue below (orderedStringMapToPlain, sortedKeys) is
+// byte-identical-critical. The render context the render cores stamp from is
+// rebuilt by rendercore.NodeContextFromInput. The value-flattening that
+// renormalizes wire numerics is single-sourced in the renderer package
 // (rendercore.OrderedMapToPlain / rendercore.PlainValue), which compiles for both
 // the host and the wasip1 guest.
-
-// nodeCtxFromInput builds the full render context for a node from the wire
-// input: the node's identity and the provenance the render core stamps onto
-// every emitted service (boundary path, deployment wave, Recipe identity,
-// component-id override, derived-name basis, and build identity) from the node
-// projection, the render context's release annotations, which the well-known
-// aggrega.ai/* keys are read from (the other two buckets never decide one; see
-// rendercore.WellKnownAnnotationSet), and the render-wide YAML
-// indentation width the guest serializes output at (carried on the render
-// context; the render core clamps its zero value to the default width).
-// Carrying the full provenance here is what makes the guest's fragments carry
-// the whole aggrega.ai label set, so identical input produces byte-identical
-// output. The markings over the values and over the workload as a whole are
-// rebuilt too: the render core reads them to keep a value the input marks out of
-// a failure's text, and they change no output byte.
-// The omit entries the input carries are rebuilt as well, so a sourced render
-// leaves out what they name; only a source render's input carries any. A marked
-// entry is rebuilt with every field withheld, and the render core quotes no
-// withheld field in a refusal, so no field of a marked entry reaches a text this
-// guest returns.
-// The node's attachments are carried over as the projection hands them, each
-// with its sensitivity marking: the synthesis core reads them at a reference
-// node, which compose realizes as no service, to refuse an attachment carrying
-// material declared sensitive rather than accept one no emitted byte carries.
-func nodeCtxFromInput(in rendercore.RenderNodeInput) rendercore.NodeRenderContext {
-	return rendercore.NodeRenderContext{
-		NodeID:            in.Node.ID,
-		Attachments:       in.Node.Features,
-		Omits:             rendercore.ResolvedOmitsOf(in.Omits),
-		SensitiveValues:   in.Node.SensitiveValues,
-		SensitiveWorkload: in.WorkloadProjection != nil && in.WorkloadProjection.SensitiveWorkload,
-		Annotations:       rendercore.WellKnownAnnotationSet(in.Context.Annotations),
-		BoundaryPath:      in.Node.BoundaryPath,
-		SyncWave:          in.Node.SyncWave,
-		RecipeName:        in.Node.RecipeName,
-		RecipeVersion:     in.Node.RecipeVersion,
-		LabelComponentID:  in.Node.LabelComponentID,
-		DerivedNameBasis:  in.Node.DerivedNameBasis,
-		OutputLabels:      in.Node.OutputLabels,
-		ProviderName:      in.Node.Provenance.ProviderName,
-		ProviderVersion:   in.Node.Provenance.ProviderVersion,
-		Provenance: rendercore.ProvenanceContext{
-			CompilerVersion: in.Node.Provenance.CompilerVersion,
-			AggregateName:   in.Node.Provenance.AggregateName,
-			Environment:     in.Node.Provenance.Environment,
-		},
-		YAMLIndent: in.Context.YAMLIndent,
-	}
-}
 
 // orderedStringMapToPlain flattens a node's ordered annotation map into the plain
 // map[string]string the assemble core reads. The core reads annotations by key

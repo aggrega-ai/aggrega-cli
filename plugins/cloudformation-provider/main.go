@@ -362,7 +362,8 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 		if err != nil {
 			return rendercore.RenderNodeOutput{}, err
 		}
-		nodeCtx := nodeCtxFromInput(in)
+		// The sourced render reads the omit entries and the node's identity and build provenance from the context.
+		nodeCtx := rendercore.NodeContextFromInput(in)
 		// The resources the node's omit entries name leave every template here,
 		// before anything below reads them, so a left-out resource is neither
 		// stamped nor declared. The counts go back on the output — one per entry the
@@ -461,42 +462,6 @@ func validateNodeOutput() (rendercore.ValidateNodeOutput, error) {
 		out.Diagnostics = cfncore.ValidateSourced(sourcedFiles(proj), in.SourceListing.RootIsDir)
 	}
 	return out, nil
-}
-
-// nodeCtxFromInput reconstructs the render context from the wire input's node
-// projection — the identity and build provenance every emitted resource is
-// stamped with (component-id, provider identity, boundary path, deployment wave,
-// Recipe identity, the Recipe's own output labels, and build identity).
-//
-// It exists for the sourced path, where the payload carries the node's provenance
-// rather than the per-entry halves an artifacts projection computes per entry.
-// CloudFormation reads no values, annotations or source through this context — a
-// sourced template's parameters read the node's values from the input itself: it
-// carries what the shared provenance builders read, so the set a sourced template
-// is stamped with is the set the host computes for the same node, and the omit
-// entries the input carries, so a sourced render leaves out what they name; only a
-// source render's input carries any. A marked entry is rebuilt with every field
-// withheld, and the render core quotes no withheld field in a refusal, so no field
-// of a marked entry reaches a text this guest returns.
-func nodeCtxFromInput(in rendercore.RenderNodeInput) rendercore.NodeRenderContext {
-	return rendercore.NodeRenderContext{
-		NodeID:           in.Node.ID,
-		Omits:            rendercore.ResolvedOmitsOf(in.Omits),
-		BoundaryPath:     in.Node.BoundaryPath,
-		SyncWave:         in.Node.SyncWave,
-		RecipeName:       in.Node.RecipeName,
-		RecipeVersion:    in.Node.RecipeVersion,
-		LabelComponentID: in.Node.LabelComponentID,
-		DerivedNameBasis: in.Node.DerivedNameBasis,
-		OutputLabels:     in.Node.OutputLabels,
-		ProviderName:     in.Node.Provenance.ProviderName,
-		ProviderVersion:  in.Node.Provenance.ProviderVersion,
-		Provenance: rendercore.ProvenanceContext{
-			CompilerVersion: in.Node.Provenance.CompilerVersion,
-			AggregateName:   in.Node.Provenance.AggregateName,
-			Environment:     in.Node.Provenance.Environment,
-		},
-	}
 }
 
 // sourcedFiles maps a packed source projection to the core's file shape, preserving

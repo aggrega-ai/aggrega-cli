@@ -190,7 +190,7 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 	// render emitted, which a Feature attached to this node or to one this node
 	// connects to can read. Both come from one read of the emitted files, so the
 	// facts describe exactly the documents the names were taken from.
-	declared, facts, err := helmcore.ReportEmitted(out.Files, helmcore.EffectiveNamespace(nodeCtxFromInput(in)))
+	declared, facts, err := helmcore.ReportEmitted(out.Files, helmcore.EffectiveNamespace(rendercore.NodeContextFromInput(in)))
 	if err != nil {
 		return rendercore.RenderNodeOutput{}, err
 	}
@@ -269,50 +269,6 @@ func renderedName() int32 {
 	return 0
 }
 
-// nodeCtxFromInput builds the full render context for a node from the wire
-// input: the node's identity and the provenance the render core stamps onto
-// every emitted manifest (boundary path, deployment wave, Recipe identity,
-// component-id override, derived-name basis, and build identity) from the node
-// projection, the render context's release annotations, which the well-known
-// aggrega.ai/* keys are read from (the other two buckets never decide one; see
-// rendercore.WellKnownAnnotationSet), and the render-wide YAML
-// indentation width the guest serializes output at (carried on the render
-// context; the render core clamps its zero value to the default width).
-// Carrying the full provenance here is what makes the guest's rendered
-// manifests carry the whole aggrega.ai label and annotation set, so identical
-// input produces byte-identical output. The markings over the values and over
-// the workload as a whole are rebuilt too: the render core reads them to keep a
-// value the input marks out of a failure's text, and they change no output byte.
-// The omit entries the input carries are rebuilt as well, so a chart render leaves
-// out what they name; only a source render's input carries any. A marked entry is
-// rebuilt with every field withheld, and the render core only compares an entry's
-// fields and counts its matches, so no field of any entry reaches a text this guest
-// returns.
-func nodeCtxFromInput(in rendercore.RenderNodeInput) rendercore.NodeRenderContext {
-	return rendercore.NodeRenderContext{
-		NodeID:            in.Node.ID,
-		Omits:             rendercore.ResolvedOmitsOf(in.Omits),
-		SensitiveValues:   in.Node.SensitiveValues,
-		SensitiveWorkload: in.WorkloadProjection != nil && in.WorkloadProjection.SensitiveWorkload,
-		Annotations:       rendercore.WellKnownAnnotationSet(in.Context.Annotations),
-		BoundaryPath:      in.Node.BoundaryPath,
-		SyncWave:          in.Node.SyncWave,
-		RecipeName:        in.Node.RecipeName,
-		RecipeVersion:     in.Node.RecipeVersion,
-		LabelComponentID:  in.Node.LabelComponentID,
-		DerivedNameBasis:  in.Node.DerivedNameBasis,
-		OutputLabels:      in.Node.OutputLabels,
-		ProviderName:      in.Node.Provenance.ProviderName,
-		ProviderVersion:   in.Node.Provenance.ProviderVersion,
-		Provenance: rendercore.ProvenanceContext{
-			CompilerVersion: in.Node.Provenance.CompilerVersion,
-			AggregateName:   in.Node.Provenance.AggregateName,
-			Environment:     in.Node.Provenance.Environment,
-		},
-		YAMLIndent: in.Context.YAMLIndent,
-	}
-}
-
 // renderSourcedFromInput resolves the Helm chart root from the wire input's
 // name-only source listing, asks the host to pack the chart's file tree,
 // reconstructs the chart in memory, runs the shared filesystem-free render core,
@@ -351,7 +307,8 @@ func renderSourcedFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNod
 	load := func() (*chart.Chart, error) { return loader.LoadFiles(bufs) }
 
 	values := rendercore.OrderedMapToPlain(&in.Node.Values)
-	nodeCtx := nodeCtxFromInput(in)
+	// The chart render reads the omit entries, the release annotations, the YAML indentation width, the sensitivity markings and the node's identity and build provenance from the context.
+	nodeCtx := rendercore.NodeContextFromInput(in)
 
 	rendered, err := helmcore.RenderChartWithholding(context.Background(), load, values, nodeCtx,
 		helmcore.NewHermeticValuesValidator(aggrega.FetchExternalInput), in.Node.SensitiveRenderedKeys)
@@ -388,7 +345,8 @@ func renderSynthFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNodeO
 		return rendercore.RenderNodeOutput{}, errors.New("helm-provider: render_node input carries no workload projection")
 	}
 
-	nodeCtx := nodeCtxFromInput(in)
+	// The synthesis reads the release annotations, the YAML indentation width, the sensitivity markings and the node's identity and build provenance from the context.
+	nodeCtx := rendercore.NodeContextFromInput(in)
 
 	emitted, diags, err := helmcore.SynthesizeWorkloadCore(&in.WorkloadProjection.Workload, in.WorkloadProjection.AttachmentProvides, nodeCtx)
 	if err != nil {

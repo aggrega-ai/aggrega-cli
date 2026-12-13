@@ -259,7 +259,8 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 		// be prepended to any of them and lands in its own file instead. The
 		// shared renderer formatter is the same one the artifacts placement core
 		// uses, so both terraform emission paths carry identical provenance.
-		nodeCtx := nodeCtxFromInput(in)
+		// The provenance comment reads the node's identity and build provenance from the context.
+		nodeCtx := rendercore.NodeContextFromInput(in)
 		out.Files = append(out.Files, rendercore.RenderedFile{
 			Path:    terraformcore.ProvenanceFileName,
 			Content: rendercore.FormatTerraformProvenanceComment(nodeCtx, rendercore.ProvenanceRecipeURIFromNodeCtx(nodeCtx)),
@@ -300,7 +301,7 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 		// labels/annotations are intentionally unused here — terraform config is
 		// not Kubernetes YAML, so provenance rides via the shared HCL-comment
 		// formatter over nodeCtx rather than metadata splicing.
-		out.Files = terraformcore.PlaceArtifacts(*in.ArtifactsProjection, nodeCtxFromInput(in))
+		out.Files = terraformcore.PlaceArtifacts(*in.ArtifactsProjection, rendercore.NodeContextFromInput(in))
 		// An authored body's module calls are read the way a vendored module's
 		// are, from the bodies as the Recipe authored them. The warnings travel
 		// beside the files and change none of their bytes.
@@ -514,34 +515,6 @@ func convertHCLDiagnostics(hd hcl.Diagnostics) []renderctx.Diagnostic {
 		out = append(out, diag)
 	}
 	return out
-}
-
-// nodeCtxFromInput reconstructs the render context from the wire input's node
-// projection — the identity and build provenance the render core stamps onto
-// every emitted artifact (component-id, provider identity, boundary path,
-// deployment wave, Recipe identity, and build identity). terraform vendors
-// module files verbatim and needs no values, annotations, or source here; the
-// context carries only the provenance the comment formatter reads, so the
-// standalone provenance file matches what the host artifacts path emits for the
-// same node.
-func nodeCtxFromInput(in rendercore.RenderNodeInput) rendercore.NodeRenderContext {
-	return rendercore.NodeRenderContext{
-		NodeID:           in.Node.ID,
-		BoundaryPath:     in.Node.BoundaryPath,
-		SyncWave:         in.Node.SyncWave,
-		RecipeName:       in.Node.RecipeName,
-		RecipeVersion:    in.Node.RecipeVersion,
-		LabelComponentID: in.Node.LabelComponentID,
-		DerivedNameBasis: in.Node.DerivedNameBasis,
-		OutputLabels:     in.Node.OutputLabels,
-		ProviderName:     in.Node.Provenance.ProviderName,
-		ProviderVersion:  in.Node.Provenance.ProviderVersion,
-		Provenance: rendercore.ProvenanceContext{
-			CompilerVersion: in.Node.Provenance.CompilerVersion,
-			AggregateName:   in.Node.Provenance.AggregateName,
-			Environment:     in.Node.Provenance.Environment,
-		},
-	}
 }
 
 // packTerraformSource resolves the acquired module source from the host's
