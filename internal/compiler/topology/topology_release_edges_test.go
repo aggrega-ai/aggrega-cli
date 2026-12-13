@@ -6,6 +6,7 @@ package topology
 import (
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/propgen"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -37,7 +38,7 @@ spec:
 func TestTopologyBuildSeesReleaseEdgesFromARootLevelAuthoredRelease(t *testing.T) {
 	t.Parallel()
 
-	raw := mustRelease(t, rootLevelReleaseConfiguringAnEdge)
+	raw := propgen.MustRelease(t, rootLevelReleaseConfiguringAnEdge)
 	if raw.Spec.Components.Len() == 0 || raw.Spec.Boundaries.Len() != 0 {
 		t.Fatalf("the fixture must author its components at the root; got %d root components, %d boundaries",
 			raw.Spec.Components.Len(), raw.Spec.Boundaries.Len())
@@ -47,7 +48,7 @@ func TestTopologyBuildSeesReleaseEdgesFromARootLevelAuthoredRelease(t *testing.T
 
 	result, err := Build(BuildConfig{
 		ResolveResult: &resolver.ResolveResult{
-			Aggregate:            mustAggregate(t, flatAggregate),
+			Aggregate:            propgen.MustAggregate(t, flatAggregate),
 			ReleasePath:          "release.yaml",
 			BoundaryInfra:        boundaryInfra,
 			RoutedAggregateInfra: routedInfra,

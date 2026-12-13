@@ -8,8 +8,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/propgen"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
-	"go.yaml.in/yaml/v3"
 )
 
 // annotationPairs reads an OrderedMap[string] as its "key=value" entries in map
@@ -22,15 +22,6 @@ func annotationPairs(m types.OrderedMap[string]) []string {
 	return out
 }
 
-func mustAggregateYAML(t *testing.T, src string) *types.Aggregate {
-	t.Helper()
-	var a types.Aggregate
-	if err := yaml.Unmarshal([]byte(src), &a); err != nil {
-		t.Fatalf("Unmarshal: %v", err)
-	}
-	return &a
-}
-
 // TestFlattenAggregate_NodesCarryTheAggregateAnnotationCascade pins that every
 // flattened node carries the Aggregate-side annotation cascade the resolver
 // computes for the document declaring it: a subsystem's annotations reach every
@@ -41,7 +32,7 @@ func mustAggregateYAML(t *testing.T, src string) *types.Aggregate {
 // cascade of the sub-aggregate's own document and nothing of the importing one's.
 func TestFlattenAggregate_NodesCarryTheAggregateAnnotationCascade(t *testing.T) {
 	t.Parallel()
-	root := mustAggregateYAML(t, `
+	root := propgen.MustAggregate(t, `
 apiVersion: aggrega.ai/v1beta1
 kind: Aggregate
 metadata:
@@ -78,7 +69,7 @@ spec:
     data-module:
       type: modules/data
 `)
-	child := mustAggregateYAML(t, `
+	child := propgen.MustAggregate(t, `
 apiVersion: aggrega.ai/v1beta1
 kind: Aggregate
 metadata:
@@ -155,7 +146,7 @@ spec:
 // non-empty root path still finds each node's cascade.
 func TestFlattenSubsystems_AggregateAnnotationsUnderARootPath(t *testing.T) {
 	t.Parallel()
-	agg := mustAggregateYAML(t, `
+	agg := propgen.MustAggregate(t, `
 apiVersion: aggrega.ai/v1beta1
 kind: Aggregate
 metadata:

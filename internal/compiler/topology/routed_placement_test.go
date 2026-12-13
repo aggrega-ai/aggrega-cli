@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/propgen"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -61,7 +62,7 @@ func countingLoader(t *testing.T, loads map[string]int) SubAggregateLoader {
 		if !ok {
 			return nil, "", nil, errors.New("no such module " + typeName)
 		}
-		return mustAggregate(t, body), typeName, nil, nil
+		return propgen.MustAggregate(t, body), typeName, nil, nil
 	}
 }
 
@@ -71,8 +72,8 @@ func placedRelease(t *testing.T, releaseYAML string) (*types.Release, *ModuleLoa
 	t.Helper()
 	loads := map[string]int{}
 	modules := NewModuleLoads(countingLoader(t, loads))
-	release := types.NormalizeRelease(mustRelease(t, releaseYAML)).Release()
-	modules.PlaceRoutedComponents(types.Normalize(mustAggregate(t, placementRoot)), release)
+	release := types.NormalizeRelease(propgen.MustRelease(t, releaseYAML)).Release()
+	modules.PlaceRoutedComponents(types.Normalize(propgen.MustAggregate(t, placementRoot)), release)
 	return release, modules, loads
 }
 
@@ -268,7 +269,7 @@ func TestPlaceRoutedComponents_AFailedWalkPlacesNothing(t *testing.T) {
 	modules := NewModuleLoads(func(string, map[string]any) (*types.Aggregate, string, map[string]any, error) {
 		return nil, "", nil, errors.New("unavailable")
 	})
-	release := types.NormalizeRelease(mustRelease(t, `apiVersion: aggrega.ai/v1beta1
+	release := types.NormalizeRelease(propgen.MustRelease(t, `apiVersion: aggrega.ai/v1beta1
 kind: Release
 metadata:
   name: demo-prod
@@ -279,7 +280,7 @@ spec:
       aggregates:
         data: {}
 `)).Release()
-	modules.PlaceRoutedComponents(types.Normalize(mustAggregate(t, placementRoot)), release)
+	modules.PlaceRoutedComponents(types.Normalize(propgen.MustAggregate(t, placementRoot)), release)
 	east, _ := release.Spec.Boundaries.Get("east")
 	data, _ := east.Aggregates.Get("data")
 	if data.Components.Len() != 0 || data.Aggregates.Len() != 0 {
@@ -308,7 +309,7 @@ spec:
 	boundaryInfra, _, routedInfra := resolver.WireBoundaryContexts(normalized)
 	result, err := Build(BuildConfig{
 		ResolveResult: &resolver.ResolveResult{
-			Aggregate:            mustAggregate(t, placementRoot),
+			Aggregate:            propgen.MustAggregate(t, placementRoot),
 			Release:              normalized.Release(),
 			ReleasePath:          "release.yaml",
 			BoundaryInfra:        boundaryInfra,

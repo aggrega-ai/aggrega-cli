@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/propgen"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -330,7 +331,7 @@ spec:
 
 	build := func(t *testing.T, relYAML string) error {
 		t.Helper()
-		normalized := types.NormalizeRelease(mustRelease(t, relYAML))
+		normalized := types.NormalizeRelease(propgen.MustRelease(t, relYAML))
 		boundaryInfra, _, routedInfra := resolver.WireBoundaryContexts(normalized)
 		// Each module answers with its own document and its own file, so the
 		// importing document a locator is built from is the real one at each
@@ -338,15 +339,15 @@ spec:
 		loader := func(ref string, _ map[string]any) (*types.Aggregate, string, map[string]any, error) {
 			switch ref {
 			case "./outer.yaml":
-				return mustAggregate(t, outerModule), "outer.yaml", nil, nil
+				return propgen.MustAggregate(t, outerModule), "outer.yaml", nil, nil
 			case "./inner.yaml":
-				return mustAggregate(t, innerModule), "inner.yaml", nil, nil
+				return propgen.MustAggregate(t, innerModule), "inner.yaml", nil, nil
 			}
 			return nil, "", nil, fmt.Errorf("fixture has no module %q", ref)
 		}
 		_, err := Build(BuildConfig{
 			ResolveResult: &resolver.ResolveResult{
-				Aggregate:            mustAggregate(t, rootAggregate),
+				Aggregate:            propgen.MustAggregate(t, rootAggregate),
 				Release:              normalized.Release(),
 				BoundaryInfra:        boundaryInfra,
 				RoutedAggregateInfra: routedInfra,
@@ -711,20 +712,20 @@ spec:
 
 	build := func(t *testing.T, relYAML string) error {
 		t.Helper()
-		normalized := types.NormalizeRelease(mustRelease(t, relYAML))
+		normalized := types.NormalizeRelease(propgen.MustRelease(t, relYAML))
 		boundaryInfra, _, routedInfra := resolver.WireBoundaryContexts(normalized)
 		loader := func(ref string, _ map[string]any) (*types.Aggregate, string, map[string]any, error) {
 			switch ref {
 			case "./outer.yaml":
-				return mustAggregate(t, outerModule), "outer.yaml", nil, nil
+				return propgen.MustAggregate(t, outerModule), "outer.yaml", nil, nil
 			case "./inner.yaml":
-				return mustAggregate(t, innerModule), "inner.yaml", nil, nil
+				return propgen.MustAggregate(t, innerModule), "inner.yaml", nil, nil
 			}
 			return nil, "", nil, fmt.Errorf("fixture has no module %q", ref)
 		}
 		_, err := Build(BuildConfig{
 			ResolveResult: &resolver.ResolveResult{
-				Aggregate:            mustAggregate(t, rootAggregate),
+				Aggregate:            propgen.MustAggregate(t, rootAggregate),
 				Release:              normalized.Release(),
 				BoundaryInfra:        boundaryInfra,
 				RoutedAggregateInfra: routedInfra,

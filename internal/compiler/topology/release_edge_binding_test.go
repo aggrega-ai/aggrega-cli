@@ -9,6 +9,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/propgen"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -63,24 +64,6 @@ spec: {}
 	}
 }
 
-func mustAggregate(t *testing.T, y string) *types.Aggregate {
-	t.Helper()
-	var a types.Aggregate
-	if err := yaml.Unmarshal([]byte(y), &a); err != nil {
-		t.Fatalf("aggregate parse: %v\n%s", err, y)
-	}
-	return &a
-}
-
-func mustRelease(t *testing.T, y string) *types.Release {
-	t.Helper()
-	var r types.Release
-	if err := yaml.Unmarshal([]byte(y), &r); err != nil {
-		t.Fatalf("release parse: %v\n%s", err, y)
-	}
-	return &r
-}
-
 // buildWith runs the whole topology build over an Aggregate, an optional
 // Release, and an optional sub-aggregate document reachable as module "mod",
 // and reports only whether it halted.
@@ -107,57 +90,17 @@ func buildResultWith(t *testing.T, aggYAML, relYAML, modYAML string) (*TopologyR
 // declare. It is the body buildWith and buildResultWith share.
 func buildResultWithCatalog(t *testing.T, catalog resolver.CatalogLookup, aggYAML, relYAML, modYAML string) (*TopologyResult, error) {
 	t.Helper()
-	agg := mustAggregate(t, aggYAML)
-	var rel *types.Release
-	var normalized types.NormalizedRelease
-	var boundaryInfra map[string]*resolver.BoundaryInfra
-	var routedInfra map[string]*resolver.BoundaryInfra
-	if relYAML != "" {
-		// Fold a root-level components surface into the synthesized `default`
-		// boundary before anything reads the document, which is what loading a
-		// Release does at birth, so every consumer here sees the same
-		// boundary-bearing shape one gets in a real build. The fold is shared
-		// rather than repeated per reader: handing the raw document to the build
-		// while the wiring call saw the folded one would make a fixture authored
-		// at root level look like a Release declaring no entries at all. A
-		// fixture that already declares boundaries is returned untouched.
-		normalized = types.NormalizeRelease(mustRelease(t, relYAML))
-		rel = normalized.Release()
-		// The Release edge pass reads each node's resolved boundary path, which
-		// production supplies from the same wiring call. Omitting it would make
-		// every fixture look like a Release whose entries reach no node.
-		//
-		// The routed-module contexts are taken as well as the per-component ones,
-		// because a boundary places a component either way: a fixture routing a
-		// whole module places nothing without them, so a rule reading placement
-		// would judge every routed fixture as if the Release had been silent.
-		boundaryInfra, _, routedInfra = resolver.WireBoundaryContexts(normalized)
-	}
+	res, release := propgen.DocumentInputs(t, aggYAML, relYAML)
 	var loader SubAggregateLoader
 	if modYAML != "" {
-		mod := mustAggregate(t, modYAML)
+		mod := propgen.MustAggregate(t, modYAML)
 		loader = func(string, map[string]any) (*types.Aggregate, string, map[string]any, error) {
 			return mod, "mod.yaml", nil, nil
 		}
 	}
-	var releasePath string
-	if rel != nil {
-		// A real build carries the file each document was read from, and a rule
-		// declared over this stage positions its findings with it. A fixture
-		// leaving it empty would prove such a rule's locator and never its file,
-		// so the fixture names one — the same name for every fixture, because
-		// which name it is carries nothing.
-		releasePath = "release.yaml"
-	}
 	return Build(BuildConfig{
-		ResolveResult: &resolver.ResolveResult{
-			Aggregate:            agg,
-			Release:              rel,
-			ReleasePath:          releasePath,
-			BoundaryInfra:        boundaryInfra,
-			RoutedAggregateInfra: routedInfra,
-		},
-		Release:          normalized,
+		ResolveResult:    res,
+		Release:          release,
 		CatalogLookup:    catalog,
 		LoadSubAggregate: loader,
 	})
