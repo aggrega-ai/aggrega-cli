@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/internal/validateops"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
@@ -110,7 +111,6 @@ func newValidateCmd() *cobra.Command {
 			"against the variant that Release builds with. The checks are the entity\n" +
 			"path's; no closure is validated.\n\n" +
 			"The command writes nothing to disk.",
-		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path := ""
 			if len(args) > 0 {
@@ -196,6 +196,7 @@ func newValidateCmd() *cobra.Command {
 	// keeps a reader from reading them as two spellings of one knob.
 	c.Flags().BoolVar(&irGraph, flagIRGraph, false, helpIRGraph+". Applies to the --release scope, the one scope that resolves a Release to a graph. It selects a DOCUMENT, where --response-format sets how much of this command's own report is written; neither affects the verdict or the exit code")
 	c.Flags().BoolVar(&unredacted, flagUnredacted, false, helpUnredacted+" Reaches the graph --"+flagIRGraph+" writes and nothing else, so it requires --"+flagIRGraph)
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "entity-path", Optional: true}}}}}, nil)
 	return c
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 	"oras.land/oras-go/v2/registry/remote/credentials"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/registryops"
 )
 
@@ -21,11 +22,11 @@ func newLogoutCmd() *cobra.Command {
 		Short: "Remove a stored registry credential",
 		Long: "Delete the stored credential for a registry from the shared OCI credential store. " +
 			"Removing an absent credential is not an error.",
-		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return logoutRun(cmd.Context(), logoutConfig{Registry: args[0]})
 		},
 	}
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "registry"}}}}}, nil)
 	return c
 }
 

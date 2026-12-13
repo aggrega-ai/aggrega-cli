@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/pluginops"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 )
@@ -40,7 +41,6 @@ The write is idempotent: re-running when the records already match the .wasm
 leaves the file untouched. Commit the result; publish (aggrega push) then only
 verifies the committed records against the .wasm and refuses to publish a file
 whose records are out of sync with its binary.`,
-		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if pluginPath == "" {
 				return fmt.Errorf("aggrega plugin sync: --plugin <path-to-.wasm> is required (the recorded host functions and commands are derived from the .wasm)")
@@ -49,6 +49,7 @@ whose records are out of sync with its binary.`,
 		},
 	}
 	c.Flags().StringVar(&pluginPath, "plugin", "", "Path to the plugin's .wasm artifact whose imports and describe() determine the recorded host functions and commands")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "entity-path"}}}}}, nil)
 	return c
 }
 

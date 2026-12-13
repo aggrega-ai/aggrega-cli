@@ -11,6 +11,7 @@ import (
 	schemas "github.com/aggrega-ai/aggrega-schemas"
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/scaffoldops"
 )
 
@@ -31,12 +32,6 @@ func newGetSchemaCmd() *cobra.Command {
 			"wasm-* plugin socket contracts are all addressable. The emitted " +
 			"bytes are identical to the distributed schema file.\n\n" +
 			"Use --list to enumerate every available kind, one per line.",
-		Args: func(cmd *cobra.Command, args []string) error {
-			if listFlag {
-				return cobra.NoArgs(cmd, args)
-			}
-			return cobra.ExactArgs(1)(cmd, args)
-		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
 			if listFlag {
@@ -46,6 +41,10 @@ func newGetSchemaCmd() *cobra.Command {
 		},
 	}
 	c.Flags().BoolVar(&listFlag, "list", false, "List every schema kind, one per line.")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{
+		{Args: []cliargs.Arg{{Name: "kind"}}},
+		{When: []string{"list"}},
+	}}, nil)
 	return c
 }
 

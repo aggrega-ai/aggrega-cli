@@ -15,6 +15,7 @@ import (
 	"github.com/aggrega-ai/aggrega-abi/go/pkg/abi"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredcontent"
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/importops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
@@ -469,7 +470,6 @@ reviewed, parsed or piped before anything reaches disk. Every other behaviour is
 the write's — the same importer runs over the same source and reports the same
 diagnostics — so what a dry run shows is what a write would put on disk, and a
 source the write would refuse is refused here too.`,
-		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// The source is a path typed here, and it is handed on as typed: the
 			// operation reads it, a file or a directory, so this surface reads
@@ -582,6 +582,7 @@ source the write would refuse is refused here too.`,
 	c.Flags().BoolVar(&opts.sync, "sync", false, "Bring what an earlier import drafted up to date with the source, changing only what the import wrote, as its entry in the record beside the drafts lists it, and naming each part that drifted. With --dry-run, exit 0 when in step, 2 when drifted, 1 on an error or a refusal.")
 	c.Flags().StringVar(&opts.answers, "answers", "", "The answers file the values the drafts leave empty that no source can hold are read from and written to: under each drafted file's path, the key path inside it and its answer. A relative path resolves against the directory you run the command in. Without it, the answers file the import's entry in the record beside the drafts names, or else import-answers.yaml beside the source file, or inside the source directory. A secret's answer is the name of where the secret comes from, never the secret itself.")
 	c.Flags().BoolVar(&opts.upgrade, "upgrade", false, "Re-read the published catalog from current registry state: fetch the newest catalog snapshot the workspace's default registry publishes, verify it, and import against it, holding it as the snapshot this workspace reads from then on in place of the one it holds or the one the import's entry in the record beside the drafts names. The snapshot is read behind the workspace's catalog folders, where it has some. It is refused under --offline, and where no default registry is named or the registry cannot be reached")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "file or directory"}}}}}, nil)
 	return c
 }
 

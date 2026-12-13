@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/explainops"
 )
 
@@ -34,7 +35,7 @@ import (
 // and renders what comes back — which is what keeps two surfaces from answering
 // one code two ways.
 func newExplainCmd() *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:   "explain <code>",
 		Short: "Explain the halting condition a code names",
 		Long: "Explain the halting condition a code names.\n\n" +
@@ -60,11 +61,12 @@ func newExplainCmd() *cobra.Command {
 			"reason the walk-through is missing is stated.\n\n" +
 			"A number that named a condition and no longer does is reported as retired, with what it " +
 			"named, so a code quoted from an old report is never answered with a different condition.",
-		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runExplain(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), args[0])
 		},
 	}
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "code"}}}}}, nil)
+	return c
 }
 
 // runExplain writes the explanation for code to out, and whatever could not be

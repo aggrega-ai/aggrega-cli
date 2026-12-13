@@ -9,6 +9,8 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 )
 
 // attachAuthCommands builds the `auth` command group under parent. It deals
@@ -32,7 +34,7 @@ func attachAuthCommands(parent *cobra.Command) {
 }
 
 func newAuthTokenCmd() *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:   "token",
 		Short: "Acquire an OIDC identity token interactively and print it to stdout",
 		Long: "Run the interactive OIDC flow once and print the raw identity token to stdout, so it can " +
@@ -42,11 +44,12 @@ func newAuthTokenCmd() *cobra.Command {
 			"substitution captures the token alone. The token is short-lived and is not persisted by this " +
 			"command — the caller decides whether to export it. This is distinct from `aggrega login`, which " +
 			"stores registry credentials.",
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return authTokenRun(authTokenConfig{})
 		},
 	}
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
+	return c
 }
 
 // authTokenConfig is the input contract for the `auth token` workflow. Tests

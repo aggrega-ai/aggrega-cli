@@ -6,6 +6,7 @@ package main
 import (
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/pluginops"
 )
 
@@ -65,7 +66,6 @@ undone. Every other behaviour is the write's — the same guests are read and th
 same overlays matched — so a selection gen-catalog would refuse is refused under
 --dry-run too. Without the flag the entities are written, because a caller at a
 terminal has nowhere better to put them.`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// The workspace is resolved so the output directory can be placed against
 			// it: one inside the workspace holds what is written beneath it to the
@@ -99,5 +99,6 @@ terminal has nowhere better to put them.`,
 	c.Flags().StringVar(&opts.outputDir, "output-dir", "", "directory the generated entities are written under (required)")
 	c.Flags().StringVar(&opts.overlayPath, "overlay", "", "authored overlay directory (--from-embedded) or file (--plugin) (required)")
 	c.Flags().BoolVar(&opts.dryRun, "dry-run", false, "Do everything except write: hand back the generated entities as content, naming the file each is for, and create or modify nothing. Every other behaviour is the write's, so a selection the write would refuse is refused here too. Without it the entities are written under --output-dir.")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }

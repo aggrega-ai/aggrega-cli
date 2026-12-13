@@ -16,6 +16,7 @@ import (
 	"oras.land/oras-go/v2/registry/remote/auth"
 	"oras.land/oras-go/v2/registry/remote/credentials"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/credentialfailure"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
@@ -32,7 +33,6 @@ func newLoginCmd() *cobra.Command {
 			"lint --pre-publish authenticate transparently. The credential is written to the shared " +
 			"OCI credential store (the same store those commands read), honoring a configured " +
 			"credential helper or OS keychain when present. No external login tool is required.",
-		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// The workspace is read for its offline posture alone, and the credential
 			// is stored where every workspace reads it, which is why the command is
@@ -53,6 +53,7 @@ func newLoginCmd() *cobra.Command {
 	c.Flags().StringVarP(&username, "username", "u", "", "Registry username (prompted if omitted)")
 	c.Flags().BoolVar(&passwordStdin, "password-stdin", false, "Read the password from stdin (requires --username; for non-interactive use)")
 	c.Flags().BoolVar(&skipVerify, "skip-verify", false, "Store the credential without first verifying it against the registry")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "registry"}}}}}, nil)
 	return c
 }
 

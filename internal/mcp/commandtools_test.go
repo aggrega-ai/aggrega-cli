@@ -13,6 +13,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
+
 	"github.com/aggrega-ai/aggrega-cli/internal/clisurface"
 )
 
@@ -41,10 +43,11 @@ func fixtureCommandTree() *cobra.Command {
 	_ = work.Flags().MarkHidden("secret")
 
 	positional := &cobra.Command{
-		Use:   "inspect <entity-path>",
+		Use:   "inspect",
 		Short: "Inspect an entity",
 		RunE:  func(*cobra.Command, []string) error { return nil },
 	}
+	cliargs.Declare(positional, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "entity-path"}}}}}, nil)
 
 	group := &cobra.Command{Use: "group", Short: "A grouping command"}
 	group.AddCommand(&cobra.Command{
@@ -316,7 +319,7 @@ func TestCommandToolArgumentsFollowTheFlagWords(t *testing.T) {
 				name:       commandToolName(cs.Descriptor.Path),
 				path:       commandArgvPath(cs.Descriptor.Path),
 				arguments:  commandArguments(cs.Descriptor),
-				positional: commandPositionalSummary(cs.Descriptor.Use),
+				positional: cs.Descriptor.Positional,
 			}
 		}
 	}
@@ -674,4 +677,116 @@ func TestCommandToolDefinitionsStayModest(t *testing.T) {
 	if average > ceiling {
 		t.Errorf("generated tool definitions average %d bytes, over %d; the long-form help belongs in the cli:// resource, not in every definition", average, ceiling)
 	}
+}
+
+// declaredArityTree is a command tree whose leaves declare each arity a tool
+// has to advertise: none, exactly one, one or none with a flag form that takes
+// none, and a repeated last argument.
+func declaredArityTree() *cobra.Command {
+	root := &cobra.Command{Use: "aggrega", Short: "the compiler"}
+	leaf := func(name string, flags func(*cobra.Command), p cliargs.Positional) {
+		c := &cobra.Command{Use: name, Short: "Runs " + name, RunE: func(*cobra.Command, []string) error { return nil }}
+		if flags != nil {
+			flags(c)
+		}
+		cliargs.Declare(c, p, nil)
+		root.AddCommand(c)
+	}
+	leaf("none", nil, cliargs.Positional{Forms: []cliargs.Form{{}}})
+	leaf("one", nil, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "identifier"}}}}})
+	leaf("flagform", func(c *cobra.Command) { c.Flags().Bool("list-kinds", false, "List") },
+		cliargs.Positional{Forms: []cliargs.Form{
+			{Args: []cliargs.Arg{{Name: "entity-path", Optional: true}}},
+			{When: []string{"list-kinds"}},
+		}})
+	leaf("many", nil, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "reference", Repeated: true}}}}})
+	return root
+}
+
+// TestCommandToolAdvertisesTheDeclaredArity asserts a generated tool's schema
+// and description state the arity its command's declaration states, and a tool
+// whose command takes no positional argument refuses the property.
+func TestCommandToolAdvertisesTheDeclaredArity(t *testing.T) {
+	specs := map[string]toolSpec{}
+	for _, sp := range deriveCommandTools(projectCommandSurface(declaredArityTree())) {
+		specs[sp.name] = sp
+	}
+	type schema struct {
+		Properties map[string]struct {
+			Type     string `json:"type"`
+			MinItems *int   `json:"minItems"`
+			MaxItems *int   `json:"maxItems"`
+		} `json:"properties"`
+	}
+	read := func(name string) (toolSpec, schema) {
+		sp, ok := specs[name]
+		if !ok {
+			t.Fatalf("no tool %s derived", name)
+		}
+		var sc schema
+		if err := json.Unmarshal([]byte(sp.inputSchema), &sc); err != nil {
+			t.Fatalf("%s: schema does not parse: %v", name, err)
+		}
+		return sp, sc
+	}
+	intp := func(p *int) any {
+		if p == nil {
+			return nil
+		}
+		return *p
+	}
+
+	sp, sc := read("cli-none")
+	if _, has := sc.Properties["args"]; has {
+		t.Errorf("cli-none advertises an args property: %s", sp.inputSchema)
+	}
+	if strings.Contains(sp.description, "Positional arguments") {
+		t.Errorf("cli-none describes positional arguments: %s", sp.description)
+	}
+	res, refused := commandToolFor(t, sp).argv(nil, map[string]json.RawMessage{"args": json.RawMessage(`["x"]`)})
+	if res != nil || !strings.Contains(refused, `"args"`) {
+		t.Errorf("cli-none accepted args: argv=%v refusal=%q", res, refused)
+	}
+
+	for _, c := range []struct {
+		tool     string
+		min, max any
+		usage    string
+	}{
+		{"cli-one", 1, 1, "<identifier>"},
+		{"cli-flagform", nil, 1, "[entity-path] | --list-kinds"},
+		{"cli-many", 1, nil, "<reference>..."},
+	} {
+		sp, sc := read(c.tool)
+		a, has := sc.Properties["args"]
+		if !has {
+			t.Errorf("%s has no args property: %s", c.tool, sp.inputSchema)
+			continue
+		}
+		if intp(a.MinItems) != c.min || intp(a.MaxItems) != c.max {
+			t.Errorf("%s args minItems=%v maxItems=%v, want %v and %v", c.tool, intp(a.MinItems), intp(a.MaxItems), c.min, c.max)
+		}
+		want := "Positional arguments go in `args`, in the order the command reads them: " + c.usage + "."
+		if !strings.Contains(sp.description, want) {
+			t.Errorf("%s description = %q, want it to contain %q", c.tool, sp.description, want)
+		}
+	}
+}
+
+// commandToolFor rebuilds the commandTool a spec was derived from, through the
+// derivation's own descriptor.
+func commandToolFor(t *testing.T, sp toolSpec) commandTool {
+	t.Helper()
+	for _, cs := range projectCommandSurface(declaredArityTree()) {
+		if cs.Descriptor.Path == sp.commandPath {
+			return commandTool{
+				name:       sp.name,
+				path:       commandArgvPath(cs.Descriptor.Path),
+				arguments:  commandArguments(cs.Descriptor),
+				positional: cs.Descriptor.Positional,
+			}
+		}
+	}
+	t.Fatalf("no command %s", sp.commandPath)
+	return commandTool{}
 }

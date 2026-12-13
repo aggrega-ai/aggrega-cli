@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/publishops"
 )
 
@@ -154,15 +155,6 @@ published; --pin-sources=false skips it for one run.`,
 
   # Which entity kinds this binary publishes
   aggrega push --list-kinds`,
-		Args: func(cmd *cobra.Command, args []string) error {
-			// --list-kinds answers a question about the binary, not about an
-			// entity, so naming one alongside it is refused rather than
-			// ignored: a silently-dropped path reads as a push that happened.
-			if opts.listKinds {
-				return cobra.NoArgs(cmd, args)
-			}
-			return cobra.MaximumNArgs(1)(cmd, args)
-		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Answered before the workspace is resolved: the kind set is a
 			// property of the binary, and resolution both reads the config
@@ -220,6 +212,13 @@ published; --pin-sources=false skips it for one run.`,
 	c.Flags().StringVar(&opts.sbom, "plugin-sbom", "", "Path to an SPDX 2.3 JSON software bill of materials of the Plugin's guest. Optional, and only with --plugin: publish attaches it beside the published Plugin as an application/spdx+json OCI referrer, which moves no digest and is never attached twice.")
 	c.Flags().BoolVar(&opts.listKinds, "list-kinds", false, "List every entity kind that can be published, then exit without publishing anything. The output is machine-readable and its shape is stable: one kind per line, in sorted order, with nothing else.")
 	c.Flags().BoolVar(&opts.pinSources, "pin-sources", false, helpPushPinSources)
+	// --list-kinds answers a question about the binary, not about an entity, so
+	// naming one alongside it is refused rather than ignored: a silently-dropped
+	// path reads as a push that happened.
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{
+		{Args: []cliargs.Arg{{Name: "entity-path", Optional: true}}},
+		{When: []string{"list-kinds"}},
+	}}, nil)
 	return c
 }
 

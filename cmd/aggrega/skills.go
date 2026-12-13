@@ -15,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/skills"
 	"github.com/aggrega-ai/aggrega-cli/pkg/writescope"
 )
@@ -117,7 +118,6 @@ through its MCP server: connect it to "aggrega mcp" as
 
   # Every project, for the assistants on this machine
   aggrega skills install --global`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(agentIDs) == 0 && !global {
 				return fmt.Errorf("aggrega skills install: name the assistants to install the skill for with --agent, " +
@@ -157,6 +157,7 @@ through its MCP server: connect it to "aggrega mcp" as
 		"Assistant to install the skill for, by identifier (for example claude-code, codex, cursor or gemini-cli). Repeatable; the help lists every identifier and the folder each one writes. Required without --global; with --global and none given, the skill is installed for the assistants found on this machine.")
 	c.Flags().BoolVar(&global, "global", false,
 		"Install into each assistant's per-user skill folder in your home directory, which it reads in every project, instead of the project skill folder at the root of your workspace.")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }
 

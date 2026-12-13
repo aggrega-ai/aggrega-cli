@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/pluginops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
@@ -37,7 +38,6 @@ typo never silently removes the wrong plugin.
 A provider or socket attachment defaults to this project's workspace config; a cli
 command defaults to the global config shared across every workspace. --global and
 --workspace force the file the removal targets, overriding the default.`,
-		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rw, err := workspaceFromContext(cmd.Context())
 			if err != nil {
@@ -55,6 +55,7 @@ command defaults to the global config shared across every workspace. --global an
 	}
 	c.Flags().BoolVar(&global, "global", false, "Remove from the global config shared across every workspace.")
 	c.Flags().BoolVar(&workspace, "workspace", false, "Remove from this project's workspace config. A provider or socket attachment defaults here; a cli command defaults to the global config.")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "type"}, {Name: "query"}}}}}, nil)
 	return c
 }
 

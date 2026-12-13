@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/publishops"
 )
 
@@ -54,28 +55,6 @@ func newDeprecateCmd() *cobra.Command {
 			"signed with one credential: where the configuration names a held key (signing.key_path) for one entry's " +
 			"registry and none for another's, or two different keys, no marker is attached and the command says to " +
 			"run one batch per credential.",
-		// One positional reference in the normal path; none with --from, where the
-		// references are read from the batch file.
-		//
-		// The batch file also carries each marker's content, so a content flag set
-		// beside --from is refused here, before the batch file is read or anything
-		// is signed, rather than dropped; which flags count is the deprecation
-		// operation's to decide.
-		// The flags default to empty, so only one the invocation set can be named.
-		Args: func(cmd *cobra.Command, args []string) error {
-			if cmd.Flags().Changed("from") {
-				if len(args) > 0 {
-					return fmt.Errorf("deprecate --from <file> reads references from the file and takes no positional reference")
-				}
-				if sent := publishops.ContentBesideBatch(opts.severity, opts.reason, opts.replacement, opts.message); len(sent) > 0 {
-					return fmt.Errorf("deprecate --from <file> reads each marker's content from the file's own entries, "+
-						"so --%s would be ignored; put the content in the file's entries, or pass one reference with "+
-						"its content flags instead", strings.Join(sent, ", --"))
-				}
-				return nil
-			}
-			return cobra.ExactArgs(1)(cmd, args)
-		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rw, err := workspaceFromContext(cmd.Context())
 			if err != nil {
@@ -112,6 +91,28 @@ func newDeprecateCmd() *cobra.Command {
 	c.Flags().StringVar(&opts.rekor, "rekor-url", "", "Rekor transparency-log URL for keyless signing. "+signingURLFallback("Rekor"))
 	c.Flags().StringVar(&opts.timestamp, "timestamp-url", "", "Optional RFC3161 timestamp-authority URL for keyless signing.")
 	c.Flags().StringVar(&opts.idToken, "identity-token", "", "OIDC identity token for keyless signing. Optional at an interactive terminal (a browser flow acquires one) and on GitHub Actions (the workflow OIDC token is minted automatically); required for other non-interactive/CI use, where it may instead be exported as AGGREGA_IDENTITY_TOKEN or SIGSTORE_ID_TOKEN.")
+	// One positional reference in the normal path; none with --from, where the
+	// references are read from the batch file.
+	//
+	// The batch file also carries each marker's content, so a content flag set
+	// beside --from is refused before the batch file is read or anything is
+	// signed, rather than dropped; which flags count is the deprecation
+	// operation's to decide. The flags default to empty, so only one the
+	// invocation set can be named.
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{
+		{Args: []cliargs.Arg{{Name: "reference"}}},
+		{When: []string{"from"}},
+	}}, func(cmd *cobra.Command, args []string) error {
+		if !cmd.Flags().Changed("from") {
+			return nil
+		}
+		if sent := publishops.ContentBesideBatch(opts.severity, opts.reason, opts.replacement, opts.message); len(sent) > 0 {
+			return fmt.Errorf("deprecate --from <file> reads each marker's content from the file's own entries, "+
+				"so --%s would be ignored; put the content in the file's entries, or pass one reference with "+
+				"its content flags instead", strings.Join(sent, ", --"))
+		}
+		return nil
+	})
 	return c
 }
 

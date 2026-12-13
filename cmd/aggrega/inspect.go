@@ -15,6 +15,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredshape"
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
@@ -124,18 +125,6 @@ they are from the readable layouts. Pass --unredacted to print them instead.`,
 
   # What that Release depends on, and at which resolved versions
   aggrega inspect ./releases/production.yaml --closure`,
-		// Arg-count contract enforced before RunE (so genuine misuse surfaces the
-		// Usage block): exactly one identifier in the normal path; zero when
-		// --plugin names a raw .wasm to derive host functions from.
-		Args: func(cmd *cobra.Command, args []string) error {
-			if cmd.Flags().Changed("plugin") {
-				if len(args) > 0 {
-					return fmt.Errorf("inspect --plugin <path-to-.wasm> takes no identifier argument")
-				}
-				return nil
-			}
-			return cobra.ExactArgs(1)(cmd, args)
-		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			out := cmd.OutOrStdout()
 			// --plugin <path> is the pre-publish authoring loop: derive the host
@@ -231,6 +220,12 @@ they are from the readable layouts. Pass --unredacted to print them instead.`,
 	c.MarkFlagsMutuallyExclusive(flagClosure, "resolved")
 	c.MarkFlagsMutuallyExclusive(flagClosure, "output")
 	c.MarkFlagsMutuallyExclusive(flagClosure, flagIRGraph)
+	// Exactly one identifier in the normal path; none when --plugin names a raw
+	// .wasm to derive host functions from.
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{
+		{Args: []cliargs.Arg{{Name: "identifier"}}},
+		{When: []string{"plugin"}},
+	}}, nil)
 	return c
 }
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/dryrunreport"
 	"github.com/aggrega-ai/aggrega-cli/internal/entitypin"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
@@ -65,7 +66,6 @@ side by side; a push holds the entity it publishes to the same rule.
 
 aggrega pull --pin-sources and aggrega push --pin-sources run this same step on your behalf, and
 write the same bytes.`,
-		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rw, err := workspaceForSubject(cmd.Context(), args[0])
 			if err != nil {
@@ -75,6 +75,7 @@ write the same bytes.`,
 		},
 	}
 	c.Flags().BoolVar(&dryRun, "dry-run", false, "Resolve the entity's inputs and print the entity.lock the step would write instead of writing it: its path and the content it would hold go to stdout, and nothing on disk moves. A lock the step would leave byte-identical is not printed. The resolution runs exactly as it would otherwise, so the content cache still fills")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "entity-path"}}}}}, nil)
 	return c
 }
 

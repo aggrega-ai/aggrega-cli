@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/registryops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
@@ -173,7 +174,6 @@ index now records, including when that number is zero. Where signature
 verification is disabled for a registry, the walk reports that its markers were not
 examined rather than a count, so a registry that published nothing is never confused
 with one this run had no basis to judge.`,
-		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rw, err := workspaceFromContext(cmd.Context())
 			if err != nil {
@@ -189,6 +189,7 @@ with one this run had no basis to judge.`,
 		},
 	}
 	c.Flags().BoolVar(&upgrade, "upgrade", false, "Read every repository in full, comparing nothing with the index already written (a refresh without it already re-reads whatever changed)")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "name|host", Optional: true}}}}}, nil)
 	return c
 }
 

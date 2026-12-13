@@ -15,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/registryindex"
 	"github.com/aggrega-ai/aggrega-cli/internal/registryops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
@@ -104,7 +105,6 @@ retraction status; the NOTES column names the retracted versions either way.
 The same holds for 'aggrega search -o json', where the 'version' field carries
 the version a resolution would take and a 'retracted' array names the versions
 left out.`,
-		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rw, err := workspaceFromContext(cmd.Context())
 			if err != nil {
@@ -124,6 +124,7 @@ left out.`,
 	c.Flags().IntVar(&opts.Limit, "limit", 0, "Cap the number of results (0 means no cap).")
 	c.Flags().StringVarP(&opts.Output, "output", "o", "table", "Output format: table|json|names.")
 	c.Flags().BoolVar(&opts.IncludeRetracted, "include-retracted", false, "Report the highest published version even where a verified marker retracts it. By default the reported version is one a resolution would take.")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "query", Optional: true}}}}}, nil)
 	return c
 }
 

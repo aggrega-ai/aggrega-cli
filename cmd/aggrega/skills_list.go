@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/skills"
 )
 
@@ -17,17 +18,18 @@ import (
 // binary ships and the assistants `skills install` knows, with the folders each
 // one reads.
 func newSkillsListCmd() *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:   "list",
 		Short: "List the skills this binary ships and the assistants it can install them for",
 		Long: `List the skills built into this binary, and the assistants "aggrega skills
 install" can write them for, with the project folder and the per-user folder
 each assistant reads skills from. It writes nothing.`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return writeSkillsList(cmd.OutOrStdout())
 		},
 	}
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
+	return c
 }
 
 // writeSkillsList renders the listing: the shipped skills, then the assistants,

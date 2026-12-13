@@ -15,6 +15,7 @@ import (
 	"oras.land/oras-go/v2/registry/remote/credentials"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredcontent"
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/registryops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
@@ -91,7 +92,6 @@ and whether the registry would accept it is not asked, since that would take a
 network round trip. Reading it consults the local credential store, which honors
 a configured credential helper. The order is the same ascending host order the
 table uses.`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := parseFormat("registry list", output, "table", "json")
 			if err != nil {
@@ -109,6 +109,7 @@ table uses.`,
 		},
 	}
 	c.Flags().StringVarP(&output, "output", "o", "table", "Output format: table|json.")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }
 
@@ -227,7 +228,6 @@ policy reverts that host to default trust; it does not change which registry is
 the default. Where default_registry names the removed entry by its alias, that
 alias names nothing afterwards, and the configuration is refused until
 default_registry is written as a host or as another entry's name.`,
-		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rw, err := workspaceFromContext(cmd.Context())
 			if err != nil {
@@ -244,6 +244,7 @@ default_registry is written as a host or as another entry's name.`,
 	}
 	c.Flags().BoolVar(&global, "global", false, "Remove the entry from the global config shared across every workspace.")
 	c.Flags().BoolVar(&workspace, "workspace", false, "Remove the entry from this project's workspace config instead of the global config.")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "name|host"}}}}}, nil)
 	return c
 }
 
@@ -347,7 +348,6 @@ Adding the official hub offline pins its built-in baseline, with a notice saying
 so, and a manual policy registers offline exactly as it does online.
 
 Existing settings in the target config file are preserved.`,
-		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rw, err := writeCommandWorkspace(cmd.Context())
 			if err != nil {
@@ -380,6 +380,7 @@ Existing settings in the target config file are preserved.`,
 	c.Flags().BoolVar(&fetchTrust, "fetch-trust", true, "Fetch and pin the registry's advertised trust policy on first use. Use --fetch-trust=false to skip; manual --identity/--key also skip the fetch.")
 	c.Flags().BoolVar(&global, "global", false, "Write the entry to the global config shared across every workspace. A registry defaults here.")
 	c.Flags().BoolVar(&workspace, "workspace", false, "Write the entry to this project's workspace config instead of the global config.")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "host"}}}}}, nil)
 	return c
 }
 

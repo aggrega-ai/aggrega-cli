@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"sync"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/clisurface"
 	"github.com/aggrega-ai/aggrega-cli/internal/mcp"
 	"github.com/aggrega-ai/aggrega-cli/pkg/egress"
@@ -230,11 +231,11 @@ anything: it stops accepting messages, ends the work a call in progress
 is doing, and exits cleanly. A listener stops accepting and lets a call
 already being answered finish, within a bounded budget, before the
 process exits. A second request ends the process at once.`,
-		Args: cobra.NoArgs,
 		RunE: runMCP,
 	}
 	c.Flags().String("transport", "", helpTransport)
 	c.Flags().String("listen", "", helpListen)
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }
 

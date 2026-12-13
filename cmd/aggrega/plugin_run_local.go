@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/pluginwire"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	"github.com/aggrega-ai/aggrega-cli/pkg/plugintype"
@@ -104,7 +105,6 @@ The answer is the guest's emission only. This command applies no label patch,
 injects no annotation and expands nothing, and a guest emission that a build
 would refuse still exits successfully here: it proves what the guest emits, not
 what a build would accept.`,
-		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 
@@ -203,6 +203,7 @@ what a build would accept.`,
 	c.Flags().StringVar(&typeFlag, "type", "", "the plugin type the guest's describe() self-report must match")
 	_ = c.MarkFlagRequired("plugin")
 	_ = c.MarkFlagRequired("export")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "plugin.yaml", Optional: true}}}}}, nil)
 	return c
 }
 

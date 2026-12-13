@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/serve"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 
@@ -44,7 +45,6 @@ Asking the process itself to stop — an interrupt from the terminal, or
 a termination request from a supervisor or container runtime — takes
 the same path on the same terms: the first request drains the daemon
 and it exits cleanly, and a second ends the process at once.`,
-		Args: cobra.NoArgs,
 		RunE: runServe,
 	}
 	c.Flags().Bool("build-on-inspect", false,
@@ -54,6 +54,7 @@ and it exits cleanly, and a second ends the process at once.`,
 			"output directory, no lockfile. Off by default, matching aggrega inspect, which "+
 			"raises no such advisory either. When set, overrides the serve.build_on_inspect "+
 			"config key.")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }
 

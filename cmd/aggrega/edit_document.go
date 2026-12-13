@@ -13,6 +13,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredcontent"
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/editops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
@@ -84,7 +85,6 @@ func newEditDocumentCmd() *cobra.Command {
 			"Whether what you wire is semantically admissible is not decided here. Whether a socket " +
 			"is one the producer declares, or whether a Feature's applicability is satisfied, is " +
 			"what aggrega validate answers.",
-		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rw, err := workspaceForSubject(cmd.Context(), args[1])
 			if err != nil {
@@ -118,6 +118,7 @@ func newEditDocumentCmd() *cobra.Command {
 		"What the entry carries, read as a YAML scalar. Its meaning follows from the edit: the entity the entry requests, the node a connection points at, or the scalar a value is set to")
 	c.Flags().BoolVar(&opts.dryRun, "dry-run", false,
 		"Do everything except write: hand back the edited document as content, naming the file it is for, and create or modify nothing. Every other behaviour is the write's, the schema gate included. Without it the document is written")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "edit"}, {Name: "file"}}}}}, nil)
 	return c
 }
 

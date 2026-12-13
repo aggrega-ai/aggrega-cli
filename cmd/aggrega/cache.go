@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/cacheops"
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	"github.com/aggrega-ai/aggrega-cli/pkg/readscope"
 )
@@ -90,13 +91,12 @@ func resolveCacheLocations(ctx context.Context, errOut io.Writer) (cacheops.Loca
 }
 
 func newCacheStatusCmd() *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:   "status",
 		Short: "List cache contents and a total summary",
 		Long: `List the contents of every cache, one element per line, followed by a
 summary line of the form "N elements, <human size>". The listing is
 deterministic: identical cache state produces byte-identical output.`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			loc, err := resolveCacheLocations(cmd.Context(), cmd.ErrOrStderr())
 			if err != nil {
@@ -105,6 +105,8 @@ deterministic: identical cache state produces byte-identical output.`,
 			return runCacheStatus(cmd.Context(), cmd.OutOrStdout(), loc)
 		},
 	}
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
+	return c
 }
 
 // runCacheStatus prints every class's elements one per line and a global
@@ -209,7 +211,7 @@ func printProvenance(w io.Writer, entries []cacheops.ProvenanceEntry) {
 }
 
 func newCachePruneCmd() *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:   "prune",
 		Short: "Remove artifact-cache entries no lockfile references",
 		Long: `Remove cache entries whose content digest no workspace lockfile references,
@@ -229,7 +231,6 @@ traced back to a plugin is retained rather than removed on a guess; that
 remainder is reclaimed by "aggrega cache evict" or "aggrega cache clear".
 
 Prune needs a pulled workspace: it fails when no lockfile is present.`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// No notice: a prune with no workspace refuses rather than falling back.
 			loc, err := resolveCacheLocations(cmd.Context(), nil)
@@ -239,6 +240,8 @@ Prune needs a pulled workspace: it fails when no lockfile is present.`,
 			return runCachePrune(cmd.Context(), cmd.OutOrStdout(), loc)
 		},
 	}
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
+	return c
 }
 
 // runCachePrune renders what the shared prune removed. On a removal failure the
@@ -312,7 +315,6 @@ by default) before it compiles anything, using this same removal order. Use this
 verb to reclaim space now or below the standing cap; change the setting to move
 the standing cap itself. When the cache already fits the cap, evict reports a
 no-op and removes nothing.`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if strings.TrimSpace(maxSize) == "" {
 				return fmt.Errorf("cache evict: --max-size is required")
@@ -332,6 +334,7 @@ no-op and removes nothing.`,
 		},
 	}
 	c.Flags().StringVar(&maxSize, "max-size", "", "size cap for the compiled-module cache (e.g. 5GiB, 512MiB, or a byte count); required")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }
 
@@ -420,7 +423,6 @@ Because the wipe is irreversible, clear asks for confirmation before removing
 anything. Pass --yes to skip the prompt for non-interactive use; without --yes
 on a non-interactive stdin it refuses rather than blocking on a prompt no one
 can answer.`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// The locations are resolved before the reader is asked, so a
 			// workspace the wipe cannot proceed in is refused before anyone is
@@ -436,6 +438,7 @@ can answer.`,
 		},
 	}
 	c.Flags().BoolVar(&assumeYes, "yes", false, "skip the confirmation prompt (for non-interactive/CI use)")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }
 

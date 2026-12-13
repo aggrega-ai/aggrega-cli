@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/lintops"
 	"github.com/aggrega-ai/aggrega-cli/internal/serve"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
@@ -120,7 +121,6 @@ origin in the structured report. The message is the rule's own text, carried
 through unchanged, so the structured and human renderings never word a finding
 differently. The exit
 status is the same under either format.`,
-		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := parseFormat("lint", opts.output, "text", "json")
 			if err != nil {
@@ -235,6 +235,7 @@ status is the same under either format.`,
 	c.Flags().BoolVar(&opts.allowConnectionCredentialMismatches, "allow-connection-credential-mismatches", false, "Force allow_connection_credential_mismatches=true")
 	c.Flags().BoolVar(&opts.noAllowConnectionCredentialMismatches, "no-allow-connection-credential-mismatches", false, "Force allow_connection_credential_mismatches=false")
 
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "entity-path", Optional: true}}}}}, nil)
 	return c
 }
 

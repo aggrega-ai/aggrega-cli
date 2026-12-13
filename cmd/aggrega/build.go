@@ -14,6 +14,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/artifactout"
 	"github.com/aggrega-ai/aggrega-cli/internal/buildops"
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
@@ -124,7 +125,6 @@ the rendered tree reviewable as a diff.`,
 
   # Confirm the providers render deterministically
   aggrega build --release releases/production.yaml --verify-determinism`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runBuild(cmd, args, opts)
 		},
@@ -151,6 +151,7 @@ the rendered tree reviewable as a diff.`,
 	if err := c.MarkFlagRequired("release"); err != nil {
 		panic(err)
 	}
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }
 

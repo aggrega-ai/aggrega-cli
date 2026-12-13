@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/publishops"
 )
 
@@ -64,7 +65,6 @@ func newSignCmd() *cobra.Command {
 			"transparency-log entry — and the output lists the references in the order they were given. The default, " +
 			"1, signs one reference after another, because keyless signing reaches the public certificate authority " +
 			"and transparency log by default, and those limit how many requests they accept.",
-		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if opts.jobs < 1 {
 				return fmt.Errorf("aggrega sign: --jobs must be at least 1, got %d", opts.jobs)
@@ -91,6 +91,7 @@ func newSignCmd() *cobra.Command {
 	c.Flags().StringVar(&opts.timestamp, "timestamp-url", "", "Optional RFC3161 timestamp-authority URL for keyless signing.")
 	c.Flags().StringVar(&opts.idToken, "identity-token", "", "OIDC identity token for keyless signing. Optional at an interactive terminal (a browser flow acquires one) and on GitHub Actions (the workflow OIDC token is minted automatically); required for other non-interactive/CI use, where it may instead be exported as AGGREGA_IDENTITY_TOKEN or SIGSTORE_ID_TOKEN.")
 	c.Flags().IntVar(&opts.jobs, "jobs", 1, "Number of references signed at once. Each is still signed exactly as it would be alone, and the output keeps the order the references were given. At least 1.")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "reference", Repeated: true}}}}}, nil)
 	return c
 }
 

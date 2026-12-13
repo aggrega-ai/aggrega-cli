@@ -287,8 +287,9 @@ func TestCountRefusalIsTyped(t *testing.T) {
 	if !errors.As(err, &ce) {
 		t.Fatalf("refusal %T is not a *CountError", err)
 	}
-	declared, _ := Of(cmd)
-	wantForm := declared.Select(func(f string) bool { return cmd.Flags().Changed(f) })
+	// The expected form is the declared literal the --example flag selects,
+	// not the result of the selector under test.
+	wantForm := draftForms.Forms[1]
 	if ce.Got != len(args) || ce.Path != cmd.CommandPath() || !reflect.DeepEqual(ce.Form, wantForm) {
 		t.Fatalf("CountError Path=%q Got=%d Form=%+v; want the selected form %+v", ce.Path, ce.Got, ce.Form, wantForm)
 	}

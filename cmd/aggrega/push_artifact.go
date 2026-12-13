@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/publishops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
 )
@@ -41,7 +42,6 @@ func newPushArtifactCmd() *cobra.Command {
 			"artifact is signed separately by reference with aggrega sign. Beside it, push-artifact states when it " +
 			"published, as a small published-at attachment carrying this machine's clock in UTC to the second; the " +
 			"attachment moves no digest and changes no tag.",
-		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path := ""
 			if len(args) > 0 {
@@ -67,6 +67,7 @@ func newPushArtifactCmd() *cobra.Command {
 	c.Flags().StringVar(&opts.mediaType, "media-type", oci.MediaTypeDocs, "OCI artifact media type; defaults to the documentation-bundle media type")
 	c.Flags().StringVar(&opts.registry, "registry", "", "Destination registry host (overrides the workspace's default_registry)")
 	c.Flags().BoolVar(&opts.dryRun, "dry-run", false, "Compute the reference and print the proposed <reference>:<tag>; skip the network call")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "file", Optional: true}}}}}, nil)
 	return c
 }
 

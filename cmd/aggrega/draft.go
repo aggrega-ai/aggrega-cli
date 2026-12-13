@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/exampleops"
 	"github.com/aggrega-ai/aggrega-cli/internal/scaffoldops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/docscache"
@@ -105,27 +106,6 @@ func newDraftCmd(name string, deprecated bool) *cobra.Command {
 			"aggrega serve runs, write and list the examples on the same terms, with the directory " +
 			"named relative to the workspace root, and answer with the files written and these same " +
 			"commands.",
-		Args: func(cmd *cobra.Command, args []string) error {
-			notify(cmd)
-			switch {
-			case list && !example:
-				return errors.New("--list prints the documentation's runnable examples and is given together " +
-					"with --example: aggrega draft --example --list")
-			case example && list:
-				if len(args) != 0 {
-					return fmt.Errorf("--example --list takes no argument, and received %d", len(args))
-				}
-				return nil
-			case example:
-				if len(args) < 1 || len(args) > 2 {
-					return fmt.Errorf("--example takes the example's name and, optionally, the directory to "+
-						"write it into, and received %d arguments; aggrega draft --example --list prints "+
-						"the names", len(args))
-				}
-				return nil
-			}
-			return cobra.RangeArgs(1, 2)(cmd, args)
-		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if example {
 				ctx, out, notes := cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr()
@@ -163,6 +143,18 @@ func newDraftCmd(name string, deprecated bool) *cobra.Command {
 		"write the runnable example the argument names into a new directory, read from the signed documentation bundle")
 	cmd.Flags().BoolVar(&list, "list", false,
 		"with --example, print every runnable example the documentation publishes, and write nothing")
+	cliargs.Declare(cmd, cliargs.Positional{Forms: []cliargs.Form{
+		{Args: []cliargs.Arg{{Name: "kind"}, {Name: "name", Optional: true}}},
+		{When: []string{"example"}, Args: []cliargs.Arg{{Name: "name"}, {Name: "dir", Optional: true}}},
+		{When: []string{"example", "list"}},
+	}}, func(cmd *cobra.Command, args []string) error {
+		notify(cmd)
+		if list && !example {
+			return errors.New("--list prints the documentation's runnable examples and is given together " +
+				"with --example: aggrega draft --example --list")
+		}
+		return nil
+	})
 	return cmd
 }
 

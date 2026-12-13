@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/clisurface"
 	"github.com/aggrega-ai/aggrega-cli/internal/opsurface"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
@@ -237,7 +238,7 @@ type commandArgument struct {
 
 // commandTool is one generated tool's derived shape: the argument vector prefix
 // that selects the command, the flag-backed arguments it accepts, and the
-// positional summary it declares.
+// declared positional contract.
 type commandTool struct {
 	// name is the tool's advertised name.
 	name string
@@ -249,9 +250,10 @@ type commandTool struct {
 	// arguments are the flag-backed properties, in a fixed order.
 	arguments []commandArgument
 
-	// positional is the command's positional-argument summary as it declares
-	// it, empty when the command takes none.
-	positional string
+	// positional is the command's declared positional contract, carried by its
+	// descriptor; it holds no form for a command that declares none, such as
+	// one that forwards its arguments.
+	positional cliargs.Positional
 
 	// forwardsFlags reports that the command passes its arguments on verbatim
 	// rather than parsing them, so the server's own global flags are not put in
@@ -298,7 +300,7 @@ func deriveCommandTool(d clisurface.Descriptor, forwardsFlags bool) toolSpec {
 		name:          commandToolName(d.Path),
 		path:          commandArgvPath(d.Path),
 		arguments:     commandArguments(d),
-		positional:    commandPositionalSummary(d.Use),
+		positional:    d.Positional,
 		forwardsFlags: forwardsFlags,
 	}
 	operation := clisurface.CommandOperation(d.Path)
@@ -383,15 +385,30 @@ func commandArgvPath(path string) []string {
 	return fields[1:]
 }
 
-// commandPositionalSummary returns the positional-argument summary a command
-// declares in its usage line: everything after the command's own name. It is
-// empty for a command that takes no positional arguments.
-func commandPositionalSummary(use string) string {
-	fields := strings.Fields(use)
-	if len(fields) < 2 {
-		return ""
+// arity returns the fewest positional arguments any form accepts and the most
+// any form accepts, with max -1 when some form repeats its last argument.
+func (ct commandTool) arity() (min, max int) {
+	for i, f := range ct.positional.Forms {
+		lo, hi := f.Bounds()
+		if i == 0 || lo < min {
+			min = lo
+		}
+		switch {
+		case max == -1:
+		case hi == -1:
+			max = -1
+		case hi > max:
+			max = hi
+		}
 	}
-	return strings.Join(fields[1:], " ")
+	return min, max
+}
+
+// takesPositionals reports whether some form of the command's declaration
+// takes a positional argument.
+func (ct commandTool) takesPositionals() bool {
+	_, max := ct.arity()
+	return max != 0
 }
 
 // commandArguments derives the flag-backed properties a generated tool accepts:
@@ -487,9 +504,9 @@ func commandToolDescription(d clisurface.Descriptor, ct commandTool, operation s
 		b.WriteString(" ")
 	}
 	fmt.Fprintf(&b, "Runs the `%s` command and returns its output. ", d.Path)
-	if ct.positional != "" {
+	if ct.takesPositionals() {
 		fmt.Fprintf(&b, "Positional arguments go in `%s`, in the order the command reads them: %s. ",
-			commandPositionalProperty, ct.positional)
+			commandPositionalProperty, ct.positional.Usage())
 	}
 	fmt.Fprintf(&b, "Every other property is one of the command's flags, sent under the flag's own words in snake_case. "+
 		"Read `cli://%s` for the command's full help.", strings.Join(ct.path, "/"))
@@ -513,10 +530,19 @@ func commandInputSchema(ct commandTool) string {
 		first = false
 		fmt.Fprintf(&b, "\n    %s: %s", jsonQuote(name), body)
 	}
-	if ct.positional != "" {
+	if ct.takesPositionals() {
+		min, max := ct.arity()
+		var bounds string
+		if min > 0 {
+			bounds += fmt.Sprintf(",\n      \"minItems\": %d", min)
+		}
+		if max >= 0 {
+			bounds += fmt.Sprintf(",\n      \"maxItems\": %d", max)
+		}
 		writeProperty(commandPositionalProperty, fmt.Sprintf(
-			"{\n      \"type\": \"array\",\n      \"items\": {\"type\": \"string\"},\n      \"description\": %s\n    }",
-			jsonQuote("The command's positional arguments, in the order it reads them: "+ct.positional+".")))
+			"{\n      \"type\": \"array\",\n      \"items\": {\"type\": \"string\"}%s,\n      \"description\": %s\n    }",
+			bounds,
+			jsonQuote("The command's positional arguments, in the order it reads them: "+ct.positional.Usage()+".")))
 	}
 	for _, a := range ct.arguments {
 		writeProperty(a.property, commandArgumentSchema(a))
@@ -786,7 +812,7 @@ type commandToolResultPayload struct {
 // caller fixes it by changing the arguments, and the channel that decision picks
 // belongs to the invoke path above rather than to vector building.
 func (ct commandTool) argv(serverFlags []string, supplied map[string]json.RawMessage) ([]string, string) {
-	known := map[string]bool{commandPositionalProperty: ct.positional != ""}
+	known := map[string]bool{commandPositionalProperty: ct.takesPositionals()}
 	for _, a := range ct.arguments {
 		known[a.property] = true
 	}
@@ -836,7 +862,7 @@ func (ct commandTool) argv(serverFlags []string, supplied map[string]json.RawMes
 // caller reads when it sends one the tool does not.
 func (ct commandTool) acceptedProperties() []string {
 	out := make([]string, 0, len(ct.arguments)+1)
-	if ct.positional != "" {
+	if ct.takesPositionals() {
 		out = append(out, commandPositionalProperty)
 	}
 	for _, a := range ct.arguments {

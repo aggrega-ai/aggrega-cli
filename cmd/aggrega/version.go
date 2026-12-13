@@ -14,6 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/thirdparty"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm/embedded"
@@ -86,7 +87,6 @@ version form catalog entities use. Tagged release builds report the
 release version, a build stamped with a version reports that version,
 and a build carrying no version stamp reports the literal "(devel)",
 which marks an unreleased build.`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := parseFormat("version", opts.output, "text", "json")
 			if err != nil {
@@ -108,6 +108,7 @@ which marks an unreleased build.`,
 	c.Flags().StringVarP(&opts.output, "output", "o", "text", "Output format: text|json.")
 	c.Flags().BoolVar(&opts.verbose, "verbose", false, "include the embedded-plugin set in the output")
 	c.Flags().BoolVar(&opts.licenses, "licenses", false, "print the third-party notices of everything compiled into the binary")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }
 

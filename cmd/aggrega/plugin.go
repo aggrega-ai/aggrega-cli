@@ -16,6 +16,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/pluginops"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm/embedded"
@@ -123,7 +124,6 @@ detail — type, name, version, commit, capabilities, input kinds, boundary
 assembly, exports, origin, readiness, and any resolve or describe error —
 grouped as embedded and configured. It is suitable for programmatic
 consumption and documentation generation.`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := parseFormat("plugin list", output, "table", "json")
 			if err != nil {
@@ -137,6 +137,7 @@ consumption and documentation generation.`,
 		},
 	}
 	c.Flags().StringVarP(&output, "output", "o", "table", "Output format: table|json.")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }
 

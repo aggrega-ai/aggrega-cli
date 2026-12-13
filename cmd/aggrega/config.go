@@ -17,6 +17,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredcontent"
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/configops"
 	"github.com/aggrega-ai/aggrega-cli/internal/registryops"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
@@ -164,7 +165,6 @@ off, so it names the first layer that turns it on.`,
 
   # This workspace's own config file, verbatim
   aggrega config show --workspace`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rw, err := workspaceFromContext(cmd.Context())
 			if err != nil {
@@ -182,6 +182,7 @@ off, so it names the first layer that turns it on.`,
 	c.Flags().BoolVar(&global, "global", false, "Print the global config file's own bytes verbatim, preserving its comments and formatting.")
 	c.Flags().BoolVar(&workspace, "workspace", false, "Print this project's workspace config file's own bytes verbatim, preserving its comments and formatting.")
 	c.Flags().BoolVar(&origin, "origin", false, "Annotate each effective setting with the layer it came from (a command-line flag, an environment variable, a config file, or the built-in defaults).")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }
 
@@ -363,7 +364,6 @@ still produces its notice, on standard error: read that stream too, or that
 configuration arrives without the advice to pin identities by hand. A pinned
 policy, whether advertised or the hub's built-in baseline, is in the content
 itself and produces no notice.`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rw, err := configInitWorkspace(cmd.Context())
 			if err != nil {
@@ -386,6 +386,7 @@ itself and produces no notice.`,
 	c.Flags().BoolVar(&global, "global", false, "Write the entry to the global config shared across every workspace. This is the default.")
 	c.Flags().BoolVar(&workspace, "workspace", false, "Write the entry to this project's workspace config instead of the global config.")
 	c.Flags().BoolVar(&dryRun, "dry-run", false, "Do everything except write: hand back the seeded configuration as content, naming the file it is for, and create or modify nothing. Every other behaviour is the write's, so an existing config file is refused exactly as a write refuses it — pass --force alongside it for the merge an overwriting write would produce.")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }
 
@@ -541,7 +542,6 @@ this project's workspace config file. Running it again on an unchanged
 configuration rewrites the same file byte-for-byte. Run in a folder that is not
 inside a workspace, with no --workspace-root naming one, it writes nothing and
 exits with an error saying so.`,
-		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rw, err := workspaceFromContext(cmd.Context())
 			if err != nil {
@@ -555,6 +555,7 @@ exits with an error saying so.`,
 		},
 	}
 	c.Flags().BoolVar(&allPlugins, "all-plugins", false, "Capture all plugin sockets, including the verdict-role governance, linter, and importer gates. Without it, capture freezes only the sockets that determine the rendered output (the provider bindings and the transform-role governance attachments).")
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }
 

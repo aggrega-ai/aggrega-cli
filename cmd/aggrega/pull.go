@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/dryrunreport"
 	"github.com/aggrega-ai/aggrega-cli/internal/pullops"
@@ -153,6 +154,7 @@ carries on: the entity's files are the ones its recorded rules kept.`,
 	if err := c.MarkFlagRequired("release"); err != nil {
 		panic(err)
 	}
+	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "uri", Optional: true, Repeated: true}}}}}, nil)
 	return c
 }
 
