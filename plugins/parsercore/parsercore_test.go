@@ -5,6 +5,7 @@ package parsercore_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -228,5 +229,27 @@ func TestHCLParser_ATemplateInterpolatedInATemplateKeepsItsSourceText(t *testing
 	want := `{"nested":"\"a${\"b\"}\"","plain":"a1","wrapped":"\"a${(\"b${\"c\"}\")}\""}`
 	if got := string(out.Tree); got != want {
 		t.Fatalf("tree mismatch\n got: %s\nwant: %s", got, want)
+	}
+}
+
+// TestHCLParser_AMalformedNumberLiteralYieldsItsHaltDiagnostic gives the parser
+// number literals HCL refuses as malformed. Each yields a halt diagnostic and a
+// tree that is JSON, never a crash: the attribute whose literal HCL could not
+// read keeps its source text.
+func TestHCLParser_AMalformedNumberLiteralYieldsItsHaltDiagnostic(t *testing.T) {
+	for _, src := range []string{"a = 1.5.5\n", "a = 1..5\n", "a = 1.5.5.5\n", "a = 1e5.5\n"} {
+		t.Run(strings.TrimSpace(src), func(t *testing.T) {
+			out := parsercore.ParseHCL([]byte(src))
+			halted := false
+			for _, d := range out.Diagnostics {
+				halted = halted || d.Severity == abi.SeverityHalt
+			}
+			if !halted {
+				t.Fatalf("no halt diagnostic: %+v", out.Diagnostics)
+			}
+			if !json.Valid(out.Tree) {
+				t.Fatalf("tree %q is not JSON", out.Tree)
+			}
+		})
 	}
 }

@@ -70,13 +70,14 @@ func convertHCLBody(body *hclsyntax.Body, src []byte) map[string]any {
 // one holding a number literal past hclconst.MaxNumberExponent — is not, as
 // evaluating it can make a number HCL writes with every digit. Such an
 // expression, one referencing a variable, and a value holding a number past the
-// bound (ctyToGo) fall back to the raw source text between the expression's
-// start and end offsets, so the deterministic pointer is preserved verbatim
-// rather than lost.
+// bound (ctyToGo), and one whose value is not wholly known (a number literal
+// HCL refused as malformed), fall back to the raw source text between the
+// expression's start and end offsets, so the deterministic pointer is
+// preserved verbatim rather than lost.
 func convertHCLExpr(expr hclsyntax.Expression, src []byte) any {
 	if hclconst.Evaluable(expr) {
 		value, diags := expr.Value(nil)
-		if !diags.HasErrors() {
+		if !diags.HasErrors() && value.IsWhollyKnown() {
 			if converted, ok := ctyToGo(value); ok {
 				return converted
 			}
