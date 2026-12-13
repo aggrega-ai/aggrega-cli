@@ -342,6 +342,9 @@ fn annotation_injections(raw: &[u8]) -> anyhow::Result<AnnotationTransformOutput
 }
 
 #[cfg(test)]
+mod properties;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::bundle::encoded_archive;
@@ -387,7 +390,7 @@ deny contains msg if {
     }
 
     /// One attached file, as the payload carries it.
-    fn source(path: &str, content: &str) -> aggrega_abi::PolicySource {
+    pub(super) fn source(path: &str, content: &str) -> aggrega_abi::PolicySource {
         aggrega_abi::PolicySource {
             path: path.to_string(),
             content: content.to_string(),
@@ -395,7 +398,7 @@ deny contains msg if {
     }
 
     /// Settings as the payload carries them: the attachment's JSON, verbatim.
-    fn raw_settings(settings: serde_json::Value) -> Box<serde_json::value::RawValue> {
+    pub(super) fn raw_settings(settings: serde_json::Value) -> Box<serde_json::value::RawValue> {
         serde_json::value::RawValue::from_string(settings.to_string())
             .expect("test settings are valid JSON")
     }
@@ -441,7 +444,7 @@ deny contains msg if {
     }
 
     /// One rendered file, optionally carrying the tree the host parsed it into.
-    fn artifact(
+    pub(super) fn artifact(
         path: &str,
         content: &str,
         tree: Option<&str>,
