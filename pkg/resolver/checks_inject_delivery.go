@@ -4,6 +4,8 @@
 package resolver
 
 import (
+	"strconv"
+
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -68,7 +70,8 @@ var injectDeliveryIsAList = constraint.Check[
 //
 // An entry this rule cannot read as an entry — one lacking `in:`, or not a mapping
 // at all — is not its question either, and every reader of a mechanism skips such
-// an entry exactly as this one does.
+// an entry exactly as this one does. An entry whose `in:` is the empty string is
+// skipped the same way, and is the question of the rule that follows.
 //
 // One finding is raised per mechanism, positioned at it, and its detail is the
 // mechanism's name followed by the `in:` of each offending entry in the order the
@@ -100,6 +103,46 @@ var injectDeliveryEntryIsUnambiguous = constraint.Check[
 			return nil
 		}
 		return []constraint.Objection{s.Raise(ErrInjectEntryAmbiguous(), detail...)}
+	},
+}
+
+// injectDeliveryEntryNamesAKey reports each delivery mechanism holding an entry
+// whose `in:` is the empty string.
+//
+// An entry delivers under the key its `in:` names. Every reader of a mechanism
+// skips an entry whose `in:` is empty, so the delivery the author wrote would be
+// lost without a word, and it is refused instead. An entry lacking `in:` or not a
+// mapping at all is not read as an entry, and is not this rule's question.
+//
+// It reads the list form alone; a mechanism holding anything else is the shape
+// rule's to report. One finding is raised per mechanism, positioned at it, and its
+// detail is the mechanism's name followed by each offending entry's position in
+// the list, counted from one: an empty `in:` names nothing to call the entry by.
+var injectDeliveryEntryNamesAKey = constraint.Check[
+	constraint.NormalizedView,
+	constraint.InjectDeliverySubject,
+]{
+	Sentinel: ErrInjectEntryNamesNoKey(),
+	Severity: constraint.SeverityFatal,
+	Run: func(
+		v constraint.NormalizedView,
+		s constraint.InjectDeliverySubject,
+	) []constraint.Objection {
+		entries, isList := v.AuthoredInjectDelivery(
+			s.AuthoringDocumentKind(), s.InjectBlockPath(), s.MechanismName()).([]any)
+		if !isList {
+			return nil
+		}
+		detail := []string{s.MechanismName()}
+		for i, entry := range entries {
+			if types.InjectEntryWritesEmptyIn(entry) {
+				detail = append(detail, "entry "+strconv.Itoa(i+1))
+			}
+		}
+		if len(detail) == 1 {
+			return nil
+		}
+		return []constraint.Objection{s.Raise(ErrInjectEntryNamesNoKey(), detail...)}
 	},
 }
 

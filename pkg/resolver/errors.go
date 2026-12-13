@@ -320,6 +320,26 @@ var errInjectEntryAmbiguous = cerrors.Register("inject-entry-ambiguous", cerrors
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
+// ErrInjectEntryNamesNoKey reports an inject delivery mechanism holding an entry
+// whose `in:` is the empty string. An entry delivers under the key its `in:`
+// names, and an empty one names nothing, so every reader of a mechanism skips the
+// entry and the delivery the author wrote is lost without a word; it is refused
+// instead.
+//
+// The Aggregate and Release schemas admit `in:` as any string, so the empty one
+// passes them and is refused only here. It is asked of every injection block
+// either document writes while the documents are resolved: a component's own, an
+// attachment's, and the one on each connection either draws. The build halts with
+// one finding per offending mechanism, positioned at that mechanism and naming
+// each offending entry by its position in the list.
+func ErrInjectEntryNamesNoKey() cerrors.Identity { return errInjectEntryNamesNoKey }
+
+var errInjectEntryNamesNoKey = cerrors.Register("inject-entry-names-no-key", cerrors.Meta{
+	ShortCode: "E0396",
+	Message:   "inject entry's in: is empty, so it names nothing to deliver under",
+	RulePlace: cerrors.RuleOverAuthoredInput(),
+})
+
 // ErrUsesInjectValue reports a delivery entry on a connection that carries
 // `value:`. A connection delivers into the consumer what the component it points
 // at publishes, each entry naming a published key through `from:`; a literal has

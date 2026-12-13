@@ -666,6 +666,10 @@ func runDeclaredRules(
 		return nil, err
 	}
 	if err := authoredRule(constraint.RunOnInjectDeliveries(
+		cancelled, coordinates, facts, injectDeliveryEntryNamesAKey)); err != nil {
+		return nil, err
+	}
+	if err := authoredRule(constraint.RunOnInjectDeliveries(
 		cancelled, coordinates, facts, attachmentInjectEntryNamesAKey)); err != nil {
 		return nil, err
 	}

@@ -264,12 +264,15 @@ var OriginatedConnectionInjectEntryNamesAKey = constraint.Check[
 // authored delivery payload carries, in delivery-key order.
 //
 // It reads the payload through the same decoder the component's own injection
-// block is read with, so a `from:` entry is a reference on both surfaces.
+// block is read with, so a `from:` entry is a reference on both surfaces. An
+// empty `from:` is a reference here, to a key nothing publishes: the component's
+// own block reads it as no reference, and a connection has no `value:` to fall
+// back on.
 //
 // The ordering is this reader's own and not the payload's: the diagnostics this
 // reading feeds are emitted in delivery-key order.
 func connectionProvidesReferences(payload any) []fromEntry {
-	entries := decodeFromEntries(payload)
+	entries := decodeFromEntries(payload, true)
 	sort.Slice(entries, func(i, j int) bool {
 		return entries[i].deliveryKey < entries[j].deliveryKey
 	})

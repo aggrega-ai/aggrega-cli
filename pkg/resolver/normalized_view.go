@@ -943,7 +943,8 @@ func (v *normalizedView) AuthoredInjectDeliveryKeys(node string, mechanism strin
 //
 // It reads the entry through the same decoder a connection's delivery payload is
 // read with, so a `from:` entry is a reference on both surfaces and a `value:`
-// entry is none.
+// entry is none. An empty `from:` is none here, where a connection's reads it as
+// a reference to a key nothing publishes.
 func (v *normalizedView) AuthoredInjectProvidesReference(
 	node string, mechanism string, deliveryKey string,
 ) (string, bool) {
@@ -951,7 +952,7 @@ func (v *normalizedView) AuthoredInjectProvidesReference(
 	if inject == nil {
 		return "", false
 	}
-	for _, entry := range decodeFromEntries(InjectMechanismPayload(inject, mechanism)) {
+	for _, entry := range decodeFromEntries(InjectMechanismPayload(inject, mechanism), false) {
 		if entry.deliveryKey == deliveryKey {
 			return entry.providesKey, true
 		}

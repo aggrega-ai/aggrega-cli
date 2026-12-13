@@ -433,6 +433,35 @@ func (b InjectBlock) TemplateUntaggedKeys() map[string]any {
 	return customMechanismTemplateKeys(b.Additional)
 }
 
+// injectEntryReader returns the field reader of one inject entry in either of
+// the shapes it arrives in, and false for anything that is not such a mapping.
+// It is the one place the two shapes are told apart.
+func injectEntryReader(entry any) (get func(key string) (any, bool), ok bool) {
+	switch e := entry.(type) {
+	case map[string]any:
+		return func(key string) (any, bool) { v, ok := e[key]; return v, ok }, true
+	case *OrderedMap[any]:
+		if e == nil {
+			return nil, false
+		}
+		return e.Get, true
+	}
+	return nil, false
+}
+
+// InjectEntryWritesEmptyIn reports whether an inject entry is a mapping whose
+// `in:` is the empty string. [DecodeVerboseInjectEntry] reads such an entry as no
+// entry at all, so this is the one question it cannot answer.
+func InjectEntryWritesEmptyIn(entry any) bool {
+	get, isEntry := injectEntryReader(entry)
+	if !isEntry {
+		return false
+	}
+	in, has := get("in")
+	s, isString := in.(string)
+	return has && isString && s == ""
+}
+
 // DecodeVerboseInjectEntry extracts (in, value, from) from a single schema-
 // verbose-form inject entry. The entry is one element of the schema's
 // inject_delivery array — shaped as {in: K, from?: P, value?: V} per the
@@ -450,16 +479,8 @@ func (b InjectBlock) TemplateUntaggedKeys() map[string]any {
 // into a single string can prefer one). Non-string in/value/from fields,
 // or absent entries, return zero-valued slots; ok=false.
 func DecodeVerboseInjectEntry(entry any) (in, value, from string, hasValue, hasFrom, ok bool) {
-	var get func(key string) (any, bool)
-	switch e := entry.(type) {
-	case map[string]any:
-		get = func(key string) (any, bool) { v, ok := e[key]; return v, ok }
-	case *OrderedMap[any]:
-		if e == nil {
-			return
-		}
-		get = e.Get
-	default:
+	get, isEntry := injectEntryReader(entry)
+	if !isEntry {
 		return
 	}
 

@@ -17,12 +17,17 @@ type fromEntry struct {
 
 // decodeFromEntries extracts (delivery-key, provides-key) pairs from one
 // inject mechanism's authored value: the list of {in, from?, value?} entries
-// the inject_delivery definition describes. Each entry carrying a non-empty
-// `from:` yields a reference, on a component's own injection block and on a
-// connection's alike; a `value:` entry is a template or a literal and never a
+// the inject_delivery definition describes. Each entry carrying `from:` yields a
+// reference; a `value:` entry is a template or a literal and never a
 // provides-key reference. A payload that is not a list yields none. The pairs
 // come in author order.
-func decodeFromEntries(raw any) []fromEntry {
+//
+// An empty `from:` is a reference when emptyFromNamesAKey is true and none when
+// it is false. A connection delivers what the component it points at publishes,
+// so an empty `from:` there names a key that component does not publish; a
+// component's own injection block reads an empty `from:` as an entry that
+// references nothing and delivers its `value:`.
+func decodeFromEntries(raw any, emptyFromNamesAKey bool) []fromEntry {
 	var out []fromEntry
 	entries, ok := raw.([]any)
 	if !ok {
@@ -30,7 +35,7 @@ func decodeFromEntries(raw any) []fromEntry {
 	}
 	for _, entry := range entries {
 		in, _, from, _, hasFrom, ok := types.DecodeVerboseInjectEntry(entry)
-		if !ok || !hasFrom || from == "" {
+		if !ok || !hasFrom || (from == "" && !emptyFromNamesAKey) {
 			continue
 		}
 		out = append(out, fromEntry{deliveryKey: in, providesKey: from})
