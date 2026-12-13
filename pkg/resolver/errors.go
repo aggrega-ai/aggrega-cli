@@ -491,7 +491,10 @@ var errPillarEntrySchemaDeclaresSensitive = cerrors.Register(
 		ShortCode: "E0393",
 		Message: "a sensitivity declaration inside the entry schema of a pillar's own node marks no " +
 			"position a surface can withhold",
-		RulePlace: cerrors.RuleOverAuthoredInput(),
+		RulePlace: cerrors.RuleNoStageReaches("The catalog load evaluates the rule, as each Component's and Feature's pillars and " +
+			"socket contracts are compiled while a catalog directory is indexed, a Release's closure is " +
+			"walked, or one entity file is validated, so no declared stage of a compilation holds the " +
+			"pillar bodies the rule reads."),
 	})
 
 // PillarEntrySchemaSensitiveAdvice is the remedy a pillar refused for a sensitivity
