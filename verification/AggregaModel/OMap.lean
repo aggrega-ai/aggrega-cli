@@ -326,6 +326,17 @@ theorem get?_eq_some_iff {m : OMap V} {k : String} {x : V} :
     m.get? k = some x ↔ (k, x) ∈ m.entries :=
   lookup_eq_some_iff m.distinct
 
+/-- A lookup does not depend on the order of the entries it reads where no key is written twice:
+over two orderings of one list of entries with distinct keys, `lookup` finds the same value. -/
+theorem lookup_perm {k : String} {l l' : List (String × V)} (hp : l.Perm l')
+    (hnd : (l.map Prod.fst).Nodup) : lookup k l = lookup k l' := by
+  have hnd' : (l'.map Prod.fst).Nodup := ((hp.map Prod.fst).nodup_iff).mp hnd
+  cases h : lookup k l' with
+  | none =>
+    have hn : k ∉ l'.map Prod.fst := (get?_eq_none_iff (m := ⟨l', hnd'⟩)).mp h
+    exact lookup_eq_none_of_not_mem (fun hm => hn (((hp.map Prod.fst).mem_iff).mp hm))
+  | some x => exact (lookup_eq_some_iff hnd).mpr (hp.mem_iff.mpr ((lookup_eq_some_iff hnd').mp h))
+
 theorem get?_set {m : OMap V} {k k' : String} {x : V} :
     (m.set k x).get? k' = if k' = k then some x else m.get? k' :=
   lookup_setEntries

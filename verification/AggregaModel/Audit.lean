@@ -53,6 +53,7 @@ def theorems : List Name := [
   `OMap.ofPairs_ok_iff,
   `OMap.entries_of_ofPairs,
   `OMap.ofPairs_entries,
+  `OMap.lookup_perm,
   `Wiring.selfPipe_sound,
   `Wiring.selfPipe_complete,
   `Wiring.selfPipe_every_entry_delivered,

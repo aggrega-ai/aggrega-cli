@@ -75,15 +75,6 @@ private theorem lookup_cons_ne {k k₀ : String} {x : V} {l : List (String × V)
     OMap.lookup k ((k₀, x) :: l) = OMap.lookup k l := by
   simp [OMap.lookup, h]
 
-private theorem lookup_perm {k : String} {l l' : List (String × V)} (hp : l.Perm l')
-    (hnd : (l.map Prod.fst).Nodup) : OMap.lookup k l = OMap.lookup k l' := by
-  have hnd' : (l'.map Prod.fst).Nodup := ((hp.map Prod.fst).nodup_iff).mp hnd
-  cases h : OMap.lookup k l' with
-  | none =>
-    have hn : k ∉ l'.map Prod.fst := (OMap.get?_eq_none_iff (m := ⟨l', hnd'⟩)).mp h
-    exact lookup_eq_none hnd (fun hm => hn (((hp.map Prod.fst).mem_iff).mp hm))
-  | some x => exact (lookup_eq_some hnd).mpr (hp.mem_iff.mpr ((lookup_eq_some hnd').mp h))
-
 private theorem keys_set_eq {m : OMap V} {k : String} {x : V} :
     (m.set k x).keys = if k ∈ m.keys then m.keys else m.keys ++ [k] := by
   by_cases h : k ∈ m.keys
@@ -349,7 +340,7 @@ private theorem lookup_selfOrder (m k : String) (es : OMap SelfEntry) :
   unfold selfOrder
   split
   · rfl
-  · exact lookup_perm (List.mergeSort_perm _ _)
+  · exact OMap.lookup_perm (List.mergeSort_perm _ _)
       ((((List.mergeSort_perm _ _).map Prod.fst).nodup_iff).mpr es.distinct)
 
 private theorem get_selfPipe (entries : SelfEntries) (own : Bag) (m k : String) :
