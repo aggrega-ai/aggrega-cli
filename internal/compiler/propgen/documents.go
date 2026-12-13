@@ -33,6 +33,17 @@ func MustRelease(t rapid.TB, document string) *types.Release {
 	return &r
 }
 
+// MustManifest parses a Manifest document, failing the test where it does not
+// parse.
+func MustManifest(t rapid.TB, document string) *types.Manifest {
+	t.Helper()
+	var m types.Manifest
+	if err := yaml.Unmarshal([]byte(document), &m); err != nil {
+		t.Fatalf("manifest parse: %v\n%s", err, document)
+	}
+	return &m
+}
+
 // DocumentInputs parses an Aggregate document and a Release document, the
 // second empty for a build with no Release, into the resolve result and the
 // normalized Release a topology build reads, shaped as a real build hands them
