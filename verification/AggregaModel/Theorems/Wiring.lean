@@ -786,10 +786,12 @@ theorem attachmentPipe_complete {blocks : List AttachmentInjectBlock} {start : P
 hold. -/
 structure AttachmentsPublished (blocks : List AttachmentInjectBlock) : Prop where
   /-- `invalid-inject-key` (E0156) refuses an entry whose `from:` names a key the attachment's
-  FeatureRecipe does not publish. It does not refuse such an entry where that FeatureRecipe reads the
-  attachment's entries itself at `.inject`, and it marks no entry of an attachment rendering once for
-  its boundary where no boundary holding the component made that evaluation; no check enforces this
-  field in those two cases. -/
+  FeatureRecipe does not publish. An attachment rendering once for its boundary always has an
+  evaluation to read: `boundary-scope-attachment-not-declared-at-a-boundary` (E0259) halts where no
+  boundary holding the component declares it, and `feature-type-mismatch` (E0013) where the
+  declarations of one attachment disagree on its Feature type. E0156 does not refuse an entry where
+  the FeatureRecipe reads the attachment's entries itself at `.inject`; no check enforces this field
+  in that case. -/
   reads_published : ∀ b ∈ blocks, ∀ m km k p, b.mapping.get? m = some km → km.get? k = some p →
     ∃ bag, b.provides = some bag ∧ (bag.get? p).isSome
 
