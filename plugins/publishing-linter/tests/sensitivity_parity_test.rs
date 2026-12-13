@@ -54,7 +54,8 @@ use std::path::PathBuf;
 use publishing_linter::rules::provides_declared_by_component::PROVIDES_KEY as PROVIDES_PILLAR;
 use publishing_linter::rules::secret_slot_declares_sensitive as slot_rule;
 use publishing_linter::sensitivity::{
-    self, DeclaredSensitiveLeaves, BRANCH_LIST_KEYWORDS, BRANCH_NODE_KEYWORDS, COMPACT_KEYWORDS,
+    self, DeclaredSensitiveLeaves, BRANCH_LIST_KEYWORDS, BRANCH_MAP_KEYWORDS, BRANCH_NODE_KEYWORDS,
+    COMPACT_KEYWORDS, CONTAINED_LIST_KEYWORDS, CONTAINED_MAP_KEYWORDS, CONTAINED_NODE_KEYWORDS,
     SCHEMA_CONTAINER_KEYWORDS, SENSITIVE_PILLARS,
 };
 use serde_json::Value;
@@ -93,7 +94,7 @@ fn load_fixture() -> Value {
 /// copy cannot disagree with itself, and disagreement is the signal.
 /// When the fixture changes, both copies move, and a change that updates
 /// only one is exactly the half-verified state this pins.
-const SENSITIVITY_PARITY_FIXTURE_REVISION: &str = "5813a618835a4855";
+const SENSITIVITY_PARITY_FIXTURE_REVISION: &str = "e00bee8b2a063269";
 
 fn string_set(v: Option<&Value>) -> BTreeSet<String> {
     v.and_then(Value::as_array)
@@ -421,12 +422,15 @@ fn schema_container_keyword_vocabulary_matches_the_source_of_truth() {
     );
 }
 
-/// The composition keywords each reader descends. Both sets are pinned,
-/// and separately: one side descending the list-valued keywords and not
-/// the single-schema ones would pass a pin over their union while
-/// collecting a different set of declarations. The compiler side carries
-/// the mirror of this test, which is what catches drift for anyone running
-/// the compiler's suite rather than this crate's.
+/// The keyword sets each reader descends: the composition branches and the
+/// contained-value subschemas, each split by the shape its values take.
+/// Every set is pinned, and separately: one side descending the
+/// list-valued keywords and not the single-schema ones would pass a pin
+/// over their union while collecting a different set of declarations, and
+/// a branch keyword moved to a contained set collects a different path for
+/// the same declaration. The compiler side carries the mirror of this test,
+/// which is what catches drift for anyone running the compiler's suite
+/// rather than this crate's.
 #[test]
 fn composition_keyword_sets_match_the_source_of_truth() {
     let reader = read_compiler_source(
@@ -437,6 +441,10 @@ fn composition_keyword_sets_match_the_source_of_truth() {
     for (needle, ours) in [
         ("branchListKeywords = []string{", BRANCH_LIST_KEYWORDS),
         ("branchNodeKeywords = []string{", BRANCH_NODE_KEYWORDS),
+        ("branchMapKeywords = []string{", BRANCH_MAP_KEYWORDS),
+        ("containedNodeKeywords = []string{", CONTAINED_NODE_KEYWORDS),
+        ("containedListKeywords = []string{", CONTAINED_LIST_KEYWORDS),
+        ("containedMapKeywords = []string{", CONTAINED_MAP_KEYWORDS),
     ] {
         let body = delimited_block(&reader, needle).unwrap_or_else(|| {
             panic!("the keyword set {needle:?} was not found; the reader's declaration shape moved and this pin needs re-aiming rather than passing vacuously")

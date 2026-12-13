@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Cognitio s.r.l.
 
-// Pins the composition-keyword sets this reader descends against the copies the
-// publishing-linter guest descends.
+// Pins the keyword sets this reader descends — the composition branches and the
+// contained-value subschemas — against the copies the publishing-linter guest
+// descends.
 //
 // Two readers answer "which leaves does this schema declare sensitive" and
 // neither can call the other: this one reads the compiled schema, where the
 // declaration has become an extension keyword, while the guest reads the
 // authored entity because it cannot run schema compilation. Which keywords each
-// side treats as a composition branch is a CLOSED SET OF LITERALS, and a set of
-// literals is pinnable to the other side's text even when the behaviour is not —
-// so it is pinned, in both directions.
+// side treats as a composition branch or a contained-value subschema is a CLOSED
+// SET OF LITERALS, and a set of literals is pinnable to the other side's text even
+// when the behaviour is not — so it is pinned, in both directions.
 //
 // The direction matters. The guest's own test reads this file's sets and compares
 // them to its copies, which catches drift for anyone running the guest's suite.
@@ -38,18 +39,22 @@ import (
 // guestSensitivitySource is the guest's copy of the reader.
 const guestSensitivitySource = "../../plugins/publishing-linter/src/sensitivity.rs"
 
-// guestKeywordConst matches one of the guest's closed keyword sets: the const
-// name, then the bracketed literal list.
-var guestKeywordConst = regexp.MustCompile(`(?s)pub const (BRANCH_LIST_KEYWORDS|BRANCH_NODE_KEYWORDS): &\[&str\] = &\[(.*?)\];`)
+// guestKeywordConst matches one of the guest's closed descent sets: a const
+// named for a branch or a contained-value set, then the bracketed literal list.
+// It matches every such name rather than the ones listed below, so a set the
+// guest adds and this pin does not list is reported rather than passed over.
+var guestKeywordConst = regexp.MustCompile(`(?s)pub const ((?:BRANCH|CONTAINED)_[A-Z_]+_KEYWORDS): &\[&str\] = &\[(.*?)\];`)
 
 // guestQuotedLiteral matches one double-quoted literal.
 var guestQuotedLiteral = regexp.MustCompile(`"([^"]*)"`)
 
 // TestCompositionKeywordSetsMatchTheGuestCopies compares each of this reader's
-// branch-keyword sets to the guest's copy of it. The two sets are pinned
-// separately and both are required: one side descending the list-valued keywords
-// and not the single-schema ones would pass a pin over their union while
-// collecting a different set of declarations.
+// descent sets to the guest's copy of it: the composition branches and the
+// contained-value subschemas, each split by the shape its values take. Every set
+// is pinned separately and every one is required: one side descending the
+// list-valued keywords and not the single-schema ones would pass a pin over their
+// union while collecting a different set of declarations, and a branch keyword
+// moved to a contained set collects a different path for the same declaration.
 func TestCompositionKeywordSetsMatchTheGuestCopies(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile(filepath.FromSlash(guestSensitivitySource))
@@ -70,17 +75,30 @@ func TestCompositionKeywordSetsMatchTheGuestCopies(t *testing.T) {
 		}
 		guest[m[1]] = literals
 	}
-	if len(guest) != 2 {
-		t.Fatalf("parsed %d keyword sets out of %s, want 2 (BRANCH_LIST_KEYWORDS and BRANCH_NODE_KEYWORDS); the guest's declaration shape moved and this pin needs re-aiming rather than passing vacuously", len(guest), guestSensitivitySource)
-	}
-
-	for _, pair := range []struct {
+	pairs := []struct {
 		guestName string
 		ours      []string
 	}{
 		{"BRANCH_LIST_KEYWORDS", branchListKeywords},
 		{"BRANCH_NODE_KEYWORDS", branchNodeKeywords},
-	} {
+		{"BRANCH_MAP_KEYWORDS", branchMapKeywords},
+		{"CONTAINED_NODE_KEYWORDS", containedNodeKeywords},
+		{"CONTAINED_LIST_KEYWORDS", containedListKeywords},
+		{"CONTAINED_MAP_KEYWORDS", containedMapKeywords},
+	}
+	var listed, parsed []string
+	for _, pair := range pairs {
+		listed = append(listed, pair.guestName)
+	}
+	for name := range guest {
+		parsed = append(parsed, name)
+	}
+	if !sameKeywordSet(listed, parsed) {
+		t.Fatalf("parsed the sets %v out of %s, but this pin lists %v; the guest's declaration shape or its set of sets moved, and this pin needs re-aiming rather than passing vacuously",
+			sortedCopy(parsed), guestSensitivitySource, sortedCopy(listed))
+	}
+
+	for _, pair := range pairs {
 		theirs := guest[pair.guestName]
 		if len(theirs) == 0 {
 			t.Errorf("%s parsed empty out of the guest; a pin over an empty set holds no matter what this reader descends", pair.guestName)

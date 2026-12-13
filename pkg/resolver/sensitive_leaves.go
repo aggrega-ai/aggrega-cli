@@ -105,7 +105,7 @@ func (s SensitiveLeaves) withheldPillar(pillar string) map[string]bool {
 // keyword with the boolean value true, which is what compact-form `sensitive:
 // true` emits. A collected path is always the dotted property chain from the
 // pillar root — the path the authored datum occupies — and a declaration is
-// collected from any of four positions:
+// collected from each of these positions:
 //
 //   - On a property, at any `properties` nesting depth.
 //   - BESIDE a `$ref` or a composition keyword, where the marker sits on the
@@ -118,26 +118,57 @@ func (s SensitiveLeaves) withheldPillar(pillar string) map[string]bool {
 //   - INSIDE a composition branch's own `properties`. A branch composes onto the
 //     same object as the property carrying it, so the declaration is collected at
 //     that property's path plus its own chain.
+//   - INSIDE a subschema describing the property's elements, entries or decoded
+//     content rather than a property of its own: an array's element schemas
+//     (`items`, `prefixItems`, `contains`, `unevaluatedItems`), an object's entry
+//     schemas (`additionalProperties`, `patternProperties`,
+//     `unevaluatedProperties`), and a string's `contentSchema`. No path below an
+//     element or an undeclared key is one a consumer can look up, so when anything
+//     reachable from such a subschema declares sensitivity, the CARRYING
+//     property's own path is collected, and the subschema is not walked for paths
+//     of its own. A declared path covers everything beneath it, so the whole array
+//     or map is withheld, named properties written beside an entry schema
+//     included: that is the side that cannot leak.
 //
 // Beside and inside are distinct positions, and both are collected. Reading only
 // the beside case leaves every inside declaration silently uncollected while the
 // reader looks complete.
 //
-// A pillar is entered at the property maps it declares, which pillarPropertyMaps
-// enumerates: the pillar node's own `properties`, and those of the node an
-// in-document `$ref` written on the pillar node resolves to. So a pillar declared
-// wholly through a reference is read through its target, and one that writes a
-// property map beside the reference is read through both. A marker on the pillar
-// node itself declares nothing, since no single datum sits there.
-//
-// Every branch keyword the compiled vocabulary admits is descended, because
+// The composition branches are those of `allOf`, `anyOf` and `oneOf`, whose value
+// is a list of schemas; of `if`, `then`, `else` and `not`, whose value is one
+// schema; and of `dependentSchemas`, whose every entry is a schema applying to the
+// carrying object when the property it is named after is present, so it composes
+// onto that object as any other branch does. Every one is descended, because
 // under-collecting prints a datum an author asked to be withheld while
 // over-collecting only withholds one an author left readable. `allOf` composes
 // unconditionally. `anyOf` and `oneOf` compose whichever branch an instance
-// satisfies, which a schema alone does not fix. `if`, `then` and `else` compose
-// on a condition evaluated against an instance, likewise unknown here. `not`
-// describes a shape an instance must avoid, so collecting through it can only
-// withhold a datum that could never validate — it can never leave one readable.
+// satisfies, which a schema alone does not fix. `if`, `then`, `else` and a
+// dependent schema compose on a condition evaluated against an instance, likewise
+// unknown here. `not` describes a shape an instance must avoid, so collecting
+// through it can only withhold a datum that could never validate — it can never
+// leave one readable.
+//
+// Some keywords are not descended, each for its own reason. `$defs` and
+// `definitions` hold definitions, which are reached only through a `$ref` naming
+// one. `propertyNames` constrains the names of an object's keys, and a name holds
+// no value. A keyword whose value is data rather than a schema (`const`, `enum`,
+// `default`, `examples`) holds no declaration. And a contained-value keyword whose
+// value is not a schema mapping, such as `additionalProperties: false`, describes
+// no value and is skipped.
+//
+// A pillar is entered at the nodes standing at its root, which pillarRootNodes
+// enumerates: the pillar node, then the node an in-document `$ref` written on it
+// resolves to, and so on along the chain. Each such node's own `properties`
+// declare at their names from the pillar root, so a pillar declared wholly through
+// a reference is read through its target, and one that writes a property map
+// beside the reference is read through both. Each such node's composition
+// branches compose onto the pillar object, so a branch is read as a node standing
+// at the pillar root in turn: its `properties` declare at their own names, and its
+// `$ref` and its nested branches are followed the same way. A marker on the pillar
+// node, or on a branch at the pillar root, declares nothing, since no single datum
+// sits there. A contained-value keyword written there is not read either: no
+// property carries the elements or entries it describes, so there is no path to
+// collect for them.
 //
 // A `$ref` is resolved as a pointer into the compiled document: each enclosing
 // node from the referring property outward to the document root is tried, nearest
@@ -176,9 +207,7 @@ func DeclaredSensitiveLeaves(compiled compactform.Schema) SensitiveLeaves {
 		if !ok {
 			continue
 		}
-		for _, declared := range pillarPropertyMaps(pillarNode, []map[string]any{compiled}) {
-			collectSensitiveLeafPaths(declared.properties, "", declared.scopes, declared.refs, pillar.dest)
-		}
+		collectPillarRoot(pillarNode, []map[string]any{compiled}, nil, pillar.dest)
 	}
 	return out
 }
@@ -213,50 +242,39 @@ func DeclaredSocketSensitiveLeaves(catalog CatalogLookup, compType, socket strin
 	return out
 }
 
-// pillarPropertyMap is one property map a pillar declares, with the reference
-// scopes in force where it was declared and the pointers followed to reach it.
-type pillarPropertyMap struct {
-	properties map[string]any
-	scopes     []map[string]any
-	refs       []string
+// pillarRootNode is one node standing at a pillar root, with the reference
+// scopes in force there, the node itself nearest, and the pointers followed to
+// reach it.
+type pillarRootNode struct {
+	node   map[string]any
+	scopes []map[string]any
+	refs   []string
 }
 
-// pillarPropertyMaps returns every property map one compiled pillar node
-// declares: the node's own `properties`, then — when the node carries an
-// in-document `$ref` — the `properties` of the node that reference resolves to,
-// and so on along the references each target carries in turn. It is the one
-// answer to "what does this pillar declare", read by the sensitivity reader and
-// by the reader of the key names a pillar publishes, so the two cannot come to
-// different answers about the same pillar.
+// pillarRootNodes returns the nodes standing at one pillar root: the node given,
+// then — when it carries an in-document `$ref` — the node that reference resolves
+// to, and so on along the references each target carries in turn. A value under
+// the pillar must satisfy every one of them, so every one declares for the pillar.
+// It is the one home for following a pillar's references, read by the sensitivity
+// reader and, through pillarPropertyMaps, by the reader of the key names a pillar
+// publishes, so the two cannot follow different chains.
 //
-// A reference on the pillar node composes with a property map written beside it:
-// a value under the pillar must satisfy both, so both declare. Each map is
-// returned on its own rather than merged into one, because the two may declare
-// the same name differently, and a reader asking what is declared must see both
-// declarations rather than whichever was written last.
-//
-// The pointer resolves against scopes nearest first, with the pillar node itself
+// The pointer resolves against scopes nearest first, with the node itself
 // nearest: a definitions block authored on the pillar node is the one its pointer
 // was written against. A caller holding a whole-entity compile passes the
 // document root as the outer scope; a caller holding a compile of the pillar
-// alone passes none, and the pillar node is then the whole document.
-//
-// A pointer no scope resolves contributes nothing beyond the maps already found.
-// There is no path to collect in its place, as an unresolvable reference on a
-// property collects the property: the pillar is the root, not a datum. Such a
-// pillar builds no validator, so it is refused as the catalog loads rather than
-// read here. A pointer revisiting one already followed ends the chain. Only
-// `properties` and `$ref` are read on the pillar node and on each target: a
-// composition keyword there is not entered.
-func pillarPropertyMaps(pillarNode map[string]any, outer []map[string]any) []pillarPropertyMap {
-	var out []pillarPropertyMap
-	var refs []string
-	node := pillarNode
+// alone passes none, and the pillar node is then the whole document. refs holds
+// the pointers already followed to reach node. A pointer revisiting one of them
+// ends the chain, and so does a pointer no scope resolves: the pillar is a root
+// rather than a datum, so there is no path to collect in place of the target, as
+// an unresolvable reference on a property collects the property. Such a pillar
+// builds no validator, so it is refused as the catalog loads rather than read
+// here.
+func pillarRootNodes(node map[string]any, outer []map[string]any, refs []string) []pillarRootNode {
+	var out []pillarRootNode
 	scopes := pushScope(outer, node)
 	for {
-		if props, ok := node["properties"].(map[string]any); ok {
-			out = append(out, pillarPropertyMap{properties: props, scopes: scopes, refs: refs})
-		}
+		out = append(out, pillarRootNode{node: node, scopes: scopes, refs: refs})
 		ref, present := node["$ref"].(string)
 		if !present {
 			return out
@@ -274,14 +292,128 @@ func pillarPropertyMaps(pillarNode map[string]any, outer []map[string]any) []pil
 	}
 }
 
-// branchListKeywords are the composition keywords whose value is an array of
-// schemas, and branchNodeKeywords the ones whose value is a single schema. Both
-// sets compose onto the object carrying them, so a declaration inside either
-// contributes at the carrying property's own path.
-var (
-	branchListKeywords = []string{"allOf", "anyOf", "oneOf"}
-	branchNodeKeywords = []string{"if", "then", "else", "not"}
-)
+// pillarPropertyMap is one property map a pillar declares.
+type pillarPropertyMap struct {
+	properties map[string]any
+}
+
+// pillarPropertyMaps returns every property map one compiled pillar node
+// declares: the `properties` of each node pillarRootNodes yields for it, in chain
+// order. It is what the reader of the key names a pillar publishes reads.
+//
+// A reference on the pillar node composes with a property map written beside it:
+// a value under the pillar must satisfy both, so both declare. Each map is
+// returned on its own rather than merged into one, because the two may declare
+// the same name differently, and a reader asking what is declared must see both
+// declarations rather than whichever was written last.
+//
+// Only `properties` and `$ref` are read on the pillar node and on each target: a
+// composition branch there is not entered. The sensitivity reader does enter one,
+// and the difference is deliberate. A name published out of a `not` or an `anyOf`
+// branch would make a Recipe owe a key nobody declared the pillar holds, while a
+// declaration collected out of one only withholds a datum. Both readers follow
+// the same chain of nodes, so they agree on every property map those nodes write.
+func pillarPropertyMaps(pillarNode map[string]any, outer []map[string]any) []pillarPropertyMap {
+	var out []pillarPropertyMap
+	for _, at := range pillarRootNodes(pillarNode, outer, nil) {
+		if props, ok := at.node["properties"].(map[string]any); ok {
+			out = append(out, pillarPropertyMap{properties: props})
+		}
+	}
+	return out
+}
+
+// collectPillarRoot records the declarations made at one pillar root: by each
+// node pillarRootNodes yields, through its own property map, read at the names it
+// declares, and through each of its composition branches, read as a node standing
+// at the root in turn. No marker on a node at the root is read, and no
+// contained-value keyword there is read. refs holds the pointers followed to reach
+// node and travels into every branch, so a branch referring back along the chain
+// ends it rather than recursing.
+func collectPillarRoot(node map[string]any, outer []map[string]any, refs []string, out map[string]bool) {
+	for _, at := range pillarRootNodes(node, outer, refs) {
+		if props, ok := at.node["properties"].(map[string]any); ok {
+			collectSensitiveLeafPaths(props, "", at.scopes, at.refs, out)
+		}
+		for _, branch := range branchSchemas(at.node) {
+			collectPillarRoot(branch, at.scopes, at.refs, out)
+		}
+	}
+}
+
+// branchListKeywords are the composition keywords whose value is a list of
+// schemas. A branch composes onto the object carrying it, so a declaration inside
+// one contributes at the carrying property's own path.
+var branchListKeywords = []string{"allOf", "anyOf", "oneOf"}
+
+// branchNodeKeywords are the composition keywords whose value is a single schema,
+// composing the same way.
+var branchNodeKeywords = []string{"if", "then", "else", "not"}
+
+// branchMapKeywords are the composition keywords whose value maps a property name
+// to a schema. Each schema applies to the carrying object when the property it is
+// named after is present, so it composes onto that object as a branch does.
+var branchMapKeywords = []string{"dependentSchemas"}
+
+// containedNodeKeywords are the keywords whose value is a single schema
+// describing a property's elements, entries or decoded content rather than a
+// property of its own. No path below one is a path a consumer can look up, so a
+// declaration inside one is collected at the carrying property's own path.
+var containedNodeKeywords = []string{
+	"items", "contains", "unevaluatedItems",
+	"additionalProperties", "unevaluatedProperties", "contentSchema",
+}
+
+// containedListKeywords are the contained-value keywords whose value is a list of
+// schemas, one for each array position.
+var containedListKeywords = []string{"prefixItems"}
+
+// containedMapKeywords are the contained-value keywords whose value maps a key
+// pattern to the schema of every entry whose key matches it.
+var containedMapKeywords = []string{"patternProperties"}
+
+// branchSchemas returns every composition branch a node carries: each entry of a
+// list-valued keyword, the value of a single-schema keyword, and each entry of a
+// map-valued keyword. A value that is not a schema mapping is no branch. The order
+// among a map's entries is unspecified, which is sound because every caller writes
+// into a set or answers yes or no.
+func branchSchemas(node map[string]any) []map[string]any {
+	return subschemas(node, branchNodeKeywords, branchListKeywords, branchMapKeywords)
+}
+
+// containedSchemas returns every contained-value subschema a node carries, in the
+// same shapes and under the same order caveat as branchSchemas.
+func containedSchemas(node map[string]any) []map[string]any {
+	return subschemas(node, containedNodeKeywords, containedListKeywords, containedMapKeywords)
+}
+
+// subschemas returns the schema mappings a node holds under the given keywords,
+// read by the shape each set's values take.
+func subschemas(node map[string]any, nodeKeywords, listKeywords, mapKeywords []string) []map[string]any {
+	var out []map[string]any
+	for _, keyword := range nodeKeywords {
+		if schema, ok := node[keyword].(map[string]any); ok {
+			out = append(out, schema)
+		}
+	}
+	for _, keyword := range listKeywords {
+		list, _ := node[keyword].([]any)
+		for _, raw := range list {
+			if schema, ok := raw.(map[string]any); ok {
+				out = append(out, schema)
+			}
+		}
+	}
+	for _, keyword := range mapKeywords {
+		entries, _ := node[keyword].(map[string]any)
+		for _, raw := range entries {
+			if schema, ok := raw.(map[string]any); ok {
+				out = append(out, schema)
+			}
+		}
+	}
+	return out
+}
 
 // pushScope returns a new scope stack with node appended, copying rather than
 // extending in place. The copy is load-bearing: sibling branches of one node each
@@ -313,20 +445,32 @@ func collectSensitiveLeafPaths(props map[string]any, prefix string, scopes []map
 
 // collectSensitiveNode records path when node declares sensitivity, then follows
 // every route by which a declaration can reach the datum at path: nested
-// properties, each composition branch, and the target of a reference. Branch and
-// reference descents keep the SAME path, because a branch composes onto the
-// carrying object and a reference target's content is what the referring property
-// holds; only a `properties` descent extends the path.
+// properties, each composition branch, each contained-value subschema, and the
+// target of a reference. Branch and reference descents keep the SAME path,
+// because a branch composes onto the carrying object and a reference target's
+// content is what the referring property holds; only a `properties` descent
+// extends the path. A contained-value subschema is asked only whether anything
+// reachable from it declares sensitivity, and path itself is recorded when it
+// does.
 //
 // The declared-defaults walk over the same compiled schema deliberately draws a
 // NARROWER line — it follows `properties` only and contributes nothing through a
-// reference or a composition branch. The two are not one walk that drifted into
-// two, and unifying them would be a defect, for two independent reasons.
+// reference, a composition branch or a contained-value subschema. The two are not
+// one walk that drifted into two, and unifying them would be a defect, for two
+// independent reasons.
 //
-// They feed different sides of the build. This walk feeds what human-readable
-// surfaces withhold, where collecting more never changes a rendered byte. The
-// defaults walk materialises authored values into the render context, so widening
-// it would put defaults into rendered artifacts that are not there today.
+// They feed different sides of the build. This walk decides what is withheld and
+// what is marked sensitive, never what is rendered: every human-readable surface
+// withholds a collected path; where a key of the values a provider receives is a
+// collected path, the provider is told that key is sensitive; a values mapping
+// reading a collected path is marked sensitive as a whole; and an attachment of
+// an entity declaring any path is marked sensitive. So collecting more can move a
+// rendered byte, but only as a target's own response to a marking — a Terraform
+// override declaring a module input sensitive, or the refusal of a marked
+// mapping's literal inputs, which halts the build — and never by adding a value
+// to what is rendered. The defaults walk materialises authored values into the
+// render context, so widening it would put defaults into rendered artifacts that
+// are not there today.
 //
 // They have opposite fail-safe directions. Reading sensitivity must catch
 // everything, so a path collected that need not have been only withholds a datum
@@ -343,20 +487,17 @@ func collectSensitiveNode(node map[string]any, path string, scopes []map[string]
 	if child, ok := node["properties"].(map[string]any); ok {
 		collectSensitiveLeafPaths(child, path, inner, refs, out)
 	}
-	for _, keyword := range branchListKeywords {
-		branches, ok := node[keyword].([]any)
-		if !ok {
-			continue
-		}
-		for _, raw := range branches {
-			if branch, ok := raw.(map[string]any); ok {
-				collectSensitiveNode(branch, path, inner, refs, out)
-			}
-		}
+	for _, branch := range branchSchemas(node) {
+		collectSensitiveNode(branch, path, inner, refs, out)
 	}
-	for _, keyword := range branchNodeKeywords {
-		if branch, ok := node[keyword].(map[string]any); ok {
-			collectSensitiveNode(branch, path, inner, refs, out)
+	// Whether a contained subschema declares anything does not depend on the
+	// pointers this walk has in flight: an element schema referring back to a
+	// definition being walked still reaches what that definition declares, so the
+	// question starts with none in flight.
+	for _, contained := range containedSchemas(node) {
+		if nodeDeclaresSensitive(contained, pushScope(inner, contained), nil) {
+			out[path] = true
+			break
 		}
 	}
 	ref, present := node["$ref"].(string)
@@ -449,30 +590,29 @@ func refTargetDeclaresSensitive(ref string, scopes []map[string]any, refs []stri
 	return nodeDeclaresSensitive(target, pushScope(scopes, target), refcycle.Push(refs, ref))
 }
 
+// nodeDeclaresSensitive reports whether node, or anything reachable from it,
+// declares sensitivity: through its property map, each composition branch, each
+// contained-value subschema, and its reference. It descends every route the path
+// walk descends, because it answers for a subschema the path walk does not
+// enumerate, and a route it skipped would be a gap the path walk does not have.
+// scopes already holds node, so a pointer written on it resolves against it
+// first.
 func nodeDeclaresSensitive(node map[string]any, scopes []map[string]any, refs []string) bool {
 	if declaresSensitive(node) {
 		return true
 	}
+	var reachable []map[string]any
 	if child, ok := node["properties"].(map[string]any); ok {
 		for _, raw := range child {
-			if property, ok := raw.(map[string]any); ok && nodeDeclaresSensitive(property, pushScope(scopes, property), refs) {
-				return true
+			if property, ok := raw.(map[string]any); ok {
+				reachable = append(reachable, property)
 			}
 		}
 	}
-	for _, keyword := range branchListKeywords {
-		branches, ok := node[keyword].([]any)
-		if !ok {
-			continue
-		}
-		for _, raw := range branches {
-			if branch, ok := raw.(map[string]any); ok && nodeDeclaresSensitive(branch, pushScope(scopes, branch), refs) {
-				return true
-			}
-		}
-	}
-	for _, keyword := range branchNodeKeywords {
-		if branch, ok := node[keyword].(map[string]any); ok && nodeDeclaresSensitive(branch, pushScope(scopes, branch), refs) {
+	reachable = append(reachable, branchSchemas(node)...)
+	reachable = append(reachable, containedSchemas(node)...)
+	for _, sub := range reachable {
+		if nodeDeclaresSensitive(sub, pushScope(scopes, sub), refs) {
 			return true
 		}
 	}

@@ -10,6 +10,7 @@
 package resolver
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -421,5 +422,326 @@ spec:
 		if strings.HasPrefix(path, "silent") {
 			t.Errorf("a recursion declaring nothing must contribute no path; got %q in %v", path, values)
 		}
+	}
+}
+
+// collectedPathKeywordSegments are the schema keywords no collected path may hold
+// as a segment: a collected path is the chain of property names an authored datum
+// occupies, so a keyword segment in it names a position inside a schema where no
+// datum lives, and a consumer holding a leaf path can never find it. The list is
+// written out here rather than read from the reader's own keyword sets, so a
+// keyword that leaves those sets still fails this check.
+var collectedPathKeywordSegments = []string{
+	"properties", "items", "prefixItems", "contains", "unevaluatedItems",
+	"additionalProperties", "patternProperties", "unevaluatedProperties",
+	"contentSchema", "dependentSchemas", "propertyNames",
+	"allOf", "anyOf", "oneOf", "if", "then", "else", "not", "$defs", "definitions", "$ref",
+}
+
+// assertExactSensitivePaths compares one pillar's collected set with the exact
+// expected paths, and refuses any collected path holding a keyword segment.
+func assertExactSensitivePaths(t *testing.T, got map[string]bool, want []string) {
+	t.Helper()
+	names := sortedNames(got)
+	if !slices.Equal(names, want) {
+		t.Errorf("collected %v, want %v", names, want)
+	}
+	for path := range got {
+		for _, segment := range strings.Split(path, ".") {
+			if slices.Contains(collectedPathKeywordSegments, segment) {
+				t.Errorf("collected path %q holds the keyword segment %q; no authored datum lives there", path, segment)
+			}
+		}
+	}
+}
+
+// TestDeclaredSensitiveLeaves_ContainedPositionsCollectTheCarryingPath pins the
+// positions where a declaration sits inside a subschema describing a property's
+// elements or entries rather than a property of its own: an array's element
+// schemas, an object's entry schemas, and a string's decoded content. No path
+// below an element or an undeclared key is one a consumer can look up, so each
+// such declaration is collected at the carrying property's own path, which
+// withholds the whole array or map.
+//
+// Each row carries a sibling written with the same keyword and no marker, so a
+// reader collecting every array or every map fails on the exact set rather than
+// passing. The socket row reads a connection's contract through the compile a
+// socket's per-edge contract is read by, because that compile wraps the authored
+// content in a pillar of its own and a reader entering pillars differently there
+// would leave a connection's array readable.
+func TestDeclaredSensitiveLeaves_ContainedPositionsCollectTheCarryingPath(t *testing.T) {
+	t.Parallel()
+	entity := func(src string) func(*testing.T) compactform.Schema {
+		return func(t *testing.T) compactform.Schema { return compileEntitySchema(t, src) }
+	}
+	for _, tc := range []struct {
+		name    string
+		compile func(*testing.T) compactform.Schema
+		want    []string
+	}{
+		{"items", entity(`
+values:
+  list: { type: array, items: { type: string, sensitive: true } }
+  alpha_plain: { type: array, items: { type: string } }
+`), []string{"list"}},
+		{"prefixItems", entity(`
+values:
+  tuple: { type: array, prefixItems: [ { type: string }, { type: string, sensitive: true } ] }
+  alpha_plain: { type: array, prefixItems: [ { type: string } ] }
+`), []string{"tuple"}},
+		{"contains", entity(`
+values:
+  bag: { type: array, contains: { type: string, sensitive: true } }
+  alpha_plain: { type: array, contains: { type: string } }
+`), []string{"bag"}},
+		{"unevaluatedItems", entity(`
+values:
+  rest: { type: array, prefixItems: [ { type: string } ], unevaluatedItems: { type: string, sensitive: true } }
+  alpha_plain: { type: array, unevaluatedItems: { type: string } }
+`), []string{"rest"}},
+		{"additionalProperties beside a named property", entity(`
+values:
+  labels:
+    type: object
+    properties:
+      team: { type: string }
+    additionalProperties: { type: string, sensitive: true }
+  alpha_plain: { type: object, additionalProperties: { type: string } }
+`), []string{"labels"}},
+		{"patternProperties", entity(`
+values:
+  patterned: { type: object, patternProperties: { "^k": { type: string, sensitive: true }, "^p": { type: string } } }
+  alpha_plain: { type: object, patternProperties: { "^k": { type: string } } }
+`), []string{"patterned"}},
+		{"unevaluatedProperties", entity(`
+values:
+  extra: { type: object, unevaluatedProperties: { type: string, sensitive: true } }
+  alpha_plain: { type: object, unevaluatedProperties: { type: string } }
+`), []string{"extra"}},
+		{"contentSchema", entity(`
+values:
+  doc:
+    type: string
+    contentMediaType: application/json
+    contentSchema: { type: object, properties: { pw: { type: string, sensitive: true } } }
+  alpha_plain: { type: string, contentMediaType: application/json, contentSchema: { type: object } }
+`), []string{"doc"}},
+		{"element properties", entity(`
+values:
+  list:
+    type: array
+    items:
+      pw: { type: string, sensitive: true }
+      host: { type: string }
+  alpha_plain: { type: array, items: { host: { type: string } } }
+`), []string{"list"}},
+		{"element declaration through a reference", entity(`
+values:
+  $defs:
+    Secret: { type: string, sensitive: true }
+    Public: { type: string }
+  list: { type: array, items: { $ref: "#/$defs/Secret" } }
+  alpha_plain: { type: array, items: { $ref: "#/$defs/Public" } }
+`), []string{"list"}},
+		{"element declaration through a recursive reference", entity(`
+values:
+  $defs:
+    Node:
+      properties:
+        secret: { type: string, sensitive: true }
+        children: { type: array, items: { $ref: "#/$defs/Node" } }
+  root: { $ref: "#/$defs/Node" }
+`), []string{"root.children", "root.secret"}},
+		{"element declaration nested in a branch", entity(`
+values:
+  c:
+    allOf:
+      - type: array
+      - items: { type: string, sensitive: true }
+  alpha_plain:
+    allOf:
+      - items: { type: string }
+`), []string{"c"}},
+		{"element of an element", entity(`
+values:
+  matrix: { type: array, items: { type: array, items: { type: string, sensitive: true } } }
+`), []string{"matrix"}},
+		{"beneath a nested property", entity(`
+values:
+  outer:
+    inner: { type: array, items: { type: string, sensitive: true } }
+    alpha_plain: { type: array, items: { type: string } }
+`), []string{"outer.inner"}},
+		{"a connection's contract", func(t *testing.T) compactform.Schema {
+			comp := socketContractComponent(t, `
+list: { type: array, items: { type: string, sensitive: true } }
+alpha_plain: { type: array, items: { type: string } }
+`, "")
+			catalog := CatalogLookup{Component: func(uri string) (types.Component, bool) {
+				return comp, uri == comp.Metadata.Name
+			}}
+			compiled, ok := CompileSocketPillarSchema(catalog, comp.Metadata.Name, contractFixtureSocket, types.PillarValues)
+			if !ok {
+				t.Fatalf("the socket's values contract did not compile")
+			}
+			return compiled
+		}, []string{"list"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			assertExactSensitivePaths(t, DeclaredSensitiveLeaves(tc.compile(t)).Values, tc.want)
+		})
+	}
+}
+
+// TestDeclaredSensitiveLeaves_DependentSchemasComposeOntoTheCarryingObject pins
+// that a `dependentSchemas` entry is read as a composition branch: it applies to
+// the object carrying it when the named property is present, so its property
+// map declares below the carrying property's own path, never below the entry's
+// name. The carrying object's own undeclared properties stay out.
+func TestDeclaredSensitiveLeaves_DependentSchemasComposeOntoTheCarryingObject(t *testing.T) {
+	t.Parallel()
+	values := DeclaredSensitiveLeaves(compileEntitySchema(t, `
+values:
+  dep:
+    type: object
+    properties:
+      mode: { type: string }
+      secretx: { type: string }
+    dependentSchemas:
+      mode:
+        properties:
+          secretx: { type: string, sensitive: true }
+          alpha_public: { type: string }
+`)).Values
+	assertExactSensitivePaths(t, values, []string{"dep.secretx"})
+}
+
+// TestDeclaredSensitiveLeaves_PillarNodeBranchesDeclareAtTheRoot pins the
+// composition branches written on a pillar's own node, and on the nodes its
+// reference reaches. A branch composes onto the pillar object, so its property
+// map declares at its own names from the pillar root, and a reference or a
+// nested branch inside it is followed the same way. A marker on a branch node at
+// the root declares nothing, as a marker on the pillar node declares nothing: no
+// single datum sits there.
+func TestDeclaredSensitiveLeaves_PillarNodeBranchesDeclareAtTheRoot(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		schema string
+		want   []string
+	}{
+		{"allOf", `
+values:
+  allOf:
+    - anykey: { type: string, sensitive: true }
+      alpha_public: { type: string }
+`, []string{"anykey"}},
+		{"not", `
+values:
+  $jsonschema:
+    properties:
+      other: { type: string }
+    not:
+      properties:
+        anykey: { type: string, sensitive: true }
+        alpha_public: { type: string }
+`, []string{"anykey"}},
+		{"then", `
+values:
+  $jsonschema:
+    properties:
+      mode: { type: string }
+    if: { properties: { mode: { const: tls } } }
+    then: { properties: { anykey: { type: string, sensitive: true } } }
+`, []string{"anykey"}},
+		{"dependentSchemas", `
+values:
+  $jsonschema:
+    properties:
+      mode: { type: string }
+    dependentSchemas:
+      mode: { properties: { anykey: { type: string, sensitive: true } } }
+`, []string{"anykey"}},
+		{"a reference inside a branch", `
+values:
+  $jsonschema:
+    $defs:
+      Extra: { properties: { anykey: { type: string, sensitive: true }, alpha_public: { type: string } } }
+    allOf:
+      - $ref: "#/$defs/Extra"
+`, []string{"anykey"}},
+		{"a branch nested in a branch", `
+values:
+  $jsonschema:
+    allOf:
+      - anyOf:
+          - properties: { anykey: { type: string, sensitive: true } }
+`, []string{"anykey"}},
+		{"a branch on the pillar reference's target", `
+values:
+  $ref: "#/$defs/Target"
+  $defs:
+    Target:
+      allOf:
+        - properties: { anykey: { type: string, sensitive: true } }
+`, []string{"anykey"}},
+		{"a branch reference back to the pillar terminates", `
+values:
+  $jsonschema:
+    properties:
+      anykey: { type: string, sensitive: true }
+    allOf:
+      - $ref: "#"
+`, []string{"anykey"}},
+		{"a marker on a root branch declares nothing", `
+values:
+  allOf:
+    - { type: object, sensitive: true }
+`, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			assertExactSensitivePaths(t, DeclaredSensitiveLeaves(compileEntitySchema(t, tc.schema)).Values, tc.want)
+		})
+	}
+}
+
+// TestPublishedPillarKeysStayOutsidePillarBranches pins the published-key
+// reader's half of the asymmetry the sensitivity reader draws at a pillar root.
+// The sensitivity reader walks a pillar's composition branches, because
+// over-collecting there only withholds; the published-key reader does not,
+// because a key published out of a `not` or `anyOf` branch would make a Recipe
+// owe a key nobody declared. So a pillar whose branch declares an extra property
+// publishes only the names of its own property map and its reference's target.
+func TestPublishedPillarKeysStayOutsidePillarBranches(t *testing.T) {
+	t.Parallel()
+	for _, branch := range []struct {
+		keyword string
+		body    string
+	}{
+		{"allOf", "allOf: [ { properties: { extra: { type: string } } } ]"},
+		{"anyOf", "anyOf: [ { properties: { extra: { type: string } } } ]"},
+		{"not", "not: { properties: { extra: { type: string } } }"},
+		{"then", "then: { properties: { extra: { type: string } } }"},
+		{"dependentSchemas", "dependentSchemas: { endpoint: { properties: { extra: { type: string } } } }"},
+	} {
+		t.Run(branch.keyword, func(t *testing.T) {
+			t.Parallel()
+			schema := pillarReferenceSchemaNode(t, `
+provides:
+  $jsonschema:
+    $defs:
+      Contract: { properties: { model: { type: string } } }
+    $ref: "#/$defs/Contract"
+    properties:
+      endpoint: { type: string }
+    `+branch.body+`
+`)
+			got := sortedNames(pillarKeysFromSchema(schema, "provides", nil))
+			if want := []string{"endpoint", "model"}; !slices.Equal(got, want) {
+				t.Errorf("published %v, want %v: a name declared only inside the %s branch is not a key the pillar publishes", got, want, branch.keyword)
+			}
+		})
 	}
 }

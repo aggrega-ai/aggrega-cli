@@ -45,14 +45,19 @@
 //!
 //! ## What the walk follows, and what it deliberately does not
 //!
-//! A declaration reaches a datum by four routes, and all four are
-//! followed: a property map, a composing branch, a reference target, and
-//! a marker sitting beside a reference or a composition keyword. A branch
-//! and a reference target both compose onto the property carrying them,
-//! so a declaration found through either is collected at that property's
-//! own path rather than at a path inside the branch or the definition.
-//! A property map written beside a reference is the referring node's own,
-//! exactly as it would be on the same node without the reference.
+//! A declaration reaches a datum by each of these routes, and every one is
+//! followed: a property map, a composing branch, a reference target, a
+//! marker sitting beside a reference or a composition keyword, and a
+//! subschema describing the datum's elements, entries or decoded content.
+//! A branch and a reference target both compose onto the property carrying
+//! them, so a declaration found through either is collected at that
+//! property's own path rather than at a path inside the branch or the
+//! definition. A contained-value subschema has no path of its own below the
+//! property carrying it, so it is asked only whether anything reachable
+//! from it declares, and the carrying property's path stands for whatever
+//! it declares: the whole array or map is withheld. A property map written
+//! beside a reference is the referring node's own, exactly as it would be
+//! on the same node without the reference.
 //!
 //! An escaped JSON Schema body is read the way the compiler reads it:
 //! nothing inside it is classified by its shape. Every mapping in a schema
@@ -67,21 +72,27 @@
 //! property map of the definition that reference resolves to, followed in
 //! turn when that definition is a reference too. A pillar declared wholly
 //! through a reference is therefore read through its target, and one that
-//! writes a property map beside the reference is read through both. No
-//! marker is read on the pillar node itself, since no single datum sits
-//! there.
+//! writes a property map beside the reference is read through both. A
+//! composition branch on the pillar node, or on a definition a pillar
+//! reference reaches, composes onto the pillar object, so it is read as a
+//! pillar root in turn: its property map declares at its own names. No
+//! marker is read on the pillar node itself or on a branch at the root,
+//! since no single datum sits there, and no contained-value subschema is
+//! read there either, since no property carries what it describes.
 //!
-//! Two shapes are deliberately not followed, and both are the same line
-//! the compiler's reader draws. An array's element type is not a property
-//! of the enclosing object, so a marker there has no path any consumer
-//! could look up. A composition written on the pillar node, or on a
-//! definition a pillar reference reaches, is not entered on either side.
+//! The keywords left undescended are the ones the compiler's reader leaves:
+//! the definition blocks, reached only through a reference naming one;
+//! `propertyNames`, which constrains key names and holds no value; and the
+//! keywords whose value is data rather than a schema.
 //!
 //! One divergence is real and reported rather than hidden: an escaped
 //! JSON Schema body authored as a YAML text block needs a YAML parser to
 //! open, and this crate has none. Paths blocked that way are returned in
 //! [`DeclaredSensitiveLeaves::unreadable_escapes`] so a caller that must
-//! not be wrong can degrade instead of reading silence as an answer.
+//! not be wrong can degrade instead of reading silence as an answer. A
+//! carrying property whose contained-value subschema, or whose recursive
+//! reference target, reaches only such a body is reported there too: its
+//! answer is unknown, not no.
 
 use std::collections::BTreeSet;
 
@@ -149,6 +160,39 @@ pub const BRANCH_LIST_KEYWORDS: &[&str] = &["allOf", "anyOf", "oneOf"];
 /// the same test and for the same reason.
 pub const BRANCH_NODE_KEYWORDS: &[&str] = &["if", "then", "else", "not"];
 
+/// The composition keywords whose value MAPS a property name to a schema,
+/// which applies to the carrying object when that property is present and
+/// so composes onto it as a branch does. Mirrors `branchMapKeywords` in
+/// `pkg/resolver/sensitive_leaves.go`, pinned by the same test and for the
+/// same reason.
+pub const BRANCH_MAP_KEYWORDS: &[&str] = &["dependentSchemas"];
+
+/// The keywords whose value is a SINGLE schema describing a property's
+/// elements, entries or decoded content rather than a property of its own.
+/// No path below one is a path a consumer can look up, so a declaration
+/// inside one declares the carrying property. Mirrors
+/// `containedNodeKeywords` in `pkg/resolver/sensitive_leaves.go`, pinned by
+/// the same test and for the same reason.
+pub const CONTAINED_NODE_KEYWORDS: &[&str] = &[
+    "items",
+    "contains",
+    "unevaluatedItems",
+    "additionalProperties",
+    "unevaluatedProperties",
+    "contentSchema",
+];
+
+/// The contained-value keywords whose value is an ARRAY of schemas, one
+/// for each array position. Mirrors `containedListKeywords` in
+/// `pkg/resolver/sensitive_leaves.go`, pinned by the same test.
+pub const CONTAINED_LIST_KEYWORDS: &[&str] = &["prefixItems"];
+
+/// The contained-value keywords whose value MAPS a key pattern to the
+/// schema of every entry whose key matches it. Mirrors
+/// `containedMapKeywords` in `pkg/resolver/sensitive_leaves.go`, pinned by
+/// the same test.
+pub const CONTAINED_MAP_KEYWORDS: &[&str] = &["patternProperties"];
+
 /// The authored key a schema leaf and an attachment slot both declare
 /// sensitivity with.
 pub const SENSITIVE_KEY: &str = "sensitive";
@@ -163,8 +207,10 @@ pub const SENSITIVE_PILLARS: &[&str] = &["values", "infra", "provides"];
 /// apart.
 ///
 /// `unreadable_escapes` names paths where the walk stopped at an escaped
-/// JSON Schema body authored as YAML text, which this crate cannot open.
-/// A non-empty entry means "unknown here", not "nothing here". Its paths
+/// JSON Schema body authored as YAML text, which this crate cannot open,
+/// and carrying properties whose contained-value subschema or recursive
+/// reference target reaches only such a body. A non-empty entry means
+/// "unknown here", not "nothing here". Its paths
 /// are pillar-qualified (`values.auth`, or just `values` when the pillar
 /// root itself is the escape) because they span all three pillars.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -568,18 +614,22 @@ fn push_scope<'a>(scopes: &[Scope<'a>], node: &'a Value, in_escape: bool) -> Vec
 /// Walks one object scope, recording the dotted path of every node whose
 /// declaration reaches the datum at `prefix`, by every route the
 /// compiler's own walk follows: nested properties, each composition
-/// branch, and the target of a reference. A properties descent extends
-/// the path; a branch or reference descent keeps it, because both compose
-/// onto the object carrying them.
+/// branch, each contained-value subschema, and the target of a reference.
+/// A properties descent extends the path; a branch or reference descent
+/// keeps it, because both compose onto the object carrying them; and a
+/// contained-value subschema is asked only whether it declares anything,
+/// with `prefix` itself recorded when it does.
 ///
 /// `prefix` is empty at a pillar root, where no marker is read and no
-/// composition is entered. A reference on the pillar node is followed, with
-/// the target read as a pillar root in turn: the compiler enters a pillar at
-/// the property maps it declares, and a pillar reference's target declares
-/// them as much as the pillar node does. A pointer that resolves nowhere, or
-/// revisits one already followed, collects nothing there — no single datum
-/// sits at a pillar root to stand in for the target, as the referring
-/// property does below one.
+/// contained-value subschema is read. A composition branch there composes
+/// onto the pillar object, so it is read as a pillar root in turn, and so
+/// is the target of a reference on the pillar node: the compiler enters a
+/// pillar at the property maps its root nodes declare, and a branch or a
+/// pillar reference's target declares them as much as the pillar node
+/// does. A pointer that resolves nowhere, or revisits one already
+/// followed, collects nothing there — no single datum sits at a pillar
+/// root to stand in for the target, as the referring property does below
+/// one.
 ///
 /// `in_escape` is carried to every node the walk reaches below an escaped
 /// body, through properties and branches alike; a reference target takes
@@ -630,6 +680,12 @@ fn walk_scope<'a>(
         walk_scope(child, &path, in_escape, &inner, refs, out, blocked);
     }
 
+    // Every composition branch composes onto this node, so it is walked at
+    // the same path: at a pillar root, as a pillar root in turn.
+    for branch in branches(obj, shape) {
+        walk_scope(branch, prefix, in_escape, &inner, refs, out, blocked);
+    }
+
     if prefix.is_empty() {
         let Some(Value::String(reference)) = obj.get("$ref") else {
             return;
@@ -654,18 +710,17 @@ fn walk_scope<'a>(
         return;
     }
 
-    for keyword in BRANCH_LIST_KEYWORDS {
-        if let Some(branches) = obj.get(*keyword).and_then(Value::as_array) {
-            for branch in branches {
-                walk_scope(branch, prefix, in_escape, &inner, refs, out, blocked);
-            }
-        }
-    }
-    for keyword in BRANCH_NODE_KEYWORDS {
-        if let Some(branch) = obj.get(*keyword) {
-            walk_scope(branch, prefix, in_escape, &inner, refs, out, blocked);
-        }
-    }
+    // A contained-value subschema describes this node's elements, entries or
+    // decoded content, none of which has a path of its own, so the node's
+    // own path stands for whatever it declares. The question starts with no
+    // pointer in flight: an element schema referring back to a definition
+    // being walked still reaches what that definition declares.
+    let reach = contained(obj, shape)
+        .into_iter()
+        .fold(Reach::Nothing, |reach, sub| {
+            reach.or(node_declares_sensitive(sub, in_escape, &inner, &[]))
+        });
+    record(reach, prefix, out, blocked);
 
     let Some(Value::String(reference)) = obj.get("$ref") else {
         return;
@@ -675,9 +730,12 @@ fn walk_scope<'a>(
     // which stops a descent that could have continued — the same direction
     // as an unresolvable pointer, so it withholds rather than leaks.
     if in_flight(refs, reference) {
-        if ref_target_declares_sensitive(reference, &inner, &[]) {
-            out.insert(prefix.to_string());
-        }
+        record(
+            ref_target_declares_sensitive(reference, &inner, &[]),
+            prefix,
+            out,
+            blocked,
+        );
         return;
     }
     let Some(target) = resolve_pointer(reference, &inner) else {
@@ -781,15 +839,14 @@ fn walk_pointer<'a>(scope: &'a Value, segments: &[String]) -> Option<&'a Value> 
 /// on its own result.
 ///
 /// It opens an escaped body authored as a mapping, as the path walk does.
-/// A body authored as YAML text cannot be opened, so a declaration
-/// reachable only through one inside a recursive target is invisible to it
-/// on this side.
-fn ref_target_declares_sensitive(reference: &str, scopes: &[Scope<'_>], refs: &[String]) -> bool {
+/// A body authored as YAML text cannot be opened, so where nothing readable
+/// declares and such a body is reached, the answer is [`Reach::Unknown`].
+fn ref_target_declares_sensitive(reference: &str, scopes: &[Scope<'_>], refs: &[String]) -> Reach {
     if in_flight(refs, reference) {
-        return false;
+        return Reach::Nothing;
     }
     let Some(target) = resolve_pointer(reference, scopes) else {
-        return true;
+        return Reach::Declares;
     };
     let mut next = refs.to_vec();
     next.push(reference.to_string());
@@ -797,60 +854,159 @@ fn ref_target_declares_sensitive(reference: &str, scopes: &[Scope<'_>], refs: &[
 }
 
 /// `node_declares_sensitive` reports whether `node`, or anything reachable
-/// from it, declares sensitivity. The node joins the scope stack itself —
-/// as the escaped body it carries, where it carries one — so a pointer
+/// from it, declares sensitivity: through its property map, each
+/// composition branch, each contained-value subschema, and its reference —
+/// every route the path walk follows, because it answers for subschemas
+/// the path walk does not enumerate. The node joins the scope stack itself
+/// — as the escaped body it carries, where it carries one — so a pointer
 /// written beneath it resolves against it.
 fn node_declares_sensitive(
     node: &Value,
     in_escape: bool,
     scopes: &[Scope<'_>],
     refs: &[String],
-) -> bool {
-    let Opened::Node {
-        obj,
-        value,
-        in_escape,
-    } = open_escapes(node, in_escape)
-    else {
-        return false;
+) -> Reach {
+    let (obj, value, in_escape) = match open_escapes(node, in_escape) {
+        Opened::Node {
+            obj,
+            value,
+            in_escape,
+        } => (obj, value, in_escape),
+        Opened::Text => return Reach::Unknown,
+        Opened::Nothing => return Reach::Nothing,
     };
     let shape = shape_of(obj, in_escape);
     if declares_marker(obj, shape) {
-        return true;
+        return Reach::Declares;
     }
     let inner = push_scope(scopes, value, in_escape);
-    for (_, child) in child_properties(obj, shape) {
-        if node_declares_sensitive(child, in_escape, &inner, refs) {
-            return true;
-        }
-    }
-    for keyword in BRANCH_LIST_KEYWORDS {
-        if let Some(branches) = obj.get(*keyword).and_then(Value::as_array) {
-            for branch in branches {
-                if node_declares_sensitive(branch, in_escape, &inner, refs) {
-                    return true;
-                }
-            }
-        }
-    }
-    for keyword in BRANCH_NODE_KEYWORDS {
-        if let Some(branch) = obj.get(*keyword) {
-            if node_declares_sensitive(branch, in_escape, &inner, refs) {
-                return true;
-            }
+    let mut reach = Reach::Nothing;
+    let reachable = child_properties(obj, shape)
+        .into_iter()
+        .map(|(_, child)| child)
+        .chain(branches(obj, shape))
+        .chain(contained(obj, shape));
+    for sub in reachable {
+        reach = reach.or(node_declares_sensitive(sub, in_escape, &inner, refs));
+        if reach == Reach::Declares {
+            return reach;
         }
     }
     if let Some(Value::String(reference)) = obj.get("$ref") {
-        return ref_target_declares_sensitive(reference, &inner, refs);
+        reach = reach.or(ref_target_declares_sensitive(reference, &inner, refs));
     }
-    false
+    reach
+}
+
+/// What asking whether a subschema declares sensitivity finds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reach {
+    /// Something reachable declares it.
+    Declares,
+    /// Nothing readable declares it, and an escaped body authored as YAML
+    /// text was reached, which this crate cannot open: unknown here.
+    Unknown,
+    /// Nothing reachable declares it.
+    Nothing,
+}
+
+impl Reach {
+    /// Combines two findings: a declaration anywhere settles the question,
+    /// and an unopened body otherwise leaves it unknown.
+    fn or(self, other: Reach) -> Reach {
+        match (self, other) {
+            (Reach::Declares, _) | (_, Reach::Declares) => Reach::Declares,
+            (Reach::Unknown, _) | (_, Reach::Unknown) => Reach::Unknown,
+            _ => Reach::Nothing,
+        }
+    }
+}
+
+/// Records what a question about the datum at `path` found: the path is
+/// collected when something declares, and reported unreadable when the
+/// answer is unknown rather than no.
+fn record(reach: Reach, path: &str, out: &mut BTreeSet<String>, blocked: &mut BTreeSet<String>) {
+    match reach {
+        Reach::Declares => {
+            out.insert(path.to_string());
+        }
+        Reach::Unknown => {
+            blocked.insert(path.to_string());
+        }
+        Reach::Nothing => {}
+    }
+}
+
+/// `branches` returns the composition branches one mapping carries, each
+/// a schema composing onto the mapping itself.
+fn branches(obj: &Map<String, Value>, shape: Shape) -> Vec<&Value> {
+    keyword_subschemas(
+        obj,
+        shape,
+        BRANCH_NODE_KEYWORDS,
+        BRANCH_LIST_KEYWORDS,
+        BRANCH_MAP_KEYWORDS,
+    )
+}
+
+/// `contained` returns the contained-value subschemas one mapping carries:
+/// the schemas of its elements, its entries or its decoded content.
+fn contained(obj: &Map<String, Value>, shape: Shape) -> Vec<&Value> {
+    keyword_subschemas(
+        obj,
+        shape,
+        CONTAINED_NODE_KEYWORDS,
+        CONTAINED_LIST_KEYWORDS,
+        CONTAINED_MAP_KEYWORDS,
+    )
+}
+
+/// `keyword_subschemas` returns the subschemas one mapping holds under the
+/// given keywords, read by the shape each set's values take: the value of a
+/// single-schema keyword, every entry of a list-valued one, and every entry
+/// of a map-valued one.
+///
+/// An object scope holds none, because every key of it is a property name.
+/// A map-valued keyword is read only where the compiler emits its value as
+/// a map of schemas: beside a composition keyword, outside an escaped body,
+/// it compiles as one schema instead, exactly as a property map beside one
+/// does, so no entry of it is read there.
+fn keyword_subschemas<'a>(
+    obj: &'a Map<String, Value>,
+    shape: Shape,
+    node_keywords: &[&str],
+    list_keywords: &[&str],
+    map_keywords: &[&str],
+) -> Vec<&'a Value> {
+    let mut out = Vec::new();
+    if matches!(shape, Shape::ImplicitObject | Shape::Escape) {
+        return out;
+    }
+    for keyword in node_keywords {
+        if let Some(schema) = obj.get(*keyword) {
+            out.push(schema);
+        }
+    }
+    for keyword in list_keywords {
+        if let Some(list) = obj.get(*keyword).and_then(Value::as_array) {
+            out.extend(list.iter());
+        }
+    }
+    if shape != Shape::Composition {
+        for keyword in map_keywords {
+            if let Some(entries) = obj.get(*keyword).and_then(Value::as_object) {
+                out.extend(entries.values());
+            }
+        }
+    }
+    out
 }
 
 /// The property entries the walk descends into: the ones that become the
 /// node's compiled property map, each contributing its own name to the
-/// path. A reference's target and a composition's branches are reached
-/// separately, at the carrying property's path rather than below it, and
-/// an array's element type is reached by neither reader.
+/// path. A reference's target, a composition's branches and a
+/// contained-value subschema are reached separately, at the carrying
+/// property's path rather than below it.
 fn child_properties(obj: &Map<String, Value>, shape: Shape) -> Vec<(&String, &Value)> {
     match shape {
         // A reference node is a keyword node like a constraint leaf, so a

@@ -292,11 +292,174 @@
       "expect": {}
     },
     {
-      "name": "array-items-are-not-walked",
-      "why": "A marker on an array's element type is not a leaf of the enclosing object.",
+      "name": "array-element-declaration-collects-the-array",
+      "why": "No path below an element is one a consumer can look up, so a marker on an array's element schema declares the property carrying it, and the whole array is withheld.",
       "schema": {
         "values": {
           "list": { "type": "array", "items": { "type": "string", "sensitive": true } }
+        }
+      },
+      "expect": { "values": ["list"] }
+    },
+    {
+      "name": "prefix-items-declaration-collects-the-array",
+      "why": "A positional element schema is an element schema too, read in the list it is written in, so a marker on any one of them declares the carrying array.",
+      "schema": {
+        "values": {
+          "tuple": { "type": "array", "prefixItems": [{ "type": "string" }, { "type": "string", "sensitive": true }] },
+          "pair": { "type": "array", "prefixItems": [{ "type": "string" }] }
+        }
+      },
+      "expect": { "values": ["tuple"] }
+    },
+    {
+      "name": "contains-declaration-collects-the-array",
+      "why": "A schema some element must match describes elements of the array, so a marker in it declares the carrying array.",
+      "schema": {
+        "values": {
+          "bag": { "type": "array", "contains": { "type": "string", "sensitive": true } }
+        }
+      },
+      "expect": { "values": ["bag"] }
+    },
+    {
+      "name": "entry-schema-declaration-collects-the-map",
+      "why": "An entry schema describes keys nobody named, so a marker in it declares the carrying map, and the whole map is withheld, its named, undeclared properties included.",
+      "schema": {
+        "values": {
+          "labels": {
+            "type": "object",
+            "properties": { "team": { "type": "string" } },
+            "additionalProperties": { "type": "string", "sensitive": true }
+          }
+        }
+      },
+      "expect": { "values": ["labels"] }
+    },
+    {
+      "name": "pattern-entry-declaration-collects-the-map",
+      "why": "A pattern's schema describes every key the pattern matches, none of them a declared name, so a marker in one declares the carrying map.",
+      "schema": {
+        "values": {
+          "patterned": {
+            "type": "object",
+            "patternProperties": { "^k": { "type": "string", "sensitive": true }, "^p": { "type": "string" } }
+          }
+        }
+      },
+      "expect": { "values": ["patterned"] }
+    },
+    {
+      "name": "element-properties-declaration-collects-the-array",
+      "why": "A property of an element has no path either, so a marker on one declares the carrying array rather than a path below it.",
+      "schema": {
+        "values": {
+          "list": {
+            "type": "array",
+            "items": { "pw": { "type": "string", "sensitive": true }, "host": { "type": "string" } }
+          }
+        }
+      },
+      "expect": { "values": ["list"] }
+    },
+    {
+      "name": "element-declaration-through-a-reference-collects-the-array",
+      "why": "An element schema written as a reference is read through its target, so a marker in the definition declares the carrying array.",
+      "schema": {
+        "values": {
+          "$defs": {
+            "Secret": { "type": "string", "sensitive": true },
+            "Public": { "type": "string" }
+          },
+          "list": { "type": "array", "items": { "$ref": "#/$defs/Secret" } },
+          "names": { "type": "array", "items": { "$ref": "#/$defs/Public" } }
+        }
+      },
+      "expect": { "values": ["list"] }
+    },
+    {
+      "name": "element-declaration-through-a-recursive-reference-collects-the-array",
+      "why": "An element schema referring back to a definition already being walked is still asked whether it declares anything, so a recursive tree withholds its child array when the definition declares a leaf.",
+      "schema": {
+        "values": {
+          "$defs": {
+            "Node": {
+              "properties": {
+                "secret": { "type": "string", "sensitive": true },
+                "children": { "type": "array", "items": { "$ref": "#/$defs/Node" } }
+              }
+            }
+          },
+          "root": { "$ref": "#/$defs/Node" }
+        }
+      },
+      "expect": { "values": ["root.children", "root.secret"] }
+    },
+    {
+      "name": "element-declaration-nested-in-a-branch-collects-the-carrying-property",
+      "why": "A branch composes onto the property carrying it, so an element schema inside a branch describes that property's elements and a marker there declares that property.",
+      "schema": {
+        "values": {
+          "c": { "allOf": [{ "type": "array" }, { "items": { "type": "string", "sensitive": true } }] }
+        }
+      },
+      "expect": { "values": ["c"] }
+    },
+    {
+      "name": "escape-text-body-in-an-element-schema-is-unreadable-in-the-guest",
+      "why": "An element schema authored as a YAML text block needs a YAML parser to open; the guest has none, so it reports the carrying array as unreadable rather than reading silence as an answer.",
+      "schema": {
+        "values": {
+          "list": { "type": "array", "items": { "$jsonschema": "type: string\nsensitive: true\n" } }
+        }
+      },
+      "expect": { "values": ["list"] },
+      "guestBlindPaths": { "values": ["list"] }
+    },
+    {
+      "name": "dependent-schema-properties-declare-below-the-carrying-node",
+      "why": "A dependent schema applies to the object carrying it when the named property is present, so it composes onto that object and its property map declares below the carrying property's path, never below the entry's name.",
+      "schema": {
+        "values": {
+          "dep": {
+            "type": "object",
+            "properties": { "mode": { "type": "string" }, "secretx": { "type": "string" } },
+            "dependentSchemas": {
+              "mode": { "properties": { "secretx": { "type": "string", "sensitive": true } } }
+            }
+          }
+        }
+      },
+      "expect": { "values": ["dep.secretx"] }
+    },
+    {
+      "name": "pillar-node-composition-branch-properties-declare",
+      "why": "A branch written on the pillar's own node composes onto the pillar object, so its property map declares at its own names from the pillar root.",
+      "schema": {
+        "values": {
+          "allOf": [{ "anykey": { "type": "string", "sensitive": true }, "theme": { "type": "string" } }]
+        }
+      },
+      "expect": { "values": ["anykey"] }
+    },
+    {
+      "name": "pillar-node-conditional-branch-properties-declare",
+      "why": "The single-schema composition keywords compose onto the pillar object the same way, so a marker in a conditional branch on the pillar node declares at its own name.",
+      "schema": {
+        "values": {
+          "properties": { "mode": { "type": "string" } },
+          "if": { "properties": { "mode": { "const": "tls" } } },
+          "then": { "properties": { "cert": { "type": "string", "sensitive": true } } }
+        }
+      },
+      "expect": { "values": ["cert"] }
+    },
+    {
+      "name": "pillar-node-branch-marker-declares-nothing",
+      "why": "No single datum sits at a pillar root, so a marker on a branch composing onto the pillar node declares nothing, as a marker on the pillar node itself declares nothing.",
+      "schema": {
+        "values": {
+          "anyOf": [{ "type": "object", "sensitive": true }]
         }
       },
       "expect": {}

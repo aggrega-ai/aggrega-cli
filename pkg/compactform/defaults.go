@@ -41,15 +41,17 @@ func PillarDefaults(compiled Schema, pillar string) types.OrderedMap[any] {
 // materialised here; composition-aware resolution is a deferred follow-on.
 //
 // The sensitivity reader walks the same compiled schema and deliberately draws a
-// WIDER line, following a reference and every composition branch. That is not a
-// copy of this walk that drifted, and unifying the two would be a defect, for two
-// independent reasons.
+// WIDER line, following a reference, every composition branch and every schema
+// describing an array's elements or a map's entries. That is not a copy of this
+// walk that drifted, and unifying the two would be a defect, for two independent
+// reasons.
 //
 // They feed different sides of the build. This walk materialises authored values
 // into the render context, so widening it would put defaults into rendered
-// artifacts that are not there today. The sensitivity reader feeds what
-// human-readable surfaces withhold, where collecting more never changes a rendered
-// byte.
+// artifacts that are not there today. The sensitivity reader decides what is
+// withheld and what is marked sensitive, so collecting more there moves a
+// rendered byte only as a target's own response to a marking, and never adds a
+// value to what is rendered.
 //
 // They have opposite fail-safe directions. Materialising a default must follow
 // what an author wrote, so a default reached through a branch an instance does not

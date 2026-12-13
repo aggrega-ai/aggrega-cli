@@ -71,7 +71,7 @@ const sensitivityParityGuestHalf = "../../plugins/publishing-linter/tests/sensit
 // disagree with itself, and disagreement is the signal. When the fixture
 // changes, both copies move, and a run that updates only one is exactly the
 // half-verified state this pins.
-const sensitivityParityFixtureRevision = "5813a618835a4855"
+const sensitivityParityFixtureRevision = "e00bee8b2a063269"
 
 type sensitivityParityCases struct {
 	LeafCases []struct {
@@ -299,9 +299,32 @@ func TestSensitivityParityFixtureCoversEveryDivergenceShape(t *testing.T) {
 		"pillar-node-unresolvable-reference-adds-nothing",
 		"pillar-node-self-reference-terminates",
 		"pillar-node-reference-marker-on-the-pillar-declares-nothing",
-		// The shapes the walk deliberately does not descend into.
+		// A declaration inside a subschema describing a property's elements or
+		// entries, which has no path of its own and so declares the carrying
+		// property: one case per contained keyword shape, since a node-valued, a
+		// list-valued and a map-valued keyword reach the walk by three different
+		// shapes, plus a reference, a recursion and a branch carrying one, and a
+		// text-authored escape in that position.
+		"array-element-declaration-collects-the-array",
+		"prefix-items-declaration-collects-the-array",
+		"contains-declaration-collects-the-array",
+		"entry-schema-declaration-collects-the-map",
+		"pattern-entry-declaration-collects-the-map",
+		"element-properties-declaration-collects-the-array",
+		"element-declaration-through-a-reference-collects-the-array",
+		"element-declaration-through-a-recursive-reference-collects-the-array",
+		"element-declaration-nested-in-a-branch-collects-the-carrying-property",
+		"escape-text-body-in-an-element-schema-is-unreadable-in-the-guest",
+		// A dependent schema, which composes onto the carrying object like a
+		// composition branch.
+		"dependent-schema-properties-declare-below-the-carrying-node",
+		// A composition branch on the pillar's own node, which declares at the
+		// pillar root, and a marker on such a branch, which declares nothing.
+		"pillar-node-composition-branch-properties-declare",
+		"pillar-node-conditional-branch-properties-declare",
+		"pillar-node-branch-marker-declares-nothing",
+		// The shape the walk deliberately does not descend into.
 		"composition-sibling-properties-are-not-walked",
-		"array-items-are-not-walked",
 	} {
 		if !present[required] {
 			t.Errorf("the shared fixture no longer carries the %q case; that shape is where the two readers can diverge", required)

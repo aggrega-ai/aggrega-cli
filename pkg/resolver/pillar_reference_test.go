@@ -4,10 +4,10 @@
 // Tests for a pillar whose own node is an in-document reference. Two readers ask
 // what such a pillar declares — the sensitivity reader over a whole-entity
 // compile, and the reader of the key names a pillar publishes over a compile of
-// the pillar alone — and both read the answer from pillarPropertyMaps. Each table
-// carries an inline control row, whose answer must not move, beside the reference
-// rows, whose answer is the target's declarations composed with any property map
-// written beside the reference.
+// the pillar alone — and both follow the pillar's references through
+// pillarRootNodes. Each table carries an inline control row, whose answer must
+// not move, beside the reference rows, whose answer is the target's declarations
+// composed with any property map written beside the reference.
 
 package resolver
 

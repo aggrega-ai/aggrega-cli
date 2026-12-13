@@ -664,8 +664,8 @@ func isStrictSegmentPrefix(a, b string) bool {
 // A whole-entity compile nests a pillar one level deeper than a compile of the
 // pillar node alone, so a reader holding a whole-entity schema navigates here
 // first and then reads the pillar node exactly as a reader holding the pillar
-// alone does — through pillarPropertyMaps, the one answer to what a pillar
-// declares.
+// alone does — through pillarRootNodes, the one answer to which nodes stand at a
+// pillar root.
 func pillarSubSchema(compiled compactform.Schema, pillar string) (map[string]any, bool) {
 	props, ok := compiled["properties"].(map[string]any)
 	if !ok {
