@@ -2,6 +2,8 @@
 -- Copyright 2026 Cognitio s.r.l.
 
 import AggregaModel.OMap
+import AggregaModel.IR
+import AggregaModel.Record
 
 /-!
 # AggregaModel
