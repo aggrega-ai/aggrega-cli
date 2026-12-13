@@ -39,8 +39,8 @@ func TestAnEmptyFromOnAConnectionHalts(t *testing.T) {
 	if found == nil {
 		t.Fatalf("an empty from: on a connection must halt under invalid-inject-key; findings: %v", errs)
 	}
-	if short, _ := cerrors.ShortCodeOf(found); short != "E0156" {
-		t.Errorf("short code = %q, want E0156", short)
+	if short, _ := cerrors.ShortCodeOf(found); short == "" || short != shortCodeOf(t, ErrInvalidInjectKey()) {
+		t.Errorf("short code = %q, want the invalid-inject-key condition's", short)
 	}
 
 	view := newNormalizedView(normalized(t, agg), nil, injectCatalog(t), nil)
