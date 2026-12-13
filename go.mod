@@ -27,6 +27,7 @@ require (
 	go.yaml.in/yaml/v3 v3.0.5
 	helm.sh/helm/v4 v4.3.1
 	oras.land/oras-go/v2 v2.6.2
+	pgregory.net/rapid v1.3.0
 )
 
 require gopkg.in/yaml.v3 v3.0.1 // indirect

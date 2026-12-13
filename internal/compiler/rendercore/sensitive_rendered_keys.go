@@ -190,10 +190,10 @@ func SensitiveRenderedKeys(declared DeclaredSensitivity, values types.OrderedMap
 }
 
 // NodeProjection builds the wire node projection from the host node context and
-// the data the dispatching render shape carries — the inverse of the guest's own
-// context reconstruction. It carries the identity and provenance the render core
-// stamps onto every emitted manifest, plus the node's attachments in author
-// order: an attachment entry carries the derived sensitivity marking, which is
+// the data the dispatching render shape carries — the inverse of
+// [NodeContextFromInput], which rebuilds a guest's context from it. It carries
+// the identity and provenance the render core stamps onto every emitted
+// manifest, plus the node's attachments in author order: an attachment entry carries the derived sensitivity marking, which is
 // what lets a guest render a target-native sensitivity primitive rather than
 // guess from a value.
 //
