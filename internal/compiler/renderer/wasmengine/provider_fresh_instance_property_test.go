@@ -6,13 +6,11 @@ package wasmengine_test
 import (
 	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -111,7 +109,7 @@ func TestEveryEmbeddedProviderRendersIdenticallyOnFreshInstances(t *testing.T) {
 			for _, s := range p.shapes {
 				t.Run(s.name, func(t *testing.T) {
 					drawn, rendered := 0, 0
-					checkAtMost(t, perShape, func(t *rapid.T) {
+					propgen.CheckAtMost(t, perShape, func(t *rapid.T) {
 						in := s.draw(t, sources[s.name])
 						unrelated := drawAny(t)
 						drawn++
@@ -280,30 +278,6 @@ func mustJSON(v any) string {
 		return fmt.Sprintf("unencodable %T: %v", v, err)
 	}
 	return string(out)
-}
-
-// checkAtMost runs prop through rapid.Check over at most n drawn inputs. rapid
-// reads its iteration count from its command-line setting alone, so the setting
-// is lowered for this one check and restored after it; a lower setting given on
-// the command line stands.
-func checkAtMost(t *testing.T, n int, prop func(*rapid.T)) {
-	t.Helper()
-	setting := flag.Lookup("rapid.checks")
-	if setting == nil {
-		t.Fatal("rapid registers no rapid.checks setting, so the iteration bound cannot be applied")
-	}
-	was := setting.Value.String()
-	current, err := strconv.Atoi(was)
-	if err != nil {
-		t.Fatalf("rapid.checks is %q, not a count: %v", was, err)
-	}
-	if current > n {
-		if err := setting.Value.Set(strconv.Itoa(n)); err != nil {
-			t.Fatalf("lower rapid.checks to %d: %v", n, err)
-		}
-		defer func() { _ = setting.Value.Set(was) }()
-	}
-	rapid.Check(t, prop)
 }
 
 // requireEveryDeclaredInputKindDriven fails t when the guest declares an input

@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"flag"
 	"maps"
 	"slices"
 	"testing"
@@ -140,24 +139,16 @@ func requireGuestAgreesWithCore(t interface {
 }
 
 // TestEmbeddedParsersAgreeWithTheirCore draws guestSourcesPerFormat sources per
-// format (the rapid check count is set to it for the test): a valid table
+// format (the rapid check count is bounded by it): a valid table
 // printed by the format's own encoder, that source cut short or altered by a
 // drawn byte, or a run of grammar punctuation. Each goes through
 // parsersocket.ParseArtifact, and the guest's tree and diagnostics must equal
-// the core's. The malformed HCL number literals that once crashed the core are
+// the core's. The malformed HCL number literals the core refuses are
 // sent to the HCL guest on their own: it answers with the halt diagnostic.
 func TestEmbeddedParsersAgreeWithTheirCore(t *testing.T) {
-	if f := flag.Lookup("rapid.checks"); f != nil {
-		before := f.Value.String()
-		if err := f.Value.Set("20"); err != nil {
-			t.Fatalf("set the rapid check count: %v", err)
-		}
-		t.Cleanup(func() { _ = f.Value.Set(before) })
-	}
-
 	for _, f := range guestFormats {
 		t.Run(f.name, func(t *testing.T) {
-			rapid.Check(t, func(t *rapid.T) {
+			propgen.CheckAtMost(t, guestSourcesPerFormat, func(t *rapid.T) {
 				var src []byte
 				switch rapid.IntRange(0, 3).Draw(t, "source kind") {
 				case 0, 1:
