@@ -1,0 +1,23 @@
+apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: edge-agent-compose
+  version: "1.0.0"
+  description: >
+    Compose implementation of feature.test/edge-agent. It renders once for the
+    boundary that declares it, and publishes the agent's address under the
+    same key a datastore publishes its own.
+spec:
+  capability: compose
+  implements: feature.test/edge-agent
+  executionScope: boundary
+  provides:
+    host: "agent.internal"
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    containers:
+      agent:
+        image: agent:1.0
+        ports:
+          p: 7070

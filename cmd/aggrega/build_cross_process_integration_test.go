@@ -17,9 +17,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/aggrega-ai/aggrega-cli/internal/siblingrepo"
-	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
 )
 
 // crossProcessRowsInFlight bounds how many rows build at once; each row runs two
@@ -86,11 +83,7 @@ func TestBuildIsByteIdenticalAcrossProcesses(t *testing.T) {
 			rootA := filepath.Join(base, "first", "w")
 			rootB := filepath.Join(base, "second", "workspace-copy")
 			for _, root := range []string{rootA, rootB} {
-				copyExampleInputs(t, src, root)
-				if err := os.WriteFile(filepath.Join(root, ".aggrega-config.yaml"),
-					[]byte("default_registry: hub.aggrega.ai\nauto_pull: false\noffline: true\n"), 0o644); err != nil {
-					t.Fatalf("write the workspace configuration: %v", err)
-				}
+				corpusWorkspaceCopy(t, src, root)
 			}
 
 			var runA, runB crossProcessRun
@@ -127,20 +120,6 @@ func TestBuildIsByteIdenticalAcrossProcesses(t *testing.T) {
 	if ran == 0 {
 		t.Skip("no repository the manifest names is checked out beside this one")
 	}
-}
-
-// corpusHubCatalogDir returns the standard catalog in the aggrega-hub checkout
-// beside this repository, and false when that checkout is absent.
-func corpusHubCatalogDir(t testing.TB) (string, bool) {
-	t.Helper()
-	dir, err := siblingrepo.Dir(wasmtest.ModuleRoot(t), "aggrega-hub")
-	switch {
-	case siblingrepo.IsAbsent(err):
-		return "", false
-	case err != nil:
-		t.Fatalf("aggrega-hub is beside this repository at %s but cannot be read as a checkout: %v", dir, err)
-	}
-	return filepath.Join(dir, "aggrega-catalog"), true
 }
 
 // runCorpusBuild runs the built binary over the workspace copy at root and

@@ -1,0 +1,9 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: module-connection-target
+  version: "1.0.0"
+spec:
+  aggregates:
+    data:
+      type: store-module

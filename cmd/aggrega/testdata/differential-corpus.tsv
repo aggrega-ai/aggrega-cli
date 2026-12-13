@@ -17,7 +17,9 @@
 #
 # Roots: the worked examples of aggrega-docs/language-reference/examples,
 # the Release fixtures under aggrega-cli/internal/compiler/testdata and the
-# fixture workspaces under aggrega-hub/proofs.
+# fixture workspaces under aggrega-hub/proofs. Beside them, the fixtures under
+# aggrega-cli/cmd/aggrega/testdata hold Releases written for this corpus, each
+# building a route through the compiler that no Release of those roots builds.
 #
 # A row is a Release that builds offline, from a copy of its workspace with a
 # configuration that declares the workspace offline and lists no plugin, and
@@ -29,6 +31,8 @@
 # halt code in each root, and from the Releases that finish every fourth in the
 # examples, every second in the fixtures and every fourth in the proofs, in
 # sorted order. Rows are sorted by workspace and release.
+aggrega-cli/cmd/aggrega/testdata/boundary-scope-connection	release.yaml	catalog,@hub	0	-
+aggrega-cli/cmd/aggrega/testdata/module-connection-target	release.yaml	catalog,@hub	0	-
 aggrega-cli/internal/compiler/testdata/agent-model-credential-compose	release-crewai-keyed.yaml	catalog,@hub	0	-
 aggrega-cli/internal/compiler/testdata/assertion-coverage	release-failing.yaml	catalog,@hub	1	E0033
 aggrega-cli/internal/compiler/testdata/attachment-identity-capital	release-compose.yaml	catalog,@hub	0	-

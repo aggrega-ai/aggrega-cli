@@ -138,6 +138,33 @@ func corpusWorkspaceDir(t testing.TB, row corpusRow) (string, bool) {
 	return filepath.Join(dir, filepath.FromSlash(rest)), true
 }
 
+// corpusHubCatalogDir returns the standard catalog in the aggrega-hub checkout
+// beside this repository, and false when that checkout is absent.
+func corpusHubCatalogDir(t testing.TB) (string, bool) {
+	t.Helper()
+	dir, err := siblingrepo.Dir(wasmtest.ModuleRoot(t), "aggrega-hub")
+	switch {
+	case siblingrepo.IsAbsent(err):
+		return "", false
+	case err != nil:
+		t.Fatalf("aggrega-hub is beside this repository at %s but cannot be read as a checkout: %v", dir, err)
+	}
+	return filepath.Join(dir, "aggrega-catalog"), true
+}
+
+// corpusWorkspaceCopy copies a row's workspace src to root, leaving out what a
+// build writes there and the workspace's own configuration, and gives the copy
+// the configuration every row builds under, which declares the workspace
+// offline and lists no plugin.
+func corpusWorkspaceCopy(t *testing.T, src, root string) {
+	t.Helper()
+	copyExampleInputs(t, src, root)
+	if err := os.WriteFile(filepath.Join(root, ".aggrega-config.yaml"),
+		[]byte("default_registry: hub.aggrega.ai\nauto_pull: false\noffline: true\n"), 0o644); err != nil {
+		t.Fatalf("write the workspace configuration: %v", err)
+	}
+}
+
 // corpusBuildArgs returns the arguments the build of row takes inside workspace
 // root, which holds a copy of the row's workspace. The build fills its lockfile
 // in-process, writes the IR graph it computed to standard output with the values

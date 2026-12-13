@@ -1,0 +1,25 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: module-connection-target
+  environment: local
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate.yaml
+  manifest: ./manifest.yaml
+  boundaries:
+    cluster:
+      directory: ./dist/cluster
+      components:
+        # The Release configures the module's connection data.consumer ->
+        # data.store, naming its target as the module wrote it, and gives the
+        # connection its infra.
+        data.consumer:
+          uses:
+            databases:
+              main:
+                target: store
+                infra:
+                  pool_size: 50
+                  tls_mode: mutual
+        data.store: {}

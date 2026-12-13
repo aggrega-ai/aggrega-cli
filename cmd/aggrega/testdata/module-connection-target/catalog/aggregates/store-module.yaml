@@ -1,0 +1,17 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: store-module
+  version: "1.0.0"
+spec:
+  components:
+    # The module's own connection, written with the target as the module names
+    # its components.
+    consumer:
+      type: core/api
+      uses:
+        databases:
+          main:
+            target: store
+    store:
+      type: core/db

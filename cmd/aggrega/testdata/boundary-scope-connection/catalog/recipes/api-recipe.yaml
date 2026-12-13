@@ -1,0 +1,31 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: api-recipe
+  version: "1.0.0"
+spec:
+  capability: compose
+  implements: core/api
+  provides:
+    host: "{{ .context.instance_id }}"
+    port: 8080
+  # The workload writes what each of the component's two connections delivered:
+  # the datastore's own host and port, and the host the agent's connection read,
+  # where the agent's provides are written over the datastore's.
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    containers:
+      main:
+        image: api:1.0
+        variables:
+          DB_HOST: '{{ .context.inject.env.DB_HOST }}'
+          AGENT_DB_HOST: '{{ .context.inject.env.AGENT_DB_HOST }}'
+          DB_PORT: '{{ .context.inject.arg.DB_PORT }}'
+        ports:
+          p: 8080
+    services:
+      api:
+        type: ClusterIP
+        ports:
+          p: 8080

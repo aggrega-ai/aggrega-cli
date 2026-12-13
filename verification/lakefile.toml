@@ -2,7 +2,7 @@
 # Copyright 2026 Cognitio s.r.l.
 
 name = "verification"
-defaultTargets = ["AggregaModel"]
+defaultTargets = ["AggregaModel", "aggrega-model"]
 
 # A warning fails the build, so a proof left as `sorry` cannot pass, and no
 # variable is bound implicitly.

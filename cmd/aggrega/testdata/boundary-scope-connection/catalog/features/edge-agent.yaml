@@ -1,0 +1,16 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Feature
+metadata:
+  name: feature.test/edge-agent
+  version: "1.0.0"
+  description: >
+    An agent that runs once for its boundary and publishes the address the
+    components of the boundary reach their datastore through.
+spec:
+  usesSchema:
+    databases:
+      selector: "component.aggrega.ai/type=stateful-server"
+      inject: ["env"]
+  schema:
+    provides:
+      host: { type: string, required: true }

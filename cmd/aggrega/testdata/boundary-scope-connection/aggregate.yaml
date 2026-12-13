@@ -1,0 +1,39 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: boundary-scope-connection
+  version: "1.0.0"
+spec:
+  components:
+    api:
+      type: core/api
+      uses:
+        databases:
+          main:
+            target: db
+            # Two mechanisms, so the merged view the component reads holds keys
+            # of both.
+            inject:
+              env:
+                - in: DB_HOST
+                  from: host
+              arg:
+                - in: DB_PORT
+                  from: port
+      # The boundary's agent, restated on the component with a connection of
+      # its own. The agent renders once for the boundary that declares it, and
+      # the connection reads the datastore's provides with what the agent
+      # publishes written over them.
+      features:
+        agent:
+          type: feature.test/edge-agent
+          uses:
+            databases:
+              via-agent:
+                target: db
+                inject:
+                  env:
+                    - in: AGENT_DB_HOST
+                      from: host
+    db:
+      type: core/db
