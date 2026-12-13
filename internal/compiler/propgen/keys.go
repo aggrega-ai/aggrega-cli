@@ -13,7 +13,7 @@ var keyAlphabet = []rune{
 	'-',                                                        // the hyphen a name carries and a flag-like prefix would misread
 	'a', 'b', 'c', 'x', 'y', 'z', 'A', 'B', 'C', 'X', 'Y', 'Z', // ASCII letters of both cases
 	'0', '1', '2', '8', '9', // digits, including a leading one
-	'é', 'ж', '日', '𝄞', // non-ASCII letters, two, three and four bytes of UTF-8 each
+	'é', 'ж', '日', '𠀀', // non-ASCII letters, two, three and four bytes of UTF-8 each
 }
 
 // Key draws an identifier, a map key, an alias or any other author-chosen
