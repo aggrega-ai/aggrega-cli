@@ -71,7 +71,12 @@ def theorems : List Name := [
   `Emission.nodes_exactly_authored,
   `Emission.edgeLoop_eq,
   `Emission.edges_bijection,
-  `Emission.release_never_retargets
+  `Emission.release_never_retargets,
+  `Emission.attachments_declared,
+  `Emission.verdict_unproduced,
+  `Emission.verdict_foreign,
+  `Emission.outputs_produced,
+  `Emission.link_keeps_paths
 ]
 
 /-- The axioms a listed theorem may rest on. -/

@@ -4,7 +4,7 @@
 import AggregaModel.Emission
 
 /-!
-# The composition's nodes and edges are exactly the authored ones
+# Nothing is emitted that was not declared
 
 `nodes_exactly_authored` states that the composition's nodes are the component instances whose
 `active` kept them. `edges_bijection` states that the composition's edges and the authored
@@ -13,6 +13,15 @@ entry's component, socket and alias and the target the entry wrote, resolved thr
 `release_never_retargets` states that a Release entry for a connection an authored block already
 draws creates no edge of its own and leaves that edge's target as its author wrote it. `edgeLoop_eq`
 states the edges as the edges of the entries that draw one, in order.
+
+`attachments_declared` states that every attachment the cascade leaves a node with comes from a
+declared contribution of its name, an attachment one of the node's tiers writes or a binding's
+expansion of an annotation the component carries, that every contribution reaches an attachment,
+that the attachment's Feature type is one such a contribution writes, and that its origin tells
+truthfully which kinds of contribution it holds. `outputs_produced` states that the verdict on a
+build's output files is clean exactly where every path has a producer and every producer is one the
+declarations admit; `verdict_unproduced` and `verdict_foreign` state what each of the verdict's
+lists holds. `link_keeps_paths` states that the link pass changes contents and keeps the path set.
 
 The module doc of `AggregaModel.Emission` lists precisely which entries draw no edge, and which
 condition refuses each kind where a build refuses it.
@@ -526,5 +535,361 @@ theorem release_never_retargets {C : Connections} (hC : ComponentsOnce C) {r b :
   have he := getElem_edgeLoop hC i.val i.isLt
   simp only [Fin.getElem_fin, he, hi]
   exact isRelease_of_mem_blockEntries hb
+
+/-! ## Every attachment is declared -/
+
+section Attachments
+
+/-- Each part of an attachment of `name` is traced to a contribution of `P` of that name: its
+Feature type, the source that first named it, and the source of every leaf. -/
+private def Traced (P : List Contribution) (name : String) (a : Attachment) : Prop :=
+  (∃ c ∈ P, c.name = name ∧ c.type_ = a.type_) ∧
+  (∃ c ∈ P, c.name = name ∧ c.source = a.stamp) ∧
+  (∀ k o, a.values.get? k = some o → ∃ c ∈ P, c.name = name ∧ c.source = o.source) ∧
+  (∀ k o, a.infra.get? k = some o → ∃ c ∈ P, c.name = name ∧ c.source = o.source)
+
+/-- The attachments merged from the contributions `P`: one per name a contribution of `P` carries,
+each traced to `P`. -/
+private def Merged (P : List Contribution) (m : OMap Attachment) : Prop :=
+  (∀ name, name ∈ m.keys ↔ ∃ c ∈ P, c.name = name) ∧
+  ∀ name a, m.get? name = some a → Traced P name a
+
+private theorem traced_mono {P Q : List Contribution} (hPQ : ∀ c ∈ P, c ∈ Q) {name : String}
+    {a : Attachment} (h : Traced P name a) : Traced Q name a := by
+  obtain ⟨⟨c, hc, h1⟩, ⟨c', hc', h2⟩, hv, hi⟩ := h
+  refine ⟨⟨c, hPQ c hc, h1⟩, ⟨c', hPQ c' hc', h2⟩, fun k o ho => ?_, fun k o ho => ?_⟩
+  · obtain ⟨d, hd, h3⟩ := hv k o ho
+    exact ⟨d, hPQ d hd, h3⟩
+  · obtain ⟨d, hd, h3⟩ := hi k o ho
+    exact ⟨d, hPQ d hd, h3⟩
+
+/-- A leaf's owner after a contribution's leaves merge is the owner it had, or the
+contribution. -/
+private theorem foldl_mergeLeaf_get {c : Contribution} :
+    ∀ (L : List String) (owners : OMap Owner) (k : String) (o : Owner),
+      (L.foldl (mergeLeaf c) owners).get? k = some o → owners.get? k = some o ∨ o.source = c.source
+  | [], _, _, _, h => Or.inl h
+  | leaf :: L, owners, k, o, h => by
+    rw [List.foldl_cons] at h
+    rcases foldl_mergeLeaf_get L _ k o h with h' | h'
+    · unfold mergeLeaf at h'
+      split at h'
+      · split at h'
+        · rw [OMap.get?_set] at h'
+          split at h'
+          · cases h'
+            exact Or.inr rfl
+          · exact Or.inl h'
+        · exact Or.inl h'
+      · rw [OMap.get?_set] at h'
+        split at h'
+        · cases h'
+          exact Or.inr rfl
+        · exact Or.inl h'
+    · exact Or.inr h'
+
+private theorem merged_mergeContribution {P : List Contribution} {m m' : OMap Attachment}
+    {c : Contribution} (hm : Merged P m) (h : mergeContribution m c = some m') :
+    Merged (P ++ [c]) m' := by
+  unfold mergeContribution at h
+  simp only at h
+  split at h
+  · cases h
+  · cases h
+    have hsub : ∀ d ∈ P, d ∈ P ++ [c] := fun d hd => List.mem_append_left _ hd
+    have hc : c ∈ P ++ [c] := List.mem_append_right _ (List.mem_singleton_self c)
+    have hbase : Traced (P ++ [c]) c.name ((m.get? c.name).getD (fresh c)) := by
+      cases hg : m.get? c.name with
+      | none =>
+        refine ⟨⟨c, hc, rfl, rfl⟩, ⟨c, hc, rfl, rfl⟩, fun k o ho => ?_, fun k o ho => ?_⟩
+        · simp [fresh] at ho
+        · simp [fresh] at ho
+      | some a => exact traced_mono hsub (hm.2 c.name a hg)
+    refine ⟨fun name => ?_, fun name a ha => ?_⟩
+    · rw [OMap.mem_keys_set, hm.1 name]
+      constructor
+      · rintro (rfl | ⟨d, hd, hdn⟩)
+        · exact ⟨c, hc, rfl⟩
+        · exact ⟨d, hsub d hd, hdn⟩
+      · rintro ⟨d, hd, hdn⟩
+        rcases List.mem_append.mp hd with hd | hd
+        · exact Or.inr ⟨d, hd, hdn⟩
+        · rw [List.mem_singleton] at hd
+          subst hd
+          exact Or.inl hdn.symm
+    · rw [OMap.get?_set] at ha
+      split at ha
+      · next hn =>
+        cases ha
+        subst hn
+        obtain ⟨⟨d, hd, hdn, hdt⟩, hs, hv, hi⟩ := hbase
+        refine ⟨?_, hs, fun k o ho => ?_, fun k o ho => ?_⟩
+        · dsimp only
+          split
+          · exact ⟨d, hd, hdn, hdt⟩
+          · exact ⟨c, hc, rfl, rfl⟩
+        · rcases foldl_mergeLeaf_get _ _ k o ho with ho | ho
+          · exact hv k o ho
+          · exact ⟨c, hc, rfl, ho.symm⟩
+        · rcases foldl_mergeLeaf_get _ _ k o ho with ho | ho
+          · exact hi k o ho
+          · exact ⟨c, hc, rfl, ho.symm⟩
+      · exact traced_mono hsub (hm.2 name a ha)
+
+private theorem merged_foldlM :
+    ∀ (L P : List Contribution) (m m' : OMap Attachment),
+      Merged P m → L.foldlM mergeContribution m = some m' → Merged (P ++ L) m'
+  | [], P, m, m', hm, h => by
+    simp only [List.foldlM_nil] at h
+    cases h
+    rw [List.append_nil]
+    exact hm
+  | c :: L, P, m, m', hm, h => by
+    rw [List.foldlM_cons] at h
+    cases hc : mergeContribution m c with
+    | none =>
+      rw [hc] at h
+      cases h
+    | some m₁ =>
+      rw [hc] at h
+      have := merged_foldlM L (P ++ [c]) m₁ m' (merged_mergeContribution hm hc) h
+      rwa [List.append_assoc, List.singleton_append] at this
+
+private theorem mem_expand {side : Side} {tier : Tier} {scope : Scope} {bindings : List Binding}
+    {taken : List String} {anns : List Annotation} {c : Contribution}
+    (h : c ∈ expand side tier scope bindings taken anns) :
+    ∃ an ∈ anns, ∃ b ∈ bindings, b.key = an.key ∧ c = expansionOf side tier scope an b := by
+  unfold expand at h
+  obtain ⟨an, han, hc⟩ := List.mem_filterMap.mp h
+  split at hc
+  · cases hc
+  · obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.mp hc
+    unfold bindingFor at hb
+    exact ⟨an, han, b, List.mem_of_find?_eq_some hb, by simpa using List.find?_some hb, rfl⟩
+
+private theorem declared_expansionOf {I : CascadeInput} {side : Side} {tier : Tier}
+    {scope : Scope} {an : Annotation} {b : Binding} (han : an ∈ I.annotations side)
+    (hb : b ∈ I.bindings) (hk : b.key = an.key) : Declared I (expansionOf side tier scope an b) :=
+  Or.inr ⟨side, an, han, b, hb, hk, rfl, rfl, by cases side <;> simp [expansionOf], rfl⟩
+
+/-- Every contribution to a node is declared. -/
+private theorem contributions_declared (I : CascadeInput) :
+    ∀ c ∈ contributions I, Declared I c := by
+  intro c hc
+  unfold contributions at hc
+  simp only [List.mem_append, List.mem_map] at hc
+  rcases hc with (((((⟨x, hx, rfl⟩ | hc) | ⟨x, hx, rfl⟩) | ⟨x, hx, rfl⟩) | ⟨x, hx, rfl⟩) | hc)
+  · exact Or.inl ⟨rfl, x, Or.inl hx, rfl, rfl, rfl, rfl⟩
+  · obtain ⟨an, han, b, hb, hk, rfl⟩ := mem_expand hc
+    exact declared_expansionOf (side := .aggregate) han hb hk
+  · exact Or.inl ⟨rfl, x, Or.inr (Or.inl hx), rfl, rfl, rfl, rfl⟩
+  · exact Or.inl ⟨rfl, x, Or.inr (Or.inr (Or.inl hx)), rfl, rfl, rfl, rfl⟩
+  · exact Or.inl ⟨rfl, x, Or.inr (Or.inr (Or.inr hx)), rfl, rfl, rfl, rfl⟩
+  · obtain ⟨an, han, b, hb, hk, rfl⟩ := mem_expand hc
+    exact declared_expansionOf (side := .release) han hb hk
+
+/-- Some element of `l` differs from `x` where not every element of `l` equals it. -/
+private theorem exists_ne_of_not_all {x : Source} {l : List Source}
+    (h : ¬ l.all (· == x) = true) : ∃ r ∈ l, r ≠ x := by
+  apply Classical.byContradiction
+  intro hc
+  apply h
+  apply List.all_eq_true.mpr
+  intro r hr
+  by_cases hrx : r = x
+  · simp [hrx]
+  · exact absurd ⟨r, hr, hrx⟩ hc
+
+private theorem originOf_explicit {st : Source} {L : List Source}
+    (h : originOf st L = .explicit) : (L = [] ∧ st = .explicit) ∨ Source.explicit ∈ L := by
+  cases L with
+  | nil =>
+    left
+    refine ⟨rfl, ?_⟩
+    cases st with
+    | explicit => rfl
+    | annotation e => cases h
+  | cons s rest =>
+    right
+    cases s with
+    | explicit => exact List.mem_cons_self
+    | annotation e =>
+      simp only [originOf] at h
+      split at h
+      · next hall =>
+        have := List.all_eq_true.mp hall _ List.mem_cons_self
+        simp at this
+      · split at h <;> cases h
+
+private theorem originOf_annotation {st : Source} {L : List Source}
+    (h : originOf st L = .annotation) :
+    (L = [] ∧ ∃ e, st = .annotation e) ∨ ∃ e, Source.annotation e ∈ L := by
+  cases L with
+  | nil =>
+    left
+    refine ⟨rfl, ?_⟩
+    cases st with
+    | explicit => cases h
+    | annotation e => exact ⟨e, rfl⟩
+  | cons s rest =>
+    right
+    cases s with
+    | explicit =>
+      simp only [originOf] at h
+      split at h <;> cases h
+    | annotation e => exact ⟨e, List.mem_cons_self⟩
+
+private theorem originOf_mixed {st : Source} {L : List Source} (h : originOf st L = .mixed) :
+    ∃ s₁ ∈ L, ∃ s₂ ∈ L, s₁ ≠ s₂ := by
+  cases L with
+  | nil => cases st <;> cases h
+  | cons s rest =>
+    cases s with
+    | explicit =>
+      simp only [originOf] at h
+      split at h
+      · cases h
+      · next hall =>
+        obtain ⟨r, hr, hne⟩ := exists_ne_of_not_all hall
+        exact ⟨.explicit, List.mem_cons_self, r, hr, fun e => hne e.symm⟩
+    | annotation e =>
+      simp only [originOf] at h
+      split at h
+      · cases h
+      · split at h
+        · cases h
+        · next hrest =>
+          obtain ⟨r, hr, hne⟩ := exists_ne_of_not_all hrest
+          exact ⟨.annotation e, List.mem_cons_self, r, List.mem_cons_of_mem _ hr,
+            fun e' => hne e'.symm⟩
+
+end Attachments
+
+/-- Every attachment the cascade leaves a node with is declared. Its name is the name of a
+contribution, and every contribution's name is an attachment's. Its Feature type is one a declared
+contribution of its name writes. Its origin is truthful: `explicit` only where a declared explicit
+contribution of its name exists, `annotation` only where an annotation's expansion by its binding
+contributes to it, and `mixed` only where two declared contributions of its name come from
+different sources. -/
+theorem attachments_declared {I : CascadeInput} {A : OMap Attachment} (h : cascade I = some A) :
+    (∀ name, name ∈ A.keys ↔ ∃ c ∈ contributions I, c.name = name) ∧
+    ∀ name a, A.get? name = some a →
+      (∃ c ∈ contributions I, Declared I c ∧ c.name = name ∧ c.type_ = a.type_) ∧
+      (a.origin = .explicit →
+        ∃ c ∈ contributions I, Declared I c ∧ c.name = name ∧ c.source = .explicit) ∧
+      (a.origin = .annotation →
+        ∃ c ∈ contributions I, Declared I c ∧ c.name = name ∧ ∃ e, c.source = .annotation e) ∧
+      (a.origin = .mixed →
+        ∃ c₁ ∈ contributions I, ∃ c₂ ∈ contributions I, Declared I c₁ ∧ Declared I c₂ ∧
+          c₁.name = name ∧ c₂.name = name ∧ c₁.source ≠ c₂.source) := by
+  have hm : Merged (contributions I) A := by
+    have := merged_foldlM (contributions I) [] OMap.empty A
+      ⟨fun name => by simp, fun name a ha => by simp at ha⟩ h
+    rwa [List.nil_append] at this
+  have hdecl := contributions_declared I
+  refine ⟨hm.1, fun name a ha => ?_⟩
+  obtain ⟨⟨c, hc, hcn, hct⟩, ⟨cs, hcs, hcsn, hcss⟩, hv, hi⟩ := hm.2 name a ha
+  have hsrc : ∀ s ∈ a.sources, ∃ c ∈ contributions I, c.name = name ∧ c.source = s := by
+    intro s hs
+    unfold Attachment.sources at hs
+    rcases List.mem_append.mp hs with hs | hs
+    · obtain ⟨⟨k, o⟩, hmem, rfl⟩ := List.mem_map.mp hs
+      exact hv k o (OMap.get?_eq_some_iff.mpr hmem)
+    · obtain ⟨⟨k, o⟩, hmem, rfl⟩ := List.mem_map.mp hs
+      exact hi k o (OMap.get?_eq_some_iff.mpr hmem)
+  refine ⟨⟨c, hc, hdecl c hc, hcn, hct⟩, fun he => ?_, fun he => ?_, fun he => ?_⟩
+  · rcases originOf_explicit (st := a.stamp) (L := a.sources) he with ⟨_, hst⟩ | hmem
+    · exact ⟨cs, hcs, hdecl cs hcs, hcsn, hcss.trans hst⟩
+    · obtain ⟨d, hd, hdn, hds⟩ := hsrc _ hmem
+      exact ⟨d, hd, hdecl d hd, hdn, hds⟩
+  · rcases originOf_annotation (st := a.stamp) (L := a.sources) he with ⟨_, e, hst⟩ | ⟨e, hmem⟩
+    · exact ⟨cs, hcs, hdecl cs hcs, hcsn, e, hcss.trans hst⟩
+    · obtain ⟨d, hd, hdn, hds⟩ := hsrc _ hmem
+      exact ⟨d, hd, hdecl d hd, hdn, e, hds⟩
+  · obtain ⟨s₁, h₁, s₂, h₂, hne⟩ := originOf_mixed (st := a.stamp) (L := a.sources) he
+    obtain ⟨d₁, hd₁, hn₁, hs₁⟩ := hsrc s₁ h₁
+    obtain ⟨d₂, hd₂, hn₂, hs₂⟩ := hsrc s₂ h₂
+    exact ⟨d₁, hd₁, d₂, hd₂, hdecl d₁ hd₁, hdecl d₂ hd₂, hn₁, hn₂, by rw [hs₁, hs₂]; exact hne⟩
+
+/-! ## Every output has a declared producer -/
+
+/-- The verdict lists as unproduced exactly the paths no producer placed. -/
+theorem verdict_unproduced (U : Universe) (paths : OMap (List Producer)) (path : String) :
+    path ∈ (producersVerdict U paths).unproduced ↔ paths.get? path = some [] := by
+  simp only [producersVerdict, List.mem_map, List.mem_filter]
+  rw [OMap.get?_eq_some_iff]
+  constructor
+  · rintro ⟨⟨k, ps⟩, ⟨hmem, hempty⟩, rfl⟩
+    rw [List.isEmpty_iff] at hempty
+    subst hempty
+    exact hmem
+  · intro hmem
+    exact ⟨(path, []), ⟨hmem, rfl⟩, rfl⟩
+
+/-- The verdict lists as foreign exactly each path with each producer placed there that the
+declarations do not admit. -/
+theorem verdict_foreign (U : Universe) (paths : OMap (List Producer)) (path : String)
+    (p : Producer) :
+    (path, p) ∈ (producersVerdict U paths).foreign ↔
+      ∃ ps, paths.get? path = some ps ∧ p ∈ ps ∧ admits U p = false := by
+  simp only [producersVerdict, List.mem_flatMap, List.mem_map, List.mem_filter]
+  constructor
+  · rintro ⟨⟨k, ps⟩, hmem, q, ⟨hq, hadm⟩, he⟩
+    simp only [Prod.mk.injEq] at he
+    obtain ⟨rfl, rfl⟩ := he
+    exact ⟨ps, OMap.get?_eq_some_iff.mpr hmem, hq, by simpa using hadm⟩
+  · rintro ⟨ps, hget, hp, hadm⟩
+    exact ⟨(path, ps), OMap.get?_eq_some_iff.mp hget, p, ⟨hp, by simp [hadm]⟩, rfl⟩
+
+/-- The verdict is clean exactly where every path has a producer and every producer placed at a
+path is one the declarations admit. -/
+theorem outputs_produced (U : Universe) (paths : OMap (List Producer)) :
+    (producersVerdict U paths).clean = true ↔
+      ∀ path ps, paths.get? path = some ps → ps ≠ [] ∧ ∀ p ∈ ps, admits U p = true := by
+  unfold Verdict.clean
+  rw [Bool.and_eq_true, List.isEmpty_iff, List.isEmpty_iff]
+  constructor
+  · rintro ⟨hu, hf⟩ path ps hget
+    refine ⟨fun h0 => ?_, fun p hp => ?_⟩
+    · subst h0
+      have := (verdict_unproduced U paths path).mpr hget
+      rw [hu] at this
+      cases this
+    · cases hadm : admits U p with
+      | true => rfl
+      | false =>
+        have := (verdict_foreign U paths path p).mpr ⟨ps, hget, hp, hadm⟩
+        rw [hf] at this
+        cases this
+  · intro h
+    constructor
+    · apply List.eq_nil_iff_forall_not_mem.mpr
+      intro path hp
+      exact (h path [] ((verdict_unproduced U paths path).mp hp)).1 rfl
+    · apply List.eq_nil_iff_forall_not_mem.mpr
+      rintro ⟨path, p⟩ hp
+      obtain ⟨ps, hget, hpm, hadm⟩ := (verdict_foreign U paths path p).mp hp
+      have := (h path ps hget).2 p hpm
+      rw [hadm] at this
+      cases this
+
+/-! ## The link pass keeps the path set -/
+
+/-- The link pass rewrites contents and keeps the path set: where it does not halt, the files it
+leaves have exactly the paths, in the same order, that the dispatch groups emitted. A patch naming
+a path no group emitted halts it as `link-patch-file-not-emitted` (E0270). -/
+theorem link_keeps_paths {C : Type} {files files' : OMap C} {patches : List (LinkPatch C)}
+    (h : linkPass files patches = some files') : files'.keys = files.keys := by
+  induction patches generalizing files with
+  | nil =>
+    cases h
+    rfl
+  | cons p ps ih =>
+    unfold linkPass at h
+    split at h
+    · next content hc =>
+      rw [ih h]
+      exact OMap.keys_set_mem (OMap.mem_keys_iff_isSome.mpr (by rw [hc]; rfl))
+    · cases h
 
 end Emission
