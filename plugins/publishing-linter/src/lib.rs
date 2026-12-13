@@ -33,6 +33,9 @@ pub mod sensitivity;
 #[cfg(test)]
 mod pointer_escape_vector;
 
+#[cfg(test)]
+mod properties;
+
 /// `descriptor` is the `describe()` self-report the host reads once at load:
 /// a linter plugin whose minimum export, `lint_rules`, is present.
 /// The host validates it against its contract (ABI version, plugin type,
@@ -75,7 +78,16 @@ pub fn describe() -> FnResult<String> {
 /// surface.
 #[plugin_fn]
 pub fn lint_rules(input: Vec<u8>) -> FnResult<Vec<u8>> {
-    let input = LinterInput::decode_cbor(&input)?;
+    Ok(lint(&input)?)
+}
+
+/// `lint` is the body of [`lint_rules`]: it decodes a canonical-CBOR
+/// `LinterInput`, evaluates the rule it names and encodes the findings as a
+/// `LinterOutput`. It holds no state, so one input always gives one output. The
+/// export is a thin wrapper, which is what lets a native test drive the
+/// evaluation without a Wasm host.
+pub fn lint(input: &[u8]) -> Result<Vec<u8>, extism_pdk::Error> {
+    let input = LinterInput::decode_cbor(input)?;
     let findings = match input.rule_id.as_str() {
         "schema-evolution" => rubric::classify(&input),
         "annotation-prefix" => rules::annotation_prefix::classify(&input),
