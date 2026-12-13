@@ -16,8 +16,10 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
 )
 
-// differentialCorpusManifest is the manifest of Releases the cross-process build
-// test holds to byte-identical output, relative to this package's directory.
+// differentialCorpusManifest is the manifest of Releases that two tests read,
+// relative to this package's directory: the cross-process build test holds each
+// to byte-identical output, and the model comparison holds what each build
+// computed to the model's answers.
 const differentialCorpusManifest = "testdata/differential-corpus.tsv"
 
 // corpusHubCatalog is the catalog column's name for the standard catalog in the

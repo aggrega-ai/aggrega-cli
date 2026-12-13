@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Cognitio s.r.l.
 #
-# The Releases the cross-process build test builds, each in two separate
-# processes, and the outcome each build has.
+# The Releases two tests build, and the outcome each build has: the
+# cross-process build test builds each in two separate processes, and the
+# model comparison builds each in one process and compares what the build
+# computed with the model's answers.
 #
 # Columns, separated by tabs:
 #   workspace  the directory a build runs in, from the directory holding the
