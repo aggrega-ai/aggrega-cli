@@ -2,7 +2,7 @@
 # Copyright 2026 Cognitio s.r.l.
 
 name = "verification"
-defaultTargets = ["AggregaModel", "aggrega-model"]
+defaultTargets = ["AggregaModel", "aggrega-model", "aggrega-model-report"]
 
 # A warning fails the build, so a proof left as `sorry` cannot pass, and no
 # variable is bound implicitly.
@@ -21,3 +21,10 @@ roots = ["AggregaModel", "AggregaModel.Audit"]
 [[lean_exe]]
 name = "aggrega-model"
 root = "Main"
+
+# The report executable: it prints what the audit lists, with each statement
+# and the axioms it rests on. Run it through `lake exe`, which puts the built
+# library on its search path.
+[[lean_exe]]
+name = "aggrega-model-report"
+root = "Report"

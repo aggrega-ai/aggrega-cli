@@ -51,11 +51,13 @@ name: Full checks
 #                    scripts/pinned-elan.sh, builds the Lean model of the
 #                    compiler's core in verification/ (lake build checks every
 #                    proof and runs the audit that refuses an unproven theorem),
-#                    and then runs the tests tagged verification, which hold the
-#                    compiler to that model over the example corpus and generated
-#                    inputs, with the guests in place and aggrega-hub,
-#                    aggrega-docs, aggrega-pdk and aggrega-abi checked out beside
-#                    this repository as the test job has them.
+#                    and then runs scripts/verification-report.sh, which runs the
+#                    tests tagged verification, holding the compiler to that model
+#                    over the example corpus and generated inputs, with the guests
+#                    in place and aggrega-hub, aggrega-docs, aggrega-pdk and
+#                    aggrega-abi checked out beside this repository as the test
+#                    job has them, and prints the report of what is proved and
+#                    what the comparison covered.
 on:
   schedule:
     - cron: '17 2 * * *'
@@ -399,12 +401,15 @@ jobs:
         working-directory: aggrega-cli/verification
         run: lake build
 
-      - name: Hold the compiler to the model
+      - name: Hold the compiler to the model and print the verification report
+        # The script runs the tests tagged verification, with the same run
+        # filter and timeout as before, and prints the report of what is proved
+        # and what the comparison covered to this log.
         working-directory: aggrega-cli
         run: |
           set -euo pipefail
           chmod +x aggrega
-          go test -tags verification -run '^TestDifferentialModel' -count=1 -timeout 120m ./cmd/aggrega
+          scripts/verification-report.sh
 
   plugin-crates:
     name: Test the Rust guest crates

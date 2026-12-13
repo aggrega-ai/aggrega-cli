@@ -115,8 +115,10 @@ def declaredAxioms (env : Environment) : Array (Name × Name) := Id.run do
       found
   return found
 
-/-- What the audit refuses, one line per fault; empty when every check holds. -/
-def findings : CommandElabM (Array String) := do
+/-- What the audit refuses, one line per fault; empty when every check holds. It reads the
+environment it runs in, so the build's audit and the report executable, which imports the built
+library, give the same answer. -/
+def findings : CoreM (Array String) := do
   let env ← getEnv
   let mut out := #[]
   if theorems.isEmpty then
@@ -146,7 +148,7 @@ def findings : CommandElabM (Array String) := do
 
 /-- Throws, naming every fault, unless the audit finds none. -/
 def check : CommandElabM Unit := do
-  let faults ← findings
+  let faults ← liftCoreM findings
   unless faults.isEmpty do
     throwError "the proof audit fails:\n{"\n".intercalate faults.toList}"
 
