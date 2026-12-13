@@ -294,3 +294,40 @@ func TestCountRefusalIsTyped(t *testing.T) {
 		t.Fatalf("CountError Path=%q Got=%d Form=%+v; want the selected form %+v", ce.Path, ce.Got, ce.Form, wantForm)
 	}
 }
+
+// TestBooleanFlagSelectsItsFormOnlyWhenTrue holds that a boolean flag given as
+// false leaves the default form in force, and given as true selects its own.
+func TestBooleanFlagSelectsItsFormOnlyWhenTrue(t *testing.T) {
+	rows := []struct {
+		name  string
+		set   map[string]string
+		args  int
+		allow bool
+	}{
+		{"example=false keeps the default form: one argument accepted", map[string]string{"example": "false"}, 1, true},
+		{"example=false keeps the default form: three arguments refused", map[string]string{"example": "false"}, 3, false},
+		{"example=true selects the example form: three arguments refused", map[string]string{"example": "true"}, 3, false},
+		{"example=true selects the example form: one argument accepted", map[string]string{"example": "true"}, 1, true},
+		{"example=true list=false keeps the example form: one argument accepted", map[string]string{"example": "true", "list": "false"}, 1, true},
+		{"example=true list=true selects the list form: one argument refused", map[string]string{"example": "true", "list": "true"}, 1, false},
+	}
+	for _, r := range rows {
+		t.Run(r.name, func(t *testing.T) {
+			cmd := draftCommand(t, nil)
+			for _, f := range []string{"example", "list"} {
+				if v, ok := r.set[f]; ok {
+					if err := cmd.Flags().Set(f, v); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			err := cmd.Args(cmd, make([]string, r.args))
+			if r.allow && err != nil {
+				t.Fatalf("%d arguments refused: %v", r.args, err)
+			}
+			if !r.allow && err == nil {
+				t.Fatalf("%d arguments accepted, want a refusal", r.args)
+			}
+		})
+	}
+}

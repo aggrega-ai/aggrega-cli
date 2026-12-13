@@ -127,3 +127,55 @@ func TestEachCommandsValidatorIsItsDeclaration(t *testing.T) {
 		}
 	}
 }
+
+// TestABooleanWhenFlagGivenFalseLeavesTheDefaultForm sets each boolean flag
+// that selects a form to false and holds that the counts then follow the
+// default form's declared bounds.
+func TestABooleanWhenFlagGivenFalseLeavesTheDefaultForm(t *testing.T) {
+	checked := 0
+	for _, path := range declarableCommands(t) {
+		probe, _, err := newRootCmd().Find(strings.Fields(path))
+		if err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		declared, ok := cliargs.Of(probe)
+		if !ok {
+			continue
+		}
+		def := declared.Forms[0]
+		min, max := def.Bounds()
+		top := max + 1
+		if max < 0 {
+			top = 3
+		}
+		for i, form := range declared.Forms[1:] {
+			allBool := len(form.When) > 0
+			for _, w := range form.When {
+				if fl := probe.Flags().Lookup(w); fl == nil || fl.Value.Type() != "bool" {
+					allBool = false
+				}
+			}
+			if !allBool {
+				continue
+			}
+			checked++
+			for n := 0; n <= top; n++ {
+				cmd, _, _ := newRootCmd().Find(strings.Fields(path))
+				for _, w := range form.When {
+					if err := cmd.Flags().Set(w, "false"); err != nil {
+						t.Fatalf("%s --%s=false: %v", path, w, err)
+					}
+				}
+				err := cmd.Args(cmd, make([]string, n))
+				accepted := n >= min && (max < 0 || n <= max)
+				if accepted != (err == nil) {
+					t.Errorf("%s form %d flags set false, %d arguments: err = %v, want the default form's bounds %d..%d",
+						path, i+1, n, err, min, max)
+				}
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no form selected by boolean flags was checked")
+	}
+}

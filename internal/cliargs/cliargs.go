@@ -127,6 +127,9 @@ func (p Positional) Select(changed func(flag string) bool) Form {
 // outside the selected form's bounds; it sets cmd.Use to the command's name
 // followed by p's usage text; and it records p on the command under Annotation.
 //
+// A When flag selects a form when the invocation sets it; a boolean When flag
+// selects only when it is set to true.
+//
 // Declare panics when p is malformed, since that is a defect in the command
 // tree: no forms, a default form with When flags, a repeated Arg that is not
 // last, a required Arg after an optional one, an unnamed Arg, or a When flag
@@ -145,7 +148,7 @@ func Declare(cmd *cobra.Command, p Positional, check cobra.PositionalArgs) {
 				return err
 			}
 		}
-		f := p.Select(func(flag string) bool { return c.Flags().Changed(flag) })
+		f := p.Select(func(flag string) bool { return flagSelects(c, flag) })
 		min, max := f.Bounds()
 		if len(args) >= min && (max < 0 || len(args) <= max) {
 			return nil
@@ -178,6 +181,20 @@ func Of(cmd *cobra.Command) (Positional, bool) {
 		panic(fmt.Sprintf("positional annotation of %q declares no forms", cmd.Name()))
 	}
 	return p, true
+}
+
+// flagSelects reports whether flag selects a form on cmd: a boolean flag
+// selects only when it is set to true, so an explicit false leaves the default
+// form in force; any other flag selects when it is set.
+func flagSelects(cmd *cobra.Command, flag string) bool {
+	f := cmd.Flags().Lookup(flag)
+	if f == nil || !f.Changed {
+		return false
+	}
+	if f.Value.Type() == "bool" {
+		return f.Value.String() == "true"
+	}
+	return true
 }
 
 func validate(cmd *cobra.Command, p Positional) {
