@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+#
+# The Releases the cross-process build test builds, each in two separate
+# processes, and the outcome each build has.
+#
+# Columns, separated by tabs:
+#   workspace  the directory a build runs in, from the directory holding the
+#              repositories; its first element names the repository
+#   release    the Release file, relative to the workspace
+#   catalogs   the catalog directories the build searches, in order, separated by
+#              commas: a directory relative to the workspace, or @hub for the
+#              standard catalog of the aggrega-hub repository
+#   exit       the build's exit status, 0 or 1
+#   code       the short code a halting build reports, or - for a build that
+#              finishes
+#
+# Roots: the worked examples of aggrega-docs/language-reference/examples,
+# the Release fixtures under aggrega-cli/internal/compiler/testdata and the
+# fixture workspaces under aggrega-hub/proofs.
+#
+# A row is a Release that builds offline, from a copy of its workspace with a
+# configuration that declares the workspace offline and lists no plugin, and
+# whose outcome was the same in two runs. A Release that needs the network, or
+# that halts for a missing input, an unresolvable reference, a file that cannot
+# be read or a plugin artifact that is absent, is left out. A halting row stays,
+# with its outcome: the build must halt the same way in both processes. Of the
+# rows that qualify, those taken are the earliest Release of each distinct
+# halt code in each root, and from the Releases that finish every fourth in the
+# examples, every second in the fixtures and every fourth in the proofs, in
+# sorted order. Rows are sorted by workspace and release.
+aggrega-cli/internal/compiler/testdata/agent-model-credential-compose	release-crewai-keyed.yaml	catalog,@hub	0	-
+aggrega-cli/internal/compiler/testdata/assertion-coverage	release-failing.yaml	catalog,@hub	1	E0033
+aggrega-cli/internal/compiler/testdata/attachment-identity-capital	release-compose.yaml	catalog,@hub	0	-
+aggrega-cli/internal/compiler/testdata/authored-leaf-marking	release.yaml	catalog,@hub	0	-
+aggrega-cli/internal/compiler/testdata/boundary-scope-contributor-identity	release-declared-name-control.yaml	catalog,@hub	0	-
+aggrega-cli/internal/compiler/testdata/capability-socket	release-green.yaml	catalog,@hub	1	E0055
+aggrega-cli/internal/compiler/testdata/cloudformation-derived-id-collision	release.yaml	catalog,@hub	1	E0038
+aggrega-cli/internal/compiler/testdata/cloudformation-published-feature-recipes	release-attachment-defaults.yaml	@hub	0	-
+aggrega-cli/internal/compiler/testdata/cloudformation-template-sections	release.yaml	catalog,@hub	0	-
+aggrega-cli/internal/compiler/testdata/compose-boundary-artifacts	release.yaml	catalog,@hub	1	E0351
+aggrega-cli/internal/compiler/testdata/compose-section-conflict	release-agree.yaml	catalog,@hub	0	-
+aggrega-cli/internal/compiler/testdata/connection-attachment	release.yaml	catalog,@hub	0	-
+aggrega-cli/internal/compiler/testdata/connection-workload	release.yaml	catalog,@hub	0	-
+aggrega-cli/internal/compiler/testdata/flow-definition-escape	release-flowise-as-exported.yaml	catalog,@hub	1	E0158
+aggrega-cli/internal/compiler/testdata/governance-wire	release-both.yaml	catalog,@hub	0	-
+aggrega-cli/internal/compiler/testdata/ignored-annotation	release-all-honoured.yaml	catalog,@hub	0	-
+aggrega-cli/internal/compiler/testdata/release-catalog-dirs	release-own.yaml	catalog-own,catalog-shared,@hub	0	-
+aggrega-cli/internal/compiler/testdata/selector-grammar	release-appliesto.yaml	catalog,@hub	1	E0007
+aggrega-cli/internal/compiler/testdata/selector-surface	release-attach.yaml	catalog,@hub	0	-
+aggrega-cli/internal/compiler/testdata/subagg-coverage	release-bad-slot-shape.yaml	catalog,@hub	1	E0150
+aggrega-cli/internal/compiler/testdata/uses-edge-config	release.yaml	catalog,catalog-index-read-of-unwired-alias,@hub	0	-
+aggrega-docs/language-reference/examples/adhoc-uses-socket	release-delivers.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/adhoc-uses-socket	release-negative-undeclared-key.yaml	@hub	1	E0156
+aggrega-docs/language-reference/examples/aws-rds-and-ecs-service	release-one-stack.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/cloudformation-rds-stack	release-negative-name-collision.yaml	@hub	1	E0038
+aggrega-docs/language-reference/examples/cloudformation-rds-stack	release-two-stacks.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/credential-secretkeyref	release-compose.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/credential-secretkeyref	release-negative.yaml	@hub	1	E0212
+aggrega-docs/language-reference/examples/cross-boundary-networking	release-compose.yaml	catalog-compose,@hub	0	-
+aggrega-docs/language-reference/examples/datastore-backup	release-compose.yaml	@hub	1	E0099
+aggrega-docs/language-reference/examples/datastore-backup	release-terraform.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/extends-wrapper	release-negative-unreviewed.yaml	@hub	1	E0007
+aggrega-docs/language-reference/examples/fluent-bit-to-fluentd	release-helm-synth.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/grafana-dashboards	release-compose-auth.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/import-agent-framework	draft/release.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/import-flowise	draft/release.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/import-mcp	draft/release.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/keycloak-stack	release-helm-synth.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/mariadb-adminer	release-helm-chart.yaml	catalog-helm-chart,@hub	0	-
+aggrega-docs/language-reference/examples/mcp-address-from-secret	release-helm.yaml	catalog,@hub	0	-
+aggrega-docs/language-reference/examples/memcached-cache	release-negative-compose-auth.yaml	@hub	1	E0364
+aggrega-docs/language-reference/examples/model-api-key-sharing	release-per-consumer.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/multikey-secret-synth	release.yaml	catalog,@hub	0	-
+aggrega-docs/language-reference/examples/mysql-standalone	release-helm-synth-auth.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/nats-messaging	release-helm-synth-auth.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/offline-structured-source	release.yaml	catalog,@hub	0	-
+aggrega-docs/language-reference/examples/policy-annotation-transform	release.yaml	@hub	1	E0162
+aggrega-docs/language-reference/examples/policy-label-transform	release-staging.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/policy-payload-leaf-sensitivity	release-negative-authored.yaml	@hub	1	E0033
+aggrega-docs/language-reference/examples/policy-render-verdict	release-cloudformation.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/policy-render-verdict	release-helm.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/postgres-init-config	release-config.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/postgres-three-realizations	release-selfhosted.yaml	catalog,@hub	0	-
+aggrega-docs/language-reference/examples/quickstart-ai	2/release.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/rabbitmq-broker	release-compose-auth.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/redis-cache	release-compose-auth.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/s3-object-store	release-compose-auth.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/task-run-on-demand	release-helm.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/terraform-rds-module	release.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/valkey-cache	release-compose.yaml	@hub	0	-
+aggrega-docs/language-reference/examples/workload-library-import	release.yaml	catalog,@hub	0	-
+aggrega-hub/proofs/arm/gateway-callers	release.yaml	@hub	0	-
+aggrega-hub/proofs/cloudformation/ai-retrieval-safety	release.yaml	@hub	0	-
+aggrega-hub/proofs/cloudformation/public-ingress	release.yaml	@hub	0	-
+aggrega-hub/proofs/cloudformation/security-pipeline	release.yaml	@hub	0	-
+aggrega-hub/proofs/terraform-aws/agent-platforms	release.yaml	catalog,@hub	0	-
+aggrega-hub/proofs/terraform-aws/model-servers	release.yaml	@hub	0	-
+aggrega-hub/proofs/terraform-aws/secrets	release.yaml	@hub	0	-
+aggrega-hub/proofs/terraform-azurerm/gateways	release.yaml	catalog,@hub	0	-
+aggrega-hub/proofs/terraform-azurerm/secrets	release.yaml	@hub	0	-
+aggrega-hub/proofs/terraform-google/gateway-features	release.yaml	@hub	0	-
+aggrega-hub/proofs/terraform-google/public-ingress	release.yaml	@hub	0	-
