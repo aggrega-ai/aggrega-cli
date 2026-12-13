@@ -448,6 +448,37 @@ var errSchemaContractCompileFailure = cerrors.Register(
 		RulePlace: cerrors.RuleOverAuthoredInput(),
 	})
 
+// ErrPillarEntrySchemaDeclaresSensitive wraps a sensitivity declaration written
+// inside the element or entry schema of a pillar's own node: `values`, `infra` or
+// `provides` of an entity, or a socket's `valueSchema` or `infraSchema`, carrying
+// `additionalProperties`, `patternProperties`, `items` or another contained-value
+// keyword whose schema declares `sensitive: true`. The node may be the pillar's own,
+// one it reads through `$ref`, or one standing in a pillar-level composition branch.
+//
+// A surface withholds a value by the path of the property that carries it, and the
+// pillar's own node is no property, so the declaration marks no position anything
+// can withhold and the entries would print in clear. The load refuses the pillar
+// rather than leave a marker that looks effective and withholds nothing. The same
+// entry schema under a named property is read, and withholds the whole value.
+//
+// It is raised as the catalog loads and when an entity is validated, at the
+// pillar's authored field and source line, naming the entity, the pillar and the
+// keyword path.
+func ErrPillarEntrySchemaDeclaresSensitive() error { return errPillarEntrySchemaDeclaresSensitive }
+
+var errPillarEntrySchemaDeclaresSensitive = cerrors.Register(
+	"pillar-entry-schema-declares-sensitive", cerrors.Meta{
+		ShortCode: "E0393",
+		Message: "a sensitivity declaration inside the entry schema of a pillar's own node marks no " +
+			"position a surface can withhold",
+		RulePlace: cerrors.RuleOverAuthoredInput(),
+	})
+
+// PillarEntrySchemaSensitiveAdvice is the remedy a pillar refused for a sensitivity
+// declaration in its own entry schema carries: the entries are authored under a
+// property of their own, which is a position a surface can withhold.
+const PillarEntrySchemaSensitiveAdvice = "Declare the entries under a named property, and mark that property or its entry schema with `sensitive: true`."
+
 // ErrAttachmentSlotShape wraps an attachment that binds a declared slot
 // but does not match that slot's declared shape: a key the slot does not
 // permit, or an inject delivery mechanism outside the slot's allowlist

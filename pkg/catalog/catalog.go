@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
+	"github.com/aggrega-ai/aggrega-cli/internal/schemasurface"
 	"github.com/aggrega-ai/aggrega-cli/internal/sourceref"
 	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
@@ -928,10 +929,12 @@ func newSkippedEntity(path string, data []byte, err error) SkippedEntity {
 // UnusablePillarContractErrors refuses each declared pillar of a Component or
 // Feature whose contract compiles and then builds no validator, and each socket
 // contract that does not compile at all, under the condition the conformance
-// rules raise for a contract that does not compile.
+// rules raise for a contract that does not compile. It also returns, after those,
+// the refusals [UnplaceableSensitivityErrors] raises for the same contracts.
 //
-// One condition covers them because they are one fault with several spellings: a
-// subject declaring a contract nothing can be measured against. The reading
+// One condition covers the first two faults because they are one fault with
+// several spellings: a subject declaring a contract nothing can be measured
+// against. The reading
 // itself carries no condition, because it is performed a layer below the one
 // that declares it; attaching it here is what makes the refusal matchable, and
 // keeping the attachment in a single exported composer is what stops the load
@@ -954,9 +957,6 @@ func UnusablePillarContractErrors(
 	libraries map[string]types.SchemaLibrary,
 ) []error {
 	unusable := validator.UnusableSchemaContracts(filePath, extends, schemaNode, sockets, libraries)
-	if len(unusable) == 0 {
-		return nil
-	}
 	out := make([]error, 0, len(unusable))
 	for _, u := range unusable {
 		out = append(out, cerrors.Wrap(
@@ -968,6 +968,108 @@ func UnusablePillarContractErrors(
 					"constrains would go unmeasured: %s",
 				entityKind, entityName, u.Field, u.Pillar, u.Err.Error(),
 			)}, resolver.ContractCompileFailureAdvice),
+		))
+	}
+	return append(out, UnplaceableSensitivityErrors(entityKind, entityName, filePath, extends, schemaNode, sockets, libraries)...)
+}
+
+// unplaceableSensitivity is one contract body whose own node carries an entry
+// schema declaring sensitivity.
+type unplaceableSensitivity struct {
+	// field is the authored field the contract is declared in, relative to the
+	// entity: "spec.schema.values", or "spec.usesSchema.<socket>.valueSchema".
+	field string
+	// pillar is the pillar the contract covers.
+	pillar string
+	// keyword is the keyword path of the declaration within the body.
+	keyword string
+	// line is the source line the body was declared on.
+	line int
+}
+
+// unplaceableSensitivityFindings reads every contract body an entity declares, the
+// entity's own pillars as written and then each socket in declared order, and
+// reports each keyword path [resolver.UnplaceableSensitiveDeclarations] finds in
+// it. A body that does not compile contributes nothing: the readings that refuse it
+// already do.
+//
+// The body is compiled alone, as the contract reading compiles it, and read with no
+// outer scope, because the body is then the whole document its references resolve
+// against.
+func unplaceableSensitivityFindings(
+	filePath, extends string,
+	schemaNode *yaml.Node,
+	sockets types.OrderedMap[types.UsesSchemaEntry],
+	libraries map[string]types.SchemaLibrary,
+) []unplaceableSensitivity {
+	var out []unplaceableSensitivity
+	read := func(field, pillar string, body *yaml.Node) {
+		if body == nil || body.Kind == 0 {
+			return
+		}
+		opts := []compactform.CompileOption{compactform.WithConsumerFile(filePath)}
+		if libraries != nil {
+			opts = append(opts, compactform.WithSchemaLibraries(libraries))
+		}
+		compiled, err := compactform.Compile(body, opts...)
+		if err != nil {
+			return
+		}
+		for _, keyword := range resolver.UnplaceableSensitiveDeclarations(compiled, nil) {
+			out = append(out, unplaceableSensitivity{field: field, pillar: pillar, keyword: keyword, line: body.Line})
+		}
+	}
+	if root := schemaNode; root != nil && root.Kind != 0 {
+		if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
+			root = root.Content[0]
+		}
+		inherited := extends != "" && root.Kind == yaml.ScalarNode && root.Value == validator.InheritedSchemaMarker
+		if !inherited && root.Kind == yaml.MappingNode {
+			for i := 0; i+1 < len(root.Content); i += 2 {
+				for _, pillar := range schemaPillars {
+					if root.Content[i].Value == pillar {
+						read(schemasurface.Pillar(pillar), pillar, root.Content[i+1])
+					}
+				}
+			}
+		}
+	}
+	for socket, entry := range sockets.All() {
+		for _, contract := range schemasurface.SocketContractFields() {
+			read(schemasurface.SocketContract(socket, contract.Field), contract.Pillar, entry.PillarNode(contract.Pillar))
+		}
+	}
+	return out
+}
+
+// UnplaceableSensitivityErrors refuses each declared pillar of a Component or
+// Feature whose own node carries an element or entry schema declaring sensitivity,
+// under the condition for a declaration no surface can withhold by. It covers the
+// pillars [UnusablePillarContractErrors] covers, with the same parameters, and the
+// finding is located at the pillar's authored field, and the file the pillar was
+// read from, in the same way. [UnusablePillarContractErrors] returns these findings
+// after its own, so the load surface and the entity-validation surface raise them
+// under one identity.
+//
+// The refusal names the entity, the pillar and the keyword path, and the advice is
+// to declare the entries under a named property. Whether a declaration is
+// unplaceable is [resolver.UnplaceableSensitiveDeclarations]'s to say.
+func UnplaceableSensitivityErrors(
+	entityKind, entityName, filePath, extends string,
+	schemaNode *yaml.Node,
+	sockets types.OrderedMap[types.UsesSchemaEntry],
+	libraries map[string]types.SchemaLibrary,
+) []error {
+	var out []error
+	for _, f := range unplaceableSensitivityFindings(filePath, extends, schemaNode, sockets, libraries) {
+		out = append(out, cerrors.Wrap(
+			resolver.ErrPillarEntrySchemaDeclaresSensitive(),
+			cerrors.CatalogError,
+			cerrors.SourceLocation{File: schemaContractDocument(f.field, filePath, schemaNode, sockets), Line: f.line},
+			cerrors.ComposeMessage(resolver.ErrPillarEntrySchemaDeclaresSensitive(), []string{fmt.Sprintf(
+				"%s %q: %s declares sensitivity in its own %s entry schema, at %q",
+				entityKind, entityName, f.field, f.pillar, f.keyword,
+			)}, resolver.PillarEntrySchemaSensitiveAdvice),
 		))
 	}
 	return out

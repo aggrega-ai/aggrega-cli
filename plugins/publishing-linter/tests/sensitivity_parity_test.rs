@@ -94,7 +94,7 @@ fn load_fixture() -> Value {
 /// copy cannot disagree with itself, and disagreement is the signal.
 /// When the fixture changes, both copies move, and a change that updates
 /// only one is exactly the half-verified state this pins.
-const SENSITIVITY_PARITY_FIXTURE_REVISION: &str = "e00bee8b2a063269";
+const SENSITIVITY_PARITY_FIXTURE_REVISION: &str = "6fd80ef3ce969ae9";
 
 fn string_set(v: Option<&Value>) -> BTreeSet<String> {
     v.and_then(Value::as_array)

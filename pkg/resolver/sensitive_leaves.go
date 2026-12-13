@@ -4,6 +4,8 @@
 package resolver
 
 import (
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/jsonpointer"
@@ -168,7 +170,8 @@ func (s SensitiveLeaves) withheldPillar(pillar string) map[string]bool {
 // node, or on a branch at the pillar root, declares nothing, since no single datum
 // sits there. A contained-value keyword written there is not read either: no
 // property carries the elements or entries it describes, so there is no path to
-// collect for them.
+// collect for them. One that declares sensitivity is refused as the catalog
+// loads, which UnplaceableSensitiveDeclarations decides.
 //
 // A `$ref` is resolved as a pointer into the compiled document: each enclosing
 // node from the referring property outward to the document root is tried, nearest
@@ -375,44 +378,107 @@ var containedMapKeywords = []string{"patternProperties"}
 // branchSchemas returns every composition branch a node carries: each entry of a
 // list-valued keyword, the value of a single-schema keyword, and each entry of a
 // map-valued keyword. A value that is not a schema mapping is no branch. The order
-// among a map's entries is unspecified, which is sound because every caller writes
-// into a set or answers yes or no.
+// among a map's entries is by key.
 func branchSchemas(node map[string]any) []map[string]any {
 	return subschemas(node, branchNodeKeywords, branchListKeywords, branchMapKeywords)
 }
 
 // containedSchemas returns every contained-value subschema a node carries, in the
-// same shapes and under the same order caveat as branchSchemas.
+// same shapes and order as branchSchemas.
 func containedSchemas(node map[string]any) []map[string]any {
 	return subschemas(node, containedNodeKeywords, containedListKeywords, containedMapKeywords)
+}
+
+// namedSchema is a subschema with the keyword path that reaches it from the
+// node carrying it: the keyword alone for a single-schema keyword, the keyword and
+// the list position for a list, the keyword and the key for a map.
+type namedSchema struct {
+	path   string
+	schema map[string]any
 }
 
 // subschemas returns the schema mappings a node holds under the given keywords,
 // read by the shape each set's values take.
 func subschemas(node map[string]any, nodeKeywords, listKeywords, mapKeywords []string) []map[string]any {
-	var out []map[string]any
+	named := namedSubschemas(node, nodeKeywords, listKeywords, mapKeywords)
+	out := make([]map[string]any, 0, len(named))
+	for _, n := range named {
+		out = append(out, n.schema)
+	}
+	return out
+}
+
+// namedSubschemas is the one reading of where a node keeps schemas under a set of
+// keywords, and it names each by the keyword path that reaches it. A map's entries
+// come in key order so the same input names its subschemas in the same order.
+func namedSubschemas(node map[string]any, nodeKeywords, listKeywords, mapKeywords []string) []namedSchema {
+	var out []namedSchema
 	for _, keyword := range nodeKeywords {
 		if schema, ok := node[keyword].(map[string]any); ok {
-			out = append(out, schema)
+			out = append(out, namedSchema{path: keyword, schema: schema})
 		}
 	}
 	for _, keyword := range listKeywords {
 		list, _ := node[keyword].([]any)
-		for _, raw := range list {
+		for i, raw := range list {
 			if schema, ok := raw.(map[string]any); ok {
-				out = append(out, schema)
+				out = append(out, namedSchema{path: keyword + "/" + strconv.Itoa(i), schema: schema})
 			}
 		}
 	}
 	for _, keyword := range mapKeywords {
 		entries, _ := node[keyword].(map[string]any)
-		for _, raw := range entries {
-			if schema, ok := raw.(map[string]any); ok {
-				out = append(out, schema)
+		keys := make([]string, 0, len(entries))
+		for key := range entries {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			if schema, ok := entries[key].(map[string]any); ok {
+				out = append(out, namedSchema{path: keyword + "/" + key, schema: schema})
 			}
 		}
 	}
 	return out
+}
+
+// UnplaceableSensitiveDeclarations returns the keyword path of each contained-value
+// keyword, written where a pillar's own node stands, whose subschema declares
+// sensitivity: "additionalProperties", "patternProperties/^k", or
+// "allOf/0/additionalProperties" for one inside a pillar-level branch.
+//
+// Such a declaration marks no position a surface can withhold. A property's own
+// path is what the reader collects and what every surface withholds by, and the
+// pillar's own node has none, so the reader collects nothing for it and its
+// entries print in clear. The load refuses the pillar instead, and this is the one
+// home for deciding which pillars to refuse: it reads the nodes pillarRootNodes
+// yields (the pillar node and each reference target along its chain) and each
+// composition branch standing at the root, in the order the keywords are
+// declared, with a map's entries in key order. outer is the scope stack the
+// pillar's references resolve against, as for pillarPropertyMaps.
+//
+// A contained-value keyword on a node under a named property is not reported: that
+// property's path is collected, and withholds the whole value.
+func UnplaceableSensitiveDeclarations(pillarNode map[string]any, outer []map[string]any) []string {
+	var out []string
+	unplaceableAtRoot(pillarNode, outer, nil, "", &out)
+	return out
+}
+
+// unplaceableAtRoot appends the keyword paths of one pillar root, prefixed with the
+// branch path that led to it, and recurses into each composition branch as a node
+// standing at the root in turn.
+func unplaceableAtRoot(node map[string]any, outer []map[string]any, refs []string, prefix string, out *[]string) {
+	for _, at := range pillarRootNodes(node, outer, refs) {
+		for _, contained := range namedSubschemas(at.node, containedNodeKeywords, containedListKeywords, containedMapKeywords) {
+			if nodeDeclaresSensitive(contained.schema, pushScope(at.scopes, contained.schema), nil) {
+				*out = append(*out, prefix+contained.path)
+			}
+		}
+		for _, branch := range namedSubschemas(at.node, branchNodeKeywords, branchListKeywords, branchMapKeywords) {
+			unplaceableAtRoot(branch.schema, at.scopes, at.refs, prefix+branch.path+"/", out)
+		}
+	}
 }
 
 // pushScope returns a new scope stack with node appended, copying rather than

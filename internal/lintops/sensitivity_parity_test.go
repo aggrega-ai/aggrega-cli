@@ -71,7 +71,7 @@ const sensitivityParityGuestHalf = "../../plugins/publishing-linter/tests/sensit
 // disagree with itself, and disagreement is the signal. When the fixture
 // changes, both copies move, and a run that updates only one is exactly the
 // half-verified state this pins.
-const sensitivityParityFixtureRevision = "e00bee8b2a063269"
+const sensitivityParityFixtureRevision = "6fd80ef3ce969ae9"
 
 type sensitivityParityCases struct {
 	LeafCases []struct {
@@ -323,6 +323,9 @@ func TestSensitivityParityFixtureCoversEveryDivergenceShape(t *testing.T) {
 		"pillar-node-composition-branch-properties-declare",
 		"pillar-node-conditional-branch-properties-declare",
 		"pillar-node-branch-marker-declares-nothing",
+		// An entry schema on the pillar's own node, which the reader collects
+		// nothing for and the catalog load refuses.
+		"pillar-node-entry-schema-declares-nothing",
 		// The shape the walk deliberately does not descend into.
 		"composition-sibling-properties-are-not-walked",
 	} {

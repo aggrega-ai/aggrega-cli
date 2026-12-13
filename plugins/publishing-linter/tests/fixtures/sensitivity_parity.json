@@ -465,6 +465,17 @@
       "expect": {}
     },
     {
+      "name": "pillar-node-entry-schema-declares-nothing",
+      "why": "A pillar's own node is no property, so an entry schema written there has no path to declare at and the reader collects nothing; the catalog load refuses such a pillar.",
+      "schema": {
+        "values": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "sensitive": true }
+        }
+      },
+      "expect": {}
+    },
+    {
       "name": "object-marker-and-nested-marker",
       "why": "An object may declare the marker itself and still carry declaring children.",
       "schema": {
