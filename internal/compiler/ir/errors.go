@@ -52,3 +52,25 @@ var errPillarValueHasNoEncoding = cerrors.Register("pillar-value-has-no-encoding
 		"infra plus the defaults its Component's schema declares) while the graph is built, before any " +
 		"stage holds the payload"),
 })
+
+// ErrPillarValueNestsTooDeep is the fatal-halt sentinel for a node whose values
+// or infra payload, with the defaults its Component's schema declares, nests
+// deeper than the build reads back. Authored documents are held to the same bound
+// when they are read, so the reachable source is a schema default. A payload past
+// the bound would otherwise reach every template cut off at the deep key, with
+// every key after it missing.
+//
+// It is raised where each node's merged payload is first marshalled, by reading
+// the payload back through the reader every consumer uses, so the bound has one
+// home. The detail names the node, the pillar and the key path of the first value
+// past the bound.
+func ErrPillarValueNestsTooDeep() error { return errPillarValueNestsTooDeep }
+
+var errPillarValueNestsTooDeep = cerrors.Register("pillar-value-nests-too-deep", cerrors.Meta{
+	ShortCode: "E0395",
+	Message: "a component's values or infra, with the defaults its Component's schema declares, nest " +
+		"deeper than the build reads (100 levels)",
+	RulePlace: cerrors.RuleNoStageReaches("the read-back of each node's merged payload (authored values or " +
+		"infra plus the defaults its Component's schema declares) while the graph is built, before any " +
+		"stage holds the payload"),
+})

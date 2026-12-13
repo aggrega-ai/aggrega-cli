@@ -261,8 +261,9 @@ func (s AttachmentSites) contributionsOf(node, attachment string) []constraint.A
 //
 // Error model. The function returns an error if collectNodeFeatures fails
 // (ErrFeatureTypeMismatch), if the attachment gates join violations, or if a
-// node's values or infra payload has no JSON form (ErrPillarValueHasNoEncoding):
-// a node is never built with a pillar silently emptied. Other operations either succeed or fall through (missing
+// node's values or infra payload cannot be carried (ErrPillarValueHasNoEncoding,
+// ErrPillarValueNestsTooDeep): a node is never built with a pillar silently
+// emptied. Other operations either succeed or fall through (missing
 // CatalogLookup, missing Release). Each caller adds its own context prefix when
 // wrapping the returned error.
 func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, FeatureOrder, AttachmentSites, error) {

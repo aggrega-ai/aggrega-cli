@@ -111,3 +111,41 @@ func TestAValuesPillarHoldingAMapWithANonTextKeyHalts(t *testing.T) {
 	err := buildOneNodeIR(t, values, types.OrderedMap[any]{}, "")
 	assertHaltNames(t, err, ErrPillarValueHasNoEncoding(), cerrors.DeveloperError, "values", "probe[0]")
 }
+
+// deepDefaultComponent declares a values default nested depth maps deep.
+func deepDefaultComponent(depth int) string {
+	def := "1"
+	for i := 0; i < depth; i++ {
+		def = "{a: " + def + "}"
+	}
+	return `apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: core/deep
+  version: "1.0.0"
+spec:
+  schema:
+    values:
+      probe:
+        type: object
+        default: ` + def + `
+`
+}
+
+// TestAPillarWhoseSchemaDefaultNestsTooDeepHalts: a Component's schema default
+// nested past what the build reads back would leave the node with a pillar cut
+// off at the deep key, so the build halts naming the node, the pillar and the key.
+func TestAPillarWhoseSchemaDefaultNestsTooDeepHalts(t *testing.T) {
+	t.Parallel()
+	err := buildOneNodeIR(t, orderedOf("keep", 1), types.OrderedMap[any]{}, deepDefaultComponent(120))
+	assertHaltNames(t, err, ErrPillarValueNestsTooDeep(), cerrors.CatalogError, "values", "probe")
+}
+
+// TestAPillarNestedWithinTheBoundBuilds is the control for both conditions: a
+// shallow default and finite numbers build.
+func TestAPillarNestedWithinTheBoundBuilds(t *testing.T) {
+	t.Parallel()
+	if err := buildOneNodeIR(t, orderedOf("n", 1.5), types.OrderedMap[any]{}, deepDefaultComponent(20)); err != nil {
+		t.Fatalf("a pillar within the bound must build: %v", err)
+	}
+}
