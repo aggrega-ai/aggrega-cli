@@ -721,8 +721,10 @@ func nodeProducerLabel(producer derivedKeyProducer) string {
 // contributor's own output occupies is a collision between them, and one label for
 // both would present that pair to the rule over assembled output as a single
 // producer. The suffix is composed over [nodeProducerLabel], so every coordinate
-// that label carries is kept, and no label [nodeProducerLabel] returns ends with it:
-// names and scopes are drawn from alphabets without spaces.
+// that label carries is kept. It is never equal to a label [nodeProducerLabel]
+// returns for a feature, whose kind word differs, nor to one it returns for a
+// component, whose name and attachment scope are drawn from alphabets without
+// spaces and so cannot continue past the name into the suffix.
 func boundaryFileProducerLabel(producer derivedKeyProducer) string {
 	return nodeProducerLabel(producer) + " boundary block"
 }

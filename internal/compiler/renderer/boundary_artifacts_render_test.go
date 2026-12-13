@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -239,9 +240,13 @@ func TestABoundaryFileAtAContributorsOwnPathHalts(t *testing.T) {
 	if !errors.Is(err, renderer.ErrAssembledOutputCollision()) {
 		t.Fatalf("got %v, want the assembled-output collision", err)
 	}
+	var halt *cerrors.CompilerError
+	if !errors.As(err, &halt) {
+		t.Fatalf("the halt carries no diagnostic envelope: %v", err)
+	}
 	for _, want := range []string{boundaryArtifactsRootDir + "/" + own, "component api boundary block"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("the halt does not name %q: %v", want, err)
+		if !strings.Contains(halt.Message(), want) {
+			t.Errorf("the halt's detail does not name %q: %s", want, halt.Message())
 		}
 	}
 
