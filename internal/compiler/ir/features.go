@@ -1272,8 +1272,13 @@ func newAttachmentEntry(featType, resolvedVersion string, values, infra types.Or
 		AnnotationKey:    provenance.AnnotationKey,
 		AnnotationSource: provenance.AnnotationSource,
 	}
-	entry.Values = detachedTree(values)
-	entry.Infra = detachedTree(infra)
+	// The pillars are copied rather than kept: the merge writes each later
+	// contribution's leaves into the entry's mappings in place, and a mapping
+	// shared with the block this contribution was read from would carry that
+	// write into the block, and into every other component's attachment opened
+	// from it.
+	entry.Values = types.CopyTree(values)
+	entry.Infra = types.CopyTree(infra)
 	fp := provenance.toFieldProvenance()
 	for _, leaf := range types.FlattenLeaves(values) {
 		entry.ValuesProvenance.Set(leaf.Path, fp)
@@ -1282,33 +1287,6 @@ func newAttachmentEntry(featType, resolvedVersion string, values, infra types.Or
 		entry.InfraProvenance.Set(leaf.Path, fp)
 	}
 	return entry
-}
-
-// detachedTree copies a pillar tree with every mapping in it, at any depth,
-// rebuilt, so the attachment entry a first contribution opens holds no mapping
-// it shares with the block it was read from. The merge writes each later
-// contribution's leaves into the entry's mappings in place
-// ([types.SetLeafAtPath]), and through a shared mapping that write would reach
-// the authored block, and every other component's attachment opened from the
-// same block, giving them a value only this component's contributions wrote.
-//
-// A value that is not a mapping is kept as it is: the merge replaces such a
-// leaf whole and never writes into one.
-func detachedTree(tree types.OrderedMap[any]) types.OrderedMap[any] {
-	out := types.OrderedMap[any]{}
-	for k, v := range tree.All() {
-		switch n := v.(type) {
-		case types.OrderedMap[any]:
-			v = detachedTree(n)
-		case *types.OrderedMap[any]:
-			if n != nil {
-				copied := detachedTree(*n)
-				v = &copied
-			}
-		}
-		out.Set(k, v)
-	}
-	return out
 }
 
 // featureVersion resolves the catalog version of a Feature/credential type — the

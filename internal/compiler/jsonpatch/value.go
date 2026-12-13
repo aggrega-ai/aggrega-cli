@@ -16,7 +16,7 @@ import (
 // decoding can produce). The value form returns a pointer to a copy;
 // callers that mutate must use the pointer form or upgrade explicitly
 // (navigation does), so the copy is safe only for read-only use
-// (equality, deep copy).
+// (equality, and reading a whole-document replacement's members).
 func asOrderedMap(v any) (*types.OrderedMap[any], bool) {
 	switch m := v.(type) {
 	case *types.OrderedMap[any]:
@@ -119,28 +119,4 @@ func deepEqual(a, b any) bool {
 		return ok && av == bv
 	}
 	return false
-}
-
-// deepCopy returns a structural copy of a document-model value so that
-// mutating the copy cannot alias the source. Objects and arrays are
-// rebuilt (object key order preserved); scalars are immutable and
-// returned as-is. Used by copy (and move) so a copied subtree is
-// independent of its origin.
-func deepCopy(v any) any {
-	if m, ok := asOrderedMap(v); ok {
-		cp := types.NewOrderedMap[any]()
-		for _, k := range m.Keys() {
-			val, _ := m.Get(k)
-			cp.Set(k, deepCopy(val))
-		}
-		return cp
-	}
-	if arr, ok := v.([]any); ok {
-		cp := make([]any, len(arr))
-		for i := range arr {
-			cp[i] = deepCopy(arr[i])
-		}
-		return cp
-	}
-	return v
 }

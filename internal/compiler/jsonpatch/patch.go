@@ -214,7 +214,7 @@ func doAdd(doc *types.OrderedMap[any], tokens []string, value any) error {
 
 func doRemove(doc *types.OrderedMap[any], tokens []string) (any, error) {
 	if len(tokens) == 0 {
-		old := deepCopy(doc)
+		old := types.CopyTree(doc)
 		clearObject(doc)
 		return old, nil
 	}
@@ -314,7 +314,7 @@ func doCopy(doc *types.OrderedMap[any], tokens []string, from string) error {
 	if !ok {
 		return fmt.Errorf("cannot copy: from %q does not exist", from)
 	}
-	return doAdd(doc, tokens, deepCopy(val))
+	return doAdd(doc, tokens, types.CopyTree(val))
 }
 
 // setRoot replaces the whole document with value, which must be a JSON
@@ -328,7 +328,7 @@ func setRoot(doc *types.OrderedMap[any], value any) error {
 	clearObject(doc)
 	for _, k := range m.Keys() {
 		v, _ := m.Get(k)
-		doc.Set(k, deepCopy(v))
+		doc.Set(k, types.CopyTree(v))
 	}
 	return nil
 }
