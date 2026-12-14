@@ -122,6 +122,8 @@ func TestNestedDeploymentSymbol(t *testing.T) {
 	refused := map[string]string{
 		"123":                   "leading digit",
 		"--":                    "empty after capitalisation",
+		"é":                     "non-ASCII letter folds to nothing",
+		"日":                     "CJK ideograph folds to nothing",
 		strings.Repeat("a", 51): "51 characters",
 	}
 	for id := range refused {

@@ -176,7 +176,7 @@ func NestedDeploymentSymbol(identity string) (string, error) {
 	symbol := alphanumeric.CapitalizedWords(identity)
 	switch {
 	case symbol == "":
-		return "", valueNotRepresentable(fmt.Sprintf("arm-provider: the instance id %q has no letters or digits to name a nested deployment by; rename the instance", identity))
+		return "", valueNotRepresentable(fmt.Sprintf("arm-provider: the instance id %q holds no ASCII letter or digit (a to z, A to Z, 0 to 9), which the symbolic name of its nested template is folded from; rename the instance", identity))
 	case symbol[0] >= '0' && symbol[0] <= '9':
 		return "", valueNotRepresentable(fmt.Sprintf("arm-provider: the instance id %q names a nested deployment that opens with a digit, which ARM does not accept; rename the instance so it opens with a letter", identity))
 	case len(symbol) > nestedSymbolLimit:
