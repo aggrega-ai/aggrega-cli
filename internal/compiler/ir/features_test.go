@@ -520,33 +520,6 @@ func TestIRFeatureEntry_ProvenanceRoundTrip(t *testing.T) {
 	}
 }
 
-func TestSplitPath(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		input string
-		want  []string
-	}{
-		{"", nil},
-		{"single", []string{"single"}},
-		{"a/b/c", []string{"a", "b", "c"}},
-		{"a.b.c", []string{"a", "b", "c"}},
-		{"a/b.c", []string{"a", "b", "c"}},
-	}
-	for _, tt := range tests {
-		parts := splitPath(tt.input)
-		if len(parts) != len(tt.want) {
-			t.Errorf("splitPath(%q) = %v, want %v", tt.input, parts, tt.want)
-			continue
-		}
-		for i, p := range parts {
-			if p != tt.want[i] {
-				t.Errorf("splitPath(%q)[%d] = %q, want %q", tt.input, i, p, tt.want[i])
-			}
-		}
-	}
-}
-
 // Cross-side feature composition + per-leaf provenance tests.
 //
 // These tests pin the per-pillar-per-leaf merge introduced by the

@@ -576,12 +576,12 @@ var explicitProvenance = featureProvenance{Origin: types.OriginExplicit}
 //     sub-aggregates, so no side-table entry can exist for these
 //     components; the caller treats the empty path as "skip lookup".
 //   - Top-level root-Aggregate component (SubsystemPath == "") →
-//     "components." + InstanceID.
-//   - Subsystem-contained root-Aggregate component → the SubsystemPath
-//     (stored as bare dotted subsystem chain like "outer.inner") is
-//     translated into the canonical "subsystems." prefixed and
-//     ".subsystems." joined form, with ".components." + InstanceID
-//     appended at the leaf.
+//     "components." + InstanceID. The expansion of a normalized Aggregate
+//     files no entry under this key; it is the spelling a side-table
+//     built by hand for a component in no subsystem uses.
+//   - Subsystem-contained root-Aggregate component → the path the
+//     resolver composes, resolver.AggregateAnnotationComponentPath, the
+//     one home of that spelling.
 func aggregateCanonicalPath(topoNode *topology.TopologyNode) string {
 	if topoNode == nil || moduleContributed(topoNode) {
 		return ""
@@ -589,8 +589,7 @@ func aggregateCanonicalPath(topoNode *topology.TopologyNode) string {
 	if topoNode.SubsystemPath == "" {
 		return "components." + topoNode.InstanceID
 	}
-	parts := strings.Split(topoNode.SubsystemPath, ".")
-	return "subsystems." + strings.Join(parts, ".subsystems.") + ".components." + topoNode.InstanceID
+	return resolver.AggregateAnnotationComponentPath(topoNode.SubsystemPath, topoNode.InstanceID)
 }
 
 // collectNodeFeatures assembles the merged attachment set for one node by
@@ -2088,10 +2087,10 @@ func scopeAttachments(
 // pipeline) returns the partial outer-tier list rather than panicking.
 func collectSubsystemFeatures(na types.NormalizedAggregate, subsystemPath string) []namedFeature {
 	agg := na.Aggregate()
-	parts := splitPath(subsystemPath)
-	if len(parts) == 0 {
+	if subsystemPath == "" {
 		return nil
 	}
+	parts := strings.Split(subsystemPath, ".")
 
 	var result []namedFeature
 	current := agg.Spec.Subsystems
@@ -2129,7 +2128,7 @@ func collectSubsystemFeatures(na types.NormalizedAggregate, subsystemPath string
 // from ever contesting one leaf. The infra these entries carry is folded in
 // by the same per-leaf merge every other tier goes through.
 func collectBoundaryWideFeatures(boundaries types.OrderedMap[types.Boundary], boundaryPath string) []namedBoundaryFeature {
-	parts := splitPath(boundaryPath)
+	parts := resolver.SplitBoundaryPath(boundaryPath)
 	if len(parts) == 0 {
 		return nil
 	}
@@ -2362,24 +2361,4 @@ func buildBoundaryFeaturesProjection(
 			},
 		})
 	return out
-}
-
-func splitPath(path string) []string {
-	if path == "" {
-		return nil
-	}
-	var parts []string
-	start := 0
-	for i, ch := range path {
-		if ch == '/' || ch == '.' {
-			if i > start {
-				parts = append(parts, path[start:i])
-			}
-			start = i + 1
-		}
-	}
-	if start < len(path) {
-		parts = append(parts, path[start:])
-	}
-	return parts
 }
