@@ -425,13 +425,15 @@ These structures hold the boundary tree the Release declares, the side table of 
 the Feature defaults, and what the cascade computed for each component, in the layout
 `diffcapture.Record` writes. -/
 
-/-- One Feature a boundary declares for every component under it: its type and its `infra` tree. It
-models `diffcapture.BoundaryAttachment`. -/
+/-- One Feature a boundary declares for every component under it: its type, its `infra` tree and the
+connections it draws. It models `diffcapture.BoundaryAttachment`. -/
 structure BoundaryAttachment where
   /-- The Feature type. -/
   type : String
   /-- The `infra` tree, as the Release holds it. -/
   infra : Tree
+  /-- The connections the attachment draws. -/
+  uses : Uses
 
 /-- One Feature the Release declares for a component: its type, `infra` tree and connections. It
 models `diffcapture.ReleaseAttachment`. -/
@@ -457,13 +459,16 @@ structure ReleaseConnectionAttachment where
   /-- The `infra` tree, as the Release holds it. -/
   infra : Tree
 
-/-- What the Release declares for one component: its attachments and those on its connections. It
-models `diffcapture.BoundaryComponent`. -/
+/-- What the Release declares for one component: its attachments, those on its connections, and the
+connections the entry itself declares. It models `diffcapture.BoundaryComponent`. -/
 structure BoundaryComponent where
   /-- The attachments, in the order written. -/
   features : OMap ReleaseAttachment
   /-- The attachments on the component's connections, in the order the compiler enumerates them. -/
   connectionAttachments : List ReleaseConnectionAttachment
+  /-- The connections the entry declares for the component, by socket and then alias, each with the
+  target it names and whether it creates an edge where no authored one matches it. -/
+  uses : OMap (OMap ReleaseEntry)
 
 /-- One boundary of the Release: whether the compiler synthesized it, the attachments it declares
 for every component under it, the components it names, and its nested boundaries. It models

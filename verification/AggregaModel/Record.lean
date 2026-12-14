@@ -161,6 +161,9 @@ def releaseEntry (j : Json) : Except String ReleaseEntry := do
   let g ← members ["target", "creates"] [] j
   return { target := ← field g "target" str, creates := ← field g "creates" bool }
 
+/-- A component's Release entries, by socket and then alias. -/
+def releaseEntries (j : Json) : Except String (OMap (OMap ReleaseEntry)) := omap (omap releaseEntry) j
+
 /-- One component's connection entries. -/
 def connectionNode (j : Json) : Except String ConnectionNode := do
   let g ← members ["id", "prefix", "component", "attachments", "scope", "boundary", "release"] [] j
@@ -169,7 +172,7 @@ def connectionNode (j : Json) : Except String ConnectionNode := do
            attachments := ← field g "attachments" (list featureUses),
            scope := ← field g "scope" (list featureUses),
            boundary := ← field g "boundary" (list featureUses),
-           release := ← field g "release" (omap (omap releaseEntry)) }
+           release := ← field g "release" releaseEntries }
 
 /-- Every connection entry the composition's edge pass reads. -/
 def connections (j : Json) : Except String Connections := do
@@ -465,8 +468,9 @@ def sideTable (j : Json) : Except String (List (ProvenanceKey × ProvenanceRecor
 
 /-- A Feature the Release declares for every component under a boundary. -/
 def boundaryAttachment (j : Json) : Except String BoundaryAttachment := do
-  let g ← members ["type", "infra"] [] j
-  return { type := ← field g "type" str, infra := ← field g "infra" tree }
+  let g ← members ["type", "infra", "uses"] [] j
+  return { type := ← field g "type" str, infra := ← field g "infra" tree,
+           uses := ← field g "uses" uses }
 
 /-- A Feature the Release declares for a component. -/
 def releaseAttachment (j : Json) : Except String ReleaseAttachment := do
@@ -483,10 +487,11 @@ def releaseConnectionAttachment (j : Json) : Except String ReleaseConnectionAtta
 
 /-- What the Release declares for one component. -/
 def boundaryComponent (j : Json) : Except String BoundaryComponent := do
-  let g ← members ["features", "connectionAttachments"] [] j
+  let g ← members ["features", "connectionAttachments", "uses"] [] j
   return { features := ← field g "features" (omap releaseAttachment),
            connectionAttachments :=
-             ← field g "connectionAttachments" (list releaseConnectionAttachment) }
+             ← field g "connectionAttachments" (list releaseConnectionAttachment),
+           uses := ← field g "uses" releaseEntries }
 
 /-- A map of boundaries by name, in the order written, refusing a name written twice. -/
 partial def boundaries (j : Json) : Except String (List (String × Boundary)) := do
@@ -932,7 +937,7 @@ private def sideJson (key : String) : String :=
 #guard holds (withMembers r#","defaults":[["b",{"values":[],"infra":[]}],["a",{"values":[["k",{"leaf":1}]],"infra":[]}]]"#)
   fun r => (r.defaults.map OMap.keys) == some ["b", "a"]
 #guard holds (withMembers
-    r#","release":{"boundaries":[["x",{"synthesized":false,"features":[["f",{"type":"t","infra":[]}]],"components":[["c",{"features":[["g",{"type":"t","infra":[],"uses":[]}]],"connectionAttachments":[{"socket":"s","alias":"","slot":"p","type":"t","infra":[]}]}]],"boundaries":[["y",{"synthesized":true,"features":[],"components":[],"boundaries":[]}]]}]]}"#)
+    r#","release":{"boundaries":[["x",{"synthesized":false,"features":[["f",{"type":"t","infra":[],"uses":[]}]],"components":[["c",{"features":[["g",{"type":"t","infra":[],"uses":[]}]],"connectionAttachments":[{"socket":"s","alias":"","slot":"p","type":"t","infra":[]}],"uses":[]}]],"boundaries":[["y",{"synthesized":true,"features":[],"components":[],"boundaries":[]}]]}]]}"#)
   fun r => match r.release with
     | some ⟨[("x", b)]⟩ => b.features.keys == ["f"] && b.components.keys == ["c"] &&
         (b.boundaries.map Prod.fst) == ["y"]
@@ -940,6 +945,31 @@ private def sideJson (key : String) : String :=
 #guard refusedWith (withMembers
     r#","release":{"boundaries":[["x",{"synthesized":false,"features":[],"components":[],"boundaries":[]}],["x",{"synthesized":false,"features":[],"components":[],"boundaries":[]}]]}"#)
   r#"duplicate key "x""#
+-- A boundary's attachment carries the connections it draws, in the dependency block's layout, and a
+-- boundary's entry for a component the connections it declares, by socket and then alias; an entry
+-- without them is refused.
+#guard holds (withMembers
+    r#","release":{"boundaries":[["x",{"synthesized":false,"features":[["f",{"type":"t","infra":[],"uses":[["db",{"compact":["store"]}]]}]],"components":[],"boundaries":[]}]]}"#)
+  fun r => match r.release with
+    | some ⟨[("x", b)]⟩ => match b.features.get? "f" with
+      | some f => match f.uses.get? "db" with
+        | some (.compact ts) => f.uses.keys == ["db"] && ts == ["store"]
+        | _ => false
+      | none => false
+    | _ => false
+#guard holds (withMembers
+    r#","release":{"boundaries":[["x",{"synthesized":false,"features":[],"components":[["c",{"features":[],"connectionAttachments":[],"uses":[["db",[["main",{"target":"store","creates":true}]]]]}]],"boundaries":[]}]]}"#)
+  fun r => match r.release with
+    | some ⟨[("x", b)]⟩ => match b.components.get? "c" with
+      | some c => match c.uses.get? "db" with
+        | some es => c.uses.keys == ["db"] && es.keys == ["main"] &&
+            (es.get? "main").map (fun e => (e.target, e.creates)) == some ("store", true)
+        | none => false
+      | none => false
+    | _ => false
+#guard refusedWith (withMembers
+    r#","release":{"boundaries":[["x",{"synthesized":false,"features":[],"components":[["c",{"features":[],"connectionAttachments":[]}]],"boundaries":[]}]]}"#)
+  "uses"
 -- The pre-expansion list pairs a coordinate pair with names, in walk order; the empty list is kept.
 #guard holds (withMembers r#","beforeExpansion":[[["cluster","api"],["settings"]],[["s",""],[]]]"#) fun r =>
   r.beforeExpansion == some [(("cluster", "api"), ["settings"]), (("s", ""), [])]
