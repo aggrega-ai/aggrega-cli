@@ -13,10 +13,30 @@ reads through `parseRecord`, computes through the definitions of the library and
 ordered map through `Order.encode`, the encoding the capture uses, so a reader of a capture record
 reads an answer. It computes nothing itself: each section is a call into the library.
 
-A line of output is `{"id", "nodes"?, "edges"?, "irEdges"?, "pipes"?, "uses"?, "stamp"?,
-"outputs"?}`, and a section is printed exactly when the record holds the inputs it needs:
+A line of output is `{"id", "composition"?, "connections"?, "cascade"?, "verdict"?, "nodes"?, "edges"?, "irEdges"?, "pipes"?,
+"uses"?, "stamp"?, "outputs"?}`, and a section is printed exactly when the record holds the inputs it
+needs:
 
-- `nodes`: the identities `Emission.nodesOf` keeps, from `nodes.authored`.
+- `composition`: the composition `Flatten.flatten` builds from `composition.documents`, in the layout
+  of the record's `composition.flattened` (`nodes`, `pruned`, `declaring`, `exports`, `modules`). It
+  is printed where flattening returns a composition, and absent where flattening halts.
+- `verdict`: what the build meets in flattening, from `composition.documents`: `"clean"` where
+  `Flatten.verdict` finds no halt, `{"halt": code}` with the halt's short code where it finds one,
+  and `{"unfollowed": reason}` where the documents do not follow the walk.
+- `connections`: `Cascade.connections`, the connection entries derived from `composition.documents`
+  and the Release's boundary tree, with each component's boundary path as `Cascade.inputsOf` reads
+  it, in the layout of the record's `connections` (`nodes`, `exports`, `pruned`). The `edges` section
+  stays computed from the record's own `connections`. It needs `composition.documents`, `release`,
+  `sideTable`, `defaults`, `cascade` and the boundary paths, and a composition flattening returns.
+- `cascade`: `Cascade.ofComposition` from the same inputs, for each component in the order the build
+  visits them, `{boundaryPath, contributions, attachments, order}` in the layout of the record's
+  `cascade`. A component whose cascade halts has no entry, and no component after it has one.
+  Where flattening is clean and a component's cascade halts, `verdict` is the cascade's halt,
+  `feature-type-mismatch` (E0013).
+- `nodes`: from `composition.documents`, the identities of the nodes `Flatten.flatten` builds, in
+  the composition's order, printed where the verdict is clean; they are exactly the component
+  declarations whose own toggle keeps them (`Flatten.nodes_exactly_active_authored`). Without
+  documents, the identities `Emission.nodesOf` keeps, from `nodes.authored`.
 - `edges`: `Emission.edgeLoop`, from `connections`.
 - `irEdges`: the graph's edges as `irGraphEdge` writes them from the composition's, from
   `topologyEdges`.
@@ -61,6 +81,96 @@ def mapping (m : Mapping) : Json := Order.encode bag m
 def pipe (p : Pipe) : Json :=
   Json.mkObj [("env", bag p.env), ("file", bag p.file), ("arg", bag p.arg),
     ("additional", mapping p.additional), ("all", bag p.all)]
+
+/-- A verbose socket entry; the inject mapping is written where the entry holds one. -/
+def verboseEntry (v : VerboseEntry) : Json :=
+  Json.mkObj ([("target", .str v.target)] ++
+    (v.inject.map fun m => [("inject", mapping m)]).getD [])
+
+/-- A socket: a target list or alias-keyed entries. -/
+def socket : Socket → Json
+  | .compact ts => Json.mkObj [("compact", strs ts)]
+  | .verbose es => Json.mkObj [("verbose", Order.encode verboseEntry es)]
+
+/-- A dependency block. -/
+def uses (u : Uses) : Json := Order.encode socket u
+
+/-- One attachment's connection entries. -/
+def featureUses (f : FU) : Json :=
+  Json.mkObj [("type", .str f.type), ("instance", .str f.instance_), ("surface", .str f.surface),
+    ("uses", uses f.uses)]
+
+/-- One component flattening kept. -/
+def flatNode (n : FlatNode) : Json :=
+  Json.mkObj [("id", .str n.id), ("type", .str n.type), ("subsystemPath", .str n.subsystemPath),
+    ("synthesizedSubsystem", .bool n.synthesizedSubsystem), ("source", .str n.source),
+    ("sourceFile", .str n.sourceFile), ("scope", arr (n.scope.map featureUses))]
+
+/-- The composition flattening returned. -/
+def flattened (f : Flattened) : Json :=
+  Json.mkObj [("nodes", arr (f.nodes.map flatNode)), ("pruned", strs f.pruned),
+    ("declaring", Order.encode strs f.declaring), ("exports", bag f.exports),
+    ("modules", bag f.modules)]
+
+/-- What the build meets in flattening: `"clean"`, a halt by its short code, or the reason the
+documents do not follow the walk. -/
+def haltVerdict : Option Flatten.Halt → Json
+  | none => .str "clean"
+  | some (.unfollowed reason) => Json.mkObj [("unfollowed", .str reason)]
+  | some h => Json.mkObj [("halt", .str (h.code.getD ""))]
+
+/-- A Release entry for a connection. -/
+def releaseEntry (e : ReleaseEntry) : Json :=
+  Json.mkObj [("target", .str e.target), ("creates", .bool e.creates)]
+
+/-- One component's connection entries. -/
+def connectionNode (n : ConnectionNode) : Json :=
+  Json.mkObj [("id", .str n.id), ("prefix", .str n.prefix_), ("component", uses n.component),
+    ("attachments", arr (n.attachments.map featureUses)), ("scope", arr (n.scope.map featureUses)),
+    ("boundary", arr (n.boundary.map featureUses)),
+    ("release", Order.encode (Order.encode releaseEntry) n.release)]
+
+/-- Every connection entry the composition's edge pass reads. -/
+def connections (c : Connections) : Json :=
+  Json.mkObj [("nodes", arr (c.nodes.map connectionNode)), ("exports", bag c.exports),
+    ("pruned", strs c.pruned)]
+
+/-- A value tree: a mapping as `[key, tree]` pairs, a leaf as `{"leaf": value}`. -/
+partial def tree : Tree → Json
+  | .leaf v => Json.mkObj [("leaf", v)]
+  | .mapping es => arr (es.map fun e => arr [.str e.1, tree e.2])
+
+/-- Where a contribution came from: `"explicit"`, or the expansion with its side, key and source. -/
+def contributionSource : ContributionSource → Json
+  | .explicit => .str "explicit"
+  | .expansion side key source =>
+    Json.mkObj [("side", .str side), ("key", .str key), ("source", .str source)]
+
+/-- One contribution the cascade received. -/
+def contribution (c : Contribution) : Json :=
+  Json.mkObj [("surface", .str c.surface), ("name", .str c.name), ("type", .str c.type),
+    ("values", tree c.values), ("infra", tree c.infra), ("inject", mapping c.inject),
+    ("source", contributionSource c.source),
+    ("scope", arr [Lean.toJson c.scope.authority, Lean.toJson c.scope.reach])]
+
+/-- A leaf's provenance, with the one it replaced where there is one. -/
+partial def provenance (p : Provenance) : Json :=
+  Json.mkObj ([("origin", .str p.origin), ("side", .str p.side),
+    ("annotationKey", .str p.annotationKey), ("annotationSource", .str p.annotationSource)] ++
+    (p.overridden.map fun o => [("overridden", provenance o)]).getD [])
+
+/-- One attachment the cascade built. -/
+def cascadeEntry (e : CascadeEntry) : Json :=
+  Json.mkObj [("type", .str e.type), ("values", tree e.values), ("infra", tree e.infra),
+    ("inject", mapping e.inject), ("valuesProvenance", Order.encode provenance e.valuesProvenance),
+    ("infraProvenance", Order.encode provenance e.infraProvenance), ("origin", .str e.origin),
+    ("annotationKey", .str e.annotationKey), ("annotationSource", .str e.annotationSource)]
+
+/-- What the cascade did for one component. -/
+def cascadeNode (n : CascadeNode) : Json :=
+  Json.mkObj [("boundaryPath", .str n.boundaryPath),
+    ("contributions", arr (n.contributions.map contribution)),
+    ("attachments", Order.encode cascadeEntry n.attachments), ("order", strs n.order)]
 
 /-- A connection edge; the inject mapping is written where the edge holds one. -/
 def edge (e : Edge) : Json :=
@@ -121,10 +231,45 @@ def sections (r : Record) : List (String × Json) :=
   let provides : String → Option Bag := fun n => r.provides.bind (·.get? n)
   let declared : String → Option (List String) := fun n => r.declared.bind (·.get? n)
   let augment : Nat → Option Bag := fun i => r.augment.bind fun l => (l.find? (·.1 == i)).map (·.2)
-  let nodes : List (String × Json) :=
-    match r.nodes.bind (·.authored) with
-    | some a => [("nodes", strs (Emission.nodesOf a))]
+  let flat : Option (Except Flatten.Halt Flattened) := r.composition.map (Flatten.flatten ·.documents)
+  let composition : List (String × Json) :=
+    match flat with
+    | some (.ok f) => [("composition", flattened f)]
+    | _ => []
+  -- What the cascade computes: for each component in the composition's order, its cascade up to
+  -- the first that halts, and the connections.
+  let cascaded : Option (Flatten.Walked × Cascade.Inputs × List (String × Option CascadeNode)) := do
+    let c ← r.composition
+    let w ← (Flatten.compose c.documents).toOption
+    let I ← Cascade.inputsOf r
+    return (w, I, Cascade.ofComposition w I)
+  let cascadeHalts : Bool :=
+    match cascaded with
+    | some (_, _, l) => l.any (·.2.isNone)
+    | none => false
+  let flatVerdict : List (String × Json) :=
+    match r.composition with
+    | some c =>
+      match Flatten.verdict c.documents with
+      | none => [("verdict", if cascadeHalts then Json.mkObj [("halt", "E0013")] else "clean")]
+      | h => [("verdict", haltVerdict h)]
     | none => []
+  let derived : List (String × Json) :=
+    match cascaded with
+    | some (w, I, l) =>
+      [("connections", connections (Cascade.connections w I.release I.boundaryPath)),
+       ("cascade", Order.encode cascadeNode
+          (l.takeWhile (·.2.isSome) |>.foldl
+            (fun m e => match e.2 with | some n => m.set e.1 n | none => m) OMap.empty))]
+    | none => []
+  let nodes : List (String × Json) :=
+    match r.composition, r.nodes.bind (·.authored) with
+    | some c, _ =>
+      match flat, Flatten.verdict c.documents with
+      | some (.ok f), none => [("nodes", strs (f.nodes.map (·.id)))]
+      | _, _ => []
+    | none, some a => [("nodes", strs (Emission.nodesOf a))]
+    | none, none => []
   let edges : List (String × Json) :=
     match r.connections with
     | some c => [("edges", arr ((Emission.edgeLoop c).map edge))]
@@ -158,7 +303,7 @@ def sections (r : Record) : List (String × Json) :=
     match r.outputs.bind Emission.outputsVerdict with
     | some v => [("outputs", verdict v)]
     | none => []
-  nodes ++ edges ++ irEdges ++ pipes ++ uses ++ stamped ++ outputs
+  composition ++ derived ++ flatVerdict ++ nodes ++ edges ++ irEdges ++ pipes ++ uses ++ stamped ++ outputs
 
 /-- The answer to one record: its identity and its sections. -/
 def answer (r : Record) : Json := Json.mkObj (("id", Json.str r.id) :: sections r)
