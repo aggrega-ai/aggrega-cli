@@ -381,11 +381,7 @@ func ErrReexportCycle() error { return errReexportCycle }
 var errReexportCycle = cerrors.Register("reexport-cycle", cerrors.Meta{
 	ShortCode: "E0070",
 	Message:   "re-exported component alias forms a cycle",
-	RulePlace: cerrors.NotARule("A re-published component alias table walked back to an alias it had " +
-		"already visited, so following it further would never land on a node. It reports an invariant " +
-		"of this program's own construction: the inclusion tree is acyclic and every export value is " +
-		"qualified more deeply than the frame it is resolved in, so no authored Aggregate assembles a " +
-		"chain that loops."),
+	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
 // ErrMutatorPatchRejected fires when a mutator plugin returns a JSON Patch

@@ -421,7 +421,11 @@ const offFrameworkEmissionBlocks = false
 // the schema, and the plugin-load half has no authored document to present at
 // all. They are counted here until they move, and the edit that moves either one
 // lowers this constant with it.
-const offFrameworkEmissionCeiling = 83
+//
+// Two further members stay counted permanently: `reexport-cycle` (E0070) and the
+// inclusion-depth bound, each a rule over authored input whose raise bounds the
+// walk of its own stage, so neither can be expressed as a check.
+const offFrameworkEmissionCeiling = 84
 
 // unemittedSentinelsBlock decides whether a sentinel with no emission site at
 // all fails this test or is only reported. It is true.
