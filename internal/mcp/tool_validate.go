@@ -484,7 +484,7 @@ func validateEntityScope(ctx context.Context, s *server, a validateArgs, entity,
 
 	var diags []string
 	if verr != nil {
-		diags = []string{verr.Error()}
+		diags = []string{cerrors.HeadedCauseChain(verr)}
 	}
 	warnings := make([]string, 0, len(res.Warnings))
 	for _, w := range res.Warnings {
@@ -536,7 +536,7 @@ func validatePluginScope(ctx context.Context, s *server, a validateArgs, plugin,
 
 	var diags []string
 	if verr != nil {
-		diags = []string{verr.Error()}
+		diags = []string{cerrors.HeadedCauseChain(verr)}
 	}
 	target := pluginPath
 	if entity != "" {
@@ -911,7 +911,7 @@ func renderEntityText(res validateops.EntityResult, verr error, artifactKeys []s
 		fmt.Fprintf(&b, "warning: %s\n", w)
 	}
 	if verr != nil {
-		b.WriteString(verr.Error())
+		b.WriteString(cerrors.HeadedCauseChain(verr))
 		b.WriteByte('\n')
 	}
 	if len(artifactKeys) > 0 {
@@ -930,7 +930,7 @@ func renderPluginText(res validateops.PluginBinaryResult, verr error) string {
 		b.WriteByte('\n')
 	}
 	if verr != nil {
-		b.WriteString(verr.Error())
+		b.WriteString(cerrors.HeadedCauseChain(verr))
 		b.WriteByte('\n')
 	}
 	return strings.TrimRight(b.String(), "\n")

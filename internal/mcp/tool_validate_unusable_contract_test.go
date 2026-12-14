@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/validateops"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 )
 
@@ -100,4 +101,57 @@ func TestValidateToolRefusesAnUnusableContract(t *testing.T) {
 	})
 	payload := unmarshalValidatePayload(t, res)
 	assertHaltParity(t, payload, coreErr)
+}
+
+// TestValidateToolEntityRefusalCarriesItsShortCode drives the tool over the
+// entity whose contract no validator can be built from, and asserts the
+// refusal's short code reaches both the payload's diagnostic and the text
+// result, in the head `aggrega validate` prints.
+//
+// INVARIANT: the tool names a refusal by the same short code, in the same head,
+// as the command line.
+// CONSEQUENCE: were this to fail, an assistant relaying the tool's answer could
+// not quote the code an author looks up.
+func TestValidateToolEntityRefusalCarriesItsShortCode(t *testing.T) {
+	s := newTestServer(t)
+
+	root := t.TempDir()
+	catalogDir := filepath.Join(root, "catalog")
+	entityPath := filepath.Join(catalogDir, "components", "unusable.yaml")
+	if err := os.MkdirAll(filepath.Dir(entityPath), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(entityPath, []byte(unusableContractComponent), 0o644); err != nil {
+		t.Fatalf("write component: %v", err)
+	}
+	dirs := []string{catalogDir}
+	tw := resolvedToolWorkspace(t, s, root, dirs)
+
+	_, coreErr := validateops.ValidateEntity(context.Background(),
+		tw.root, tw.cacheDir, tw.dirs, tw.named, resolvedEntityPath(t, tw, entityPath), false)
+	if coreErr == nil {
+		t.Fatalf("the core accepted a contract no validator can be built from")
+	}
+	code := cerrors.QualifiedShortCodeOf(coreErr)
+	if code == "" {
+		t.Fatalf("the core's refusal carries no short code: %v", coreErr)
+	}
+	head := cerrors.Head(cerrors.CatalogError, code)
+
+	res := callTool(t, s, "validate", validateArgs{
+		Entity:        entityPath,
+		WorkspaceRoot: root,
+		CatalogDirs:   dirs,
+	})
+	payload := unmarshalValidatePayload(t, res)
+	if len(payload.Diagnostics) != 1 || !strings.Contains(payload.Diagnostics[0], head) {
+		t.Errorf("the payload's diagnostic lacks the head %q: %#v", head, payload.Diagnostics)
+	}
+	var text strings.Builder
+	for _, c := range res.Content {
+		text.WriteString(c.Text)
+	}
+	if !strings.Contains(text.String(), head) {
+		t.Errorf("the text result lacks the head %q:\n%s", head, text.String())
+	}
 }

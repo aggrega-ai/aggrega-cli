@@ -76,7 +76,8 @@ func resolvedToolWorkspace(t *testing.T, s *server, root string, dirs []string) 
 
 // assertHaltParity asserts the halt-at-first parity shared by the entity and
 // plugin scopes: when the core returns a blocking error, the payload is invalid
-// with exactly that one diagnostic text; when the core succeeds, the payload is
+// with exactly that one diagnostic text, the headed one-line form
+// carrying the short code; when the core succeeds, the payload is
 // valid with no diagnostics.
 func assertHaltParity(t *testing.T, payload validateResultPayload, coreErr error) {
 	t.Helper()
@@ -84,7 +85,7 @@ func assertHaltParity(t *testing.T, payload validateResultPayload, coreErr error
 		if payload.Valid {
 			t.Fatalf("core rejected but payload reports valid: %+v", payload)
 		}
-		want := []string{coreErr.Error()}
+		want := []string{cerrors.HeadedCauseChain(coreErr)}
 		if !reflect.DeepEqual(payload.Diagnostics, want) {
 			t.Fatalf("diagnostics diverge from core:\n payload: %#v\n core:    %#v", payload.Diagnostics, want)
 		}
