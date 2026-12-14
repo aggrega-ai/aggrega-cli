@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
@@ -185,12 +186,10 @@ func TestTheRootHaltIsReportedOnceAndByTheRule(t *testing.T) {
 // unreported, and nothing else in the tree would fail.
 //
 // What the halt is read through here is the chain rather than the outermost
-// frame, and the distinction is the whole reason this proof reads the way it
-// does. A halt reported from inside the composition is wrapped on its way out by
-// the frame that was assembling it, and that frame's own text names the import it
-// was following rather than this condition. The identity, the module and the
-// parse detail all travel underneath it — which is what a reader is shown, since
-// the diagnostic head takes its code from the same chain walk asserted below.
+// frame. A halt reported from inside the composition is wrapped on its way out
+// by the frame that was assembling it, and that frame is the not-loadable
+// condition naming the import it was following. The invalid-parameter-reference
+// condition, the module and the parse detail all travel underneath it.
 func TestASubAggregateWhoseTextIsNotATemplateStillHalts(t *testing.T) {
 	t.Parallel()
 
@@ -204,13 +203,16 @@ func TestASubAggregateWhoseTextIsNotATemplateStillHalts(t *testing.T) {
 	if !errors.Is(err, resolver.ErrInvalidParameterRef()) {
 		t.Fatalf("the halt does not carry the invalid-parameter-reference condition: %v", err)
 	}
-	// The code a reader is shown for this halt. It is this condition's own,
-	// because the frames wrapping it carry no identity of their own, and asserting
-	// it is what would fail if one of them ever took one — at which point the
-	// reader would be shown a different condition's code for this fault.
+	// The code a reader is shown for this halt. A module the loader cannot load
+	// halts as the not-loadable condition, which carries the loader's own error
+	// beneath it, so the outermost code is that condition's and the invalid
+	// parameter reference travels under it, reachable through errors.Is above.
 	short, ok := cerrors.ShortCodeOf(err)
-	if !ok || short != "E0158" {
-		t.Errorf("short code = %q (present %t), want %q", short, ok, "E0158")
+	if !ok || short != "E0072" {
+		t.Errorf("short code = %q (present %t), want %q", short, ok, "E0072")
+	}
+	if !errors.Is(err, topology.ErrSubAggregateLoad()) {
+		t.Errorf("the halt does not carry the not-loadable condition: %v", err)
 	}
 	// What pins this halt to the imported document rather than to the one the
 	// build started from: the module is named, and the parse detail is the one
