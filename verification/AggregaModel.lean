@@ -11,6 +11,8 @@ import AggregaModel.Emission
 import AggregaModel.Theorems.Emission
 import AggregaModel.Flatten
 import AggregaModel.Theorems.Flatten
+import AggregaModel.Cascade
+import AggregaModel.Theorems.Cascade
 import AggregaModel.Order
 import AggregaModel.Theorems.Order
 
