@@ -657,10 +657,9 @@ func authoredUsesCopy(uses types.OrderedMap[types.UsesSocketValue]) types.Ordere
 
 // captureCascadeInputs hands the build's capture what every node's attachment
 // cascade reads beyond the composition: the boundary path each node is placed
-// under, the Release's boundary tree, and the
-// annotation side table's entry at each attachment name every component
-// annotation-driven expansion visits holds, looked up as the cascade looks an
-// attachment up.
+// under, the Release's boundary tree, and the annotation side table's entry at
+// each attachment name every component annotation-driven expansion visits
+// holds, looked up as the cascade looks an attachment up.
 func captureCascadeInputs(ctx context.Context, res *resolver.ResolveResult, topo *topology.TopologyResult) {
 	if res == nil {
 		return

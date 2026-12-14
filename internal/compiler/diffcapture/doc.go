@@ -7,11 +7,10 @@
 // documents flattening read and the composition it built from them; the
 // components and connections the composition read, and the edges it drew; the
 // graph's nodes, with each node's identity, and its edges; the boundary path
-// each node is placed under; the Release's
-// boundary tree, the annotation side table and each Feature type's declared
-// defaults, as every node's attachment cascade reads them, and each node's
-// cascade itself: the contributions it merged, in its order, and the
-// attachments it built; every node's provides; the inject pipe after each
+// each node is placed under; the Release's boundary tree, the annotation side
+// table and each Feature type's declared defaults, as every node's attachment
+// cascade reads them, and each node's cascade itself: the contributions it
+// merged, in its order, and the attachments it built; every node's provides; the inject pipe after each
 // source delivered into it; the connection view; the cross-boundary
 // placeholder stamp; and where every output file came from.
 //
