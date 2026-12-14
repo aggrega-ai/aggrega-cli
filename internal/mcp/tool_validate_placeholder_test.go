@@ -91,9 +91,16 @@ func TestTheValidateToolNamesEveryPlaceholderADraftCarries(t *testing.T) {
 				t.Errorf("%s: the text half does not say %q:\n%s", tc.name, line, text)
 			}
 		}
-		if strings.Contains(payload.Diagnostics[0], "does not match regular expression") {
-			t.Errorf("%s: the schema's rendering of an empty value still stands in for the placeholder line:\n%s",
-				tc.name, payload.Diagnostics[0])
+		// The headed rendering carries the cause chain beneath the placeholder lines, so the
+		// schema's own rendering of an empty value may follow them as the cause, but it must
+		// never come before a placeholder line or stand in for one.
+		if at := strings.Index(payload.Diagnostics[0], "does not match regular expression"); at >= 0 {
+			for _, line := range tc.want {
+				if i := strings.Index(payload.Diagnostics[0], line); i < 0 || i > at {
+					t.Errorf("%s: the schema's rendering of an empty value stands in for the placeholder line %q:\n%s",
+						tc.name, line, payload.Diagnostics[0])
+				}
+			}
 		}
 	}
 
