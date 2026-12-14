@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
@@ -384,7 +385,7 @@ func (r *featureResult) projectAttachmentSites(nodeID string, into AttachmentSit
 			Node:       nodeID,
 			Attachment: key.instance,
 			Pillar:     key.pillar,
-			Leaf:       key.leaf,
+			Leaf:       key.path,
 		}] = owner.site
 	}
 	for instance, places := range r.places {
@@ -393,12 +394,28 @@ func (r *featureResult) projectAttachmentSites(nodeID string, into AttachmentSit
 }
 
 // scopeKey addresses one contested leaf: the attachment's instance name, the
-// pillar, and the flat-dotted leaf path. Instance names are unique per node,
-// so the name plus pillar plus leaf addresses a leaf outright.
+// pillar, and the leaf's key segments. Instance names are unique per node, so
+// the name plus pillar plus leaf addresses a leaf outright.
+//
+// leaf is an encoding of the segments that two different segment lists never
+// share, so a key an author wrote with a dot in it and a nested path spelled
+// with the same characters are different leaves. path is the dotted spelling
+// the provenance and the graph name the leaf by; it is carried for them, and
+// is derived from the same segments. Build one with leafKey.
 type scopeKey struct {
 	instance string
 	pillar   string
 	leaf     string
+	path     string
+}
+
+// leafKey returns the key of the leaf at segments in one attachment's pillar.
+func leafKey(instance, pillar string, segments []string) scopeKey {
+	quoted := make([]string, len(segments))
+	for i, segment := range segments {
+		quoted[i] = strconv.Quote(segment)
+	}
+	return scopeKey{instance: instance, pillar: pillar, leaf: strings.Join(quoted, "."), path: strings.Join(segments, ".")}
 }
 
 // attachmentScope is the authoring scope one attachment contribution came
@@ -1379,13 +1396,11 @@ func mergeContribution(
 		)
 	}
 
-	for _, leaf := range types.FlattenLeaves(values) {
-		key := scopeKey{instance: instanceName, pillar: types.PillarValues, leaf: leaf.Path}
-		mergeLeaf(&existing.Values, &existing.ValuesProvenance, result.leafOwners, key, leaf.Value, provenance, owner)
+	for _, leaf := range types.FlattenLeafSegments(values) {
+		mergeLeaf(&existing.Values, &existing.ValuesProvenance, result.leafOwners, instanceName, types.PillarValues, leaf.Segments, leaf.Value, provenance, owner)
 	}
-	for _, leaf := range types.FlattenLeaves(infra) {
-		key := scopeKey{instance: instanceName, pillar: types.PillarInfra, leaf: leaf.Path}
-		mergeLeaf(&existing.Infra, &existing.InfraProvenance, result.leafOwners, key, leaf.Value, provenance, owner)
+	for _, leaf := range types.FlattenLeafSegments(infra) {
+		mergeLeaf(&existing.Infra, &existing.InfraProvenance, result.leafOwners, instanceName, types.PillarInfra, leaf.Segments, leaf.Value, provenance, owner)
 	}
 
 	// Merge the authored attachment inject per-mechanism-per-key (incoming wins
@@ -1415,7 +1430,7 @@ func mergeContribution(
 // recordLeafOwners stamps the owning contribution onto every leaf of a
 // first-sight contribution, so a later broader-scope contribution to the same
 // instance can be ranked against it and so a rule asked about the leaf can name
-// where it was written. The traversal delegates to types.FlattenLeaves — the one
+// where it was written. The traversal delegates to types.FlattenLeafSegments — the one
 // home for "which leaves does this pillar have" — so it cannot disagree with the
 // provenance newAttachmentEntry records over the same leaves.
 func recordLeafOwners(
@@ -1424,22 +1439,22 @@ func recordLeafOwners(
 	values, infra types.OrderedMap[any],
 	owner leafOwner,
 ) {
-	for _, leaf := range types.FlattenLeaves(values) {
-		owners[scopeKey{instance: instance, pillar: types.PillarValues, leaf: leaf.Path}] = owner
+	for _, leaf := range types.FlattenLeafSegments(values) {
+		owners[leafKey(instance, types.PillarValues, leaf.Segments)] = owner
 	}
-	for _, leaf := range types.FlattenLeaves(infra) {
-		owners[scopeKey{instance: instance, pillar: types.PillarInfra, leaf: leaf.Path}] = owner
+	for _, leaf := range types.FlattenLeafSegments(infra) {
+		owners[leafKey(instance, types.PillarInfra, leaf.Segments)] = owner
 	}
 }
 
-// mergeLeaf resolves ownership of one leaf in a pillar tree. key.leaf is a
-// flat-dotted-leaf path (e.g. "pool" for a top-level leaf or
-// "ingress.host" for a nested leaf); the pillar values map carries the
-// nested OrderedMap tree, and types.SetLeafAtPath writes the leaf value at
-// the path's terminal position, creating intermediate OrderedMap nodes as
-// needed. The pillar provenance map is keyed by the same flat-dotted-leaf
-// path, so every leaf carries its own FieldProvenance regardless of
-// nesting depth.
+// mergeLeaf resolves ownership of one leaf in a pillar tree. segments are the
+// leaf's keys from the root of the pillar (["pool"] for a top-level leaf,
+// ["ingress", "host"] for a nested one); the pillar values map carries the
+// nested OrderedMap tree, and types.SetLeafAtSegments writes the leaf value at
+// the terminal position, creating intermediate OrderedMap nodes as needed. A key
+// holding a dot is one segment, so it is never mistaken for a nested path. The
+// pillar provenance map is keyed by the segments joined on ".", so every leaf
+// carries its own FieldProvenance regardless of nesting depth.
 //
 // # R1 — ORIGIN, and why it outranks every scope rule
 //
@@ -1491,7 +1506,8 @@ func mergeLeaf(
 	pillarTree *types.OrderedMap[any],
 	pillarProv *types.OrderedMap[types.FieldProvenance],
 	owners map[scopeKey]leafOwner,
-	key scopeKey,
+	instance, pillar string,
+	segments []string,
 	incomingValue any,
 	incomingProv featureProvenance,
 	incoming leafOwner,
@@ -1502,6 +1518,9 @@ func mergeLeaf(
 	if pillarProv.Len() == 0 {
 		*pillarProv = types.OrderedMap[types.FieldProvenance]{}
 	}
+	key := leafKey(instance, pillar, segments)
+	heldLeaves := types.FlattenLeafSegments(*pillarTree)
+	overlaps := overlappingLeaves(heldLeaves, segments)
 	take := func(prov types.FieldProvenance) {
 		// A leaf can be a mapping, an empty one being a leaf of its own, and a
 		// later contribution writes beneath it in place; kept as it is, it would
@@ -1513,12 +1532,12 @@ func mergeLeaf(
 		// mapping holding the new leaf, and a mapping arriving over leaves
 		// replaces them. The provenance and owner records follow the tree, so
 		// every entry pairs with a leaf the pillar holds.
-		for _, held := range overlappingLeaves(pillarProv, key.leaf) {
-			pillarProv.Delete(held)
-			delete(owners, scopeKey{instance: key.instance, pillar: key.pillar, leaf: held})
+		for _, held := range overlaps {
+			pillarProv.Delete(strings.Join(held, "."))
+			delete(owners, leafKey(instance, pillar, held))
 		}
-		types.SetLeafAtPath(pillarTree, key.leaf, types.CopyTree(incomingValue))
-		pillarProv.Set(key.leaf, prov)
+		types.SetLeafAtSegments(pillarTree, segments, types.CopyTree(incomingValue))
+		pillarProv.Set(key.path, prov)
 		owners[key] = incoming
 	}
 
@@ -1526,10 +1545,13 @@ func mergeLeaf(
 	// at its own path, then each one it overlaps, so a leaf of another shape
 	// holds its place against a lower-ranked contribution exactly as a leaf at
 	// the same path does. It takes the leaf only when none of them beats it.
-	contested := slices.Concat([]string{key.leaf}, overlappingLeaves(pillarProv, key.leaf))
+	contested := overlaps
+	if slices.ContainsFunc(heldLeaves, func(l types.SegmentLeaf) bool { return slices.Equal(l.Segments, segments) }) {
+		contested = slices.Concat([][]string{segments}, overlaps)
+	}
 	var suppressed *types.FieldProvenance
 	for _, held := range contested {
-		heldProv, exists := pillarProv.Get(held)
+		heldProv, exists := pillarProv.Get(strings.Join(held, "."))
 		if !exists {
 			continue
 		}
@@ -1542,7 +1564,7 @@ func mergeLeaf(
 				suppressed = &kept
 			}
 		default:
-			if owners[scopeKey{instance: key.instance, pillar: key.pillar, leaf: held}].scope.outranks(incoming.scope) {
+			if owners[leafKey(instance, pillar, held)].scope.outranks(incoming.scope) {
 				return
 			}
 		}
@@ -1552,17 +1574,25 @@ func mergeLeaf(
 	take(newProv)
 }
 
-// overlappingLeaves returns the leaves the pillar's provenance holds that a
-// write at leaf would replace besides the one at leaf itself: each ancestor
-// path, which a write beneath it turns from a leaf into a mapping, and each
-// path beneath it, which a write over it replaces. They come in provenance
-// order. An ancestor is a whole-segment prefix, split on the dot SetLeafAtPath
-// splits on, so `n` overlaps `n.x` and not `nx`.
-func overlappingLeaves(prov *types.OrderedMap[types.FieldProvenance], leaf string) []string {
-	var out []string
-	for _, held := range prov.Keys() {
-		if held != leaf && (strings.HasPrefix(leaf, held+".") || strings.HasPrefix(held, leaf+".")) {
-			out = append(out, held)
+// overlappingLeaves returns the segments of the leaves held that a write at
+// segments would replace besides the one at segments itself: each ancestor,
+// which a write beneath it turns from a leaf into a mapping, and each leaf
+// beneath it, which a write over it replaces. They come in tree order. A leaf is
+// an ancestor when its segments are a proper prefix of the written ones, whole
+// segment by whole segment, so `n` overlaps `n.x` and not `nx`, and the key
+// `a.b` overlaps neither `a` nor `a.b` written as two segments.
+func overlappingLeaves(held []types.SegmentLeaf, segments []string) [][]string {
+	var out [][]string
+	for _, leaf := range held {
+		if len(leaf.Segments) == len(segments) {
+			continue
+		}
+		shorter, longer := leaf.Segments, segments
+		if len(shorter) > len(longer) {
+			shorter, longer = longer, shorter
+		}
+		if slices.Equal(shorter, longer[:len(shorter)]) {
+			out = append(out, leaf.Segments)
 		}
 	}
 	return out

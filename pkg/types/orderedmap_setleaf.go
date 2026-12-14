@@ -51,7 +51,15 @@ import "strings"
 // reads back the (path, value) sequence in author order for
 // downstream attribution.
 func SetLeafAtPath(tree *OrderedMap[any], path string, value any) {
-	components := strings.Split(path, ".")
+	SetLeafAtSegments(tree, strings.Split(path, "."), value)
+}
+
+// SetLeafAtSegments is SetLeafAtPath over key segments: each segment is one key,
+// so a key holding a dot is written as that key and not split into nested ones.
+// SetLeafAtPath is this writer over its path split on ".", which keeps one walk
+// for both spellings; the pairing with FlattenLeafSegments is the one
+// FlattenLeaves has with SetLeafAtPath.
+func SetLeafAtSegments(tree *OrderedMap[any], components []string, value any) {
 	current := tree
 	for i, comp := range components {
 		if i == len(components)-1 {

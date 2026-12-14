@@ -5,6 +5,7 @@ package ir
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -82,7 +83,7 @@ func TestALowerRankedLeafNeverDisplacesAHigherRankedLeafOfAnotherShape(t *testin
 			var prov types.OrderedMap[types.FieldProvenance]
 			owners := map[scopeKey]leafOwner{}
 			for _, w := range tc.writes {
-				mergeLeaf(&tree, &prov, owners, scopeKey{instance: "a", pillar: types.PillarValues, leaf: w.leaf},
+				mergeLeaf(&tree, &prov, owners, "a", types.PillarValues, strings.Split(w.leaf, "."),
 					w.value, w.prov, leafOwner{scope: w.scope})
 			}
 			if got := prov.Keys(); !slices.Equal(got, tc.wantLeaves) {

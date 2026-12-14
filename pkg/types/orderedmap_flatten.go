@@ -3,12 +3,26 @@
 
 package types
 
+import (
+	"slices"
+	"strings"
+)
+
 // FlatLeaf pairs a flat-dotted-leaf path with the primitive value
 // stored at that path inside a nested OrderedMap[any] tree.
 // FlattenLeaves emits these in author order through the tree.
 type FlatLeaf struct {
 	Path  string
 	Value any
+}
+
+// SegmentLeaf pairs the key segments leading to a primitive leaf with the value
+// stored there. Unlike FlatLeaf's dotted Path it keeps a key that itself holds a
+// dot as one segment, so the leaf `{"a.b": v}` and the leaf `{a: {b: v}}` are
+// different leaves here, as they are in the tree.
+type SegmentLeaf struct {
+	Segments []string
+	Value    any
 }
 
 // FlattenLeaves walks a nested OrderedMap[any] tree and emits one
@@ -34,32 +48,42 @@ type FlatLeaf struct {
 // breaks provenance lookup discipline; the shared helper consolidates
 // the invariant in one place.
 func FlattenLeaves(om OrderedMap[any]) []FlatLeaf {
-	var out []FlatLeaf
-	flattenLeavesWalk("", om, &out)
+	segmented := FlattenLeafSegments(om)
+	out := make([]FlatLeaf, 0, len(segmented))
+	for _, leaf := range segmented {
+		out = append(out, FlatLeaf{Path: strings.Join(leaf.Segments, "."), Value: leaf.Value})
+	}
 	return out
 }
 
-func flattenLeavesWalk(prefix string, om OrderedMap[any], out *[]FlatLeaf) {
+// FlattenLeafSegments walks the tree exactly as FlattenLeaves does and emits
+// each leaf with its key segments instead of their dotted join, in the same
+// order. FlattenLeaves is this walk with the segments joined on ".", so the two
+// cannot disagree about which leaves a tree has.
+func FlattenLeafSegments(om OrderedMap[any]) []SegmentLeaf {
+	var out []SegmentLeaf
+	flattenLeavesWalk(nil, om, &out)
+	return out
+}
+
+func flattenLeavesWalk(prefix []string, om OrderedMap[any], out *[]SegmentLeaf) {
 	for k, v := range om.All() {
-		path := k
-		if prefix != "" {
-			path = prefix + "." + k
-		}
+		path := append(slices.Clone(prefix), k)
 		switch n := v.(type) {
 		case *OrderedMap[any]:
 			if n == nil || n.Len() == 0 {
-				*out = append(*out, FlatLeaf{Path: path, Value: v})
+				*out = append(*out, SegmentLeaf{Segments: path, Value: v})
 				continue
 			}
 			flattenLeavesWalk(path, *n, out)
 		case OrderedMap[any]:
 			if n.Len() == 0 {
-				*out = append(*out, FlatLeaf{Path: path, Value: v})
+				*out = append(*out, SegmentLeaf{Segments: path, Value: v})
 				continue
 			}
 			flattenLeavesWalk(path, n, out)
 		default:
-			*out = append(*out, FlatLeaf{Path: path, Value: v})
+			*out = append(*out, SegmentLeaf{Segments: path, Value: v})
 		}
 	}
 }

@@ -5,6 +5,7 @@ package ir
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -67,7 +68,7 @@ func TestAFilledEmptyMappingLeavesProvenanceOnlyOnLeaves(t *testing.T) {
 			var prov types.OrderedMap[types.FieldProvenance]
 			owners := map[scopeKey]leafOwner{}
 			for _, w := range tc.writes {
-				mergeLeaf(&tree, &prov, owners, scopeKey{instance: "a", pillar: types.PillarValues, leaf: w.leaf},
+				mergeLeaf(&tree, &prov, owners, "a", types.PillarValues, strings.Split(w.leaf, "."),
 					w.value, explicitProvenance, w.owner)
 			}
 			if got := slices.Sorted(slices.Values(prov.Keys())); !slices.Equal(got, slices.Sorted(slices.Values(tc.wantLeaves))) {
@@ -84,7 +85,7 @@ func TestAFilledEmptyMappingLeavesProvenanceOnlyOnLeaves(t *testing.T) {
 				t.Errorf("owner entries %v; want %v", owners, tc.wantOwners)
 			}
 			for leaf, want := range tc.wantOwners {
-				if got, ok := owners[scopeKey{instance: "a", pillar: types.PillarValues, leaf: leaf}]; !ok || got != want {
+				if got, ok := owners[leafKey("a", types.PillarValues, strings.Split(leaf, "."))]; !ok || got != want {
 					t.Errorf("owner of %s = %+v (held %v); want %+v", leaf, got, ok, want)
 				}
 			}
