@@ -779,13 +779,12 @@ func TestBuild_TransitiveReexportLeavesTheTargetUnresolved(t *testing.T) {
 	}
 }
 
-// TestResolveExportTarget_CycleHalts — white-box backstop for the re-export
-// resolver. A malformed alias table whose entries loop back on each other
-// (a → b → a), with a node map containing neither, must halt with
-// ErrReexportCycle naming the walked chain, and must TERMINATE rather than
-// walk the loop forever. The condition is structurally unconstructible through
-// valid authoring (the inclusion tree is acyclic and export values deepen at
-// every hop); the direct call exercises the visited-set guard regardless.
+// TestResolveExportTarget_CycleHalts — white-box check of the re-export
+// resolver. An alias table whose entries loop back on each other (a → b → a),
+// with a node map containing neither, must halt with ErrReexportCycle naming the
+// walked chain, and must TERMINATE rather than walk the loop forever. The
+// direct call exercises the visited-set guard on its own; the authored route to
+// the same table is TestAnImportedModuleWhoseExportsNameEachOtherHaltsWhenReExported.
 func TestResolveExportTarget_CycleHalts(t *testing.T) {
 	t.Parallel()
 	childExports := types.OrderedMap[string]{}

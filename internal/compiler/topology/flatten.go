@@ -414,9 +414,11 @@ func flattenAggregateContext(
 			// Rewire exported_components: alias scoped to sub-aggregate prefix.
 			// A re-exported alias (the child re-publishing a grandchild's export
 			// under a new name) names the child's alias table rather than a real
-			// node; resolveExportTarget follows that indirection to the concrete
-			// internal node ID so every stored export value is already-resolved —
-			// the contract the edge-target rewrite relies on.
+			// node; resolveExportTarget follows that indirection through the alias
+			// tables of the modules below to the concrete internal node ID. A value
+			// naming neither a node nor one of those aliases is stored as written
+			// (an export that names another alias of the same module's list stays an
+			// alias), and a connection to it halts as dangling-uses-target.
 			for exportAlias, localRef := range childAgg.Spec.ExportedComponents.All() {
 				candidate := qualifiedID(childPrefix, localRef)
 				resolved, err := resolveExportTarget(candidate, result.Nodes, childResult.ExportedComponents)
@@ -588,12 +590,13 @@ func collectAttachments(result *flattenResult, nodeID string, comp types.Compone
 // exported alias under a new name, the freshly-qualified export value points
 // at the child's alias table rather than a real node; this walk follows that
 // indirection until it lands on a node, so every value stored in the export
-// table is an already-resolved internal node ID — the contract the edge-target
-// rewrite relies on.
+// table is the node ID a followed alias names; a value that follows no alias is
+// stored as written, for the rule over the finalised graph to report.
 //
 // candidate is the freshly-qualified export value. nodes is the flattened node
 // map built so far (the child's nodes are already merged in at the call site).
-// childExports is the child's already-resolved alias table. The walk returns:
+// childExports is the alias table of the modules below, as the child's flattening
+// stored it. The walk returns:
 //
 //   - the resolved node ID when candidate (or a followed alias) names a node;
 //   - candidate unchanged when it names neither a node nor a child alias, so the
@@ -601,10 +604,10 @@ func collectAttachments(result *flattenResult, nodeID string, comp types.Compone
 //   - ErrReexportCycle when the alias chain revisits an alias before reaching a
 //     node, naming the walked chain.
 //
-// Export values are strictly deeper-qualified than the frame prefix, so a
-// follow-chain increases dotted-ID depth and terminates on well-formed input;
-// the visited-set is a backstop against a malformed alias table rather than a
-// shape reachable through the acyclic inclusion tree.
+// A module whose export list names aliases of its own list (`a: b`, `b: a`)
+// stores a table that loops once a module importing it re-publishes one of them;
+// the visited set is what ends that walk, so the author's list halts the build
+// with reexport-cycle instead of looping.
 func resolveExportTarget(candidate string, nodes types.OrderedMap[*TopologyNode], childExports types.OrderedMap[string]) (string, error) {
 	visited := make(map[string]bool)
 	var chain []string

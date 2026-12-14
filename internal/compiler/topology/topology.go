@@ -814,9 +814,9 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 	// Resolve export-alias edge targets to their internal node IDs. A sub-aggregate
 	// publishes a public interface through exported components; a consuming edge may
 	// target that public alias (the dotted path into the module) rather than the
-	// module's internal component ID. Each exported alias maps to an already-resolved
-	// internal node ID. An edge that names a real node directly keeps that target —
-	// a direct reference wins over the alias table — so this pass only rewrites a
+	// module's internal component ID. Each exported alias maps to the internal node ID
+	// flattening resolved it to, or to the value as written when it named no node.
+	// An edge that names a real node directly keeps that target — a direct reference wins over the alias table — so this pass only rewrites a
 	// target that is not itself a node but is a known alias. Whether a direct
 	// reference into a module was allowed to name that node is not this pass's
 	// question: the rule over the finalised graph refuses one that passes into a

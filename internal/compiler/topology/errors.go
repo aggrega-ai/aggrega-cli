@@ -368,13 +368,14 @@ var errUsesPrunedComponent = cerrors.Register("uses-target-not-active", cerrors.
 // alias under a name of its own, and resolving such an alias follows the chain
 // of re-publications to the node it ultimately names.
 //
-// Nothing an author writes assembles a chain that loops. The inclusion tree is
-// acyclic and every export value is qualified more deeply than the frame it is
-// resolved in, so a well-formed chain strictly descends and terminates; the
-// visited set backstops an alias table assembled by something other than the
-// ordinary authoring path, and the walk halts rather than following it forever
-// (Invariant 4). The wrapped error names the chain it walked, which is a note
-// for whoever is debugging the build rather than an authoring instruction.
+// An author can write a chain that loops: a module whose export list holds
+// `a: b` and `b: a` names aliases of its own list where an export names a
+// component, and a module importing it that re-publishes one of the two gives the
+// walk a table that revisits an alias. The walk halts rather than following it
+// forever (Invariant 4), and the wrapped error names the chain it walked, so the
+// module whose exports close the loop can be corrected. Used without a
+// re-publication, the same list stops at the connection that names it, as
+// dangling-uses-target.
 func ErrReexportCycle() error { return errReexportCycle }
 
 var errReexportCycle = cerrors.Register("reexport-cycle", cerrors.Meta{
