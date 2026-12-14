@@ -2,6 +2,7 @@
 -- Copyright 2026 Cognitio s.r.l.
 
 import AggregaModel.OMap
+import AggregaModel.Tree
 
 /-!
 # The data a build computes
@@ -141,6 +142,19 @@ structure AuthoredNode where
   /-- Whether `active` kept it. -/
   active : Bool
 
+/-- What a graph node is and where it was declared: the Component type it instantiates, the
+subsystem it sits in, whether that subsystem is the default one the compiler synthesized, and the
+Aggregate file that declared it. It models `diffcapture.Identity`. -/
+structure Identity where
+  /-- The Component type the node instantiates. -/
+  type : String
+  /-- The subsystem path the node sits in. -/
+  subsystemPath : String
+  /-- Whether the subsystem is the default one the compiler synthesized. -/
+  synthesizedSubsystem : Bool
+  /-- The Aggregate file that declared the node. -/
+  sourceFile : String
+
 /-- The node set twice: as the composition flattened it, and as the graph carries it. It models
 `diffcapture.Nodes`. -/
 structure Nodes where
@@ -148,6 +162,9 @@ structure Nodes where
   authored : Option (List AuthoredNode)
   /-- The graph's node identities, in graph order. -/
   ir : Option (List String)
+  /-- What each of the graph's nodes is and where it was declared, in graph order; absent where
+  the build did not record it, and empty where it recorded no node. -/
+  identities : Option (OMap Identity)
 
 /-- One entry of a component's own injection block: the own provides key it reads, or the text its
 value template evaluated to. It models `diffcapture.SelfEntry`. -/
@@ -251,6 +268,157 @@ structure Outputs where
   /-- Every producer the declarations admit. -/
   universe_ : Option Universe
 
+/-! ## The documents flattening reads
+
+These structures hold the Aggregate documents a build's flattening read and what it built from
+them, in the layout `diffcapture.Composition` writes. -/
+
+/-- An `active` toggle as the document wrote it: not written, a boolean, or a literal that is not
+a boolean, kept as written. It models `diffcapture.Active`. -/
+inductive Active where
+  /-- No toggle was written. -/
+  | absent
+  /-- A boolean toggle. -/
+  | written (value : Bool)
+  /-- A toggle that is not a boolean, with the literal as written. -/
+  | invalid (literal : String)
+  deriving DecidableEq
+
+/-- One entry of an inject block as written: its delivery key, and the value and the provides key it
+names, each where the entry writes one. It models `diffcapture.InjectEntry`. -/
+structure InjectEntry where
+  /-- The delivery key. -/
+  in_ : String
+  /-- The value, where the entry writes one. -/
+  value : Option String
+  /-- The provides key, where the entry writes one. -/
+  from_ : Option String
+  deriving DecidableEq
+
+/-- An inject block as written: by mechanism, each mechanism's entries in the order written. A
+delivery key written twice stays two entries, and a mechanism with no entry stays. It models
+`diffcapture.InjectBlock`. -/
+abbrev InjectBlock := OMap (List InjectEntry)
+
+/-- One attachment a document declares: its Feature type, its values, its inject block as written
+and the connections it draws. It models `diffcapture.Attachment`. -/
+structure Attachment where
+  /-- The Feature type. -/
+  type : String
+  /-- The values, as the document holds them. -/
+  values : Tree
+  /-- The inject block as written. -/
+  inject : InjectBlock
+  /-- The connections the attachment draws. -/
+  uses : Uses
+
+/-- One attachment a component's connection carries. It models `diffcapture.ConnectionAttachment`. -/
+structure ConnectionAttachment where
+  /-- The socket of the connection. -/
+  socket : String
+  /-- The alias of the connection within its socket. -/
+  alias : String
+  /-- The slot of the connection. -/
+  slot : String
+  /-- The Feature type. -/
+  type : String
+  /-- The values, as the document holds them. -/
+  values : Tree
+
+/-- One component instance a document declares. It models `diffcapture.Component`. -/
+structure ComponentDecl where
+  /-- The Component type. -/
+  type : String
+  /-- The component's `active` toggle. -/
+  active : Active
+  /-- The component's own dependency block. -/
+  uses : Uses
+  /-- The component's attachments, in the order written. -/
+  features : OMap Attachment
+  /-- Every attachment the component's connections carry, by socket, then alias, then slot. -/
+  connectionAttachments : List ConnectionAttachment
+
+/-- One subsystem of a document: whether the compiler synthesized it, the attachments it declares
+for every component inside it, its components, and the subsystems nested in it. It models
+`diffcapture.Subsystem`. -/
+structure Subsystem where
+  /-- Whether the compiler synthesized the subsystem. -/
+  synthesized : Bool
+  /-- The attachments declared for every component inside the subsystem. -/
+  features : OMap Attachment
+  /-- The components the subsystem declares. -/
+  components : OMap ComponentDecl
+  /-- The subsystems nested in it, each with its name, in the order written. The names are
+  distinct: the reader refuses a name written twice. A list and not an `OMap`, because a type
+  cannot recur through `OMap`. -/
+  subsystems : List (String × Subsystem)
+
+/-- One `aggregates` entry: the reference the module is loaded by and its `active` toggle. It models
+`diffcapture.ModuleImport`. -/
+structure ModuleImport where
+  /-- The reference the module is loaded by. -/
+  type : String
+  /-- The module's toggle. -/
+  active : Active
+
+/-- One Aggregate document as flattening read it. It models `diffcapture.AggregateDocument`. -/
+structure Document where
+  /-- The module prefix the document's components take; empty for the root Aggregate. -/
+  prefix_ : String
+  /-- The reference the importing document loaded the module by; empty for the root Aggregate. -/
+  type : String
+  /-- The file of the document that imported the module. -/
+  importedBy : String
+  /-- The file the document was read from. -/
+  sourceFile : String
+  /-- The document's `exportedComponents`: each alias and the reference it publishes. -/
+  exports : OMap String
+  /-- The document's subsystem tree: each top-level subsystem with its name, in the order written.
+  The names are distinct: the reader refuses a name written twice. -/
+  subsystems : List (String × Subsystem)
+  /-- The document's `aggregates` entries. -/
+  imports : OMap ModuleImport
+
+/-- One component flattening kept: its identity in the composition, its Component type, the
+subsystem it sits in, the module that contributed it and the attachments every subsystem on its
+path declares. It models `diffcapture.FlattenedNode`. -/
+structure FlatNode where
+  /-- The identity in the composition. -/
+  id : String
+  /-- The Component type. -/
+  type : String
+  /-- The subsystem path. -/
+  subsystemPath : String
+  /-- Whether the subsystem is the default one the compiler synthesized. -/
+  synthesizedSubsystem : Bool
+  /-- The prefix of the module that contributed the node; empty for the root Aggregate. -/
+  source : String
+  /-- The file of the document that contributed the node. -/
+  sourceFile : String
+  /-- The attachments every subsystem on the node's path declares, outer to inner. -/
+  scope : List FU
+
+/-- The composition flattening returned. It models `diffcapture.FlattenResult`. -/
+structure Flattened where
+  /-- Every component flattening kept. -/
+  nodes : List FlatNode
+  /-- Every component a false `active` removed, in the order flattening met them. -/
+  pruned : List String
+  /-- For every kept component, each subsystem path a declaration of it was met under. -/
+  declaring : OMap (List String)
+  /-- Every alias the composition publishes, with the component it resolves to. -/
+  exports : OMap String
+  /-- Every module the composition brought in, by prefix, with the file of the importing document. -/
+  modules : OMap String
+
+/-- The Aggregate documents flattening read, and what it built from them. It models
+`diffcapture.Composition`. -/
+structure Composition where
+  /-- Every document flattening read, root first, then each module once it loaded. -/
+  documents : List Document
+  /-- The composition flattening returned; absent where flattening halted. -/
+  flattened : Option Flattened
+
 /-- What one build computed, in the layout the capture writes. A section the build did not reach is
 `none`. It models `diffcapture.Record`. -/
 structure Record where
@@ -260,6 +428,8 @@ structure Record where
   nodes : Option Nodes
   /-- Every connection entry the composition's edge pass reads. -/
   connections : Option Connections
+  /-- The Aggregate documents flattening read, and what it built from them. -/
+  composition : Option Composition
   /-- The composition's edges. -/
   topologyEdges : Option (List Edge)
   /-- The graph's edges. -/

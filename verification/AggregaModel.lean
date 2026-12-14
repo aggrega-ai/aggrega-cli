@@ -2,6 +2,7 @@
 -- Copyright 2026 Cognitio s.r.l.
 
 import AggregaModel.OMap
+import AggregaModel.Tree
 import AggregaModel.IR
 import AggregaModel.Record
 import AggregaModel.Wiring

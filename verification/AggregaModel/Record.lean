@@ -11,7 +11,7 @@ import AggregaModel.IR
 refuses what that function refuses:
 
 - a `format` other than 1, or none;
-- a `null` anywhere;
+- a `null` anywhere but inside the value of a tree's leaf;
 - an object member the layout does not define, or a required member missing;
 - a key written twice, in an ordered map, among a record's edge positions or a placeholder's
   coordinates, or among an object's members (the JSON parser refuses the last);
@@ -35,11 +35,13 @@ variable {α K V : Type}
 def at_ (where_ : String) (x : Except String α) : Except String α :=
   x.mapError fun e => s!"{where_}: {e}"
 
-/-- Refuses a `null` anywhere in the document: the layout writes none. -/
+/-- Refuses a `null` anywhere in the document except inside the value of a tree's leaf, which is
+the document's own value there: the layout writes none elsewhere. A member named `leaf` holds such
+a value, as `diffcapture.DecodeRecord` reads it. -/
 partial def noNull : Json → Except String Unit
-  | .null => throw "the record holds a null; the layout writes none"
+  | .null => throw "the record holds a null outside a leaf's value; the layout writes none there"
   | .arr xs => xs.toList.forM noNull
-  | .obj kvs => kvs.toList.forM fun (_, v) => noNull v
+  | .obj kvs => kvs.toList.forM fun (k, v) => if k == "leaf" then pure () else noNull v
   | _ => pure ()
 
 /-- Reads an object holding the `required` members and, besides them, only `optional` ones; returns
@@ -106,6 +108,20 @@ where
 def omap (fv : Json → Except String V) (j : Json) : Except String (OMap V) := do
   OMap.ofPairs (← list (pair str fv) j)
 
+/-- A value tree. -/
+def tree (j : Json) : Except String Tree := Tree.ofJson j
+
+/-- An `active` toggle: `"absent"`, a boolean, or an object holding the literal under `invalid`. -/
+def active (j : Json) : Except String Active :=
+  match j with
+  | .str "absent" => .ok .absent
+  | .str s => .error s!"a toggle written as a string is \"absent\"; it is {s.quote}"
+  | .bool b => .ok (.written b)
+  | .obj _ => do
+    let g ← members ["invalid"] [] j
+    return .invalid (← field g "invalid" str)
+  | _ => .error "a toggle is \"absent\", a boolean, or an object holding its literal under invalid"
+
 /-- A provides bag, or any map of text. -/
 def bag (j : Json) : Except String Bag := omap str j
 
@@ -161,6 +177,92 @@ def connections (j : Json) : Except String Connections := do
   return { nodes := ← field g "nodes" (list connectionNode),
            exports := ← field g "exports" (omap str), pruned := ← field g "pruned" (list str) }
 
+/-- One entry of an inject block as written. -/
+def injectEntry (j : Json) : Except String InjectEntry := do
+  let g ← members ["in"] ["value", "from"] j
+  return { in_ := ← field g "in" str, value := ← opt g "value" str, from_ := ← opt g "from" str }
+
+/-- An inject block as written: by mechanism, each one's entries. -/
+def injectBlock (j : Json) : Except String InjectBlock := omap (list injectEntry) j
+
+/-- One attachment a document declares. -/
+def attachment (j : Json) : Except String Attachment := do
+  let g ← members ["type", "values", "inject", "uses"] [] j
+  return { type := ← field g "type" str, values := ← field g "values" tree,
+           inject := ← field g "inject" injectBlock, uses := ← field g "uses" uses }
+
+/-- One attachment a connection carries. -/
+def connectionAttachment (j : Json) : Except String ConnectionAttachment := do
+  let g ← members ["socket", "alias", "slot", "type", "values"] [] j
+  return { socket := ← field g "socket" str, alias := ← field g "alias" str,
+           slot := ← field g "slot" str, type := ← field g "type" str,
+           values := ← field g "values" tree }
+
+/-- One component instance a document declares. -/
+def componentDecl (j : Json) : Except String ComponentDecl := do
+  let g ← members ["type", "active", "uses", "features", "connectionAttachments"] [] j
+  return { type := ← field g "type" str, active := ← field g "active" active,
+           uses := ← field g "uses" uses, features := ← field g "features" (omap attachment),
+           connectionAttachments := ← field g "connectionAttachments" (list connectionAttachment) }
+
+/-- A map of subsystems by name, in the order written, refusing a name written twice. -/
+partial def subsystems (j : Json) : Except String (List (String × Subsystem)) := do
+  let entries ← list (pair str subsystem) j
+  refuseDuplicates (fun k => k.quote) entries
+  return entries
+where
+  /-- One subsystem of a document. -/
+  subsystem (j : Json) : Except String Subsystem := do
+    let g ← members ["synthesized", "features", "components", "subsystems"] [] j
+    return { synthesized := ← field g "synthesized" bool,
+             features := ← field g "features" (omap attachment),
+             components := ← field g "components" (omap componentDecl),
+             subsystems := ← field g "subsystems" subsystems }
+
+/-- One `aggregates` entry. -/
+def moduleImport (j : Json) : Except String ModuleImport := do
+  let g ← members ["type", "active"] [] j
+  return { type := ← field g "type" str, active := ← field g "active" active }
+
+/-- One Aggregate document flattening read. -/
+def document (j : Json) : Except String Document := do
+  let g ← members ["prefix", "type", "importedBy", "sourceFile", "exports", "subsystems",
+    "imports"] [] j
+  return { prefix_ := ← field g "prefix" str, type := ← field g "type" str,
+           importedBy := ← field g "importedBy" str, sourceFile := ← field g "sourceFile" str,
+           exports := ← field g "exports" (omap str), subsystems := ← field g "subsystems" subsystems,
+           imports := ← field g "imports" (omap moduleImport) }
+
+/-- One component flattening kept. -/
+def flatNode (j : Json) : Except String FlatNode := do
+  let g ← members ["id", "type", "subsystemPath", "synthesizedSubsystem", "source", "sourceFile",
+    "scope"] [] j
+  return { id := ← field g "id" str, type := ← field g "type" str,
+           subsystemPath := ← field g "subsystemPath" str,
+           synthesizedSubsystem := ← field g "synthesizedSubsystem" bool,
+           source := ← field g "source" str, sourceFile := ← field g "sourceFile" str,
+           scope := ← field g "scope" (list featureUses) }
+
+/-- The composition flattening returned. -/
+def flattened (j : Json) : Except String Flattened := do
+  let g ← members ["nodes", "pruned", "declaring", "exports", "modules"] [] j
+  return { nodes := ← field g "nodes" (list flatNode), pruned := ← field g "pruned" (list str),
+           declaring := ← field g "declaring" (omap (list str)),
+           exports := ← field g "exports" (omap str), modules := ← field g "modules" (omap str) }
+
+/-- The documents flattening read, and what it built from them. -/
+def composition (j : Json) : Except String Composition := do
+  let g ← members ["documents"] ["flattened"] j
+  return { documents := ← field g "documents" (list document),
+           flattened := ← opt g "flattened" flattened }
+
+/-- What a graph node is and where it was declared. -/
+def identity (j : Json) : Except String Identity := do
+  let g ← members ["type", "subsystemPath", "synthesizedSubsystem", "sourceFile"] [] j
+  return { type := ← field g "type" str, subsystemPath := ← field g "subsystemPath" str,
+           synthesizedSubsystem := ← field g "synthesizedSubsystem" bool,
+           sourceFile := ← field g "sourceFile" str }
+
 /-- One edge. -/
 def edge (j : Json) : Except String Edge := do
   let g ← members ["source", "target", "authoredTarget", "addressedTarget", "socket", "alias",
@@ -181,8 +283,9 @@ def authoredNode (j : Json) : Except String AuthoredNode := do
 
 /-- The node set. -/
 def nodes (j : Json) : Except String Nodes := do
-  let g ← members [] ["authored", "ir"] j
-  return { authored := ← opt g "authored" (list authoredNode), ir := ← opt g "ir" (list str) }
+  let g ← members [] ["authored", "ir", "identities"] j
+  return { authored := ← opt g "authored" (list authoredNode), ir := ← opt g "ir" (list str),
+           identities := ← opt g "identities" (omap identity) }
 
 /-- One entry of a component's own injection block: exactly one of `from` and `value`. -/
 def selfEntry (j : Json) : Except String SelfEntry := do
@@ -280,13 +383,15 @@ a `null`, a member the layout does not define, a key written twice, and a socket
 or producer of a shape the record does not write. -/
 def decodeRecord (j : Json) : Except String Record := do
   noNull j
-  let g ← members ["format", "id"] ["nodes", "connections", "topologyEdges", "irEdges", "provides",
-    "declared", "augment", "selfInject", "attachmentInject", "pipes", "uses", "stamp", "outputs"] j
+  let g ← members ["format", "id"] ["nodes", "connections", "composition", "topologyEdges",
+    "irEdges", "provides", "declared", "augment", "selfInject", "attachmentInject", "pipes", "uses",
+    "stamp", "outputs"] j
   let format ← field g "format" nat
   if format != 1 then
     throw s!"the record is in format {format}; this reader reads format 1"
   return { id := ← field g "id" str, nodes := ← opt g "nodes" nodes,
            connections := ← opt g "connections" connections,
+           composition := ← opt g "composition" composition,
            topologyEdges := ← opt g "topologyEdges" (list edge),
            irEdges := ← opt g "irEdges" (list edge),
            provides := ← opt g "provides" (omap bag),
@@ -440,5 +545,156 @@ private def edgeJson (inject : String) : String :=
       (o.paths.bind (·.get? "q")).map List.length == some 0 &&
       o.beforeLink.map List.length == some 0 && o.universe_.isSome
     | none => false
+
+/-! ### The composition section -/
+
+/-- An attachment as the layout writes it, with the given `values` tree and `inject` block. -/
+private def attJson (values inject : String) : String :=
+  r#"{"type":"t","values":"# ++ values ++ r#","inject":"# ++ inject ++ r#","uses":[]}"#
+
+/-- A component with the given toggle and attachments. -/
+private def compJson (active features : String) : String :=
+  r#"{"type":"c","active":"# ++ active ++ r#","uses":[],"features":"# ++ features ++
+    r#","connectionAttachments":[]}"#
+
+/-- A subsystem with the given attachments, components and nested subsystems. -/
+private def subJson (features components subs : String) : String :=
+  r#"{"synthesized":false,"features":"# ++ features ++ r#","components":"# ++ components ++
+    r#","subsystems":"# ++ subs ++ "}"
+
+/-- A document whose subsystems and imports are the given text. -/
+private def docJson (subs imports : String) : String :=
+  r#"{"prefix":"","type":"","importedBy":"","sourceFile":"","exports":[],"subsystems":"# ++ subs ++
+    r#","imports":"# ++ imports ++ "}"
+
+/-- A record holding the given documents and no flattened composition. -/
+private def withDocs (docs : String) : String :=
+  withMembers (r#","composition":{"documents":["# ++ docs ++ "]}")
+
+/-- A record whose one document holds one subsystem `s` with the given attachment. -/
+private def withAtt (att : String) : String :=
+  withDocs (docJson ("[[\"s\"," ++ subJson ("[[\"a\"," ++ att ++ "]]") "[]" "[]" ++ "]]") "[]")
+
+/-- The attachment `a` of the subsystem `s` of the record's first document. -/
+private def theAtt (r : Record) : Option Attachment :=
+  r.composition.bind fun c => c.documents.head?.bind fun d =>
+    (List.lookup "s" d.subsystems).bind fun s => s.features.get? "a"
+
+/-- The toggle of the component `n` of the subsystem `s` of the record's first document. -/
+private def theActive (r : Record) : Option Active :=
+  r.composition.bind fun c => c.documents.head?.bind fun d =>
+    (List.lookup "s" d.subsystems).bind fun s => (s.components.get? "n").map ComponentDecl.active
+
+private def withComp (active : String) : String :=
+  withDocs (docJson ("[[\"s\"," ++ subJson "[]" ("[[\"n\"," ++ compJson active "[]" ++ "]]") "[]" ++
+    "]]") "[]")
+
+-- The stress keys inside a tree decode intact, in the order written, nested and as leaves; the
+-- empty mapping is a mapping and not a leaf.
+#guard holds (withAtt (attJson
+    r#"[["",[["/",{"leaf":1}],["~",{"leaf":"x"}]]],[".",{"leaf":[1,"a"]}],["é",[]],["a.b",{"leaf":{"k":2}}]]"# "[]"))
+  fun r => (theAtt r).map (fun a => a.values.keys) == some ["", ".", "é", "a.b"] &&
+    (theAtt r).any fun a => match a.values with
+      | .mapping [("", .mapping [("/", .leaf _), ("~", .leaf _)]), (".", .leaf _), ("é", .mapping []),
+          ("a.b", .leaf _)] => true
+      | _ => false
+
+-- A leaf's value may be null, a scalar, a list or an object; a null anywhere else is refused.
+#guard holds (withAtt (attJson r#"[["a",{"leaf":null}],["b",{"leaf":[null,{"x":null}]}],["c",{"leaf":false}]]"# "[]"))
+  fun r => (theAtt r).any fun a => match a.values with
+    | .mapping [("a", .leaf .null), ("b", .leaf _), ("c", .leaf (.bool false))] => true
+    | _ => false
+#guard refusedWith (withAtt (attJson "null" "[]")) "null"
+#guard refusedWith (withDocs (docJson "[]" "[]" |>.replace "\"sourceFile\":\"\"" "\"sourceFile\":null")) "null"
+#guard refusedWith (withAtt (attJson r#"[["a",{"leaf":1}]]"# "[]" |>.replace "\"type\":\"t\"" "\"type\":null"))
+  "null"
+
+-- A key written twice in a tree is refused and named, at the top and nested; a leaf holds its value
+-- under `leaf` alone.
+#guard refusedWith (withAtt (attJson r#"[["a",{"leaf":1}],["a",[]]]"# "[]")) r#"duplicate key "a""#
+#guard refusedWith (withAtt (attJson r#"[["m",[["k",[]],["k",[]]]]]"# "[]")) r#"duplicate key "k""#
+#guard refusedWith (withAtt (attJson r#"[["a",{"leaf":1,"other":2}]]"# "[]")) "leaf"
+#guard refusedWith (withAtt (attJson r#"[["a",{}]]"# "[]")) "leaf"
+#guard refusedWith (withAtt (attJson r#"[["a",7]]"# "[]")) "mapping"
+
+-- An empty tree is an empty mapping; the attachment's other members are required.
+#guard holds (withAtt (attJson "[]" "[]")) fun r =>
+  (theAtt r).any fun a => a.values.keys == [] && a.inject.keys == [] && a.uses.keys == []
+#guard refusedWith (withAtt r#"{"type":"t","inject":[],"uses":[]}"#) "values"
+
+-- A key written twice among a document's subsystems, its components, its imports or its attachments
+-- is refused and named.
+#guard refusedWith (withDocs (docJson
+    ("[[\"s\"," ++ subJson "[]" "[]" "[]" ++ "],[\"s\"," ++ subJson "[]" "[]" "[]" ++ "]]") "[]"))
+  r#"duplicate key "s""#
+#guard refusedWith (withDocs (docJson
+    ("[[\"s\"," ++ subJson "[]" "[]" ("[[\"u\"," ++ subJson "[]" "[]" "[]" ++ "],[\"u\"," ++
+      subJson "[]" "[]" "[]" ++ "]]") ++ "]]") "[]"))
+  r#"duplicate key "u""#
+#guard refusedWith (withDocs (docJson "[]" r#"[["m",{"type":"t","active":"absent"}],["m",{"type":"t","active":"absent"}]]"#))
+  r#"duplicate key "m""#
+#guard refusedWith (withDocs (docJson
+    ("[[\"s\"," ++ subJson ("[[\"a\"," ++ attJson "[]" "[]" ++ "],[\"a\"," ++ attJson "[]" "[]" ++ "]]")
+      "[]" "[]" ++ "]]") "[]")) r#"duplicate key "a""#
+
+-- Each of the four `active` forms decodes; another string, and an object without `invalid`, are
+-- refused.
+#guard holds (withComp r#""absent""#) fun r => theActive r == some .absent
+#guard holds (withComp "true") fun r => theActive r == some (.written true)
+#guard holds (withComp "false") fun r => theActive r == some (.written false)
+#guard holds (withComp r#"{"invalid":"maybe"}"#) fun r => theActive r == some (.invalid "maybe")
+#guard refusedWith (withComp r#""yes""#) "absent"
+#guard refusedWith (withComp r#"{"value":true}"#) "\"value\""
+#guard refusedWith (withComp r#"{}"#) "invalid"
+#guard refusedWith (withComp "1") "active"
+
+-- An inject block is the block as written: a repeated `in` stays two entries, a mechanism with no
+-- entry stays, an entry may hold `value`, `from`, both or neither, and a mechanism written twice is
+-- refused.
+#guard holds (withAtt (attJson "[]"
+    r#"[["env",[{"in":"A","value":"x"},{"in":"A","from":"k"}]],["empty",[]],["file",[{"in":"B","value":"v","from":"k"},{"in":"C"}]]]"#))
+  fun r => (theAtt r).any fun a =>
+    a.inject.keys == ["env", "empty", "file"] &&
+    a.inject.get? "env" == some [⟨"A", some "x", none⟩, ⟨"A", none, some "k"⟩] &&
+    a.inject.get? "empty" == some [] &&
+    a.inject.get? "file" == some [⟨"B", some "v", some "k"⟩, ⟨"C", none, none⟩]
+#guard refusedWith (withAtt (attJson "[]" r#"[["env",[]],["env",[]]]"#)) r#"duplicate key "env""#
+#guard refusedWith (withAtt (attJson "[]" r#"[["env",[{"value":"x"}]]]"#)) "in"
+#guard refusedWith (withAtt (attJson "[]" r#"[["env",[{"in":"A","extra":"x"}]]]"#)) "extra"
+
+-- A composition with no flattened result is not one with an empty result; a flattened result reads
+-- every member, and a node's scope is a list of connection entries.
+#guard holds (withDocs (docJson "[]" "[]")) fun r =>
+  r.composition.any fun c => c.documents.length == 1 && c.flattened.isNone
+#guard holds (withMembers r#","composition":{"documents":[]}"#) fun r =>
+  r.composition.any fun c => c.documents.isEmpty && c.flattened.isNone
+#guard holds (withMembers r#","composition":{"documents":[],"flattened":{"nodes":[],"pruned":[],"declaring":[],"exports":[],"modules":[]}}"#)
+  fun r => r.composition.any fun c => c.flattened.any fun f =>
+    f.nodes.isEmpty && f.pruned.isEmpty && f.declaring.keys == [] && f.exports.keys == [] &&
+      f.modules.keys == []
+#guard holds (withMembers
+    r#","composition":{"documents":[],"flattened":{"nodes":[{"id":"m/a","type":"c","subsystemPath":"s","synthesizedSubsystem":true,"source":"m","sourceFile":"f.yaml","scope":[{"type":"t","instance":"i","surface":"x","uses":[]}]}],"pruned":["m/b"],"declaring":[["m/a",["s","u"]]],"exports":[["e","m/a"]],"modules":[["m","f.yaml"]]}}"#)
+  fun r => r.composition.any fun c => c.flattened.any fun f =>
+    (f.nodes.map fun n => (n.id, n.subsystemPath, n.synthesizedSubsystem, n.source, n.sourceFile,
+      n.scope.length)) == [("m/a", "s", true, "m", "f.yaml", 1)] &&
+    f.pruned == ["m/b"] && f.declaring.get? "m/a" == some ["s", "u"] &&
+    f.exports.get? "e" == some "m/a" && f.modules.get? "m" == some "f.yaml"
+#guard refusedWith (withMembers r#","composition":{"documents":[],"extra":1}"#) "extra"
+#guard refusedWith (withMembers r#","composition":{"flattened":null}"#) "null"
+#guard refusedWith (withMembers
+    r#","composition":{"documents":[],"flattened":{"nodes":[],"pruned":[],"declaring":[["a",[]],["a",[]]],"exports":[],"modules":[]}}"#)
+  r#"duplicate key "a""#
+
+-- The graph's identities are absent where not recorded and an empty list where recorded empty.
+#guard holds (withMembers r#","nodes":{"identities":[["a",{"type":"c","subsystemPath":"s","synthesizedSubsystem":false,"sourceFile":"f"}],["b",{"type":"d","subsystemPath":"","synthesizedSubsystem":true,"sourceFile":""}]]}"#)
+  fun r => (r.nodes.bind (·.identities)).map (fun m => m.keys) == some ["a", "b"] &&
+    ((r.nodes.bind (·.identities)).bind (·.get? "b")).map (fun i => (i.type, i.synthesizedSubsystem)) ==
+      some ("d", true)
+#guard holds (withMembers r#","nodes":{"identities":[]}"#) fun r =>
+  (r.nodes.bind (·.identities)).map (fun m => m.keys) == some []
+#guard holds (withMembers r#","nodes":{}"#) fun r => (r.nodes.bind (·.identities)).isNone
+#guard refusedWith (withMembers r#","nodes":{"identities":[["a",{"type":"c"}]]}"#) "subsystemPath"
+#guard refusedWith (withMembers r#","nodes":{"identities":[["a",{"type":"c","subsystemPath":"s","synthesizedSubsystem":false,"sourceFile":"f"}],["a",{"type":"c","subsystemPath":"s","synthesizedSubsystem":false,"sourceFile":"f"}]]}"#)
+  r#"duplicate key "a""#
 
 end RecordCheck
