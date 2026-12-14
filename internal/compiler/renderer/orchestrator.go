@@ -2074,7 +2074,11 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 
 		// Trace points: per-node pre-loop captures.
 		state.capture(trace.PassPillarsInitial, "", tmplCtx)
-		state.capture(trace.PassProvides, "", tmplCtx)
+		// The node's own render context never holds its provides, so the provides
+		// capture reads a shallow copy that does; the context itself is unchanged.
+		providesCtx := *tmplCtx
+		providesCtx.Provides = allProvides[nodeID]
+		state.capture(trace.PassProvides, "", &providesCtx)
 		state.capture(trace.PassInject, "", tmplCtx)
 
 		state.MappingLibraries = input.MappingLibraries

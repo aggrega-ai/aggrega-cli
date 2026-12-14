@@ -359,3 +359,40 @@ func keysOf(m map[string]any) []string {
 	}
 	return keys
 }
+
+// TestProvidesSlotCarriesTheNodesProvides pins the provides slot: it holds the
+// node's resolved provides, a key the Component declares sensitive written as
+// the placeholder, in the order the author wrote the keys; no earlier pass
+// carries it.
+func TestProvidesSlotCarriesTheNodesProvides(t *testing.T) {
+	t.Parallel()
+	ctx := makeCtx()
+	provides := types.OrderedMap[string]{}
+	provides.Set("password", "s3cret")
+	provides.Set("host", "db")
+	ctx.Provides = provides
+	keys := redact.Keys{Provides: map[string]bool{"password": true}}
+
+	snap := PillarSnapshot(ctx, PassProvides, keys)
+	got, ok := snap["provides"].(types.OrderedMap[string])
+	if !ok {
+		t.Fatalf("provides slot holds %T, want the node's provides bag", snap["provides"])
+	}
+	if v, _ := got.Get("password"); v != redact.Placeholder() {
+		t.Errorf("password = %q, want %q", v, redact.Placeholder())
+	}
+	if v, _ := got.Get("host"); v != "db" {
+		t.Errorf("host = %q, want db", v)
+	}
+	if order := got.Keys(); len(order) != 2 || order[0] != "password" || order[1] != "host" {
+		t.Errorf("provides order = %v, want [password host]", order)
+	}
+	if v, _ := ctx.Provides.Get("password"); v != "s3cret" {
+		t.Errorf("the node's own provides changed to %q", v)
+	}
+
+	initial := PillarSnapshot(ctx, PassPillarsInitial, keys)
+	if _, present := initial["provides"]; present {
+		t.Errorf("the initial pillars snapshot must not carry provides; got keys %v", keysOf(initial))
+	}
+}

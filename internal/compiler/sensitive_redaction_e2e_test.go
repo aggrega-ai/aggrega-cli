@@ -464,3 +464,34 @@ func TestSensitiveRedaction_AttachmentOwnLeafIsNeverShownInTheClear(t *testing.T
 		})
 	}
 }
+
+// TestTraceProvidesSlotHoldsEachNodesProvides pins the provides slot of a traced
+// build: a component's resolved provides appear in 02-provides-evaluation.yaml,
+// the key its Component declares sensitive written as the placeholder and its
+// undeclared sibling verbatim, in the order the Component declares them. The same
+// key name on a component that declares nothing stays verbatim, which a rule
+// keyed on the name could not do.
+func TestTraceProvidesSlotHoldsEachNodesProvides(t *testing.T) {
+	t.Parallel()
+	result := crossNodeBuild(t)
+	const slot = "02-provides-evaluation.yaml"
+
+	store := crossNodeSlot(t, result, "store", slot)
+	if strings.Contains(store, markedTargetSecret) {
+		t.Errorf("the declared-sensitive provides value %q leaked into the provides slot\n--- slot ---\n%s", markedTargetSecret, store)
+	}
+	if !strings.Contains(store, "zzTargetSecret: "+redact.Placeholder()) {
+		t.Errorf("the provides slot must keep the withheld key\n--- slot ---\n%s", store)
+	}
+	if !strings.Contains(store, "aaTargetHost: store") {
+		t.Errorf("the provides slot must keep the undeclared sibling verbatim\n--- slot ---\n%s", store)
+	}
+	if first, second := strings.Index(store, "zzTargetSecret:"), strings.Index(store, "aaTargetHost:"); first < 0 || second < 0 || first > second {
+		t.Errorf("the provides slot must keep the author's key order\n--- slot ---\n%s", store)
+	}
+
+	plain := crossNodeSlot(t, result, "plain", slot)
+	if !strings.Contains(plain, "zzTargetSecret: "+plainTargetSecret) {
+		t.Errorf("the same key on a component that declares nothing must stay verbatim\n--- slot ---\n%s", plain)
+	}
+}

@@ -58,7 +58,8 @@ import (
 //
 // The mapping table:
 //
-//   - provides evaluation: values, infra, context (basic identity), metadata.
+//   - provides evaluation: values, infra, context (basic identity), metadata,
+//     and the node's resolved provides.
 //   - inject hydration: above + context.inject (partial — uses-edge inject
 //     resolved into per-consumer slots).
 //   - inject mapping: above + context.inject (hydrated — including FR
@@ -94,6 +95,12 @@ func PillarSnapshot(ctx *types.TemplateContext, pass Pass, keys redact.Keys) map
 	}
 	if ctx.Metadata != nil {
 		out["metadata"] = ctx.Metadata
+	}
+
+	// The provides slot alone carries the node's resolved provides, a key its
+	// Component declares sensitive withheld.
+	if pass == PassProvides && ctx.Provides.Len() > 0 {
+		out["provides"] = keys.NodeProvides(ctx.Provides)
 	}
 
 	// Provides evaluation is the baseline — return early.

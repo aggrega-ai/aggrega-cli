@@ -732,6 +732,14 @@ func connectionAttachments(in types.OrderedMap[types.TemplateAttachment], slots 
 	return out
 }
 
+// NodeProvides returns a node's own resolved provides with every key the set's
+// Provides names written as the placeholder, in the order the author wrote the
+// keys. It withholds by the declared key only: a value a key not named carries
+// stays as it is. A set naming no provides key returns the bag unchanged.
+func (k Keys) NodeProvides(p types.OrderedMap[string]) types.OrderedMap[string] {
+	return replaceFlat(p, k.Provides)
+}
+
 // replaceFlat is the ONE substitution over a flat authored-key map, shared by
 // every surface displayed in that shape — a delivery pipe's per-mechanism
 // entries and a resolved locals block. A second copy would let one surface gain

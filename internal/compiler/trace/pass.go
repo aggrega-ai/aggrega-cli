@@ -27,7 +27,8 @@ const (
 	PassPillarsInitial Pass = "01-pillars-initial"
 
 	// PassProvides captures the result of provides evaluation — every node's
-	// resolved provides set. Slot: 02-provides-evaluation.yaml.
+	// resolved provides set, a key its Component declares sensitive written as
+	// the placeholder. Slot: 02-provides-evaluation.yaml.
 	PassProvides Pass = "02-provides-evaluation"
 
 	// PassInject captures the inject pipe after inject hydration (uses-edge
