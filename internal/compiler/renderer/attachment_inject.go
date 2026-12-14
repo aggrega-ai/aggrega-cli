@@ -526,8 +526,8 @@ func (s *attachmentProvidesSource) published() []string {
 // and the keys it does publish, and the mark is read before whether the slot is
 // held, so a claim failing for both reasons carries both. A nil source made no
 // evaluation and marks no claim. Mechanisms are processed env, file, arg, then
-// custom mechanisms in sorted order for deterministic emission, which is the
-// order the records come back in.
+// custom mechanisms in the order the attachment's mapping names them, which is
+// the order the records come back in.
 //
 // sensitiveInject is the attachment's derived per-delivery-key marking, in the
 // same mechanism-then-delivery-key shape as entryInject. It is read, never

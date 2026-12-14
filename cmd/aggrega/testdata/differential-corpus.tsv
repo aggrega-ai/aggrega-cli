@@ -34,6 +34,7 @@
 # examples, every second in the fixtures and every fourth in the proofs, in
 # sorted order. Rows are sorted by workspace and release.
 aggrega-cli/cmd/aggrega/testdata/boundary-scope-connection	release.yaml	catalog,@hub	0	-
+aggrega-cli/cmd/aggrega/testdata/custom-inject-order	release.yaml	catalog,@hub	0	-
 aggrega-cli/cmd/aggrega/testdata/module-connection-target	release-composition-identity.yaml	catalog,@hub	0	-
 aggrega-cli/cmd/aggrega/testdata/module-connection-target	release.yaml	catalog,@hub	0	-
 aggrega-cli/internal/compiler/testdata/agent-model-credential-compose	release-crewai-keyed.yaml	catalog,@hub	0	-

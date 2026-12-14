@@ -1,0 +1,33 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: api-recipe
+  version: "1.0.0"
+spec:
+  capability: compose
+  implements: core/api
+  provides:
+    host: "{{ .context.instance_id }}"
+    port: 8080
+  # The workload writes what each custom mechanism delivered (the component's
+  # own two zeta keys, and the zeta and beta keys of its connection) and the
+  # merged view of all of them.
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    containers:
+      main:
+        image: api:1.0
+        variables:
+          OWN_Z: '{{ .context.inject.zeta.Z }}'
+          OWN_A: '{{ .context.inject.zeta.A }}'
+          DB_HOST: '{{ .context.inject.zeta.Y }}'
+          DB_PORT: '{{ .context.inject.beta.B }}'
+          ALL: '{{ toJson .context.inject.all }}'
+        ports:
+          p: 8080
+    services:
+      api:
+        type: ClusterIP
+        ports:
+          p: 8080

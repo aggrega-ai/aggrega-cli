@@ -1,0 +1,17 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: core/api
+  version: "1.0.0"
+  labels:
+    component.aggrega.ai/type: "server"
+spec:
+  inject: ["zeta", "beta"]
+  usesSchema:
+    databases:
+      selector: "component.aggrega.ai/type=stateful-server"
+      inject: ["zeta", "beta"]
+  schema:
+    provides:
+      host: { type: string, required: true }
+      port: { type: integer, required: true }

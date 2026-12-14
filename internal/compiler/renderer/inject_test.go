@@ -309,34 +309,6 @@ func TestRehydrateInjectFromProvides_CustomMechanism(t *testing.T) {
 	}
 }
 
-// TestRehydrateInjectFromProvides_CustomMechanismOrderIsSorted pins that custom
-// mechanisms are delivered in sorted name order whatever order the edge names
-// them, so the emission is comparable across runs of the same input.
-func TestRehydrateInjectFromProvides_CustomMechanismOrderIsSorted(t *testing.T) {
-	t.Parallel()
-
-	inject := emptyPipe()
-	edgeInject := types.OrderedMap[types.OrderedMap[string]]{}
-	edgeInject.Set("vault", omStrInject("V", "arn"))
-	edgeInject.Set("azurekv", omStrInject("A", "arn"))
-	edgeInject.Set("ssm_param", omStrInject("S", "arn"))
-	edges := irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{{Source: "api", Target: "db", Inject: edgeInject, SocketDeclaration: types.SocketDeclarationDeclared}}...)...)
-
-	RehydrateInjectFromProvides(&inject, edges, "api",
-		NodeProvides{"db": omStrInject("arn", "v")}, nil, RecipeLookup{}, nil)
-
-	got := inject.Additional.Keys()
-	want := []string{"azurekv", "ssm_param", "vault"}
-	if len(got) != len(want) {
-		t.Fatalf("Additional keys = %v, want %v", got, want)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("Additional keys = %v, want %v", got, want)
-		}
-	}
-}
-
 // TestRehydrateInjectFromProvides_NoCustomMechanismLeavesAdditionalEmpty pins
 // that an edge naming only the three typed mechanisms adds nothing to the
 // per-mechanism view, which is what keeps the rendered output of every input

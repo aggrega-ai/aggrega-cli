@@ -158,13 +158,13 @@ func projectedUses(consumer string, wc propgen.WiringCase) types.OrderedMap[type
 //     bag's value for p under k in m, and nothing where the bag holds no p.
 //   - Each mechanism holds its entries in connection order, then mapping order.
 //     A connection resolves env, file and arg, then its custom mechanisms in
-//     sorted order.
+//     the order its mapping names them.
 //   - env, file and arg are always present. A custom mechanism is present, empty
 //     where nothing resolved, once a delivering connection names it, so the pipe
 //     holds custom mechanisms in the order connections first name them.
-//   - .all merges arg, env, file, then the custom mechanisms sorted by name: a key
-//     keeps the position it first took, and the last mechanism delivering it gives
-//     its value.
+//   - .all merges arg, env, file, then the custom mechanisms in the order the
+//     pipe holds them: a key keeps the position it first took, and the last
+//     mechanism delivering it gives its value.
 //
 // It is a deliberate near-duplicate of the edge delivery
 // (renderer.RehydrateInjectFromProvides). A property comparing the delivery with
@@ -188,7 +188,6 @@ func refPipe(t *rapid.T, consumer string, wc propgen.WiringCase) pipeView {
 				custom = append(custom, name)
 			}
 		}
-		slices.Sort(custom)
 		for _, name := range append([]string{"env", "file", "arg"}, custom...) {
 			mapping, named := edge.Inject.Get(name)
 			if !named {
@@ -231,10 +230,8 @@ func refPipe(t *rapid.T, consumer string, wc propgen.WiringCase) pipeView {
 		}
 	}
 
-	sorted := slices.Clone(v.custom)
-	slices.SortFunc(sorted, func(a, b customMechanism) int { return strings.Compare(a.name, b.name) })
 	at := map[string]int{}
-	for _, group := range append([][]entry{v.arg, v.env, v.file}, entriesOfMechanisms(sorted)...) {
+	for _, group := range append([][]entry{v.arg, v.env, v.file}, entriesOfMechanisms(v.custom)...) {
 		for _, e := range group {
 			if i, taken := at[e.key]; taken {
 				v.all[i].value = e.value
@@ -549,7 +546,7 @@ func TestStringPipeKeepsEmptyCustomMechanisms(t *testing.T) {
 	got := viewOfPipe(pipe)
 	want := pipeView{
 		env:    []entry{{"HOST", "db.internal"}},
-		custom: []customMechanism{{name: "ssm"}, {name: "vault"}, {name: "x/kms"}},
+		custom: []customMechanism{{name: "vault"}, {name: "ssm"}, {name: "x/kms"}},
 		all:    []entry{{"HOST", "db.internal"}},
 	}
 	if got.String() != want.String() {

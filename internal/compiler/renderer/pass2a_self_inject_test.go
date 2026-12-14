@@ -425,33 +425,6 @@ func TestExecutePass2a_CustomMechanism(t *testing.T) {
 	}
 }
 
-// TestExecutePass2a_CustomMechanismOrderIsSorted pins that custom mechanisms
-// resolve in sorted name order whatever order the component names them.
-func TestExecutePass2a_CustomMechanismOrderIsSorted(t *testing.T) {
-	t.Parallel()
-
-	inject := emptyPipe()
-	selfInject := &types.InjectBlock{}
-	selfInject.Additional.Set("vault", []any{map[string]any{"in": "V", "value": "v"}})
-	selfInject.Additional.Set("azurekv", []any{map[string]any{"in": "A", "value": "a"}})
-	selfInject.Additional.Set("ssm_param", []any{map[string]any{"in": "S", "value": "s"}})
-
-	if err := ExecutePass2a(&inject, selfInject, "api", types.OrderedMap[string]{}, SelfInjectContext{}, redact.Keys{}); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	got := inject.Additional.Keys()
-	want := []string{"azurekv", "ssm_param", "vault"}
-	if len(got) != len(want) {
-		t.Fatalf("Additional keys = %v, want %v", got, want)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("Additional keys = %v, want %v", got, want)
-		}
-	}
-}
-
 // TestExecutePass2a_NoCustomMechanismLeavesAdditionalEmpty pins that a component
 // naming only the three typed mechanisms adds nothing to the per-mechanism view,
 // which is what keeps the rendered output of every input that names no custom

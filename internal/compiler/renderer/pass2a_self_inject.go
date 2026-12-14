@@ -6,7 +6,6 @@ package renderer
 import (
 	"fmt"
 	"iter"
-	"sort"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
@@ -97,11 +96,12 @@ func ExecutePass2a(
 // selfInjectMechanisms yields each mechanism a component's own inject block
 // names, with its authored entries, in the order the delivery resolves them: env,
 // file and arg, each only where the block names it, then every other mechanism in
-// the order customInjectMechanisms gives. Within the render it is the one
-// statement of that order and of that set: the delivery, the reading of which own value each entry
-// delivers, and the reading of which delivered keys carry declared-sensitive
-// material all walk a block through it, so each meets the mechanisms the delivery
-// resolves, in one sequence. A nil block yields nothing.
+// the order the block names them, which customInjectMechanisms gives. Within the
+// render it is the one statement of that order and of that set: the delivery, the
+// reading of which own value each entry delivers, and the reading of which
+// delivered keys carry declared-sensitive material all walk a block through it,
+// so each meets the mechanisms the delivery resolves, in one sequence. A nil
+// block yields nothing.
 func selfInjectMechanisms(block *types.InjectBlock) iter.Seq2[string, any] {
 	return func(yield func(string, any) bool) {
 		if block == nil {
@@ -126,6 +126,14 @@ func selfInjectMechanisms(block *types.InjectBlock) iter.Seq2[string, any] {
 	}
 }
 
+// processSelfInjectMechanism resolves one mechanism of a component's own inject
+// block into dest, entry by entry in the order the author wrote them, and stops
+// at the first entry that fails to resolve, so the error a block raises is its
+// first failing entry in author order. A key dest already holds keeps its
+// position: for env, file and arg, BuildInjectPipe has placed the keys in author
+// order before this runs, and a custom mechanism starts empty and takes them in
+// the same order here. The order is the author's, fixed by the input, so the
+// pipe is deterministic without a sort.
 func processSelfInjectMechanism(
 	dest *types.OrderedMap[string],
 	mechName string,
@@ -139,12 +147,7 @@ func processSelfInjectMechanism(
 	}
 
 	entries := normalizeSelfInjectEntries(raw)
-
-	keys := entries.Keys()
-	sort.Strings(keys)
-
-	for _, key := range keys {
-		entry, _ := entries.Get(key)
+	for key, entry := range entries.All() {
 		resolved, err := resolveSelfInjectEntry(key, entry, mechName, ownProvides, siCtx, withheld)
 		if err != nil {
 			return err

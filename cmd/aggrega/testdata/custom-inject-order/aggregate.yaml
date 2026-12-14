@@ -1,0 +1,32 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: custom-inject-order
+  version: "1.0.0"
+spec:
+  components:
+    api:
+      type: core/api
+      # The component's own block delivers two keys under the custom mechanism
+      # zeta, written out of sorted order: a literal, then one of its own
+      # provides.
+      inject:
+        zeta:
+          - in: Z
+            value: z
+          - in: A
+            from: host
+      uses:
+        databases:
+          main:
+            target: db
+            # The connection names zeta, then beta.
+            inject:
+              zeta:
+                - in: Y
+                  from: host
+              beta:
+                - in: B
+                  from: port
+    db:
+      type: core/db

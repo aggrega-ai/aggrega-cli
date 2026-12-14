@@ -57,9 +57,9 @@ func TestSelfInjectValueOwnKey(t *testing.T) {
 
 // TestSelfInjectOwnKeys_EveryMechanismInAuthorOrder holds the map to the block it
 // reads: every mechanism the block names is present, the typed ones first and the
-// custom ones sorted, each mechanism's names in the order the author wrote them —
-// deliberately not alphabetical here, so a sorted result fails — and from: names
-// the own provides key it delivers.
+// custom ones in the order the block names them, each mechanism's names in the
+// order the author wrote them — deliberately not alphabetical here, so a sorted
+// result fails — and from: names the own provides key it delivers.
 func TestSelfInjectOwnKeys_EveryMechanismInAuthorOrder(t *testing.T) {
 	t.Parallel()
 	entry := func(fields ...string) map[string]any {
@@ -87,7 +87,7 @@ func TestSelfInjectOwnKeys_EveryMechanismInAuthorOrder(t *testing.T) {
 
 	got := selfInjectOwnKeys(block)
 
-	if want := []string{"env", "file", "aws_secret", "ssm_param"}; !reflect.DeepEqual(got.Keys(), want) {
+	if want := []string{"env", "file", "ssm_param", "aws_secret"}; !reflect.DeepEqual(got.Keys(), want) {
 		t.Errorf("mechanisms = %v; want %v", got.Keys(), want)
 	}
 	for _, mech := range []struct {

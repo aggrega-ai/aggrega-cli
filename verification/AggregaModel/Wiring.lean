@@ -20,8 +20,9 @@ this order, and the model computes each stage from the data the build's capture 
 
 The mechanisms `env`, `file` and `arg` are fields of the pipe and always present. Every other
 mechanism is custom: it is present once a source names it, and empty where nothing it names
-resolved. A mapping's mechanisms are visited env, file, arg, then the custom ones sorted, which is
-`mechanisms`. The merged view `.all` is `allOf`.
+resolved. A mapping's mechanisms are visited env, file, arg, then the custom ones in the order the
+mapping names them, which is `mechanisms`; a mechanism's entries are visited in the order the
+author wrote them. The merged view `.all` is `allOf`.
 
 `nodePipes` gives the pipe at each of the three stages. Two more views of a component's connections
 follow them:
@@ -30,9 +31,6 @@ follow them:
   its target's provides narrowed to the keys the target's Component declares (`narrow`).
 - `stamp`: the cross-boundary placeholder stamp, which writes a placeholder over each key the pipe
   holds that a connection the cross-boundary link pass wires names in its mapping.
-
-Text is compared as the compiler's `sort.Strings` compares it, byte by byte: `String`'s order in
-Lean is the order of its UTF-8 bytes.
 -/
 
 namespace Wiring
@@ -41,7 +39,7 @@ namespace Wiring
 
 /-- Writes each pair into `m` in order with `OMap.set`, so a key already present keeps its position
 and takes the later value. It models the compiler's loops of `OrderedMap.Set` calls, such as
-`mergeSorted`. -/
+`mergeInOrder`. -/
 def foldSet {V : Type} (m : OMap V) (l : List (String × V)) : OMap V :=
   l.foldl (fun acc kv => acc.set kv.1 kv.2) m
 
@@ -49,9 +47,6 @@ def foldSet {V : Type} (m : OMap V) (l : List (String × V)) : OMap V :=
 the order of the keys `OMap.set` leaves when it writes `names` after `acc`. -/
 def firstPositions (acc names : List String) : List String :=
   names.foldl (fun acc n => if n ∈ acc then acc else acc ++ [n]) acc
-
-/-- Text order as `sort.Strings` applies it. -/
-def byText (a b : String) : Bool := decide (a ≤ b)
 
 /-! ## Mechanisms -/
 
@@ -62,13 +57,14 @@ def coreMechanisms : List String := ["env", "file", "arg"]
 /-- Whether a mechanism is one of the three the pipe holds in fields of its own. -/
 def isCore (m : String) : Bool := decide (m ∈ coreMechanisms)
 
-/-- The custom mechanisms a map names, sorted. It models `customInjectMechanisms`. -/
+/-- The custom mechanisms a map names, in the map's own order: the order the author wrote them. It
+models `customInjectMechanisms`. -/
 def customNames {V : Type} (m : OMap V) : List String :=
-  (m.keys.filter (fun n => !isCore n)).mergeSort byText
+  m.keys.filter (fun n => !isCore n)
 
 /-- Each mechanism a map names, with its value: env, file and arg where present, then the custom
-ones sorted. At `Mapping` it models `deliveryMappingMechanisms`, and at a component's own entries
-`selfInjectMechanisms`. -/
+ones in the map's own order. At `Mapping` it models `deliveryMappingMechanisms`, and at a
+component's own entries `selfInjectMechanisms`. -/
 def mechanisms {V : Type} (m : OMap V) : List (String × V) :=
   (coreMechanisms ++ customNames m).filterMap (fun n => (m.get? n).map (fun x => (n, x)))
 
@@ -124,9 +120,9 @@ def deliverMechanisms {V : Type} (p : Pipe) (src : OMap V) (f : String → V →
 /-! ## The merged view -/
 
 /-- The bags `.all` merges, in its order: arg, env, file, then each custom mechanism the pipe holds,
-sorted by name. -/
+in the order the pipe holds them. -/
 def allSources (p : Pipe) : List Bag :=
-  [p.arg, p.env, p.file] ++ (p.additional.keys.mergeSort byText).filterMap p.additional.get?
+  [p.arg, p.env, p.file] ++ p.additional.entries.map Prod.snd
 
 /-- The merged view `.all`: every key of every mechanism, written in the order of `allSources` with
 `OMap.set`, so a key keeps the position it first takes and the last mechanism holding it gives its
@@ -154,21 +150,17 @@ def resolveSelfEntry (own : Bag) : SelfEntry → Option String
   | .from_ key => own.get? key
   | .value text => some text
 
-/-- Orders an entry pair list by key, as `sort.Strings` orders the keys. -/
-def byKey {α : Type} (a b : String × α) : Bool := byText a.1 b.1
-
-/-- The order the delivery writes one mechanism's entries in. env, file and arg keep the order the
-author wrote, because the pipe `BuildInjectPipe` starts already holds those keys in that order; a
-custom mechanism is written in key order, the order `processSelfInjectMechanism` resolves them. -/
-def selfOrder (m : String) (es : OMap SelfEntry) : List (String × SelfEntry) :=
-  if isCore m then es.entries else es.entries.mergeSort byKey
+/-- The order the delivery writes one mechanism's entries in: the order the author wrote them, for
+every mechanism. It is the order `processSelfInjectMechanism` resolves them in; for env, file and
+arg the pipe `BuildInjectPipe` starts already holds the keys in that order. -/
+def selfOrder (es : OMap SelfEntry) : List (String × SelfEntry) := es.entries
 
 /-- The pipe a component's own injection block delivers, from a pipe holding nothing. `entries` is
 the block by mechanism and delivery key, and `own` the component's own provides. It models
 `BuildInjectPipe` followed by `ExecutePass2a`. -/
 def selfPipe (entries : SelfEntries) (own : Bag) : Pipe :=
   withAll (deliverMechanisms emptyPipe entries
-    (fun m es dest => setResolved (resolveSelfEntry own) dest (selfOrder m es)))
+    (fun _ es dest => setResolved (resolveSelfEntry own) dest (selfOrder es)))
 
 /-! ## The connections -/
 
@@ -400,16 +392,21 @@ private def noAugment : Nat → Option Bag := fun _ => none
     [edge "c" "t" (omap [("env", omap [("K", "a")]), ("arg", omap [("K", "b"), ("L", "b")])])]
     "c" emptyPipe).all.entries = [("K", "1"), ("L", "2")]
 
--- Custom mechanisms: sorted within one connection, then kept in the order the connections first
--- name them; `.all` merges them sorted by name.
+-- Custom mechanisms: within one connection in the order its mapping names them, across connections
+-- in the order the connections first name them; `.all` merges them in that order.
 #guard (edgePipe (bags [("t", omap [("p", "1")]), ("u", omap [("p", "2")])]) noAugment
     [edge "c" "t" (omap [("zeta", omap [("Z", "p")]), ("beta", omap [("B", "p")])]),
      edge "c" "u" (omap [("alpha", omap [("A", "p")]), ("zeta", omap [("Y", "p")])])]
-    "c" emptyPipe).additional.keys = ["beta", "zeta", "alpha"]
+    "c" emptyPipe).additional.keys = ["zeta", "beta", "alpha"]
 #guard (edgePipe (bags [("t", omap [("p", "1")]), ("u", omap [("p", "2")])]) noAugment
     [edge "c" "t" (omap [("zeta", omap [("Z", "p")]), ("beta", omap [("B", "p")])]),
      edge "c" "u" (omap [("alpha", omap [("A", "p")]), ("zeta", omap [("Y", "p")])])]
-    "c" emptyPipe).all.keys = ["A", "B", "Z", "Y"]
+    "c" emptyPipe).all.keys = ["Z", "Y", "B", "A"]
+
+-- One key delivered by two custom mechanisms: `.all` takes the value of the mechanism written later.
+#guard (edgePipe (bags [("t", omap [("p", "1"), ("q", "2")])]) noAugment
+    [edge "c" "t" (omap [("zeta", omap [("K", "p")]), ("beta", omap [("K", "q")])])]
+    "c" emptyPipe).all.entries = [("K", "2")]
 
 -- A boundary-scope FeatureRecipe's added bag is written over the target's: the target's keys first,
 -- the added value winning, and an added key the target lacks delivered too.
@@ -418,14 +415,14 @@ private def noAugment : Nat → Option Bag := fun _ => none
     [edge "c" "t" (omap [("env", omap [("P", "p"), ("Q", "q"), ("R", "r")])])]
     "c" emptyPipe).env.entries = [("P", "1"), ("Q", "added"), ("R", "3")]
 
--- The component's own block: env keeps author order, a custom mechanism is written in key order, and
--- a value entry delivers its text.
+-- The component's own block: env and a custom mechanism alike keep the order the author wrote, and a
+-- value entry delivers its text.
 #guard (selfPipe (omap [("env", omap [("Z", .value "z"), ("A", .from_ "a")]),
                          ("custom", omap [("Z", .value "z"), ("A", .from_ "a")])])
     (omap [("a", "own")])).env.entries = [("Z", "z"), ("A", "own")]
 #guard (selfPipe (omap [("env", omap [("Z", .value "z"), ("A", .from_ "a")]),
                          ("custom", omap [("Z", .value "z"), ("A", .from_ "a")])])
-    (omap [("a", "own")])).additional.entries = [("custom", omap [("A", "own"), ("Z", "z")])]
+    (omap [("a", "own")])).additional.entries = [("custom", omap [("Z", "z"), ("A", "own")])]
 
 -- Attachments: a key already held keeps its value; a block with no evaluation delivers nothing and
 -- still names its custom mechanism.

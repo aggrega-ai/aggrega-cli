@@ -134,27 +134,11 @@ end Lemmas
 
 private theorem mem_customNames {V : Type} {src : OMap V} {n : String} :
     n ∈ customNames src ↔ n ∈ src.keys ∧ isCore n = false := by
-  simp [customNames, List.mem_mergeSort, List.mem_filter]
+  simp [customNames, List.mem_filter]
 
-private theorem customNames_perm {V : Type} (src : OMap V) :
-    (customNames src).Perm (src.keys.filter (fun n => !isCore n)) :=
-  List.mergeSort_perm _ _
-
-private theorem customNames_nodup {V : Type} (src : OMap V) : (customNames src).Nodup :=
-  (customNames_perm src).nodup_iff.mpr (List.Nodup.sublist List.filter_sublist src.keys_nodup)
-
-private theorem byText_trans (a b c : String) : byText a b → byText b c → byText a c := by
-  simp only [byText, decide_eq_true_eq]
-  exact Std.le_trans
-
-private theorem byText_total (a b : String) : (byText a b || byText b a) = true := by
-  simp only [byText, Bool.or_eq_true, decide_eq_true_eq]
-  exact Std.le_total
-
-private theorem customNames_sorted {V : Type} (src : OMap V) :
-    (customNames src).Pairwise (· ≤ ·) :=
-  (List.pairwise_mergeSort (le := byText) byText_trans byText_total _).imp
-    (fun h => by simpa [byText] using h)
+private theorem customNames_nodup {V : Type} (src : OMap V) : (customNames src).Nodup := by
+  unfold customNames
+  exact List.Nodup.sublist List.filter_sublist src.keys_nodup
 
 private theorem map_fst_filterMap_present {V : Type} (src : OMap V) :
     ∀ (names : List String),
@@ -328,20 +312,12 @@ private theorem additional_deliverMechanisms {V : Type} (p : Pipe) (src : OMap V
 
 /-! ## The component's own injection block -/
 
-private theorem nodup_selfOrder (m : String) (es : OMap SelfEntry) :
-    ((selfOrder m es).map Prod.fst).Nodup := by
-  unfold selfOrder
-  split
-  · exact es.distinct
-  · exact (((List.mergeSort_perm _ _).map Prod.fst).nodup_iff).mpr es.distinct
+private theorem nodup_selfOrder (es : OMap SelfEntry) : ((selfOrder es).map Prod.fst).Nodup :=
+  es.distinct
 
-private theorem lookup_selfOrder (m k : String) (es : OMap SelfEntry) :
-    OMap.lookup k (selfOrder m es) = es.get? k := by
-  unfold selfOrder
-  split
-  · rfl
-  · exact OMap.lookup_perm (List.mergeSort_perm _ _)
-      ((((List.mergeSort_perm _ _).map Prod.fst).nodup_iff).mpr es.distinct)
+private theorem lookup_selfOrder (k : String) (es : OMap SelfEntry) :
+    OMap.lookup k (selfOrder es) = es.get? k :=
+  rfl
 
 private theorem get_selfPipe (entries : SelfEntries) (own : Bag) (m k : String) :
     (selfPipe entries own).get m k =
@@ -352,7 +328,7 @@ private theorem get_selfPipe (entries : SelfEntries) (own : Bag) (m k : String) 
   | none => simp [get_emptyPipe]
   | some es =>
     simp only [Option.bind_some]
-    rw [get?_setResolved _ k _ _ (nodup_selfOrder m es), lookup_selfOrder, held_emptyPipe]
+    rw [get?_setResolved _ k _ _ (nodup_selfOrder es), lookup_selfOrder, held_emptyPipe]
     simp
 
 /-- The pipe of a component's own injection block holds `v` under `m` and `k` only where the block
@@ -833,21 +809,21 @@ private theorem keys_foldSources :
     rfl
 
 /-- The order of the pipe's mechanisms. Within one mapping, env, file and arg come first where
-present, then the custom mechanisms, sorted by name and each once. Across the connections of `c`,
-the pipe keeps its custom mechanisms in the order the connections first name them: a connection names
-the custom mechanisms of its mapping, sorted, where `c` is its source and it reads a bag. -/
+present, then the custom mechanisms in the order the mapping names them, each once. Across the
+connections of `c`, the pipe keeps its custom mechanisms in the order the connections first name
+them: a connection names the custom mechanisms of its mapping, in its mapping's order, where `c` is
+its source and it reads a bag. -/
 theorem mechanism_order {V : Type} (src : OMap V) (provides : String → Option Bag)
     (augment : Nat → Option Bag) (edges : List Edge) (c : String) (start : Pipe) :
     (mechanisms src).map Prod.fst = coreMechanisms.filter (fun n => n ∈ src.keys) ++ customNames src ∧
-    (customNames src).Pairwise (· ≤ ·) ∧
-    (customNames src).Perm (src.keys.filter (fun n => !isCore n)) ∧
+    customNames src = src.keys.filter (fun n => !isCore n) ∧
     (edgePipe provides augment edges c start).additional.keys =
       firstPositions start.additional.keys
         (edges.zipIdx.flatMap fun ei =>
           if ei.1.source = c ∧ (edgeBag provides augment ei.1 ei.2).isSome then
             customNames (edgeMapping ei.1)
           else []) := by
-  refine ⟨map_fst_mechanisms src, customNames_sorted src, customNames_perm src, ?_⟩
+  refine ⟨map_fst_mechanisms src, rfl, ?_⟩
   unfold edgePipe
   rw [additional_withAll]
   exact additional_foldEdges provides augment c start edges.zipIdx

@@ -6,7 +6,6 @@ package renderer
 import (
 	"iter"
 	"slices"
-	"sort"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -147,7 +146,7 @@ func pipeCoreField(inject *types.InjectPipe, mechanism string) *types.OrderedMap
 // the text its entry carries, a literal or the provides key a reference names —
 // with that mechanism's key map, in the order the deliveries resolve them: env,
 // file and arg, each only where the mapping names it, then every other mechanism
-// in the order customInjectMechanisms gives.
+// in the order the mapping names them, which customInjectMechanisms gives.
 //
 // The edge delivery, the cross-boundary placeholder stamp and the attachment
 // delivery all walk a mapping through it, so a mechanism the edge delivers is a
@@ -197,16 +196,20 @@ func injectPipeMechanism(inject *types.InjectPipe, mechanism string) (dest *type
 }
 
 // customInjectMechanisms names the mechanisms of an inject container that are
-// not one of the three typed ones, in sorted order.
+// not one of the three typed ones, in the order the container holds them: the
+// order the author wrote them.
 //
 // It decides which names are custom by typedInjectMechanisms alone, so a
 // delivery site cannot disagree with another about whether a name is custom;
 // and it is generic over the payload because the containers differ by
 // authoring surface — a component's own inject block carries an undecoded
 // payload per mechanism, an edge's and an attachment's carry resolved
-// delivery maps. Sorted rather than author order because the union view and
-// every other delivery site already emit custom mechanisms sorted, and one
-// deterministic order across them all is what makes the emission comparable.
+// delivery maps. Each container is an ordered map from the moment the authored
+// block is read, so its order is the author's and is the same on every run of
+// the same input; that is what makes the emission deterministic, and it is the
+// order the pipe keeps everywhere else — env, file and arg keys, connections,
+// attachments. A sort here would put an order the author never wrote into a
+// path that renders artifacts.
 func customInjectMechanisms[V any](container types.OrderedMap[V]) []string {
 	var custom []string
 	for mech := range container.All() {
@@ -215,7 +218,6 @@ func customInjectMechanisms[V any](container types.OrderedMap[V]) []string {
 		}
 		custom = append(custom, mech)
 	}
-	sort.Strings(custom)
 	return custom
 }
 
@@ -227,36 +229,30 @@ func resolveInjectKeys(dest *types.OrderedMap[string], mechanismMap types.Ordere
 	}
 }
 
-// buildInjectAll merges all inject mechanisms into a single OrderedMap.
-// Keys from arg, env, file (alphabetical mechanism names for stability), then
-// custom mechanisms in sorted order.
+// buildInjectAll merges every mechanism of the pipe into one map, the merged
+// view .all: arg, env and file, then each custom mechanism in the order the pipe
+// holds them, which is the order its sources first name them. Each mechanism's
+// keys are written in their own order, so a key keeps the position it first
+// takes and the last mechanism holding it gives its value: where two custom
+// mechanisms deliver one key, the one written later wins. The pipe's own order
+// is the author's and is fixed by the input, which is what keeps the view
+// deterministic; it is not re-sorted.
 func buildInjectAll(inject types.InjectPipe) types.OrderedMap[string] {
 	all := types.OrderedMap[string]{}
 
-	// Merge in deterministic order: arg, env, file (alphabetical mechanism names)
-	mergeSorted(&all, inject.Arg)
-	mergeSorted(&all, inject.Env)
-	mergeSorted(&all, inject.File)
-
-	// Custom mechanisms via Additional
-	if inject.Additional.Len() > 0 {
-		mechNames := make([]string, 0, inject.Additional.Len())
-		for k := range inject.Additional.All() {
-			mechNames = append(mechNames, k)
-		}
-		sort.Strings(mechNames)
-		for _, mech := range mechNames {
-			if val, ok := inject.Additional.Get(mech); ok {
-				mergeSorted(&all, val)
-			}
-		}
+	mergeInOrder(&all, inject.Arg)
+	mergeInOrder(&all, inject.Env)
+	mergeInOrder(&all, inject.File)
+	for _, val := range inject.Additional.All() {
+		mergeInOrder(&all, val)
 	}
 
 	return all
 }
 
-func mergeSorted(dest *types.OrderedMap[string], src types.OrderedMap[string]) {
-	// Merge in author order — the underlying OrderedMap already carries it.
+// mergeInOrder writes each key of src into dest in src's own order: a key dest
+// already holds keeps its position and takes src's value.
+func mergeInOrder(dest *types.OrderedMap[string], src types.OrderedMap[string]) {
 	for k, v := range src.All() {
 		dest.Set(k, v)
 	}

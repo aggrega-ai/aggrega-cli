@@ -100,8 +100,9 @@ func TestBuildAttachmentInject_PartialChannels(t *testing.T) {
 }
 
 // An attachment's custom mechanisms reach its .inject under their own names, as
-// env does: in Additional, in the order the shared walk yields them (sorted), each
-// key map in author order, folded into .All, and never aliasing the entry's maps.
+// env does: in Additional, in the order the shared walk yields them (the order the
+// mapping names them), each key map in author order, folded into .All, and never
+// aliasing the entry's maps.
 func TestBuildAttachmentInject_CarriesEveryAuthoredMechanism(t *testing.T) {
 	t.Parallel()
 
@@ -120,7 +121,7 @@ func TestBuildAttachmentInject_CarriesEveryAuthoredMechanism(t *testing.T) {
 	if pipe.File.Len() != 0 || pipe.Arg.Len() != 0 {
 		t.Errorf("file and arg must stay empty, got file=%v arg=%v", pipe.File.Keys(), pipe.Arg.Keys())
 	}
-	if got, want := pipe.Additional.Keys(), []string{"kv", "vault_ref"}; !slices.Equal(got, want) {
+	if got, want := pipe.Additional.Keys(), []string{"vault_ref", "kv"}; !slices.Equal(got, want) {
 		t.Fatalf("Additional mechanisms: got %v, want %v", got, want)
 	}
 	vault, _ := pipe.Additional.Get("vault_ref")

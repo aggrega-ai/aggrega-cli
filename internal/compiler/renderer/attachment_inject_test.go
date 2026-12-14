@@ -164,15 +164,14 @@ func TestResolveAttachmentInject_CollisionWithExistingKeyIsRefused(t *testing.T)
 	}
 }
 
-// TestDeliverAttachmentInjectKeys_ClaimsComeBackEnvFileArgThenCustomSorted pins
-// the order an attachment's claims and its sensitive reports come back in: env,
-// file and arg, then every other mechanism in sorted name order, whatever order
-// the attachment's mapping names them in, each mechanism's keys in the order the
-// mapping lists them. It also pins where each lands: a typed mechanism in the
+// TestDeliverAttachmentInjectKeys_ClaimsComeBackEnvFileArgThenCustomInAuthorOrder
+// pins the order an attachment's claims and its sensitive reports come back in:
+// env, file and arg, then every other mechanism in the order the attachment's
+// mapping names them, each mechanism's keys in the order the mapping lists them. It also pins where each lands: a typed mechanism in the
 // pipe's own field, a custom one under its own name — kept even when none of its
 // claims delivered — beside a custom mechanism the pipe already carried, whose
 // standing key is left in place.
-func TestDeliverAttachmentInjectKeys_ClaimsComeBackEnvFileArgThenCustomSorted(t *testing.T) {
+func TestDeliverAttachmentInjectKeys_ClaimsComeBackEnvFileArgThenCustomInAuthorOrder(t *testing.T) {
 	t.Parallel()
 
 	mapping := func(pairs ...[3]string) types.OrderedMap[types.OrderedMap[string]] {
@@ -227,10 +226,10 @@ func TestDeliverAttachmentInjectKeys_ClaimsComeBackEnvFileArgThenCustomSorted(t 
 		claim("env", "E_MISSING", "nope", false, true),
 		claim("file", "F", "f", true, false),
 		claim("arg", "A", "a", true, false),
-		claim("kv", "K", "nope", false, true),
+		claim("vault", "V", "v", true, false),
 		claim("ssm", "S", "s", true, false),
 		claim("ssm", "S_TAKEN", "s", false, false),
-		claim("vault", "V", "v", true, false),
+		claim("kv", "K", "nope", false, true),
 	}
 	if !reflect.DeepEqual(claims, wantClaims) {
 		t.Errorf("claims came back as\n  %+v\nwant\n  %+v", claims, wantClaims)
@@ -252,7 +251,7 @@ func TestDeliverAttachmentInjectKeys_ClaimsComeBackEnvFileArgThenCustomSorted(t 
 			t.Errorf("typed field %s = %q, want %q", tc.key, got, tc.want)
 		}
 	}
-	if got, want := inject.Additional.Keys(), []string{"ssm", "kv", "vault"}; !reflect.DeepEqual(got, want) {
+	if got, want := inject.Additional.Keys(), []string{"ssm", "vault", "kv"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("custom mechanisms in the pipe %v, want %v", got, want)
 	}
 	ssm, _ := inject.Additional.Get("ssm")
