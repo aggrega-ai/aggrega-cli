@@ -642,6 +642,9 @@ structure Record where
   attachment names the component held before the expansion ran, under the coordinate pair its
   side-table entries are filed under. A component holding none is kept with no name. -/
   beforeExpansion : Option (List ((String × String) × List String))
+  /-- The boundary path each node is placed under, for every node of the graph, in graph order; an
+  empty path is a node under no boundary. -/
+  placement : Option (OMap String)
   /-- The boundary tree the Release declares. -/
   release : Option ReleaseTree
   /-- The side table of annotation sites, by key. -/

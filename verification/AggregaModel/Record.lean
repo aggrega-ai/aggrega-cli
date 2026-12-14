@@ -534,7 +534,7 @@ or producer of a shape the record does not write. -/
 def decodeRecord (j : Json) : Except String Record := do
   noNull j
   let g ← members ["format", "id"] ["nodes", "connections", "composition", "beforeExpansion",
-    "release", "sideTable", "defaults", "cascade", "topologyEdges",
+    "placement", "release", "sideTable", "defaults", "cascade", "topologyEdges",
     "irEdges", "provides", "declared", "augment", "selfInject", "attachmentInject", "pipes", "uses",
     "stamp", "outputs"] j
   let format ← field g "format" nat
@@ -544,6 +544,7 @@ def decodeRecord (j : Json) : Except String Record := do
            connections := ← opt g "connections" connections,
            composition := ← opt g "composition" composition,
            beforeExpansion := ← opt g "beforeExpansion" beforeExpansion,
+           placement := ← opt g "placement" (omap str),
            release := ← opt g "release" releaseTree,
            sideTable := ← opt g "sideTable" sideTable,
            defaults := ← opt g "defaults" (omap featureDefaults),
@@ -878,6 +879,14 @@ private def withNode (contribs attachments : String) : String :=
 /-- The cascade node `n` of a record. -/
 private def theNode (r : Record) : Option CascadeNode := r.cascade.bind (·.get? "n")
 
+-- The placement holds one boundary path for each component, in the order written, a path being
+-- any string; an empty one is not an absent one, and an id written twice is refused and named.
+#guard holds (withMembers r#","placement":[["api","cluster"],["db",""]]"#)
+  fun r => (r.placement.map fun p => p.entries) == some [("api", "cluster"), ("db", "")]
+#guard holds (withMembers r#","placement":[]"#) fun r => r.placement.map OMap.keys == some []
+#guard holds (withMembers "") fun r => r.placement.isNone
+#guard refusedWith (withMembers r#","placement":[["api","a"],["api","b"]]"#) r#"duplicate key "api""#
+
 /-- A side-table entry with the given annotation key. -/
 private def sideJson (key : String) : String :=
   r#"{"annotationKey":""# ++ key ++ r#"","annotationSource":"s","site":{"document":"d","scopePath":"","component":"","componentKeys":[],"socket":"","alias":"","name":"","annotation":"","sourceFile":"f"}}"#
@@ -930,7 +939,7 @@ private def sideJson (key : String) : String :=
 -- An empty cascade is not an absent one; a member the layout does not define is refused.
 #guard holds (withMembers r#","cascade":[]"#) fun r => r.cascade.map OMap.keys == some []
 #guard holds (withMembers "") fun r =>
-  r.release.isNone && r.sideTable.isNone && r.defaults.isNone && r.cascade.isNone &&
+  r.placement.isNone && r.release.isNone && r.sideTable.isNone && r.defaults.isNone && r.cascade.isNone &&
     r.beforeExpansion.isNone
 #guard refusedWith (withNode "" ("[[\"a\"," ++ (entryJson "[]").replace "\"origin\"" "\"orign\"" ++ "]]")) "orign"
 -- The defaults keep their order; the release tree reads a boundary with its nested boundaries.

@@ -943,15 +943,20 @@ private def connectionNodeBeq (a b : ConnectionNode) : Bool :=
     listBeq fuBeq a.boundary b.boundary &&
     omapBeq (omapBeq (fun x y => x.target == y.target && x.creates == y.creates)) a.release b.release
 
-/-- What the cascade reads of a record, with each component's boundary path taken from its cascade
-entry, or from `placed` for a component the record holds none for. -/
-private def inputsOf (r : Record) (placed : String → String) : Option Inputs := do
+/-- What the cascade reads of a record: its Release's boundary tree, side table and Feature
+defaults, and the boundary path each component is placed under. A component's path is the one the
+record's `placement` holds; for a record without `placement`, the one in the component's cascade
+entry; and where the record holds neither, `placed`, which defaults to no boundary. -/
+def inputsOf (r : Record) (placed : String → String := fun _ => "") : Option Inputs := do
   let R ← r.release
   let side ← r.sideTable
   let D ← r.defaults
   let casc ← r.cascade
+  let fromEntry := fun id => ((casc.get? id).map (·.boundaryPath)).getD (placed id)
   return { release := R, sideTable := side, defaults := D,
-           boundaryPath := fun id => ((casc.get? id).map (·.boundaryPath)).getD (placed id) }
+           boundaryPath := fun id => match r.placement with
+             | some p => (p.get? id).getD (fromEntry id)
+             | none => fromEntry id }
 
 /-- The model's cascade for every component of a record's cascade, beside the record's own, or
 `none` where the record lacks an input or the model meets no such component. -/
