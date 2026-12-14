@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/cliplugin"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
 	"github.com/aggrega-ai/aggrega-cli/pkg/digest"
@@ -409,6 +410,12 @@ func newCLIPluginCmd(reg cliCommandReg, carried *pflag.FlagSet) (*cobra.Command,
 	if err := declarePluginCommandFlags(cmd, reg.flags, carried); err != nil {
 		return nil, err
 	}
+	// The command hands every argument to the plugin unparsed, so it declares
+	// them as any number of free arguments: the declaration is what the usage
+	// line and the assistant tool read, and the plugin keeps the parsing.
+	cliargs.Declare(cmd, cliargs.Positional{Forms: []cliargs.Form{
+		{Args: []cliargs.Arg{{Name: "argument", Optional: true, Repeated: true}}},
+	}}, nil)
 	return cmd, nil
 }
 

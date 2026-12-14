@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -789,4 +790,79 @@ func commandToolFor(t *testing.T, sp toolSpec) commandTool {
 	}
 	t.Fatalf("no command %s", sp.commandPath)
 	return commandTool{}
+}
+
+// TestAForwardingCommandToolForwardsItsArgumentsVerbatim asserts a command that
+// passes its arguments on is offered an unbounded `args` property, and that the
+// tool hands them on as a terminal user would type them: after the flag words
+// and with no double dash, which the plugin reading them would otherwise
+// receive. A command that parses its own flags keeps the double dash.
+func TestAForwardingCommandToolForwardsItsArgumentsVerbatim(t *testing.T) {
+	root := &cobra.Command{Use: "aggrega", Short: "the compiler"}
+	declare := func(c *cobra.Command) {
+		c.Flags().Bool("alien", false, "moo like an alien")
+		cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{
+			{Args: []cliargs.Arg{{Name: "argument", Optional: true, Repeated: true}}},
+		}}, nil)
+		root.AddCommand(c)
+	}
+	declare(&cobra.Command{Use: "moo", Short: "Moo", DisableFlagParsing: true, RunE: func(*cobra.Command, []string) error { return nil }})
+	declare(&cobra.Command{Use: "parsed", Short: "Parsed", RunE: func(*cobra.Command, []string) error { return nil }})
+
+	specs := map[string]toolSpec{}
+	for _, cs := range projectCommandSurface(root) {
+		if cs.Descriptor.Path == "aggrega" {
+			continue
+		}
+		sp := deriveCommandTool(cs.Descriptor, cs.ForwardsFlags)
+		specs[sp.name] = sp
+	}
+	surfaces := map[string]CommandSurface{}
+	for _, cs := range projectCommandSurface(root) {
+		surfaces[cs.Descriptor.Path] = cs
+	}
+	toolOf := func(path string) commandTool {
+		cs := surfaces[path]
+		return commandTool{
+			name:          commandToolName(cs.Descriptor.Path),
+			path:          commandArgvPath(cs.Descriptor.Path),
+			arguments:     commandArguments(cs.Descriptor),
+			positional:    cs.Descriptor.Positional,
+			forwardsFlags: cs.ForwardsFlags,
+		}
+	}
+
+	sp, ok := specs["cli-moo"]
+	if !ok {
+		t.Fatalf("no cli-moo tool derived: %v", specs)
+	}
+	var sc struct {
+		Properties map[string]struct {
+			MinItems *int `json:"minItems"`
+			MaxItems *int `json:"maxItems"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal([]byte(sp.inputSchema), &sc); err != nil {
+		t.Fatalf("schema does not parse: %v", err)
+	}
+	args, has := sc.Properties["args"]
+	if !has || args.MinItems != nil || args.MaxItems != nil {
+		t.Errorf("args must be offered with no bound: %s", sp.inputSchema)
+	}
+	if !strings.Contains(sp.description, "as written") {
+		t.Errorf("the description does not say the arguments reach the command as written: %s", sp.description)
+	}
+
+	supplied := map[string]json.RawMessage{
+		"alien": json.RawMessage(`true`),
+		"args":  json.RawMessage(`["--x","y"]`),
+	}
+	got, refused := toolOf("aggrega moo").argv(nil, supplied)
+	if refused != "" || !reflect.DeepEqual(got, []string{"moo", "--alien=true", "--x", "y"}) {
+		t.Errorf("forwarding argv = %q (refused %q); want [moo --alien=true --x y]", got, refused)
+	}
+	got, refused = toolOf("aggrega parsed").argv(nil, supplied)
+	if refused != "" || !reflect.DeepEqual(got, []string{"parsed", "--alien=true", "--", "--x", "y"}) {
+		t.Errorf("parsing argv = %q (refused %q); want [parsed --alien=true -- --x y]", got, refused)
+	}
 }

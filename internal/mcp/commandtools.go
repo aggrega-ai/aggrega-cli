@@ -507,6 +507,9 @@ func commandToolDescription(d clisurface.Descriptor, ct commandTool, operation s
 	if ct.takesPositionals() {
 		fmt.Fprintf(&b, "Positional arguments go in `%s`, in the order the command reads them: %s. ",
 			commandPositionalProperty, ct.positional.Usage())
+		if ct.forwardsFlags {
+			b.WriteString("They reach the command as written, flags included. ")
+		}
 	}
 	fmt.Fprintf(&b, "Every other property is one of the command's flags, sent under the flag's own words in snake_case. "+
 		"Read `cli://%s` for the command's full help.", strings.Join(ct.path, "/"))
@@ -849,9 +852,14 @@ func (ct commandTool) argv(serverFlags []string, supplied map[string]json.RawMes
 			return nil, fmt.Sprintf("%s: the %q property %s", ct.name, commandPositionalProperty, err.Error())
 		}
 		if len(positionals) > 0 {
-			// The bare double dash ends flag parsing, so a positional value that
-			// begins with a dash is read as a value rather than as a flag.
-			argv = append(argv, "--")
+			// A command that parses its flags reads a bare double dash as the end
+			// of them, so a positional value that begins with a dash is read as a
+			// value rather than as a flag. A command that forwards its arguments
+			// hands the dash on to whatever reads them, which a terminal user
+			// typing the same arguments never sends, so it gets none.
+			if !ct.forwardsFlags {
+				argv = append(argv, "--")
+			}
 			argv = append(argv, positionals...)
 		}
 	}

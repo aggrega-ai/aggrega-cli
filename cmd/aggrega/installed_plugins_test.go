@@ -9,12 +9,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/internal/registryindex"
 	"github.com/aggrega-ai/aggrega-cli/internal/registryops"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
@@ -299,6 +301,40 @@ func TestConfiguredCLIPlugin_DeclaredFlagsForwardRawArgv(t *testing.T) {
 	}
 	if got, want := strings.Join(d.gotArgv, " "), "--alien extra --unknown-to-cobra"; got != want {
 		t.Fatalf("forwarded argv = %q; want the raw vector %q", got, want)
+	}
+}
+
+// TestConfiguredCLIPlugin_DeclaresTheArgumentsItForwards proves a configured
+// CLI plugin command declares the arguments it hands on, so the usage line
+// shows them and a surface reading the declaration (the assistant tool) offers
+// them, while flag parsing stays with the plugin.
+func TestConfiguredCLIPlugin_DeclaresTheArgumentsItForwards(t *testing.T) {
+	// Not parallel: mutates process-global cliPluginRegistrations, resolvedDisplay seams other tests read.
+	withRegistrationWarnings(t)
+	withCLIRegistrations(t, []cliCommandReg{
+		{name: "moo", short: "make the cow moo", uri: "oci://example/moo:v1", digest: "pinned-digest"},
+	})
+	withCLIDigest(t, "pinned-digest", nil)
+	d := &fakeDispatcher{code: 0}
+	withDispatcher(t, d)
+
+	root := newRootCmd()
+	cmd, _, err := root.Find([]string{"moo"})
+	if err != nil || cmd.Name() != "moo" {
+		t.Fatalf("find moo: %v (%v)", err, cmd)
+	}
+	want := cliargs.Positional{Forms: []cliargs.Form{{Args: []cliargs.Arg{{Name: "argument", Optional: true, Repeated: true}}}}}
+	got, declared := cliargs.Of(cmd)
+	if !declared || !reflect.DeepEqual(got, want) {
+		t.Fatalf("declaration = %+v (declared %v); want %+v", got, declared, want)
+	}
+	if cmd.Use != "moo [<argument>...]" {
+		t.Fatalf("Use = %q; want %q", cmd.Use, "moo [<argument>...]")
+	}
+	for _, args := range [][]string{nil, {"one"}, {"--x", "y", "z"}} {
+		if err := cmd.Args(cmd, args); err != nil {
+			t.Errorf("the validator refused %q: %v", args, err)
+		}
 	}
 }
 

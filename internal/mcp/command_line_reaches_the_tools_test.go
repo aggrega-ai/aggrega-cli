@@ -181,8 +181,8 @@ func TestACommandToolRunsItsCommandUnderTheServersCommandLine(t *testing.T) {
 			tool:       "cli-relay",
 			server:     workspaceconfig.FlagOverlay{ConfigPath: "/g.yaml", Offline: &on},
 			call:       map[string]any{"args": []string{"x"}},
-			wantArgv:   []string{"relay", "--", "x"},
-			wantParsed: parsedGlobals{forwarded: "-- x"},
+			wantArgv:   []string{"relay", "x"},
+			wantParsed: parsedGlobals{forwarded: "x"},
 		},
 		{
 			name:       "the root the server serves reaches a command for a call naming no workspace",
@@ -230,8 +230,8 @@ func TestACommandToolRunsItsCommandUnderTheServersCommandLine(t *testing.T) {
 			served:     served,
 			server:     workspaceconfig.FlagOverlay{Offline: &on},
 			call:       map[string]any{"args": []string{"x"}},
-			wantArgv:   []string{"relay", "--", "x"},
-			wantParsed: parsedGlobals{forwarded: "-- x"},
+			wantArgv:   []string{"relay", "x"},
+			wantParsed: parsedGlobals{forwarded: "x"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
