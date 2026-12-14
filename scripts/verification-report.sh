@@ -7,20 +7,25 @@
 #   1. `lake build` in verification/, which checks every proof and runs the
 #      audit that refuses an unproven theorem;
 #   2. the report executable, `lake exe aggrega-model-report`, which prints each
-#      theorem the audit lists with its statement and its axioms, and the routes
-#      the theorems do not cover or cover as declared routes;
+#      theorem the audit lists with its statement and its axioms, the routes
+#      the theorems do not cover or cover as declared routes, and what the
+#      flattening and cascade models take as given;
 #   3. the bridge tests, `go test -tags verification -run '^TestDifferentialModel'
 #      -count=1 -timeout 120m -json ./cmd/aggrega`, which hold the compiler to
 #      the model over the example corpus and over generated inputs, and take
-#      tens of minutes;
+#      tens of minutes. They compare the flattened composition, the connections,
+#      each component's attachment cascade and the build's verdict, beside the
+#      graph, edge, pipe, uses, stamp and output sections they compared before;
 #   4. a summary that reads the `differential:` line each bridge test logs: the
-#      records it compared and the sections it compared. A halting Release
+#      records it compared and the sections it compared, those listed above
+#      among them. A halting Release
 #      compares only the sections its build reached, so the counts are what the
 #      lines give and not a count of every section of every Release.
 #
 # The report goes to standard output, as Markdown: the aggrega-cli commit and
 # whether the working tree differs from it, the Lean toolchain, the theorems, the
-# routes, and the counts per bridge test. Progress and failures go to standard
+# routes, what the flattening and cascade models take as given, and the counts per
+# bridge test. Progress and failures go to standard
 # error. Run it with lake, lean, go, jq and git on the PATH; with no lake there, the
 # elan in ELAN_HOME, or in ~/.elan, is used. The bridge needs the compiler binary
 # and the sibling repositories the verification tests name.
@@ -127,5 +132,5 @@ toolchain="$(tr -d '\n' <verification/lean-toolchain), $(cd verification && lake
   echo "| --- | --- | --- |"
   echo "$counts"
   echo
-  echo "A Release whose build halts compares the sections its build reached; the counts are the lines the tests logged."
+  echo "The tests compare the flattened composition, the connections, each component's attachment cascade and the build's verdict, beside the sections they compared before. A Release whose build halts compares the sections its build reached; the counts are the lines the tests logged."
 }
