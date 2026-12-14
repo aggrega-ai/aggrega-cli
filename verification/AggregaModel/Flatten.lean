@@ -48,6 +48,18 @@ reaches, are no record of a build, and `compose` refuses them as `Halt.unfollowe
 
 ## What is outside
 
+Templates and Parameter Hoisting are outside the model. An Aggregate declares a parameter and
+references it, the Release fulfils it, and resolution interpolates the references; the model reads
+the documents after resolution interpolated the parameter values the Release fulfils, and evaluates
+no template.
+
+The documents arrive normalised: the model reads each in the canonical form the compiler gives it,
+and does not normalise.
+
+The `active` literal's reading is outside the model. The record carries a toggle as absent, a
+boolean, or the literal as written; how the compiler reads a document's text into one of those is
+not modelled, and the model halts on a literal that is not a boolean.
+
 The module loader is outside the model: which document a type reference names, its parameters, and
 why a load fails. The build halts on every failed load with `sub-aggregate-not-loadable` (E0072),
 the loader's own condition carried beside it, and the model names E0072 alone. A loader that

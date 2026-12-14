@@ -13,22 +13,22 @@
 #   3. the bridge tests, `go test -tags verification -run '^TestDifferentialModel'
 #      -count=1 -timeout 120m -json ./cmd/aggrega`, which hold the compiler to
 #      the model over the example corpus and over generated inputs, and take
-#      tens of minutes. They compare the flattened composition, the connections,
-#      each component's attachment cascade and the build's verdict, beside the
-#      graph, edge, pipe, uses, stamp and output sections they compared before;
+#      tens of minutes. They compare the flattened composition, the
+#      connections, each component's attachment cascade and the build's
+#      verdict, and the graph's sections: nodes, edges, IR edges, pipes, uses,
+#      the stamp and the outputs;
 #   4. a summary that reads the `differential:` line each bridge test logs: the
-#      records it compared and the sections it compared, those listed above
-#      among them. A halting Release
+#      records it compared and the sections it compared. A halting Release
 #      compares only the sections its build reached, so the counts are what the
 #      lines give and not a count of every section of every Release.
 #
 # The report goes to standard output, as Markdown: the aggrega-cli commit and
 # whether the working tree differs from it, the Lean toolchain, the theorems, the
-# routes, what the flattening and cascade models take as given, and the counts per
-# bridge test. Progress and failures go to standard
-# error. Run it with lake, lean, go, jq and git on the PATH; with no lake there, the
-# elan in ELAN_HOME, or in ~/.elan, is used. The bridge needs the compiler binary
-# and the sibling repositories the verification tests name.
+# routes, what the flattening and cascade models take as given, and the counts
+# per bridge test. Progress and failures go to standard error. Run it with lake,
+# lean, go, jq and git on the PATH; with no lake there, the elan in ELAN_HOME, or
+# in ~/.elan, is used. The bridge needs the compiler binary and the sibling
+# repositories the verification tests name.
 #
 # On a failed step it names the step on standard error and exits with that
 # step's code; for a failed bridge test it prints the failing test and its
@@ -132,5 +132,5 @@ toolchain="$(tr -d '\n' <verification/lean-toolchain), $(cd verification && lake
   echo "| --- | --- | --- |"
   echo "$counts"
   echo
-  echo "The tests compare the flattened composition, the connections, each component's attachment cascade and the build's verdict, beside the sections they compared before. A Release whose build halts compares the sections its build reached; the counts are the lines the tests logged."
+  echo "The tests compare the flattened composition, the connections, each component's attachment cascade and the build's verdict, and the graph's sections: nodes, edges, IR edges, pipes, uses, the stamp and the outputs. A Release whose build halts compares the sections its build reached; the counts are the lines the tests logged."
 }

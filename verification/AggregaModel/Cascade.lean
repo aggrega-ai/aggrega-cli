@@ -41,8 +41,7 @@ component is placed under. In order:
 
 A side-table entry makes a contribution an annotation's expansion only where its annotation key is
 not empty: an entry holding only what a plugin injected leaves an attachment its author wrote
-explicit. The annotation expansion itself is outside the model; the model reads what it wrote, the
-documents and the side table, as the build hands them to the cascade.
+explicit.
 
 A contribution's inject block is the block as written, converted (`convertInject`): per mechanism,
 each entry's value where it writes one, else the provides key it names, a key written twice taking
@@ -62,6 +61,21 @@ two of one kind the scope decides (`outranks`): authority first, then reach. The
 where none of those beats it; taking it drops the provenance of the leaves it replaces and keeps one
 expansion it replaced, the one at its own segments, else the first in the order the pillar holds its
 leaves. A leaf's provenance is keyed by its segments joined by `.`.
+
+## What is outside
+
+- Placement: each component's boundary path is an input the record carries. The model does not
+  derive which boundary a component sits under.
+- Annotation expansion and transforms: the model reads what they wrote, the documents and the side
+  table, as the build hands them to the cascade. The side table is an input.
+- The facts the catalog gives: each Feature type's declared defaults, and the type a contribution
+  names, are inputs the record carries.
+- The checks over the merged attachments: after the cascade the build checks each merged
+  attachment's values and infrastructure against the schema its Feature declares
+  (`validateNodeAttachments`), the slot-shape rule over the fills a broader scope contributed
+  (`validateContributedFillSlots`), and the attachment socket rule over the dependency blocks an
+  entry with no type wrote (`validateInheritedAttachmentSockets`). The model gives the attachments
+  and does not ask these rules.
 -/
 
 namespace Cascade

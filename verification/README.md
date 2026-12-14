@@ -13,15 +13,16 @@ states what the theorems say and what they do not cover.
   `Theorems/Cascade.lean` state what those two keep.
 - `AggregaModel/Record.lean`: the capture record's layout and its reader. The Go side writes the record; the model
   reads it. Besides the graph's sections, the record holds the composition (the documents flattening read and the
-  composition it built), each component's placement, the cascade's inputs (the Release's boundary tree, the annotation
-  side table and the Feature defaults) and the cascade (each component's contributions and attachments).
+  composition it built), each component's placement, the cascade's inputs (the attachment names each component held before
+  annotation expansion ran, the Release's boundary tree, the annotation side table and the Feature defaults) and the
+  cascade (each component's contributions and attachments).
 - `AggregaModel/Audit.lean`: the list of theorems, by full name. Building it fails when a listed theorem is not
   proved, rests on an axiom beyond `propext`, `Classical.choice` and `Quot.sound`, or when the model declares an
   axiom.
 - `Main.lean`: `aggrega-model`, which reads a record and answers each section from the model: the composition, the
   connections, each component's attachment cascade and the build's verdict, beside the graph's sections.
-- `Report.lean`: `aggrega-model-report`, which prints each listed theorem with its statement and axioms, the routes the theorems do not
-  cover, and what the flattening and cascade models take as given.
+- `Report.lean`: `aggrega-model-report`, which prints each listed theorem with its statement and axioms, the routes
+  beyond a component's own connections, and what the flattening and cascade models take as given.
 
 ## Build
 
@@ -43,7 +44,7 @@ runs the proofs, the report and these tests, and prints one Markdown report; `sc
 states its contract.
 
 The comparison covers the flattened composition, the connections, each component's attachment cascade and the build's
-verdict, beside the sections it compared before. It cannot exercise the authority half of the cascade's ranking
+verdict, and the graph's sections: nodes, edges, IR edges, pipes, uses, the stamp and the outputs. It cannot exercise the authority half of the cascade's ranking
 (`Cascade.outranks`): on every record the compiler produces, the contributions to one leaf share one authority. A
 module's component reads only its module's document, a root component reads only the root Aggregate, and the Release
 writes infrastructure only. The theorem still states and proves the ranking.

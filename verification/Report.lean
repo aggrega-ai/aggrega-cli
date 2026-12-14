@@ -9,8 +9,9 @@ import AggregaModel.Audit
 
 `aggrega-model-report` prints, in Markdown, every theorem `Audit.theorems` lists, with its
 statement and the axioms it rests on, then the routes the theorems do not cover or cover as a
-declared route, and then what the flattening and cascade models take as given. It reads the one list the audit reads and imports the built library, so it needs
-the library's build output on the search path: run it through `lake exe aggrega-model-report`.
+declared route, and then what the flattening and cascade models take as given. It reads the one
+list the audit reads and imports the built library, so it needs the library's build output on the
+search path: run it through `lake exe aggrega-model-report`.
 
 It exits 0 when it printed the report, and 1, printing the audit's findings on standard error and
 nothing on standard output, when the audit refuses: it calls `Audit.findings`, the function the
@@ -52,17 +53,17 @@ structure Given where
   /-- What the model reads in its place, and where it stops. -/
   taken : String
 
-/-- What the flatten and cascade models take as given. Each item is argued in the module docs of
-`AggregaModel.Flatten` and `AggregaModel.Cascade`. This list restates those docs on purpose, as the
-report's data: the prose there is the argument and this list is what the report prints, and the two
-are kept as a pair. -/
+/-- What the flattening and cascade models take as given. Each item is argued under "What is
+outside" in the module docs of `AggregaModel.Flatten` and `AggregaModel.Cascade`. This list
+restates those entries on purpose, as the report's data: the prose there is the argument and this
+list is what the report prints, and the two are kept as a pair. -/
 def given : List Given := [
   { item := "Templates and Parameter Hoisting"
-    taken := "the model reads the documents as the build holds them, after the Release's parameters were hoisted into the Aggregate and its templates evaluated; it does not evaluate either" },
+    taken := "the model reads the documents after resolution interpolated the parameter values the Release fulfils; it evaluates no template" },
   { item := "The module loader"
     taken := "which document a type reference names, its parameters and why a load fails are outside; the build halts on every failed load with `sub-aggregate-not-loadable` (E0072), and the model names E0072 alone" },
   { item := "Normalisation"
-    taken := "the model reads each document in the canonical form the compiler gives it; a loader that returns neither a document nor a failure breaks an invariant the compiler checks (`aggregate-not-in-canonical-form`, E0075), which is outside the model" },
+    taken := "the documents arrive normalised: the model reads each in the canonical form the compiler gives it and does not normalise; a loader that returns neither a document nor a failure breaks an invariant the compiler checks (`aggregate-not-in-canonical-form`, E0075), which is outside the model" },
   { item := "The `active` literal's reading"
     taken := "the record carries a toggle as absent, a boolean, or the literal as written; how the compiler reads a document's text into one of those is outside the model, which halts on a literal that is not a boolean" },
   { item := "Placement"
@@ -72,7 +73,7 @@ def given : List Given := [
   { item := "The facts the catalog gives"
     taken := "each Feature type's declared defaults, and the type a contribution names, are inputs the record carries" },
   { item := "The checks over the merged attachments"
-    taken := "the model gives the attachments the cascade assembles; the checks the build runs over them afterwards are outside it" }
+    taken := "the model gives the attachments the cascade assembles; the build then checks each against the schema its Feature declares, the slot-shape rule over fills a broader scope contributed and the attachment socket rule over inherited dependency blocks, and the model asks none of them" }
 ]
 
 /-- The theorem's name, statement and axioms, as a Markdown section. -/
