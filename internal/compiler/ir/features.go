@@ -1488,7 +1488,7 @@ func recordLeafOwners(
 // that leaf by the same two rules, and takes it only when none of them beats it.
 // Where it takes, the leaves it replaced lose their provenance and owners, and
 // one suppressed annotation is retained: the one at its own path, else the first
-// in provenance order.
+// in the order the pillar's tree holds the leaves.
 //
 // A leaf with provenance but no recorded owner falls back to the zero
 // leafOwner, whose scope outranks nothing — so the incoming contribution
