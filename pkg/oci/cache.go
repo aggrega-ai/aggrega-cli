@@ -282,7 +282,7 @@ func readCachedSignatureBundle(workspaceRoot, cacheDir, bundleDigest string) (st
 	}
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return path, nil, fmt.Errorf("cached signature bundle %s is missing: %w: %w", path, ErrSignatureBundleDigestMismatch(), err)
+		return path, nil, fmt.Errorf("cached signature bundle %s is missing: %w", path, missingBundleError{})
 	}
 	if err != nil {
 		return path, nil, fmt.Errorf("cached signature bundle %s is unreadable: %w", path, ErrSignatureBundleDigestMismatch())
@@ -293,6 +293,18 @@ func readCachedSignatureBundle(workspaceRoot, cacheDir, bundleDigest string) (st
 	}
 	return path, b, nil
 }
+
+// missingBundleError is the bundle-digest condition for a bundle that is not in
+// the cache. It unwraps to that one condition, so a wrapper's text stays on the
+// chain a reader sees, and it also matches fs.ErrNotExist for a caller that
+// tells a missing file from a present one that hashes differently.
+type missingBundleError struct{}
+
+func (missingBundleError) Error() string { return "no such file" }
+
+func (missingBundleError) Unwrap() error { return ErrSignatureBundleDigestMismatch() }
+
+func (missingBundleError) Is(target error) bool { return target == fs.ErrNotExist }
 
 // RecordedBundle is a recorded signature fact as HoldRecordedSignature holds it:
 // the digest the fact records for its cached signature bundle, and the file that
