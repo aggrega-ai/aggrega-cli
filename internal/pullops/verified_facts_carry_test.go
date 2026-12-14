@@ -6,6 +6,7 @@ package pullops
 import (
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
 )
 
@@ -46,7 +47,7 @@ func TestCarryForwardVerifiedFactsAcrossAnUnchangedPin(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			carryForwardVerifiedFacts(tc.now, tc.prior)
+			carryForwardVerifiedFacts(tc.now, tc.prior, closure.Closure{Entities: []closure.ResolvedRef{{URI: uri, ResolutionPath: closure.ResolutionPathCache}}})
 			got := tc.now.Entities[0]
 			if got.Signature != tc.wantSig {
 				t.Errorf("signature = %+v; want %+v", got.Signature, tc.wantSig)
@@ -72,7 +73,17 @@ func TestCarryForwardVerifiedFactsAcrossAnUnchangedPin(t *testing.T) {
 			}
 		}
 		now := build(nil, nil)
-		carryForwardVerifiedFacts(now, build(sig, dep))
+		served := func(uri string) closure.ResolvedLibrary {
+			return closure.ResolvedLibrary{URI: uri, ResolutionPath: closure.ResolutionPathRegistry}
+		}
+		carryForwardVerifiedFacts(now, build(sig, dep), closure.Closure{
+			Entities:          []closure.ResolvedRef{{URI: "e", ResolutionPath: closure.ResolutionPathRegistry}},
+			SchemaLibraries:   []closure.ResolvedLibrary{served("s")},
+			MappingLibraries:  []closure.ResolvedLibrary{served("m")},
+			WorkloadLibraries: []closure.ResolvedLibrary{served("w")},
+			ArtifactLibraries: []closure.ResolvedLibrary{served("a")},
+			Plugins:           []closure.ResolvedRef{{URI: "p", ResolutionPath: closure.ResolutionPathRegistry}},
+		})
 		rows := now.VerifiedFactRows()
 		if len(rows) != 6 {
 			t.Fatalf("the fixture builds one row per fact-bearing section; got %d rows", len(rows))
@@ -83,4 +94,33 @@ func TestCarryForwardVerifiedFactsAcrossAnUnchangedPin(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestCarryForwardDropsTheSignatureOfARowNoRegistryServed pins that a prior
+// signature is carried only onto a row whose bytes a registry served: row A is
+// now served by a local catalog directory, so no registry signature speaks for it,
+// and row B is served from the registry's content cache, so it keeps its own.
+func TestCarryForwardDropsTheSignatureOfARowNoRegistryServed(t *testing.T) {
+	t.Parallel()
+	sigA := &lockfile.VerifiedSignature{Mode: "keyed", Identity: "publisher", BundleDigest: "sha256:bundle-a"}
+	sigB := &lockfile.VerifiedSignature{Mode: "keyed", Identity: "publisher", BundleDigest: "sha256:bundle-b"}
+	dep := &lockfile.DeprecationRecord{Message: "use 2.0.0", Severity: "warning"}
+	rows := func(a, b *lockfile.VerifiedSignature, d *lockfile.DeprecationRecord) *lockfile.Lockfile {
+		return &lockfile.Lockfile{Entities: []lockfile.Entity{
+			{Kind: "component", URI: "test/a:1.0.0", Digest: "sha256:a", ManifestDigest: "sha256:ma", Signature: a, Deprecation: d},
+			{Kind: "component", URI: "test/b:1.0.0", Digest: "sha256:b", ManifestDigest: "sha256:mb", Signature: b, Deprecation: d},
+		}}
+	}
+	cl := closure.Closure{Entities: []closure.ResolvedRef{
+		{URI: "test/a:1.0.0", KindHint: "component", Digest: "sha256:a", ManifestDigest: "sha256:ma", ResolutionPath: closure.ResolutionPathCatalog},
+		{URI: "test/b:1.0.0", KindHint: "component", Digest: "sha256:b", ManifestDigest: "sha256:mb", ResolutionPath: closure.ResolutionPathCache},
+	}}
+	now := rows(nil, nil, nil)
+	carryForwardVerifiedFacts(now, rows(sigA, sigB, dep), cl)
+	if got := now.Entities[0]; got.Signature != nil || got.Deprecation != nil {
+		t.Errorf("row served by a local catalog: signature=%+v deprecation=%+v; want neither", got.Signature, got.Deprecation)
+	}
+	if got := now.Entities[1]; got.Signature != sigB || got.Deprecation != dep {
+		t.Errorf("row served by the registry cache: signature=%+v deprecation=%+v; want both carried", got.Signature, got.Deprecation)
+	}
 }

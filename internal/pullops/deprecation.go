@@ -10,6 +10,7 @@ import (
 	"io"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/registryindex"
+	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 	"github.com/aggrega-ai/aggrega-cli/pkg/deprecation"
 	"github.com/aggrega-ai/aggrega-cli/pkg/egress/livetrust"
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
@@ -166,9 +167,17 @@ func discoverClosureDeprecations(
 // found the fact and lose it on the next warm-cache re-pull — a section-shaped
 // gap that no single pull can show.
 //
+// A fact is carried only onto a row whose bytes a registry served
+// (closure.AcquiredFromRegistry, the rule the signature pass reads through
+// signatureQuestions): a registry signature and a registry's deprecation marker
+// speak for bytes a registry gave, and nothing asks a registry about a row a local
+// catalog directory, the compiler's own copy or the Release served. A fact carried
+// onto such a row would be recorded with nothing behind it, and the build would
+// then refuse it. A row the closure does not name carries nothing.
+//
 // A nil prior is a no-op: the first pull has nothing to carry forward, and
 // neither does a full refresh, which deliberately reads no prior pin set.
-func carryForwardVerifiedFacts(lf *lockfile.Lockfile, prior *lockfile.Lockfile) {
+func carryForwardVerifiedFacts(lf *lockfile.Lockfile, prior *lockfile.Lockfile, cl closure.Closure) {
 	if prior == nil {
 		return
 	}
@@ -177,9 +186,20 @@ func carryForwardVerifiedFacts(lf *lockfile.Lockfile, prior *lockfile.Lockfile) 
 	for _, row := range priorRows {
 		priorByKey[row.Key()] = row
 	}
+	var served map[lockfile.RowKey]bool
+	for _, axis := range cl.VerifiableAxes() {
+		for _, ref := range axis.Refs {
+			if closure.AcquiredFromRegistry(ref.ResolutionPath) {
+				if served == nil {
+					served = make(map[lockfile.RowKey]bool)
+				}
+				served[lockfile.RowKeyFor(axis, ref)] = true
+			}
+		}
+	}
 	for _, row := range lf.VerifiedFactRows() {
 		p, ok := priorByKey[row.Key()]
-		if !ok || !samePin(p, row) {
+		if !ok || !served[row.Key()] || !samePin(p, row) {
 			continue
 		}
 		if row.Signature() == nil && p.Signature() != nil {

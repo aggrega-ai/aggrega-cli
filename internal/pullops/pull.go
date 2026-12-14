@@ -1439,7 +1439,9 @@ func Run(ctx context.Context, cfg Config) (Result, error) {
 			// verification runs. An entry the content cache served that carries its
 			// facts is not verified or re-discovered below, because both passes read
 			// the registry and a cache hit does not touch it; the prior facts hold for a
-			// pin that is unchanged. An entry fetched from the registry is verified and
+			// pin that is unchanged, and only on a row whose bytes a registry served: a
+			// row a local catalog directory served carries no registry signature, so
+			// nothing is carried onto it. An entry fetched from the registry is verified and
 			// re-discovered below, and so is a cache-served one a build would refuse —
 			// its row still records no signature where one is required, or records one
 			// the build does not accept; what that finds overwrites whatever was
@@ -1447,7 +1449,7 @@ func Run(ctx context.Context, cfg Config) (Result, error) {
 			// Without this, a warm re-pull — or a build's honoring automatic fill —
 			// would silently drop a recorded signature and a recorded deprecation, the
 			// second of which masks a deprecated dependency.
-			carryForwardVerifiedFacts(lf, pinReuse.Prior)
+			carryForwardVerifiedFacts(lf, pinReuse.Prior, cl)
 			// Carry forward the prior lockfile's external-input pins. These are
 			// render-time external-input pins, not part of the catalog closure
 			// buildLockfile materialises, so this operation would otherwise assemble a

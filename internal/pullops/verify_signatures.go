@@ -149,7 +149,7 @@ func lockfileSignatureDifferences(ctx context.Context, loaded *lockfile.Lockfile
 	// the pins have just been held to the resolution, so each row's reference,
 	// version and content digest are the loaded file's own.
 	would := buildLockfile(releasePath, cl, nil, nil, nil, nil, nil)
-	carryForwardVerifiedFacts(would, loaded)
+	carryForwardVerifiedFacts(would, loaded, cl)
 	questions, err := signatureQuestions(would, cl, wsCfg, workspaceRoot, cacheDir)
 	if err != nil {
 		return nil, err

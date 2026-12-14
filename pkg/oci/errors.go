@@ -327,7 +327,7 @@ func ErrSignatureBundleDigestMismatch() error { return errSignatureBundleDigestM
 
 var errSignatureBundleDigestMismatch = cerrors.Register("signature-bundle-digest-mismatch", cerrors.Meta{
 	ShortCode: "E0144",
-	Message:   "cached signature bundle does not match its recorded digest",
+	Message:   "cached signature bundle is missing or does not match its recorded digest",
 	RulePlace: cerrors.NotARule("A cached signature bundle a lockfile row records is missing, unreadable, or hashes to " +
 		"something other than the digest the row recorded. The blob is read and re-hashed when the " +
 		"comparison runs, so what it reports is an integrity comparison that did not hold."),

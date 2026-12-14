@@ -6,6 +6,7 @@ package oci
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -280,6 +281,9 @@ func readCachedSignatureBundle(workspaceRoot, cacheDir, bundleDigest string) (st
 		return path, nil, err
 	}
 	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return path, nil, fmt.Errorf("cached signature bundle %s is missing: %w: %w", path, ErrSignatureBundleDigestMismatch(), err)
+	}
 	if err != nil {
 		return path, nil, fmt.Errorf("cached signature bundle %s is unreadable: %w", path, ErrSignatureBundleDigestMismatch())
 	}
