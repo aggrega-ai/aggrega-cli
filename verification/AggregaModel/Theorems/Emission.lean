@@ -397,11 +397,12 @@ private theorem blockEntries_nodup (C : Connections) : (blockEntries C).Nodup :=
 
 /-- The record lists each component once. -/
 structure ComponentsOnce (C : Connections) : Prop where
-  /-- No two of the record's components share an identity. The capture writes the keys of the
-  ordered map flattening builds, so this holds by construction. Where two declarations would take
-  one identity, flattening keeps the later, and `subsystem-component-identity-collision` (E0294)
-  refuses the pair; flattening halts where a module's component meets another under one identity,
-  as `sub-aggregate-name-collision` (E0073). -/
+  /-- No two of the record's components share an identity. `Flatten.components_once` proves it of
+  the connections the model derives from the documents the build read, and the comparison with the
+  compiler holds the captured connections to them. Where two declarations would take one identity,
+  flattening keeps the later, and `subsystem-component-identity-collision` (E0294) refuses the
+  pair; flattening halts where a module's component meets another under one identity, as
+  `sub-aggregate-name-collision` (E0073). -/
   ids_distinct : (C.nodes.map (·.id)).Nodup
 
 private theorem releaseKeys_nodup {C : Connections} (hC : ComponentsOnce C) :

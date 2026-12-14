@@ -85,7 +85,16 @@ def theorems : List Name := [
   `Order.resolve_perm_invariant,
   `Order.encode_eq,
   `Order.encode_injective,
-  `Order.read_encode
+  `Order.read_encode,
+  `Flatten.nodes_exactly_active_authored,
+  `Flatten.pruned_exactly_inactive,
+  `Flatten.author_order,
+  `Flatten.ids_distinct,
+  `Flatten.components_once,
+  `Flatten.exports_resolved,
+  `Flatten.scope_features,
+  `Flatten.verdict_exact,
+  `Flatten.enumeration_independent
 ]
 
 /-- The axioms a listed theorem may rest on. -/

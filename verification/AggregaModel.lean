@@ -9,6 +9,8 @@ import AggregaModel.Wiring
 import AggregaModel.Theorems.Wiring
 import AggregaModel.Emission
 import AggregaModel.Theorems.Emission
+import AggregaModel.Flatten
+import AggregaModel.Theorems.Flatten
 import AggregaModel.Order
 import AggregaModel.Theorems.Order
 

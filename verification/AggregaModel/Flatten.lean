@@ -1,0 +1,452 @@
+-- SPDX-License-Identifier: Apache-2.0
+-- Copyright 2026 Cognitio s.r.l.
+
+import AggregaModel.Emission
+
+/-!
+# Flattening
+
+`compose` flattens the Aggregate documents a build read into one composition, as
+`flattenAggregate` and `flattenSubsystems` do; `flatten` gives the composition in the record's
+layout, and `verdict` the halt the build meets in flattening or in the rule asked right after it.
+`connectionsOf` derives from the composition the connection entries the edge pass reads.
+
+## The walk
+
+The walk reads one document at a time (`walk`). In each it does two passes, each in the order the
+document writes things:
+
+1. Its subsystem tree, depth first (`instances`): in each subsystem, its own components, then the
+   subsystems nested in it. A component's identity is its name behind the prefix of the module that
+   contributes it (`Emission.qualified`). A component whose own toggle is false is removed and
+   listed as pruned; one whose toggle keeps it is added, its declaration is recorded under its
+   identity, and its attachments are recorded under it (`visit`). Where two subsystems of one
+   document declare a component under one identity, the composition keeps the later declaration at
+   the place of the first, every declaration is recorded, and its attachments are appended to the
+   first's; the rule asked after flattening refuses the pair.
+2. Its imports (`importsLoop`). An import whose toggle is false is skipped whole: its module is not
+   loaded, so nothing it declares is a node or pruned. For an import the toggle keeps, the walk
+   halts where its type is the type of a module on the import's own branch, then reads the module's
+   document, walks it, and merges what it built (`mergeChild`): its components, halting where one
+   meets an identity the composition already holds; its declarations, attachments, pruned
+   components and modules; and its export aliases, each resolved to the node it names
+   (`resolveExportTarget`), then the aliases the modules nested in it export.
+
+A module more than `maxModuleDepth` levels below the root halts the walk as it is entered.
+
+## The documents as the record holds them
+
+The record lists the documents in the order the build read them: the root Aggregate's first, then
+each module's right after it loaded and before the walk entered it. A build that flattens more than
+once records its last flattening. The walk reads that list as it goes. At an import the toggle
+keeps and that repeats no type on its branch, the next document is the module's: its prefix is the
+import's name behind the importing document's prefix, its type is the import's, and the file that
+imported it is the importing document's. Where the list holds no further document, the build could
+not load the module, which halts it with `sub-aggregate-not-loadable` (E0072). Documents that do
+not follow the walk, a document of another module where one is due or a document the walk never
+reaches, are no record of a build, and `compose` refuses them as `Halt.unfollowed`.
+
+## What is outside
+
+The module loader is outside the model: which document a type reference names, its parameters, and
+why a load fails. The build halts on every failed load with `sub-aggregate-not-loadable` (E0072),
+the loader's own condition carried beside it, and the model names E0072 alone. A loader that
+returns neither a document nor a failure breaks an internal invariant the compiler checks,
+`aggregate-not-in-canonical-form` (E0075), which is outside the model too; so are a cancelled build
+and the halts a build raises between flattening and the rule over declarations. The model reads a
+build that loads its modules, as every production build does.
+
+The aliases a false toggle left without a component are dropped, and the edges' targets are resolved
+through the table that remains, after flattening (`topology.BuildContext`). The record holds the
+export table as flattening returned it, before the drop, in both its sections, and the drop and the
+retarget are `Emission.liveExport` and `Emission.retarget` over the connections `connectionsOf`
+derives.
+-/
+
+namespace Flatten
+
+open Emission (qualified)
+
+/-- How many levels of modules flattening follows below the root Aggregate, which is level zero:
+the compiler's `MaxModuleDepth`, 10. A module eleven levels down halts the build. -/
+def maxModuleDepth : Nat := 10
+
+/-- Why the walk stops: a halt the build raises in flattening or right after it, or documents that
+do not follow the walk. -/
+inductive Halt where
+  /-- `active-toggle-not-a-boolean` (E0067): a toggle the walk reads is neither absent nor a
+  boolean. -/
+  | activeToggleNotABoolean
+  /-- `sub-aggregate-nesting-depth-exceeded` (E0068): a module sits more than `maxModuleDepth`
+  levels below the root. -/
+  | nestingDepthExceeded
+  /-- `sub-aggregate-not-loadable` (E0072): an import repeats the type of a module on its own
+  branch, or the module it names was not loaded. -/
+  | notLoadable
+  /-- `sub-aggregate-name-collision` (E0073): a module's component takes an identity the
+  composition already holds. -/
+  | nameCollision
+  /-- `reexport-cycle` (E0070): following an export alias through the aliases of the modules below
+  it comes back to an alias already passed. -/
+  | reexportCycle
+  /-- `subsystem-component-identity-collision` (E0294): two declarations in one document take one
+  identity. The rule raising it is asked once flattening has returned. -/
+  | identityCollision
+  /-- Not a halt a build raises: the documents do not follow the walk, so they are no record of a
+  build, and the reason says where. -/
+  | unfollowed (reason : String)
+  deriving DecidableEq, Inhabited
+
+/-- The short code of the condition a halt names; none for documents that do not follow the
+walk. -/
+def Halt.code : Halt → Option String
+  | .activeToggleNotABoolean => some "E0067"
+  | .nestingDepthExceeded => some "E0068"
+  | .notLoadable => some "E0072"
+  | .nameCollision => some "E0073"
+  | .reexportCycle => some "E0070"
+  | .identityCollision => some "E0294"
+  | .unfollowed _ => none
+
+/-! ## Toggles -/
+
+/-- Whether a toggle keeps the entity it is written on: one not written does, and a boolean says.
+It is the presence `ActiveLiteral` reads. -/
+def keeps : Active → Bool
+  | .absent => true
+  | .written b => b
+  | .invalid _ => false
+
+/-- Whether a toggle reads as a boolean at all: absent, or written as one. It is the literal flag
+`ActiveLiteral` reads. -/
+def isBoolean : Active → Bool
+  | .invalid _ => false
+  | _ => true
+
+/-- How the walk reads a toggle: one not written keeps the entity, a boolean keeps or removes it,
+and any other literal halts the build. It models `evalActive`. -/
+def evalActive : Active → Except Halt Bool
+  | .absent => .ok true
+  | .written b => .ok b
+  | .invalid _ => .error .activeToggleNotABoolean
+
+/-! ## One document's subsystem tree -/
+
+/-- One component declaration as the walk of a document's subsystem tree meets it: its name, the
+path of the subsystem declaring it, whether that subsystem is the default one the compiler
+synthesized, the declaration, and the connection entries of the attachments every subsystem on its
+path declares, outer to inner. -/
+structure Instance where
+  /-- The component's name in its document. -/
+  name : String
+  /-- The path of the subsystem that declares it. -/
+  subsystemPath : String
+  /-- Whether that subsystem is the default one the compiler synthesized. -/
+  synthesized : Bool
+  /-- The declaration. -/
+  decl : ComponentDecl
+  /-- The connection entries of the attachments every subsystem on its path declares. -/
+  scope : List FU
+
+/-- The path of a subsystem: its name behind its parent's path, joined by a dot, and its name alone
+at the top of the tree. It models `types.JoinSubsystemPath`, which spells a path as `qualified`
+spells an identity. -/
+def subsystemPath (parent name : String) : String := qualified parent name
+
+/-- The surface an attachment a component declares is written on:
+`constraint.ContributionAggregateComponent`. -/
+def componentSurface : String := "aggregate-component"
+
+/-- The surface an attachment a subsystem declares for every component inside it is written on:
+`constraint.ContributionSubsystem`. -/
+def subsystemSurface : String := "subsystem"
+
+/-- The connection entries of an attachment a subsystem declares, as its components carry them:
+the `scopeFeatureUses` entry `flattenSubsystems` adds as it enters the subsystem. -/
+def scopeEntry (name : String) (a : Attachment) : FU :=
+  { type := a.type, instance_ := name, surface := subsystemSurface, uses := a.uses }
+
+/-- The connection entries of the attachments a subsystem declares, in the order written. -/
+def scopeEntries (s : Subsystem) : List FU := s.features.entries.map (fun e => scopeEntry e.1 e.2)
+
+mutual
+
+/-- The component declarations of subsystem `name`, nested under the path `path` with the scope
+entries `scope` inherited from the subsystems around it: its own components in the order written,
+then those of the subsystems nested in it. -/
+def subsystemInstances (path : String) (scope : List FU) (name : String) : Subsystem → List Instance
+  | ⟨syn, feats, comps, subs⟩ =>
+    comps.entries.map (fun e =>
+        ({ name := e.1, subsystemPath := subsystemPath path name, synthesized := syn, decl := e.2,
+           scope := scope ++ feats.entries.map (fun f => scopeEntry f.1 f.2) } : Instance)) ++
+      treeInstances (subsystemPath path name) (scope ++ feats.entries.map (fun f => scopeEntry f.1 f.2))
+        subs
+
+/-- The component declarations of a list of sibling subsystems, each in turn. -/
+def treeInstances (path : String) (scope : List FU) : List (String × Subsystem) → List Instance
+  | [] => []
+  | (n, s) :: rest => subsystemInstances path scope n s ++ treeInstances path scope rest
+
+end
+
+/-- Every component declaration of a document, in the order the walk meets them: the subsystem
+tree depth first, in the order written. It models the descent `types.WalkInstanceTree` makes for
+`flattenSubsystems`. -/
+def instances (d : Document) : List Instance := treeInstances "" [] d.subsystems
+
+/-- The declarations of a document the walk keeps: those whose own toggle keeps them. -/
+def kept (d : Document) : List Instance := (instances d).filter (fun i => keeps i.decl.active)
+
+/-- The identities of the components a document keeps, in the order the walk meets them. -/
+def keptIds (d : Document) : List String := (kept d).map (fun i => qualified d.prefix_ i.name)
+
+/-- The name an attachment a connection carries takes: the connection's alias and the attachment's
+slot, joined by a dot. It models `types.JoinConnectionAttachmentName`. -/
+def connectionAttachmentName (alias slot : String) : String := alias ++ "." ++ slot
+
+/-- The connection entries of a component's attachments, in the order flattening records them: the
+attachments it declares, in the order written, then the attachments its connections carry, which
+draw no connection of their own. It models `collectAttachments` as the edge pass reads what it
+records. -/
+def attachmentsOf (c : ComponentDecl) : List FU :=
+  c.features.entries.map (fun e =>
+      ({ type := e.2.type, instance_ := e.1, surface := componentSurface, uses := e.2.uses } : FU)) ++
+    c.connectionAttachments.map (fun a =>
+      ({ type := a.type, instance_ := connectionAttachmentName a.alias a.slot,
+         surface := componentSurface, uses := OMap.empty } : FU))
+
+/-! ## The walk -/
+
+/-- What the walk builds. It models `flattenResult`. -/
+structure Walked where
+  /-- The kept components by identity, in the order met, each with the document and the
+  declaration the composition keeps for it. -/
+  nodes : OMap (Document × Instance)
+  /-- Each identity's attachments, the entries of every declaration of it appended in the order
+  met. The compiler keeps them in a map it reads by identity, and so does the model. -/
+  attachments : OMap (List FU)
+  /-- The identities a false toggle removed, in the order met. -/
+  pruned : OMap Unit
+  /-- For every kept identity, the subsystem path of each declaration of it, in the order met. -/
+  declaring : OMap (List String)
+  /-- Every export alias, with the identity it resolves to. -/
+  exports : OMap String
+  /-- Every module brought in, by prefix, with the file of the document that imported it. -/
+  modules : OMap String
+
+/-- What the walk of a document starts from: nothing. -/
+def Walked.empty : Walked :=
+  { nodes := .empty, attachments := .empty, pruned := .empty, declaring := .empty,
+    exports := .empty, modules := .empty }
+
+/-- One component declaration of document `d`: removed where its toggle is false, added otherwise,
+with its declaration and its attachments recorded under its identity. It models the visit
+`flattenSubsystems` makes of one component. -/
+def visit (d : Document) (w : Walked) (i : Instance) : Except Halt Walked :=
+  match evalActive i.decl.active with
+  | .error h => .error h
+  | .ok false => .ok { w with pruned := w.pruned.set (qualified d.prefix_ i.name) () }
+  | .ok true => .ok { w with
+      nodes := w.nodes.set (qualified d.prefix_ i.name) (d, i),
+      attachments := w.attachments.set (qualified d.prefix_ i.name)
+        ((w.attachments.get? (qualified d.prefix_ i.name)).getD [] ++ attachmentsOf i.decl),
+      declaring := w.declaring.set (qualified d.prefix_ i.name)
+        ((w.declaring.get? (qualified d.prefix_ i.name)).getD [] ++ [i.subsystemPath]) }
+
+/-- Every component declaration of document `d` in turn, halting at the first toggle that is not a
+boolean. It models `flattenSubsystems`. -/
+def visitAll (d : Document) : List Instance → Walked → Except Halt Walked
+  | [], w => .ok w
+  | i :: is, w =>
+    match visit d w i with
+    | .error h => .error h
+    | .ok w' => visitAll d is w'
+
+/-- Follows an export alias's target through `table`, the aliases the modules below the exporting
+one publish: a target that is a node, or that is no alias, is where the walk lands; an alias passed
+before halts. `fuel` bounds the steps, and the table's size plus one never runs out before an alias
+repeats. It models the loop of `resolveExportTarget`. -/
+def followExport (nodes : List String) (table : OMap String) :
+    List String → String → Nat → Except Halt String
+  | _, _, 0 => .error .reexportCycle
+  | visited, cur, fuel + 1 =>
+    if cur ∈ nodes then .ok cur
+    else match table.get? cur with
+      | none => .ok cur
+      | some next =>
+        if cur ∈ visited then .error .reexportCycle
+        else followExport nodes table (cur :: visited) next fuel
+
+/-- The node an export alias's target `candidate` names: the target itself where it is a node or no
+alias of `table`, else what following the alias gives; a chain that revisits an alias halts with
+`reexport-cycle` (E0070). `nodes` are the identities the composition holds once the module's
+components are merged. It models `resolveExportTarget`. -/
+def resolveExportTarget (nodes : List String) (table : OMap String) (candidate : String) :
+    Except Halt String :=
+  followExport nodes table [] candidate (table.keys.length + 1)
+
+/-- A module's components added to the composition's, in the module's order, halting where one
+takes an identity the composition already holds. It models the node merge `flattenAggregate` makes
+after walking a module. -/
+def mergeNodes (m : OMap (Document × Instance)) :
+    List (String × (Document × Instance)) → Except Halt (OMap (Document × Instance))
+  | [] => .ok m
+  | (k, v) :: rest => if k ∈ m.keys then .error .nameCollision else mergeNodes (m.set k v) rest
+
+/-- A module's attachment table merged into the composition's: each identity's entries appended to
+what the composition holds for it. The compiler enumerates the module's table as a map; the model
+reads it in the order of `l`, and `Flatten.enumeration_independent` states that the order does
+not matter. -/
+def mergeAttachments (m : OMap (List FU)) (l : List (String × List FU)) : OMap (List FU) :=
+  l.foldl (fun acc e => acc.set e.1 ((acc.get? e.1).getD [] ++ e.2)) m
+
+/-- Entries copied into a map, each written in order. -/
+def copyInto {V : Type} (m : OMap V) (l : List (String × V)) : OMap V :=
+  l.foldl (fun acc e => acc.set e.1 e.2) m
+
+/-- A module's export aliases, each under its name behind the module's prefix, with the node its
+reference resolves to. It models the export rewiring `flattenAggregate` makes after walking a
+module. -/
+def resolveExports (nodes : List String) (table : OMap String) (pfx : String) :
+    OMap String → List (String × String) → Except Halt (OMap String)
+  | m, [] => .ok m
+  | m, (alias, ref) :: rest =>
+    match resolveExportTarget nodes table (qualified pfx ref) with
+    | .error h => .error h
+    | .ok r => resolveExports nodes table pfx (m.set (qualified pfx alias) r) rest
+
+/-- What the walk of module `c` built, `cw`, merged into the composition `w`: its components, then
+its export aliases, each resolved against the composition's identities and the aliases of the
+modules below it, then those aliases themselves; its declarations, attachments, pruned components
+and modules join the composition's. It models the merge `flattenAggregate` makes after walking a
+module. -/
+def mergeChild (w cw : Walked) (c : Document) : Except Halt Walked :=
+  match mergeNodes w.nodes cw.nodes.entries with
+  | .error h => .error h
+  | .ok nodes =>
+    match resolveExports nodes.keys cw.exports c.prefix_ w.exports c.exports.entries with
+    | .error h => .error h
+    | .ok exports => .ok
+      { nodes,
+        attachments := mergeAttachments w.attachments cw.attachments.entries,
+        pruned := copyInto w.pruned cw.pruned.entries,
+        declaring := copyInto w.declaring cw.declaring.entries,
+        exports := copyInto exports cw.exports.entries,
+        modules := copyInto w.modules cw.modules.entries }
+
+/-- Whether document `c` is the one the import `name` of document `d`, of type `type`, loads: its
+prefix is the import's name behind `d`'s prefix, its type is the import's, and the file that
+imported it is `d`'s, as the build records a module's document when it loads. -/
+def loads (d : Document) (name type : String) (c : Document) : Bool :=
+  c.prefix_ == qualified d.prefix_ name && c.type == type && c.importedBy == d.sourceFile
+
+/-- The imports of document `d` in turn, from what its walk built so far, `w`, and the documents
+the record still holds, `rest`. `sub` walks a module's document; `visited` holds the types of the
+modules on `d`'s branch. It returns what the walk built, or why it stopped, with the documents
+still unread. It models the import pass of `flattenAggregate`. -/
+def importsLoop (sub : List String → Document → List Document → Except Halt Walked × List Document)
+    (visited : List String) (d : Document) :
+    List (String × ModuleImport) → Walked → List Document → Except Halt Walked × List Document
+  | [], w, rest => (.ok w, rest)
+  | (name, imp) :: more, w, rest =>
+    match evalActive imp.active with
+    | .error h => (.error h, rest)
+    | .ok false => importsLoop sub visited d more w rest
+    | .ok true =>
+      if imp.type ∈ visited then (.error .notLoadable, rest)
+      else match rest with
+        | [] => (.error .notLoadable, [])
+        | c :: rest' =>
+          if loads d name imp.type c then
+            match sub (imp.type :: visited) c rest' with
+            | (.error h, left) => (.error h, left)
+            | (.ok cw, left) =>
+              match mergeChild
+                  { w with modules := w.modules.set (qualified d.prefix_ name) d.sourceFile } cw c with
+              | .error h => (.error h, left)
+              | .ok w' => importsLoop sub visited d more w' left
+          else (.error (.unfollowed
+            s!"{c.prefix_.quote} is read where the module {(qualified d.prefix_ name).quote} is due"),
+            rest)
+
+/-- The walk of document `d`, with `fuel` levels left before the depth bound, the types of the
+modules on its branch, and the documents the record holds after it. It returns what the walk built,
+or why it stopped, with the documents still unread. It models `flattenAggregate`. -/
+def walk : Nat → List String → Document → List Document → Except Halt Walked × List Document
+  | 0, _, _, rest => (.error .nestingDepthExceeded, rest)
+  | fuel + 1, visited, d, rest =>
+    match visitAll d (instances d) Walked.empty with
+    | .error h => (.error h, rest)
+    | .ok w => importsLoop (walk fuel) visited d d.imports.entries w rest
+
+/-- The composition flattening builds from the documents a build read, or why it stops: the walk of
+the root Aggregate's document, the first, over the rest, as `topology.BuildContext` starts it.
+Documents that do not follow the walk are refused: a first document that is not the root's, a
+document of another module where one is due, or documents left unread when the walk ends or
+halts. -/
+def compose : List Document → Except Halt Walked
+  | [] => .error (.unfollowed "the record holds no document")
+  | root :: rest =>
+    if root.prefix_ = "" ∧ root.type = "" ∧ root.importedBy = "" then
+      match walk (maxModuleDepth + 1) [] root rest with
+      | (.error (.unfollowed r), _) => .error (.unfollowed r)
+      | (.error h, []) => .error h
+      | (.error _, _ :: _) => .error (.unfollowed "documents follow the point where the walk halts")
+      | (.ok w, []) => .ok w
+      | (.ok _, _ :: _) => .error (.unfollowed "documents follow the end of the walk")
+    else .error (.unfollowed "the first document is not the root Aggregate's")
+
+/-- One kept component in the record's layout: its identity, Component type, subsystem path,
+whether that subsystem is synthesized, the prefix and file of the document that declares it, and its
+scope entries. -/
+def flatNode (d : Document) (i : Instance) : FlatNode :=
+  { id := qualified d.prefix_ i.name, type := i.decl.type, subsystemPath := i.subsystemPath,
+    synthesizedSubsystem := i.synthesized, source := d.prefix_, sourceFile := d.sourceFile,
+    scope := i.scope }
+
+/-- What the walk built, in the record's layout: every node keyed by the identity the composition
+holds it under, the pruned identities, the declarations, the export table before the aliases of
+pruned components are dropped, and the modules. It models what `topology.BuildContext` reads of
+the composition as flattening returns it. -/
+def Walked.flattened (w : Walked) : Flattened :=
+  { nodes := w.nodes.entries.map (fun e => { flatNode e.2.1 e.2.2 with id := e.1 }),
+    pruned := w.pruned.keys, declaring := w.declaring, exports := w.exports,
+    modules := w.modules }
+
+/-- The composition flattening returns from the documents a build read, in the record's layout, or
+why it stops. -/
+def flatten (docs : List Document) : Except Halt Flattened :=
+  match compose docs with
+  | .error h => .error h
+  | .ok w => .ok w.flattened
+
+/-- Whether every identity of the composition was declared once: the question
+`ComponentIdentityIsDeclaredOnce` asks of each node. -/
+def declaredOnce (w : Walked) : Bool := w.declaring.entries.all (fun e => e.2.length ≤ 1)
+
+/-- The halt the build meets in flattening, or in `subsystem-component-identity-collision` (E0294),
+asked once flattening returns, of every identity declared more than once; none where it meets
+neither. -/
+def verdict (docs : List Document) : Option Halt :=
+  match compose docs with
+  | .error h => some h
+  | .ok w => if declaredOnce w then none else some .identityCollision
+
+/-! ## The connections -/
+
+/-- The connection entries the edge pass of `topology.BuildContext` reads, derived from the
+composition: per node, in the composition's order, its identity, its module's prefix, its own
+dependency block, its attachments' entries and its scope entries; the export table and the pruned
+identities. The entries of the attachments the Release's boundaries apply to a node and the
+Release's own entries for it are taken from `recorded`, the record's connections, by the node's
+identity. -/
+def connectionsOf (w : Walked) (recorded : Connections) : Connections :=
+  { nodes := w.nodes.entries.map (fun e =>
+      { id := e.1, prefix_ := e.2.1.prefix_, component := e.2.2.decl.uses,
+        attachments := (w.attachments.get? e.1).getD [], scope := e.2.2.scope,
+        boundary := ((recorded.nodes.find? (fun n => n.id == e.1)).map (·.boundary)).getD [],
+        release := ((recorded.nodes.find? (fun n => n.id == e.1)).map (·.release)).getD
+          OMap.empty }),
+    exports := w.exports, pruned := w.pruned.keys }
+
+end Flatten
