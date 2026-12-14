@@ -419,6 +419,209 @@ structure Composition where
   /-- The composition flattening returned; absent where flattening halted. -/
   flattened : Option Flattened
 
+/-! ## The Release tree and the cascade
+
+These structures hold the boundary tree the Release declares, the side table of annotation sites,
+the Feature defaults, and what the cascade computed for each component, in the layout
+`diffcapture.Record` writes. -/
+
+/-- One Feature a boundary declares for every component under it: its type and its `infra` tree. It
+models `diffcapture.BoundaryAttachment`. -/
+structure BoundaryAttachment where
+  /-- The Feature type. -/
+  type : String
+  /-- The `infra` tree, as the Release holds it. -/
+  infra : Tree
+
+/-- One Feature the Release declares for a component: its type, `infra` tree and connections. It
+models `diffcapture.ReleaseAttachment`. -/
+structure ReleaseAttachment where
+  /-- The Feature type. -/
+  type : String
+  /-- The `infra` tree, as the Release holds it. -/
+  infra : Tree
+  /-- The connections the attachment draws. -/
+  uses : Uses
+
+/-- One attachment the Release declares on a component's connection. It models
+`diffcapture.ReleaseConnectionAttachment`. -/
+structure ReleaseConnectionAttachment where
+  /-- The socket of the connection. -/
+  socket : String
+  /-- The alias of the connection within its socket. -/
+  alias : String
+  /-- The slot of the connection. -/
+  slot : String
+  /-- The Feature type. -/
+  type : String
+  /-- The `infra` tree, as the Release holds it. -/
+  infra : Tree
+
+/-- What the Release declares for one component: its attachments and those on its connections. It
+models `diffcapture.BoundaryComponent`. -/
+structure BoundaryComponent where
+  /-- The attachments, in the order written. -/
+  features : OMap ReleaseAttachment
+  /-- The attachments on the component's connections, in the order the compiler enumerates them. -/
+  connectionAttachments : List ReleaseConnectionAttachment
+
+/-- One boundary of the Release: whether the compiler synthesized it, the attachments it declares
+for every component under it, the components it names, and its nested boundaries. It models
+`diffcapture.Boundary`. -/
+structure Boundary where
+  /-- Whether the compiler synthesized the boundary. -/
+  synthesized : Bool
+  /-- The attachments declared for every component under the boundary. -/
+  features : OMap BoundaryAttachment
+  /-- The components the boundary names, by identity. -/
+  components : OMap BoundaryComponent
+  /-- The nested boundaries, each with its name, in the order written. The names are distinct: the
+  reader refuses a name written twice. A list and not an `OMap`, because a type cannot recur through
+  `OMap`. -/
+  boundaries : List (String × Boundary)
+
+/-- The boundary tree the cascade reads. It models `diffcapture.ReleaseTree`. -/
+structure ReleaseTree where
+  /-- The top-level boundaries, each with its name, in the order written. The names are distinct. -/
+  boundaries : List (String × Boundary)
+
+/-- The side table's key: a document path, a component and an attachment name, any of which may be
+empty. It models `diffcapture.ProvenanceKey`. -/
+structure ProvenanceKey where
+  /-- The path. -/
+  path : String
+  /-- The component. -/
+  component : String
+  /-- The attachment name. -/
+  name : String
+  deriving DecidableEq
+
+/-- Where an attachment was declared. It models `diffcapture.Site`. -/
+structure AttachmentSite where
+  /-- The document. -/
+  document : String
+  /-- The scope path. -/
+  scopePath : String
+  /-- The component. -/
+  component : String
+  /-- The keys the component is known by. -/
+  componentKeys : List String
+  /-- The socket. -/
+  socket : String
+  /-- The alias. -/
+  alias : String
+  /-- The attachment name. -/
+  name : String
+  /-- The annotation. -/
+  annotation : String
+  /-- The file. -/
+  sourceFile : String
+
+/-- One side-table entry: the annotation key and source the cascade reads, and the site. An entry
+with an empty `annotationKey` reads as absent to the cascade. It models
+`diffcapture.ProvenanceRecord`. -/
+structure ProvenanceRecord where
+  /-- The annotation key. -/
+  annotationKey : String
+  /-- The annotation source. -/
+  annotationSource : String
+  /-- The site. -/
+  site : AttachmentSite
+
+/-- The defaults a Feature type contributes: a `values` tree and an `infra` tree. Two empty trees
+mean the fill changes nothing for that Feature. It models `diffcapture.FeatureDefaults`. -/
+structure FeatureDefaults where
+  /-- The defaults for `values`. -/
+  values : Tree
+  /-- The defaults for `infra`. -/
+  infra : Tree
+
+/-- Where one contribution to a component's attachment came from: written explicitly, or produced
+by expanding a side-table annotation. It models `diffcapture.ContributionSource`. -/
+inductive ContributionSource where
+  /-- Written as an attachment. -/
+  | explicit
+  /-- Produced by an annotation's expansion, with its side, key and source. -/
+  | expansion (side key source : String)
+  deriving DecidableEq
+
+/-- The rank of a contribution: its authority and its reach. It models `diffcapture.Scope`. -/
+structure ContributionScope where
+  /-- The authority. -/
+  authority : Int
+  /-- The reach. -/
+  reach : Int
+  deriving DecidableEq
+
+/-- One contribution `mergeContribution` receives, in the order it receives them. `inject` is the
+converted block it merges, not the block as written. It models `diffcapture.Contribution`. -/
+structure Contribution where
+  /-- The surface the contribution comes from. -/
+  surface : String
+  /-- The attachment's name. -/
+  name : String
+  /-- The Feature type. -/
+  type : String
+  /-- The `values` tree. -/
+  values : Tree
+  /-- The `infra` tree. -/
+  infra : Tree
+  /-- The inject mapping. -/
+  inject : Mapping
+  /-- Whether it was written or expanded. -/
+  source : ContributionSource
+  /-- The contribution's rank. -/
+  scope : ContributionScope
+
+/-- Where one leaf of a merged tree came from, and the one it overrode. It models
+`diffcapture.Provenance`. -/
+structure Provenance where
+  /-- The surface the leaf came from. -/
+  origin : String
+  /-- The side. -/
+  side : String
+  /-- The annotation key. -/
+  annotationKey : String
+  /-- The annotation source. -/
+  annotationSource : String
+  /-- The provenance this leaf replaced, where it replaced one. -/
+  overridden : Option Provenance
+
+/-- One attachment the cascade built for a component, with each leaf's provenance. It models
+`diffcapture.Entry`. -/
+structure CascadeEntry where
+  /-- The Feature type. -/
+  type : String
+  /-- The merged `values`. -/
+  values : Tree
+  /-- The merged `infra`. -/
+  infra : Tree
+  /-- The merged inject mapping. -/
+  inject : Mapping
+  /-- The provenance of each `values` leaf, by the flat path the build keys it by. -/
+  valuesProvenance : OMap Provenance
+  /-- The provenance of each `infra` leaf, by the flat path. -/
+  infraProvenance : OMap Provenance
+  /-- The surface the entry's type came from. -/
+  origin : String
+  /-- The annotation key. -/
+  annotationKey : String
+  /-- The annotation source. -/
+  annotationSource : String
+
+/-- What the cascade did for one component: the boundary it sits under, each contribution it
+received, the attachments it built and the order the names were first seen in. It models
+`diffcapture.CascadeNode`. -/
+structure CascadeNode where
+  /-- The boundary path. -/
+  boundaryPath : String
+  /-- Every contribution received, in order. -/
+  contributions : List Contribution
+  /-- The attachments built, by name. -/
+  attachments : OMap CascadeEntry
+  /-- The attachment names in the order first seen. -/
+  order : List String
+
 /-- What one build computed, in the layout the capture writes. A section the build did not reach is
 `none`. It models `diffcapture.Record`. -/
 structure Record where
@@ -430,6 +633,18 @@ structure Record where
   connections : Option Connections
   /-- The Aggregate documents flattening read, and what it built from them. -/
   composition : Option Composition
+  /-- For every component annotation-driven expansion visits, in the order it visits them, the
+  attachment names the component held before the expansion ran, under the coordinate pair its
+  side-table entries are filed under. A component holding none is kept with no name. -/
+  beforeExpansion : Option (List ((String × String) × List String))
+  /-- The boundary tree the Release declares. -/
+  release : Option ReleaseTree
+  /-- The side table of annotation sites, by key. -/
+  sideTable : Option (List (ProvenanceKey × ProvenanceRecord))
+  /-- The Feature defaults, by Feature type, one entry per type the fill looked up. -/
+  defaults : Option (OMap FeatureDefaults)
+  /-- What the cascade computed, by component; a component whose cascade halted has no entry. -/
+  cascade : Option (OMap CascadeNode)
   /-- The composition's edges. -/
   topologyEdges : Option (List Edge)
   /-- The graph's edges. -/

@@ -369,6 +369,151 @@ def outputs (j : Json) : Except String Outputs := do
            beforeLink := ← opt g "beforeLink" (list str),
            universe_ := ← opt g "universe" producerUniverse }
 
+/-- A whole number. -/
+def int (j : Json) : Except String Int := j.getInt?
+
+/-- A scope: two whole numbers, `[authority, reach]`. -/
+def contributionScope (j : Json) : Except String ContributionScope := do
+  match ← list int j with
+  | [a, r] => return { authority := a, reach := r }
+  | l => throw s!"a scope holds {l.length} numbers; it is written as [authority, reach]"
+
+/-- A contribution's source: `"explicit"`, or the object naming the expansion it came from. -/
+def contributionSource (j : Json) : Except String ContributionSource :=
+  match j with
+  | .str "explicit" => .ok .explicit
+  | .str s => .error s!"a source written as a string is \"explicit\"; it is {s.quote}"
+  | .obj _ => do
+    let g ← members ["side", "key", "source"] [] j
+    return .expansion (← field g "side" str) (← field g "key" str) (← field g "source" str)
+  | _ => .error "a source is \"explicit\" or an object holding side, key and source"
+
+/-- One contribution `mergeContribution` receives. -/
+def contribution (j : Json) : Except String Contribution := do
+  let g ← members ["surface", "name", "type", "values", "infra", "inject", "source", "scope"] [] j
+  return { surface := ← field g "surface" str, name := ← field g "name" str,
+           type := ← field g "type" str, values := ← field g "values" tree,
+           infra := ← field g "infra" tree, inject := ← field g "inject" mapping,
+           source := ← field g "source" contributionSource,
+           scope := ← field g "scope" contributionScope }
+
+/-- A leaf's provenance, with the one it replaced where there is one. -/
+partial def provenance (j : Json) : Except String Provenance := do
+  let g ← members ["origin", "side", "annotationKey", "annotationSource"] ["overridden"] j
+  return { origin := ← field g "origin" str, side := ← field g "side" str,
+           annotationKey := ← field g "annotationKey" str,
+           annotationSource := ← field g "annotationSource" str,
+           overridden := ← opt g "overridden" provenance }
+
+/-- One attachment the cascade built. -/
+def cascadeEntry (j : Json) : Except String CascadeEntry := do
+  let g ← members ["type", "values", "infra", "inject", "valuesProvenance", "infraProvenance",
+    "origin", "annotationKey", "annotationSource"] [] j
+  return { type := ← field g "type" str, values := ← field g "values" tree,
+           infra := ← field g "infra" tree, inject := ← field g "inject" mapping,
+           valuesProvenance := ← field g "valuesProvenance" (omap provenance),
+           infraProvenance := ← field g "infraProvenance" (omap provenance),
+           origin := ← field g "origin" str, annotationKey := ← field g "annotationKey" str,
+           annotationSource := ← field g "annotationSource" str }
+
+/-- What the cascade did for one component. -/
+def cascadeNode (j : Json) : Except String CascadeNode := do
+  let g ← members ["boundaryPath", "contributions", "attachments", "order"] [] j
+  return { boundaryPath := ← field g "boundaryPath" str,
+           contributions := ← field g "contributions" (list contribution),
+           attachments := ← field g "attachments" (omap cascadeEntry),
+           order := ← field g "order" (list str) }
+
+/-- The defaults a Feature type contributes. -/
+def featureDefaults (j : Json) : Except String FeatureDefaults := do
+  let g ← members ["values", "infra"] [] j
+  return { values := ← field g "values" tree, infra := ← field g "infra" tree }
+
+/-- A side-table key, `[path, component, name]`. -/
+def provenanceKey (j : Json) : Except String ProvenanceKey := do
+  match ← list str j with
+  | [p, c, n] => return { path := p, component := c, name := n }
+  | l => throw s!"a side-table key holds {l.length} elements; it holds 3"
+
+/-- Writes a side-table key as the layout does, for a refusal that names it. -/
+def showProvenanceKey (k : ProvenanceKey) : String :=
+  (Lean.toJson [k.path, k.component, k.name]).compress
+
+/-- Where an attachment was declared. -/
+def attachmentSite (j : Json) : Except String AttachmentSite := do
+  let g ← members ["document", "scopePath", "component", "componentKeys", "socket", "alias", "name",
+    "annotation", "sourceFile"] [] j
+  return { document := ← field g "document" str, scopePath := ← field g "scopePath" str,
+           component := ← field g "component" str,
+           componentKeys := ← field g "componentKeys" (list str),
+           socket := ← field g "socket" str, alias := ← field g "alias" str,
+           name := ← field g "name" str, annotation := ← field g "annotation" str,
+           sourceFile := ← field g "sourceFile" str }
+
+/-- One side-table entry. -/
+def provenanceRecord (j : Json) : Except String ProvenanceRecord := do
+  let g ← members ["annotationKey", "annotationSource", "site"] [] j
+  return { annotationKey := ← field g "annotationKey" str,
+           annotationSource := ← field g "annotationSource" str,
+           site := ← field g "site" attachmentSite }
+
+/-- The side table: entries by key, in the order written, refusing a key written twice. -/
+def sideTable (j : Json) : Except String (List (ProvenanceKey × ProvenanceRecord)) := do
+  let entries ← list (pair provenanceKey provenanceRecord) j
+  refuseDuplicates showProvenanceKey entries
+  return entries
+
+/-- A Feature the Release declares for every component under a boundary. -/
+def boundaryAttachment (j : Json) : Except String BoundaryAttachment := do
+  let g ← members ["type", "infra"] [] j
+  return { type := ← field g "type" str, infra := ← field g "infra" tree }
+
+/-- A Feature the Release declares for a component. -/
+def releaseAttachment (j : Json) : Except String ReleaseAttachment := do
+  let g ← members ["type", "infra", "uses"] [] j
+  return { type := ← field g "type" str, infra := ← field g "infra" tree,
+           uses := ← field g "uses" uses }
+
+/-- An attachment the Release declares on a component's connection. -/
+def releaseConnectionAttachment (j : Json) : Except String ReleaseConnectionAttachment := do
+  let g ← members ["socket", "alias", "slot", "type", "infra"] [] j
+  return { socket := ← field g "socket" str, alias := ← field g "alias" str,
+           slot := ← field g "slot" str, type := ← field g "type" str,
+           infra := ← field g "infra" tree }
+
+/-- What the Release declares for one component. -/
+def boundaryComponent (j : Json) : Except String BoundaryComponent := do
+  let g ← members ["features", "connectionAttachments"] [] j
+  return { features := ← field g "features" (omap releaseAttachment),
+           connectionAttachments :=
+             ← field g "connectionAttachments" (list releaseConnectionAttachment) }
+
+/-- A map of boundaries by name, in the order written, refusing a name written twice. -/
+partial def boundaries (j : Json) : Except String (List (String × Boundary)) := do
+  let entries ← list (pair str boundary) j
+  refuseDuplicates (fun k => k.quote) entries
+  return entries
+where
+  /-- One boundary of the Release. -/
+  boundary (j : Json) : Except String Boundary := do
+    let g ← members ["synthesized", "features", "components", "boundaries"] [] j
+    return { synthesized := ← field g "synthesized" bool,
+             features := ← field g "features" (omap boundaryAttachment),
+             components := ← field g "components" (omap boundaryComponent),
+             boundaries := ← field g "boundaries" boundaries }
+
+/-- The boundary tree the cascade reads. -/
+def releaseTree (j : Json) : Except String ReleaseTree := do
+  let g ← members ["boundaries"] [] j
+  return { boundaries := ← field g "boundaries" boundaries }
+
+/-- The pre-expansion names: each coordinate pair with the attachment names it held, refusing a
+pair written twice. -/
+def beforeExpansion (j : Json) : Except String (List ((String × String) × List String)) := do
+  let entries ← list (pair couple (list str)) j
+  refuseDuplicates (fun (a, b) => (Lean.toJson [a, b]).compress) entries
+  return entries
+
 /-- An edge position and its bag, each position once across the list. -/
 def augment (j : Json) : Except String (List (Nat × Bag)) := do
   let entries ← list (pair nat bag) j
@@ -383,7 +528,8 @@ a `null`, a member the layout does not define, a key written twice, and a socket
 or producer of a shape the record does not write. -/
 def decodeRecord (j : Json) : Except String Record := do
   noNull j
-  let g ← members ["format", "id"] ["nodes", "connections", "composition", "topologyEdges",
+  let g ← members ["format", "id"] ["nodes", "connections", "composition", "beforeExpansion",
+    "release", "sideTable", "defaults", "cascade", "topologyEdges",
     "irEdges", "provides", "declared", "augment", "selfInject", "attachmentInject", "pipes", "uses",
     "stamp", "outputs"] j
   let format ← field g "format" nat
@@ -392,6 +538,11 @@ def decodeRecord (j : Json) : Except String Record := do
   return { id := ← field g "id" str, nodes := ← opt g "nodes" nodes,
            connections := ← opt g "connections" connections,
            composition := ← opt g "composition" composition,
+           beforeExpansion := ← opt g "beforeExpansion" beforeExpansion,
+           release := ← opt g "release" releaseTree,
+           sideTable := ← opt g "sideTable" sideTable,
+           defaults := ← opt g "defaults" (omap featureDefaults),
+           cascade := ← opt g "cascade" (omap cascadeNode),
            topologyEdges := ← opt g "topologyEdges" (list edge),
            irEdges := ← opt g "irEdges" (list edge),
            provides := ← opt g "provides" (omap bag),
@@ -696,5 +847,102 @@ private def withComp (active : String) : String :=
 #guard refusedWith (withMembers r#","nodes":{"identities":[["a",{"type":"c"}]]}"#) "subsystemPath"
 #guard refusedWith (withMembers r#","nodes":{"identities":[["a",{"type":"c","subsystemPath":"s","synthesizedSubsystem":false,"sourceFile":"f"}],["a",{"type":"c","subsystemPath":"s","synthesizedSubsystem":false,"sourceFile":"f"}]]}"#)
   r#"duplicate key "a""#
+
+
+/-! ### The cascade sections -/
+
+/-- A provenance with the given `overridden` member text (empty for none). -/
+private def provJson (overridden : String) : String :=
+  "{\"origin\":\"o\",\"side\":\"\",\"annotationKey\":\"\",\"annotationSource\":\"\"" ++ overridden ++ "}"
+
+/-- A contribution with the given `source` and `scope` text. -/
+private def contribJson (source scope : String) : String :=
+  r#"{"surface":"s","name":"a","type":"t","values":[],"infra":[],"inject":[],"source":"# ++ source ++
+    r#","scope":"# ++ scope ++ "}"
+
+/-- A cascade entry with the given provenance list for its values. -/
+private def entryJson (prov : String) : String :=
+  r#"{"type":"t","values":[],"infra":[],"inject":[],"valuesProvenance":"# ++ prov ++
+    r#","infraProvenance":[],"origin":"o","annotationKey":"","annotationSource":""}"#
+
+/-- A record holding one cascade node `n` with the given contributions and attachments. -/
+private def withNode (contribs attachments : String) : String :=
+  withMembers (r#","cascade":[["n",{"boundaryPath":"b","contributions":["# ++ contribs ++
+    r#"],"attachments":"# ++ attachments ++ r#","order":[]}]]"#)
+
+/-- The cascade node `n` of a record. -/
+private def theNode (r : Record) : Option CascadeNode := r.cascade.bind (·.get? "n")
+
+/-- A side-table entry with the given annotation key. -/
+private def sideJson (key : String) : String :=
+  r#"{"annotationKey":""# ++ key ++ r#"","annotationSource":"s","site":{"document":"d","scopePath":"","component":"","componentKeys":[],"socket":"","alias":"","name":"","annotation":"","sourceFile":"f"}}"#
+
+-- A side-table key is three strings, any of them empty; a key of another length is refused, and a
+-- key written twice is refused and named.
+#guard holds (withMembers ("," ++ r#""sideTable":[[["","c",""],"# ++ sideJson "k" ++ "]]"))
+  fun r => (r.sideTable.map fun t => t.map fun (k, v) => (k.path, k.component, k.name, v.annotationKey)) ==
+    some [("", "c", "", "k")]
+#guard refusedWith (withMembers ("," ++ r#""sideTable":[[["a","b"],"# ++ sideJson "k" ++ "]]")) "2 elements"
+#guard refusedWith (withMembers
+    ("," ++ r#""sideTable":[[["a","b","c"],"# ++ sideJson "k" ++ r#"],[["a","b","c"],"# ++ sideJson "j" ++ "]]"))
+  r#"duplicate key ["a","b","c"]"#
+-- An empty side table is not an absent one.
+#guard holds (withMembers r#","sideTable":[]"#) fun r => r.sideTable.map List.length == some 0
+-- A provenance holds `overridden` or not, and the overridden one is itself a provenance.
+#guard holds (withNode "" ("[[\"a\"," ++ entryJson
+    ("[[\"k\"," ++ provJson "" ++ "],[\"j\"," ++ provJson
+      (",\"overridden\":" ++ provJson (",\"overridden\":" ++ provJson "")) ++ "]]") ++ "]]"))
+  fun r => match (theNode r).bind (·.attachments.get? "a") with
+    | some e => match e.valuesProvenance.get? "k", e.valuesProvenance.get? "j" with
+      | some p, some q => p.overridden.isNone &&
+          (q.overridden.bind (·.overridden)).map (·.overridden.isNone) == some true
+      | _, _ => false
+    | none => false
+-- A scope is two numbers: one, three, a number and text, and a fraction are refused.
+#guard holds (withNode (contribJson r#""explicit""# "[-1,2]") "[]") fun r =>
+  ((theNode r).bind (·.contributions.head?)).map (fun c => (c.scope.authority, c.scope.reach)) == some (-1, 2)
+#guard refusedWith (withNode (contribJson r#""explicit""# "[1]") "[]") "scope"
+#guard refusedWith (withNode (contribJson r#""explicit""# "[1,2,3]") "[]") "scope"
+#guard refusedWith (withNode (contribJson r#""explicit""# r#"[1,"2"]"#) "[]") "scope"
+#guard refusedWith (withNode (contribJson r#""explicit""# "[1,2.5]") "[]") "scope"
+-- A source is "explicit" or the object naming where an expansion came from; another string, an
+-- object missing a member and a number are refused.
+#guard holds (withNode (contribJson r#""explicit""# "[0,0]" ++ "," ++
+    contribJson r#"{"side":"s","key":"k","source":"x"}"# "[0,0]") "[]") fun r =>
+  ((theNode r).map (·.contributions.map (·.source))) ==
+    some [.explicit, .expansion "s" "k" "x"]
+#guard refusedWith (withNode (contribJson r#""implicit""# "[0,0]") "[]") "explicit"
+#guard refusedWith (withNode (contribJson r#"{"side":"s","key":"k"}"# "[0,0]") "[]") "source"
+#guard refusedWith (withNode (contribJson "3" "[0,0]") "[]") "source"
+-- An empty contributions list is a node with none; a cascade holding a node twice is refused and
+-- named, and so is an attachment name written twice.
+#guard holds (withNode "" "[]") fun r =>
+  (theNode r).map (fun n => (n.contributions.length, n.attachments.keys, n.order)) == some (0, [], [])
+#guard refusedWith (withMembers (r#","cascade":[["n",{"boundaryPath":"","contributions":[],"attachments":[],"order":[]}],"# ++
+    r#"["n",{"boundaryPath":"","contributions":[],"attachments":[],"order":[]}]]"#)) r#"duplicate key "n""#
+#guard refusedWith (withNode "" ("[[\"a\"," ++ entryJson "[]" ++ "],[\"a\"," ++ entryJson "[]" ++ "]]"))
+  r#"duplicate key "a""#
+-- An empty cascade is not an absent one; a member the layout does not define is refused.
+#guard holds (withMembers r#","cascade":[]"#) fun r => r.cascade.map OMap.keys == some []
+#guard holds (withMembers "") fun r =>
+  r.release.isNone && r.sideTable.isNone && r.defaults.isNone && r.cascade.isNone &&
+    r.beforeExpansion.isNone
+#guard refusedWith (withNode "" ("[[\"a\"," ++ (entryJson "[]").replace "\"origin\"" "\"orign\"" ++ "]]")) "orign"
+-- The defaults keep their order; the release tree reads a boundary with its nested boundaries.
+#guard holds (withMembers r#","defaults":[["b",{"values":[],"infra":[]}],["a",{"values":[["k",{"leaf":1}]],"infra":[]}]]"#)
+  fun r => (r.defaults.map OMap.keys) == some ["b", "a"]
+#guard holds (withMembers
+    r#","release":{"boundaries":[["x",{"synthesized":false,"features":[["f",{"type":"t","infra":[]}]],"components":[["c",{"features":[["g",{"type":"t","infra":[],"uses":[]}]],"connectionAttachments":[{"socket":"s","alias":"","slot":"p","type":"t","infra":[]}]}]],"boundaries":[["y",{"synthesized":true,"features":[],"components":[],"boundaries":[]}]]}]]}"#)
+  fun r => match r.release with
+    | some ⟨[("x", b)]⟩ => b.features.keys == ["f"] && b.components.keys == ["c"] &&
+        (b.boundaries.map Prod.fst) == ["y"]
+    | _ => false
+#guard refusedWith (withMembers
+    r#","release":{"boundaries":[["x",{"synthesized":false,"features":[],"components":[],"boundaries":[]}],["x",{"synthesized":false,"features":[],"components":[],"boundaries":[]}]]}"#)
+  r#"duplicate key "x""#
+-- The pre-expansion list pairs a coordinate pair with names, in walk order; the empty list is kept.
+#guard holds (withMembers r#","beforeExpansion":[[["cluster","api"],["settings"]],[["s",""],[]]]"#) fun r =>
+  r.beforeExpansion == some [(("cluster", "api"), ["settings"]), (("s", ""), [])]
+#guard holds (withMembers r#","beforeExpansion":[]"#) fun r => r.beforeExpansion == some []
 
 end RecordCheck
