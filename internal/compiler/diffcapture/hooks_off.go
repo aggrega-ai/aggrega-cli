@@ -17,10 +17,13 @@ import (
 const Enabled = false
 
 // Document records one Aggregate document as flattening read it, after the
-// documents read before it.
+// documents read before it. The root Aggregate's document, whose prefix is
+// empty, starts a new composition, holding no flattened result until flattening
+// returns: a build that runs flattening more than once records the last run.
 func Document(ctx context.Context, document AggregateDocument) {}
 
-// Flattened records the composition flattening returned.
+// Flattened records the composition flattening returned, in the run whose root
+// document was recorded last.
 func Flattened(ctx context.Context, flattened FlattenResult) {}
 
 // AuthoredNodes records the component instances flattening met.

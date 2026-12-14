@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"maps"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/diffcapture"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/trace"
 	"github.com/aggrega-ai/aggrega-cli/internal/siblingrepo"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
@@ -312,6 +314,241 @@ func TestCaptureRecordsTheBuild(t *testing.T) {
 		t.Fatal("the record carries no connection entries")
 	}
 	assertSameJSON(t, "connections against the fixture's documents", *rec.Connections, want)
+}
+
+// compositionFixtureDir is the workspace the composition is checked against: a
+// root Aggregate importing one module, data, whose two components the Release
+// places.
+const compositionFixtureDir = "testdata/module-connection-target"
+
+// compositionModule is the module document compositionBuild writes over the
+// fixture's own: the fixture's two components, a third whose toggle is written
+// as toggle, and an export alias, so the composition carries a removed component
+// and an export besides the module. The module declares one parameter, on, which
+// the importing document does not fulfil.
+func compositionModule(toggle string) string {
+	return `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: store-module
+  version: "1.0.0"
+spec:
+  parameters:
+    on:
+      type: string
+  components:
+    consumer:
+      type: core/api
+      uses:
+        databases:
+          main:
+            target: store
+    store:
+      type: core/db
+    spare:
+      type: core/db
+      active: ` + toggle + `
+  exportedComponents:
+    db: store
+`
+}
+
+// compositionBuild copies the composition fixture into a fresh workspace, writes
+// its module with the spare component's toggle written as given, and builds its Release
+// in process through the command tree with sink on the build's context. It
+// returns what the build wrote to the process standard output, which carries the
+// graph a finished build writes, and the error the build ended with.
+func compositionBuild(t *testing.T, sink *diffcapture.Sink, toggle string) (string, error) {
+	t.Helper()
+	hub, ok := corpusHubCatalogDir(t)
+	if !ok {
+		t.Skip("the fixture builds against the standard catalog of aggrega-hub, which is not checked out beside this repository")
+	}
+	root := filepath.Join(t.TempDir(), "w")
+	corpusWorkspaceCopy(t, compositionFixtureDir, root)
+	writeFixture(t, filepath.Join(root, "catalog", "aggregates", "store-module.yaml"), compositionModule(toggle))
+	row := corpusRow{Release: "release.yaml", Catalogs: []string{"catalog", corpusHubCatalog}}
+	var err error
+	out := captureBuildStdout(t, func() {
+		cmd := newRootCmd()
+		cmd.SetArgs(corpusBuildArgs(root, hub, row))
+		cmd.SetOut(io.Discard)
+		cmd.SetErr(io.Discard)
+		_, err = cmd.ExecuteContextC(diffcapture.WithSink(t.Context(), sink))
+	})
+	return out, err
+}
+
+// documentPrefixes returns the prefix of every document a composition holds, in
+// its order.
+func documentPrefixes(c *diffcapture.Composition) []string {
+	prefixes := make([]string, 0, len(c.Documents))
+	for _, d := range c.Documents {
+		prefixes = append(prefixes, d.Prefix)
+	}
+	return prefixes
+}
+
+// TestCaptureRecordsTheComposition builds a root Aggregate importing a module
+// and holds the composition the record carries to what the build reports
+// elsewhere: the documents to the root and the module, in the order they load,
+// with each toggle as written; the flattened components to the graph's nodes;
+// each identity to the graph node's fields; and the removed components and the
+// export aliases to the module's document and to what the connection pass read.
+func TestCaptureRecordsTheComposition(t *testing.T) {
+	sink := diffcapture.NewSink()
+	out, err := compositionBuild(t, sink, "false")
+	if err != nil {
+		t.Fatalf("the build halted: %v", err)
+	}
+	rec := sink.Record()
+	encoded, err := rec.Encode()
+	if err != nil {
+		t.Fatalf("the record does not encode: %v", err)
+	}
+	if _, err := diffcapture.DecodeRecord(encoded); err != nil {
+		t.Fatalf("the record does not decode: %v\n%s", err, encoded)
+	}
+	if rec.Composition == nil || rec.Composition.Flattened == nil {
+		t.Fatalf("the record carries no flattened composition: %s", encoded)
+	}
+	c := rec.Composition
+
+	if got, want := documentPrefixes(c), []string{"", "data"}; !slices.Equal(got, want) {
+		t.Fatalf("documents are recorded for the prefixes %q; want the root, then the module: %q", got, want)
+	}
+	rootDocument, module := c.Documents[0], c.Documents[1]
+	assertSameJSON(t, "the root's imports", rootDocument.Imports,
+		diffcapture.Pairs[string, diffcapture.ModuleImport]{{Key: "data", Value: diffcapture.ModuleImport{Type: "store-module"}}})
+	if module.Type != "store-module" || module.ImportedBy != rootDocument.SourceFile {
+		t.Errorf("the module is recorded as type %q imported by %q; want store-module imported by the root's file %q",
+			module.Type, module.ImportedBy, rootDocument.SourceFile)
+	}
+	assertSameJSON(t, "the module's exports", module.Exports, diffcapture.Pairs[string, string]{{Key: "db", Value: "store"}})
+	if len(module.Subsystems) != 1 || !module.Subsystems[0].Value.Synthesized {
+		t.Fatalf("the module's subsystems are %+v; want the one default subsystem its top-level components fold into", module.Subsystems)
+	}
+	toggles := map[string]string{}
+	for _, comp := range module.Subsystems[0].Value.Components {
+		toggle, err := json.Marshal(comp.Value.Active)
+		if err != nil {
+			t.Fatal(err)
+		}
+		toggles[comp.Key] = string(toggle)
+	}
+	if want := map[string]string{"consumer": `"absent"`, "store": `"absent"`, "spare": `false`}; !maps.Equal(toggles, want) {
+		t.Errorf("the module's toggles are recorded as %v; want %v", toggles, want)
+	}
+
+	var graph struct {
+		Spec struct {
+			Nodes types.OrderedMap[struct {
+				Component            string `json:"component"`
+				SubsystemPath        string `json:"subsystem_path"`
+				SynthesizedSubsystem bool   `json:"synthesized_subsystem"`
+				SourceFile           string `json:"source_file"`
+			}] `json:"nodes"`
+		} `json:"spec"`
+	}
+	if err := json.Unmarshal([]byte(graphOf(t, out)), &graph); err != nil {
+		t.Fatalf("the graph the build wrote does not decode: %v", err)
+	}
+	ids := make([]string, 0, len(c.Flattened.Nodes))
+	for _, node := range c.Flattened.Nodes {
+		ids = append(ids, node.ID)
+	}
+	if want := graph.Spec.Nodes.Keys(); !slices.Equal(ids, want) {
+		t.Errorf("flattened.nodes are %q; the graph the build wrote holds %q", ids, want)
+	}
+	if rec.Nodes == nil || rec.Nodes.Identities == nil {
+		t.Fatal("the record carries no node identities")
+	}
+	identities := diffcapture.Pairs[string, diffcapture.Identity]{}
+	for id, node := range graph.Spec.Nodes.All() {
+		identities = append(identities, diffcapture.Pair[string, diffcapture.Identity]{Key: id, Value: diffcapture.Identity{
+			Type: node.Component, SubsystemPath: node.SubsystemPath,
+			SynthesizedSubsystem: node.SynthesizedSubsystem, SourceFile: node.SourceFile,
+		}})
+	}
+	assertSameJSON(t, "nodes.identities against the graph the build wrote", *rec.Nodes.Identities, identities)
+
+	if rec.Connections == nil {
+		t.Fatal("the record carries no connection entries")
+	}
+	if got, want := []string(c.Flattened.Pruned), []string{"data.spare"}; !slices.Equal(got, want) {
+		t.Errorf("flattened.pruned is %q; the module removes %q", got, want)
+	}
+	assertSameJSON(t, "flattened.pruned against the components the connection pass read as removed",
+		c.Flattened.Pruned, rec.Connections.Pruned)
+	assertSameJSON(t, "flattened.exports", c.Flattened.Exports, diffcapture.Pairs[string, string]{{Key: "data.db", Value: "data.store"}})
+	assertSameJSON(t, "flattened.exports against the aliases the connection pass read",
+		c.Flattened.Exports, rec.Connections.Exports)
+	assertSameJSON(t, "flattened.modules", c.Flattened.Modules, diffcapture.Pairs[string, string]{{Key: "data", Value: rootDocument.SourceFile}})
+}
+
+// TestCaptureRecordsTheDocumentsOfAHaltedFlattening builds the composition with
+// the module's spare component toggled by the module's parameter on, which the
+// importing document leaves unfulfilled, so the toggle reads as no boolean and
+// flattening halts while it walks the module. The record holds the root and the
+// module, read before the halt, and no flattened composition.
+func TestCaptureRecordsTheDocumentsOfAHaltedFlattening(t *testing.T) {
+	sink := diffcapture.NewSink()
+	_, err := compositionBuild(t, sink, `"{{ .parameters.on }}"`)
+	if !errors.Is(err, topology.ErrInvalidActive()) {
+		t.Fatalf("the build ended with %v; want the halt on a toggle that is no boolean", err)
+	}
+	rec := sink.Record()
+	if rec.Composition == nil {
+		t.Fatal("the record carries no composition")
+	}
+	if got, want := documentPrefixes(rec.Composition), []string{"", "data"}; !slices.Equal(got, want) {
+		t.Errorf("documents are recorded for the prefixes %q; want the root and the module read before the halt: %q", got, want)
+	}
+	if rec.Composition.Flattened != nil {
+		t.Errorf("the halted flattening recorded a flattened composition: %+v", *rec.Composition.Flattened)
+	}
+	if _, err := diffcapture.DecodeRecord(mustEncode(t, rec)); err != nil {
+		t.Errorf("the record of the halted build does not decode: %v", err)
+	}
+}
+
+// TestCaptureRecordsTheLastFlatteningRun records one run of flattening that
+// returned, then a second whose root document is followed by one module before
+// it halts, and the record holds the second run alone: its two documents and no
+// flattened composition.
+func TestCaptureRecordsTheLastFlatteningRun(t *testing.T) {
+	sink := diffcapture.NewSink()
+	ctx := diffcapture.WithSink(t.Context(), sink)
+	document := func(prefix string) diffcapture.AggregateDocument {
+		return diffcapture.AggregateDocument{Prefix: prefix}
+	}
+	diffcapture.Document(ctx, document(""))
+	diffcapture.Document(ctx, document("data"))
+	diffcapture.Document(ctx, document("data.inner"))
+	diffcapture.Flattened(ctx, diffcapture.FlattenResult{})
+	diffcapture.Document(ctx, document(""))
+	diffcapture.Document(ctx, document("data"))
+
+	rec := sink.Record()
+	if rec.Composition == nil {
+		t.Fatal("the record carries no composition")
+	}
+	if got, want := documentPrefixes(rec.Composition), []string{"", "data"}; !slices.Equal(got, want) {
+		t.Errorf("documents are recorded for the prefixes %q; want the last run's alone: %q", got, want)
+	}
+	if rec.Composition.Flattened != nil {
+		t.Errorf("the last run halted, yet the record holds a flattened composition: %+v", *rec.Composition.Flattened)
+	}
+}
+
+// mustEncode encodes rec, failing t when it does not encode.
+func mustEncode(t *testing.T, rec diffcapture.Record) []byte {
+	t.Helper()
+	encoded, err := rec.Encode()
+	if err != nil {
+		t.Fatalf("the record does not encode: %v", err)
+	}
+	return encoded
 }
 
 // TestCaptureHooksKeepWhatTheyWereHanded hands each hook that takes the

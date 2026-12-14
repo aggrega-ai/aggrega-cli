@@ -209,13 +209,63 @@ type Component struct {
 }
 
 // Attachment is one attachment a document declares on a component or a
-// subsystem: its Feature type, its values, its inject block by mechanism and
-// delivery key, and the connections it draws.
+// subsystem: its Feature type, its values, its inject block as written, and the
+// connections it draws.
 type Attachment struct {
-	Type   string    `json:"type"`
-	Values Tree      `json:"values"`
-	Inject Mapping   `json:"inject"`
-	Uses   UsesBlock `json:"uses"`
+	Type   string      `json:"type"`
+	Values Tree        `json:"values"`
+	Inject InjectBlock `json:"inject"`
+	Uses   UsesBlock   `json:"uses"`
+}
+
+// InjectBlock is an inject block as written: by mechanism, in the order the
+// build reads a block's mechanisms, the mechanism's entries in the order
+// written, each as the build decodes an entry. A mechanism with no entry is
+// kept, and so is a delivery key written twice, as two entries; what the
+// attachment delivers is read from these as the cascade reads them.
+//
+// An entry the build cannot read, one with no delivery key among them, is left
+// out, and a mechanism whose payload is not a list is written with no entry:
+// the cascade reads nothing from either.
+type InjectBlock = Pairs[string, List[InjectEntry]]
+
+// InjectEntry is one entry of an inject block: its delivery key, and the value
+// and the provides key it names, each where the entry writes it as text.
+type InjectEntry struct {
+	In    string  `json:"in"`
+	Value *string `json:"value,omitempty"`
+	From  *string `json:"from,omitempty"`
+}
+
+// InjectBlockOf copies an authored inject block as written, empty for no block.
+// payloads reads a block's mechanisms as [InjectOf] reads them.
+func InjectBlockOf(block *types.InjectBlock, payloads func(*types.InjectBlock) types.OrderedMap[any]) InjectBlock {
+	out := InjectBlock{}
+	if block == nil {
+		return out
+	}
+	dictated := payloads(block)
+	for mech, payload := range dictated.All() {
+		entries := List[InjectEntry]{}
+		if written, isList := payload.([]any); isList {
+			for _, raw := range written {
+				in, value, from, hasValue, hasFrom, ok := types.DecodeVerboseInjectEntry(raw)
+				if !ok {
+					continue
+				}
+				entry := InjectEntry{In: in}
+				if hasValue {
+					entry.Value = &value
+				}
+				if hasFrom {
+					entry.From = &from
+				}
+				entries = append(entries, entry)
+			}
+		}
+		out = append(out, Pair[string, List[InjectEntry]]{Key: mech, Value: entries})
+	}
+	return out
 }
 
 // ConnectionAttachment is one attachment a component's connection carries: the

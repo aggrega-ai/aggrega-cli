@@ -14,6 +14,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/diffcapture"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/propgen"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -56,7 +57,7 @@ func TestCaptureRecordRoundTripsEveryEncodedKey(t *testing.T) {
 					Type: "c", Active: diffcapture.Active{},
 					Uses: diffcapture.UsesBlock{},
 					Features: diffcapture.Pairs[string, diffcapture.Attachment]{{Key: "~", Value: diffcapture.Attachment{
-						Type: "f", Values: pinnedTree(), Inject: diffcapture.Mapping{}, Uses: diffcapture.UsesBlock{},
+						Type: "f", Values: pinnedTree(), Inject: pinnedInject(), Uses: diffcapture.UsesBlock{},
 					}}},
 					ConnectionAttachments: diffcapture.List[diffcapture.ConnectionAttachment]{
 						{Socket: "/", Alias: ".", Slot: "", Type: "f", Values: diffcapture.Tree{}},
@@ -210,6 +211,50 @@ func TestTreeOfKeepsTheNestingTheDocumentHolds(t *testing.T) {
 		`["l",{"leaf":[{"b":true,"a":1.50},null,"s"]}],["p",{"leaf":{"a":2,"b":1}}]]`
 	if string(got) != want {
 		t.Errorf("the tree is written as\n%s\nwant\n%s", got, want)
+	}
+}
+
+// pinnedInject is an inject block holding each shape a written block takes: an
+// entry naming both a value and a provides key, a delivery key written twice, a
+// value written as other than text, an entry with no delivery key and one that
+// is no mapping, a mechanism with no entry, a payload that is no list, and a
+// custom mechanism.
+func pinnedInject() diffcapture.InjectBlock {
+	custom := types.NewOrderedMap[any]()
+	custom.Set("in", "C")
+	custom.Set("value", "c")
+	block := &types.InjectBlock{
+		Env: []any{
+			map[string]any{"in": "K", "value": "v", "from": "p"},
+			map[string]any{"in": "K", "from": "q"},
+			map[string]any{"in": "N", "value": 3},
+			map[string]any{"value": "unread"},
+			"unread",
+		},
+		File: []any{},
+		Arg:  "unread",
+	}
+	block.Additional.Set("custom", []any{custom})
+	return diffcapture.InjectBlockOf(block, resolver.InjectMechanismPayloads)
+}
+
+// TestInjectBlockOfKeepsTheBlockAsWritten writes an inject block as written:
+// each mechanism in the order the build reads them, each entry the build can
+// read in the order written with what it names as text, a delivery key written
+// twice as two entries, and a mechanism with no entry, or whose payload is no
+// list, as an empty one.
+func TestInjectBlockOfKeepsTheBlockAsWritten(t *testing.T) {
+	got, err := json.Marshal(pinnedInject())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[["env",[{"in":"K","value":"v","from":"p"},{"in":"K","from":"q"},{"in":"N"}]],` +
+		`["file",[]],["arg",[]],["custom",[{"in":"C","value":"c"}]]]`
+	if string(got) != want {
+		t.Errorf("the inject block is written as\n%s\nwant\n%s", got, want)
+	}
+	if got, err := json.Marshal(diffcapture.InjectBlockOf(nil, resolver.InjectMechanismPayloads)); err != nil || string(got) != `[]` {
+		t.Errorf("no inject block is written as %s (%v); want []", got, err)
 	}
 }
 
@@ -497,9 +542,21 @@ func attachment(t *rapid.T, label string) diffcapture.Attachment {
 	return diffcapture.Attachment{
 		Type:   propgen.Key().Draw(t, label+".type"),
 		Values: tree(t, label+".values"),
-		Inject: mapping(t, label+".inject"),
+		Inject: injectBlock(t, label+".inject"),
 		Uses:   uses(t, label+".uses"),
 	}
+}
+
+func injectBlock(t *rapid.T, label string) diffcapture.InjectBlock {
+	return pairsOf(t, label, func(t *rapid.T, label string) diffcapture.List[diffcapture.InjectEntry] {
+		return listOf(t, label, func(t *rapid.T, label string) diffcapture.InjectEntry {
+			return diffcapture.InjectEntry{
+				In:    propgen.Key().Draw(t, label+".in"),
+				Value: optional(t, label+".value", func(t *rapid.T, label string) string { return propgen.Key().Draw(t, label) }),
+				From:  optional(t, label+".from", func(t *rapid.T, label string) string { return propgen.Key().Draw(t, label) }),
+			}
+		})
+	})
 }
 
 // active draws a toggle in each of its readings.

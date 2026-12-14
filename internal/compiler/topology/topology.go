@@ -534,9 +534,14 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 	// relies on — components live under subsystems — is carried by the value
 	// rather than assumed of the caller. Normalize is idempotent, so an Aggregate
 	// that already came through the parse core is passed through unchanged.
-	flat, err := flattenAggregate(types.Normalize(agg), "", cfg.RootAggregateFile, cfg.LoadSubAggregate, map[string]bool{}, 0, nil)
+	flat, err := flattenAggregateContext(ctx, types.Normalize(agg), "", cfg.RootAggregateFile, cfg.LoadSubAggregate, map[string]bool{}, 0, nil)
 	if err != nil {
 		return nil, err
+	}
+	// The composition as flattening returned it, before the passes below write
+	// into its nodes and drop the aliases whose component was removed.
+	if diffcapture.Enabled {
+		captureFlattened(ctx, flat)
 	}
 
 	// 2. Populate labels from catalog
@@ -1086,14 +1091,7 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 // the entries recorded are the entries the edges were drawn from.
 func captureComposition(ctx context.Context, cfg BuildConfig, flat *flattenResult, declaredExports types.OrderedMap[string], edges []NormalizedEdge) {
 	payloads := resolver.InjectMechanismPayloads
-	featureUses := func(featureType, instance, surface string, uses types.OrderedMap[types.FeatureUsesSocketValue]) diffcapture.FeatureUses {
-		return diffcapture.FeatureUses{
-			Type:     featureType,
-			Instance: instance,
-			Surface:  surface,
-			Uses:     diffcapture.UsesOf(types.FeatureUsesConnections(uses), payloads),
-		}
-	}
+	featureUses := captureFeatureUses
 
 	authored := make(diffcapture.List[diffcapture.AuthoredNode], 0, flat.Nodes.Len()+flat.Pruned.Len())
 	for nodeID := range flat.Nodes.All() {
@@ -1168,6 +1166,64 @@ func captureComposition(ctx context.Context, cfg BuildConfig, flat *flattenResul
 		})
 	}
 	diffcapture.TopologyEdges(ctx, drawn)
+}
+
+// captureFeatureUses copies one attachment's connection entries, with the
+// surface it is written on, as the edge pass reads them.
+func captureFeatureUses(featureType, instance, surface string, uses types.OrderedMap[types.FeatureUsesSocketValue]) diffcapture.FeatureUses {
+	return diffcapture.FeatureUses{
+		Type:     featureType,
+		Instance: instance,
+		Surface:  surface,
+		Uses:     diffcapture.UsesOf(types.FeatureUsesConnections(uses), resolver.InjectMechanismPayloads),
+	}
+}
+
+// captureFlattened hands the build's capture the composition flattening
+// returned: every component it kept, with its identity and the attachments of
+// the subsystems on its path, every component a false `active` removed, the
+// subsystems each identity was declared under, the export aliases with the
+// components they resolve to, and the modules brought in, each with the file
+// that imported it.
+func captureFlattened(ctx context.Context, flat *flattenResult) {
+	out := diffcapture.FlattenResult{
+		Nodes:     make(diffcapture.List[diffcapture.FlattenedNode], 0, flat.Nodes.Len()),
+		Pruned:    make(diffcapture.List[string], 0, flat.Pruned.Len()),
+		Declaring: make(diffcapture.Pairs[string, diffcapture.List[string]], 0, flat.DeclaringSubsystems.Len()),
+		Exports:   make(diffcapture.Pairs[string, string], 0, flat.ExportedComponents.Len()),
+		Modules:   make(diffcapture.Pairs[string, string], 0, len(flat.Modules)),
+	}
+	for nodeID, node := range flat.Nodes.All() {
+		scope := make(diffcapture.List[diffcapture.FeatureUses], 0, len(node.ScopeFeatureUses))
+		for _, sf := range node.ScopeFeatureUses {
+			scope = append(scope, captureFeatureUses(sf.featureType, sf.instanceName, sf.surface, sf.uses))
+		}
+		out.Nodes = append(out.Nodes, diffcapture.FlattenedNode{
+			ID:                   nodeID,
+			Type:                 node.ComponentType,
+			SubsystemPath:        node.SubsystemPath,
+			SynthesizedSubsystem: node.SynthesizedSubsystem,
+			Source:               node.SourceAggregate,
+			SourceFile:           node.SourceFile,
+			Scope:                scope,
+		})
+	}
+	for nodeID := range flat.Pruned.All() {
+		out.Pruned = append(out.Pruned, nodeID)
+	}
+	for nodeID, declaring := range flat.DeclaringSubsystems.All() {
+		out.Declaring = append(out.Declaring, diffcapture.Pair[string, diffcapture.List[string]]{
+			Key:   nodeID,
+			Value: append(diffcapture.List[string]{}, declaring...),
+		})
+	}
+	for alias, target := range flat.ExportedComponents.All() {
+		out.Exports = append(out.Exports, diffcapture.Pair[string, string]{Key: alias, Value: target})
+	}
+	for _, module := range flat.Modules {
+		out.Modules = append(out.Modules, diffcapture.Pair[string, string]{Key: module.Path, Value: module.DeclaredIn})
+	}
+	diffcapture.Flattened(ctx, out)
 }
 
 // resolveExportedTarget returns the component id an edge's addressed target

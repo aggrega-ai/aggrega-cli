@@ -74,15 +74,22 @@ func record(ctx context.Context, write func(s *Sink)) {
 }
 
 // Document records one Aggregate document as flattening read it, after the
-// documents read before it.
+// documents read before it. The root Aggregate's document, whose prefix is
+// empty, starts a new composition, holding no flattened result until flattening
+// returns: a build that runs flattening more than once records the last run.
 func Document(ctx context.Context, document AggregateDocument) {
 	record(ctx, func(s *Sink) {
+		if document.Prefix == "" {
+			s.rec.Composition = &Composition{Documents: List[AggregateDocument]{document}}
+			return
+		}
 		c := compositionOf(&s.rec)
 		c.Documents = append(c.Documents, document)
 	})
 }
 
-// Flattened records the composition flattening returned.
+// Flattened records the composition flattening returned, in the run whose root
+// document was recorded last.
 func Flattened(ctx context.Context, flattened FlattenResult) {
 	record(ctx, func(s *Sink) {
 		compositionOf(&s.rec).Flattened = &flattened
@@ -117,7 +124,13 @@ func Graph(ctx context.Context, graph *types.IRGraph) {
 	}
 	record(ctx, func(s *Sink) {
 		ir := List[string](slices.Clone(graph.Spec.Nodes.Keys()))
-		nodesOf(&s.rec).IR = &ir
+		identities := make(Pairs[string, Identity], 0, graph.Spec.Nodes.Len())
+		for id, node := range graph.Spec.Nodes.All() {
+			identities = append(identities, Pair[string, Identity]{Key: id, Value: IdentityOf(node)})
+		}
+		nodes := nodesOf(&s.rec)
+		nodes.IR = &ir
+		nodes.Identities = &identities
 		edges := make(List[Edge], 0, len(graph.Spec.Edges))
 		for _, e := range graph.Spec.Edges {
 			edges = append(edges, GraphEdgeOf(e))

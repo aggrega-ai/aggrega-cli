@@ -4,11 +4,13 @@
 package topology
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/diffcapture"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -262,6 +264,27 @@ func flattenAggregate(
 	depth int,
 	params map[string]any,
 ) (*flattenResult, error) {
+	return flattenAggregateContext(context.Background(), na, prefix, sourceFile, loader, visited, depth, params)
+}
+
+// flattenAggregateContext is [flattenAggregate] over the build's context. The
+// context carries nothing the walk reads; a build recording what it computed
+// records there every document the walk reads, as it reads it: the root
+// Aggregate, at depth zero, first, and each module once it has loaded and
+// before its own tree is walked.
+func flattenAggregateContext(
+	ctx context.Context,
+	na types.NormalizedAggregate,
+	prefix string,
+	sourceFile string,
+	loader SubAggregateLoader,
+	visited map[string]bool,
+	depth int,
+	params map[string]any,
+) (*flattenResult, error) {
+	if diffcapture.Enabled && depth == 0 {
+		diffcapture.Document(ctx, documentOf(na, prefix, "", "", sourceFile))
+	}
 	if depth > MaxModuleDepth {
 		return nil, cerrors.Wrap(ErrMaxDepth(), cerrors.DeveloperError, cerrors.SourceLocation{Instance: prefix},
 			cerrors.ComposeMessage(ErrMaxDepth(), []string{
@@ -343,13 +366,16 @@ func flattenAggregate(
 			// already normalized — every production one loads through the parse
 			// core, which does — hands back the identical value.
 			childDocument := types.Normalize(childAgg)
+			if diffcapture.Enabled {
+				diffcapture.Document(ctx, documentOf(childDocument, childPrefix, subAgg.Type, sourceFile, childSourceFile))
+			}
 			result.ModuleDocuments = append(result.ModuleDocuments, loadedModule{
 				path:       childPrefix,
 				document:   childDocument,
 				parameters: childParams,
 				sourceFile: childSourceFile,
 			})
-			childResult, err := flattenAggregate(childDocument, childPrefix, childSourceFile, loader, childVisited, depth+1, childParams)
+			childResult, err := flattenAggregateContext(ctx, childDocument, childPrefix, childSourceFile, loader, childVisited, depth+1, childParams)
 			if err != nil {
 				return nil, err
 			}
@@ -610,6 +636,82 @@ func resolveExportTarget(candidate string, nodes types.OrderedMap[*TopologyNode]
 // would silently reach no node.
 func qualifiedID(prefix, name string) string {
 	return types.JoinQualifiedID(prefix, name)
+}
+
+// documentOf copies one Aggregate document as flattening reads it, for a build
+// recording what it computed: its exports and its imports in the order written,
+// and its subsystem tree with every component and attachment in it, each toggle
+// as [ActiveLiteral] reads it, each dependency block as the edge pass reads it
+// and each attachment's inject block as written.
+func documentOf(na types.NormalizedAggregate, prefix, moduleType, importedBy, sourceFile string) diffcapture.AggregateDocument {
+	agg := na.Aggregate()
+	document := diffcapture.AggregateDocument{
+		Prefix:     prefix,
+		Type:       moduleType,
+		ImportedBy: importedBy,
+		SourceFile: sourceFile,
+		Exports:    diffcapture.Pairs[string, string]{},
+		Subsystems: subsystemsOf(agg.Spec.Subsystems),
+		Imports:    diffcapture.Pairs[string, diffcapture.ModuleImport]{},
+	}
+	for alias, ref := range agg.Spec.ExportedComponents.All() {
+		document.Exports = append(document.Exports, diffcapture.Pair[string, string]{Key: alias, Value: ref})
+	}
+	for name, module := range agg.Spec.Aggregates.All() {
+		document.Imports = append(document.Imports, diffcapture.Pair[string, diffcapture.ModuleImport]{
+			Key:   name,
+			Value: diffcapture.ModuleImport{Type: module.Type, Active: diffcapture.ActiveOf(module.Active, ActiveLiteral)},
+		})
+	}
+	return document
+}
+
+func subsystemsOf(subsystems types.OrderedMap[types.Subsystem]) diffcapture.Pairs[string, diffcapture.Subsystem] {
+	payloads := resolver.InjectMechanismPayloads
+	out := make(diffcapture.Pairs[string, diffcapture.Subsystem], 0, subsystems.Len())
+	for name, sub := range subsystems.All() {
+		components := make(diffcapture.Pairs[string, diffcapture.Component], 0, sub.Components.Len())
+		for componentName, comp := range sub.Components.All() {
+			connectionAttachments := diffcapture.List[diffcapture.ConnectionAttachment]{}
+			for conn, att := range comp.ConnectionAttachments() {
+				connectionAttachments = append(connectionAttachments, diffcapture.ConnectionAttachment{
+					Socket: conn.Socket,
+					Alias:  conn.Alias,
+					Slot:   conn.Attachment,
+					Type:   att.Type,
+					Values: diffcapture.TreeOf(att.Values),
+				})
+			}
+			components = append(components, diffcapture.Pair[string, diffcapture.Component]{Key: componentName, Value: diffcapture.Component{
+				Type:                  comp.Type,
+				Active:                diffcapture.ActiveOf(comp.Active, ActiveLiteral),
+				Uses:                  diffcapture.UsesOf(comp.Uses, payloads),
+				Features:              attachmentsOf(comp.Features),
+				ConnectionAttachments: connectionAttachments,
+			}})
+		}
+		out = append(out, diffcapture.Pair[string, diffcapture.Subsystem]{Key: name, Value: diffcapture.Subsystem{
+			Synthesized: sub.Synthesized,
+			Features:    attachmentsOf(sub.Features),
+			Components:  components,
+			Subsystems:  subsystemsOf(sub.Subsystems),
+		}})
+	}
+	return out
+}
+
+func attachmentsOf(features types.OrderedMap[types.FeatureInstance]) diffcapture.Pairs[string, diffcapture.Attachment] {
+	payloads := resolver.InjectMechanismPayloads
+	out := make(diffcapture.Pairs[string, diffcapture.Attachment], 0, features.Len())
+	for name, feat := range features.All() {
+		out = append(out, diffcapture.Pair[string, diffcapture.Attachment]{Key: name, Value: diffcapture.Attachment{
+			Type:   feat.Type,
+			Values: diffcapture.TreeOf(feat.Values),
+			Inject: diffcapture.InjectBlockOf(feat.Inject, payloads),
+			Uses:   diffcapture.UsesOf(types.FeatureUsesConnections(feat.Uses), payloads),
+		}})
+	}
+	return out
 }
 
 func copyVisited(m map[string]bool) map[string]bool {
