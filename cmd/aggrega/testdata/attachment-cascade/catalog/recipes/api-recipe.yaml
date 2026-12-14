@@ -1,0 +1,16 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: api-recipe
+  version: "1.0.0"
+spec:
+  capability: compose
+  implements: core/api
+  provides:
+    host: "{{ .context.instance_id }}"
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    containers:
+      main:
+        image: api:1.0

@@ -1,0 +1,15 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Feature
+metadata:
+  name: feature.test/other
+  version: "1.0.0"
+  description: >
+    A second Feature type, for an attachment name two tiers give different
+    types.
+spec:
+  schema:
+    values:
+      x: { type: string }
+      y: { type: string }
+    provides:
+      tag: { type: string, required: true }

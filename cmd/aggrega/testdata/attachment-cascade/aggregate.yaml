@@ -1,0 +1,24 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: attachment-cascade
+  version: "1.0.0"
+spec:
+  subsystems:
+    tier:
+      # Settings for every component the subsystem holds.
+      features:
+        settings: { type: feature.test/probe, values: { x: subsystem, y: subsystem } }
+      components:
+        api:
+          type: core/api
+          # Bound to the values pillar, so it expands into an attachment of its
+          # own name on this component.
+          annotations:
+            probe.test/pool: from-the-aggregate
+          features:
+            settings: { type: feature.test/probe, values: { x: component } }
+    store:
+      components:
+        db:
+          type: core/db

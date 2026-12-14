@@ -1,0 +1,34 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: attachment-cascade-type-clash
+  environment: local
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate-type-clash.yaml
+  manifest: ./manifest.yaml
+  boundaries:
+    cluster:
+      directory: ./dist/cluster
+      # Infra for every component the boundary holds: the settings, which also
+      # connect each of them to the datastore, and an attachment of the name the
+      # annotation below expands into.
+      features:
+        settings: { type: feature.test/probe, infra: { i: boundary, j: boundary }, uses: { databases: [db] } }
+        probe.test/host: { type: feature.test/probe, infra: { w: boundary } }
+      components:
+        api:
+          # Bound to the infra pillar, so it expands into an attachment of its
+          # own name on this component's entry.
+          annotations:
+            probe.test/host: from-the-release
+          features:
+            settings: { infra: { i: component } }
+          # The entry's own connection, into a socket the Component declares.
+          uses:
+            databases:
+              main: { target: db }
+    data:
+      directory: ./dist/data
+      components:
+        db: {}

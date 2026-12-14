@@ -11,6 +11,7 @@ import (
 	"io"
 	"slices"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -31,6 +32,36 @@ type Record struct {
 	Connections   *Connections `json:"connections,omitempty"`
 	TopologyEdges *List[Edge]  `json:"topologyEdges,omitempty"`
 	IREdges       *List[Edge]  `json:"irEdges,omitempty"`
+
+	// BeforeExpansion is, for every component annotation-driven expansion
+	// visits, in the order it visits them, the attachment names the component
+	// held before the expansion ran, under the boundary path and component name
+	// (Release) or the component path and the empty name (Aggregate) its
+	// side-table entries are filed under. A component holding none is kept, with
+	// no name.
+	BeforeExpansion *Pairs[Couple, List[string]] `json:"beforeExpansion,omitempty"`
+	// Release is the Release's boundary tree as the attachment cascade reads it,
+	// recorded as the graph build starts, before any node's cascade.
+	Release *ReleaseTree `json:"release,omitempty"`
+	// SideTable is the annotation side table as the attachment cascade reads it,
+	// recorded as the graph build starts, before any node's cascade, over the
+	// documents the graph build reads. It holds, for every component
+	// annotation-driven expansion visits and every attachment name the component
+	// holds once the expansion ran, in that order, the entry filed under those
+	// three coordinates, where one is. An entry whose annotationKey is empty was
+	// not written by the expansion and reads as absent, and an entry at a name no
+	// attachment holds is left out: the cascade looks an entry up only by an
+	// attachment's name.
+	SideTable *Pairs[ProvenanceKey, ProvenanceRecord] `json:"sideTable,omitempty"`
+	// Defaults is, for each Feature type the defaults fill looks up — the type of
+	// an attachment the cascade built — at its first lookup, what the fill read
+	// as the type's declared defaults. Two empty trees mean the fill changes
+	// nothing for either pillar of that type: its schema did not compile, or
+	// declares no default there.
+	Defaults *Pairs[string, FeatureDefaults] `json:"defaults,omitempty"`
+	// Cascade is every node's attachment cascade, in graph order. A node whose
+	// cascade halted has no entry, and the nodes before it keep theirs.
+	Cascade *Pairs[string, CascadeNode] `json:"cascade,omitempty"`
 
 	// Provides is every node's evaluated provides, in graph order.
 	Provides *Pairs[string, Bag] `json:"provides,omitempty"`
@@ -724,6 +755,394 @@ func (c *Couple) UnmarshalJSON(data []byte) error {
 	}
 	*c = Couple{parts[0], parts[1]}
 	return nil
+}
+
+// ReleaseTree is a Release's boundary tree as the attachment cascade reads it.
+type ReleaseTree struct {
+	Boundaries Pairs[string, Boundary] `json:"boundaries"`
+}
+
+// Boundary is one boundary of a Release: whether the compiler synthesized it,
+// the attachments it declares for every component it holds, the components it
+// holds, and the boundaries nested in it.
+type Boundary struct {
+	Synthesized bool                              `json:"synthesized"`
+	Features    Pairs[string, BoundaryAttachment] `json:"features"`
+	// Components is every component the boundary holds, those a routing entry
+	// routes in from a module included, keyed by the identity each carries in
+	// the composition, in author order.
+	Components Pairs[string, BoundaryComponent] `json:"components"`
+	Boundaries Pairs[string, Boundary]          `json:"boundaries"`
+}
+
+// BoundaryAttachment is one attachment a boundary declares for every component
+// it holds: its Feature type, its infra, and the connections it draws from each
+// of them.
+type BoundaryAttachment struct {
+	Type  string    `json:"type"`
+	Infra Tree      `json:"infra"`
+	Uses  UsesBlock `json:"uses"`
+}
+
+// BoundaryComponent is a boundary's entry for one component: the attachments
+// it declares for the component, those it puts on the component's connections,
+// and the entry's own connections.
+type BoundaryComponent struct {
+	Features Pairs[string, ReleaseAttachment] `json:"features"`
+	// ConnectionAttachments is every attachment the entry puts on the
+	// component's connections, by socket, then alias, then slot, each in the
+	// order written.
+	ConnectionAttachments List[ReleaseConnectionAttachment] `json:"connectionAttachments"`
+	// Uses is the entry's own connections, by socket and then alias, each in the
+	// order written: the target it names, and whether it draws an edge where no
+	// authored one matches it.
+	Uses Pairs[string, Pairs[string, ReleaseEntry]] `json:"uses"`
+}
+
+// ReleaseAttachment is one attachment a boundary's entry declares for its
+// component: its Feature type, empty where the entry names none, its infra, and
+// the connections it draws.
+type ReleaseAttachment struct {
+	Type  string    `json:"type"`
+	Infra Tree      `json:"infra"`
+	Uses  UsesBlock `json:"uses"`
+}
+
+// ReleaseConnectionAttachment is one attachment a boundary's entry puts on a
+// connection of its component: the socket and the alias the connection is
+// written under, the slot the attachment fills, its Feature type and its infra.
+type ReleaseConnectionAttachment struct {
+	Socket string `json:"socket"`
+	Alias  string `json:"alias"`
+	Slot   string `json:"slot"`
+	Type   string `json:"type"`
+	Infra  Tree   `json:"infra"`
+}
+
+// ReleaseTreeOf copies a Release's boundary tree, empty for no Release.
+// payloads reads an inject block's mechanisms as [InjectOf] reads them, and
+// creates reads a Release entry's connection as [ReleaseEntriesOf] reads it.
+func ReleaseTreeOf(
+	release *types.Release,
+	payloads func(*types.InjectBlock) types.OrderedMap[any],
+	creates func(types.ReleaseUsesEntry) bool,
+) ReleaseTree {
+	if release == nil {
+		return ReleaseTree{Boundaries: Pairs[string, Boundary]{}}
+	}
+	return ReleaseTree{Boundaries: boundariesOf(release.Spec.Boundaries, payloads, creates)}
+}
+
+func boundariesOf(
+	boundaries types.OrderedMap[types.Boundary],
+	payloads func(*types.InjectBlock) types.OrderedMap[any],
+	creates func(types.ReleaseUsesEntry) bool,
+) Pairs[string, Boundary] {
+	out := make(Pairs[string, Boundary], 0, boundaries.Len())
+	for name, b := range boundaries.All() {
+		features := make(Pairs[string, BoundaryAttachment], 0, b.Features.Len())
+		for fname, f := range b.Features.All() {
+			features = append(features, Pair[string, BoundaryAttachment]{Key: fname, Value: BoundaryAttachment{
+				Type:  f.Type,
+				Infra: TreeOf(f.Infra),
+				Uses:  UsesOf(types.FeatureUsesConnections(f.Uses), payloads),
+			}})
+		}
+		held := types.BoundaryComponents(b)
+		components := make(Pairs[string, BoundaryComponent], 0, held.Len())
+		for id, c := range held.All() {
+			entry := BoundaryComponent{
+				Features:              make(Pairs[string, ReleaseAttachment], 0, c.Features.Len()),
+				ConnectionAttachments: List[ReleaseConnectionAttachment]{},
+				Uses:                  ReleaseEntriesOf(c.Uses, creates),
+			}
+			for fname, f := range c.Features.All() {
+				entry.Features = append(entry.Features, Pair[string, ReleaseAttachment]{Key: fname, Value: ReleaseAttachment{
+					Type:  f.Type,
+					Infra: TreeOf(f.Infra),
+					Uses:  UsesOf(types.FeatureUsesConnections(f.Uses), payloads),
+				}})
+			}
+			for conn, att := range c.ConnectionAttachments() {
+				entry.ConnectionAttachments = append(entry.ConnectionAttachments, ReleaseConnectionAttachment{
+					Socket: conn.Socket, Alias: conn.Alias, Slot: conn.Attachment, Type: att.Type, Infra: TreeOf(att.Infra),
+				})
+			}
+			components = append(components, Pair[string, BoundaryComponent]{Key: id, Value: entry})
+		}
+		out = append(out, Pair[string, Boundary]{Key: name, Value: Boundary{
+			Synthesized: b.Synthesized,
+			Features:    features,
+			Components:  components,
+			Boundaries:  boundariesOf(b.Boundaries, payloads, creates),
+		}})
+	}
+	return out
+}
+
+// ReleaseEntriesOf copies a Release component entry's own connections, by
+// socket and then alias, each in the order written. creates is the build's
+// reading of whether an entry draws an edge where no authored one matches it.
+func ReleaseEntriesOf(
+	uses types.OrderedMap[types.OrderedMap[types.ReleaseUsesEntry]],
+	creates func(types.ReleaseUsesEntry) bool,
+) Pairs[string, Pairs[string, ReleaseEntry]] {
+	out := make(Pairs[string, Pairs[string, ReleaseEntry]], 0, uses.Len())
+	for socket, aliases := range uses.All() {
+		written := make(Pairs[string, ReleaseEntry], 0, aliases.Len())
+		for alias, e := range aliases.All() {
+			written = append(written, Pair[string, ReleaseEntry]{Key: alias, Value: ReleaseEntry{Target: e.Target, Creates: creates(e)}})
+		}
+		out = append(out, Pair[string, Pairs[string, ReleaseEntry]]{Key: socket, Value: written})
+	}
+	return out
+}
+
+// ProvenanceKey is the three coordinates the annotation side table files an
+// entry under: the boundary path and the component name for a Release
+// component, the component path and the empty name for an Aggregate one, and
+// the attachment name. It is written as [path, component, name].
+type ProvenanceKey [3]string
+
+// UnmarshalJSON reads a key, refusing an array of any other length.
+func (k *ProvenanceKey) UnmarshalJSON(data []byte) error {
+	parts, err := fixedStrings(data, 3)
+	if err != nil {
+		return err
+	}
+	*k = ProvenanceKey{parts[0], parts[1], parts[2]}
+	return nil
+}
+
+// ProvenanceRecord is what the attachment cascade reads from one side-table
+// entry: the annotation that produced the attachment, empty for an entry the
+// expansion did not write, which leaves the attachment explicit; where that
+// annotation was written; and the site a finding about the attachment is
+// positioned at.
+type ProvenanceRecord struct {
+	AnnotationKey    string `json:"annotationKey"`
+	AnnotationSource string `json:"annotationSource"`
+	Site             Site   `json:"site"`
+}
+
+// Site is an attachment's site: the authoring document, the scope and the
+// component key the block sits under, the keys reaching the component's block
+// from that scope, the connection it is written on, the name it is written
+// under, the annotation entry it names, and the file. The zero site names none.
+type Site struct {
+	Document      string       `json:"document"`
+	ScopePath     string       `json:"scopePath"`
+	Component     string       `json:"component"`
+	ComponentKeys List[string] `json:"componentKeys"`
+	Socket        string       `json:"socket"`
+	Alias         string       `json:"alias"`
+	Name          string       `json:"name"`
+	Annotation    string       `json:"annotation"`
+	SourceFile    string       `json:"sourceFile"`
+}
+
+// SiteOf copies an attachment's site.
+func SiteOf(s constraint.AttachmentSite) Site {
+	return Site{
+		Document:      s.Document,
+		ScopePath:     s.Site.ScopePath,
+		Component:     s.Site.Component,
+		ComponentKeys: List[string](slices.Clone(s.ComponentKeys)),
+		Socket:        s.Socket,
+		Alias:         s.Alias,
+		Name:          s.Name,
+		Annotation:    s.Annotation,
+		SourceFile:    s.SourceFile,
+	}
+}
+
+// FeatureDefaults is what the cascade read as one Feature type's declared
+// defaults, for each pillar. A type whose schema the build could not compile
+// holds an empty tree in each.
+type FeatureDefaults struct {
+	Values Tree `json:"values"`
+	Infra  Tree `json:"infra"`
+}
+
+// CascadeNode is one node's attachment cascade: the path of the boundary the
+// node is placed in, every contribution the merge received, in the order it
+// received them, and the attachments the cascade built, in the order each
+// attachment was first contributed, which Order repeats.
+type CascadeNode struct {
+	BoundaryPath  string               `json:"boundaryPath"`
+	Contributions List[Contribution]   `json:"contributions"`
+	Attachments   Pairs[string, Entry] `json:"attachments"`
+	Order         List[string]         `json:"order"`
+}
+
+// Contribution is one contribution the merge received: the surface of the tier
+// that read it; the attachment name, the Feature type it names, empty where it
+// names none; its values and infra trees as they stood before the merge wrote
+// any of them, and its inject mapping as the merge converts the inject block;
+// whether it was written or annotation-driven expansion produced it; and the
+// authoring scope it ranks at.
+//
+// Surface is one of the tier surfaces the graph names an attachment's places
+// by: aggregate-component (a component's own attachments, in the Aggregate or
+// in a module it composes, those of its connections included), subsystem,
+// release-boundary and release-component (a Release entry's own attachments
+// and those of its connections). An expanded contribution carries the surface
+// of the block the expansion wrote it onto.
+type Contribution struct {
+	Surface string             `json:"surface"`
+	Name    string             `json:"name"`
+	Type    string             `json:"type"`
+	Values  Tree               `json:"values"`
+	Infra   Tree               `json:"infra"`
+	Inject  Mapping            `json:"inject"`
+	Source  ContributionSource `json:"source"`
+	Scope   Scope              `json:"scope"`
+}
+
+// ContributionSource says how a contribution came to be: written, or produced
+// by annotation-driven expansion. It is written as "explicit", or as
+// {"side": s, "key": s, "source": s} for an expansion.
+type ContributionSource struct {
+	// Expansion is the expansion that produced the contribution, nil for one
+	// that was written.
+	Expansion *Expansion
+}
+
+// Expansion is the annotation an expanded contribution came from: the document
+// side it was written on, its key, and where it was written.
+type Expansion struct {
+	Side   string `json:"side"`
+	Key    string `json:"key"`
+	Source string `json:"source"`
+}
+
+// sourceExplicit is how a written contribution's source is written.
+const sourceExplicit = "explicit"
+
+// MarshalJSON writes the source in its one form.
+func (s ContributionSource) MarshalJSON() ([]byte, error) {
+	if s.Expansion == nil {
+		return json.Marshal(sourceExplicit)
+	}
+	return json.Marshal(*s.Expansion)
+}
+
+// UnmarshalJSON reads a source written by MarshalJSON, refusing any other
+// string.
+func (s *ContributionSource) UnmarshalJSON(data []byte) error {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) > 0 && trimmed[0] == '"' {
+		var text string
+		if err := strictUnmarshal(trimmed, &text); err != nil {
+			return err
+		}
+		if text != sourceExplicit {
+			return fmt.Errorf("a contribution's source written as a string is %q; it is written so only when explicit", sourceExplicit)
+		}
+		*s = ContributionSource{}
+		return nil
+	}
+	var e Expansion
+	if err := strictUnmarshal(trimmed, &e); err != nil {
+		return err
+	}
+	*s = ContributionSource{Expansion: &e}
+	return nil
+}
+
+// Scope is the authoring scope a contribution ranks at, on its two axes: its
+// authority, higher for the composing document than for a document it
+// composes, and its reach, higher for one component than for a scope's every
+// component. It is written as [authority, reach].
+type Scope struct {
+	Authority int
+	Reach     int
+}
+
+// MarshalJSON writes the scope as [authority, reach].
+func (s Scope) MarshalJSON() ([]byte, error) {
+	return json.Marshal([2]int{s.Authority, s.Reach})
+}
+
+// UnmarshalJSON reads a scope written by MarshalJSON, refusing an array that
+// holds other than two integers.
+func (s *Scope) UnmarshalJSON(data []byte) error {
+	var parts []int
+	if err := strictUnmarshal(data, &parts); err != nil {
+		return err
+	}
+	if len(parts) != 2 {
+		return fmt.Errorf("a scope holds %d elements; it is written as [authority, reach]", len(parts))
+	}
+	*s = Scope{Authority: parts[0], Reach: parts[1]}
+	return nil
+}
+
+// Entry is one attachment the cascade built: its Feature type, its values and
+// infra trees with the declared defaults filled, its inject mapping, the
+// provenance of each leaf by the flat path the build keys it by, and the
+// origin, annotation key and annotation source derived for the whole
+// attachment.
+type Entry struct {
+	Type             string                    `json:"type"`
+	Values           Tree                      `json:"values"`
+	Infra            Tree                      `json:"infra"`
+	Inject           Mapping                   `json:"inject"`
+	ValuesProvenance Pairs[string, Provenance] `json:"valuesProvenance"`
+	InfraProvenance  Pairs[string, Provenance] `json:"infraProvenance"`
+	Origin           string                    `json:"origin"`
+	AnnotationKey    string                    `json:"annotationKey"`
+	AnnotationSource string                    `json:"annotationSource"`
+}
+
+// Provenance is one leaf's provenance: written or produced by an expansion,
+// and for an expansion, the document side, the annotation key and where the
+// annotation was written; and the expansion's leaf a written one replaced,
+// where it replaced one.
+type Provenance struct {
+	Origin           string      `json:"origin"`
+	Side             string      `json:"side"`
+	AnnotationKey    string      `json:"annotationKey"`
+	AnnotationSource string      `json:"annotationSource"`
+	Overridden       *Provenance `json:"overridden,omitempty"`
+}
+
+// EntryOf copies an attachment the cascade built.
+func EntryOf(e types.IRFeatureEntry) Entry {
+	return Entry{
+		Type:             e.Type,
+		Values:           TreeOf(e.Values),
+		Infra:            TreeOf(e.Infra),
+		Inject:           MappingOf(e.Inject),
+		ValuesProvenance: provenancesOf(e.ValuesProvenance),
+		InfraProvenance:  provenancesOf(e.InfraProvenance),
+		Origin:           string(e.Origin),
+		AnnotationKey:    e.AnnotationKey,
+		AnnotationSource: e.AnnotationSource,
+	}
+}
+
+func provenancesOf(m types.OrderedMap[types.FieldProvenance]) Pairs[string, Provenance] {
+	out := make(Pairs[string, Provenance], 0, m.Len())
+	for path, p := range m.All() {
+		out = append(out, Pair[string, Provenance]{Key: path, Value: ProvenanceOf(p)})
+	}
+	return out
+}
+
+// ProvenanceOf copies one leaf's provenance, with the leaf it replaced.
+func ProvenanceOf(p types.FieldProvenance) Provenance {
+	out := Provenance{
+		Origin:           string(p.Origin),
+		Side:             p.Side,
+		AnnotationKey:    p.AnnotationKey,
+		AnnotationSource: p.AnnotationSource,
+	}
+	if p.OverriddenAnnotation != nil {
+		overridden := ProvenanceOf(*p.OverriddenAnnotation)
+		out.Overridden = &overridden
+	}
+	return out
 }
 
 // OutputRecord is where the build's output files came from.

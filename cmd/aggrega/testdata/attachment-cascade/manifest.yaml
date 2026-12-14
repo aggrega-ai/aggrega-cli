@@ -1,0 +1,29 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Manifest
+metadata:
+  name: attachment-cascade-manifest
+  version: "1.0.0"
+spec:
+  mappings:
+    components:
+      type:
+        core/api: api-recipe:1.0.0
+        core/db: db-recipe:1.0.0
+    features:
+      type:
+        feature.test/probe: settings-recipe:1.0.0
+        feature.test/other: other-recipe:1.0.0
+      name:
+        probe.test/pool: pool-recipe:1.0.0
+        probe.test/host: host-recipe:1.0.0
+      annotations:
+        probe.test/pool:
+          feature: feature.test/probe
+          maps:
+            values:
+              - v
+        probe.test/host:
+          feature: feature.test/probe
+          maps:
+            infra:
+              - w

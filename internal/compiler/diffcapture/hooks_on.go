@@ -96,6 +96,58 @@ func Flattened(ctx context.Context, flattened FlattenResult) {
 	})
 }
 
+// BeforeExpansion records the attachment names every component
+// annotation-driven expansion visits held before it ran. It starts a new record
+// of the attachment cascade: the Release tree, the side table, the defaults and
+// every node's cascade recorded before it are dropped, so a build that runs the
+// expansion more than once records the last run.
+func BeforeExpansion(ctx context.Context, held Pairs[Couple, List[string]]) {
+	record(ctx, func(s *Sink) {
+		s.rec.BeforeExpansion = &held
+		s.rec.Release = nil
+		s.rec.SideTable = nil
+		s.rec.Defaults = nil
+		s.rec.Cascade = nil
+	})
+}
+
+// Release records the Release's boundary tree the attachment cascade reads, as
+// the graph build starts. It drops the side table recorded before, which
+// [SideTable] records next, and the defaults and the cascade start empty: like
+// the composition, the cascade's sections hold the last graph build.
+func Release(ctx context.Context, tree ReleaseTree) {
+	record(ctx, func(s *Sink) {
+		s.rec.Release = &tree
+		s.rec.SideTable = nil
+		s.rec.Defaults = &Pairs[string, FeatureDefaults]{}
+		s.rec.Cascade = &Pairs[string, CascadeNode]{}
+	})
+}
+
+// SideTable records the annotation side table the attachment cascade reads.
+func SideTable(ctx context.Context, table Pairs[ProvenanceKey, ProvenanceRecord]) {
+	record(ctx, func(s *Sink) {
+		s.rec.SideTable = &table
+	})
+}
+
+// Defaults records the declared defaults the cascade read for each Feature
+// type, after the types recorded before.
+func Defaults(ctx context.Context, defaults Pairs[string, FeatureDefaults]) {
+	record(ctx, func(s *Sink) {
+		for _, d := range defaults {
+			setIn(&s.rec.Defaults, d.Key, d.Value)
+		}
+	})
+}
+
+// Cascade records one node's attachment cascade.
+func Cascade(ctx context.Context, node string, cascade CascadeNode) {
+	record(ctx, func(s *Sink) {
+		setIn(&s.rec.Cascade, node, cascade)
+	})
+}
+
 // AuthoredNodes records the component instances flattening met.
 func AuthoredNodes(ctx context.Context, nodes List[AuthoredNode]) {
 	record(ctx, func(s *Sink) {

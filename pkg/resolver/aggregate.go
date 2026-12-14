@@ -95,6 +95,46 @@ func AggregateAnnotationComponentPath(subsystemPath, name string) string {
 	return aggregateAnnotationComponentPath(scope, name)
 }
 
+// AnnotationCoordinates calls visit once for each component [ExpandAnnotations]
+// visits, in the order it visits them: every component of the Release's
+// boundary tree, then every component of the Aggregate's subsystem tree, which a
+// component written at the Aggregate's top level reaches inside the default
+// subsystem. visit receives the first two of the coordinates
+// [AnnotationProvenanceKey] files that component's side-table entries under —
+// the boundary path and the component's name in the Release, the component's
+// path and the empty name in the Aggregate — and the names of the attachments
+// the component holds, in author order, in a slice visit may keep.
+//
+// It reads the documents and writes nothing, so asked before the expansion it
+// names the attachments the documents declare, and asked after it, those and
+// every attachment the expansion added.
+func AnnotationCoordinates(rr *ResolveResult, visit func(path, component string, attachments []string)) {
+	if rr == nil {
+		return
+	}
+	// No visitor callback fails, so neither walk can.
+	if rr.Release != nil {
+		_ = types.WalkInstanceTree(rr.Release.Spec.Boundaries, types.BoundaryTree(), "", struct{}{},
+			types.InstanceTreeVisitor[types.Boundary, types.BoundaryComponent, struct{}]{
+				Path: joinBoundaryPath,
+				Visit: func(comp types.BoundaryComponent, name, path string, _ bool, _ struct{}) error {
+					visit(path, name, comp.Features.Keys())
+					return nil
+				},
+			})
+	}
+	if rr.Aggregate != nil {
+		_ = types.WalkInstanceTree(types.Normalize(rr.Aggregate).Aggregate().Spec.Subsystems, types.SubsystemTree(), "", struct{}{},
+			types.InstanceTreeVisitor[types.Subsystem, types.ComponentInstance, struct{}]{
+				Path: aggregateAnnotationScopePath,
+				Visit: func(comp types.ComponentInstance, name, path string, _ bool, _ struct{}) error {
+					visit(aggregateAnnotationComponentPath(path, name), "", comp.Features.Keys())
+					return nil
+				},
+			})
+	}
+}
+
 // aggregateAnnotationComponentPath composes the canonical authoring path of one
 // component from the path of the subsystem scope holding it:
 // "<scope>.components.<name>".

@@ -1,0 +1,17 @@
+apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: settings-recipe
+  version: "1.0.0"
+spec:
+  capability: compose
+  implements: feature.test/probe
+  provides:
+    tag: "settings"
+  artifacts:
+    settings.yaml: |
+      services:
+        settings:
+          image: busybox:1
+          x-values: {{ .values | toJson }}
+          x-infra: {{ .infra | toJson }}

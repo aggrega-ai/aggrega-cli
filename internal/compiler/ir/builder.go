@@ -6,8 +6,10 @@ package ir
 import (
 	"context"
 	"encoding/json"
+	"slices"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/diffcapture"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
 	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
@@ -269,6 +271,9 @@ func (s AttachmentSites) contributionsOf(node, attachment string) []constraint.A
 func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, FeatureOrder, AttachmentSites, error) {
 	topo := cfg.Topology
 	res := cfg.ResolveResult
+	if diffcapture.Enabled {
+		captureCascadeInputs(ctx, res)
+	}
 
 	irNodes := types.OrderedMap[types.IRNode]{}
 	valuesMapping := types.OrderedMap[json.RawMessage]{}
@@ -426,6 +431,9 @@ func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, Fea
 		)
 		if err != nil {
 			return nil, nil, AttachmentSites{}, err
+		}
+		if diffcapture.Enabled {
+			captureNodeCascade(ctx, nodeID, topoNode, featResult)
 		}
 
 		// Which FeatureRecipe the Manifest binds to each merged attachment, read
@@ -645,6 +653,55 @@ func authoredUsesCopy(uses types.OrderedMap[types.UsesSocketValue]) types.Ordere
 		out.Set(socket, copied)
 	}
 	return out
+}
+
+// captureCascadeInputs hands the build's capture what every node's attachment
+// cascade reads beyond the composition: the Release's boundary tree, and the
+// annotation side table's entry at each attachment name every component
+// annotation-driven expansion visits holds, looked up as the cascade looks an
+// attachment up.
+func captureCascadeInputs(ctx context.Context, res *resolver.ResolveResult) {
+	if res == nil {
+		return
+	}
+	diffcapture.Release(ctx, diffcapture.ReleaseTreeOf(res.Release, resolver.InjectMechanismPayloads, resolver.ReleaseEntryCreatesEdge))
+	table := diffcapture.Pairs[diffcapture.ProvenanceKey, diffcapture.ProvenanceRecord]{}
+	resolver.AnnotationCoordinates(res, func(path, component string, attachments []string) {
+		for _, name := range attachments {
+			record, ok := res.AnnotationProvenance[resolver.AnnotationProvenanceKey(path, component, name)]
+			if !ok {
+				continue
+			}
+			table.Set(diffcapture.ProvenanceKey{path, component, name}, diffcapture.ProvenanceRecord{
+				AnnotationKey:    record.AnnotationKey,
+				AnnotationSource: record.AnnotationSource,
+				Site:             diffcapture.SiteOf(record.Site),
+			})
+		}
+	})
+	diffcapture.SideTable(ctx, table)
+}
+
+// captureNodeCascade hands the build's capture one node's attachment cascade:
+// the boundary path the node is placed under, the contributions the merge
+// received, and the attachments the cascade built, with their order.
+func captureNodeCascade(ctx context.Context, nodeID string, topoNode *topology.TopologyNode, result *featureResult) {
+	attachments := make(diffcapture.Pairs[string, diffcapture.Entry], 0, result.Features.Len())
+	for name, entry := range result.Features.All() {
+		attachments = append(attachments, diffcapture.Pair[string, diffcapture.Entry]{Key: name, Value: diffcapture.EntryOf(entry)})
+	}
+	boundaryPath := ""
+	if topoNode != nil {
+		boundaryPath = topoNode.BoundaryPath
+	}
+	captured := captureOf(result)
+	diffcapture.Defaults(ctx, captured.defaults)
+	diffcapture.Cascade(ctx, nodeID, diffcapture.CascadeNode{
+		BoundaryPath:  boundaryPath,
+		Contributions: slices.Clone(captured.contributions),
+		Attachments:   attachments,
+		Order:         diffcapture.List[string](slices.Clone(result.FeatureOrder)),
+	})
 }
 
 // convertInjectBlock translates the topology layer's typed *types.InjectBlock

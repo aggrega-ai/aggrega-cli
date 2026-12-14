@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	"pgregory.net/rapid"
@@ -84,6 +85,69 @@ func TestCaptureRecordRoundTripsEveryEncodedKey(t *testing.T) {
 		Format: diffcapture.Format, ID: "halted",
 		Composition: &diffcapture.Composition{Documents: diffcapture.List[diffcapture.AggregateDocument]{pinnedDocument}},
 		Nodes:       &diffcapture.Nodes{Identities: &diffcapture.Pairs[string, diffcapture.Identity]{}},
+	})
+
+	// The cascade's shapes a draw may miss, pinned: a boundary attachment's
+	// connections and a Release entry's own, one drawing an edge and one not, and a
+	// socket holding none; a side-table key holding the empty name, a written and
+	// an expanded contribution, a scope whose two axes differ, a leaf's provenance
+	// with and without the expansion it replaced, a boundary tree two levels
+	// deep, and a node whose cascade holds nothing.
+	expanded := diffcapture.Provenance{Origin: "annotation", Side: "release", AnnotationKey: "a/k", AnnotationSource: "release.yaml:k"}
+	assertRoundTrip(t, diffcapture.Record{
+		Format: diffcapture.Format, ID: "cascade",
+		BeforeExpansion: &diffcapture.Pairs[diffcapture.Couple, diffcapture.List[string]]{
+			{Key: diffcapture.Couple{"b", "c"}, Value: diffcapture.List[string]{"~", ""}},
+			{Key: diffcapture.Couple{"subsystems.s.components.c", ""}, Value: diffcapture.List[string]{}},
+		},
+		Release: &diffcapture.ReleaseTree{Boundaries: diffcapture.Pairs[string, diffcapture.Boundary]{{Key: "b", Value: diffcapture.Boundary{
+			Features: diffcapture.Pairs[string, diffcapture.BoundaryAttachment]{{Key: ".", Value: diffcapture.BoundaryAttachment{
+				Type: "f", Infra: pinnedTree(),
+				Uses: diffcapture.UsesBlock{{Key: "databases", Value: diffcapture.Socket{Compact: &diffcapture.List[string]{"db", ""}}}},
+			}}},
+			Components: diffcapture.Pairs[string, diffcapture.BoundaryComponent]{{Key: "m.c", Value: diffcapture.BoundaryComponent{
+				Features: diffcapture.Pairs[string, diffcapture.ReleaseAttachment]{{Key: "", Value: diffcapture.ReleaseAttachment{Infra: diffcapture.Tree{}, Uses: diffcapture.UsesBlock{}}}},
+				ConnectionAttachments: diffcapture.List[diffcapture.ReleaseConnectionAttachment]{
+					{Socket: "/", Alias: "~", Slot: "", Infra: diffcapture.Tree{}},
+				},
+				Uses: diffcapture.Pairs[string, diffcapture.Pairs[string, diffcapture.ReleaseEntry]]{
+					{Key: "databases", Value: diffcapture.Pairs[string, diffcapture.ReleaseEntry]{
+						{Key: "main", Value: diffcapture.ReleaseEntry{Target: "db", Creates: true}},
+						{Key: "", Value: diffcapture.ReleaseEntry{}},
+					}},
+					{Key: "~", Value: diffcapture.Pairs[string, diffcapture.ReleaseEntry]{}},
+				},
+			}}},
+			Boundaries: diffcapture.Pairs[string, diffcapture.Boundary]{{Key: "inner", Value: diffcapture.Boundary{Synthesized: true}}},
+		}}}},
+		SideTable: &diffcapture.Pairs[diffcapture.ProvenanceKey, diffcapture.ProvenanceRecord]{
+			{Key: diffcapture.ProvenanceKey{"b", "c", "a/k"}, Value: diffcapture.ProvenanceRecord{AnnotationKey: "a/k", Site: diffcapture.Site{ComponentKeys: diffcapture.List[string]{"aggregates", "m"}}}},
+			{Key: diffcapture.ProvenanceKey{"subsystems.s.components.c", "", ""}, Value: diffcapture.ProvenanceRecord{}},
+		},
+		Defaults: &diffcapture.Pairs[string, diffcapture.FeatureDefaults]{{Key: "", Value: diffcapture.FeatureDefaults{Values: pinnedTree(), Infra: diffcapture.Tree{}}}},
+		Cascade: &diffcapture.Pairs[string, diffcapture.CascadeNode]{
+			{Key: "c", Value: diffcapture.CascadeNode{
+				BoundaryPath: "b/inner",
+				Contributions: diffcapture.List[diffcapture.Contribution]{
+					{Surface: "aggregate-component", Name: "a/k", Type: "f", Values: pinnedTree(), Infra: diffcapture.Tree{},
+						Inject: diffcapture.Mapping{{Key: "env", Value: diffcapture.Bag{{Key: "K", Value: "p"}}}}, Scope: diffcapture.Scope{Authority: 1, Reach: 1}},
+					{Surface: "release-component", Name: "a/k", Values: diffcapture.Tree{}, Infra: pinnedTree(), Inject: diffcapture.Mapping{},
+						Source: diffcapture.ContributionSource{Expansion: &diffcapture.Expansion{Side: "release", Key: "a/k", Source: "release.yaml:k"}},
+						Scope:  diffcapture.Scope{Authority: 0, Reach: 1}},
+				},
+				Attachments: diffcapture.Pairs[string, diffcapture.Entry]{{Key: "a/k", Value: diffcapture.Entry{
+					Type: "f", Values: pinnedTree(), Infra: diffcapture.Tree{}, Inject: diffcapture.Mapping{},
+					ValuesProvenance: diffcapture.Pairs[string, diffcapture.Provenance]{
+						{Key: "n.x", Value: diffcapture.Provenance{Origin: "explicit", Overridden: &expanded}},
+						{Key: "", Value: expanded},
+					},
+					InfraProvenance: diffcapture.Pairs[string, diffcapture.Provenance]{},
+					Origin:          "mixed",
+				}}},
+				Order: diffcapture.List[string]{"a/k"},
+			}},
+			{Key: "", Value: diffcapture.CascadeNode{}},
+		},
 	})
 
 	rapid.Check(t, func(t *rapid.T) {
@@ -346,6 +410,88 @@ func TestDecodeRecordKeepsTheCompositionsAbsencesApart(t *testing.T) {
 	}
 }
 
+// TestDecodeRecordRefusesAKeyWrittenTwiceInTheCascade plants one key twice in
+// each of the cascade's ordered maps, and each decode refuses the record naming
+// that key.
+func TestDecodeRecordRefusesAKeyWrittenTwiceInTheCascade(t *testing.T) {
+	node := func(attachments string) string {
+		return `{"format":1,"id":"r","cascade":[["n",{"boundaryPath":"","contributions":[],"attachments":` + attachments + `,"order":[]}]]}`
+	}
+	entry := `{"type":"","values":[],"infra":[],"inject":[],"valuesProvenance":[],"infraProvenance":[],"origin":"","annotationKey":"","annotationSource":""}`
+	record := `{"annotationKey":"k","annotationSource":"","site":{"document":"","scopePath":"","component":"","componentKeys":[],` +
+		`"socket":"","alias":"","name":"","annotation":"","sourceFile":""}}`
+	for _, c := range []struct {
+		name, record string
+		key          any
+	}{
+		{"coordinate", `{"format":1,"id":"r","beforeExpansion":[[["b","c"],[]],[["b","c"],["a"]]]}`, diffcapture.Couple{"b", "c"}},
+		{"side-table key", `{"format":1,"id":"r","sideTable":[[["b","","k"],` + record + `],[["b","","k"],` + record + `]]}`, diffcapture.ProvenanceKey{"b", "", "k"}},
+		{"defaults type", `{"format":1,"id":"r","defaults":[["f",{"values":[],"infra":[]}],["f",{"values":[],"infra":[]}]]}`, "f"},
+		{"attachment", node(`[["a",` + entry + `],["a",` + entry + `]]`), "a"},
+		{"boundary", `{"format":1,"id":"r","release":{"boundaries":[["b",{"synthesized":false,"features":[],"components":[],"boundaries":[]}],` +
+			`["b",{"synthesized":false,"features":[],"components":[],"boundaries":[]}]]}}`, "b"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := diffcapture.DecodeRecord([]byte(c.record))
+			var dup *diffcapture.DuplicateKeyError
+			if !errors.As(err, &dup) {
+				t.Fatalf("a %s written twice decoded with %v; want a duplicate-key refusal", c.name, err)
+			}
+			if dup.Key != c.key {
+				t.Errorf("the refusal names %#v; want the %s written twice, %#v", dup.Key, c.name, c.key)
+			}
+		})
+	}
+}
+
+// TestDecodeRecordKeepsTheCascadesAbsencesApart decodes a record whose graph
+// build started and built no node's cascade beside one that never reached it,
+// and a leaf's provenance replacing no expansion beside one that replaced one.
+func TestDecodeRecordKeepsTheCascadesAbsencesApart(t *testing.T) {
+	started, err := diffcapture.DecodeRecord([]byte(`{"format":1,"id":"r","release":{"boundaries":[]},"sideTable":[],"defaults":[],"cascade":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	absent, err := diffcapture.DecodeRecord([]byte(`{"format":1,"id":"r","beforeExpansion":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if started.Cascade == nil || len(*started.Cascade) != 0 || started.Defaults == nil || started.SideTable == nil || started.Release == nil {
+		t.Errorf("a graph build that built no cascade decoded as %+v; want each section present and empty", started)
+	}
+	if absent.Cascade != nil || absent.Defaults != nil || absent.SideTable != nil || absent.Release != nil {
+		t.Errorf("a build that never reached the graph decoded as %+v; want every cascade section absent", absent)
+	}
+	if absent.BeforeExpansion == nil || len(*absent.BeforeExpansion) != 0 {
+		t.Errorf("an expansion over no component decoded as %v; want present and empty", absent.BeforeExpansion)
+	}
+	provenance := func(overridden string) string {
+		return `{"format":1,"id":"r","cascade":[["n",{"boundaryPath":"","contributions":[],"attachments":[["a",{"type":"",` +
+			`"values":[],"infra":[],"inject":[],"valuesProvenance":[["x",{"origin":"explicit","side":"","annotationKey":"",` +
+			`"annotationSource":""` + overridden + `}]],"infraProvenance":[],"origin":"","annotationKey":"","annotationSource":""}]],"order":["a"]}]]}`
+	}
+	plain, err := diffcapture.DecodeRecord([]byte(provenance("")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	replaced, err := diffcapture.DecodeRecord([]byte(provenance(`,"overridden":{"origin":"annotation","side":"release","annotationKey":"k","annotationSource":"s"}`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf := func(r diffcapture.Record) diffcapture.Provenance {
+		node, _ := r.Cascade.Get("n")
+		entry, _ := node.Attachments.Get("a")
+		p, _ := entry.ValuesProvenance.Get("x")
+		return p
+	}
+	if got := leaf(plain); got.Overridden != nil {
+		t.Errorf("a leaf replacing no expansion decoded with %+v replaced", *got.Overridden)
+	}
+	if got := leaf(replaced); got.Overridden == nil || got.Overridden.AnnotationKey != "k" {
+		t.Errorf("a leaf replacing an expansion decoded as %+v; want the expansion it replaced", got)
+	}
+}
+
 func drawRecord(t *rapid.T) diffcapture.Record {
 	r := diffcapture.Record{Format: diffcapture.Format, ID: propgen.Key().Draw(t, "id")}
 	if present(t, "nodes") {
@@ -375,6 +521,42 @@ func drawRecord(t *rapid.T) diffcapture.Record {
 		}
 	})
 	r.Connections = optional(t, "connections", drawConnections)
+	r.BeforeExpansion = optional(t, "beforeExpansion", func(t *rapid.T, label string) diffcapture.Pairs[diffcapture.Couple, diffcapture.List[string]] {
+		out := diffcapture.Pairs[diffcapture.Couple, diffcapture.List[string]]{}
+		for i, at := range distinct(t, label, 2) {
+			out.Set(diffcapture.Couple{at[0], at[1]}, keyList(t, label+"."+string(rune('a'+i))))
+		}
+		return out
+	})
+	r.Release = optional(t, "release", func(t *rapid.T, label string) diffcapture.ReleaseTree {
+		return diffcapture.ReleaseTree{Boundaries: pairsOf(t, label+".boundaries", func(t *rapid.T, label string) diffcapture.Boundary {
+			return boundary(t, label, 1)
+		})}
+	})
+	r.SideTable = optional(t, "sideTable", func(t *rapid.T, label string) diffcapture.Pairs[diffcapture.ProvenanceKey, diffcapture.ProvenanceRecord] {
+		out := diffcapture.Pairs[diffcapture.ProvenanceKey, diffcapture.ProvenanceRecord]{}
+		for i, at := range distinct(t, label, 3) {
+			entry := label + "." + string(rune('a'+i))
+			key := func(field string) string { return propgen.Key().Draw(t, entry+"."+field) }
+			out.Set(diffcapture.ProvenanceKey{at[0], at[1], at[2]}, diffcapture.ProvenanceRecord{
+				AnnotationKey: key("annotationKey"), AnnotationSource: key("annotationSource"),
+				Site: diffcapture.Site{
+					Document: key("document"), ScopePath: key("scopePath"), Component: key("component"),
+					ComponentKeys: keyList(t, entry+".componentKeys"), Socket: key("socket"), Alias: key("alias"),
+					Name: key("name"), Annotation: key("annotation"), SourceFile: key("sourceFile"),
+				},
+			})
+		}
+		return out
+	})
+	r.Defaults = optional(t, "defaults", func(t *rapid.T, label string) diffcapture.Pairs[string, diffcapture.FeatureDefaults] {
+		return pairsOf(t, label, func(t *rapid.T, label string) diffcapture.FeatureDefaults {
+			return diffcapture.FeatureDefaults{Values: tree(t, label+".values"), Infra: tree(t, label+".infra")}
+		})
+	})
+	r.Cascade = optional(t, "cascade", func(t *rapid.T, label string) diffcapture.Pairs[string, diffcapture.CascadeNode] {
+		return pairsOf(t, label, cascadeNode)
+	})
 	r.TopologyEdges = optional(t, "topologyEdges", edges)
 	r.IREdges = optional(t, "irEdges", edges)
 	r.Provides = optional(t, "provides", bags)
@@ -472,6 +654,101 @@ func drawRecord(t *rapid.T) diffcapture.Record {
 		}
 	}
 	return r
+}
+
+// distinct draws up to three distinct coordinate tuples of n keys each.
+func distinct(t *rapid.T, label string, n int) [][]string {
+	var out [][]string
+	for i := range rapid.IntRange(0, 3).Draw(t, label+".length") {
+		at := make([]string, n)
+		for j := range at {
+			at[j] = propgen.Key().Draw(t, label+"."+string(rune('a'+i))+"."+string(rune('0'+j)))
+		}
+		if !slices.ContainsFunc(out, func(seen []string) bool { return slices.Equal(seen, at) }) {
+			out = append(out, at)
+		}
+	}
+	return out
+}
+
+// boundary draws a Release boundary holding nested ones down to depth further
+// levels.
+func boundary(t *rapid.T, label string, depth int) diffcapture.Boundary {
+	b := diffcapture.Boundary{
+		Synthesized: rapid.Bool().Draw(t, label+".synthesized"),
+		Features: pairsOf(t, label+".features", func(t *rapid.T, label string) diffcapture.BoundaryAttachment {
+			return diffcapture.BoundaryAttachment{
+				Type: propgen.Key().Draw(t, label+".type"), Infra: tree(t, label+".infra"), Uses: uses(t, label+".uses"),
+			}
+		}),
+		Components: pairsOf(t, label+".components", func(t *rapid.T, label string) diffcapture.BoundaryComponent {
+			return diffcapture.BoundaryComponent{
+				Features: pairsOf(t, label+".features", func(t *rapid.T, label string) diffcapture.ReleaseAttachment {
+					return diffcapture.ReleaseAttachment{
+						Type: propgen.Key().Draw(t, label+".type"), Infra: tree(t, label+".infra"), Uses: uses(t, label+".uses"),
+					}
+				}),
+				ConnectionAttachments: listOf(t, label+".connectionAttachments", func(t *rapid.T, label string) diffcapture.ReleaseConnectionAttachment {
+					key := func(field string) string { return propgen.Key().Draw(t, label+"."+field) }
+					return diffcapture.ReleaseConnectionAttachment{
+						Socket: key("socket"), Alias: key("alias"), Slot: key("slot"), Type: key("type"), Infra: tree(t, label+".infra"),
+					}
+				}),
+				Uses: pairsOf(t, label+".uses", func(t *rapid.T, label string) diffcapture.Pairs[string, diffcapture.ReleaseEntry] {
+					return pairsOf(t, label, func(t *rapid.T, label string) diffcapture.ReleaseEntry {
+						return diffcapture.ReleaseEntry{Target: propgen.Key().Draw(t, label+".target"), Creates: rapid.Bool().Draw(t, label+".creates")}
+					})
+				}),
+			}
+		}),
+		Boundaries: diffcapture.Pairs[string, diffcapture.Boundary]{},
+	}
+	if depth > 0 {
+		b.Boundaries = pairsOf(t, label+".boundaries", func(t *rapid.T, label string) diffcapture.Boundary {
+			return boundary(t, label, depth-1)
+		})
+	}
+	return b
+}
+
+func cascadeNode(t *rapid.T, label string) diffcapture.CascadeNode {
+	return diffcapture.CascadeNode{
+		BoundaryPath: propgen.Key().Draw(t, label+".boundaryPath"),
+		Contributions: listOf(t, label+".contributions", func(t *rapid.T, label string) diffcapture.Contribution {
+			key := func(field string) string { return propgen.Key().Draw(t, label+"."+field) }
+			var source diffcapture.ContributionSource
+			if rapid.Bool().Draw(t, label+".expanded") {
+				source.Expansion = &diffcapture.Expansion{Side: key("side"), Key: key("key"), Source: key("source")}
+			}
+			return diffcapture.Contribution{
+				Surface: key("surface"), Name: key("name"), Type: key("type"),
+				Values: tree(t, label+".values"), Infra: tree(t, label+".infra"), Inject: mapping(t, label+".inject"),
+				Source: source,
+				Scope:  diffcapture.Scope{Authority: rapid.IntRange(0, 1).Draw(t, label+".authority"), Reach: rapid.IntRange(0, 1).Draw(t, label+".reach")},
+			}
+		}),
+		Attachments: pairsOf(t, label+".attachments", func(t *rapid.T, label string) diffcapture.Entry {
+			key := func(field string) string { return propgen.Key().Draw(t, label+"."+field) }
+			return diffcapture.Entry{
+				Type: key("type"), Values: tree(t, label+".values"), Infra: tree(t, label+".infra"), Inject: mapping(t, label+".inject"),
+				ValuesProvenance: pairsOf(t, label+".valuesProvenance", func(t *rapid.T, label string) diffcapture.Provenance { return provenance(t, label, 1) }),
+				InfraProvenance:  pairsOf(t, label+".infraProvenance", func(t *rapid.T, label string) diffcapture.Provenance { return provenance(t, label, 1) }),
+				Origin:           key("origin"), AnnotationKey: key("annotationKey"), AnnotationSource: key("annotationSource"),
+			}
+		}),
+		Order: keyList(t, label+".order"),
+	}
+}
+
+// provenance draws a leaf's provenance, replacing another down to depth
+// further levels.
+func provenance(t *rapid.T, label string, depth int) diffcapture.Provenance {
+	key := func(field string) string { return propgen.Key().Draw(t, label+"."+field) }
+	p := diffcapture.Provenance{Origin: key("origin"), Side: key("side"), AnnotationKey: key("annotationKey"), AnnotationSource: key("annotationSource")}
+	if depth > 0 {
+		p.Overridden = optional(t, label+".overridden", func(t *rapid.T, label string) diffcapture.Provenance { return provenance(t, label, depth-1) })
+	}
+	return p
 }
 
 func drawConnections(t *rapid.T, label string) diffcapture.Connections {

@@ -1,0 +1,17 @@
+apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: pool-recipe
+  version: "1.0.0"
+spec:
+  capability: compose
+  implements: feature.test/probe
+  provides:
+    tag: "pool"
+  artifacts:
+    pool.yaml: |
+      services:
+        pool:
+          image: busybox:1
+          x-values: {{ .values | toJson }}
+          x-infra: {{ .infra | toJson }}

@@ -1131,13 +1131,7 @@ func captureComposition(ctx context.Context, cfg BuildConfig, flat *flattenResul
 				entry.Boundary = append(entry.Boundary, featureUses(bf.featureType, bf.instanceName, bf.surface, bf.uses))
 			}
 			if ruses, ok := releaseComponentUses(release.Spec.Boundaries, node.BoundaryPath, nodeID); ok {
-				for socket, aliases := range ruses.All() {
-					written := diffcapture.Pairs[string, diffcapture.ReleaseEntry]{}
-					for alias, e := range aliases.All() {
-						written.Set(alias, diffcapture.ReleaseEntry{Target: e.Target, Creates: resolver.ReleaseEntryCreatesEdge(e)})
-					}
-					entry.Release.Set(socket, written)
-				}
+				entry.Release = diffcapture.ReleaseEntriesOf(ruses, resolver.ReleaseEntryCreatesEdge)
 			}
 		}
 		connections.Nodes = append(connections.Nodes, entry)

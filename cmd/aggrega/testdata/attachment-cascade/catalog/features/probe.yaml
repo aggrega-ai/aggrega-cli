@@ -1,0 +1,26 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Feature
+metadata:
+  name: feature.test/probe
+  version: "1.0.0"
+  description: >
+    An attachment whose values and infra are written by several tiers, with one
+    declared default in each pillar, and which may connect its component to a
+    datastore.
+spec:
+  usesSchema:
+    databases:
+      selector: "component.aggrega.ai/type=stateful-server"
+  schema:
+    values:
+      x: { type: string }
+      y: { type: string }
+      v: { type: string }
+      d: { type: string, default: declared }
+    infra:
+      i: { type: string }
+      j: { type: string }
+      w: { type: string }
+      e: { type: string, default: declared }
+    provides:
+      tag: { type: string, required: true }

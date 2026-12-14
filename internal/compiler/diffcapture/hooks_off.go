@@ -26,6 +26,29 @@ func Document(ctx context.Context, document AggregateDocument) {}
 // document was recorded last.
 func Flattened(ctx context.Context, flattened FlattenResult) {}
 
+// BeforeExpansion records the attachment names every component
+// annotation-driven expansion visits held before it ran. It starts a new record
+// of the attachment cascade: the Release tree, the side table, the defaults and
+// every node's cascade recorded before it are dropped, so a build that runs the
+// expansion more than once records the last run.
+func BeforeExpansion(ctx context.Context, held Pairs[Couple, List[string]]) {}
+
+// Release records the Release's boundary tree the attachment cascade reads, as
+// the graph build starts. It drops the side table recorded before, which
+// [SideTable] records next, and the defaults and the cascade start empty: like
+// the composition, the cascade's sections hold the last graph build.
+func Release(ctx context.Context, tree ReleaseTree) {}
+
+// SideTable records the annotation side table the attachment cascade reads.
+func SideTable(ctx context.Context, table Pairs[ProvenanceKey, ProvenanceRecord]) {}
+
+// Defaults records the declared defaults the cascade read for each Feature
+// type, after the types recorded before.
+func Defaults(ctx context.Context, defaults Pairs[string, FeatureDefaults]) {}
+
+// Cascade records one node's attachment cascade.
+func Cascade(ctx context.Context, node string, cascade CascadeNode) {}
+
 // AuthoredNodes records the component instances flattening met.
 func AuthoredNodes(ctx context.Context, nodes List[AuthoredNode]) {}
 

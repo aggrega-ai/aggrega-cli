@@ -23,6 +23,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/diffcapture"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/trace"
 	"github.com/aggrega-ai/aggrega-cli/internal/siblingrepo"
@@ -360,14 +361,29 @@ spec:
 // graph a finished build writes, and the error the build ended with.
 func compositionBuild(t *testing.T, sink *diffcapture.Sink, toggle string) (string, error) {
 	t.Helper()
+	return fixtureBuild(t, sink, compositionFixtureDir, "release.yaml", func(root string) {
+		writeFixture(t, filepath.Join(root, "catalog", "aggregates", "store-module.yaml"), compositionModule(toggle))
+	})
+}
+
+// fixtureBuild copies the fixture at dir into a fresh workspace, lets prepare
+// write over the copy when it is not nil, and builds the copy's Release at
+// release in process through the command tree, as a corpus row whose catalogs
+// are the fixture's own and the standard one, with sink on the build's context.
+// It returns what the build wrote to the process standard output, which carries
+// the graph a finished build writes, and the error the build ended with.
+func fixtureBuild(t *testing.T, sink *diffcapture.Sink, dir, release string, prepare func(root string)) (string, error) {
+	t.Helper()
 	hub, ok := corpusHubCatalogDir(t)
 	if !ok {
 		t.Skip("the fixture builds against the standard catalog of aggrega-hub, which is not checked out beside this repository")
 	}
 	root := filepath.Join(t.TempDir(), "w")
-	corpusWorkspaceCopy(t, compositionFixtureDir, root)
-	writeFixture(t, filepath.Join(root, "catalog", "aggregates", "store-module.yaml"), compositionModule(toggle))
-	row := corpusRow{Release: "release.yaml", Catalogs: []string{"catalog", corpusHubCatalog}}
+	corpusWorkspaceCopy(t, dir, root)
+	if prepare != nil {
+		prepare(root)
+	}
+	row := corpusRow{Release: release, Catalogs: []string{"catalog", corpusHubCatalog}}
 	var err error
 	out := captureBuildStdout(t, func() {
 		cmd := newRootCmd()
@@ -539,6 +555,257 @@ func TestCaptureRecordsTheLastFlatteningRun(t *testing.T) {
 	if rec.Composition.Flattened != nil {
 		t.Errorf("the last run halted, yet the record holds a flattened composition: %+v", *rec.Composition.Flattened)
 	}
+}
+
+// cascadeFixtureDir is the fixture the cascade's capture is checked against. Its
+// component api carries an attachment named settings that its own block, its
+// subsystem, its boundary and its Release entry each write, the boundary's
+// connecting api to the datastore db; an annotation the Aggregate writes on it
+// that expands into the values of an attachment of its own name; and one the
+// Release writes on it that expands into the infra of an attachment the
+// boundary also writes. Its Release entry connects it to db as well, and db, in
+// a boundary of its own, carries no attachment. The Feature declares one default
+// in each pillar. Its second Release builds a copy of the Aggregate whose
+// subsystem gives settings another Feature type.
+const cascadeFixtureDir = "testdata/attachment-cascade"
+
+// cascadeContribution is what a test asks of one contribution the merge
+// received: its surface, its name and type, its trees as JSON, how it came to
+// be, and its scope.
+type cascadeContribution struct {
+	surface, name, featureType string
+	values, infra              string
+	expandedOn                 string
+	scope                      diffcapture.Scope
+}
+
+// TestCaptureRecordsTheCascade builds the cascade fixture and holds what the
+// record carries to the fixture and to what the build reports elsewhere: the
+// attachment names each component held before the expansion; the side table at
+// the two names the expansion added; the boundary tree; the declared defaults;
+// the contributions the merge received, in the order of the tiers the fixture
+// writes them in; and the attachments and their order to the graph the build
+// wrote.
+func TestCaptureRecordsTheCascade(t *testing.T) {
+	sink := diffcapture.NewSink()
+	out, err := fixtureBuild(t, sink, cascadeFixtureDir, "release.yaml", nil)
+	if err != nil {
+		t.Fatalf("the build halted: %v", err)
+	}
+	rec := sink.Record()
+	encoded := mustEncode(t, rec)
+	if _, err := diffcapture.DecodeRecord(encoded); err != nil {
+		t.Fatalf("the record does not decode: %v\n%s", err, encoded)
+	}
+	if rec.BeforeExpansion == nil || rec.Release == nil || rec.SideTable == nil || rec.Defaults == nil || rec.Cascade == nil {
+		t.Fatalf("the record lacks a section of the cascade: %s", encoded)
+	}
+
+	assertSameJSON(t, "the attachments each component held before the expansion", *rec.BeforeExpansion,
+		diffcapture.Pairs[diffcapture.Couple, diffcapture.List[string]]{
+			{Key: diffcapture.Couple{"cluster", "api"}, Value: diffcapture.List[string]{"settings"}},
+			{Key: diffcapture.Couple{"data", "db"}, Value: diffcapture.List[string]{}},
+			{Key: diffcapture.Couple{"subsystems.tier.components.api", ""}, Value: diffcapture.List[string]{"settings"}},
+			{Key: diffcapture.Couple{"subsystems.store.components.db", ""}, Value: diffcapture.List[string]{}},
+		})
+
+	sideTable := *rec.SideTable
+	if got, want := sideTableKeys(sideTable), []diffcapture.ProvenanceKey{
+		{"cluster", "api", "probe.test/host"},
+		{"subsystems.tier.components.api", "", "probe.test/pool"},
+	}; !slices.Equal(got, want) {
+		t.Fatalf("the side table holds %q; want an entry at each name the expansion added: %q", got, want)
+	}
+	for _, e := range sideTable {
+		if e.Value.AnnotationKey != e.Key[2] {
+			t.Errorf("the side-table entry at %q names the annotation %q; want the name it expanded into", e.Key, e.Value.AnnotationKey)
+		}
+	}
+	if host := sideTable[0].Value; host.Site.Annotation != "probe.test/host" || host.Site.SourceFile == "" {
+		t.Errorf("the Release annotation's entry is positioned at %+v; want its annotation entry in the Release's file", host.Site)
+	}
+
+	if got := pairKeys(rec.Release.Boundaries); !slices.Equal(got, []string{"cluster", "data"}) {
+		t.Fatalf("the boundary tree holds %q; want the two boundaries", got)
+	}
+	cluster := rec.Release.Boundaries[0].Value
+	if got := pairKeys(cluster.Features); !slices.Equal(got, []string{"settings", "probe.test/host"}) {
+		t.Errorf("the boundary's attachments are %q; want settings and probe.test/host", got)
+	}
+	settingsWide, _ := cluster.Features.Get("settings")
+	hostWide, _ := cluster.Features.Get("probe.test/host")
+	if got, other := mustMarshal(t, settingsWide.Uses), mustMarshal(t, hostWide.Uses); got != `[["databases",{"compact":["db"]}]]` || other != `[]` {
+		t.Errorf("the boundary's attachments connect %s and %s; want settings to db and probe.test/host nowhere", got, other)
+	}
+	api, ok := cluster.Components.Get("api")
+	if !ok {
+		t.Fatalf("the boundary tree holds no entry for api: %+v", cluster.Components)
+	}
+	if got := pairKeys(api.Features); !slices.Equal(got, []string{"settings", "probe.test/host"}) {
+		t.Errorf("the Release entry's attachments are %q; want settings, then the one the expansion added", got)
+	}
+	if got := mustMarshal(t, api.Uses); got != `[["databases",[["main",{"target":"db","creates":true}]]]]` {
+		t.Errorf("the Release entry's own connections are %s; want its one connection to db", got)
+	}
+	if rec.Connections == nil {
+		t.Fatal("the record carries no connection entries")
+	}
+	at := slices.IndexFunc(rec.Connections.Nodes, func(n diffcapture.ConnectionNode) bool { return n.ID == "api" })
+	if at < 0 {
+		t.Fatal("the connection entries hold none for api")
+	}
+	assertSameJSON(t, "the Release entry's own connections against those the connection pass read", api.Uses, rec.Connections.Nodes[at].Release)
+	data := rec.Release.Boundaries[1].Value
+	if db, ok := data.Components.Get("db"); !ok || mustMarshal(t, db.Uses) != `[]` || len(db.Features) != 0 {
+		t.Errorf("the data boundary's entry for db is %+v; want one naming no attachment and no connection", db)
+	}
+
+	assertSameJSON(t, "the declared defaults", *rec.Defaults, diffcapture.Pairs[string, diffcapture.FeatureDefaults]{{
+		Key: "feature.test/probe",
+		Value: diffcapture.FeatureDefaults{
+			Values: diffcapture.Tree{{Key: "d", Value: diffcapture.TreeValue{Leaf: json.RawMessage(`"declared"`)}}},
+			Infra:  diffcapture.Tree{{Key: "e", Value: diffcapture.TreeValue{Leaf: json.RawMessage(`"declared"`)}}},
+		},
+	}})
+
+	if got := pairKeys(*rec.Cascade); !slices.Equal(got, []string{"api", "db"}) {
+		t.Fatalf("the cascade holds %q; want api's, then db's", got)
+	}
+	if db, _ := rec.Cascade.Get("db"); db.BoundaryPath != "data" || len(db.Contributions) != 0 || len(db.Attachments) != 0 || len(db.Order) != 0 {
+		t.Errorf("db's cascade is %+v; want one under data that received and built nothing", db)
+	}
+	node, _ := rec.Cascade.Get("api")
+	if node.BoundaryPath != "cluster" {
+		t.Errorf("api's cascade is placed under %q; want cluster", node.BoundaryPath)
+	}
+	// The root Aggregate and the Release are the composing documents; a
+	// component's own block and a Release entry reach one component, a subsystem
+	// and a boundary every component they hold.
+	oneComponent, shared := diffcapture.Scope{Authority: 1, Reach: 1}, diffcapture.Scope{Authority: 1, Reach: 0}
+	want := []cascadeContribution{
+		{constraint.ContributionAggregateComponent, "settings", "feature.test/probe", `[["x",{"leaf":"component"}]]`, `[]`, "", oneComponent},
+		{constraint.ContributionAggregateComponent, "probe.test/pool", "feature.test/probe", `[["v",{"leaf":"from-the-aggregate"}]]`, `[]`, "aggregate", oneComponent},
+		{constraint.ContributionSubsystem, "settings", "feature.test/probe", `[["x",{"leaf":"subsystem"}],["y",{"leaf":"subsystem"}]]`, `[]`, "", shared},
+		{constraint.ContributionReleaseBoundary, "settings", "feature.test/probe", `[]`, `[["i",{"leaf":"boundary"}],["j",{"leaf":"boundary"}]]`, "", shared},
+		{constraint.ContributionReleaseBoundary, "probe.test/host", "feature.test/probe", `[]`, `[["w",{"leaf":"boundary"}]]`, "", shared},
+		{constraint.ContributionReleaseComponent, "settings", "", `[]`, `[["i",{"leaf":"component"}]]`, "", oneComponent},
+		{constraint.ContributionReleaseComponent, "probe.test/host", "feature.test/probe", `[]`, `[["w",{"leaf":"from-the-release"}]]`, "release", oneComponent},
+	}
+	got := make([]cascadeContribution, 0, len(node.Contributions))
+	for _, c := range node.Contributions {
+		values, infra := mustMarshal(t, c.Values), mustMarshal(t, c.Infra)
+		side := ""
+		if c.Source.Expansion != nil {
+			side = c.Source.Expansion.Side
+			entry, found := sideTable.Get(sideTableKeyOf(c.Source.Expansion.Side, node.BoundaryPath, c.Name))
+			if c.Source.Expansion.Key != c.Name || !found || entry.AnnotationSource != c.Source.Expansion.Source {
+				t.Errorf("the expanded contribution to %s names %+v; want the annotation the side table holds for it, %+v", c.Name, *c.Source.Expansion, entry)
+			}
+		}
+		if inject := mustMarshal(t, c.Inject); inject != `[]` {
+			t.Errorf("the contribution to %s carries the inject mapping %s; the fixture writes none", c.Name, inject)
+		}
+		got = append(got, cascadeContribution{c.Surface, c.Name, c.Type, values, infra, side, c.Scope})
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the merge received:\n%+v\nwant the tiers in the order the fixture writes them:\n%+v", got, want)
+	}
+
+	var graph struct {
+		Spec struct {
+			FeatureValuesMapping types.OrderedMap[types.OrderedMap[types.IRFeatureEntry]] `json:"feature_values_mapping"`
+		} `json:"spec"`
+	}
+	if err := json.Unmarshal([]byte(graphOf(t, out)), &graph); err != nil {
+		t.Fatalf("the graph the build wrote does not decode: %v", err)
+	}
+	written, ok := graph.Spec.FeatureValuesMapping.Get("api")
+	if !ok {
+		t.Fatal("the graph the build wrote holds no attachment for api")
+	}
+	fromGraph := make(diffcapture.Pairs[string, diffcapture.Entry], 0, written.Len())
+	for name, entry := range written.All() {
+		fromGraph = append(fromGraph, diffcapture.Pair[string, diffcapture.Entry]{Key: name, Value: diffcapture.EntryOf(entry)})
+	}
+	assertSameJSON(t, "cascade.api.attachments against the graph the build wrote", node.Attachments, fromGraph)
+	if got, want := []string(node.Order), written.Keys(); !slices.Equal(got, want) {
+		t.Errorf("cascade.api.order is %q; the graph the build wrote orders api's attachments %q", got, want)
+	}
+
+	// The merge's answers the fixture is written to show: the component's leaf
+	// outranks its subsystem's and its Release entry's the boundary's, a
+	// declared default fills what no tier wrote, and a written leaf keeps its
+	// place against an expansion's.
+	settings, _ := node.Attachments.Get("settings")
+	if got := mustMarshal(t, settings.Values); got != `[["x",{"leaf":"component"}],["y",{"leaf":"subsystem"}],["d",{"leaf":"declared"}]]` {
+		t.Errorf("settings' values are %s", got)
+	}
+	if got := mustMarshal(t, settings.Infra); got != `[["i",{"leaf":"component"}],["j",{"leaf":"boundary"}],["e",{"leaf":"declared"}]]` {
+		t.Errorf("settings' infra is %s", got)
+	}
+	host, _ := node.Attachments.Get("probe.test/host")
+	if got := mustMarshal(t, host.Infra); host.Origin != "explicit" || got != `[["w",{"leaf":"boundary"}],["e",{"leaf":"declared"}]]` {
+		t.Errorf("probe.test/host is %s with infra %s; want the boundary's written leaf kept over the expansion's", host.Origin, got)
+	}
+	pool, _ := node.Attachments.Get("probe.test/pool")
+	if pool.Origin != "annotation" || pool.AnnotationKey != "probe.test/pool" {
+		t.Errorf("probe.test/pool is %s under %q; want the Aggregate annotation's expansion", pool.Origin, pool.AnnotationKey)
+	}
+}
+
+// TestCaptureRecordsTheCascadeInputsOfAHaltedCascade builds the cascade
+// fixture's copy whose subsystem gives settings another Feature type, so the
+// merge halts on api, the one node. The record holds what the graph build read
+// before any node — the boundary tree and the side table — and a cascade holding
+// no entry for the node whose cascade halted.
+func TestCaptureRecordsTheCascadeInputsOfAHaltedCascade(t *testing.T) {
+	sink := diffcapture.NewSink()
+	_, err := fixtureBuild(t, sink, cascadeFixtureDir, "release-type-clash.yaml", nil)
+	if !errors.Is(err, ir.ErrFeatureTypeMismatch()) {
+		t.Fatalf("the build ended with %v; want the halt on an attachment two tiers give different types", err)
+	}
+	rec := sink.Record()
+	if _, err := diffcapture.DecodeRecord(mustEncode(t, rec)); err != nil {
+		t.Fatalf("the record of the halted build does not decode: %v", err)
+	}
+	if rec.BeforeExpansion == nil || rec.Release == nil || rec.SideTable == nil {
+		t.Fatalf("the record lacks what the graph build read before any node: %+v", rec)
+	}
+	if rec.Cascade == nil {
+		t.Fatal("the record carries no cascade section; the graph build started")
+	}
+	if _, found := rec.Cascade.Get("api"); found {
+		t.Errorf("the record holds a cascade for api, whose cascade halted")
+	}
+}
+
+// sideTableKeys returns the keys of a side table, in its order.
+func sideTableKeys(table diffcapture.Pairs[diffcapture.ProvenanceKey, diffcapture.ProvenanceRecord]) []diffcapture.ProvenanceKey {
+	keys := make([]diffcapture.ProvenanceKey, 0, len(table))
+	for _, e := range table {
+		keys = append(keys, e.Key)
+	}
+	return keys
+}
+
+// sideTableKeyOf is the side-table key the cascade fixture's api files an
+// expansion on side under: its boundary path and its name on the Release side,
+// its component path on the Aggregate side.
+func sideTableKeyOf(side, boundaryPath, name string) diffcapture.ProvenanceKey {
+	if side == "release" {
+		return diffcapture.ProvenanceKey{boundaryPath, "api", name}
+	}
+	return diffcapture.ProvenanceKey{"subsystems.tier.components.api", "", name}
+}
+
+// mustMarshal returns v as JSON, failing t when it has none.
+func mustMarshal(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 // mustEncode encodes rec, failing t when it does not encode.

@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/diffcapture"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
@@ -78,6 +79,32 @@ type featureResult struct {
 	// diagnostic about the attachment is positioned at, so the two cannot come to
 	// describe one attachment's authorship differently.
 	places map[string][]attachmentPlace
+
+	// capture is, under the verification build tag, what the build's capture
+	// records of this node's cascade, a *nodeCapture; nothing in the cascade
+	// reads it. It is nil without the tag, and it is held as an interface value
+	// so that a build without the tag, which never sets it, links none of the
+	// capture's types.
+	capture any
+}
+
+// nodeCapture is what the build's capture records of one node's cascade: every
+// contribution the merge received, in the order it received them, and the
+// declared defaults the fill read for each Feature type, at the type's first
+// lookup.
+type nodeCapture struct {
+	contributions diffcapture.List[diffcapture.Contribution]
+	defaults      diffcapture.Pairs[string, diffcapture.FeatureDefaults]
+}
+
+// captureOf returns the node's capture, starting an empty one on first use.
+func captureOf(r *featureResult) *nodeCapture {
+	c, _ := r.capture.(*nodeCapture)
+	if c == nil {
+		c = &nodeCapture{}
+		r.capture = c
+	}
+	return c
 }
 
 // inheritedUses is one dependency block written on an attachment entry naming
@@ -725,7 +752,7 @@ func collectNodeFeatures(
 				constraint.ContributionAggregateComponent, prov, componentOwner.site, fa.Connection,
 				aggregateComponentSite(node, componentOwner.site, fa.InstanceName, fa.Connection),
 				fa.Feature.Type))
-			if err := mergeContribution(result, fa.InstanceName, fa.Feature.Type, fa.Feature.Values, types.OrderedMap[any]{}, fa.Feature.Inject, catalogLookup, nodeID, prov, componentOwner); err != nil {
+			if err := result.foldContribution(constraint.ContributionAggregateComponent, fa.InstanceName, fa.Feature.Type, fa.Feature.Values, types.OrderedMap[any]{}, fa.Feature.Inject, catalogLookup, nodeID, prov, componentOwner); err != nil {
 				return nil, err
 			}
 			result.markConnection(fa.InstanceName, fa.Connection)
@@ -753,7 +780,7 @@ func collectNodeFeatures(
 		result.recordContribution(sf.name, placeFrom(
 			constraint.ContributionSubsystem, explicitProvenance, owner.site, nil, site, sf.feat.Type))
 		result.recordInheritedUses(sf.name, sf.feat.Type, sf.feat.Uses, site)
-		if err := mergeContribution(result, sf.name, sf.feat.Type, sf.feat.Values, types.OrderedMap[any]{}, sf.feat.Inject, catalogLookup, nodeID, explicitProvenance, owner); err != nil {
+		if err := result.foldContribution(constraint.ContributionSubsystem, sf.name, sf.feat.Type, sf.feat.Values, types.OrderedMap[any]{}, sf.feat.Inject, catalogLookup, nodeID, explicitProvenance, owner); err != nil {
 			return nil, err
 		}
 	}
@@ -783,7 +810,7 @@ func collectNodeFeatures(
 				constraint.AttachmentSiteInBlock(
 					constraint.AuthoringDocumentRelease, owner.site, bf.name, resolveResult.ReleasePath),
 				bf.feat.Type))
-			if err := mergeContribution(result, bf.name, bf.feat.Type, types.OrderedMap[any]{}, bf.feat.Infra, nil, catalogLookup, nodeID, explicitProvenance, owner); err != nil {
+			if err := result.foldContribution(constraint.ContributionReleaseBoundary, bf.name, bf.feat.Type, types.OrderedMap[any]{}, bf.feat.Infra, nil, catalogLookup, nodeID, explicitProvenance, owner); err != nil {
 				return nil, err
 			}
 		}
@@ -825,7 +852,7 @@ func collectNodeFeatures(
 			result.recordContribution(cf.name, placeFrom(
 				constraint.ContributionReleaseComponent, prov, owner.site, cf.connection, site, cf.feat.Type))
 			result.recordInheritedUses(cf.name, cf.feat.Type, cf.feat.Uses, site)
-			if err := mergeContribution(result, cf.name, cf.feat.Type, types.OrderedMap[any]{}, cf.feat.Infra, nil, catalogLookup, nodeID, prov, owner); err != nil {
+			if err := result.foldContribution(constraint.ContributionReleaseComponent, cf.name, cf.feat.Type, types.OrderedMap[any]{}, cf.feat.Infra, nil, catalogLookup, nodeID, prov, owner); err != nil {
 				return nil, err
 			}
 			result.markConnection(cf.name, cf.connection)
@@ -1322,6 +1349,59 @@ func featureVersion(catalogLookup resolver.CatalogLookup, featType string) strin
 	return feat.Metadata.Version
 }
 
+// foldContribution folds one tier's contribution into the node's result
+// through mergeContribution, which receives exactly the arguments given. Under
+// the verification build tag it first copies the contribution as the merge
+// receives it, with surface, the place the tier read it from, into the node's
+// capture; without the tag it is mergeContribution itself.
+func (r *featureResult) foldContribution(
+	surface string,
+	instanceName string,
+	featType string,
+	values, infra types.OrderedMap[any],
+	inject *types.InjectBlock,
+	catalogLookup resolver.CatalogLookup,
+	nodeID string,
+	provenance featureProvenance,
+	owner leafOwner,
+) error {
+	if diffcapture.Enabled {
+		c := captureOf(r)
+		c.contributions = append(c.contributions, capturedContribution(surface, instanceName, featType, values, infra, inject, provenance, owner))
+	}
+	return mergeContribution(r, instanceName, featType, values, infra, inject, catalogLookup, nodeID, provenance, owner)
+}
+
+// capturedContribution copies one contribution as mergeContribution receives
+// it: its trees as they stand before the merge writes any of them, its inject
+// block as the merge converts it, how it came to be, and its scope's two axes.
+func capturedContribution(
+	surface, instanceName, featType string,
+	values, infra types.OrderedMap[any],
+	inject *types.InjectBlock,
+	provenance featureProvenance,
+	owner leafOwner,
+) diffcapture.Contribution {
+	var source diffcapture.ContributionSource
+	if provenance.Origin == types.OriginAnnotation {
+		source.Expansion = &diffcapture.Expansion{
+			Side:   provenance.Side,
+			Key:    provenance.AnnotationKey,
+			Source: provenance.AnnotationSource,
+		}
+	}
+	return diffcapture.Contribution{
+		Surface: surface,
+		Name:    instanceName,
+		Type:    featType,
+		Values:  diffcapture.TreeOf(values),
+		Infra:   diffcapture.TreeOf(infra),
+		Inject:  diffcapture.MappingOf(convertInjectBlock(inject)),
+		Source:  source,
+		Scope:   diffcapture.Scope{Authority: int(owner.scope.authority), Reach: int(owner.scope.reach)},
+	}
+}
+
 // mergeContribution folds one attachment contribution into the per-node
 // featureResult through a per-pillar per-leaf merge that records
 // FieldProvenance for every leaf in both pillars.
@@ -1650,21 +1730,42 @@ func fillAttachmentSchemaDefaults(
 	for name, entry := range result.Features.All() {
 		compiled, ok := compiledFor(entry.Type)
 		if !ok {
+			if diffcapture.Enabled {
+				captureDefaults(result, entry.Type, types.OrderedMap[any]{}, types.OrderedMap[any]{})
+			}
 			continue
 		}
+		valueDefaults := compactform.PillarDefaults(compiled, types.PillarValues)
+		infraDefaults := compactform.PillarDefaults(compiled, types.PillarInfra)
+		if diffcapture.Enabled {
+			captureDefaults(result, entry.Type, valueDefaults, infraDefaults)
+		}
 		changed := false
-		if defs := compactform.PillarDefaults(compiled, types.PillarValues); defs.Len() > 0 {
-			entry.Values = mergeSchemaDefaults(entry.Values, defs)
+		if valueDefaults.Len() > 0 {
+			entry.Values = mergeSchemaDefaults(entry.Values, valueDefaults)
 			changed = true
 		}
-		if defs := compactform.PillarDefaults(compiled, types.PillarInfra); defs.Len() > 0 {
-			entry.Infra = mergeSchemaDefaults(entry.Infra, defs)
+		if infraDefaults.Len() > 0 {
+			entry.Infra = mergeSchemaDefaults(entry.Infra, infraDefaults)
 			changed = true
 		}
 		if changed {
 			result.Features.Set(name, entry)
 		}
 	}
+}
+
+// captureDefaults copies, into the node's capture, the declared defaults the
+// fill read for one Feature type, at the type's first lookup.
+func captureDefaults(r *featureResult, featureType string, values, infra types.OrderedMap[any]) {
+	c := captureOf(r)
+	if _, seen := c.defaults.Get(featureType); seen {
+		return
+	}
+	c.defaults = append(c.defaults, diffcapture.Pair[string, diffcapture.FeatureDefaults]{
+		Key:   featureType,
+		Value: diffcapture.FeatureDefaults{Values: diffcapture.TreeOf(values), Infra: diffcapture.TreeOf(infra)},
+	})
 }
 
 // finalizeTopLevelOrigin walks every IRFeatureEntry in the per-node

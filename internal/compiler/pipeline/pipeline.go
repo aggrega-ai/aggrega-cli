@@ -39,6 +39,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/analyzer"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/diffcapture"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
@@ -985,6 +986,9 @@ func ResolveAndValidate(
 		// the advisories from the checks that needed only the Aggregate.
 		resolveResult.LintAdvisories = append(resolveResult.LintAdvisories,
 			resolver.LintAnnotationBindingMaps(resolveResult)...)
+		if diffcapture.Enabled {
+			captureAttachmentsBeforeExpansion(ctx, resolveResult)
+		}
 		if err := resolver.ExpandAnnotations(resolveResult, catalogLookup); err != nil {
 			return fmt.Errorf("annotation expansion: %w", err)
 		}
@@ -1081,6 +1085,18 @@ func ResolveAndValidate(
 		}
 		return use(resolveResult)
 	})
+}
+
+// captureAttachmentsBeforeExpansion hands the build's capture the attachment
+// names every component annotation-driven expansion visits holds as the
+// expansion starts, under the coordinates its side-table entries are filed
+// under.
+func captureAttachmentsBeforeExpansion(ctx context.Context, rr *resolver.ResolveResult) {
+	held := diffcapture.Pairs[diffcapture.Couple, diffcapture.List[string]]{}
+	resolver.AnnotationCoordinates(rr, func(path, component string, attachments []string) {
+		held.Set(diffcapture.Couple{path, component}, diffcapture.List[string](attachments))
+	})
+	diffcapture.BeforeExpansion(ctx, held)
 }
 
 // releaseSourcePath is the Release's path as everything this run produces names

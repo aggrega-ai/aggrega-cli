@@ -1,0 +1,16 @@
+apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: other-recipe
+  version: "1.0.0"
+spec:
+  capability: compose
+  implements: feature.test/other
+  provides:
+    tag: "other"
+  artifacts:
+    other.yaml: |
+      services:
+        other:
+          image: busybox:1
+          x-values: {{ .values | toJson }}
