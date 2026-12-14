@@ -165,10 +165,9 @@ var runtimeErrorCommands = []struct {
 	// interactivity seam is pinned closed by the fixture, so the refusal is a
 	// property of the case rather than of the ambient stdin.
 	{path: "aggrega cache clear", args: []string{"cache", "clear"}},
-	// cache evict requires --max-size, and checks it inside its own RunE rather
-	// than as a cobra-declared requirement, so the bare invocation reaches the
-	// wrap before failing.
-	{path: "aggrega cache evict", args: []string{"cache", "evict"}},
+	// cache evict requires --max-size, which cobra enforces when the flag is
+	// absent, so only an empty value reaches the refusal inside its own RunE.
+	{path: "aggrega cache evict", args: []string{"cache", "evict", "--max-size="}},
 	// cache prune needs a pulled workspace and halts when no lockfile is
 	// present, which a scratch working directory guarantees.
 	{path: "aggrega cache prune", args: []string{"cache", "prune"}},

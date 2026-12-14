@@ -197,8 +197,8 @@ what a build would accept.`,
 			return nil
 		},
 	}
-	c.Flags().StringVar(&pluginPath, "plugin", "", "filesystem path to the .wasm artifact")
-	c.Flags().StringVar(&export, "export", "", "the declared export to call")
+	c.Flags().StringVar(&pluginPath, "plugin", "", "filesystem path to the `<file.wasm>` artifact")
+	c.Flags().StringVar(&export, "export", "", "the declared export `name` to call")
 	c.Flags().StringVar(&with, "with", "", "payload for the export: inline JSON, or @<path> to read from a file; defaults to {} when omitted")
 	c.Flags().StringVar(&typeFlag, "type", "", "the plugin type the guest's describe() self-report must match")
 	_ = c.MarkFlagRequired("plugin")

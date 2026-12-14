@@ -866,3 +866,55 @@ func TestAForwardingCommandToolForwardsItsArgumentsVerbatim(t *testing.T) {
 		t.Errorf("parsing argv = %q (refused %q); want [parsed --alien=true -- --x y]", got, refused)
 	}
 }
+
+// TestACommandToolMarksTheFlagsItsCommandRequires asserts a generated tool's
+// schema lists, under "required", the properties of the flags its command
+// requires, in flag order, and omits the key for a command requiring none.
+func TestACommandToolMarksTheFlagsItsCommandRequires(t *testing.T) {
+	root := &cobra.Command{Use: "aggrega", Short: "the compiler"}
+	leaf := func(parent *cobra.Command, name string, flags func(*cobra.Command)) {
+		c := &cobra.Command{Use: name, Short: "Runs " + name, RunE: func(*cobra.Command, []string) error { return nil }}
+		flags(c)
+		cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
+		parent.AddCommand(c)
+	}
+	leaf(root, "build", func(c *cobra.Command) {
+		c.Flags().String("release", "", "the Release `file`")
+		c.Flags().String("output-dir", "", "the output `directory`")
+		_ = c.MarkFlagRequired("release")
+	})
+	cache := &cobra.Command{Use: "cache", Short: "cache"}
+	root.AddCommand(cache)
+	leaf(cache, "evict", func(c *cobra.Command) {
+		c.Flags().String("max-size", "", "the `size` cap")
+		_ = c.MarkFlagRequired("max-size")
+	})
+	leaf(root, "plain", func(c *cobra.Command) { c.Flags().String("name", "", "a name") })
+
+	specs := map[string]toolSpec{}
+	for _, sp := range deriveCommandTools(projectCommandSurface(root)) {
+		specs[sp.name] = sp
+	}
+	required := func(name string) []string {
+		sp, ok := specs[name]
+		if !ok {
+			t.Fatalf("no tool %s derived", name)
+		}
+		var sc struct {
+			Required []string `json:"required"`
+		}
+		if err := json.Unmarshal([]byte(sp.inputSchema), &sc); err != nil {
+			t.Fatalf("%s: schema does not parse: %v", name, err)
+		}
+		return sc.Required
+	}
+	if got := required("cli-build"); !reflect.DeepEqual(got, []string{"release"}) {
+		t.Errorf("cli-build requires %v, want [release]", got)
+	}
+	if got := required("cli-cache-evict"); !reflect.DeepEqual(got, []string{"max_size"}) {
+		t.Errorf("cli-cache-evict requires %v, want [max_size]", got)
+	}
+	if got := required("cli-plain"); got != nil {
+		t.Errorf("cli-plain requires %v, want nothing", got)
+	}
+}

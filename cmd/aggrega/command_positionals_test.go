@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 )
@@ -81,6 +82,40 @@ func setForm(t *testing.T, cmd *cobra.Command, f cliargs.Form) {
 		if err := cmd.Flags().Set(w, v); err != nil {
 			t.Fatalf("%s --%s: %v", cmd.CommandPath(), w, err)
 		}
+	}
+}
+
+// TestEachDeclarationRecordsTheFlagsItsCommandRequires holds that the flags a
+// declaration records as required are exactly the local flags carrying cobra's
+// required mark on the finished command, so a mark set after Declare is caught.
+func TestEachDeclarationRecordsTheFlagsItsCommandRequires(t *testing.T) {
+	marked := 0
+	for _, path := range declarableCommands(t) {
+		cmd, _, err := newRootCmd().Find(strings.Fields(path))
+		if err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		declared, ok := cliargs.Of(cmd)
+		if !ok {
+			continue // reported by the census test
+		}
+		var want []string
+		cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+			if m := f.Annotations[cobra.BashCompOneRequiredFlag]; len(m) == 1 && m[0] == "true" {
+				want = append(want, f.Name)
+			}
+		})
+		var got []string
+		for _, f := range declared.Required {
+			got = append(got, f.Name)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: the declaration records required flags %v, the command marks %v", path, got, want)
+		}
+		marked += len(want)
+	}
+	if marked == 0 {
+		t.Fatal("no command marks a required flag, so the census checked nothing")
 	}
 }
 

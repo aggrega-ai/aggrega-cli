@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // Annotation is the cobra annotation key under which Declare records a
@@ -36,10 +37,24 @@ type Form struct {
 	Args []Arg
 }
 
+// Flag is a flag a usage line names: its long name and the value word its
+// help gives it, empty for a boolean.
+type Flag struct {
+	Name  string
+	Value string
+}
+
 // Positional is a command's declared positional contract; Forms[0] is the
 // default form.
+//
+// Required and Selectors are written by Declare from the command's own flags
+// and are ignored in what a caller passes in: Required holds each local flag
+// carrying cobra's required mark, in flag order, and Selectors each flag some
+// form's When names, in the order the forms first name them.
 type Positional struct {
-	Forms []Form
+	Forms     []Form
+	Required  []Flag `json:",omitempty"`
+	Selectors []Flag `json:",omitempty"`
 }
 
 // Bounds returns the fewest and the most positional arguments the form
@@ -78,10 +93,32 @@ func (a Arg) render() string {
 	return "<" + a.Name + ">"
 }
 
-func (f Form) render() string {
-	parts := make([]string, 0, len(f.When)+1)
+// render writes the flag as the usage line shows it: --name, then <value> when
+// the flag takes one.
+func (f Flag) render() string {
+	if f.Value == "" {
+		return "--" + f.Name
+	}
+	return "--" + f.Name + " <" + f.Value + ">"
+}
+
+// render writes the form: the flags its command requires, the flags that select
+// it with their values, then its arguments. selectors supplies each flag's
+// value word; a flag it does not list renders by name alone.
+func (f Form) render(required, selectors []Flag) string {
+	parts := make([]string, 0, len(required)+len(f.When)+1)
+	for _, r := range required {
+		parts = append(parts, r.render())
+	}
 	for _, w := range f.When {
-		parts = append(parts, "--"+w)
+		sel := Flag{Name: w}
+		for _, s := range selectors {
+			if s.Name == w {
+				sel = s
+				break
+			}
+		}
+		parts = append(parts, sel.render())
 	}
 	if u := f.usage(); u != "" {
 		parts = append(parts, u)
@@ -90,11 +127,13 @@ func (f Form) render() string {
 }
 
 // Usage returns the usage line's text after the command name: each form
-// rendered in declaration order, joined by " | ".
+// rendered in declaration order, joined by " | ". A form reads the flags the
+// command requires, then the flags that select it with their values, then its
+// arguments.
 func (p Positional) Usage() string {
 	var forms []string
 	for _, f := range p.Forms {
-		if r := f.render(); r != "" {
+		if r := f.render(p.Required, p.Selectors); r != "" {
 			forms = append(forms, r)
 		}
 	}
@@ -125,7 +164,10 @@ func (p Positional) Select(changed func(flag string) bool) Form {
 // Declare gives cmd its positional contract. It sets cmd.Args to a validator
 // that runs check first, when non-nil, and then refuses an argument count
 // outside the selected form's bounds; it sets cmd.Use to the command's name
-// followed by p's usage text; and it records p on the command under Annotation.
+// followed by p's usage text; and it records p on the command under Annotation,
+// together with the flags the command requires and the flags its forms select by.
+// The usage text reads the required mark cobra enforces, so a command marks its
+// required flags before it calls Declare.
 //
 // A When flag selects a form when the invocation sets it; a boolean When flag
 // selects only when it is set to true.
@@ -133,9 +175,12 @@ func (p Positional) Select(changed func(flag string) bool) Form {
 // Declare panics when p is malformed, since that is a defect in the command
 // tree: no forms, a default form with When flags, a repeated Arg that is not
 // last, a required Arg after an optional one, an unnamed Arg, or a When flag
-// the command does not define. Call it after the command's flags are declared.
+// the command does not define; and when a required or selecting flag that takes
+// a value has no backquoted word in its help, which is the value word the usage
+// line shows. Call it after the command's flags are declared.
 func Declare(cmd *cobra.Command, p Positional, check cobra.PositionalArgs) {
 	validate(cmd, p)
+	p = withUsageFlags(cmd, p)
 	name := cmd.Name()
 	if u := p.Usage(); u != "" {
 		cmd.Use = name + " " + u
@@ -195,6 +240,46 @@ func flagSelects(cmd *cobra.Command, flag string) bool {
 		return f.Value.String() == "true"
 	}
 	return true
+}
+
+// withUsageFlags returns p with Required and Selectors rewritten from cmd's
+// flags: Required from the local flags carrying cobra's required mark, in flag
+// order, Selectors from the When flags of the forms, each named once.
+func withUsageFlags(cmd *cobra.Command, p Positional) Positional {
+	p.Required, p.Selectors = nil, nil
+	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		if marks := f.Annotations[cobra.BashCompOneRequiredFlag]; len(marks) == 1 && marks[0] == "true" {
+			p.Required = append(p.Required, usageFlag(cmd, f))
+		}
+	})
+	seen := map[string]bool{}
+	for _, f := range p.Forms {
+		for _, w := range f.When {
+			if !seen[w] {
+				seen[w] = true
+				p.Selectors = append(p.Selectors, usageFlag(cmd, cmd.Flags().Lookup(w)))
+			}
+		}
+	}
+	return p
+}
+
+// usageFlag reads the flag as a usage line shows it. The value word is the one
+// pflag takes from a backquoted word in the help, with one pair of angle
+// brackets stripped; a boolean has none. It panics on a flag that takes a value
+// and whose help has no backquoted word, since the line would otherwise show
+// the flag's Go type.
+func usageFlag(cmd *cobra.Command, f *pflag.Flag) Flag {
+	if f.Value.Type() == "bool" {
+		return Flag{Name: f.Name}
+	}
+	if strings.Count(f.Usage, "`") < 2 {
+		panic(fmt.Sprintf("flag --%s of %q is required or selects a form and takes a value, "+
+			"so its help names the value in backquotes", f.Name, cmd.Name()))
+	}
+	word, _ := pflag.UnquoteUsage(f)
+	word = strings.TrimSuffix(strings.TrimPrefix(word, "<"), ">")
+	return Flag{Name: f.Name, Value: word}
 }
 
 func validate(cmd *cobra.Command, p Positional) {

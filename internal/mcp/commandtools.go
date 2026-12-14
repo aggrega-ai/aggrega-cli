@@ -550,8 +550,32 @@ func commandInputSchema(ct commandTool) string {
 	for _, a := range ct.arguments {
 		writeProperty(a.property, commandArgumentSchema(a))
 	}
-	b.WriteString("\n  }\n}")
+	b.WriteString("\n  }")
+	if required := ct.requiredProperties(); len(required) > 0 {
+		quoted := make([]string, len(required))
+		for i, name := range required {
+			quoted[i] = jsonQuote(name)
+		}
+		fmt.Fprintf(&b, ",\n  \"required\": [%s]", strings.Join(quoted, ", "))
+	}
+	b.WriteString("\n}")
 	return b.String()
+}
+
+// requiredProperties returns the properties of the flags the command requires,
+// in the order the properties are written. The command's declaration names the
+// flags, read from cobra's required mark.
+func (ct commandTool) requiredProperties() []string {
+	var out []string
+	for _, a := range ct.arguments {
+		for _, r := range ct.positional.Required {
+			if r.Name == a.flag {
+				out = append(out, a.property)
+				break
+			}
+		}
+	}
+	return out
 }
 
 // commandArgumentSchema renders one flag as its JSON Schema fragment, carrying

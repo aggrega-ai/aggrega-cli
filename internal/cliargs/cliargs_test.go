@@ -237,8 +237,10 @@ func TestDeclarationTravelsWithTheCommand(t *testing.T) {
 		t.Fatalf("Use = %q", cmd.Use)
 	}
 	got, ok := Of(cmd)
-	if !ok || !reflect.DeepEqual(got, draftForms) {
-		t.Fatalf("Of = %+v, %v; want the declared value", got, ok)
+	want := draftForms
+	want.Selectors = []Flag{{Name: "example"}, {Name: "list"}}
+	if !ok || !reflect.DeepEqual(got, want) {
+		t.Fatalf("Of = %+v, %v; want the declared value with its recorded selectors", got, ok)
 	}
 	first := cmd.Annotations[Annotation]
 	again := draftCommand(t, nil)
@@ -340,4 +342,79 @@ func TestBooleanFlagSelectsItsFormOnlyWhenTrue(t *testing.T) {
 			}
 		})
 	}
+}
+
+// usageFixture is a command with a required string flag, a string selector, a
+// boolean selector and two forms, each flag helped by a value word where it
+// takes a value.
+func usageFixture() (*cobra.Command, Positional) {
+	cmd := &cobra.Command{Use: "run"}
+	cmd.Flags().String("release", "", "the Release `file`")
+	cmd.Flags().String("from", "", "a batch `<file>`")
+	cmd.Flags().Bool("list", false, "list")
+	cmd.Flags().String("other", "", "an optional flag with no value word")
+	_ = cmd.MarkFlagRequired("release")
+	return cmd, Positional{Forms: []Form{
+		{Args: []Arg{{Name: "reference"}}},
+		{When: []string{"from"}},
+		{When: []string{"list"}},
+	}}
+}
+
+func TestUsageNamesRequiredFlagsAndSelectorValues(t *testing.T) {
+	cmd, p := usageFixture()
+	Declare(cmd, p, nil)
+	const want = "run --release <file> <reference> | --release <file> --from <file> | --release <file> --list"
+	if cmd.Use != want {
+		t.Fatalf("Use = %q, want %q", cmd.Use, want)
+	}
+	got, ok := Of(cmd)
+	if !ok {
+		t.Fatal("no declaration recorded")
+	}
+	if wantReq := []Flag{{Name: "release", Value: "file"}}; !reflect.DeepEqual(got.Required, wantReq) {
+		t.Fatalf("Required = %+v, want %+v", got.Required, wantReq)
+	}
+	if wantSel := []Flag{{Name: "from", Value: "file"}, {Name: "list"}}; !reflect.DeepEqual(got.Selectors, wantSel) {
+		t.Fatalf("Selectors = %+v, want %+v", got.Selectors, wantSel)
+	}
+	if got.Usage() != want[len("run "):] {
+		t.Fatalf("Usage() after Of = %q", got.Usage())
+	}
+}
+
+func TestDeclareRefusesAUsageFlagWithNoValueWord(t *testing.T) {
+	cases := []struct {
+		name string
+		make func() (*cobra.Command, Positional)
+	}{
+		{"required string flag", func() (*cobra.Command, Positional) {
+			cmd := &cobra.Command{Use: "x"}
+			cmd.Flags().String("release", "", "the Release file")
+			_ = cmd.MarkFlagRequired("release")
+			return cmd, Positional{Forms: []Form{{}}}
+		}},
+		{"selecting string flag", func() (*cobra.Command, Positional) {
+			cmd := &cobra.Command{Use: "x"}
+			cmd.Flags().String("from", "", "a batch file")
+			return cmd, Positional{Forms: []Form{{}, {When: []string{"from"}}}}
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cmd, p := c.make()
+			panicked := func() (r bool) {
+				defer func() { r = recover() != nil }()
+				Declare(cmd, p, nil)
+				return false
+			}()
+			if !panicked {
+				t.Fatal("Declare accepted a flag the usage line cannot give a value word")
+			}
+		})
+	}
+	// A string flag no form selects and the command does not require needs no word.
+	cmd := &cobra.Command{Use: "x"}
+	cmd.Flags().String("other", "", "free text")
+	Declare(cmd, Positional{Forms: []Form{{}}}, nil)
 }

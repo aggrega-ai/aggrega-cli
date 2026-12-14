@@ -333,7 +333,8 @@ no-op and removes nothing.`,
 			return runCacheEvict(cmd.Context(), cmd.OutOrStdout(), loc, capBytes)
 		},
 	}
-	c.Flags().StringVar(&maxSize, "max-size", "", "size cap for the compiled-module cache (e.g. 5GiB, 512MiB, or a byte count); required")
+	c.Flags().StringVar(&maxSize, "max-size", "", "`size` cap for the compiled-module cache (e.g. 5GiB, 512MiB, or a byte count); required")
+	_ = c.MarkFlagRequired("max-size")
 	cliargs.Declare(c, cliargs.Positional{Forms: []cliargs.Form{{}}}, nil)
 	return c
 }

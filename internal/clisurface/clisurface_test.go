@@ -276,7 +276,10 @@ func TestCatalogCarriesTheDeclaredPositionals(t *testing.T) {
 		byPath[d.Path] = d
 	}
 	got := byPath["aggrega draft"]
-	if !got.PositionalDeclared || !reflect.DeepEqual(got.Positional, declared) {
+	// Declare records the flags its forms select by beside the declaration.
+	want := declared
+	want.Selectors = []cliargs.Flag{{Name: "example"}}
+	if !got.PositionalDeclared || !reflect.DeepEqual(got.Positional, want) {
 		t.Fatalf("declared command: PositionalDeclared=%v Positional=%+v", got.PositionalDeclared, got.Positional)
 	}
 	if want := "draft <kind> [name] | --example <name>"; got.Use != want {

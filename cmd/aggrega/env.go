@@ -111,7 +111,7 @@ const helpReleaseResolution = "A relative path resolves against the directory yo
 
 // helpReleasePath is the --release flag's help text for the two commands that
 // take a Release as the whole subject of the run and require it.
-const helpReleasePath = "Path to Release YAML file (required). " + helpReleaseResolution
+const helpReleasePath = "Path to the Release YAML `file` (required). " + helpReleaseResolution
 
 // helpOffline is the offline flag's help text, held beside the composition that
 // reads the flag so the promise a reader is given and the layer that keeps it
