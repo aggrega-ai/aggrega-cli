@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/propgen"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -453,14 +454,15 @@ func injectMapping(pairs ...any) types.OrderedMap[types.OrderedMap[string]] {
 	return m
 }
 
-// wiringOf builds a case from nodes, edges and bags written out by hand.
-func wiringOf(nodes []string, edges []types.IREdge, provides map[string]types.OrderedMap[string]) propgen.WiringCase {
+// wiringOf builds a case from nodes, edges and bags written out by hand. Each
+// edge is held to the IR schema before it is placed in the graph.
+func wiringOf(t testing.TB, nodes []string, edges []types.IREdge, provides map[string]types.OrderedMap[string]) propgen.WiringCase {
 	held := types.OrderedMap[types.IRNode]{}
 	for _, id := range nodes {
 		held.Set(id, types.IRNode{})
 	}
 	return propgen.WiringCase{
-		Graph:    &types.IRGraph{APIVersion: types.IRAPIVersion, Kind: types.IRKind, Spec: types.IRSpec{Nodes: held, Edges: edges}},
+		Graph:    &types.IRGraph{APIVersion: types.IRAPIVersion, Kind: types.IRKind, Spec: types.IRSpec{Nodes: held, Edges: irtest.RequireConformingEdges(t, edges...)}},
 		Provides: provides,
 	}
 }
@@ -474,7 +476,7 @@ func wiringOf(nodes []string, edges []types.IREdge, provides map[string]types.Or
 func TestStringPipeKeepsAuthorOrderWhenMechanismsShareAKey(t *testing.T) {
 	t.Parallel()
 	const shared = "a/b~c.é"
-	wc := wiringOf([]string{"api", "db", "cache"}, []types.IREdge{
+	wc := wiringOf(t, []string{"api", "db", "cache"}, []types.IREdge{
 		{
 			Source: "api", Target: "db", Socket: "store", Alias: "primary",
 			SocketDeclaration: types.SocketDeclarationDeclared,
@@ -518,7 +520,7 @@ func TestStringPipeKeepsAuthorOrderWhenMechanismsShareAKey(t *testing.T) {
 // while the connection with no mapping adds no mechanism.
 func TestStringPipeKeepsEmptyCustomMechanisms(t *testing.T) {
 	t.Parallel()
-	wc := wiringOf([]string{"api", "db", "queue"}, []types.IREdge{
+	wc := wiringOf(t, []string{"api", "db", "queue"}, []types.IREdge{
 		{
 			Source: "api", Target: "db", Socket: "store", Alias: "primary",
 			SocketDeclaration: types.SocketDeclarationDeclared,
