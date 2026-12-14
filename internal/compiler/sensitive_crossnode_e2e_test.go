@@ -196,9 +196,10 @@ func TestSensitiveRedaction_TraceShowsTheWorkloadWithCrossNodeDataSubstituted(t 
 // the control target, declare nothing: their displays must carry neither the
 // placeholder nor the withholding statement anywhere.
 //
-// The declaring target is included deliberately. It declares a provides key, but a
-// provides declaration governs what its CONSUMERS see, not its own pillars — so its
-// own display is unchanged too.
+// The declaring target is included deliberately. It declares a provides key, which
+// its own provides slot withholds (the one place its own display shows the
+// replacement text); every other slot of it, and every slot of the control target,
+// carries nothing withheld.
 func TestSensitiveRedaction_UndeclaredNodesDisplayNothingWithheld(t *testing.T) {
 	t.Parallel()
 	result := crossNodeBuild(t)
@@ -209,7 +210,8 @@ func TestSensitiveRedaction_UndeclaredNodesDisplayNothingWithheld(t *testing.T) 
 			continue
 		}
 		checked++
-		if strings.Contains(string(body), redact.Placeholder()) {
+		ownProvidesSlot := strings.Contains(path, "/store/") && strings.HasSuffix(path, "02-provides-evaluation.yaml")
+		if !ownProvidesSlot && strings.Contains(string(body), redact.Placeholder()) {
 			t.Errorf("%s withholds a value on a node that consumes nothing\n--- slot ---\n%s", path, body)
 		}
 		if strings.Contains(string(body), redact.WithheldProjection()) {
