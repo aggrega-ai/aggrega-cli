@@ -241,12 +241,16 @@ fn graph() -> impl Strategy<Value = aggrega_abi::IRGraph> {
         prop::collection::vec((name(), name()), 0..3),
     )
         .prop_map(|(nodes, edges)| {
-            let mut graph = aggrega_abi::IRGraph::default();
-            graph.api_version = "aggrega.ai/v1beta1".to_string();
-            graph.kind = "IR".to_string();
+            let mut graph = aggrega_abi::IRGraph {
+                api_version: "aggrega.ai/v1beta1".to_string(),
+                kind: "IR".to_string(),
+                ..Default::default()
+            };
             for (id, component, labels) in nodes {
-                let mut ir = IRNode::default();
-                ir.component = component;
+                let mut ir = IRNode {
+                    component,
+                    ..Default::default()
+                };
                 ir.resolved_version = "1.0.0".to_string();
                 for (k, v) in labels {
                     ir.labels.insert(k, v);
@@ -254,8 +258,10 @@ fn graph() -> impl Strategy<Value = aggrega_abi::IRGraph> {
                 graph.spec.nodes.insert(id, ir);
             }
             for (source, target) in edges {
-                let mut edge = IREdge::default();
-                edge.source = source;
+                let mut edge = IREdge {
+                    source,
+                    ..Default::default()
+                };
                 edge.target = target;
                 graph.spec.edges.push(edge);
             }
@@ -346,8 +352,10 @@ fn label_payloads() -> impl Strategy<Value = Vec<u8>> {
         .prop_map(|(nodes, policy, settings, release)| {
             let mut graph = MutatorGraph::default();
             for (id, component, labels) in nodes {
-                let mut mutator_node = MutatorNode::default();
-                mutator_node.component = component;
+                let mut mutator_node = MutatorNode {
+                    component,
+                    ..Default::default()
+                };
                 mutator_node.resolved_version = "1.0.0".to_string();
                 for (k, v) in labels {
                     mutator_node.labels.insert(k, v);
