@@ -98,12 +98,13 @@ func Flattened(ctx context.Context, flattened FlattenResult) {
 
 // BeforeExpansion records the attachment names every component
 // annotation-driven expansion visits held before it ran. It starts a new record
-// of the attachment cascade: the Release tree, the side table, the defaults and
+// of the attachment cascade: the placement, the Release tree, the side table, the defaults and
 // every node's cascade recorded before it are dropped, so a build that runs the
 // expansion more than once records the last run.
 func BeforeExpansion(ctx context.Context, held Pairs[Couple, List[string]]) {
 	record(ctx, func(s *Sink) {
 		s.rec.BeforeExpansion = &held
+		s.rec.Placement = nil
 		s.rec.Release = nil
 		s.rec.SideTable = nil
 		s.rec.Defaults = nil
@@ -112,15 +113,25 @@ func BeforeExpansion(ctx context.Context, held Pairs[Couple, List[string]]) {
 }
 
 // Release records the Release's boundary tree the attachment cascade reads, as
-// the graph build starts. It drops the side table recorded before, which
-// [SideTable] records next, and the defaults and the cascade start empty: like
+// the graph build starts. It drops the placement and the side table recorded
+// before, which [NodePlacement] and [SideTable] record next, and the defaults and the cascade start empty: like
 // the composition, the cascade's sections hold the last graph build.
 func Release(ctx context.Context, tree ReleaseTree) {
 	record(ctx, func(s *Sink) {
 		s.rec.Release = &tree
+		s.rec.Placement = nil
 		s.rec.SideTable = nil
 		s.rec.Defaults = &Pairs[string, FeatureDefaults]{}
 		s.rec.Cascade = &Pairs[string, CascadeNode]{}
+	})
+}
+
+// NodePlacement records the boundary path each node of the graph is placed under,
+// for every node, as the graph build starts. It stores a copy.
+func NodePlacement(ctx context.Context, placement Pairs[string, string]) {
+	record(ctx, func(s *Sink) {
+		copied := slices.Clone(placement)
+		s.rec.Placement = &copied
 	})
 }
 

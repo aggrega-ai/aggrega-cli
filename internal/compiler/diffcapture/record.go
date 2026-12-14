@@ -40,6 +40,13 @@ type Record struct {
 	// side-table entries are filed under. A component holding none is kept, with
 	// no name.
 	BeforeExpansion *Pairs[Couple, List[string]] `json:"beforeExpansion,omitempty"`
+	// Placement is the boundary path each node of the graph is placed under, for
+	// every node, in graph order, recorded as the graph build starts, before any
+	// node's cascade. A node under no boundary has the empty path, and a graph
+	// without nodes holds an empty section. The attachment cascade takes a
+	// node's boundary path as given, so this is where a node whose cascade
+	// halted, and every node after it, still has one.
+	Placement *Pairs[string, string] `json:"placement,omitempty"`
 	// Release is the Release's boundary tree as the attachment cascade reads it,
 	// recorded as the graph build starts, before any node's cascade.
 	Release *ReleaseTree `json:"release,omitempty"`

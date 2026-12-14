@@ -28,16 +28,20 @@ func Flattened(ctx context.Context, flattened FlattenResult) {}
 
 // BeforeExpansion records the attachment names every component
 // annotation-driven expansion visits held before it ran. It starts a new record
-// of the attachment cascade: the Release tree, the side table, the defaults and
+// of the attachment cascade: the placement, the Release tree, the side table, the defaults and
 // every node's cascade recorded before it are dropped, so a build that runs the
 // expansion more than once records the last run.
 func BeforeExpansion(ctx context.Context, held Pairs[Couple, List[string]]) {}
 
 // Release records the Release's boundary tree the attachment cascade reads, as
-// the graph build starts. It drops the side table recorded before, which
-// [SideTable] records next, and the defaults and the cascade start empty: like
+// the graph build starts. It drops the placement and the side table recorded
+// before, which [NodePlacement] and [SideTable] record next, and the defaults and the cascade start empty: like
 // the composition, the cascade's sections hold the last graph build.
 func Release(ctx context.Context, tree ReleaseTree) {}
+
+// NodePlacement records the boundary path each node of the graph is placed under,
+// for every node, as the graph build starts. It stores a copy.
+func NodePlacement(ctx context.Context, placement Pairs[string, string]) {}
 
 // SideTable records the annotation side table the attachment cascade reads.
 func SideTable(ctx context.Context, table Pairs[ProvenanceKey, ProvenanceRecord]) {}

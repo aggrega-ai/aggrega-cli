@@ -597,9 +597,12 @@ func TestCaptureRecordsTheCascade(t *testing.T) {
 	if _, err := diffcapture.DecodeRecord(encoded); err != nil {
 		t.Fatalf("the record does not decode: %v\n%s", err, encoded)
 	}
-	if rec.BeforeExpansion == nil || rec.Release == nil || rec.SideTable == nil || rec.Defaults == nil || rec.Cascade == nil {
+	if rec.BeforeExpansion == nil || rec.Placement == nil || rec.Release == nil || rec.SideTable == nil || rec.Defaults == nil || rec.Cascade == nil {
 		t.Fatalf("the record lacks a section of the cascade: %s", encoded)
 	}
+
+	assertSameJSON(t, "the boundary path each node is placed under", *rec.Placement,
+		diffcapture.Pairs[string, string]{{Key: "api", Value: "cluster"}, {Key: "db", Value: "data"}})
 
 	assertSameJSON(t, "the attachments each component held before the expansion", *rec.BeforeExpansion,
 		diffcapture.Pairs[diffcapture.Couple, diffcapture.List[string]]{
@@ -768,9 +771,11 @@ func TestCaptureRecordsTheCascadeInputsOfAHaltedCascade(t *testing.T) {
 	if _, err := diffcapture.DecodeRecord(mustEncode(t, rec)); err != nil {
 		t.Fatalf("the record of the halted build does not decode: %v", err)
 	}
-	if rec.BeforeExpansion == nil || rec.Release == nil || rec.SideTable == nil {
+	if rec.BeforeExpansion == nil || rec.Placement == nil || rec.Release == nil || rec.SideTable == nil {
 		t.Fatalf("the record lacks what the graph build read before any node: %+v", rec)
 	}
+	assertSameJSON(t, "the boundary path each node is placed under, the halted node's included", *rec.Placement,
+		diffcapture.Pairs[string, string]{{Key: "api", Value: "cluster"}, {Key: "db", Value: "data"}})
 	if rec.Cascade == nil {
 		t.Fatal("the record carries no cascade section; the graph build started")
 	}

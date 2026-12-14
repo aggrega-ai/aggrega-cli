@@ -100,6 +100,7 @@ func TestCaptureRecordRoundTripsEveryEncodedKey(t *testing.T) {
 			{Key: diffcapture.Couple{"b", "c"}, Value: diffcapture.List[string]{"~", ""}},
 			{Key: diffcapture.Couple{"subsystems.s.components.c", ""}, Value: diffcapture.List[string]{}},
 		},
+		Placement: &diffcapture.Pairs[string, string]{{Key: "c", Value: "b/inner"}, {Key: "", Value: ""}},
 		Release: &diffcapture.ReleaseTree{Boundaries: diffcapture.Pairs[string, diffcapture.Boundary]{{Key: "b", Value: diffcapture.Boundary{
 			Features: diffcapture.Pairs[string, diffcapture.BoundaryAttachment]{{Key: ".", Value: diffcapture.BoundaryAttachment{
 				Type: "f", Infra: pinnedTree(),
@@ -448,7 +449,7 @@ func TestDecodeRecordRefusesAKeyWrittenTwiceInTheCascade(t *testing.T) {
 // build started and built no node's cascade beside one that never reached it,
 // and a leaf's provenance replacing no expansion beside one that replaced one.
 func TestDecodeRecordKeepsTheCascadesAbsencesApart(t *testing.T) {
-	started, err := diffcapture.DecodeRecord([]byte(`{"format":1,"id":"r","release":{"boundaries":[]},"sideTable":[],"defaults":[],"cascade":[]}`))
+	started, err := diffcapture.DecodeRecord([]byte(`{"format":1,"id":"r","placement":[],"release":{"boundaries":[]},"sideTable":[],"defaults":[],"cascade":[]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,10 +457,10 @@ func TestDecodeRecordKeepsTheCascadesAbsencesApart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if started.Cascade == nil || len(*started.Cascade) != 0 || started.Defaults == nil || started.SideTable == nil || started.Release == nil {
+	if started.Cascade == nil || len(*started.Cascade) != 0 || started.Defaults == nil || started.Placement == nil || started.SideTable == nil || started.Release == nil {
 		t.Errorf("a graph build that built no cascade decoded as %+v; want each section present and empty", started)
 	}
-	if absent.Cascade != nil || absent.Defaults != nil || absent.SideTable != nil || absent.Release != nil {
+	if absent.Cascade != nil || absent.Defaults != nil || absent.Placement != nil || absent.SideTable != nil || absent.Release != nil {
 		t.Errorf("a build that never reached the graph decoded as %+v; want every cascade section absent", absent)
 	}
 	if absent.BeforeExpansion == nil || len(*absent.BeforeExpansion) != 0 {
@@ -525,6 +526,13 @@ func drawRecord(t *rapid.T) diffcapture.Record {
 		out := diffcapture.Pairs[diffcapture.Couple, diffcapture.List[string]]{}
 		for i, at := range distinct(t, label, 2) {
 			out.Set(diffcapture.Couple{at[0], at[1]}, keyList(t, label+"."+string(rune('a'+i))))
+		}
+		return out
+	})
+	r.Placement = optional(t, "placement", func(t *rapid.T, label string) diffcapture.Pairs[string, string] {
+		out := diffcapture.Pairs[string, string]{}
+		for i, at := range distinct(t, label, 1) {
+			out.Set(at[0], propgen.Key().Draw(t, label+"."+string(rune('a'+i))))
 		}
 		return out
 	})
