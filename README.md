@@ -53,6 +53,16 @@ to other tools, such as ArgoCD or Flux. It has no access to runtime
 information, so it never reaches a running cluster or a cloud account; it builds
 no images and reconciles no state.
 
+Three of Aggrega's invariants (identical output, nothing emitted that was not
+declared, and every connection value reaching the consumers its connections
+name) are stated as theorems in Lean about a model of the compiler's shared
+core. The model lives in `verification/`; a differential test compares it with
+the compiler over example and generated Releases, and
+`scripts/verification-report.sh` builds the proofs, runs that test and prints
+what was compared. These are theorems about a model, not a proof about the Go
+code. [The Verified Core](https://aggrega.ai/docs/architecture/17-verified-core/)
+states what is proved, of what, and what is not covered.
+
 ## Where to go next
 
 - [Getting Started with Authoring](https://aggrega.ai/docs/authoring/getting-started/)
