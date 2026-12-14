@@ -1,0 +1,18 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: nested-modules
+  version: "1.0.0"
+spec:
+  components:
+    # Connects to the alias the module publishes again, which resolves through
+    # the module below it to that module's datastore.
+    api:
+      type: core/api
+      uses:
+        databases:
+          main:
+            target: platform.database
+  aggregates:
+    platform:
+      type: outer-module

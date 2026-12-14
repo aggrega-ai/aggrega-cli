@@ -1,0 +1,11 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Manifest
+metadata:
+  name: nested-modules-manifest
+  version: "1.0.0"
+spec:
+  mappings:
+    components:
+      type:
+        core/api: api-recipe:1.0.0
+        core/db: db-recipe:1.0.0

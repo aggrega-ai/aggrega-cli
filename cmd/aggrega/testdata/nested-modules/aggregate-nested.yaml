@@ -1,0 +1,14 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: nested-modules
+  version: "1.0.0"
+spec:
+  components:
+    cache:
+      type: core/db
+  # A module that imports a module of its own, so its datastore sits two levels
+  # below this Aggregate.
+  aggregates:
+    platform:
+      type: outer-module

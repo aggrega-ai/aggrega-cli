@@ -1,0 +1,22 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: outer-module
+  version: "1.0.0"
+spec:
+  components:
+    # The module's own connection, into the module it imports, through the alias
+    # that module exports.
+    gateway:
+      type: core/api
+      uses:
+        databases:
+          main:
+            target: store.primary
+  aggregates:
+    store:
+      type: inner-module
+  # Publishes again the alias the imported module exports, so the composition
+  # follows database -> store.primary -> store.db.
+  exportedComponents:
+    database: store.primary

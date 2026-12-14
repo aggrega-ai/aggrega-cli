@@ -24,9 +24,11 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/diffcapture"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/ir"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/propgen"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasmtest"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginpath"
@@ -46,12 +48,15 @@ import (
 // executable, relative to the module root.
 var modelExecutablePath = filepath.Join("verification", ".lake", "build", "bin", "aggrega-model")
 
-// The generated wiring test draws at least generatedWiringCases cases, and the
-// generated compositions test draws until at least generatedCompositionCases
-// compositions reached the graph.
+// The generated wiring test draws at least generatedWiringCases cases; the
+// generated compositions test draws from each of its generators until at least
+// generatedCompositionCases compositions reached the graph; and the generated
+// cascades test draws until at least generatedCascadeCases cases reached the
+// attachment cascade.
 const (
 	generatedWiringCases      = 200
 	generatedCompositionCases = 100
+	generatedCascadeCases     = 100
 )
 
 // modelExecutable returns the model's executable, failing t when it has not
@@ -114,13 +119,53 @@ func modelAnswers(t *testing.T, exe string, records []diffcapture.Record) []map[
 	return answers
 }
 
+// buildEnd is how the build a record comes from ended: whether it finished, and
+// the short code it halted with.
+type buildEnd struct {
+	finished bool
+	code     string
+}
+
+// buildEndOf is how a build returning err ended.
+func buildEndOf(err error) buildEnd {
+	if err == nil {
+		return buildEnd{finished: true}
+	}
+	code, _ := cerrors.ShortCodeOf(err)
+	return buildEnd{code: code}
+}
+
+// modelHaltCodes are the short codes of the halts the model computes, read off
+// their conditions: those flattening meets, the identity collision asked once
+// it returns, and the type clash the attachment cascade meets.
+func modelHaltCodes() []string {
+	halts := []error{
+		topology.ErrInvalidActive(), topology.ErrMaxDepth(), topology.ErrSubAggregateLoad(),
+		topology.ErrSubAggregateNameCollision(), topology.ErrReexportCycle(),
+		topology.ErrSubsystemComponentIdentityCollision(), ir.ErrFeatureTypeMismatch(),
+	}
+	codes := make([]string, 0, len(halts))
+	for _, halt := range halts {
+		code, _ := cerrors.ShortCodeOf(halt)
+		codes = append(codes, code)
+	}
+	return codes
+}
+
+// cascadeHaltCode is the short code of the type clash, the one halt the
+// attachment cascade meets.
+func cascadeHaltCode() string {
+	code, _ := cerrors.ShortCodeOf(ir.ErrFeatureTypeMismatch())
+	return code
+}
+
 // modelSection is one section of the model's answer and the section of a record
 // it answers.
 type modelSection struct {
 	name string
-	// fromRecord returns the compiler's own value of the section and whether the
-	// record holds it.
-	fromRecord func(rec diffcapture.Record) (any, bool)
+	// fromRecord returns the compiler's own value of the section, from the record
+	// and how its build ended, and whether there is one.
+	fromRecord func(rec diffcapture.Record, end buildEnd) (any, bool)
 	// project reduces a value of the section, from either side, to the part the
 	// comparison holds the two to; nil holds them to the whole value.
 	project func(any) any
@@ -130,10 +175,64 @@ type modelSection struct {
 // the record the compiler computed it in.
 var modelSections = []modelSection{
 	{
+		// The composition flattening returned, against the one the model's
+		// flattening builds from the documents the build read.
+		name: "composition",
+		fromRecord: func(rec diffcapture.Record, _ buildEnd) (any, bool) {
+			if rec.Composition == nil || rec.Composition.Flattened == nil {
+				return nil, false
+			}
+			return *rec.Composition.Flattened, true
+		},
+	},
+	{
+		// The connection entries the edge pass read, against the ones the model
+		// derives whole from the documents and the Release.
+		name: "connections",
+		fromRecord: func(rec diffcapture.Record, _ buildEnd) (any, bool) {
+			if rec.Connections == nil {
+				return nil, false
+			}
+			return *rec.Connections, true
+		},
+	},
+	{
+		// Each component's attachment cascade as the build ran it, against the
+		// model's cascade from the documents, the Release, the side table and
+		// the declared defaults.
+		name: "cascade",
+		fromRecord: func(rec diffcapture.Record, _ buildEnd) (any, bool) {
+			if rec.Cascade == nil {
+				return nil, false
+			}
+			return *rec.Cascade, true
+		},
+	},
+	{
+		// How the build ended, against the model's verdict over the documents
+		// flattening read and the cascade's inputs: "clean" for a build that
+		// finished, and the halt by its short code for a build halting with one
+		// the model computes. A build halting with any other code holds no
+		// verdict the model answers, and a record without the documents holds
+		// no input the model's verdict reads.
+		name: "verdict",
+		fromRecord: func(rec diffcapture.Record, end buildEnd) (any, bool) {
+			switch {
+			case rec.Composition == nil:
+				return nil, false
+			case end.finished:
+				return "clean", true
+			case slices.Contains(modelHaltCodes(), end.code):
+				return map[string]any{"halt": end.code}, true
+			}
+			return nil, false
+		},
+	},
+	{
 		// The node identities the graph holds, against the ones the model keeps
 		// of the components flattening met.
 		name: "nodes",
-		fromRecord: func(rec diffcapture.Record) (any, bool) {
+		fromRecord: func(rec diffcapture.Record, _ buildEnd) (any, bool) {
 			if rec.Nodes == nil || rec.Nodes.IR == nil {
 				return nil, false
 			}
@@ -144,7 +243,7 @@ var modelSections = []modelSection{
 		// The edges the composition drew, against the model's edge pass over the
 		// authored connection entries.
 		name: "edges",
-		fromRecord: func(rec diffcapture.Record) (any, bool) {
+		fromRecord: func(rec diffcapture.Record, _ buildEnd) (any, bool) {
 			if rec.TopologyEdges == nil {
 				return nil, false
 			}
@@ -158,7 +257,7 @@ var modelSections = []modelSection{
 		// alone does not say, so the edges are held to the six coordinates that
 		// identify a connection.
 		name: "irEdges",
-		fromRecord: func(rec diffcapture.Record) (any, bool) {
+		fromRecord: func(rec diffcapture.Record, _ buildEnd) (any, bool) {
 			if rec.IREdges == nil {
 				return nil, false
 			}
@@ -168,7 +267,7 @@ var modelSections = []modelSection{
 	},
 	{
 		name: "pipes",
-		fromRecord: func(rec diffcapture.Record) (any, bool) {
+		fromRecord: func(rec diffcapture.Record, _ buildEnd) (any, bool) {
 			if rec.Pipes == nil {
 				return nil, false
 			}
@@ -177,7 +276,7 @@ var modelSections = []modelSection{
 	},
 	{
 		name: "uses",
-		fromRecord: func(rec diffcapture.Record) (any, bool) {
+		fromRecord: func(rec diffcapture.Record, _ buildEnd) (any, bool) {
 			if rec.Uses == nil {
 				return nil, false
 			}
@@ -186,7 +285,7 @@ var modelSections = []modelSection{
 	},
 	{
 		name: "stamp",
-		fromRecord: func(rec diffcapture.Record) (any, bool) {
+		fromRecord: func(rec diffcapture.Record, _ buildEnd) (any, bool) {
 			if rec.Stamp == nil {
 				return nil, false
 			}
@@ -200,7 +299,7 @@ var modelSections = []modelSection{
 		// the record's output section, so it is compared where the record holds
 		// that section whole.
 		name: "outputs",
-		fromRecord: func(rec diffcapture.Record) (any, bool) {
+		fromRecord: func(rec diffcapture.Record, _ buildEnd) (any, bool) {
 			if rec.Outputs == nil || rec.Outputs.Paths == nil || rec.Outputs.BeforeLink == nil || rec.Outputs.Universe == nil {
 				return nil, false
 			}
@@ -244,10 +343,10 @@ type sectionCheck struct {
 	optional []string
 }
 
-// compareAnswer compares each section check names between the record and the
-// model's answer, failing t at the first difference of each, and returns the
-// names of the sections it compared.
-func compareAnswer(t *testing.T, label string, rec diffcapture.Record, answer map[string]json.RawMessage, check sectionCheck) []string {
+// compareAnswer compares each section check names between the record, read
+// beside how its build ended, and the model's answer, failing t at the first
+// difference of each, and returns the names of the sections it compared.
+func compareAnswer(t *testing.T, label string, rec diffcapture.Record, end buildEnd, answer map[string]json.RawMessage, check sectionCheck) []string {
 	t.Helper()
 	var compared []string
 	for _, section := range modelSections {
@@ -255,7 +354,7 @@ func compareAnswer(t *testing.T, label string, rec diffcapture.Record, answer ma
 		if !required && !slices.Contains(check.optional, section.name) {
 			continue
 		}
-		goValue, inRecord := section.fromRecord(rec)
+		goValue, inRecord := section.fromRecord(rec, end)
 		raw, inAnswer := answer[section.name]
 		if !inRecord || !inAnswer {
 			if required {
@@ -461,13 +560,29 @@ func buildOutcome(err error) (int, string) {
 // outcome the manifest records for it, and holds the model's answer to each
 // record to what the build computed.
 //
-// A build that finishes reached every section, and each must be on both sides.
-// A build that halts contributes the sections it reached before halting, and
-// the test logs which; its output verdict is not compared, since a halted build
-// makes no claim about the files it would have written. A section computed per
-// node is compared for a halting build only where the record holds it for every
-// node of the graph: the model answers each node from that node's inputs, and a
-// node the halt kept the build from reaching has none.
+// A build that finishes reached every section, and each must be on both sides;
+// its verdict is "clean". A build that halts contributes the sections it
+// reached before halting, and the test logs which; its output verdict is not
+// compared, since a halted build makes no claim about the files it would have
+// written. The sections a halting build reached are:
+//
+//   - the composition, where flattening returned one;
+//   - the connection entries, where the record holds them and every input the
+//     model derives them from: the documents, the Release, the side table, the
+//     declared defaults and the cascade;
+//   - the cascade, where the record holds an entry for every component the
+//     build placed, or the cascade itself halted: the model runs the cascade
+//     over every component up to the first whose cascade halts, and a component
+//     another halt kept the build from reaching has no entry;
+//   - the nodes, the edges and the graph's edges, where the record holds them;
+//   - a section the model answers per node from that node's own inputs, where
+//     the record holds it for every node of the graph.
+//
+// A halting build's verdict is compared where it halts with a code the model
+// computes, and is required then: flattening's halts, the identity collision
+// asked once flattening returns, and the cascade's type clash. A build halting
+// with any other code makes no claim the model's verdict answers, and the test
+// logs that its verdict is not compared.
 func TestDifferentialModelAgreesOverTheCorpus(t *testing.T) {
 	exe := modelExecutable(t)
 	rows := differentialCorpus(t)
@@ -477,8 +592,8 @@ func TestDifferentialModelAgreesOverTheCorpus(t *testing.T) {
 	}
 
 	type built struct {
-		row      corpusRow
-		finished bool
+		row corpusRow
+		end buildEnd
 	}
 	var records []diffcapture.Record
 	var builds []built
@@ -502,7 +617,7 @@ func TestDifferentialModelAgreesOverTheCorpus(t *testing.T) {
 		rec := sink.Record()
 		rec.ID = row.key()
 		records = append(records, rec)
-		builds = append(builds, built{row: row, finished: row.Exit == 0})
+		builds = append(builds, built{row: row, end: buildEnd{finished: row.Exit == 0, code: strings.ReplaceAll(row.Code, corpusNoCode, "")}})
 	}
 	if ran == 0 {
 		t.Skip("no repository the manifest names is checked out beside this one")
@@ -512,25 +627,50 @@ func TestDifferentialModelAgreesOverTheCorpus(t *testing.T) {
 	}
 
 	answers := modelAnswers(t, exe, records)
-	all := []string{"nodes", "edges", "irEdges", "pipes", "uses", "stamp", "outputs"}
+	all := []string{"composition", "connections", "cascade", "verdict", "nodes", "edges", "irEdges", "pipes", "uses", "stamp", "outputs"}
 	sections := 0
 	for i, rec := range records {
 		label := "row " + builds[i].row.key()
+		end := builds[i].end
 		check := sectionCheck{required: all}
-		if !builds[i].finished {
-			check = sectionCheck{optional: reachedSections(rec)}
-			t.Logf("%s halts with %s; compared over the sections it reached: %q", label, builds[i].row.Code, check.optional)
+		if !end.finished {
+			check = sectionCheck{optional: reachedSections(rec, end)}
+			verdict := "its verdict is not compared, since the model computes no such halt"
+			if _, held := verdictSection().fromRecord(rec, end); held {
+				check.required = []string{"verdict"}
+				verdict = "its verdict is compared"
+			}
+			t.Logf("%s halts with %s; compared over the sections it reached: %q; %s", label, builds[i].row.Code, check.optional, verdict)
 		}
-		sections += len(compareAnswer(t, label, rec, answers[i], check))
+		sections += len(compareAnswer(t, label, rec, end, answers[i], check))
 	}
 	logComparison(t, len(records), sections)
 }
 
+// verdictSection is the section comparing how a build ended with the model's
+// verdict.
+func verdictSection() modelSection {
+	at := slices.IndexFunc(modelSections, func(s modelSection) bool { return s.name == "verdict" })
+	return modelSections[at]
+}
+
 // reachedSections names the sections a halting build's record holds whole: a
-// section written once a build reaches it, and a section the model answers for
-// every node of the graph where the record holds it for every node.
-func reachedSections(rec diffcapture.Record) []string {
+// section written once a build reaches it, a section the model derives from
+// inputs the record holds, the cascade where it covers every component the
+// build placed or itself halted, and a section the model answers for every
+// node of the graph where the record holds it for every node.
+func reachedSections(rec diffcapture.Record, end buildEnd) []string {
 	var out []string
+	if rec.Composition != nil && rec.Composition.Flattened != nil {
+		out = append(out, "composition")
+	}
+	if rec.Connections != nil && rec.Composition != nil && rec.Release != nil && rec.SideTable != nil &&
+		rec.Defaults != nil && rec.Cascade != nil {
+		out = append(out, "connections")
+	}
+	if cascadeWhole(rec, end) {
+		out = append(out, "cascade")
+	}
 	if rec.Nodes != nil && rec.Nodes.IR != nil {
 		out = append(out, "nodes")
 	}
@@ -569,6 +709,24 @@ func reachedSections(rec diffcapture.Record) []string {
 		out = append(out, "stamp")
 	}
 	return out
+}
+
+// cascadeWhole is whether a record's cascade is the one the model computes in
+// full: the build ran it for every component it placed, or it halted inside
+// the cascade, where the model's cascade halts too.
+func cascadeWhole(rec diffcapture.Record, end buildEnd) bool {
+	if rec.Cascade == nil || rec.Placement == nil {
+		return false
+	}
+	if !end.finished && end.code == cascadeHaltCode() {
+		return true
+	}
+	for _, placed := range *rec.Placement {
+		if _, ok := rec.Cascade.Get(placed.Key); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // wiringRecord computes, for one drawn case, the sections the inject pipe and the
@@ -641,7 +799,7 @@ func TestDifferentialModelAgreesOverGeneratedWiring(t *testing.T) {
 	sections := 0
 	for i, rec := range records {
 		before := t.Failed()
-		sections += len(compareAnswer(t, rec.ID, rec, answers[i], sectionCheck{required: []string{"pipes", "uses"}}))
+		sections += len(compareAnswer(t, rec.ID, rec, buildEnd{}, answers[i], sectionCheck{required: []string{"pipes", "uses"}}))
 		if !before && t.Failed() {
 			// The record holds the drawn case whole: the graph, every bag and
 			// every declaration.
@@ -659,6 +817,14 @@ func TestDifferentialModelAgreesOverGeneratedWiring(t *testing.T) {
 // served from the composition by the reference the import names, and its
 // components' types from the composition catalog.
 func compositionRecord(rt *rapid.T, c propgen.Composition) (diffcapture.Record, error) {
+	return graphRecord(rt, c, nil, resolver.CatalogLookup{Component: propgen.CompositionCatalog()})
+}
+
+// graphRecord builds a composition's documents through the graph entry with a
+// capture sink, reading the Manifest given, which may be nil, and the
+// Components and Features lookup serves, and returns what it recorded and the
+// error the graph build ended with.
+func graphRecord(rt *rapid.T, c propgen.Composition, manifest *types.Manifest, lookup resolver.CatalogLookup) (diffcapture.Record, error) {
 	sink := diffcapture.NewSink()
 	ctx := diffcapture.WithSink(context.Background(), sink)
 	// The graph entry reads one Release, loaded as a build loads it: a Release
@@ -681,13 +847,14 @@ func compositionRecord(rt *rapid.T, c propgen.Composition) (diffcapture.Record, 
 	err := pipeline.BuildGraph(ctx,
 		pipeline.Inputs{
 			Release:           release,
+			Manifest:          manifest,
 			AggregateRawBytes: []byte(c.Aggregate),
 			AggregatePath:     "aggregate.yaml",
 			ReleasePath:       "release.yaml",
 			WorkspaceConfig:   &workspaceconfig.Config{},
 			PluginPins:        pluginpath.NoPins(),
 		},
-		resolver.CatalogLookup{Component: propgen.CompositionCatalog()},
+		lookup,
 		renderer.RecipeLookup{},
 		loader,
 		func(gs *pipeline.GraphScope) error {
@@ -697,50 +864,150 @@ func compositionRecord(rt *rapid.T, c propgen.Composition) (diffcapture.Record, 
 	return sink.Record(), err
 }
 
-// TestDifferentialModelAgreesOverGeneratedCompositions draws compositions,
-// builds each through the graph entry with a capture sink, and holds the
-// model's answer to each to the nodes, the composition's edges and the graph's
-// edges the build computed.
+// TestDifferentialModelAgreesOverGeneratedCompositions draws compositions from
+// Compositions and from NestedCompositions, builds each through the graph
+// entry with a capture sink, and holds the model's answer to each to what the
+// build computed.
 //
 // A drawn composition covers more than a build accepts, so the graph entry
-// refuses most of them. A composition the resolution refuses before the
-// composition draws its edges contributes no record. One the rules over the
-// composition refuse after it drew its edges contributes those edges, which the
-// record holds whatever the rules then decide. Draws continue until at least
-// generatedCompositionCases compositions reached the graph, and each of those
-// contributes its nodes and its graph edges as well.
+// refuses most of them. A composition the resolution refuses before flattening
+// contributes no record. One that halts inside flattening contributes its
+// verdict, which the model computes from the documents flattening read. One
+// flattening returned and the composition then refused before drawing its
+// edges contributes no record either. One the rules over the composition
+// refuse after it drew its edges contributes the composition and those edges,
+// which the record holds whatever the rules then decide, and its verdict where
+// the rule refusing it is one the model computes. Draws from each generator
+// continue until at least generatedCompositionCases compositions reached the
+// graph, and each of those contributes its nodes, its graph edges, its
+// connection entries, its cascade and its verdict as well.
 func TestDifferentialModelAgreesOverGeneratedCompositions(t *testing.T) {
 	exe := modelExecutable(t)
 	// A bound on the draws, so a generator that stops producing compositions the
 	// graph entry accepts fails here rather than drawing until the test's timeout.
 	const maxDraws = 100 * generatedCompositionCases
+	type kept struct {
+		documents    propgen.Composition
+		end          buildEnd
+		flattened    bool
+		reachedGraph bool
+	}
 	var records []diffcapture.Record
-	var documents []propgen.Composition
-	var reachedGraph []bool
-	draws, refused, graphs := 0, 0, 0
-	for graphs < generatedCompositionCases && !t.Failed() {
+	var builds []kept
+	for _, source := range []struct {
+		name      string
+		generator *rapid.Generator[propgen.Composition]
+	}{
+		{"Compositions", propgen.Compositions()},
+		{"NestedCompositions", propgen.NestedCompositions()},
+	} {
+		draws, refused, halted, graphs, before := 0, 0, 0, 0, len(records)
+		for graphs < generatedCompositionCases && !t.Failed() {
+			if draws >= maxDraws {
+				t.Fatalf("%s: %d compositions drawn and %d reached the graph; want %d", source.name, draws, graphs, generatedCompositionCases)
+			}
+			rapid.Check(t, func(rt *rapid.T) {
+				c := source.generator.Draw(rt, "composition")
+				rec, err := compositionRecord(rt, c)
+				draws++
+				end := buildEndOf(err)
+				graph := rec.Nodes != nil && rec.Nodes.IR != nil
+				flattened := rec.Composition != nil && rec.Composition.Flattened != nil
+				inFlattening := rec.Composition != nil && !flattened
+				switch {
+				case err == nil && !graph:
+					rt.Fatalf("the graph entry accepted the composition and recorded no graph\n%s", compositionDocuments(c))
+				case inFlattening && !slices.Contains(modelHaltCodes(), end.code):
+					rt.Fatalf("the composition halted inside flattening with %q, a halt the model does not compute: %v\n%s", end.code, err, compositionDocuments(c))
+				case inFlattening:
+					halted++
+				case rec.TopologyEdges == nil:
+					refused++
+					return
+				}
+				rec.ID = fmt.Sprintf("%s case %d", source.name, len(records))
+				records = append(records, rec)
+				builds = append(builds, kept{documents: c, end: end, flattened: flattened, reachedGraph: graph})
+				if graph {
+					graphs++
+				}
+			})
+		}
+		t.Logf("%s: %d compositions drawn: %d refused before their edges were drawn, %d halted inside flattening, %d refused after their edges were drawn, %d reached the graph",
+			source.name, draws, refused, halted, len(records)-before-halted-graphs, graphs)
+	}
+	if t.Failed() {
+		return
+	}
+	answers := modelAnswers(t, exe, records)
+	sections := 0
+	verdicts := map[string]int{}
+	for i, rec := range records {
+		b := builds[i]
+		var check sectionCheck
+		if b.flattened {
+			check.required = []string{"composition", "edges"}
+		}
+		if b.reachedGraph {
+			check.required = append(check.required, "nodes", "irEdges", "connections", "cascade")
+		}
+		if v, held := verdictSection().fromRecord(rec, b.end); held {
+			check.required = append(check.required, "verdict")
+			verdicts[showJSON(v)]++
+		}
+		before := t.Failed()
+		sections += len(compareAnswer(t, rec.ID, rec, b.end, answers[i], check))
+		if !before && t.Failed() {
+			t.Logf("%s:\n%s", rec.ID, compositionDocuments(b.documents))
+		}
+	}
+	t.Logf("verdicts compared: %v", verdicts)
+	logComparison(t, len(records), sections)
+}
+
+// cascadeLookup serves the Components and Features a Cascades case names.
+func cascadeLookup() resolver.CatalogLookup {
+	return resolver.CatalogLookup{Component: propgen.CompositionCatalog(), Feature: propgen.CascadeFeatures()}
+}
+
+// TestDifferentialModelAgreesOverGeneratedCascades draws attachment cascades,
+// builds each case's documents, its Manifest and a catalog serving its
+// Components and its Features with their declared defaults through the graph
+// entry with a capture sink, and holds the model's answer to each to the
+// composition and the cascade the build computed.
+//
+// A case the resolution or the rules over the composition refuse before the
+// cascade runs contributes no record. A case whose cascade meets a type clash
+// halts there, and is compared on its verdict as well, over the components
+// before the one that halted. A case refused after the cascade, by the rules
+// over the merged attachments or the finished graph, contributes its cascade
+// for every component, and its verdict is not compared, since the model
+// computes no such halt. Draws continue until at least generatedCascadeCases
+// cases reached the cascade.
+func TestDifferentialModelAgreesOverGeneratedCascades(t *testing.T) {
+	exe := modelExecutable(t)
+	const maxDraws = 100 * generatedCascadeCases
+	var records []diffcapture.Record
+	var ends []buildEnd
+	var cases []propgen.AttachmentCase
+	draws, refused := 0, 0
+	for len(records) < generatedCascadeCases && !t.Failed() {
 		if draws >= maxDraws {
-			t.Fatalf("%d compositions drawn and %d reached the graph; want %d", draws, graphs, generatedCompositionCases)
+			t.Fatalf("%d cases drawn and %d reached the cascade; want %d", draws, len(records), generatedCascadeCases)
 		}
 		rapid.Check(t, func(rt *rapid.T) {
-			c := propgen.Compositions().Draw(rt, "composition")
-			rec, err := compositionRecord(rt, c)
+			a := propgen.Cascades().Draw(rt, "cascade")
+			rec, err := graphRecord(rt, a.Composition, propgen.MustManifest(rt, a.Manifest), cascadeLookup())
 			draws++
-			graph := rec.Nodes != nil && rec.Nodes.IR != nil
-			switch {
-			case err == nil && !graph:
-				rt.Fatalf("the graph entry accepted the composition and recorded no graph\n%s", compositionDocuments(c))
-			case rec.TopologyEdges == nil:
+			end := buildEndOf(err)
+			if !cascadeWhole(rec, end) {
 				refused++
 				return
 			}
-			rec.ID = fmt.Sprintf("composition case %d", len(records))
+			rec.ID = fmt.Sprintf("cascade case %d", len(records))
 			records = append(records, rec)
-			documents = append(documents, c)
-			reachedGraph = append(reachedGraph, graph)
-			if graph {
-				graphs++
-			}
+			ends = append(ends, end)
+			cases = append(cases, a)
 		})
 	}
 	if t.Failed() {
@@ -748,19 +1015,24 @@ func TestDifferentialModelAgreesOverGeneratedCompositions(t *testing.T) {
 	}
 	answers := modelAnswers(t, exe, records)
 	sections := 0
+	outcomes := map[string]int{}
 	for i, rec := range records {
-		check := sectionCheck{required: []string{"edges"}}
-		if reachedGraph[i] {
-			check.required = append(check.required, "nodes", "irEdges")
+		check := sectionCheck{required: []string{"composition", "cascade"}}
+		outcome := "finished"
+		if !ends[i].finished {
+			outcome = "halted " + ends[i].code
 		}
+		if _, held := verdictSection().fromRecord(rec, ends[i]); held {
+			check.required = append(check.required, "verdict")
+		}
+		outcomes[outcome]++
 		before := t.Failed()
-		sections += len(compareAnswer(t, rec.ID, rec, answers[i], check))
+		sections += len(compareAnswer(t, rec.ID, rec, ends[i], answers[i], check))
 		if !before && t.Failed() {
-			t.Logf("%s:\n%s", rec.ID, compositionDocuments(documents[i]))
+			t.Logf("%s:\n%sManifest:\n%s", rec.ID, compositionDocuments(cases[i].Composition), cases[i].Manifest)
 		}
 	}
-	t.Logf("%d compositions drawn: %d refused before their edges were drawn, %d refused after, %d reached the graph",
-		draws, refused, len(records)-graphs, graphs)
+	t.Logf("%d cases drawn: %d refused before the cascade ran for every component; of the rest: %v", draws, refused, outcomes)
 	logComparison(t, len(records), sections)
 }
 

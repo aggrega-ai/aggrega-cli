@@ -37,6 +37,9 @@ aggrega-cli/cmd/aggrega/testdata/boundary-scope-connection	release.yaml	catalog,
 aggrega-cli/cmd/aggrega/testdata/custom-inject-order	release.yaml	catalog,@hub	0	-
 aggrega-cli/cmd/aggrega/testdata/module-connection-target	release-composition-identity.yaml	catalog,@hub	0	-
 aggrega-cli/cmd/aggrega/testdata/module-connection-target	release.yaml	catalog,@hub	0	-
+aggrega-cli/cmd/aggrega/testdata/nested-modules	release-module-off.yaml	catalog,@hub	0	-
+aggrega-cli/cmd/aggrega/testdata/nested-modules	release-nested.yaml	catalog,@hub	0	-
+aggrega-cli/cmd/aggrega/testdata/nested-modules	release-reexport.yaml	catalog,@hub	0	-
 aggrega-cli/internal/compiler/testdata/agent-model-credential-compose	release-crewai-keyed.yaml	catalog,@hub	0	-
 aggrega-cli/internal/compiler/testdata/assertion-coverage	release-failing.yaml	catalog,@hub	1	E0033
 aggrega-cli/internal/compiler/testdata/attachment-identity-capital	release-compose.yaml	catalog,@hub	0	-

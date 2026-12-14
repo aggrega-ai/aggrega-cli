@@ -1,0 +1,12 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: inner-module
+  version: "1.0.0"
+spec:
+  components:
+    db:
+      type: core/db
+  # The datastore, published under an alias of its own.
+  exportedComponents:
+    primary: db

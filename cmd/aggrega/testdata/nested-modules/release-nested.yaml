@@ -1,0 +1,16 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: nested-modules
+  environment: local
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate-nested.yaml
+  manifest: ./manifest.yaml
+  boundaries:
+    cluster:
+      directory: ./dist/cluster
+      components:
+        cache: {}
+        platform.gateway: {}
+        platform.store.db: {}

@@ -1,0 +1,17 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: nested-modules
+  version: "1.0.0"
+spec:
+  components:
+    cache:
+      type: core/db
+  aggregates:
+    platform:
+      type: outer-module
+    # Toggled off: none of its components, exports or imports reach the
+    # composition, and none is listed as removed.
+    spare:
+      type: outer-module
+      active: false

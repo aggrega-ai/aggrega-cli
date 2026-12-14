@@ -8,7 +8,10 @@
 //
 // Key, Wiring and Placements draw inputs alone: a property over them states
 // what the code must do as a relation its outputs meet, or against a reference
-// the test writes beside it. Compositions and Attachments pair each input they
+// the test writes beside it. NestedCompositions and Cascades draw inputs alone
+// as well, for a comparison of what the build computes from them with the
+// model of the compiler in verification/, which is their expectation.
+// Compositions and Attachments pair each input they
 // draw with the value the contract says the build returns for it: the graph a
 // composition's documents describe, and the Feature attachments each of its
 // components holds, with where each of their leaves comes from. That expected
