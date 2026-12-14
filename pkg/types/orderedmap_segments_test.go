@@ -31,3 +31,37 @@ func TestSetLeafAtSegmentsKeepsAKeyHoldingADotWhole(t *testing.T) {
 		t.Errorf("joined paths %+v; want both a.b", joined)
 	}
 }
+
+// TestAnEmptyTopLevelKeyWithAChildKeepsItsPlaceInTheFlatPath proves a mapping
+// under the empty key flattens to the path ".x", not to "x", so it no longer
+// shares a path with a top-level key x, and that writing the leaf back at that
+// path rebuilds the same tree.
+func TestAnEmptyTopLevelKeyWithAChildKeepsItsPlaceInTheFlatPath(t *testing.T) {
+	t.Parallel()
+	child := OrderedMap[any]{}
+	child.Set("x", "v")
+	tree := OrderedMap[any]{}
+	tree.Set("", &child)
+	tree.Set("x", "top")
+
+	flat := FlattenLeaves(tree)
+	if len(flat) != 2 || flat[0].Path != ".x" || flat[1].Path != "x" {
+		t.Fatalf("flat paths %+v; want .x then x", flat)
+	}
+	segs := FlattenLeafSegments(tree)
+	if len(segs) != 2 || !slices.Equal(segs[0].Segments, []string{"", "x"}) || !slices.Equal(segs[1].Segments, []string{"x"}) {
+		t.Fatalf("segments %+v; want [\"\" x] then [x]", segs)
+	}
+
+	rebuilt := OrderedMap[any]{}
+	for _, leaf := range flat {
+		SetLeafAtPath(&rebuilt, leaf.Path, leaf.Value)
+	}
+	if got := rebuilt.Keys(); !slices.Equal(got, []string{"", "x"}) {
+		t.Errorf("rebuilt top-level keys %q; want [\"\" x]", got)
+	}
+	inner, _ := rebuilt.Get("")
+	if m, ok := inner.(*OrderedMap[any]); !ok || !slices.Equal(m.Keys(), []string{"x"}) {
+		t.Errorf("rebuilt value under the empty key %v; want a mapping holding x", inner)
+	}
+}
