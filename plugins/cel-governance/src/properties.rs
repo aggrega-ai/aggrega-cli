@@ -217,8 +217,11 @@ fn settings() -> BoxedStrategy<Option<Value>> {
     .boxed()
 }
 
+/// A node name with its labels.
+type LabeledNode = (String, Vec<(String, String)>);
+
 /// Node names with a few labels each.
-fn nodes() -> BoxedStrategy<Vec<(String, Vec<(String, String)>)>> {
+fn nodes() -> BoxedStrategy<Vec<LabeledNode>> {
     prop::collection::vec((word(), prop::collection::vec((word(), word()), 0..3)), 0..4).boxed()
 }
 
