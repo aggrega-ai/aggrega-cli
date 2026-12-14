@@ -6395,6 +6395,17 @@ func (GraphViewBase) PerEdgeAddressedTarget(node string, socket string, alias st
 	panic("this view does not carry per-edge-addressed-target, which is read from topology.NormalizedEdge.AddressedTarget; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
+// PerEdgeFlattenedTarget panics. This view does not carry
+// per-edge-flattened-target, which is read from
+// topology.NormalizedEdge.Target; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
+func (GraphViewBase) PerEdgeFlattenedTarget(node string, socket string, alias string) string {
+	panic("this view does not carry per-edge-flattened-target, which is read from topology.NormalizedEdge.Target; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
 // PerEdgeConnectionDrawn panics. This view does not carry
 // per-edge-connection-drawn, which is read from
 // topology.TopologyResult.Edges; it refuses instead of answering empty,
@@ -8015,6 +8026,7 @@ type TopologyStageFacts interface {
 	FlattenedConnectionAttachmentType(node string, socket string, alias string, attachment string) (string, bool)
 	PerEdgeAuthoredTarget(node string, socket string, alias string) string
 	PerEdgeAddressedTarget(node string, socket string, alias string) string
+	PerEdgeFlattenedTarget(node string, socket string, alias string) string
 	PerEdgeConnectionDrawn(node string, socket string, alias string) bool
 	ReleaseAuthoredEdgeConfigurations() []ReleaseEdgeConfiguration
 	NodeBoundaryPlacement(node string) (string, bool)

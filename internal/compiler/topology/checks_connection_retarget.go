@@ -15,12 +15,17 @@ import (
 // The second of the two is complete a stage earlier and is answered here by the
 // presentation this one extends, so no later stage is needed to hold the pair.
 //
-// Both sides are read as they were WRITTEN and neither as what the connection
-// resolved to. A connection may name a module's published alias rather than a
-// component id, and resolving that alias replaces the resolved target with the
-// id the module publishes it for — so a comparison against the resolved target
-// would report a disagreement between two documents that named the very same
-// alias, and would report it on input the build accepts.
+// A Release's entry is compared with two names for the one target the connection
+// has: the name the drawing document wrote, and the component the connection
+// reached, by its id in the composition. A connection may name a module's
+// published alias rather than a component id, and resolving that alias replaces
+// the resolved target with the id the module publishes it for, so the authored
+// name is kept beside it: two documents naming the very same alias are one name,
+// and a comparison against the resolved target alone would report a
+// disagreement between them on input the build accepts. The Release names every
+// component by its id in the composition, so the resolved target is the other
+// spelling an entry may use for a component a module's own document names
+// locally.
 //
 // 🔴 The presentation this rule declares and the suite that invokes it are one
 // stage apart, and that gap is deliberate rather than a mismatch to close. A
@@ -33,6 +38,17 @@ import (
 // to walk it over, and narrowing the declaration to the suite that invokes it
 // would claim the rule needs a later presentation than its facts do.
 
+// ReleaseEntryNamesTheDrawnTarget reports whether a Release entry's target is
+// the one its connection already has: true for an entry naming no target, for one
+// naming the target as the document that drew the connection wrote it (authored)
+// and for one naming the component the connection reached by its id in the
+// composition (flattened). It is the one comparison of the two, asked where the
+// entry configures the connection and where the rule over the finalised graph
+// reports a redirection, so neither can answer it differently.
+func ReleaseEntryNamesTheDrawnTarget(named, authored, flattened string) bool {
+	return named == "" || named == authored || named == flattened
+}
+
 // ReleaseKeepsTheDeclaredConnectionTarget reports each dependency connection
 // whose Release entry names a target differing from the one the document that
 // drew the connection wrote.
@@ -41,7 +57,8 @@ import (
 // wire one into a socket the architecture declared and left unbound; it may not
 // redirect a connection that already exists, because the architecture is the
 // Aggregate's to declare. An entry naming the same target, or naming none at
-// all, is a configuration and ends this rule without an objection.
+// all, is a configuration and ends this rule without an objection; so is one
+// naming the component the connection reached by its id in the composition.
 //
 // It is invoked once per connection whichever surface drew it, so a connection a
 // component's own dependency block wrote, one an attachment projected and one
@@ -61,11 +78,9 @@ var ReleaseKeepsTheDeclaredConnectionTarget = constraint.Check[
 	Severity: constraint.SeverityFatal,
 	Run: func(v constraint.TopologyView, s constraint.EdgeSubject) []constraint.Objection {
 		named := v.ReleasePerEdgeTarget(s.NodeID(), s.SocketName(), s.AliasName())
-		if named == "" {
-			return nil
-		}
 		declared := v.PerEdgeAuthoredTarget(s.NodeID(), s.SocketName(), s.AliasName())
-		if named == declared {
+		flattened := v.PerEdgeFlattenedTarget(s.NodeID(), s.SocketName(), s.AliasName())
+		if ReleaseEntryNamesTheDrawnTarget(named, declared, flattened) {
 			return nil
 		}
 		return []constraint.Objection{s.RaiseWithAdvice(

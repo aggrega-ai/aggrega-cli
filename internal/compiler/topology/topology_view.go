@@ -384,6 +384,17 @@ func (v *topologyView) PerEdgeAuthoredTarget(node string, socket string, alias s
 	return e.AuthoredTarget
 }
 
+// PerEdgeFlattenedTarget returns the component one connection reached, by its id
+// in the flattened composition, after a module's export alias is resolved, empty
+// when the composition drew no connection there.
+func (v *topologyView) PerEdgeFlattenedTarget(node string, socket string, alias string) string {
+	e, drawn := v.connectionAt(node, socket, alias)
+	if !drawn {
+		return ""
+	}
+	return e.Target
+}
+
 // PerEdgeAddressedTarget returns the name one connection's target was looked up
 // by in the flattened composition, before an export alias is resolved, empty
 // when the composition drew no connection there.

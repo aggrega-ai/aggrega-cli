@@ -4443,6 +4443,36 @@ var facts = []factDecl{
 	},
 
 	{
+		Name:        "per-edge-flattened-target",
+		Stage:       "topology",
+		SourceField: "topology.NormalizedEdge.Target",
+		Subject:     []string{"edge"},
+		Params: []paramDecl{
+			{Name: "node", Type: "string"},
+			{Name: "socket", Type: "string"},
+			{Name: "alias", Type: "string"},
+		},
+		Returns: "string",
+		Doc: "PerEdgeFlattenedTarget is the component one connection reached, " +
+			"by its id in the flattened composition, after a module's export " +
+			"alias is resolved — empty when the composition drew no connection " +
+			"there.\n\nIt is the third spelling of one target and replaces " +
+			"neither of the others. The authored target is what the drawing " +
+			"document typed, in that document's own terms; the addressed target " +
+			"is that name placed in the composition, before an export alias is " +
+			"resolved; this is the component the connection ends at, where an " +
+			"alias a module publishes has been replaced by the id the module " +
+			"publishes it for. The three coincide for a connection naming a " +
+			"component directly and differ only where a module is crossed.\n\n" +
+			"A rule about a Release's entry reads it beside the authored target. " +
+			"The Release names every component by the id it carries in the " +
+			"composition, and a module's own document names the same component " +
+			"by a local name, so an entry naming either one names the target the " +
+			"connection already has. Only an entry naming a different " +
+			"component redirects it.",
+	},
+
+	{
 		Name:        "per-edge-connection-drawn",
 		Stage:       "topology",
 		SourceField: "topology.TopologyResult.Edges",

@@ -5057,6 +5057,33 @@ type TopologyView interface {
 	// source-field: topology.NormalizedEdge.AddressedTarget
 	PerEdgeAddressedTarget(node string, socket string, alias string) string
 
+	// PerEdgeFlattenedTarget is the component one connection reached, by its
+	// id in the flattened composition, after a module's export alias is
+	// resolved — empty when the composition drew no connection there.
+	//
+	// It is the third spelling of one target and replaces neither of the
+	// others. The authored target is what the drawing document typed, in that
+	// document's own terms; the addressed target is that name placed in the
+	// composition, before an export alias is resolved; this is the component
+	// the connection ends at, where an alias a module publishes has been
+	// replaced by the id the module publishes it for. The three coincide for a
+	// connection naming a component directly and differ only where a module is
+	// crossed.
+	//
+	// A rule about a Release's entry reads it beside the authored target. The
+	// Release names every component by the id it carries in the composition,
+	// and a module's own document names the same component by a local name, so
+	// an entry naming either one names the target the connection already has.
+	// Only an entry naming a different component redirects it.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: topology.NormalizedEdge.Target
+	PerEdgeFlattenedTarget(node string, socket string, alias string) string
+
 	// PerEdgeConnectionDrawn reports whether the composition drew a connection
 	// at one coordinate, whichever surface drew it.
 	//

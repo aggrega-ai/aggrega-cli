@@ -736,7 +736,12 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 						// rule over the finalised graph is what raises it. The
 						// entry is skipped here so a rejected redirection cannot
 						// half-apply by leaving its infra behind.
-						if entry.Target != "" && entry.Target != edges[idx].AuthoredTarget {
+						// The comparison is the rule's own predicate, over the same
+						// pair of names: the authored target and the component the
+						// connection will reach once the export aliases are resolved.
+						// The resolution below has not run yet, so the target is
+						// resolved the way it will be.
+						if !ReleaseEntryNamesTheDrawnTarget(entry.Target, edges[idx].AuthoredTarget, resolveExportedTarget(flat, edges[idx].Target)) {
 							continue
 						}
 						if entry.Infra.Len() > 0 {
@@ -826,12 +831,7 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 	// replaced, for a rule asking how the connection reached its target.
 	for i := range edges {
 		edges[i].AddressedTarget = edges[i].Target
-		if _, isNode := flat.Nodes.Get(edges[i].Target); isNode {
-			continue
-		}
-		if resolved, isAlias := flat.ExportedComponents.Get(edges[i].Target); isAlias {
-			edges[i].Target = resolved
-		}
+		edges[i].Target = resolveExportedTarget(flat, edges[i].Target)
 	}
 
 	// Every input the edge pass read is final here, and so is every edge it drew,
@@ -1168,6 +1168,27 @@ func captureComposition(ctx context.Context, cfg BuildConfig, flat *flattenResul
 		})
 	}
 	diffcapture.TopologyEdges(ctx, drawn)
+}
+
+// resolveExportedTarget returns the component id an edge's addressed target
+// reaches in the flattened composition. A name that is itself a node stays as it
+// is, because a direct reference wins over the alias table; a name that is a live
+// export alias becomes the id the module publishes it for; any other name,
+// including an alias whose component was pruned, stays as written so the rules
+// over the finalised graph can refuse it. It is the one resolution both the
+// Release's configuring pass and the edge-target rewrite ask.
+func resolveExportedTarget(flat *flattenResult, target string) string {
+	if _, isNode := flat.Nodes.Get(target); isNode {
+		return target
+	}
+	resolved, isAlias := flat.ExportedComponents.Get(target)
+	if !isAlias {
+		return target
+	}
+	if _, gone := flat.Pruned.Get(resolved); gone {
+		return target
+	}
+	return resolved
 }
 
 // guardSubAggregateNodes runs the resolver's conformance validators over the
