@@ -818,12 +818,12 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 	// flattening resolved it to, or to the value as written when it named no node.
 	// An edge that names a real node directly keeps that target — a direct reference
 	// wins over the alias table — so this pass only rewrites a target that is not
-	// itself a node but is a known alias. Whether a direct
-	// reference into a module was allowed to name that node is not this pass's
-	// question: the rule over the finalised graph refuses one that passes into a
-	// module by a name the module does not export. Applies uniformly to
-	// every edge origin (the edges slice already aggregates developer, Feature, and
-	// Release-wired edges) and walks in author order so the rewrite is deterministic.
+	// itself a node but is a known alias. Whether a direct reference into a module
+	// was allowed to name that node is not this pass's question: the rule over the
+	// finalised graph refuses one that passes into a module by a name the module does
+	// not export. Applies uniformly to every edge origin (the edges slice already
+	// aggregates developer, Feature, and Release-wired edges) and walks in author
+	// order so the rewrite is deterministic.
 	// Runs after pruned aliases are dropped, so a target that resolves to neither
 	// a node nor a live alias is left standing as the author wrote it rather than
 	// being silently swallowed here — which is what lets the rules over the
