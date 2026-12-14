@@ -695,7 +695,7 @@ func collectNodeFeatures(
 		for _, fa := range attachments {
 			prov := explicitProvenance
 			if canonicalPath != "" {
-				if record, ok := resolveResult.AnnotationProvenance[resolver.AnnotationProvenanceKey(canonicalPath, "", fa.InstanceName)]; ok {
+				if record, ok := resolveResult.AnnotationProvenance[resolver.AnnotationProvenanceKey(canonicalPath, "", fa.InstanceName)]; ok && record.Expanded() {
 					prov = featureProvenance{
 						Origin:           types.OriginAnnotation,
 						Side:             "aggregate",
@@ -778,13 +778,14 @@ func collectNodeFeatures(
 	// Step 1) live in BoundaryComponent.Features alongside author-declared
 	// explicit attachments and are indistinguishable here. The IR layer
 	// recovers the distinction by consulting
-	// resolveResult.AnnotationProvenance: a side-table entry signals an
-	// annotation-driven attachment; absence signals explicit.
+	// resolveResult.AnnotationProvenance: an entry the expansion wrote
+	// (Expanded) signals an annotation-driven attachment; absence, or an
+	// entry holding only a plugin's injection, signals explicit.
 	if resolveResult.Release != nil {
 		compFeatures := collectReleaseComponentFeatures(resolveResult.Release.Spec.Boundaries, nodeID)
 		for _, cf := range compFeatures {
 			prov := explicitProvenance
-			if record, ok := resolveResult.AnnotationProvenance[resolver.AnnotationProvenanceKey(topoNode.BoundaryPath, nodeID, cf.name)]; ok {
+			if record, ok := resolveResult.AnnotationProvenance[resolver.AnnotationProvenanceKey(topoNode.BoundaryPath, nodeID, cf.name)]; ok && record.Expanded() {
 				prov = featureProvenance{
 					Origin:           types.OriginAnnotation,
 					Side:             "release",

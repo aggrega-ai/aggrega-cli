@@ -13,9 +13,11 @@ import (
 // AnnotationProvenance records how a synthetic Feature attachment was
 // produced by the annotation-driven expansion pass: the annotation key
 // that triggered the expansion and the source location where that
-// annotation was authored. Explicit Feature attachments do not carry
-// an AnnotationProvenance entry — their absence from the side-table is
-// itself the "explicit" signal at the IR builder layer.
+// annotation was authored. An entry is read as annotation-driven through
+// [AnnotationProvenance.Expanded], not by its presence: an
+// annotation-transform plugin's injection pre-seeds an entry that carries
+// only the plugin, at a coordinate an authored attachment of the same name
+// can share.
 type AnnotationProvenance struct {
 	// AnnotationKey is the annotation name that triggered the
 	// synthetic Feature attachment (for example
@@ -51,6 +53,17 @@ type AnnotationProvenance struct {
 	// author-written annotation — its absence is the "author-declared"
 	// signal, mirroring the side-table's explicit/synthetic asymmetry.
 	InjectedByPlugin string
+}
+
+// Expanded reports whether the annotation-driven expansion wrote this entry,
+// which is what makes the attachment at its coordinate annotation-driven.
+//
+// The expansion records the annotation key on every entry it writes, and an
+// injection's pre-seeded entry records only the plugin, so the key is the
+// fact that tells the two apart: an entry holding only InjectedByPlugin leaves
+// an attachment the author wrote explicit.
+func (p AnnotationProvenance) Expanded() bool {
+	return p.AnnotationKey != ""
 }
 
 // injectionAttribution is the clause a refusal over an annotation a governance
