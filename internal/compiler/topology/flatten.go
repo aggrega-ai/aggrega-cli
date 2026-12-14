@@ -310,7 +310,9 @@ func flattenAggregate(
 
 			childAgg, childSourceFile, childParams, err := loader(subAgg.Type, plainParams(subAgg.Parameters))
 			if err != nil {
-				return nil, cerrors.Wrap(err, cerrors.DeveloperError, cerrors.SourceLocation{File: sourceFile, Instance: childPrefix}, fmt.Sprintf("%v", ErrSubAggregateLoad()))
+				// The halt carries the not-loadable condition and the loader's own
+				// error together, so each answers through errors.Is.
+				return nil, cerrors.Wrap(fmt.Errorf("%w: %w", ErrSubAggregateLoad(), err), cerrors.DeveloperError, cerrors.SourceLocation{File: sourceFile, Instance: childPrefix}, fmt.Sprintf("%v", ErrSubAggregateLoad()))
 			}
 			// A loader that reports no failure owes a document. One that hands
 			// back none breaks the loader's contract, not anything the author
