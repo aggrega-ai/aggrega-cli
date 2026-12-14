@@ -422,9 +422,9 @@ const offFrameworkEmissionBlocks = false
 // all. They are counted here until they move, and the edit that moves either one
 // lowers this constant with it.
 //
-// Two further members stay counted permanently: `reexport-cycle` (E0070) and the
-// inclusion-depth bound, each a rule over authored input whose raise bounds the
-// walk of its own stage, so neither can be expressed as a check.
+// These stay counted permanently: `reexport-cycle` (E0070) and the inclusion-depth
+// bound, each a rule over authored input whose raise bounds the walk of its own
+// stage, so neither can be expressed as a check.
 const offFrameworkEmissionCeiling = 84
 
 // unemittedSentinelsBlock decides whether a sentinel with no emission site at
