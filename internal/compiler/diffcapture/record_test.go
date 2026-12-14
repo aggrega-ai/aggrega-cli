@@ -5,6 +5,7 @@ package diffcapture_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -12,6 +13,8 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/diffcapture"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/propgen"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
 // TestCaptureRecordRoundTripsEveryEncodedKey draws records over every section,
@@ -35,6 +38,51 @@ func TestCaptureRecordRoundTripsEveryEncodedKey(t *testing.T) {
 		Format: diffcapture.Format, ID: "pinned",
 		Provides: &diffcapture.Pairs[string, diffcapture.Bag]{{Key: "", Value: stress}},
 		Pipes:    &diffcapture.Pairs[string, diffcapture.NodePipes]{{Key: "~", Value: diffcapture.NodePipes{Edges: &pinned}}},
+	})
+
+	// The composition's shapes a draw may miss, pinned: a tree holding a nested
+	// mapping, an empty one, a null, and a list holding a mapping and a null;
+	// every reading of a toggle; a composition whose flattening returned and one
+	// whose flattening halted; and identities under the stress keys.
+	written, invalid := diffcapture.Active{Written: true, Value: true}, "${parameters.on}"
+	pinnedDocument := diffcapture.AggregateDocument{
+		Prefix: ".", Type: "~", ImportedBy: "/", SourceFile: "日",
+		Exports: diffcapture.Pairs[string, string]{{Key: "", Value: "."}},
+		Subsystems: diffcapture.Pairs[string, diffcapture.Subsystem]{{Key: "default", Value: diffcapture.Subsystem{
+			Synthesized: true,
+			Features:    diffcapture.Pairs[string, diffcapture.Attachment]{},
+			Components: diffcapture.Pairs[string, diffcapture.Component]{
+				{Key: "", Value: diffcapture.Component{
+					Type: "c", Active: diffcapture.Active{},
+					Uses: diffcapture.UsesBlock{},
+					Features: diffcapture.Pairs[string, diffcapture.Attachment]{{Key: "~", Value: diffcapture.Attachment{
+						Type: "f", Values: pinnedTree(), Inject: diffcapture.Mapping{}, Uses: diffcapture.UsesBlock{},
+					}}},
+					ConnectionAttachments: diffcapture.List[diffcapture.ConnectionAttachment]{
+						{Socket: "/", Alias: ".", Slot: "", Type: "f", Values: diffcapture.Tree{}},
+					},
+				}},
+				{Key: ".", Value: diffcapture.Component{Type: "c", Active: diffcapture.Active{Written: true, Invalid: &invalid}}},
+				{Key: "/", Value: diffcapture.Component{Type: "c", Active: diffcapture.Active{Written: true}}},
+			},
+			Subsystems: diffcapture.Pairs[string, diffcapture.Subsystem]{},
+		}}},
+		Imports: diffcapture.Pairs[string, diffcapture.ModuleImport]{{Key: "m", Value: diffcapture.ModuleImport{Type: "t", Active: written}}},
+	}
+	assertRoundTrip(t, diffcapture.Record{
+		Format: diffcapture.Format, ID: "flattened",
+		Composition: &diffcapture.Composition{
+			Documents: diffcapture.List[diffcapture.AggregateDocument]{pinnedDocument},
+			Flattened: &diffcapture.FlattenResult{
+				Nodes: diffcapture.List[diffcapture.FlattenedNode]{{ID: "", Scope: diffcapture.List[diffcapture.FeatureUses]{}}},
+			},
+		},
+		Nodes: &diffcapture.Nodes{Identities: &diffcapture.Pairs[string, diffcapture.Identity]{{Key: "~", Value: diffcapture.Identity{SynthesizedSubsystem: true}}}},
+	})
+	assertRoundTrip(t, diffcapture.Record{
+		Format: diffcapture.Format, ID: "halted",
+		Composition: &diffcapture.Composition{Documents: diffcapture.List[diffcapture.AggregateDocument]{pinnedDocument}},
+		Nodes:       &diffcapture.Nodes{Identities: &diffcapture.Pairs[string, diffcapture.Identity]{}},
 	})
 
 	rapid.Check(t, func(t *rapid.T) {
@@ -127,6 +175,132 @@ func TestDecodeRecordKeepsAnAbsentSectionApartFromAnEmptyOne(t *testing.T) {
 	}
 }
 
+// pinnedTree is a value tree holding each shape a document's values take: a
+// nested mapping held by pointer and one held by value, an empty mapping, a
+// null, a list holding a mapping and a null, a map of another type, and
+// scalars.
+func pinnedTree() diffcapture.Tree {
+	inner := types.NewOrderedMap[any]()
+	inner.Set("x", 1)
+	byValue := types.OrderedMap[any]{}
+	byValue.Set("日", "é")
+	listed := types.NewOrderedMap[any]()
+	listed.Set("b", true)
+	listed.Set("a", json.Number("1.50"))
+	values := types.OrderedMap[any]{}
+	values.Set("n", inner)
+	values.Set("v", byValue)
+	values.Set("", types.NewOrderedMap[any]())
+	values.Set("z", nil)
+	values.Set("l", []any{listed, nil, "s"})
+	values.Set("p", map[string]any{"b": 1, "a": 2})
+	return diffcapture.TreeOf(values)
+}
+
+// TestTreeOfKeepsTheNestingTheDocumentHolds writes a document's values as a
+// tree: a mapping stays nested, in the document's order, and an empty one is
+// []; every other value, a list holding a mapping and a null among them, is a
+// leaf holding the value as JSON writes it.
+func TestTreeOfKeepsTheNestingTheDocumentHolds(t *testing.T) {
+	got, err := json.Marshal(pinnedTree())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[["n",[["x",{"leaf":1}]]],["v",[["日",{"leaf":"é"}]]],["",[]],["z",{"leaf":null}],` +
+		`["l",{"leaf":[{"b":true,"a":1.50},null,"s"]}],["p",{"leaf":{"a":2,"b":1}}]]`
+	if string(got) != want {
+		t.Errorf("the tree is written as\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestActiveOfWritesEachReadingOfAToggle reads a toggle never written, one
+// written as each boolean, and one a parameter left unrendered, through the
+// reading flattening applies, and each is written in its own form.
+func TestActiveOfWritesEachReadingOfAToggle(t *testing.T) {
+	flag := func(literal string) *types.ActiveFlag {
+		f := types.ActiveFlag(literal)
+		return &f
+	}
+	for _, c := range []struct {
+		name string
+		flag *types.ActiveFlag
+		want string
+	}{
+		{"never written", nil, `"absent"`},
+		{"written true", flag(" true "), `true`},
+		{"written false", flag("false"), `false`},
+		{"written empty", flag(""), `{"invalid":""}`},
+		{"left unrendered", flag("{{ .parameters.on }}"), `{"invalid":"{{ .parameters.on }}"}`},
+	} {
+		got, err := json.Marshal(diffcapture.ActiveOf(c.flag, topology.ActiveLiteral))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != c.want {
+			t.Errorf("a toggle %s is written as %s; want %s", c.name, got, c.want)
+		}
+	}
+}
+
+// TestDecodeRecordRefusesAKeyWrittenTwiceInTheComposition plants one key twice
+// in a document's subsystems, and in an attachment's values, and each decode
+// refuses the record naming that key.
+func TestDecodeRecordRefusesAKeyWrittenTwiceInTheComposition(t *testing.T) {
+	subsystem := `{"synthesized":false,"features":[],"components":[],"subsystems":[]}`
+	document := func(subsystems string) string {
+		return `{"format":1,"id":"r","composition":{"documents":[{"prefix":"","type":"","importedBy":"","sourceFile":"",` +
+			`"exports":[],"subsystems":` + subsystems + `,"imports":[]}]}}`
+	}
+	attachment := func(values string) string {
+		return `[["s",{"synthesized":false,"features":[["f",{"type":"t","values":` + values +
+			`,"inject":[],"uses":[]}]],"components":[],"subsystems":[]}]]`
+	}
+	for _, c := range []struct {
+		name, record, key string
+	}{
+		{"subsystem", document(`[["s",` + subsystem + `],["s",` + subsystem + `]]`), "s"},
+		{"tree", document(attachment(`[["k",{"leaf":1}],["k",[]]]`)), "k"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := diffcapture.DecodeRecord([]byte(c.record))
+			var dup *diffcapture.DuplicateKeyError
+			if !errors.As(err, &dup) {
+				t.Fatalf("a %s key written twice decoded with %v; want a duplicate-key refusal", c.name, err)
+			}
+			if dup.Key != c.key {
+				t.Errorf("the refusal names %#v; want the key written twice, %q", dup.Key, c.key)
+			}
+		})
+	}
+}
+
+// TestDecodeRecordKeepsTheCompositionsAbsencesApart decodes a composition whose
+// flattening halted beside one whose flattening returned nothing, and graph
+// identities recorded empty beside identities not recorded.
+func TestDecodeRecordKeepsTheCompositionsAbsencesApart(t *testing.T) {
+	halted, err := diffcapture.DecodeRecord([]byte(`{"format":1,"id":"r","composition":{"documents":[]},"nodes":{}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, err := diffcapture.DecodeRecord([]byte(`{"format":1,"id":"r","composition":{"documents":[],` +
+		`"flattened":{"nodes":[],"pruned":[],"declaring":[],"exports":[],"modules":[]}},"nodes":{"identities":[]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if halted.Composition == nil || halted.Composition.Flattened != nil {
+		t.Errorf("a halted flattening decoded as %+v; want documents and no flattened composition", halted.Composition)
+	}
+	if empty.Composition == nil || empty.Composition.Flattened == nil || len(empty.Composition.Flattened.Nodes) != 0 {
+		t.Errorf("a flattening that returned no node decoded as %+v; want present and empty", empty.Composition)
+	}
+	if halted.Nodes == nil || halted.Nodes.Identities != nil {
+		t.Errorf("identities not recorded decoded as %+v; want absent", halted.Nodes)
+	}
+	if empty.Nodes == nil || empty.Nodes.Identities == nil || len(*empty.Nodes.Identities) != 0 {
+		t.Errorf("identities recorded empty decoded as %+v; want present and empty", empty.Nodes)
+	}
+}
+
 func drawRecord(t *rapid.T) diffcapture.Record {
 	r := diffcapture.Record{Format: diffcapture.Format, ID: propgen.Key().Draw(t, "id")}
 	if present(t, "nodes") {
@@ -137,8 +311,24 @@ func drawRecord(t *rapid.T) diffcapture.Record {
 				})
 			}),
 			IR: optional(t, "ir", keyList),
+			Identities: optional(t, "identities", func(t *rapid.T, label string) diffcapture.Pairs[string, diffcapture.Identity] {
+				return pairsOf(t, label, func(t *rapid.T, label string) diffcapture.Identity {
+					return diffcapture.Identity{
+						Type:                 propgen.Key().Draw(t, label+".type"),
+						SubsystemPath:        propgen.Key().Draw(t, label+".subsystemPath"),
+						SynthesizedSubsystem: rapid.Bool().Draw(t, label+".synthesizedSubsystem"),
+						SourceFile:           propgen.Key().Draw(t, label+".sourceFile"),
+					}
+				})
+			}),
 		}
 	}
+	r.Composition = optional(t, "composition", func(t *rapid.T, label string) diffcapture.Composition {
+		return diffcapture.Composition{
+			Documents: listOf(t, label+".documents", document),
+			Flattened: optional(t, label+".flattened", flattened),
+		}
+	})
 	r.Connections = optional(t, "connections", drawConnections)
 	r.TopologyEdges = optional(t, "topologyEdges", edges)
 	r.IREdges = optional(t, "irEdges", edges)
@@ -258,6 +448,131 @@ func drawConnections(t *rapid.T, label string) diffcapture.Connections {
 		}),
 		Exports: pairsOf(t, label+".exports", func(t *rapid.T, label string) string { return propgen.Key().Draw(t, label) }),
 		Pruned:  keyList(t, label+".pruned"),
+	}
+}
+
+func document(t *rapid.T, label string) diffcapture.AggregateDocument {
+	key := func(field string) string { return propgen.Key().Draw(t, label+"."+field) }
+	return diffcapture.AggregateDocument{
+		Prefix: key("prefix"), Type: key("type"), ImportedBy: key("importedBy"), SourceFile: key("sourceFile"),
+		Exports:    pairsOf(t, label+".exports", func(t *rapid.T, label string) string { return propgen.Key().Draw(t, label) }),
+		Subsystems: pairsOf(t, label+".subsystems", func(t *rapid.T, label string) diffcapture.Subsystem { return subsystem(t, label, 1) }),
+		Imports: pairsOf(t, label+".imports", func(t *rapid.T, label string) diffcapture.ModuleImport {
+			return diffcapture.ModuleImport{Type: propgen.Key().Draw(t, label+".type"), Active: active(t, label+".active")}
+		}),
+	}
+}
+
+// subsystem draws a subsystem holding nested ones down to depth further levels.
+func subsystem(t *rapid.T, label string, depth int) diffcapture.Subsystem {
+	s := diffcapture.Subsystem{
+		Synthesized: rapid.Bool().Draw(t, label+".synthesized"),
+		Features:    pairsOf(t, label+".features", attachment),
+		Components: pairsOf(t, label+".components", func(t *rapid.T, label string) diffcapture.Component {
+			return diffcapture.Component{
+				Type:     propgen.Key().Draw(t, label+".type"),
+				Active:   active(t, label+".active"),
+				Uses:     uses(t, label+".uses"),
+				Features: pairsOf(t, label+".features", attachment),
+				ConnectionAttachments: listOf(t, label+".connectionAttachments", func(t *rapid.T, label string) diffcapture.ConnectionAttachment {
+					key := func(field string) string { return propgen.Key().Draw(t, label+"."+field) }
+					return diffcapture.ConnectionAttachment{
+						Socket: key("socket"), Alias: key("alias"), Slot: key("slot"), Type: key("type"),
+						Values: tree(t, label+".values"),
+					}
+				}),
+			}
+		}),
+		Subsystems: diffcapture.Pairs[string, diffcapture.Subsystem]{},
+	}
+	if depth > 0 {
+		s.Subsystems = pairsOf(t, label+".subsystems", func(t *rapid.T, label string) diffcapture.Subsystem {
+			return subsystem(t, label, depth-1)
+		})
+	}
+	return s
+}
+
+func attachment(t *rapid.T, label string) diffcapture.Attachment {
+	return diffcapture.Attachment{
+		Type:   propgen.Key().Draw(t, label+".type"),
+		Values: tree(t, label+".values"),
+		Inject: mapping(t, label+".inject"),
+		Uses:   uses(t, label+".uses"),
+	}
+}
+
+// active draws a toggle in each of its readings.
+func active(t *rapid.T, label string) diffcapture.Active {
+	switch rapid.IntRange(0, 2).Draw(t, label+".reading") {
+	case 0:
+		return diffcapture.Active{}
+	case 1:
+		return diffcapture.Active{Written: true, Value: rapid.Bool().Draw(t, label+".value")}
+	}
+	invalid := propgen.Key().Draw(t, label+".invalid")
+	return diffcapture.Active{Written: true, Invalid: &invalid}
+}
+
+// tree draws a document's values, two levels deep, through the constructor the
+// build's values are copied with.
+func tree(t *rapid.T, label string) diffcapture.Tree {
+	return diffcapture.TreeOf(values(t, label, 2))
+}
+
+// values draws a mapping whose values are scalars, a null, lists and, down to
+// depth further levels, mappings held by pointer or by value.
+func values(t *rapid.T, label string, depth int) types.OrderedMap[any] {
+	keys := rapid.SliceOfNDistinct(propgen.Key(), 0, 3, rapid.ID[string]).Draw(t, label+".keys")
+	out := types.OrderedMap[any]{}
+	for i, k := range keys {
+		out.Set(k, value(t, label+"."+string(rune('a'+i)), depth))
+	}
+	return out
+}
+
+func value(t *rapid.T, label string, depth int) any {
+	shapes := 5
+	if depth > 0 {
+		shapes = 7
+	}
+	switch rapid.IntRange(0, shapes-1).Draw(t, label+".shape") {
+	case 0:
+		return propgen.Key().Draw(t, label+".text")
+	case 1:
+		return rapid.IntRange(-3, 3).Draw(t, label+".number")
+	case 2:
+		return rapid.Bool().Draw(t, label+".bool")
+	case 3:
+		return nil
+	case 4:
+		list := []any{}
+		for i := range rapid.IntRange(0, 2).Draw(t, label+".length") {
+			list = append(list, value(t, label+"."+string(rune('a'+i)), 0))
+		}
+		return list
+	case 5:
+		nested := values(t, label+".mapping", depth-1)
+		return &nested
+	}
+	return values(t, label+".mapping", depth-1)
+}
+
+func flattened(t *rapid.T, label string) diffcapture.FlattenResult {
+	return diffcapture.FlattenResult{
+		Nodes: listOf(t, label+".nodes", func(t *rapid.T, label string) diffcapture.FlattenedNode {
+			key := func(field string) string { return propgen.Key().Draw(t, label+"."+field) }
+			return diffcapture.FlattenedNode{
+				ID: key("id"), Type: key("type"), SubsystemPath: key("subsystemPath"),
+				SynthesizedSubsystem: rapid.Bool().Draw(t, label+".synthesizedSubsystem"),
+				Source:               key("source"), SourceFile: key("sourceFile"),
+				Scope: listOf(t, label+".scope", featureUses),
+			}
+		}),
+		Pruned:    keyList(t, label+".pruned"),
+		Declaring: pairsOf(t, label+".declaring", keyList),
+		Exports:   pairsOf(t, label+".exports", func(t *rapid.T, label string) string { return propgen.Key().Draw(t, label) }),
+		Modules:   pairsOf(t, label+".modules", func(t *rapid.T, label string) string { return propgen.Key().Draw(t, label) }),
 	}
 }
 

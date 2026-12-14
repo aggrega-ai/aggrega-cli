@@ -16,6 +16,13 @@ import (
 // compiler, and every hook below does nothing.
 const Enabled = false
 
+// Document records one Aggregate document as flattening read it, after the
+// documents read before it.
+func Document(ctx context.Context, document AggregateDocument) {}
+
+// Flattened records the composition flattening returned.
+func Flattened(ctx context.Context, flattened FlattenResult) {}
+
 // AuthoredNodes records the component instances flattening met.
 func AuthoredNodes(ctx context.Context, nodes List[AuthoredNode]) {}
 

@@ -24,6 +24,9 @@ type Record struct {
 	Format int    `json:"format"`
 	ID     string `json:"id"`
 
+	// Composition is the Aggregate documents flattening read and the
+	// composition it built from them.
+	Composition   *Composition `json:"composition,omitempty"`
 	Nodes         *Nodes       `json:"nodes,omitempty"`
 	Connections   *Connections `json:"connections,omitempty"`
 	TopologyEdges *List[Edge]  `json:"topologyEdges,omitempty"`
@@ -54,8 +57,9 @@ func (r Record) Encode() ([]byte, error) {
 
 // DecodeRecord reads one record. It refuses a record that names one key twice —
 // in an ordered list or among an object's members — naming the key in a
-// [DuplicateKeyError]; one carrying a null or a member the layout does not
-// define; and one whose format is not [Format], in a [FormatError].
+// [DuplicateKeyError]; one carrying a null outside the value of a [Tree]'s leaf,
+// or a member the layout does not define; and one whose format is not [Format],
+// in a [FormatError].
 func DecodeRecord(data []byte) (Record, error) {
 	if err := scanMembers(data); err != nil {
 		return Record{}, err
@@ -103,12 +107,353 @@ type Nodes struct {
 	Authored *List[AuthoredNode] `json:"authored,omitempty"`
 	// IR is the graph's node identities, in graph order.
 	IR *List[string] `json:"ir,omitempty"`
+	// Identities is, for each of the graph's nodes in graph order, the fields
+	// that say what the node is and where it was declared.
+	Identities *Pairs[string, Identity] `json:"identities,omitempty"`
 }
 
 // AuthoredNode is one component instance and whether `active` kept it.
 type AuthoredNode struct {
 	ID     string `json:"id"`
 	Active bool   `json:"active"`
+}
+
+// Identity is what a graph node is and where it was declared: the Component
+// type it instantiates, the subsystem it sits in, whether that subsystem is the
+// default one the compiler synthesized, and the Aggregate file that declared it.
+type Identity struct {
+	Type                 string `json:"type"`
+	SubsystemPath        string `json:"subsystemPath"`
+	SynthesizedSubsystem bool   `json:"synthesizedSubsystem"`
+	SourceFile           string `json:"sourceFile"`
+}
+
+// IdentityOf copies a graph node's identity.
+func IdentityOf(node types.IRNode) Identity {
+	return Identity{
+		Type:                 node.Component,
+		SubsystemPath:        node.SubsystemPath,
+		SynthesizedSubsystem: node.SynthesizedSubsystem,
+		SourceFile:           node.SourceFile,
+	}
+}
+
+// Composition is the Aggregate documents flattening read and what it built from
+// them.
+type Composition struct {
+	// Documents is every Aggregate document flattening read, in the order it
+	// read them: the root Aggregate first, then each module once it has loaded
+	// and before its own tree is walked, so a module comes before the modules
+	// nested inside it. A build that halts inside flattening holds the documents
+	// read before the halt.
+	Documents List[AggregateDocument] `json:"documents"`
+	// Flattened is the composition flattening returned. It is absent where
+	// flattening halted.
+	Flattened *FlattenResult `json:"flattened,omitempty"`
+}
+
+// AggregateDocument is one Aggregate document as flattening read it, normalized
+// as flattening walks it: an Aggregate that writes its components at the top
+// level holds them in the one default subsystem the compiler synthesizes.
+type AggregateDocument struct {
+	// Prefix is the module prefix the document's components take in the
+	// composition, empty for the root Aggregate.
+	Prefix string `json:"prefix"`
+	// Type is the reference the importing document loaded the module by, empty
+	// for the root Aggregate.
+	Type string `json:"type"`
+	// ImportedBy is the file of the document whose `aggregates` entry imported
+	// the module, empty for the root Aggregate and where no file was named.
+	ImportedBy string `json:"importedBy"`
+	// SourceFile is the file the document was read from, empty where no file
+	// was named.
+	SourceFile string `json:"sourceFile"`
+	// Exports is the document's `exportedComponents`: each alias and the
+	// reference it publishes, as written.
+	Exports Pairs[string, string] `json:"exports"`
+	// Subsystems is the document's subsystem tree.
+	Subsystems Pairs[string, Subsystem] `json:"subsystems"`
+	// Imports is the document's `aggregates` entries, each with the reference
+	// it loads and its toggle.
+	Imports Pairs[string, ModuleImport] `json:"imports"`
+}
+
+// ModuleImport is one `aggregates` entry: the reference the module is loaded
+// by and the module's `active` toggle.
+type ModuleImport struct {
+	Type   string `json:"type"`
+	Active Active `json:"active"`
+}
+
+// Subsystem is one subsystem of a document: whether the compiler synthesized
+// it, the attachments it declares for every component inside it, its
+// components, and the subsystems nested in it.
+type Subsystem struct {
+	Synthesized bool                      `json:"synthesized"`
+	Features    Pairs[string, Attachment] `json:"features"`
+	Components  Pairs[string, Component]  `json:"components"`
+	Subsystems  Pairs[string, Subsystem]  `json:"subsystems"`
+}
+
+// Component is one component instance a document declares: its Component
+// type, its `active` toggle, its own dependency block, its attachments, and the
+// attachments its connections carry.
+type Component struct {
+	Type     string                    `json:"type"`
+	Active   Active                    `json:"active"`
+	Uses     UsesBlock                 `json:"uses"`
+	Features Pairs[string, Attachment] `json:"features"`
+	// ConnectionAttachments is every attachment the component's connections
+	// carry, by socket, then alias, then slot, each in the order written.
+	ConnectionAttachments List[ConnectionAttachment] `json:"connectionAttachments"`
+}
+
+// Attachment is one attachment a document declares on a component or a
+// subsystem: its Feature type, its values, its inject block by mechanism and
+// delivery key, and the connections it draws.
+type Attachment struct {
+	Type   string    `json:"type"`
+	Values Tree      `json:"values"`
+	Inject Mapping   `json:"inject"`
+	Uses   UsesBlock `json:"uses"`
+}
+
+// ConnectionAttachment is one attachment a component's connection carries: the
+// socket and the alias the connection is written under, the slot the
+// attachment fills, its Feature type and its values.
+type ConnectionAttachment struct {
+	Socket string `json:"socket"`
+	Alias  string `json:"alias"`
+	Slot   string `json:"slot"`
+	Type   string `json:"type"`
+	Values Tree   `json:"values"`
+}
+
+// Active is an `active` toggle as flattening reads it: one the author never
+// wrote, which keeps the entity; one that reads as a boolean; or one whose
+// literal reads as none, which halts flattening.
+//
+// It is written as "absent", as the boolean, or as {"invalid": literal}.
+type Active struct {
+	// Written is false for a toggle the author never wrote.
+	Written bool
+	// Invalid is the literal of a written toggle that reads as no boolean, nil
+	// for one that reads as one.
+	Invalid *string
+	// Value is the boolean a written toggle reads as; false where Invalid is
+	// set.
+	Value bool
+}
+
+// ActiveOf copies a toggle as the build reads it. read is the build's reading
+// of a written literal: present is the boolean it reads as, and literal reports
+// whether it reads as a boolean at all.
+func ActiveOf(flag *types.ActiveFlag, read func(*types.ActiveFlag) (present, literal bool)) Active {
+	if flag == nil {
+		return Active{}
+	}
+	present, literal := read(flag)
+	if !literal {
+		invalid := string(*flag)
+		return Active{Written: true, Invalid: &invalid}
+	}
+	return Active{Written: true, Value: present}
+}
+
+// activeAbsent is how a toggle the author never wrote is written.
+const activeAbsent = "absent"
+
+// MarshalJSON writes the toggle in its one form, refusing a value that holds a
+// reading its form does not carry.
+func (a Active) MarshalJSON() ([]byte, error) {
+	switch {
+	case !a.Written:
+		if a.Invalid != nil || a.Value {
+			return nil, errors.New("a toggle the author never wrote carries no reading")
+		}
+		return json.Marshal(activeAbsent)
+	case a.Invalid != nil:
+		if a.Value {
+			return nil, errors.New("a toggle that reads as no boolean carries no boolean")
+		}
+		return json.Marshal(struct {
+			Invalid string `json:"invalid"`
+		}{*a.Invalid})
+	}
+	return json.Marshal(a.Value)
+}
+
+// UnmarshalJSON reads a toggle written by MarshalJSON, refusing any other
+// string and an object without its literal.
+func (a *Active) UnmarshalJSON(data []byte) error {
+	switch trimmed := bytes.TrimSpace(data); {
+	case len(trimmed) > 0 && trimmed[0] == '"':
+		var s string
+		if err := strictUnmarshal(trimmed, &s); err != nil {
+			return err
+		}
+		if s != activeAbsent {
+			return fmt.Errorf("a toggle written as a string is %q; it is written so only when absent", activeAbsent)
+		}
+		*a = Active{}
+	case len(trimmed) > 0 && trimmed[0] == '{':
+		var v struct {
+			Invalid *string `json:"invalid"`
+		}
+		if err := strictUnmarshal(trimmed, &v); err != nil {
+			return err
+		}
+		if v.Invalid == nil {
+			return errors.New("a toggle written as an object holds its literal under invalid")
+		}
+		*a = Active{Written: true, Invalid: v.Invalid}
+	default:
+		var b bool
+		if err := strictUnmarshal(trimmed, &b); err != nil {
+			return err
+		}
+		*a = Active{Written: true, Value: b}
+	}
+	return nil
+}
+
+// FlattenResult is the composition flattening returned. Every list is in the
+// order flattening built it, which is author order at every level, with a
+// module's entries after those of the document importing it.
+//
+// It holds no attachment. Flattening gathers a module's attachments into the
+// composition by component through a map with no order of its own, and what
+// that map holds for each component — the component's attachments in the order
+// its document writes them — is in the documents. The type references a branch
+// of imports has followed are a set flattening copies per branch, and what they
+// decide is a halt on a reference met twice on one branch, which leaves this
+// section absent.
+type FlattenResult struct {
+	// Nodes is every component flattening kept.
+	Nodes List[FlattenedNode] `json:"nodes"`
+	// Pruned is every component a false `active` removed, in the order
+	// flattening met them; a component of a module whose toggle is false is in
+	// neither list.
+	Pruned List[string] `json:"pruned"`
+	// Declaring is, for every kept component's identity, each subsystem path a
+	// declaration of it was met under.
+	Declaring Pairs[string, List[string]] `json:"declaring"`
+	// Exports is every alias the composition publishes, with the component it
+	// resolves to, before any alias whose component was removed is dropped.
+	Exports Pairs[string, string] `json:"exports"`
+	// Modules is every module the composition brought in, by prefix, with the
+	// file of the document importing it.
+	Modules Pairs[string, string] `json:"modules"`
+}
+
+// FlattenedNode is one component flattening kept: its identity in the
+// composition, its Component type, the subsystem it sits in and whether the
+// compiler synthesized it, the prefix of the module that contributed it (empty
+// for the root Aggregate) and that document's file, and the attachments every
+// subsystem on its path declares, outer to inner.
+type FlattenedNode struct {
+	ID                   string            `json:"id"`
+	Type                 string            `json:"type"`
+	SubsystemPath        string            `json:"subsystemPath"`
+	SynthesizedSubsystem bool              `json:"synthesizedSubsystem"`
+	Source               string            `json:"source"`
+	SourceFile           string            `json:"sourceFile"`
+	Scope                List[FeatureUses] `json:"scope"`
+}
+
+// Tree is a value tree as a document holds it: each key and its value, in the
+// document's order, a nested mapping kept nested rather than spelled as dotted
+// paths. It is written as its pairs, so an empty mapping is [].
+type Tree = Pairs[string, TreeValue]
+
+// TreeValue is one value of a [Tree]: a nested mapping, or a leaf holding any
+// other value. A leaf is written as {"leaf": value}, its value as JSON writes
+// it, a null included.
+type TreeValue struct {
+	// Mapping is the nested mapping, for a value that is one.
+	Mapping Tree
+	// Leaf is the leaf's value as JSON, nil for a value that is a mapping.
+	Leaf json.RawMessage
+	// fault is why a leaf's value has no JSON form; the record's encoding
+	// reports it rather than writing the record without the value.
+	fault error
+}
+
+// leafMember is the one member of a leaf's object, and the one place a record
+// may hold a null.
+const leafMember = "leaf"
+
+// TreeOf copies a document's value tree. A mapping is an [types.OrderedMap] of
+// values, held by value or by pointer, which is the form a decoded document
+// holds one in; a nil pointer and every other value, a list or a map of another
+// type included, is a leaf, as the build's walk over a tree's leaves reads it.
+func TreeOf(m types.OrderedMap[any]) Tree {
+	out := make(Tree, 0, m.Len())
+	for k, v := range m.All() {
+		out = append(out, Pair[string, TreeValue]{Key: k, Value: treeValueOf(v)})
+	}
+	return out
+}
+
+func treeValueOf(v any) TreeValue {
+	switch n := v.(type) {
+	case types.OrderedMap[any]:
+		return TreeValue{Mapping: TreeOf(n)}
+	case *types.OrderedMap[any]:
+		if n != nil {
+			return TreeValue{Mapping: TreeOf(*n)}
+		}
+	}
+	leaf, err := json.Marshal(v)
+	if err != nil {
+		return TreeValue{fault: fmt.Errorf("a leaf's value has no JSON form: %w", err)}
+	}
+	return TreeValue{Leaf: leaf}
+}
+
+// MarshalJSON writes the value as its mapping's pairs or as a leaf, refusing
+// one that holds both.
+func (v TreeValue) MarshalJSON() ([]byte, error) {
+	if v.fault != nil {
+		return nil, v.fault
+	}
+	if v.Leaf == nil {
+		return json.Marshal(v.Mapping)
+	}
+	if len(v.Mapping) > 0 {
+		return nil, errors.New("a tree value holds both a mapping and a leaf")
+	}
+	return json.Marshal(struct {
+		Leaf json.RawMessage `json:"leaf"`
+	}{v.Leaf})
+}
+
+// UnmarshalJSON reads a value written by MarshalJSON: an array is a mapping and
+// an object is a leaf, which holds its value under leaf.
+func (v *TreeValue) UnmarshalJSON(data []byte) error {
+	trimmed := bytes.TrimSpace(data)
+	switch {
+	case len(trimmed) > 0 && trimmed[0] == '[':
+		var m Tree
+		if err := strictUnmarshal(trimmed, &m); err != nil {
+			return err
+		}
+		*v = TreeValue{Mapping: m}
+	case len(trimmed) > 0 && trimmed[0] == '{':
+		var leaf struct {
+			Leaf json.RawMessage `json:"leaf"`
+		}
+		if err := strictUnmarshal(trimmed, &leaf); err != nil {
+			return err
+		}
+		if leaf.Leaf == nil {
+			return fmt.Errorf("a tree's leaf holds its value under %s", leafMember)
+		}
+		*v = TreeValue{Leaf: leaf.Leaf}
+	default:
+		return fmt.Errorf("a tree value is a mapping, written as an array, or a leaf, written as an object; it is %s", trimmed)
+	}
+	return nil
 }
 
 // Connections is every connection entry the composition's edge pass reads,
@@ -700,21 +1045,33 @@ func fixedStrings(data []byte, n int) ([]string, error) {
 	return parts, nil
 }
 
-// scanMembers walks the document's tokens, refusing a null and an object that
-// names one member twice: the struct decoding after it would keep the last
-// member silently.
+// scanMembers walks the document's tokens, refusing an object that names one
+// member twice, which the struct decoding after it would settle by keeping the
+// last member silently, and a null anywhere but inside a leaf's value, which is
+// the document's own value there.
 func scanMembers(data []byte) error {
 	type frame struct {
 		object    bool
 		expectKey bool
 		seen      map[string]struct{}
+		// leaf marks a container inside a leaf's value.
+		leaf bool
+		// leafNext marks an object whose member being read holds a leaf's value.
+		leafNext bool
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	var stack []*frame
+	inLeaf := func() bool {
+		if n := len(stack); n > 0 {
+			return stack[n-1].leaf || stack[n-1].leafNext
+		}
+		return false
+	}
 	valueDone := func() {
 		if len(stack) > 0 && stack[len(stack)-1].object {
 			stack[len(stack)-1].expectKey = true
+			stack[len(stack)-1].leafNext = false
 		}
 	}
 	for {
@@ -737,21 +1094,25 @@ func scanMembers(data []byte) error {
 			}
 			stack[n-1].seen[key] = struct{}{}
 			stack[n-1].expectKey = false
+			stack[n-1].leafNext = key == leafMember
 			continue
 		}
 		switch t := tok.(type) {
 		case json.Delim:
 			switch t {
 			case '{':
-				stack = append(stack, &frame{object: true, expectKey: true, seen: map[string]struct{}{}})
+				stack = append(stack, &frame{object: true, expectKey: true, seen: map[string]struct{}{}, leaf: inLeaf()})
 			case '[':
-				stack = append(stack, &frame{})
+				stack = append(stack, &frame{leaf: inLeaf()})
 			default:
 				stack = stack[:len(stack)-1]
 				valueDone()
 			}
 		case nil:
-			return errors.New("record holds a null; the layout writes none")
+			if !inLeaf() {
+				return errors.New("record holds a null outside a leaf's value; the layout writes none there")
+			}
+			valueDone()
 		default:
 			valueDone()
 		}

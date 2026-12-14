@@ -73,6 +73,22 @@ func record(ctx context.Context, write func(s *Sink)) {
 	write(s)
 }
 
+// Document records one Aggregate document as flattening read it, after the
+// documents read before it.
+func Document(ctx context.Context, document AggregateDocument) {
+	record(ctx, func(s *Sink) {
+		c := compositionOf(&s.rec)
+		c.Documents = append(c.Documents, document)
+	})
+}
+
+// Flattened records the composition flattening returned.
+func Flattened(ctx context.Context, flattened FlattenResult) {
+	record(ctx, func(s *Sink) {
+		compositionOf(&s.rec).Flattened = &flattened
+	})
+}
+
 // AuthoredNodes records the component instances flattening met.
 func AuthoredNodes(ctx context.Context, nodes List[AuthoredNode]) {
 	record(ctx, func(s *Sink) {
@@ -278,6 +294,13 @@ func producerOrder(p Producer) string {
 		field(producerOrder(c))
 	}
 	return b.String()
+}
+
+func compositionOf(r *Record) *Composition {
+	if r.Composition == nil {
+		r.Composition = &Composition{Documents: List[AggregateDocument]{}}
+	}
+	return r.Composition
 }
 
 func nodesOf(r *Record) *Nodes {
