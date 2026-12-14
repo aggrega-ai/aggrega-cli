@@ -1499,6 +1499,20 @@ func mergeLeaf(
 		// later contribution writes beneath it in place; kept as it is, it would
 		// stay shared with the block it was read from, and that write would reach
 		// the block and every other component's attachment taking the leaf from it.
+		//
+		// Writing a leaf also settles the leaves it overlaps in the tree: a leaf
+		// beneath an empty mapping, or beneath a scalar, replaces it with a
+		// mapping holding the new leaf, and a mapping arriving over leaves
+		// replaces them. The provenance and owner records follow the tree, so
+		// every entry pairs with a leaf the pillar holds. An ancestor is a
+		// path that is a whole-segment prefix of the leaf, split on the dot
+		// SetLeafAtPath splits on, so `n` is an ancestor of `n.x` and not of `nx`.
+		for _, held := range pillarProv.Keys() {
+			if strings.HasPrefix(key.leaf, held+".") || strings.HasPrefix(held, key.leaf+".") {
+				pillarProv.Delete(held)
+				delete(owners, scopeKey{instance: key.instance, pillar: key.pillar, leaf: held})
+			}
+		}
 		types.SetLeafAtPath(pillarTree, key.leaf, types.CopyTree(incomingValue))
 		pillarProv.Set(key.leaf, prov)
 		owners[key] = incoming
