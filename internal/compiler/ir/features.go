@@ -1468,6 +1468,14 @@ func recordLeafOwners(
 // do not outrank each other, so same-scope contributions still resolve by
 // author order with the later one winning.
 //
+// The contest is held against every leaf the incoming one would replace, not
+// only the one at its own path: a scalar arriving where a mapping holds a leaf
+// beneath the same name, or a mapping arriving over a scalar, is ranked against
+// that leaf by the same two rules, and takes it only when none of them beats it.
+// Where it takes, the leaves it replaced lose their provenance and owners, and
+// one suppressed annotation is retained: the one at its own path, else the first
+// in provenance order.
+//
 // A leaf with provenance but no recorded owner falls back to the zero
 // leafOwner, whose scope outranks nothing — so the incoming contribution
 // wins rather than a missing record silently pinning a leaf.
@@ -1504,38 +1512,60 @@ func mergeLeaf(
 		// beneath an empty mapping, or beneath a scalar, replaces it with a
 		// mapping holding the new leaf, and a mapping arriving over leaves
 		// replaces them. The provenance and owner records follow the tree, so
-		// every entry pairs with a leaf the pillar holds. An ancestor is a
-		// path that is a whole-segment prefix of the leaf, split on the dot
-		// SetLeafAtPath splits on, so `n` is an ancestor of `n.x` and not of `nx`.
-		for _, held := range pillarProv.Keys() {
-			if strings.HasPrefix(key.leaf, held+".") || strings.HasPrefix(held, key.leaf+".") {
-				pillarProv.Delete(held)
-				delete(owners, scopeKey{instance: key.instance, pillar: key.pillar, leaf: held})
-			}
+		// every entry pairs with a leaf the pillar holds.
+		for _, held := range overlappingLeaves(pillarProv, key.leaf) {
+			pillarProv.Delete(held)
+			delete(owners, scopeKey{instance: key.instance, pillar: key.pillar, leaf: held})
 		}
 		types.SetLeafAtPath(pillarTree, key.leaf, types.CopyTree(incomingValue))
 		pillarProv.Set(key.leaf, prov)
 		owners[key] = incoming
 	}
-	existingProv, exists := pillarProv.Get(key.leaf)
-	if !exists {
-		take(incomingProv.toFieldProvenance())
-		return
+
+	// The incoming leaf is ranked against every leaf it would replace: the one
+	// at its own path, then each one it overlaps, so a leaf of another shape
+	// holds its place against a lower-ranked contribution exactly as a leaf at
+	// the same path does. It takes the leaf only when none of them beats it.
+	contested := slices.Concat([]string{key.leaf}, overlappingLeaves(pillarProv, key.leaf))
+	var suppressed *types.FieldProvenance
+	for _, held := range contested {
+		heldProv, exists := pillarProv.Get(held)
+		if !exists {
+			continue
+		}
+		switch {
+		case heldProv.Origin == types.OriginExplicit && incomingProv.Origin == types.OriginAnnotation:
+			return
+		case heldProv.Origin == types.OriginAnnotation && incomingProv.Origin == types.OriginExplicit:
+			if suppressed == nil {
+				kept := heldProv
+				suppressed = &kept
+			}
+		default:
+			if owners[scopeKey{instance: key.instance, pillar: key.pillar, leaf: held}].scope.outranks(incoming.scope) {
+				return
+			}
+		}
 	}
-	if existingProv.Origin == types.OriginExplicit && incomingProv.Origin == types.OriginAnnotation {
-		return
+	newProv := incomingProv.toFieldProvenance()
+	newProv.OverriddenAnnotation = suppressed
+	take(newProv)
+}
+
+// overlappingLeaves returns the leaves the pillar's provenance holds that a
+// write at leaf would replace besides the one at leaf itself: each ancestor
+// path, which a write beneath it turns from a leaf into a mapping, and each
+// path beneath it, which a write over it replaces. They come in provenance
+// order. An ancestor is a whole-segment prefix, split on the dot SetLeafAtPath
+// splits on, so `n` overlaps `n.x` and not `nx`.
+func overlappingLeaves(prov *types.OrderedMap[types.FieldProvenance], leaf string) []string {
+	var out []string
+	for _, held := range prov.Keys() {
+		if held != leaf && (strings.HasPrefix(leaf, held+".") || strings.HasPrefix(held, leaf+".")) {
+			out = append(out, held)
+		}
 	}
-	if existingProv.Origin == types.OriginAnnotation && incomingProv.Origin == types.OriginExplicit {
-		suppressed := existingProv
-		newProv := incomingProv.toFieldProvenance()
-		newProv.OverriddenAnnotation = &suppressed
-		take(newProv)
-		return
-	}
-	if owners[key].scope.outranks(incoming.scope) {
-		return
-	}
-	take(incomingProv.toFieldProvenance())
+	return out
 }
 
 // fillAttachmentSchemaDefaults materialises every merged attachment's
