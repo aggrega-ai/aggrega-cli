@@ -16,6 +16,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/cliargs"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -62,15 +63,21 @@ func globalFlagTree(got *parsedGlobals) *cobra.Command {
 			return nil
 		},
 	})
-	root.AddCommand(&cobra.Command{
-		Use:                "relay [args...]",
+	relay := &cobra.Command{
+		Use:                "relay",
 		Short:              "Pass every argument on",
 		DisableFlagParsing: true,
 		RunE: func(_ *cobra.Command, args []string) error {
 			got.forwarded = strings.Join(args, " ")
 			return nil
 		},
-	})
+	}
+	// A command's positional arguments are the declaration the assistant tool
+	// reads, as every real command declares them.
+	cliargs.Declare(relay, cliargs.Positional{Forms: []cliargs.Form{
+		{Args: []cliargs.Arg{{Name: "args", Optional: true, Repeated: true}}},
+	}}, nil)
+	root.AddCommand(relay)
 	return root
 }
 
