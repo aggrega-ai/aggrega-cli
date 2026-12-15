@@ -26,14 +26,12 @@ open Emission (ComponentsOnce nodesOf edgeLoop normalizeUses compactEdge verbose
 
 /-! ## The graph build -/
 
-/-- The edge pass reads the alias table only by key and the removed components only by
-membership. -/
+/-- The edge pass reads the alias table only by key. -/
 private theorem edgeLoop_congr {C₁ C₂ : Connections} (hn : C₁.nodes = C₂.nodes)
-    (he : ∀ k, C₁.exports.get? k = C₂.exports.get? k)
-    (hp : ∀ t, C₁.pruned.contains t = C₂.pruned.contains t) : edgeLoop C₁ = edgeLoop C₂ := by
+    (he : ∀ k, C₁.exports.get? k = C₂.exports.get? k) : edgeLoop C₁ = edgeLoop C₂ := by
   have hr : retarget C₁ = retarget C₂ := by
     funext e
-    simp only [retarget, Emission.resolve, Emission.isNode, Emission.liveExport, hn, he, hp]
+    simp only [retarget, Emission.resolve, Emission.isNode, hn, he]
     rfl
   unfold edgeLoop
   rw [hn, hr]
@@ -50,7 +48,6 @@ private theorem edgeLoop_readThrough_perm {L₁ L₂ : Lookups} (h : L₁.Perm L
       OMap.lookup_perm h.placement L₁.placement.distinct
     simp only [readNode, ha, hp]
   · exact fun k => OMap.lookup_perm h.exports L₁.exports.distinct
-  · exact fun t => h.pruned.contains_eq
 
 private theorem readNode_recorded {C : Connections} (h : (C.nodes.map (·.id)).Nodup)
     {n : ConnectionNode} (hn : n ∈ C.nodes) : readNode (recorded C h) n = n := by
@@ -73,8 +70,8 @@ private theorem readThrough_recorded {C : Connections} (h : (C.nodes.map (·.id)
 /-- The composition's graph does not depend on the order in which any finite map the edge pass
 reads by key is enumerated: lookups that enumerate the same maps, each in any order, give one graph,
 and lookups that enumerate the record's own entries, in any order, give the model's nodes and edges,
-`nodesOf` and `edgeLoop`. The edges read the four maps of `Lookups` through `readThrough`; the node
-set reads no map by key. -/
+`nodesOf` and `edgeLoop`. The edges read the maps of `Lookups` through `readThrough`; the node set
+reads no map by key. -/
 theorem build_enumeration_independent (A : List AuthoredNode) (C : Connections) :
     (∀ L₁ L₂ : Lookups, L₁.Perm L₂ → graph L₁ A C = graph L₂ A C) ∧
     ∀ (hC : ComponentsOnce C) (L : Lookups), L.Perm (recorded C hC.ids_distinct) →

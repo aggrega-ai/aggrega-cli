@@ -795,22 +795,6 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 		declaredExports.Set(alias, target)
 	}
 
-	// Drop exported-component aliases whose resolved target was pruned. A pruned
-	// component must not be published as part of the module's public interface;
-	// dropping the alias before the targets are resolved keeps a stale export
-	// from standing in for a component that no longer exists. The aliases are collected
-	// first and deleted after the walk: deleting during iteration would mutate
-	// the key order the walk is reading.
-	var prunedAliases []string
-	for alias, target := range flat.ExportedComponents.All() {
-		if _, gone := flat.Pruned.Get(target); gone {
-			prunedAliases = append(prunedAliases, alias)
-		}
-	}
-	for _, alias := range prunedAliases {
-		flat.ExportedComponents.Delete(alias)
-	}
-
 	// Resolve export-alias edge targets to their internal node IDs. A sub-aggregate
 	// publishes a public interface through exported components; a consuming edge may
 	// target that public alias (the dotted path into the module) rather than the
@@ -824,10 +808,14 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 	// not export. Applies uniformly to every edge origin (the edges slice already
 	// aggregates developer, Feature, and Release-wired edges) and walks in author
 	// order so the rewrite is deterministic.
-	// Runs after pruned aliases are dropped, so a target that resolves to neither
-	// a node nor a live alias is left standing as the author wrote it rather than
-	// being silently swallowed here — which is what lets the rules over the
-	// finalised graph refuse it loudly and say which of the two it is.
+	// Runs before the aliases of removed components are dropped, so an alias whose
+	// component a false `active` toggle removed resolves to that component's id,
+	// and the rule over the finalised graph that names the toggle reports the
+	// connection whatever alias or re-export the author reached the component
+	// through. A target that resolves to neither a node nor an alias is left
+	// standing as the author wrote it rather than being silently swallowed here —
+	// which is what lets the rules over the finalised graph refuse it loudly and
+	// say which of the two it is.
 	//
 	// The rewrite replaces the resolved target alone and leaves the authored one
 	// standing beside it, because the resolution is not invertible — several
@@ -838,6 +826,24 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 	for i := range edges {
 		edges[i].AddressedTarget = edges[i].Target
 		edges[i].Target = resolveExportedTarget(flat, edges[i].Target)
+	}
+
+	// Drop exported-component aliases whose resolved target was pruned. A pruned
+	// component must not be published as part of the module's public interface,
+	// so the live table the composition hands on holds only aliases whose
+	// component survived. The drop runs once every edge target is resolved: a
+	// connection through one of these aliases already names the removed
+	// component, for the rule that names the toggle. The aliases are collected
+	// first and deleted after the walk: deleting during iteration would mutate
+	// the key order the walk is reading.
+	var prunedAliases []string
+	for alias, target := range flat.ExportedComponents.All() {
+		if _, gone := flat.Pruned.Get(target); gone {
+			prunedAliases = append(prunedAliases, alias)
+		}
+	}
+	for _, alias := range prunedAliases {
+		flat.ExportedComponents.Delete(alias)
 	}
 
 	// Every input the edge pass read is final here, and so is every edge it drew,
@@ -1223,23 +1229,22 @@ func captureFlattened(ctx context.Context, flat *flattenResult) {
 
 // resolveExportedTarget returns the component id an edge's addressed target
 // reaches in the flattened composition. A name that is itself a node stays as it
-// is, because a direct reference wins over the alias table; a name that is a live
-// export alias becomes the id the module publishes it for; any other name,
-// including an alias whose component was pruned, stays as written so the rules
-// over the finalised graph can refuse it. It is the one resolution both the
-// Release's configuring pass and the edge-target rewrite ask.
+// is, because a direct reference wins over the alias table; a name that is an
+// export alias becomes the id the module publishes it for, whether the
+// composition kept that component or a false `active` toggle removed it, so a
+// connection to a removed one is reported by the rule that names the toggle; any
+// other name stays as written so the rules over the finalised graph can refuse
+// it. It reads the alias table as flattening returned it, before the aliases of
+// removed components are dropped. It is the one resolution both the Release's
+// configuring pass and the edge-target rewrite ask.
 func resolveExportedTarget(flat *flattenResult, target string) string {
 	if _, isNode := flat.Nodes.Get(target); isNode {
 		return target
 	}
-	resolved, isAlias := flat.ExportedComponents.Get(target)
-	if !isAlias {
-		return target
+	if resolved, isAlias := flat.ExportedComponents.Get(target); isAlias {
+		return resolved
 	}
-	if _, gone := flat.Pruned.Get(resolved); gone {
-		return target
-	}
-	return resolved
+	return target
 }
 
 // guardSubAggregateNodes runs the resolver's conformance validators over the

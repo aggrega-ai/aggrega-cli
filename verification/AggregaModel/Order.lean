@@ -43,18 +43,16 @@ structure Placed where
   release : OMap (OMap ReleaseEntry)
 
 /-- The finite maps the composition's edge pass reads by key, each as an enumeration in an
-arbitrary order: an `OMap` whose order is any order its entries may come in. Two of them are Go
-`map`s, whose enumeration order Go leaves unspecified, and the other two are ordered maps the edge
-pass reads only by key, so the order of none of them is assumed.
+arbitrary order: an `OMap` whose order is any order its entries may come in. `attachments` and
+`placement` are Go `map`s, whose enumeration order Go leaves unspecified, and `exports` is an
+ordered map the edge pass reads only by key, so the order of none of them is assumed.
 
 - `attachments`: by component identity, the connection entries of the component's attachments, as
   the edge pass reads `FeatureAttachments`, a Go `map`.
 - `placement`: by component identity, what the component's placement yields, as the edge pass reads
   the boundary placement (`BoundaryInfra`, a Go `map`) and walks the Release's boundaries along
   it.
-- `exports`: the alias table the export retarget reads, an ordered map.
-- `pruned`: the components a false `active` removed, whose aliases the retarget drops, an ordered
-  map read for membership. -/
+- `exports`: the alias table the export retarget reads, an ordered map. -/
 structure Lookups where
   /-- The attachments' connection entries, by component identity. -/
   attachments : OMap (List FU)
@@ -62,8 +60,6 @@ structure Lookups where
   placement : OMap Placed
   /-- The alias table. -/
   exports : OMap String
-  /-- The components a false `active` removed. -/
-  pruned : List String
 
 /-- Component `n` with the entries the lookups give for its identity: its attachments' connection
 entries, the boundary attachments' and the Release's own entries, none where the lookup finds no
@@ -76,9 +72,10 @@ def readNode (L : Lookups) (n : ConnectionNode) : ConnectionNode :=
 
 /-- The record's connection entries as the edge pass reads them through the lookups: every
 component in the composition's order, each with what the lookups give for its identity, and the
-alias table and removed components the lookups enumerate. -/
+alias table the lookups enumerate. The removed components are the record's: the edge pass resolves
+a target through the alias table alone. -/
 def readThrough (L : Lookups) (C : Connections) : Connections :=
-  { nodes := C.nodes.map (readNode L), exports := L.exports, pruned := L.pruned }
+  { nodes := C.nodes.map (readNode L), exports := L.exports, pruned := C.pruned }
 
 /-- The composition's graph, its nodes and its edges, with the edge pass reading every finite map
 through the lookups `L`. The edges are `edgeLoop` over the connection entries `readThrough` reads;
@@ -92,8 +89,7 @@ def recorded (C : Connections) (h : (C.nodes.map (·.id)).Nodup) : Lookups :=
   { attachments := ⟨C.nodes.map (fun n => (n.id, n.attachments)), by rw [List.map_map]; exact h⟩
     placement := ⟨C.nodes.map (fun n => (n.id, { boundary := n.boundary, release := n.release })),
       by rw [List.map_map]; exact h⟩
-    exports := C.exports
-    pruned := C.pruned }
+    exports := C.exports }
 
 /-- Two lookups enumerate the same maps, each perhaps in another order. -/
 structure Lookups.Perm (L₁ L₂ : Lookups) : Prop where
@@ -103,8 +99,6 @@ structure Lookups.Perm (L₁ L₂ : Lookups) : Prop where
   placement : L₁.placement.entries.Perm L₂.placement.entries
   /-- The alias table's entries, in another order. -/
   exports : L₁.exports.entries.Perm L₂.exports.entries
-  /-- The removed components, in another order. -/
-  pruned : L₁.pruned.Perm L₂.pruned
 
 /-! ## The assembled output -/
 
@@ -193,14 +187,13 @@ private def placedB : Placed :=
   { boundary := [attachment "bnd" "s" ["pub"]]
     release := OMap.empty.set "s" (OMap.empty.set "r" ⟨"a", true⟩) }
 
-/-- The lookups of the examples: the given attachments map, alias table and removed components,
-and the placement of `b`. -/
-private def lookupsIn (attachments : List (String × List FU)) (exports : List (String × String))
-    (pruned : List String) : Lookups :=
+/-- The lookups of the examples: the given attachments map and alias table, and the placement of
+`b`. -/
+private def lookupsIn (attachments : List (String × List FU)) (exports : List (String × String)) :
+    Lookups :=
   { attachments := ofList attachments
     placement := ofList [("b", placedB)]
-    exports := ofList exports
-    pruned }
+    exports := ofList exports }
 
 /-- The composition the lookup examples read: `a` and `b`, the first naming the alias `pub`. -/
 private def twoNodes : Connections :=
@@ -215,22 +208,21 @@ private def coords (e : Edge) : String × String × String × String × String :
 -- The edges are computed from the lookups: what the attachments map holds for `a`, the boundary
 -- attachment and the Release entry the placement map holds for `b`, and the alias the table
 -- resolves `pub` to all reach them.
-#guard ((graph (lookupsIn [("a", [attachment "x" "t" ["b"]])] [("pub", "b")] []) [] twoNodes).2.map
+#guard ((graph (lookupsIn [("a", [attachment "x" "t" ["b"]])] [("pub", "b")]) [] twoNodes).2.map
     coords)
   = [("a", "b", "s", "pub", ""), ("a", "b", "t", "b", "component"),
      ("b", "b", "s", "pub", "component"), ("b", "a", "s", "r", "")]
 
--- Another map gives other edges: no attachment for `a`, and `pub` left as written once the
--- component it publishes is removed.
-#guard ((graph (lookupsIn [] [("pub", "b")] ["b"]) [] twoNodes).2.map coords)
-  = [("a", "pub", "s", "pub", ""), ("b", "pub", "s", "pub", "component"), ("b", "a", "s", "r", "")]
+-- Another map gives other edges: no attachment for `a`, and `pub` publishing `a` in place of `b`.
+#guard ((graph (lookupsIn [] [("pub", "a")]) [] twoNodes).2.map coords)
+  = [("a", "a", "s", "pub", ""), ("b", "a", "s", "pub", "component"), ("b", "a", "s", "r", "")]
 
 -- The same maps enumerated in another order give the same graph, keys that stress the encodings
 -- included.
 #guard ((graph (lookupsIn [("", []), ("a", [attachment "x" "t" ["/"]]), ("é", []), ("~", [])]
-      [("pub", "b"), (".", "~")] ["/", "."]) [] twoNodes).2.map coords)
+      [("pub", "b"), (".", "~")]) [] twoNodes).2.map coords)
   = ((graph (lookupsIn [("~", []), ("é", []), ("a", [attachment "x" "t" ["/"]]), ("", [])]
-      [(".", "~"), ("pub", "b")] [".", "/"]) [] twoNodes).2.map coords)
+      [(".", "~"), ("pub", "b")]) [] twoNodes).2.map coords)
 
 -- The record's own lookups give the record's edges.
 #guard ((graph (recorded twoNodes (by decide)) [] twoNodes).2.map coords) =

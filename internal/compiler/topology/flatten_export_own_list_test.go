@@ -36,7 +36,12 @@ type ownListCase struct {
 	// rather than own-module as `m`.
 	reexports string
 	target    string
-	halt      error
+	// releaseUses, when set, is the Release's entry for the consumer, beneath
+	// its `app:` key.
+	releaseUses string
+	halt        error
+	// absent, when set, is a condition the halt must not carry beside halt.
+	absent error
 }
 
 func (c ownListCase) aggregate() string {
@@ -62,6 +67,10 @@ func (c ownListCase) release() string {
 	if c.reexports != "" {
 		module = "q"
 	}
+	consumer := "        app: {}\n"
+	if c.releaseUses != "" {
+		consumer = "        app:\n" + indented(c.releaseUses, 10)
+	}
 	return `apiVersion: aggrega.ai/v1beta1
 kind: Release
 metadata:
@@ -77,8 +86,7 @@ spec:
       aggregates:
         ` + module + `: {}
       components:
-        app: {}
-`
+` + consumer
 }
 
 // documents is the workspace's files by path; the republisher is written only
@@ -123,7 +131,10 @@ func writeOwnListWorkspace(t *testing.T, c ownListCase) pipelinetest.Input {
 // each other halt the build as the module is merged, whether anything uses them
 // or not; and an alias naming a component under its own name (`db: db`) names
 // that component, so where a false toggle removed the component the alias goes
-// with it, and only a connection to it halts. Each halting row carries one fault.
+// with it, and only a connection to it halts. A connection reaching a removed
+// component through an alias, under any name and on either route, halts naming
+// the toggle, and a Release entry naming that component by its id names the
+// component the connection reaches. Each halting row carries one fault.
 func TestAModuleExportListIsFollowedThroughItsOwnAliasesOnBothRoutes(t *testing.T) {
 	t.Parallel()
 
@@ -138,6 +149,10 @@ func TestAModuleExportListIsFollowedThroughItsOwnAliasesOnBothRoutes(t *testing.
 		// toggle removes.
 		shadowOff = "components:\n  db:\n    type: core/db\n    active: false\n  other:\n    type: core/db\n" +
 			"exportedComponents:\n  db: other\n"
+		// renamedOff publishes `db` under another name and removes it with a
+		// false toggle, beside a component the module keeps.
+		renamedOff = "components:\n  db:\n    type: core/db\n    active: false\n  keep:\n    type: core/db\n" +
+			"exportedComponents:\n  x: db\n  keep: keep\n"
 	)
 	cases := []ownListCase{
 		{name: "an alias naming another alias of the list, used directly", module: chain, target: "m.a"},
@@ -149,7 +164,11 @@ func TestAModuleExportListIsFollowedThroughItsOwnAliasesOnBothRoutes(t *testing.
 		{name: "an alias naming its own removed component, unused, imported directly", module: selfNamedOff, target: "m.keep"},
 		{name: "an alias naming its own removed component, re-exported and unused", module: selfNamedOff, reexports: "k: m.keep\nd: m.db\n", target: "q.k"},
 		{name: "an alias naming its own removed component, connected to directly", module: selfNamedOff, target: "m.db", halt: topology.ErrUsesPrunedComponent()},
-		{name: "an alias naming its own removed component, connected to through a re-export", module: selfNamedOff, reexports: "k: m.keep\nd: m.db\n", target: "q.d", halt: topology.ErrDanglingUsesTarget()},
+		{name: "an alias naming its own removed component, connected to through a re-export", module: selfNamedOff, reexports: "k: m.keep\nd: m.db\n", target: "q.d", halt: topology.ErrUsesPrunedComponent()},
+		{name: "an alias renaming a removed component, connected to directly", module: renamedOff, target: "m.x", halt: topology.ErrUsesPrunedComponent()},
+		{name: "an alias renaming a removed component, connected to through a re-export", module: renamedOff, reexports: "k: m.keep\nd: m.x\n", target: "q.d", halt: topology.ErrUsesPrunedComponent()},
+		{name: "an alias renaming a removed component, configured by a Release entry naming the component", module: renamedOff, target: "m.x",
+			releaseUses: "uses:\n  databases:\n    main:\n      target: m.db\n", halt: topology.ErrUsesPrunedComponent(), absent: topology.ErrReleaseEdgeRetarget()},
 
 		{name: "an alias named as a removed component, used directly", module: shadowOff, target: "m.db"},
 		{name: "an alias named as a removed component, re-exported", module: shadowOff, reexports: "d: m.db\n", target: "q.d"},
@@ -170,6 +189,9 @@ func TestAModuleExportListIsFollowedThroughItsOwnAliasesOnBothRoutes(t *testing.
 			}
 			if findings := pipelinetest.Findings(err, tc.halt); len(findings) != 1 {
 				t.Errorf("the halt carries %d finding(s) of its condition; want exactly 1; got %v", len(findings), err)
+			}
+			if tc.absent != nil && errors.Is(err, tc.absent) {
+				t.Errorf("the halt must not carry %v; got %v", tc.absent, err)
 			}
 		})
 	}

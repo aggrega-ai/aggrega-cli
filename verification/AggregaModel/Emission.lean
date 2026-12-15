@@ -176,17 +176,14 @@ def releasePass (nodes : List ConnectionNode) (edges : List Edge) : List Edge :=
 /-- Whether `t` is the identity of a component the composition holds. -/
 def isNode (C : Connections) (t : String) : Bool := C.nodes.any (fun n => n.id == t)
 
-/-- The component the export alias `alias` publishes, where a false `active` did not remove it: a
-lookup in the alias table once the aliases of removed components are dropped. -/
-def liveExport (C : Connections) (alias : String) : Option String :=
-  match C.exports.get? alias with
-  | some target => if C.pruned.contains target then none else some target
-  | none => none
-
 /-- The node a target resolves to: the target itself where it is a component's identity, else the
-component a live export alias of that name publishes, else the target as it stands. -/
+component the export alias of that name publishes, whether the composition kept it or a false
+`active` removed it, else the target as it stands. The alias table is read as flattening returned
+it, before the aliases of removed components are dropped from what the composition publishes, so a
+connection through an alias of a removed component reaches that component, and
+`uses-target-not-active` (E0077) refuses it. -/
 def resolve (C : Connections) (t : String) : String :=
-  if isNode C t then t else (liveExport C t).getD t
+  if isNode C t then t else (C.exports.get? t).getD t
 
 /-- An edge with its addressed target recorded and its target resolved through the exports. It
 models the export retarget of `topology.BuildContext`. -/
@@ -472,15 +469,25 @@ private def coordinates (e : Edge) : String × String × String × String × Str
   = [(("c", "a", "a", "a", "a"), false), (("c", "b", "b", "b", "b"), true)]
 
 -- The export retarget: an alias resolves to the component it publishes, with the addressed target
--- recorded; an alias whose component was removed stays as written; a component's identity wins
--- over an alias of the same name.
+-- recorded; an alias whose component was removed resolves to that component; a component's
+-- identity wins over an alias of the same name.
 #guard (edgeLoop
     { nodes := [component "c" "" (OMap.empty.set "s" (.compact ["pub", "gone", "d"])),
                 component "d" "" OMap.empty]
       exports := ((OMap.empty.set "pub" "m.store").set "gone" "m.old").set "d" "m.store"
       pruned := ["m.old"] }).map coordinates
-  = [("c", "m.store", "pub", "pub", "pub"), ("c", "gone", "gone", "gone", "gone"),
+  = [("c", "m.store", "pub", "pub", "pub"), ("c", "m.old", "gone", "gone", "gone"),
      ("c", "d", "d", "d", "d")]
+
+-- Through a module re-exporting an alias whose component was removed (`d: m.db` over `db: db`), the
+-- connection reaches the removed component, as one naming the module's own alias does; an alias
+-- named as a removed component (`db: other`) leads on to the component it publishes.
+#guard (edgeLoop
+    { nodes := [component "c" "" (OMap.empty.set "s" (.compact ["q.d", "q.m.db", "m.db"]))]
+      exports := ((OMap.empty.set "q.d" "q.m.db").set "q.m.db" "q.m.db").set "m.db" "m.other"
+      pruned := ["q.m.db", "m.db"] }).map coordinates
+  = [("c", "q.m.db", "q.d", "q.d", "q.d"), ("c", "q.m.db", "q.m.db", "q.m.db", "q.m.db"),
+     ("c", "m.other", "m.db", "m.db", "m.db")]
 
 -- Keys that stress the encodings reach the edges as written: the empty target, `/`, `~`, `.` and
 -- non-ASCII letters, in targets, aliases, sockets and a module prefix.

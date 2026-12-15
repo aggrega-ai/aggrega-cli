@@ -69,11 +69,11 @@ returns neither a document nor a failure breaks an internal invariant the compil
 and the halts a build raises between flattening and the rule over declarations. The model reads a
 build that loads its modules, as every production build does.
 
-The aliases a false toggle left without a component are dropped, and the edges' targets are resolved
-through the table that remains, after flattening (`topology.BuildContext`). The record holds the
-export table as flattening returned it, before the drop, in both its sections, and the drop and the
-retarget are `Emission.liveExport` and `Emission.retarget` over the connections `connectionsOf`
-derives.
+After flattening, the edges' targets are resolved through the export table, and then the aliases a
+false toggle left without a component are dropped from what the composition publishes
+(`topology.BuildContext`); a connection through such an alias reaches the removed component. The
+record holds the export table as flattening returned it, before the drop, in both its sections, and
+the retarget is `Emission.retarget` over the connections `connectionsOf` derives.
 -/
 
 namespace Flatten
@@ -536,8 +536,8 @@ private def exportTable (docs : List Document) : Option (List (String × String)
   some .reexportCycle
 
 -- An alias naming itself names the component of that name and ends there: where a false toggle
--- removed the component, the alias stays on it, on both routes, for the drop of aliases whose
--- component is removed to take away; with no component of that name it stays as written.
+-- removed the component, the alias stays on it, on both routes, so a connection through it reaches
+-- the removed component; with no component of that name it stays as written.
 #guard exportTable (usedDirectly [("db", false), ("keep", true)] [("db", "db"), ("keep", "keep")]) =
   some [("m.db", "m.db"), ("m.keep", "m.keep")]
 #guard exportTable (reExported [("db", false), ("keep", true)] [("db", "db"), ("keep", "keep")]

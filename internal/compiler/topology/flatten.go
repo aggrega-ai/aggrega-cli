@@ -421,7 +421,8 @@ func flattenAggregateContext(
 			// connection to the alias and a module re-publishing it reach the same
 			// node. A value naming neither a node nor one of those aliases is
 			// stored as written, and a connection to it halts as
-			// dangling-uses-target.
+			// uses-target-not-active where it names a component a false toggle
+			// removed, and as dangling-uses-target otherwise.
 			followed := childExportAliases(childPrefix, childAgg.Spec.ExportedComponents, childResult.ExportedComponents)
 			for exportAlias, localRef := range childAgg.Spec.ExportedComponents.All() {
 				candidate := qualifiedID(childPrefix, localRef)
