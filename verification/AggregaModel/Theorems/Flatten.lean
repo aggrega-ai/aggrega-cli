@@ -20,9 +20,10 @@ whatever the names hold.
   declares is a node or pruned.
 - `ids_distinct`, `components_once`: no two nodes share an identity, so the edge theorems of
   `Emission` hold of the connections `connectionsOf` derives.
-- `exports_resolved`: every export value is the end of following the alias's reference, a node of
-  the composition or a name that is neither a node nor an alias of the table it was followed
-  through; following that revisits an alias halts with `reexport-cycle` (E0070).
+- `exports_resolved`: every export value is the end of following the alias's reference through the
+  module's own export list and the aliases of the modules below it: a node of the composition, a
+  name that is neither a node nor an alias of that table, or an alias naming itself; following that
+  revisits an alias halts with `reexport-cycle` (E0070).
 - `scope_features`: a node's scope entries are the attachments of the subsystems on its path in
   the document declaring it, outer to inner, in the order written.
 - `verdict_exact`: what each halt the verdict names says of the documents.
@@ -98,12 +99,11 @@ inductive Along : List (String × Subsystem) → List (String × Subsystem) → 
       {rest : List (String × Subsystem)} :
       (name, sub) ∈ subs → Along sub.subsystems rest → Along subs ((name, sub) :: rest)
 
-/-- Where following export aliases from `c` stands after `steps` steps: a name that is a node, or
-that no alias of `table` names, ends the way, and an alias leads to its target. -/
+/-- Where following export aliases from `c` stands after `steps` steps: a name `exportStep` goes
+nowhere from ends the way, and otherwise the step leads to the name the alias names. -/
 def follow (nodes : List String) (table : OMap String) : Nat → String → Option String
   | 0, c => some c
-  | steps + 1, c => (follow nodes table steps c).bind
-      (fun t => if t ∈ nodes then none else table.get? t)
+  | steps + 1, c => (follow nodes table steps c).bind (exportStep nodes table)
 
 /-- Following export aliases from `c` reaches one name twice. -/
 def Revisits (nodes : List String) (table : OMap String) (c : String) : Prop :=
@@ -160,6 +160,33 @@ private theorem follow_isSome_of_revisits {c : String} (h : Revisits nodes table
           exact ih (j + p) (by omega)
   exact fun N => key N N (Nat.le_refl N)
 
+private theorem exportStep_some {cur n : String} (h : exportStep nodes table cur = some n) :
+    table.get? cur = some n := by
+  unfold exportStep at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · next n' hg =>
+      split at h
+      · cases h
+      · cases h
+        exact hg
+
+private theorem exportStep_none_iff {v : String} :
+    exportStep nodes table v = none ↔
+      v ∈ nodes ∨ (v ∉ nodes ∧ (table.get? v = none ∨ table.get? v = some v)) := by
+  unfold exportStep
+  by_cases hn : v ∈ nodes
+  · simp [hn]
+  · simp only [hn, ite_false, false_or, not_false_eq_true, true_and]
+    cases hg : table.get? v with
+    | none => simp
+    | some n =>
+      by_cases hnv : n = v
+      · simp [hnv]
+      · simp [hnv]
+
 private theorem followExport_error :
     ∀ {fuel : Nat} {visited : List String} {cur : String} {x : Halt},
       followExport nodes table visited cur fuel = .error x → x = .reexportCycle
@@ -171,11 +198,9 @@ private theorem followExport_error :
     split at h
     · cases h
     · split at h
-      · cases h
-      · split at h
-        · simp only [Except.error.injEq] at h
-          exact h.symm
-        · exact followExport_error h
+      · simp only [Except.error.injEq] at h
+        exact h.symm
+      · exact followExport_error h
 
 private theorem followExport_error_cycle {c : String} {x : Halt}
     (h : resolveExportTarget nodes table c = .error x) : x = .reexportCycle :=
@@ -185,28 +210,22 @@ private theorem followExport_ok {c : String} :
     ∀ {fuel : Nat} {visited : List String} {cur v : String},
       follow nodes table visited.length c = some cur →
       followExport nodes table visited cur fuel = .ok v →
-      (∃ s, follow nodes table s c = some v) ∧ (v ∈ nodes ∨ (v ∉ nodes ∧ table.get? v = none))
+      (∃ s, follow nodes table s c = some v) ∧ exportStep nodes table v = none
   | 0, _, _, _, _, h => by simp [followExport] at h
   | fuel + 1, visited, cur, v, hf, h => by
     simp only [followExport] at h
     split at h
-    · next hn =>
+    · next hs =>
       simp only [Except.ok.injEq] at h
       subst h
-      exact ⟨⟨_, hf⟩, Or.inl hn⟩
-    · next hn =>
+      exact ⟨⟨_, hf⟩, hs⟩
+    · next nxt hs =>
       split at h
-      · next hg =>
-        simp only [Except.ok.injEq] at h
-        subst h
-        exact ⟨⟨_, hf⟩, Or.inr ⟨hn, hg⟩⟩
-      · next nxt hg =>
-        split at h
-        · cases h
-        · refine followExport_ok (visited := cur :: visited) ?_ h
-          show (follow nodes table visited.length c).bind _ = _
-          rw [hf]
-          simp [hn, hg]
+      · cases h
+      · refine followExport_ok (visited := cur :: visited) ?_ h
+        show (follow nodes table visited.length c).bind _ = _
+        rw [hf]
+        exact hs
 
 private theorem followExport_revisits {c : String} :
     ∀ {fuel : Nat} {visited : List String} {cur : String} {x : Halt},
@@ -222,35 +241,32 @@ private theorem followExport_revisits {c : String} :
     simp only [followExport] at h
     split at h
     · cases h
-    · next hn =>
+    · next nxt hs =>
       split at h
-      · cases h
-      · next nxt hg =>
-        split at h
-        · next hcv =>
-          obtain ⟨j, hj, hfj⟩ := hv cur hcv
-          exact ⟨j, visited.length, hj, by rw [hf]; rfl, by rw [hfj, hf]⟩
-        · next hcv =>
-          refine followExport_revisits (visited := cur :: visited) ?_ ?_ ?_ ?_ ?_ h
-          · intro y hy
-            rcases List.mem_cons.mp hy with rfl | hy
-            · exact ⟨visited.length, by simp, hf⟩
-            · obtain ⟨j, hj, hfj⟩ := hv y hy
-              exact ⟨j, by simp; omega, hfj⟩
-          · exact List.nodup_cons.mpr ⟨hcv, hnd⟩
-          · intro y hy
-            rcases List.mem_cons.mp hy with rfl | hy
-            · exact OMap.mem_keys_iff_isSome.mpr (by rw [hg]; rfl)
-            · exact hsub y hy
-          · simp only [List.length_cons]
-            omega
-          · show (follow nodes table visited.length c).bind _ = _
-            rw [hf]
-            simp [hn, hg]
+      · next hcv =>
+        obtain ⟨j, hj, hfj⟩ := hv cur hcv
+        exact ⟨j, visited.length, hj, by rw [hf]; rfl, by rw [hfj, hf]⟩
+      · next hcv =>
+        refine followExport_revisits (visited := cur :: visited) ?_ ?_ ?_ ?_ ?_ h
+        · intro y hy
+          rcases List.mem_cons.mp hy with rfl | hy
+          · exact ⟨visited.length, by simp, hf⟩
+          · obtain ⟨j, hj, hfj⟩ := hv y hy
+            exact ⟨j, by simp; omega, hfj⟩
+        · exact List.nodup_cons.mpr ⟨hcv, hnd⟩
+        · intro y hy
+          rcases List.mem_cons.mp hy with rfl | hy
+          · exact OMap.mem_keys_iff_isSome.mpr (by rw [exportStep_some hs]; rfl)
+          · exact hsub y hy
+        · simp only [List.length_cons]
+          omega
+        · show (follow nodes table visited.length c).bind _ = _
+          rw [hf]
+          exact hs
 
 private theorem resolveExportTarget_ok {c v : String}
     (h : resolveExportTarget nodes table c = .ok v) :
-    (∃ s, follow nodes table s c = some v) ∧ (v ∈ nodes ∨ (v ∉ nodes ∧ table.get? v = none)) :=
+    (∃ s, follow nodes table s c = some v) ∧ exportStep nodes table v = none :=
   followExport_ok (visited := []) rfl h
 
 private theorem resolveExportTarget_error_iff (c : String) :
@@ -266,9 +282,7 @@ private theorem resolveExportTarget_error_iff (c : String) :
       have hnext : follow nodes table (s + 1) c = none := by
         show (follow nodes table s c).bind _ = none
         rw [hs]
-        rcases hv with hv | ⟨hv, hg⟩
-        · simp [hv]
-        · simp [hv, hg]
+        exact hv
       have := follow_isSome_of_revisits hr (s + 1)
       rw [hnext] at this
       cases this
@@ -671,9 +685,10 @@ private structure Inv (B : List Document) (w : Walked) : Prop where
     ∃ c ∈ B, ∃ i ∈ instances c, i.decl.active = .written false ∧ x = qualified c.prefix_ i.name
   exports : ∀ k v, w.exports.get? k = some v →
     ∃ c ∈ B.tail, ∃ e ∈ c.exports.entries, k = qualified c.prefix_ e.1 ∧
-      ∃ (nodes : List String) (table : OMap String), (∀ x ∈ nodes, x ∈ w.nodes.keys) ∧
-        (∀ a ∈ table.keys, a ∈ w.exports.keys) ∧
-        resolveExportTarget nodes table (qualified c.prefix_ e.2) = .ok v
+      ∃ (nodes : List String) (below : OMap String), (∀ x ∈ nodes, x ∈ w.nodes.keys) ∧
+        (∀ a ∈ below.keys, a ∈ w.exports.keys) ∧
+        resolveExportTarget nodes (followedExports c.prefix_ c.exports.entries below)
+          (qualified c.prefix_ e.2) = .ok v
   exportKeys : ∀ c ∈ B.tail, ∀ e ∈ c.exports.entries, qualified c.prefix_ e.1 ∈ w.exports.keys
 
 private theorem Inv.keys {B : List Document} {w : Walked} (hw : Inv B w) {x : String} :
@@ -892,7 +907,8 @@ private theorem mergeChild_error {w cw : Walked} {c : Document} {x : Halt}
     (x = .nameCollision ∧ ∃ k ∈ cw.nodes.keys, k ∈ w.nodes.keys) ∨
     (x = .reexportCycle ∧ ∃ e ∈ c.exports.entries, ∃ nodes : List String,
       (∀ y ∈ cw.nodes.keys, y ∈ nodes) ∧
-      ∃ x', resolveExportTarget nodes cw.exports (qualified c.prefix_ e.2) = .error x') := by
+      ∃ x', resolveExportTarget nodes (followedExports c.prefix_ c.exports.entries cw.exports)
+        (qualified c.prefix_ e.2) = .error x') := by
   unfold mergeChild at h
   split at h
   · next x' hn =>
@@ -1147,7 +1163,8 @@ private def Located (x : Halt) (fuel : Nat) (visited : List String) (d : Documen
   | .reexportCycle => ∃ pre c r, D.tail = pre ++ c :: r ∧ ∃ e ∈ c.exports.entries,
       ∃ fuel' visited' cw left', walk fuel' visited' c r = (.ok cw, left') ∧
         ∃ nodes : List String, (∀ y ∈ cw.nodes.keys, y ∈ nodes) ∧
-          Revisits nodes cw.exports (qualified c.prefix_ e.2)
+          Revisits nodes (followedExports c.prefix_ c.exports.entries cw.exports)
+            (qualified c.prefix_ e.2)
   | .identityCollision => False
   | .unfollowed _ => True
 
@@ -1485,33 +1502,39 @@ theorem components_once {docs : List Document} (h : verdict docs = none) :
 /-- The export table of a composition flattening returns holds, for every module of the
 composition, each alias its document exports, behind the module's prefix; the root Aggregate's own
 exports are not resolved by flattening. Each value is the end of following the alias's reference,
-behind the module's prefix, through a table of aliases the composition publishes, with nodes the
-composition holds: a node, or a name that is neither a node nor an alias of that table, which the
-edge pass leaves standing for the rules over the graph. Following that comes back to a name it
-passed halts with `reexport-cycle` (E0070), and that is the only halt it raises. -/
+behind the module's prefix, with nodes the composition holds, through the module's own export list
+with aliases the composition publishes for the modules below it written over it
+(`followedExports`): a node; a name that is neither a node nor an alias of that table, which the
+edge pass leaves standing for the rules over the graph; or an alias naming itself, an export
+publishing a component under its own name, which ends there whether the component is kept or a
+false toggle removed it. So an alias naming another alias of the same list holds what that alias
+leads to, as a module re-exporting it finds. Following that comes back to a name it passed halts
+with `reexport-cycle` (E0070), and that is the only halt it raises. -/
 theorem exports_resolved :
     (∀ {docs : List Document} {F : Flattened} {k v : String}, flatten docs = .ok F →
       F.exports.get? k = some v →
       ∃ d ∈ docs.tail, ∃ e ∈ d.exports.entries, k = qualified d.prefix_ e.1 ∧
-        ∃ (nodes : List String) (table : OMap String), (∀ x ∈ nodes, x ∈ F.nodes.map (·.id)) ∧
-          (∀ a ∈ table.keys, a ∈ F.exports.keys) ∧
-          resolveExportTarget nodes table (qualified d.prefix_ e.2) = .ok v) ∧
+        ∃ (nodes : List String) (below : OMap String), (∀ x ∈ nodes, x ∈ F.nodes.map (·.id)) ∧
+          (∀ a ∈ below.keys, a ∈ F.exports.keys) ∧
+          resolveExportTarget nodes (followedExports d.prefix_ d.exports.entries below)
+            (qualified d.prefix_ e.2) = .ok v) ∧
     (∀ {docs : List Document} {F : Flattened}, flatten docs = .ok F →
       ∀ d ∈ docs.tail, ∀ e ∈ d.exports.entries, qualified d.prefix_ e.1 ∈ F.exports.keys) ∧
     (∀ {nodes : List String} {table : OMap String} {c v : String},
       resolveExportTarget nodes table c = .ok v →
       (∃ steps, follow nodes table steps c = some v) ∧
-      (v ∈ nodes ∨ (v ∉ nodes ∧ table.get? v = none))) ∧
+      (v ∈ nodes ∨ (v ∉ nodes ∧ (table.get? v = none ∨ table.get? v = some v)))) ∧
     (∀ (nodes : List String) (table : OMap String) (c : String),
       (∃ h, resolveExportTarget nodes table c = .error h) ↔ Revisits nodes table c) ∧
     (∀ {nodes : List String} {table : OMap String} {c : String} {h : Halt},
       resolveExportTarget nodes table c = .error h → h = .reexportCycle) := by
-  refine ⟨fun {docs F k v} h hk => ?_, fun {docs F} h => ?_, fun h => resolveExportTarget_ok h,
+  refine ⟨fun {docs F k v} h hk => ?_, fun {docs F} h => ?_,
+    fun h => ⟨(resolveExportTarget_ok h).1, exportStep_none_iff.mp (resolveExportTarget_ok h).2⟩,
     fun _ _ c => resolveExportTarget_error_iff c, fun h => followExport_error_cycle h⟩
   · obtain ⟨w, hc, rfl⟩ := flatten_ok h
     obtain ⟨_, hw⟩ := compose_ok hc
-    obtain ⟨d, hd, e, he, rfl, nodes, table, hn, ht, hr⟩ := hw.exports k v hk
-    refine ⟨d, hd, e, he, rfl, nodes, table, fun x hx => ?_, ht, hr⟩
+    obtain ⟨d, hd, e, he, rfl, nodes, below, hn, ht, hr⟩ := hw.exports k v hk
+    refine ⟨d, hd, e, he, rfl, nodes, below, fun x hx => ?_, ht, hr⟩
     rw [flattened_ids]
     exact hn x hx
   · obtain ⟨w, hc, rfl⟩ := flatten_ok h
@@ -1552,8 +1575,8 @@ read: `active-toggle-not-a-boolean` (E0067), a toggle that is not a boolean;
 the root; `sub-aggregate-not-loadable` (E0072), an import whose toggle keeps it that repeats a type
 of its branch, or whose module the record holds no document for, the record ending inside the
 importing document's composition; `sub-aggregate-name-collision` (E0073), two documents keeping one
-identity; `reexport-cycle` (E0070), a module's export whose following through the aliases of the
-modules below it revisits a name. The walk meets the halts in the build's order: a document's
+identity; `reexport-cycle` (E0070), a module's export whose following through the module's own
+export list and the aliases of the modules below it revisits a name. The walk meets the halts in the build's order: a document's
 components before its imports, each import's module before the next import. -/
 theorem verdict_exact (docs : List Document) :
     (verdict docs = none ↔ ∃ F, flatten docs = .ok F ∧ ∀ d ∈ docs, (keptIds d).Nodup) ∧
@@ -1578,7 +1601,8 @@ theorem verdict_exact (docs : List Document) :
       ∃ pre d rest, docs = pre ++ d :: rest ∧ pre ≠ [] ∧ ∃ e ∈ d.exports.entries,
         ∃ fuel visited cw left, walk fuel visited d rest = (.ok cw, left) ∧
           ∃ nodes : List String, (∀ x ∈ cw.nodes.keys, x ∈ nodes) ∧
-            Revisits nodes cw.exports (qualified d.prefix_ e.2)) := by
+            Revisits nodes (followedExports d.prefix_ d.exports.entries cw.exports)
+              (qualified d.prefix_ e.2)) := by
   have located : ∀ {x : Halt}, verdict docs = some x → x ≠ .identityCollision →
       (∀ r, x ≠ .unfollowed r) →
       ∃ root rest, docs = root :: rest ∧

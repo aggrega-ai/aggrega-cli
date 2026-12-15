@@ -412,16 +412,20 @@ func flattenAggregateContext(
 			}
 
 			// Rewire exported_components: alias scoped to sub-aggregate prefix.
-			// A re-exported alias (the child re-publishing a grandchild's export
-			// under a new name) names the child's alias table rather than a real
-			// node; resolveExportTarget follows that indirection through the alias
-			// tables of the modules below to the concrete internal node ID. A value
-			// naming neither a node nor one of those aliases is stored as written
-			// (an export that names another alias of the same module's list stays an
-			// alias), and a connection to it halts as dangling-uses-target.
+			// An export value may name an alias rather than a node: another alias
+			// of the child's own list, or an alias a module below it exports (the
+			// child re-publishing a grandchild's export under a new name).
+			// resolveExportTarget follows that indirection through the table
+			// childExportAliases builds, so every alias of the child's list is
+			// stored with the node it lands on, and a document drawing a
+			// connection to the alias and a module re-publishing it reach the same
+			// node. A value naming neither a node nor one of those aliases is
+			// stored as written, and a connection to it halts as
+			// dangling-uses-target.
+			followed := childExportAliases(childPrefix, childAgg.Spec.ExportedComponents, childResult.ExportedComponents)
 			for exportAlias, localRef := range childAgg.Spec.ExportedComponents.All() {
 				candidate := qualifiedID(childPrefix, localRef)
-				resolved, err := resolveExportTarget(candidate, result.Nodes, childResult.ExportedComponents)
+				resolved, err := resolveExportTarget(candidate, result.Nodes, followed)
 				if err != nil {
 					return nil, err
 				}
@@ -585,39 +589,54 @@ func collectAttachments(result *flattenResult, nodeID string, comp types.Compone
 	}
 }
 
-// resolveExportTarget walks a re-exported alias to the concrete node it
-// ultimately names. When a parent aggregate re-publishes a child module's
-// exported alias under a new name, the freshly-qualified export value points
-// at the child's alias table rather than a real node; this walk follows that
+// childExportAliases is the alias table a module's exports are followed
+// through: each alias of the module's own list, behind the module's prefix,
+// naming its value behind the prefix, with the aliases the modules below it
+// export written over it. The second layer is the table the module's flattening
+// stored, already resolved; written over the first, a key both hold reads as the
+// module below exports it, as it does in the table the composition ends with.
+func childExportAliases(childPrefix string, ownList, below types.OrderedMap[string]) types.OrderedMap[string] {
+	followed := types.OrderedMap[string]{}
+	for exportAlias, localRef := range ownList.All() {
+		followed.Set(qualifiedID(childPrefix, exportAlias), qualifiedID(childPrefix, localRef))
+	}
+	for alias, resolved := range below.All() {
+		followed.Set(alias, resolved)
+	}
+	return followed
+}
+
+// resolveExportTarget walks an export value to the concrete node it ultimately
+// names. A value may name an alias rather than a node: another alias of the
+// exporting module's own list, or an alias a module below it exports, which a
+// module re-publishes under a name of its own. This walk follows that
 // indirection until it lands on a node, so every value stored in the export
 // table is the node ID a followed alias names; a value that follows no alias is
 // stored as written, for the rule over the finalised graph to report.
 //
 // candidate is the freshly-qualified export value. nodes is the flattened node
 // map built so far (the child's nodes are already merged in at the call site).
-// childExports is the alias table of the modules below, as the child's flattening
-// stored it. The walk returns:
+// aliases is the table childExportAliases builds for the exporting module. The
+// walk returns:
 //
-//   - the resolved node ID when candidate (or a followed alias) names a node;
-//   - candidate unchanged when it names neither a node nor a child alias, so the
-//     rule over the finalised graph halts on the unresolved reference;
-//   - ErrReexportCycle when the alias chain revisits an alias before reaching a
-//     node, naming the walked chain.
+//   - the name the walk ends at, where exportHop goes no further: a node, a
+//     name that is no alias of the table, which is stored as written so the
+//     rule over the finalised graph halts on the unresolved reference, or an
+//     alias naming itself;
+//   - ErrReexportCycle when the alias chain revisits an alias before reaching
+//     its end, naming the walked chain.
 //
-// A module whose export list names aliases of its own list (`a: b`, `b: a`)
-// stores a table that loops once a module importing it re-publishes one of them;
-// the visited set is what ends that walk, so the author's list halts the build
-// with reexport-cycle instead of looping.
-func resolveExportTarget(candidate string, nodes types.OrderedMap[*TopologyNode], childExports types.OrderedMap[string]) (string, error) {
+// A module whose export list names aliases of its own list in a loop (`a: b`,
+// `b: a`) gives the walk a table that comes back on itself; the visited set is
+// what ends that walk, so the author's list halts the build with reexport-cycle
+// as the module is merged instead of looping.
+func resolveExportTarget(candidate string, nodes types.OrderedMap[*TopologyNode], aliases types.OrderedMap[string]) (string, error) {
 	visited := make(map[string]bool)
 	var chain []string
 	cur := candidate
 	for {
-		if _, isNode := nodes.Get(cur); isNode {
-			return cur, nil
-		}
-		next, isAlias := childExports.Get(cur)
-		if !isAlias {
+		next, onward := exportHop(cur, nodes, aliases)
+		if !onward {
 			return cur, nil
 		}
 		chain = append(chain, cur)
@@ -630,6 +649,25 @@ func resolveExportTarget(candidate string, nodes types.OrderedMap[*TopologyNode]
 		visited[cur] = true
 		cur = next
 	}
+}
+
+// exportHop is where the walk of resolveExportTarget ends, in one place: it
+// returns the name an alias leads on to from cur, and whether the walk goes on.
+// It ends at a node, so a component's id wins over an alias of the same name;
+// at a name that is no alias of the table; and at an alias naming itself. The
+// last is an export publishing a component under its own name (`db: db`): the
+// alias names the component and ends there whether the composition keeps the
+// component or a false toggle removed it, so a removed one takes its alias
+// with it rather than reading as a loop.
+func exportHop(cur string, nodes types.OrderedMap[*TopologyNode], aliases types.OrderedMap[string]) (string, bool) {
+	if _, isNode := nodes.Get(cur); isNode {
+		return "", false
+	}
+	next, isAlias := aliases.Get(cur)
+	if !isAlias || next == cur {
+		return "", false
+	}
+	return next, true
 }
 
 // qualifiedID composes a node's flattened id from the prefix of the sub-module

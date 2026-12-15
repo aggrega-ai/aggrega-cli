@@ -29,8 +29,9 @@ document writes things:
    halts where its type is the type of a module on the import's own branch, then reads the module's
    document, walks it, and merges what it built (`mergeChild`): its components, halting where one
    meets an identity the composition already holds; its declarations, attachments, pruned
-   components and modules; and its export aliases, each resolved to the node it names
-   (`resolveExportTarget`), then the aliases the modules nested in it export.
+   components and modules; and its export aliases, each resolved to the node it names by following
+   the module's own list and the aliases the modules nested in it export (`followedExports`,
+   `resolveExportTarget`), then the aliases the modules nested in it export.
 
 A module more than `maxModuleDepth` levels below the root halts the walk as it is entered.
 
@@ -98,8 +99,8 @@ inductive Halt where
   /-- `sub-aggregate-name-collision` (E0073): a module's component takes an identity the
   composition already holds. -/
   | nameCollision
-  /-- `reexport-cycle` (E0070): following an export alias through the aliases of the modules below
-  it comes back to an alias already passed. -/
+  /-- `reexport-cycle` (E0070): following an export alias through the module's own list and the
+  aliases of the modules below it comes back to an alias already passed. -/
   | reexportCycle
   /-- `subsystem-component-identity-collision` (E0294): two declarations in one document take one
   identity. The rule raising it is asked once flattening has returned. -/
@@ -274,23 +275,33 @@ def visitAll (d : Document) : List Instance → Walked → Except Halt Walked
     | .error h => .error h
     | .ok w' => visitAll d is w'
 
-/-- Follows an export alias's target through `table`, the aliases the modules below the exporting
-one publish: a target that is a node, or that is no alias, is where the walk lands; an alias passed
-before halts. `fuel` bounds the steps, and the table's size plus one never runs out before an alias
+/-- Where following an export alias goes on to from `cur`, through `table`: nowhere where `cur` is a
+node, so a component's identity wins over an alias of the same name; nowhere where it is no alias;
+nowhere where it is an alias naming itself, an export publishing a component under its own name,
+which ends at that name whether the component is kept or removed; else the name the alias names.
+It models `exportHop`, the one place the walk's end is decided. -/
+def exportStep (nodes : List String) (table : OMap String) (cur : String) : Option String :=
+  if cur ∈ nodes then none
+  else match table.get? cur with
+    | none => none
+    | some n => if n = cur then none else some n
+
+/-- Follows an export alias's target through `table`, the aliases `followedExports` gives for the
+exporting module: where `exportStep` goes nowhere is where the walk lands; an alias passed before
+halts. `fuel` bounds the steps, and the table's size plus one never runs out before an alias
 repeats. It models the loop of `resolveExportTarget`. -/
 def followExport (nodes : List String) (table : OMap String) :
     List String → String → Nat → Except Halt String
   | _, _, 0 => .error .reexportCycle
   | visited, cur, fuel + 1 =>
-    if cur ∈ nodes then .ok cur
-    else match table.get? cur with
-      | none => .ok cur
-      | some next =>
-        if cur ∈ visited then .error .reexportCycle
-        else followExport nodes table (cur :: visited) next fuel
+    match exportStep nodes table cur with
+    | none => .ok cur
+    | some n =>
+      if cur ∈ visited then .error .reexportCycle
+      else followExport nodes table (cur :: visited) n fuel
 
-/-- The node an export alias's target `candidate` names: the target itself where it is a node or no
-alias of `table`, else what following the alias gives; a chain that revisits an alias halts with
+/-- The node an export alias's target `candidate` names: the target itself where `exportStep` goes
+nowhere from it, else what following the alias gives; a chain that revisits an alias halts with
 `reexport-cycle` (E0070). `nodes` are the identities the composition holds once the module's
 components are merged. It models `resolveExportTarget`. -/
 def resolveExportTarget (nodes : List String) (table : OMap String) (candidate : String) :
@@ -316,6 +327,15 @@ def mergeAttachments (m : OMap (List FU)) (l : List (String × List FU)) : OMap 
 def copyInto {V : Type} (m : OMap V) (l : List (String × V)) : OMap V :=
   l.foldl (fun acc e => acc.set e.1 e.2) m
 
+/-- The aliases a module's exports are followed through: each alias of the module's own list `own`,
+behind the module's prefix, naming its reference behind the prefix, with the aliases the modules
+below it export, `below`, written over it, so a key both hold reads as the module below exports it.
+It models `childExportAliases`. -/
+def followedExports (pfx : String) (own : List (String × String)) (below : OMap String) :
+    OMap String :=
+  copyInto (copyInto OMap.empty (own.map (fun e => (qualified pfx e.1, qualified pfx e.2))))
+    below.entries
+
 /-- A module's export aliases, each under its name behind the module's prefix, with the node its
 reference resolves to. It models the export rewiring `flattenAggregate` makes after walking a
 module. -/
@@ -328,15 +348,16 @@ def resolveExports (nodes : List String) (table : OMap String) (pfx : String) :
     | .ok r => resolveExports nodes table pfx (m.set (qualified pfx alias) r) rest
 
 /-- What the walk of module `c` built, `cw`, merged into the composition `w`: its components, then
-its export aliases, each resolved against the composition's identities and the aliases of the
-modules below it, then those aliases themselves; its declarations, attachments, pruned components
-and modules join the composition's. It models the merge `flattenAggregate` makes after walking a
-module. -/
+its export aliases, each resolved against the composition's identities through the module's own
+list and the aliases of the modules below it, then those aliases of the modules below it
+themselves; its declarations, attachments, pruned components and modules join the composition's.
+It models the merge `flattenAggregate` makes after walking a module. -/
 def mergeChild (w cw : Walked) (c : Document) : Except Halt Walked :=
   match mergeNodes w.nodes cw.nodes.entries with
   | .error h => .error h
   | .ok nodes =>
-    match resolveExports nodes.keys cw.exports c.prefix_ w.exports c.exports.entries with
+    match resolveExports nodes.keys (followedExports c.prefix_ c.exports.entries cw.exports)
+        c.prefix_ w.exports c.exports.entries with
     | .error h => .error h
     | .ok exports => .ok
       { nodes,
@@ -460,5 +481,76 @@ def connectionsOf (w : Walked) (recorded : Connections) : Connections :=
         release := ((recorded.nodes.find? (fun n => n.id == e.1)).map (·.release)).getD
           OMap.empty }),
     exports := w.exports, pruned := w.pruned.keys }
+
+/-! ## Examples: a module's exports, used directly and re-exported -/
+
+/-- A document for the examples: at prefix `pfx`, of type `type`, imported by the file `importedBy`
+and read from `file`, declaring `components`, each a name and whether its toggle keeps it, exporting
+`exports` and importing `imports`, each a name and a type, in the order given. -/
+private def exampleDocument (pfx type importedBy file : String) (components : List (String × Bool))
+    (exports : List (String × String)) (imports : List (String × String)) : Document :=
+  { prefix_ := pfx, type := type, importedBy := importedBy, sourceFile := file,
+    exports := copyInto OMap.empty exports,
+    subsystems := [("default",
+      { synthesized := true, features := OMap.empty, subsystems := [],
+        components := copyInto OMap.empty (components.map (fun c => (c.1,
+          ({ type := "core/db", active := if c.2 then .absent else .written false,
+             uses := OMap.empty, features := OMap.empty, connectionAttachments := [] } :
+            ComponentDecl)))) })],
+    imports := copyInto OMap.empty
+      (imports.map (fun i => (i.1, ({ type := i.2, active := .absent } : ModuleImport)))) }
+
+/-- The documents of a build whose root Aggregate imports the module `m`, which declares
+`components` and exports `exports`. -/
+private def usedDirectly (components : List (String × Bool)) (exports : List (String × String)) :
+    List Document :=
+  [exampleDocument "" "" "" "root.yaml" [] [] [("m", "own")],
+   exampleDocument "m" "own" "root.yaml" "own.yaml" components exports []]
+
+/-- The documents of a build whose root Aggregate imports `q`, which imports the module `m`,
+declaring `components` and exporting `exports`, and exports `reexports`. -/
+private def reExported (components : List (String × Bool))
+    (exports reexports : List (String × String)) : List Document :=
+  [exampleDocument "" "" "" "root.yaml" [] [] [("q", "rep")],
+   exampleDocument "q" "rep" "root.yaml" "rep.yaml" [] reexports [("m", "own")],
+   exampleDocument "q.m" "own" "rep.yaml" "own.yaml" components exports []]
+
+/-- The export table the documents flatten to, or none where flattening halts. -/
+private def exportTable (docs : List Document) : Option (List (String × String)) :=
+  match compose docs with
+  | .ok w => some w.exports.entries
+  | .error _ => none
+
+-- An export naming another alias of the module's own list resolves through it to the component,
+-- for a document using the alias directly and for a module re-exporting it alike.
+#guard exportTable (usedDirectly [("x", true)] [("a", "b"), ("b", "x")]) =
+  some [("m.a", "m.x"), ("m.b", "m.x")]
+#guard exportTable (reExported [("x", true)] [("a", "b"), ("b", "x")] [("c", "m.a")]) =
+  some [("q.c", "q.m.x"), ("q.m.a", "q.m.x"), ("q.m.b", "q.m.x")]
+
+-- Two aliases of one list naming each other halt with `reexport-cycle` (E0070) as the module is
+-- merged, on both routes, whether anything names them or not.
+#guard verdict (usedDirectly [("x", true)] [("a", "b"), ("b", "a"), ("out", "x")]) =
+  some .reexportCycle
+#guard verdict (reExported [("x", true)] [("a", "b"), ("b", "a"), ("out", "x")] [("k", "m.out")]) =
+  some .reexportCycle
+
+-- An alias naming itself names the component of that name and ends there: where a false toggle
+-- removed the component, the alias stays on it, on both routes, for the drop of aliases whose
+-- component is removed to take away; with no component of that name it stays as written.
+#guard exportTable (usedDirectly [("db", false), ("keep", true)] [("db", "db"), ("keep", "keep")]) =
+  some [("m.db", "m.db"), ("m.keep", "m.keep")]
+#guard exportTable (reExported [("db", false), ("keep", true)] [("db", "db"), ("keep", "keep")]
+    [("k", "m.keep"), ("d", "m.db")]) =
+  some [("q.k", "q.m.keep"), ("q.d", "q.m.db"), ("q.m.db", "q.m.db"), ("q.m.keep", "q.m.keep")]
+#guard exportTable (usedDirectly [("x", true)] [("a", "a")]) = some [("m.a", "m.a")]
+
+-- A component's identity ends the walk before an alias of the same name; where a false toggle
+-- removed that component, the alias of its name leads on; a reference naming neither a component
+-- nor an alias stays as written.
+#guard exportTable (usedDirectly [("x", true)] [("x", "y"), ("a", "x"), ("b", "none")]) =
+  some [("m.x", "m.y"), ("m.a", "m.x"), ("m.b", "m.none")]
+#guard exportTable (reExported [("db", false), ("other", true)] [("db", "other")] [("d", "m.db")]) =
+  some [("q.d", "q.m.other"), ("q.m.db", "q.m.other")]
 
 end Flatten

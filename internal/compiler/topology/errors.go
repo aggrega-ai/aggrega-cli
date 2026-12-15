@@ -364,18 +364,19 @@ var errUsesPrunedComponent = cerrors.Register("uses-target-not-active", cerrors.
 
 // ErrReexportCycle fires from resolveExportTarget when the alias chain it walks
 // revisits an alias it has already visited, so following the chain further
-// would never land on a node. An Aggregate may re-publish a module's exported
-// alias under a name of its own, and resolving such an alias follows the chain
-// of re-publications to the node it ultimately names.
+// would never land on a node. An export value may name an alias rather than a
+// component: another alias of the module's own list, or an alias a module it
+// imports exports, which it re-publishes under a name of its own. Resolving an
+// export follows that chain to the node it ultimately names.
 //
 // An author can write a chain that loops: a module whose export list holds
-// `a: b` and `b: a` names aliases of its own list where an export names a
-// component, and a module importing it that re-publishes one of the two gives the
-// walk a table that revisits an alias. The walk halts rather than following it
-// forever (Invariant 4), and the wrapped error names the chain it walked, so the
-// module whose exports close the loop can be corrected. Used without a
-// re-publication, the same list stops at the connection that names it, as
-// dangling-uses-target.
+// `a: b` and `b: a` names aliases of its own list, neither of which leads to a
+// component. The walk halts as the module is merged into the composition that
+// imports it, rather than following the loop forever (Invariant 4), whether a
+// document connects to one of the aliases or a module importing it re-publishes
+// one; the wrapped error names the chain it walked, so the module whose exports
+// close the loop can be corrected. An alias naming itself (`db: db`) is no loop:
+// it publishes the component of that name, and the walk ends there.
 func ErrReexportCycle() error { return errReexportCycle }
 
 var errReexportCycle = cerrors.Register("reexport-cycle", cerrors.Meta{

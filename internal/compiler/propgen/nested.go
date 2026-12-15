@@ -31,13 +31,18 @@ import (
 //
 // A module exports up to two aliases, each naming one of its components, a
 // component of a module it imports, an alias a module it imports exports (a
-// re-export, which the composition follows through the chain to the
-// component), an alias of its own list, or any string Key draws, which names
-// nothing and stays as written. Now and then a module's two aliases name each
-// other, so a module re-exporting one of them meets a chain that comes back on
-// itself. The documents' targets name components, the components of imported
-// modules and the aliases those modules export, as the document writing them
-// spells them.
+// re-export), an alias of its own list, itself included, or any string Key
+// draws, which names nothing and stays as written. The composition follows an
+// alias naming another alias, of the module's own list or of a module it
+// imports, through the chain to where it lands, and a document connecting to
+// the alias reaches what a module re-exporting it reaches; an alias naming
+// itself ends at that name, a component a false toggle removed included. Now
+// and then a module's two aliases name each other, a chain that comes back on
+// itself and halts the walk as the module is merged, whether a document
+// connects to one of them, a module re-exports one, or nothing names either.
+// The documents' targets name components, the components of imported modules
+// and the aliases those modules export, as the document writing them spells
+// them.
 //
 // Most Compositions carry a Release placing every component the walk reaches,
 // with the boundaries, attachments and entries Compositions draws.
@@ -255,8 +260,8 @@ func componentNames(doc document) []string {
 
 // exports draws a module's export list: up to two aliases, each naming a local
 // component, a name from pool, an alias re-exported from a module it imports,
-// the other alias of the list, or any string Key draws. Now and then the two
-// aliases name each other.
+// an alias of the list, itself included, or any string Key draws. Now and then
+// the two aliases name each other.
 func (n *nestedDraw) exports(local, pool, reexports []string) [][2]string {
 	t := n.t
 	aliases := rapid.SliceOfNDistinct(rapid.OneOf(name(nameAlphabet), name(nameAlphabet), name(nameAlphabet), Key()), 0, 2, rapid.ID[string]).Draw(t, "export aliases")
