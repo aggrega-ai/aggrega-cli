@@ -115,7 +115,8 @@ func CascadeFeatures() func(ref string) (types.Feature, bool) {
 // meets another's mapping holding `A.C`, and a leaf may be an empty mapping a
 // later block fills. `D`'s first segment is none of the other keys and no key
 // the defaulted Feature declares, so no attachment holds `D` beside a nested
-// path that spells it: that shape is not drawn, and no check refuses it.
+// path that spells it: that shape is not drawn, because the build halts on it
+// (attachment-leaf-spelled-two-ways, E0397).
 //
 // Annotations are written on the Aggregate's components and subsystems and on
 // the Release's boundaries and entries, as Attachments writes them, opt-outs

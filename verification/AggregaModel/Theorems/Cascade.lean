@@ -23,7 +23,8 @@ the order the side table and the defaults table are enumerated in does not matte
 - `TreesWellFormed`: every tree the cascade reads holds each key once in each of its mappings.
 - `SpelledOnce` and `DefaultsSpelledOnce`: no leaf of one attachment's pillar is spelled two ways,
   a key holding a dot beside the nested path it spells, among the contributions to the attachment
-  and the defaults its Feature declares.
+  and the defaults its Feature declares. The build halts on a violation
+  (`attachment-leaf-spelled-two-ways`, E0397), so a build that completes satisfies both.
 - `ShapesAgree`, for one half of `leaf_precedence` only: no leaf a contribution to an attachment
   writes in a pillar sits on the path of another leaf written there. No check enforces it.
 -/
@@ -45,7 +46,8 @@ one way. -/
 structure SpelledOnce (cs : List Contribution) (name : String) (p : Pillar) : Prop where
   /-- No two different leaf paths the contributions to the attachment write in the pillar join by
   `.` into one spelling: no contribution writes a key holding a dot where one writes the nested path
-  that key spells. -/
+  that key spells. The build halts
+  on it (`attachment-leaf-spelled-two-ways`, E0397). -/
   written : ∀ a ∈ written cs name p, ∀ b ∈ written cs name p,
     Tree.joinPath a = Tree.joinPath b → a = b
 
@@ -54,7 +56,8 @@ different leaf written to the attachment is spelled. -/
 structure DefaultsSpelledOnce (cs : List Contribution) (name : String) (p : Pillar)
     (defaults : Tree) : Prop where
   /-- A default leaf whose path joins by `.` into the spelling of a leaf path written to the
-  attachment is at that path. -/
+  attachment is at that path. The build halts on a violation
+  (`attachment-leaf-spelled-two-ways`, E0397). -/
   defaults : ∀ a ∈ paths defaults, ∀ b ∈ written cs name p, Tree.joinPath a = Tree.joinPath b → a = b
 
 /-- Every contribution to the attachment `name` writes the pillar `p` in one shape. -/
