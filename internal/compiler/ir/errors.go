@@ -74,3 +74,30 @@ var errPillarValueNestsTooDeep = cerrors.Register("pillar-value-nests-too-deep",
 		"infra plus the defaults its Component's schema declares) while the graph is built, before any " +
 		"stage holds the payload"),
 })
+
+// ErrAttachmentLeafSpelledTwoWays is the fatal-halt sentinel for an attachment
+// whose configuration writes one leaf both as a key holding a dot and as a
+// nested path: `"a.b"` in one block and `a: {b: ...}` in another, or in the same
+// block, for the same attachment and pillar. The build keys each leaf's
+// provenance, its sensitivity marking and every reader that splits a leaf path
+// by the dotted spelling, which is the same for both, so the two leaves would
+// share one entry and one of the two blocks would be misreported. A key holding
+// a dot alone stays legal and is carried as written; only the double spelling
+// halts.
+//
+// It is raised while the attachment's contributions fold, once for the first leaf
+// whose spelling disagrees with one already written, and again after the fold
+// for a default its Feature declares that disagrees with a leaf written to the
+// attachment. The detail names the node, the attachment, the pillar, and the two
+// spellings with the block each was written in, or the Feature's declared
+// defaults for the second.
+func ErrAttachmentLeafSpelledTwoWays() cerrors.Identity { return errAttachmentLeafSpelledTwoWays }
+
+var errAttachmentLeafSpelledTwoWays = cerrors.Register("attachment-leaf-spelled-two-ways", cerrors.Meta{
+	ShortCode: "E0397",
+	Message: "an attachment's configuration writes one leaf both as a key holding a dot and as a " +
+		"nested path",
+	RulePlace: cerrors.RuleNoStageReaches("the fold of each attachment's contributions, and the fill of " +
+		"its Feature's declared defaults, while the graph is built, before any stage holds the " +
+		"attachment"),
+})

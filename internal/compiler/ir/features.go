@@ -80,6 +80,12 @@ type featureResult struct {
 	// describe one attachment's authorship differently.
 	places map[string][]attachmentPlace
 
+	// spellings records, per leaf of each attachment's pillars, the first spelling
+	// it was written under and the block that wrote it, so a later contribution
+	// writing the same leaf another way is found. Merge-time bookkeeping like
+	// leafOwners: addressed by key only, never iterated, and none of it is emitted.
+	spellings map[scopeKey]writtenSpelling
+
 	// capture is, under the verification build tag, what the build's capture
 	// records of this node's cascade, a *nodeCapture; nothing in the cascade
 	// reads it. It is nil without the tag, and it is held as an interface value
@@ -748,11 +754,12 @@ func collectNodeFeatures(
 					}
 				}
 			}
-			result.recordContribution(fa.InstanceName, placeFrom(
+			place := placeFrom(
 				constraint.ContributionAggregateComponent, prov, componentOwner.site, fa.Connection,
 				aggregateComponentSite(node, componentOwner.site, fa.InstanceName, fa.Connection),
-				fa.Feature.Type))
-			if err := result.foldContribution(constraint.ContributionAggregateComponent, fa.InstanceName, fa.Feature.Type, fa.Feature.Values, types.OrderedMap[any]{}, fa.Feature.Inject, catalogLookup, nodeID, prov, componentOwner); err != nil {
+				fa.Feature.Type)
+			result.recordContribution(fa.InstanceName, place)
+			if err := result.foldContribution(constraint.ContributionAggregateComponent, fa.InstanceName, fa.Feature.Type, fa.Feature.Values, types.OrderedMap[any]{}, fa.Feature.Inject, catalogLookup, nodeID, prov, componentOwner, place.site); err != nil {
 				return nil, err
 			}
 			result.markConnection(fa.InstanceName, fa.Connection)
@@ -777,10 +784,11 @@ func collectNodeFeatures(
 		result.recordContributedFill(sf.name, resolver.ScopeAttachmentFieldPath(sf.scopePath, sf.name), sf.feat)
 		owner := leafOwner{scope: scopeRank, site: constraint.AuthoredSite{ScopePath: sf.scopePath}}
 		site := constraint.AttachmentSiteInBlock(constraint.AuthoringDocumentAggregate, owner.site, sf.name, node.SourceFile)
-		result.recordContribution(sf.name, placeFrom(
-			constraint.ContributionSubsystem, explicitProvenance, owner.site, nil, site, sf.feat.Type))
+		place := placeFrom(
+			constraint.ContributionSubsystem, explicitProvenance, owner.site, nil, site, sf.feat.Type)
+		result.recordContribution(sf.name, place)
 		result.recordInheritedUses(sf.name, sf.feat.Type, sf.feat.Uses, site)
-		if err := result.foldContribution(constraint.ContributionSubsystem, sf.name, sf.feat.Type, sf.feat.Values, types.OrderedMap[any]{}, sf.feat.Inject, catalogLookup, nodeID, explicitProvenance, owner); err != nil {
+		if err := result.foldContribution(constraint.ContributionSubsystem, sf.name, sf.feat.Type, sf.feat.Values, types.OrderedMap[any]{}, sf.feat.Inject, catalogLookup, nodeID, explicitProvenance, owner, place.site); err != nil {
 			return nil, err
 		}
 	}
@@ -805,12 +813,13 @@ func collectNodeFeatures(
 			// recipes resolve, so the type a component it reaches carries is never
 			// the Feature that block wires.
 			owner := leafOwner{scope: scopeShared, site: constraint.AuthoredSite{ScopePath: bf.scopePath}}
-			result.recordContribution(bf.name, placeFrom(
+			place := placeFrom(
 				constraint.ContributionReleaseBoundary, explicitProvenance, owner.site, nil,
 				constraint.AttachmentSiteInBlock(
 					constraint.AuthoringDocumentRelease, owner.site, bf.name, resolveResult.ReleasePath),
-				bf.feat.Type))
-			if err := result.foldContribution(constraint.ContributionReleaseBoundary, bf.name, bf.feat.Type, types.OrderedMap[any]{}, bf.feat.Infra, nil, catalogLookup, nodeID, explicitProvenance, owner); err != nil {
+				bf.feat.Type)
+			result.recordContribution(bf.name, place)
+			if err := result.foldContribution(constraint.ContributionReleaseBoundary, bf.name, bf.feat.Type, types.OrderedMap[any]{}, bf.feat.Infra, nil, catalogLookup, nodeID, explicitProvenance, owner, place.site); err != nil {
 				return nil, err
 			}
 		}
@@ -849,10 +858,11 @@ func collectNodeFeatures(
 				site:  constraint.AuthoredSite{ScopePath: cf.scopePath, Component: nodeID},
 			}
 			site := releaseComponentSite(resolveResult, nodeID, owner.site, cf.name, cf.connection)
-			result.recordContribution(cf.name, placeFrom(
-				constraint.ContributionReleaseComponent, prov, owner.site, cf.connection, site, cf.feat.Type))
+			place := placeFrom(
+				constraint.ContributionReleaseComponent, prov, owner.site, cf.connection, site, cf.feat.Type)
+			result.recordContribution(cf.name, place)
 			result.recordInheritedUses(cf.name, cf.feat.Type, cf.feat.Uses, site)
-			if err := result.foldContribution(constraint.ContributionReleaseComponent, cf.name, cf.feat.Type, types.OrderedMap[any]{}, cf.feat.Infra, nil, catalogLookup, nodeID, prov, owner); err != nil {
+			if err := result.foldContribution(constraint.ContributionReleaseComponent, cf.name, cf.feat.Type, types.OrderedMap[any]{}, cf.feat.Infra, nil, catalogLookup, nodeID, prov, owner, place.site); err != nil {
 				return nil, err
 			}
 			result.markConnection(cf.name, cf.connection)
@@ -887,7 +897,9 @@ func collectNodeFeatures(
 	// halves of where this sits are the contract rather than an ordering
 	// convenience: after the whole cascade, and before the two derivations
 	// below. fillAttachmentSchemaDefaults states why for each half.
-	fillAttachmentSchemaDefaults(result, compiledFor)
+	if err := fillAttachmentSchemaDefaults(nodeID, result, compiledFor); err != nil {
+		return nil, err
+	}
 
 	// Derive top-level Origin / AnnotationKey / AnnotationSource per
 	// IRFeatureEntry from the per-leaf provenance maps.
@@ -1364,7 +1376,11 @@ func (r *featureResult) foldContribution(
 	nodeID string,
 	provenance featureProvenance,
 	owner leafOwner,
+	block constraint.AttachmentSite,
 ) error {
+	if err := r.admitSpellings(nodeID, instanceName, block, values, infra); err != nil {
+		return err
+	}
 	if diffcapture.Enabled {
 		c := captureOf(r)
 		c.contributions = append(c.contributions, capturedContribution(surface, instanceName, featType, values, infra, inject, provenance, owner))
@@ -1723,10 +1739,19 @@ func overlappingLeaves(held []types.SegmentLeaf, segments []string) [][]string {
 // absent is the honest answer and is the one every reader of these maps already
 // handles: a leaf they hold nothing for reads as naming no authoring act and no
 // site, which is what a default is.
+//
+// # What it refuses
+//
+// A default declared at a path spelled differently from a leaf written to the
+// attachment — the nested path the Feature declares against a key holding a dot
+// an author wrote — halts under [ErrAttachmentLeafSpelledTwoWays], because the
+// fill would carry both under the one key the dotted spelling names. It is read
+// before the fill writes, so no attachment is filled over such a leaf.
 func fillAttachmentSchemaDefaults(
+	nodeID string,
 	result *featureResult,
 	compiledFor func(featureType string) (compactform.Schema, bool),
-) {
+) error {
 	for name, entry := range result.Features.All() {
 		compiled, ok := compiledFor(entry.Type)
 		if !ok {
@@ -1737,6 +1762,12 @@ func fillAttachmentSchemaDefaults(
 		}
 		valueDefaults := compactform.PillarDefaults(compiled, types.PillarValues)
 		infraDefaults := compactform.PillarDefaults(compiled, types.PillarInfra)
+		if err := result.admitDefaultSpellings(nodeID, name, types.PillarValues, valueDefaults); err != nil {
+			return err
+		}
+		if err := result.admitDefaultSpellings(nodeID, name, types.PillarInfra, infraDefaults); err != nil {
+			return err
+		}
 		if diffcapture.Enabled {
 			captureDefaults(result, entry.Type, valueDefaults, infraDefaults)
 		}
@@ -1753,6 +1784,7 @@ func fillAttachmentSchemaDefaults(
 			result.Features.Set(name, entry)
 		}
 	}
+	return nil
 }
 
 // captureDefaults copies, into the node's capture, the declared defaults the
