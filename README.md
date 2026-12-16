@@ -6,9 +6,6 @@ Aggrega is an open-source compiler for AI-era architecture. Describe the
 components of an application and how they connect; Aggrega turns them,
 deterministically, into the deployment files that run it.
 
-- **Use the languages you know.** A compiler for the languages you already use:
-  YAML in; Helm charts, Kubernetes manifests and Compose, Terraform or
-  CloudFormation files out.
 - **Developers describe, Ops implement.** Developers declare components, their
   features and who uses whom; the platform team decides how and where each one
   runs.
@@ -21,6 +18,53 @@ deterministically, into the deployment files that run it.
 
 This repository holds the compiler and its command-line interface, the `aggrega`
 binary.
+
+## An Aggregate and its Release
+
+The developer's Aggregate declares a web application, the PostgreSQL database it
+uses and the connection between them:
+
+<!-- quotes: examples:quickstart-web/1/aggregate.yaml -->
+```yaml
+kind: Aggregate
+[… omitted: the metadata]
+spec:
+  components:
+    [… omitted: comments]
+    web:
+      type: core/compute/server
+      [… omitted: the password the application signs in with]
+      uses:
+        database:
+          db:
+            target: db
+```
+
+The Release places that Aggregate: it names the Manifest that decides where it
+runs and the image the web application runs.
+
+<!-- quotes: examples:quickstart-web/1/release.yaml -->
+```yaml
+kind: Release
+[… omitted: the metadata]
+spec:
+  aggregate: quickstart-web
+  manifest: quickstart-web-compose
+  components:
+    web:
+      infra:
+        [… omitted: comments]
+        image: hub.aggrega.ai/tools/quickstart-web:1.1.0@sha256:72d42d6db51d34d1268108eca1989e1467ccb2c66d15ed3e50ca97e09003c8fb
+        [… omitted: comments]
+        port: 8080
+```
+
+[The example](https://aggrega.ai/docs/language-reference/examples/quickstart-web/) shows every file and what `aggrega build` writes from
+them, then grows the application step by step, from Docker Compose on your
+machine to Terraform for AWS.
+
+Aggrega writes Helm charts, Kubernetes manifests, Docker Compose files,
+Terraform and CloudFormation files from the same kind of description.
 
 ## Install
 
