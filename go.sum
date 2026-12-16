@@ -64,10 +64,6 @@ github.com/aggrega-ai/aggrega-abi/go v0.10.1 h1:xm06OuYJZslIiBpNTc1LISFmn+D7dW2r
 github.com/aggrega-ai/aggrega-abi/go v0.10.1/go.mod h1:YwKns9kwVgfr6Qs/5CVqawbbOzpi3LfGTyt20CCp40Q=
 github.com/aggrega-ai/aggrega-pdk/go v0.9.6 h1:bN6GRv/NUPFGX804jt3Th+dkIDAZGxwPpmfOK4J3otY=
 github.com/aggrega-ai/aggrega-pdk/go v0.9.6/go.mod h1:CXNdMezslCufAhMGvggpXy+HniIgLxQzcPyGiERfRjg=
-github.com/aggrega-ai/aggrega-schemas v0.13.7 h1:GFucmbKggo43PejEvXM4r8cVpfdqqCsrgutKzkBA26E=
-github.com/aggrega-ai/aggrega-schemas v0.13.7/go.mod h1:rsEPzUJDEhv8zXlS1dOTxEgVmYr74SfQ+w/awcpQ8as=
-github.com/aggrega-ai/aggrega-schemas v0.13.8 h1:wGnqPFQYzqCGzfD84I4+lP6qdef++s1t5qIvrnFDATc=
-github.com/aggrega-ai/aggrega-schemas v0.13.8/go.mod h1:rsEPzUJDEhv8zXlS1dOTxEgVmYr74SfQ+w/awcpQ8as=
 github.com/aggrega-ai/aggrega-schemas v0.13.9 h1:WMnNNwqjFO+88Y3o9r17hW6jOzKC3/v7tNo1EBW62Qk=
 github.com/aggrega-ai/aggrega-schemas v0.13.9/go.mod h1:rsEPzUJDEhv8zXlS1dOTxEgVmYr74SfQ+w/awcpQ8as=
 github.com/anmitsu/go-shlex v0.0.0-20200514113438-38f4b401e2be h1:9AeTilPcZAjCFIImctFaOjnTIavg87rW78vTPkQqLI8=
