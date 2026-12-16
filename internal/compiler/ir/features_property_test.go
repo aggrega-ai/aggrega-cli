@@ -24,13 +24,19 @@ import (
 // enumerated in. Each drawn case is built from its documents through the steps
 // a build takes once the documents are resolved: the rules over the
 // annotations the documents write, the annotation expansion, the topology build
-// and the graph assembly.
+// and the graph assembly. A case whose composition has a module's export list
+// that loops is held to the halt the topology build makes of it instead, since
+// it draws no graph.
 
-// buildAttachmentCase builds a case's documents into a graph, failing the
-// property where a step halts: every drawn case is one each step accepts.
+// buildAttachmentCase builds a case's documents into a graph and reports
+// whether the case built. Every drawn case is one each step accepts, but one
+// whose composition's expected graph records a module's export list that
+// loops, which the topology build refuses as it merges that module. The
+// property fails where a step halts on a case it accepts, and where the
+// topology build ends otherwise than with reexport-cycle on one it refuses.
 // before, when set, is handed the resolved documents after the annotation
 // expansion and before the topology build.
-func buildAttachmentCase(t *rapid.T, a propgen.AttachmentCase, before func(*resolver.ResolveResult)) *types.IRGraph {
+func buildAttachmentCase(t *rapid.T, a propgen.AttachmentCase, before func(*resolver.ResolveResult)) (*types.IRGraph, bool) {
 	t.Helper()
 	c := a.Composition
 	res, release := propgen.DocumentInputs(t, c.Aggregate, c.Release)
@@ -54,6 +60,12 @@ func buildAttachmentCase(t *rapid.T, a propgen.AttachmentCase, before func(*reso
 		CatalogLookup:    lookup,
 		LoadSubAggregate: moduleLoader(t, c),
 	})
+	if c.Expected.ExportsLoop {
+		if !errors.Is(err, topology.ErrReexportCycle()) {
+			t.Fatalf("the topology build ended with %v on a case whose module's export list loops, want reexport-cycle\n%s", err, caseDocuments(a))
+		}
+		return nil, false
+	}
 	if err != nil {
 		t.Fatalf("the topology build halted on a case it accepts: %v\n%s", err, caseDocuments(a))
 	}
@@ -65,7 +77,7 @@ func buildAttachmentCase(t *rapid.T, a propgen.AttachmentCase, before func(*reso
 	if err != nil {
 		t.Fatalf("the graph assembly halted on a case it accepts: %v\n%s", err, caseDocuments(a))
 	}
-	return graph
+	return graph, true
 }
 
 // moduleLoader serves each module a composition imports by the reference the
@@ -153,7 +165,10 @@ func TestGraphAttachmentsComeFromAuthoredTiersOrBindings(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		a := propgen.Attachments().Draw(t, "case")
-		graph := buildAttachmentCase(t, a, nil)
+		graph, built := buildAttachmentCase(t, a, nil)
+		if !built {
+			return
+		}
 		for node := range graph.Spec.FeatureValuesMapping.All() {
 			if _, declared := a.Expected[node]; !declared {
 				t.Fatalf("the graph holds attachments for %q, which is no node of the documents\n%s", node, caseDocuments(a))
@@ -215,13 +230,16 @@ func TestGraphBuildIgnoresMapEnumeration(t *testing.T) {
 		a := propgen.Attachments().Draw(t, "case")
 		var first []byte
 		for build := range 5 {
-			graph := buildAttachmentCase(t, a, func(res *resolver.ResolveResult) {
+			graph, built := buildAttachmentCase(t, a, func(res *resolver.ResolveResult) {
 				res.BoundaryInfra = reinserted(t, res.BoundaryInfra, "boundary contexts")
 				res.RoutedAggregateInfra = reinserted(t, res.RoutedAggregateInfra, "routed contexts")
 				res.BoundaryAnnotations = reinserted(t, res.BoundaryAnnotations, "boundary annotations")
 				res.Parameters = reinserted(t, res.Parameters, "parameters")
 				res.AnnotationProvenance = reinserted(t, res.AnnotationProvenance, "annotation provenance")
 			})
+			if !built {
+				continue
+			}
 			got, err := json.Marshal(graph)
 			if err != nil {
 				t.Fatalf("encode the graph: %v", err)

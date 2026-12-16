@@ -18,9 +18,10 @@ type ExpectedEdge struct {
 	// Source is the identity of the component the connection is drawn from.
 	Source string
 	// Target is the target as the graph spells it: qualified with the module's
-	// name where a module's own block writes it, and resolved to the component
-	// where it names an export alias whose component is active. A target naming
-	// nothing the composition holds stays as spelled.
+	// name where a module's own block writes it, and, where it names an export
+	// alias rather than a kept component, the name the walk of the module's
+	// export list ends at, a component a false `active` removed included. A
+	// target naming nothing the composition holds stays as spelled.
 	Target string
 	// Socket is the socket the connection is written under.
 	Socket string
@@ -45,10 +46,17 @@ type ExpectedGraph struct {
 	Pruned []string
 	// Edges is every connection, in the order the build draws them.
 	Edges []ExpectedEdge
-	// Conflicting holds each Release entry that names a target other than the
-	// one the connection it configures was written with: the entry's component,
-	// socket and alias, the target it names, and OriginRelease set.
+	// Conflicting holds each Release entry that names a target which is neither
+	// the one the connection it configures was written with nor the target that
+	// connection reaches: the entry's component, socket and alias, the target it
+	// names, and OriginRelease set.
 	Conflicting []ExpectedEdge
+	// ExportsLoop is whether an imported module's export list holds an alias
+	// whose walk through the list comes back to an alias it already left, which
+	// halts the build as the module is merged (reexport-cycle), whether or not a
+	// document connects to the alias. Such a build draws no connection, so
+	// Edges and Conflicting are then empty.
+	ExportsLoop bool
 }
 
 // Composition is one drawn Aggregate, the modules it imports and the Release
@@ -156,13 +164,16 @@ func name(alphabet []rune) *rapid.Generator[string] {
 // over the finished graph refuse a connection to a removed or an absent
 // component (uses-target-not-active, dangling-uses-target) and a Release entry
 // naming another target (release-edge-retarget); the topology build and the
-// graph assembly draw them.
+// graph assembly draw them. Rarely, a module's export list holds two
+// aliases naming each other with no kept component between them, which the
+// topology build refuses as it merges the module (reexport-cycle), and
+// Expected records that halt.
 //
 // Expected is computed from the drawn documents alone. It is an independent
 // statement of how the build draws a graph and calls no part of the build, so
 // where it restates a rule the build also states (a qualified identity, a
-// target defaulting to its alias, an export alias resolving), it does so
-// deliberately, as a second account that a defect in the first cannot move.
+// target defaulting to its alias, the walk of a module's export list), it does
+// so deliberately, as a second account that a defect in the first cannot move.
 func Compositions() *rapid.Generator[Composition] {
 	return rapid.Custom(func(t *rapid.T) Composition {
 		d := &compositionDraw{t: t, featureTypeOf: map[string]string{}, refOf: map[string]string{}, declared: map[string][]string{}}
@@ -732,10 +743,11 @@ func firstEdge(edges []edge, source, socket, alias string) int {
 // expectedGraph is the graph the documents describe. After the blocks' edges,
 // the Release's entries run component by component in order, socket by socket
 // and alias by alias: an entry sharing a drawn connection's component, socket
-// and alias configures that connection and leaves it as drawn, and any other
-// entry naming a target creates a connection to it. Last, a target naming no
-// component but a module's export alias, whose component a false `active` did
-// not remove, is resolved to that component.
+// and alias configures that connection and leaves it as drawn, and conflicts
+// where it names a target that is neither the one the connection was written
+// with nor the one it reaches; any other entry naming a target creates a
+// connection to it. Last, every target is spelled as the one it reaches,
+// which exportsReached states.
 func expectedGraph(nodes, pruned []node, imports []moduleImport, placements map[string]placement) ExpectedGraph {
 	g := ExpectedGraph{}
 	isNode := map[string]bool{}
@@ -743,10 +755,23 @@ func expectedGraph(nodes, pruned []node, imports []moduleImport, placements map[
 		g.Nodes = append(g.Nodes, n.id)
 		isNode[n.id] = true
 	}
-	isPruned := map[string]bool{}
 	for _, n := range pruned {
 		g.Pruned = append(g.Pruned, n.id)
-		isPruned[n.id] = true
+	}
+
+	exportOf, loops := exportsReached(imports, isNode)
+	if loops {
+		g.ExportsLoop = true
+		return g
+	}
+	// reached is the target a connection to target reaches: a kept component
+	// as named, an export alias as where its walk ends, anything else as
+	// spelled.
+	reached := func(target string) string {
+		if resolved, exported := exportOf[target]; exported && !isNode[target] {
+			return resolved
+		}
+		return target
 	}
 
 	edges := blockEdges(nodes, placements)
@@ -758,7 +783,7 @@ func expectedGraph(nodes, pruned []node, imports []moduleImport, placements map[
 		for _, s := range p.entry.uses {
 			for _, entry := range s.entries {
 				if at := firstEdge(edges, n.id, s.name, entry.alias); at >= 0 {
-					if entry.target != "" && entry.target != edges[at].authoredTarget {
+					if entry.target != "" && entry.target != edges[at].authoredTarget && entry.target != reached(edges[at].Target) {
 						g.Conflicting = append(g.Conflicting, ExpectedEdge{Source: n.id, Target: entry.target, Socket: s.name, Alias: entry.alias, OriginRelease: true})
 					}
 					continue
@@ -773,21 +798,53 @@ func expectedGraph(nodes, pruned []node, imports []moduleImport, placements map[
 		}
 	}
 
-	exportOf := map[string]string{}
-	for _, m := range imports {
-		for _, e := range m.document.exports {
-			exportOf[qualify(m.name, e[0])] = qualify(m.name, e[1])
-		}
-	}
 	for _, e := range edges {
-		if !isNode[e.Target] {
-			if resolved, exported := exportOf[e.Target]; exported && !isPruned[resolved] {
-				e.Target = resolved
-			}
-		}
+		e.Target = reached(e.Target)
 		g.Edges = append(g.Edges, e.ExpectedEdge)
 	}
 	return g
+}
+
+// exportsReached is where each module's export aliases end, keyed and valued
+// as the graph spells them, behind the module's name, and whether some
+// module's list loops.
+//
+// An alias's value is followed through the module's own list. The walk ends at
+// a name that is a kept component, at a name that is no alias of the list and
+// at an alias naming itself; at any other alias it leads on to that alias's
+// value. A component a false `active` removed is no stop: where its name is
+// also an alias of the list the walk passes through it, and where it is not the
+// walk ends at it. A walk that leads on more times than the list holds aliases
+// has left some alias twice, so it never ends: the list loops, and the build
+// halts as the module is merged, whether or not anything names the alias.
+//
+// This restates, deliberately and in a form of its own, the walk the topology
+// build performs as it merges a module: it counts steps where the build keeps
+// the aliases it has left. The properties hold the build's targets to these,
+// and an account calling the build's walk would agree with any defect in it.
+func exportsReached(imports []moduleImport, isNode map[string]bool) (map[string]string, bool) {
+	out := map[string]string{}
+	for _, m := range imports {
+		list := map[string]string{}
+		for _, e := range m.document.exports {
+			list[qualify(m.name, e[0])] = qualify(m.name, e[1])
+		}
+		for _, e := range m.document.exports {
+			at := qualify(m.name, e[1])
+			for steps := 0; !isNode[at]; steps++ {
+				next, alias := list[at]
+				if !alias || next == at {
+					break
+				}
+				if steps == len(list) {
+					return nil, true
+				}
+				at = next
+			}
+			out[qualify(m.name, e[0])] = at
+		}
+	}
+	return out, false
 }
 
 // The documents, rendered from the drawn model. Every key and string is

@@ -22,7 +22,9 @@ import (
 // its documents describe: the components it holds, the connections between
 // them, and the order of both. Each drawn composition is built through the
 // topology build and the graph assembly, from its documents, and compared with
-// the expected graph the generator states independently of the build.
+// the expected graph the generator states independently of the build. A
+// composition whose module's export list loops is held to the halt the
+// topology build makes of it instead, since it draws no graph.
 
 // compositionBuild is what one composition builds to.
 type compositionBuild struct {
@@ -31,15 +33,19 @@ type compositionBuild struct {
 }
 
 // buildComposition builds a composition's documents through the topology build
-// and the graph assembly, failing the property where either halts: every drawn
-// composition is one both accept.
+// and the graph assembly, and reports whether the composition built. Every
+// drawn composition is one both accept, but one whose expected graph records a
+// module's export list that loops, which the topology build refuses as it
+// merges that module. The property fails where either halts on a composition
+// it accepts, and where the topology build ends otherwise than with
+// reexport-cycle on one it refuses.
 //
 // The documents reach the build as a topology test hands them over, through
 // propgen.DocumentInputs; the build is called here rather than through the
 // topology tests' own builder, which an external package cannot reach. Each
 // module the Aggregate imports is served from the composition by the reference
 // the import names.
-func buildComposition(t *rapid.T, c propgen.Composition) compositionBuild {
+func buildComposition(t *rapid.T, c propgen.Composition) (compositionBuild, bool) {
 	t.Helper()
 	res, release := propgen.DocumentInputs(t, c.Aggregate, c.Release)
 	lookup := resolver.CatalogLookup{Component: propgen.CompositionCatalog()}
@@ -57,6 +63,12 @@ func buildComposition(t *rapid.T, c propgen.Composition) compositionBuild {
 		CatalogLookup:    lookup,
 		LoadSubAggregate: loader,
 	})
+	if c.Expected.ExportsLoop {
+		if !errors.Is(err, topology.ErrReexportCycle()) {
+			t.Fatalf("the topology build ended with %v on a composition whose module's export list loops, want reexport-cycle\n%s", err, documents(c))
+		}
+		return compositionBuild{}, false
+	}
 	if err != nil {
 		t.Fatalf("the topology build halted on a composition it accepts: %v\n%s", err, documents(c))
 	}
@@ -68,7 +80,7 @@ func buildComposition(t *rapid.T, c propgen.Composition) compositionBuild {
 	if err != nil {
 		t.Fatalf("the graph assembly halted on a composition it accepts: %v\n%s", err, documents(c))
 	}
-	return compositionBuild{topology: topo, graph: graph}
+	return compositionBuild{topology: topo, graph: graph}, true
 }
 
 // documents prints a composition's documents for a failure message.
@@ -131,7 +143,10 @@ func TestGraphNodesAreTheAuthoredActiveComponents(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		c := propgen.Compositions().Draw(t, "composition")
-		b := buildComposition(t, c)
+		b, built := buildComposition(t, c)
+		if !built {
+			return
+		}
 		want := set(c.Expected.Nodes)
 		if got := b.graph.Spec.Nodes.Keys(); !maps.Equal(set(got), want) {
 			t.Fatalf("graph nodes %q, want the active components %q\n%s", got, c.Expected.Nodes, documents(c))
@@ -154,7 +169,10 @@ func TestGraphEdgesAreTheAuthoredConnections(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		c := propgen.Compositions().Draw(t, "composition")
-		b := buildComposition(t, c)
+		b, built := buildComposition(t, c)
+		if !built {
+			return
+		}
 		want := multiset(c.Expected.Edges)
 		topo, graph := topologyEdges(b.topology.Edges), graphEdges(b.graph.Spec.Edges)
 		if !maps.Equal(multiset(topo), want) {
@@ -201,7 +219,10 @@ func TestGraphEdgesFollowAuthorOrder(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		c := propgen.Compositions().Draw(t, "composition")
-		b := buildComposition(t, c)
+		b, built := buildComposition(t, c)
+		if !built {
+			return
+		}
 		if got := b.graph.Spec.Nodes.Keys(); !slices.Equal(got, c.Expected.Nodes) {
 			t.Fatalf("graph nodes in the order %q, want %q\n%s", got, c.Expected.Nodes, documents(c))
 		}
