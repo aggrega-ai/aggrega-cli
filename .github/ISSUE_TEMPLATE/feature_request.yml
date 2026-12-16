@@ -1,0 +1,17 @@
+name: Feature request
+description: Something you want to do with Aggrega that it does not do yet.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you want to do
+    validations:
+      required: false
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today
+      description: How you get there now, and where that falls short.
+    validations:
+      required: false

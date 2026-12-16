@@ -1,0 +1,40 @@
+name: Bug report
+description: Something the aggrega command does that it should not, or fails to do.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: version
+    attributes:
+      label: Output of `aggrega version`
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: The command you ran
+      description: The full command line, with its flags.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: A minimal input that shows it
+      description: The smallest Aggregate, Release or other entity that reproduces the problem.
+      render: yaml
+    validations:
+      required: false
+  - type: textarea
+    id: output
+    attributes:
+      label: The output
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+    validations:
+      required: false

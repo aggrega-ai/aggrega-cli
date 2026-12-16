@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ask a question
+    url: https://github.com/aggrega-ai/aggrega-cli/discussions/categories/q-a
+    about: Ask and answer questions in Discussions.
+  - name: Report a security vulnerability
+    url: https://github.com/aggrega-ai/aggrega-cli/security/policy
+    about: Report a vulnerability privately, not in a public issue.
