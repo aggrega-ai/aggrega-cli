@@ -118,6 +118,8 @@ states what is proved, of what, and what is not covered.
 - [Compatibility](https://aggrega.ai/docs/language-reference/compatibility/) —
   what a release promises for the schemas, the commands and flags, the
   assistant tools, the error codes and the plugin kits.
+- [About Aggrega](https://aggrega.ai/about/) — who builds it, how to reach them and how to
+  report a problem.
 - [Building](#building) and [Testing](#testing) below — building and testing the
   compiler from this repository.
 
