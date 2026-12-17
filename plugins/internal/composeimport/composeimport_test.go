@@ -544,11 +544,12 @@ func TestTheSourcesFactsAreTranslatedIntoTheDrafts(t *testing.T) {
 // TestAHelmDraftNamesEachCredentialItCannotDeliver imports notesSource, whose
 // API reads the database's secret as DATABASE_PASSWORD, and requires, for helm,
 // one credential-not-delivered warning naming the service, the variable, the
-// secret and the Release's comment; for compose, which delivers the secret, and
-// for no target, none. A service with no environment imports with none.
+// secret and the Release's comment, and for arm the same with its two Azure
+// realizations; for compose, terraform and cloudformation, which deliver the
+// secret, and for no target, none. A service with no environment imports with none.
 //
-// 🔴 PLANTED DEFECT: in connect (translate.go), compare target to "compose"
-// instead of helmTarget: the helm case finds no warning and fails.
+// 🔴 PLANTED DEFECT: in undeliveredReason (translate.go), return "" for "helm":
+// the helm case finds no warning and fails; likewise "arm" for the arm case.
 func TestAHelmDraftNamesEachCredentialItCannotDeliver(t *testing.T) {
 	t.Parallel()
 	run := func(target, source string) aggrega.ImportOutput {
@@ -576,7 +577,20 @@ func TestAHelmDraftNamesEachCredentialItCannotDeliver(t *testing.T) {
 			t.Errorf("severity %q, want warn", got[0].Severity)
 		}
 	})
-	for _, target := range []string{"compose", ""} {
+	t.Run("arm names the variable, the secret and the two realizations", func(t *testing.T) {
+		t.Parallel()
+		got := codes(run("arm", notesSource), "credential-not-delivered")
+		if len(got) != 1 {
+			t.Fatalf("want one credential-not-delivered warning, got %v", got)
+		}
+		for _, want := range []string{"DATABASE_PASSWORD", "service api", "POSTGRES_PASSWORD", "release.yaml",
+			"arm/server-container-apps", "arm/server-app-service"} {
+			if !strings.Contains(got[0], want) {
+				t.Errorf("the warning %q does not name %q", got[0], want)
+			}
+		}
+	})
+	for _, target := range []string{"compose", "terraform", "cloudformation", ""} {
 		t.Run("target "+target+" delivers it and warns of nothing", func(t *testing.T) {
 			t.Parallel()
 			if got := codes(run(target, notesSource), "credential-not-delivered"); len(got) > 0 {

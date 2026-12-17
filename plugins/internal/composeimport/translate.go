@@ -70,7 +70,7 @@ type candidate struct {
 //     have not already been read from; otherwise the variable is not read.
 //
 // A variable read as none of these is left in the comment above the service's
-// entry in the Release, as the source writes it. Where the target is helm, a
+// entry in the Release, as the source writes it. Where the target is helm or arm, a
 // variable that reads a secret of the project on a Server is left there too,
 // and each is returned as a credential-not-delivered warning.
 func translate(in aggrega.ImportInput, read []*project, types map[*service]string, referenced map[*service]bool) []aggrega.Diagnostic {
@@ -137,9 +137,9 @@ func connect(target string, p *project, s *service, typ string) []aggrega.Diagno
 				if !secret.Form(target).ByName {
 					s.secrets = append(s.secrets, secret)
 					s.translated[e.name] = true
-				} else if target == helmTarget {
+				} else if why := undeliveredReason(target); why != "" {
 					diags = append(diags, aggrega.Diagnostic{Severity: "warn", Code: "credential-not-delivered",
-						Message: notDeliveredMessage(s, e.name, variable), SourceRef: s.ref})
+						Message: notDeliveredMessage(s, e.name, variable, why), SourceRef: s.ref})
 				}
 			}
 			continue
@@ -173,17 +173,30 @@ func connect(target string, p *project, s *service, typ string) []aggrega.Diagno
 	return diags
 }
 
-// helmTarget is the import target whose Kubernetes realization of a Server takes
-// a credential only as a value written into the Deployment.
-const helmTarget = "helm"
+// undeliveredReason is why the draft for target leaves a secret a Server reads
+// undelivered, in the reader's terms, and empty for a target whose drafts
+// deliver it or whose reason is not known. It is the one place a target is
+// decided to leave such a secret, and connect's one reader of it.
+func undeliveredReason(target string) string {
+	switch target {
+	case "helm":
+		return "the Kubernetes realization of core/compute/server takes a credential only as a value written " +
+			"into the Deployment"
+	case "arm":
+		return "of the Azure realizations of core/compute/server, arm/server-container-apps reads a Key Vault " +
+			"secret attached to the component and arm/server-app-service reads none, and the draft's Manifest " +
+			"leaves the choice between them to you"
+	}
+	return ""
+}
 
 // notDeliveredMessage tells the author that the variable of service s reads the
-// secret variable and that the helm draft leaves it for the Release.
-func notDeliveredMessage(s *service, name, variable string) string {
-	return "the variable " + name + " of service " + s.name + " reads the secret " + variable + ", and the helm " +
-		"draft does not deliver it: the Kubernetes realization of core/compute/server takes a credential only as a " +
-		"value written into the Deployment, so " + name + " is left in the comment above " + s.key + " in " +
-		"release.yaml for you to supply; the rest of the draft is unchanged"
+// secret variable and that the draft for the target leaves it for the Release,
+// for the reason why.
+func notDeliveredMessage(s *service, name, variable, why string) string {
+	return "the variable " + name + " of service " + s.name + " reads the secret " + variable + ", and the draft " +
+		"does not deliver it: " + why + "; " + name + " is left in the comment above " + s.key + " in " +
+		"release.yaml for you to supply, and the rest of the draft is unchanged"
 }
 
 // deliver records that the connection from s to c's producer delivers the
