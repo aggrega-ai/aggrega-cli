@@ -25,7 +25,13 @@ func TestAnAnswerToASecretIsAName(t *testing.T) {
 		{"langflow-admin", true},
 		{"dify.credentials", true},
 		{strings.Repeat("a", 253), true},
+		// A resource's identifier written as segments joined by a slash or a colon.
+		{"/subscriptions/s1/resourceGroups/g/providers/Microsoft.KeyVault/vaults/v/secrets/db-password", true},
+		{"arn:aws:secretsmanager:eu-west-1:123456789012:secret:db-password-AbCdEf", true},
 		{"", false},
+		{"/", false},
+		{"/has space/x", false},
+		{"/trailing/", false},
 		{"sk-PLANTED/value+==", false},
 		{"${OPENAI-API-KEY}", false},
 		{"$OPENAI_API_KEY", false},
@@ -211,5 +217,35 @@ func TestTheDefaultAnswersFileSitsBesideTheSource(t *testing.T) {
 	}
 	if got, want := DefaultAnswersPath(file), filepath.Join(dir, AnswersFileName); got != want {
 		t.Errorf("for a file the answers file is %s, want %s", got, want)
+	}
+}
+
+// TestASecretsQuestionCarriesTheFormTheDraftNames holds that a secret's question
+// is its schema's description followed by the comment the draft writes above its
+// key, which names the form the draft's target takes, while any other value's
+// question stays the description alone, and that no sentence the host writes
+// names a provider or a product.
+func TestASecretsQuestionCarriesTheFormTheDraftNames(t *testing.T) {
+	t.Parallel()
+	const comment = "Left for the Release, since the source cannot supply it: the resource ID of the vault secret holding the password."
+	secret := Owed{Description: "Where the secret comes from.", Comment: comment, Sensitive: true}
+	if got, want := secret.Question(), "Where the secret comes from. "+comment; got != want {
+		t.Errorf("a secret's Question() = %q, want %q", got, want)
+	}
+	plain := Owed{Description: "The model.", Comment: comment}
+	if got := plain.Question(); got != "The model." {
+		t.Errorf("a value that is no secret's Question() = %q, want its description alone", got)
+	}
+	bare := Owed{Description: "Where the secret comes from.", Sensitive: true}
+	if got := bare.Question(); got != "Where the secret comes from." {
+		t.Errorf("a secret with no draft comment: Question() = %q, want its description alone", got)
+	}
+	for name, sentence := range map[string]string{"answersHeader": answersHeader, "secretAdvice": secretAdvice,
+		"secretAnswerRefusal": secretAnswerRefusal, "SecretAnswerError": (&SecretAnswerError{}).Error()} {
+		for _, word := range []string{"Kubernetes", "Key Vault", "Azure", "AWS"} {
+			if strings.Contains(sentence, word) {
+				t.Errorf("%s names %q, a provider's word the host does not hold: %s", name, word, sentence)
+			}
+		}
 	}
 }

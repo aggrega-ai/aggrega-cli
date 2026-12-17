@@ -59,8 +59,13 @@ func (o Owed) Key() string { return RenderKey(o.Keys) }
 // Question is the sentence an owed value is described by: its schema's whole
 // description where the schema gives one; otherwise the comment the draft writes
 // above its key, where there is one; and otherwise what the schema says it takes.
+// A secret's question also carries that comment, after the description: the
+// description says what the value is for every target, the comment says the form
+// the drafted target takes it in.
 func (o Owed) Question() string {
 	switch {
+	case o.Description != "" && o.Sensitive && o.Comment != "":
+		return o.Description + " " + o.Comment
 	case o.Description != "":
 		return o.Description
 	case o.Comment != "":
@@ -71,8 +76,8 @@ func (o Owed) Question() string {
 
 // secretAdvice is what a person answering a secret's value is told before they
 // answer it.
-const secretAdvice = "This is a secret: answer with where it comes from — a variable name, ${NAME}, or the name " +
-	"of a Kubernetes Secret — never the secret itself."
+const secretAdvice = "This is a secret: answer with where it comes from — a variable name, ${NAME}, or the form its " +
+	"description names — never the secret itself."
 
 // SecretAdvice is what anyone answering the owed value is told its answer must
 // be, where it is a secret's, and empty otherwise. It is the one sentence every

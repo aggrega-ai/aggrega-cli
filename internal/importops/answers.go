@@ -33,7 +33,7 @@ import (
 // named no other: beside a source file, or inside a source directory.
 //
 // It holds the values the drafts leave empty that no source can hold — an
-// application's image, an owner's email, the name of a Secret — keyed by the
+// application's image, an owner's email, the name of a secret resource — keyed by the
 // drafted file and the key path inside it, so a later import of the same source,
 // and a sync, read them from here and ask nothing. It never holds a secret: the
 // key of a secret asks where the secret comes from, and only a name is accepted
@@ -99,7 +99,7 @@ type SecretAnswerError struct {
 func (e *SecretAnswerError) Error() string {
 	return fmt.Sprintf("the answers file %s answers %s in %s with something that is not a name, and the value there "+
 		"is a secret's: it names where the secret comes from — a variable name such as OPENAI_API_KEY, a reference "+
-		"such as ${OPENAI_API_KEY}, or the name of a Kubernetes Secret — and never holds the secret itself; replace "+
+		"such as ${OPENAI_API_KEY}, or the form the key's own description names — and never holds the secret itself; replace "+
 		"it with a name; nothing was written", e.Answers, e.Key, e.File)
 }
 
@@ -226,30 +226,39 @@ func (g *GivenAnswers) Advice(o Owed) string {
 	return o.SecretAdvice()
 }
 
-// answerVariableName, answerVariableReference and answerKubernetesName are the
-// three names a secret's answer may be.
+// answerVariableName, answerVariableReference, answerKubernetesName and
+// answerLocator are the four shapes a secret's answer may take. The last is a
+// resource's identifier: segments of letters, digits, full stops, underscores
+// and hyphens joined by slashes or colons, as a path or a qualified identifier
+// is written, which a variable's or an object's name never is.
 var (
 	answerVariableName      = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	answerVariableReference = regexp.MustCompile(`^\$\{[A-Za-z_][A-Za-z0-9_]*\}$`)
 	answerKubernetesName    = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`)
+	answerLocator           = regexp.MustCompile(`^/?[A-Za-z0-9_.\-]+([/:][A-Za-z0-9_.\-]+)+$`)
 )
+
+// answerLocatorMax is the longest identifier a secret's answer may be.
+const answerLocatorMax = 1024
 
 // kubernetesNameMax is the longest name a Kubernetes object takes.
 const kubernetesNameMax = 253
 
 // AnswerIsAName reports whether an answer is a name a secret's value may be: a
-// variable name, a reference to a variable written ${NAME}, or the name of a
-// Kubernetes object. Anything else is refused as a secret's answer, so the
+// variable name, a reference to a variable written ${NAME}, the name of a
+// Kubernetes object, or a resource's identifier written as segments joined by
+// slashes or colons. Anything else is refused as a secret's answer, so the
 // answers file never carries what may be the secret itself.
 func AnswerIsAName(answer string) bool {
 	return answerVariableName.MatchString(answer) || answerVariableReference.MatchString(answer) ||
-		(len(answer) <= kubernetesNameMax && answerKubernetesName.MatchString(answer))
+		(len(answer) <= kubernetesNameMax && answerKubernetesName.MatchString(answer)) ||
+		(len(answer) <= answerLocatorMax && answerLocator.MatchString(answer))
 }
 
 // secretAnswerRefusal is what a person answering a secret's question with
 // something that is not a name is told.
 const secretAnswerRefusal = "that is not a name: a secret's answer names where the secret comes from — a variable " +
-	"name, ${NAME}, or the name of a Kubernetes Secret — and never the secret itself"
+	"name, ${NAME}, or the form its description names — and never the secret itself"
 
 // readAnswers reads the answers file at path. A file that does not exist answers
 // nothing. Anything but a mapping of drafted file paths, each to a mapping of key
@@ -473,7 +482,7 @@ func writeAnswer(content string, keys []string, answer string) (string, error) {
 const answersHeader = "Values the import could not draft from the source, keyed by the drafted file and the " +
 	"key path inside it. Write each one beside its key; an import of the same source, and a sync, read them " +
 	"from here and ask nothing. A secret is never written here: its key asks where the secret comes from — a " +
-	"variable name, ${NAME}, or the name of a Kubernetes Secret."
+	"variable name, ${NAME}, or the form the key's own comment names."
 
 // answersFileContent composes the answers file for the owed values from the file
 // as it stands, existing — empty where there is none — and reports whether it

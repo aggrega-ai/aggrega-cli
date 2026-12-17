@@ -32,10 +32,10 @@ import (
 // read from the import, deliberately: the cases pin the words a client shows, so
 // a change to either sentence fails here instead of travelling unseen.
 const (
-	wantSecretAdvice = "This is a secret: answer with where it comes from — a variable name, ${NAME}, or the name " +
-		"of a Kubernetes Secret — never the secret itself."
+	wantSecretAdvice = "This is a secret: answer with where it comes from — a variable name, ${NAME}, or the form its " +
+		"description names — never the secret itself."
 	wantSecretRefusal = "that is not a name: a secret's answer names where the secret comes from — a variable name, " +
-		"${NAME}, or the name of a Kubernetes Secret — and never the secret itself"
+		"${NAME}, or the form its description names — and never the secret itself"
 )
 
 // plantedSecret is an answer to the credential's origin that is not a name.

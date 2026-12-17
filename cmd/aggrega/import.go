@@ -222,7 +222,7 @@ keep it beside the drafts for as long as you mean to sync them.
 
 Some values no source can hold: the image of an application built from your
 own code, the email of an owner account, a model the source does not name, the
-name of a Kubernetes Secret. The drafts write each such value as an empty
+name of a secret resource. The drafts write each such value as an empty
 string under a comment saying what it is. After drafting, import reads every
 drafted document against its own schema and against the catalog schema of each
 Component, Feature and connection it declares, and lists every value still
@@ -250,7 +250,8 @@ and holds no answer.
 
 The answers file never holds a secret. A secret's value — one its schema marks
 sensitive — is answered with where the secret comes from: a variable name, a
-reference such as ${OPENAI_API_KEY}, or the name of a Kubernetes Secret.
+reference such as ${OPENAI_API_KEY}, or the form the key's own comment names for the
+target drafted.
 Anything else is refused, naming the key and never the answer, and nothing is
 written.
 

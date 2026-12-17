@@ -404,7 +404,7 @@ var importToolSpec = toolSpec{
 		"diagnostics, one per construct, and an import it could not finish still drafts what it could — read " +
 		"`halted` for that outcome and the diagnostics beside it for what stopped it. Values no source can hold " +
 		"— an application's image, an owner's email, a model the source does not name, the name of a " +
-		"Kubernetes Secret — are drafted as empty strings, and the import lists every value still empty where " +
+		"secret resource — are drafted as empty strings, and the import lists every value still empty where " +
 		"the drafted document's own schema, or the catalog schema of a Component, Feature or connection it " +
 		"declares, says one is supplied. They are answered from the answers file — the one `answers` names, " +
 		"relative to the workspace root or absolute as every path here is named, or without it the one the " +
@@ -412,7 +412,7 @@ var importToolSpec = toolSpec{
 		"source directory — which holds, under each drafted file's path, the key path inside it and its answer, " +
 		"and the answers are written into the drafts; an answer for a key these drafts do not leave empty is kept " +
 		"in the file and not applied, so one answers file serves every target. A secret's answer is the name of where it comes from — a " +
-		"variable name, ${NAME}, or a Kubernetes Secret's name — and anything else is refused with nothing " +
+		"variable name, ${NAME}, or the form the key's own comment names for the target drafted — and anything else is refused with nothing " +
 		"written. Nothing is ever asked here: every value still owed comes back in the answer's `owed` — the " +
 		"file, the `key` leading to it as a list, the `question` saying what it is, whether it is `sensitive`, " +
 		"and on a secret's value its `secret_advice` — and as a warning diagnostic naming the file, the key and " +
