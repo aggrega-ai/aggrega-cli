@@ -541,6 +541,58 @@ func TestTheSourcesFactsAreTranslatedIntoTheDrafts(t *testing.T) {
 	}
 }
 
+// TestAHelmDraftNamesEachCredentialItCannotDeliver imports notesSource, whose
+// API reads the database's secret as DATABASE_PASSWORD, and requires, for helm,
+// one credential-not-delivered warning naming the service, the variable, the
+// secret and the Release's comment; for compose, which delivers the secret, and
+// for no target, none. A service with no environment imports with none.
+//
+// 🔴 PLANTED DEFECT: in connect (translate.go), compare target to "compose"
+// instead of helmTarget: the helm case finds no warning and fails.
+func TestAHelmDraftNamesEachCredentialItCannotDeliver(t *testing.T) {
+	t.Parallel()
+	run := func(target, source string) aggrega.ImportOutput {
+		return Import(aggrega.ImportInput{Format: Format, Bytes: []byte(source), Catalog: translatingCatalog,
+			Target: target}, hostParse)
+	}
+	t.Run("helm names the variable and the secret", func(t *testing.T) {
+		t.Parallel()
+		out := run("helm", notesSource)
+		var got []aggrega.Diagnostic
+		for _, d := range out.Diagnostics {
+			if d.Code == "credential-not-delivered" {
+				got = append(got, d)
+			}
+		}
+		if len(got) != 1 {
+			t.Fatalf("want one credential-not-delivered warning, got %+v", out.Diagnostics)
+		}
+		for _, want := range []string{"DATABASE_PASSWORD", "service api", "POSTGRES_PASSWORD", "release.yaml"} {
+			if !strings.Contains(got[0].Message, want) {
+				t.Errorf("the warning %q does not name %q", got[0].Message, want)
+			}
+		}
+		if got[0].Severity != "warn" {
+			t.Errorf("severity %q, want warn", got[0].Severity)
+		}
+	})
+	for _, target := range []string{"compose", ""} {
+		t.Run("target "+target+" delivers it and warns of nothing", func(t *testing.T) {
+			t.Parallel()
+			if got := codes(run(target, notesSource), "credential-not-delivered"); len(got) > 0 {
+				t.Errorf("target %q warned: %v", target, got)
+			}
+		})
+	}
+	t.Run("a service with no environment", func(t *testing.T) {
+		t.Parallel()
+		out := run("helm", "services:\n  api:\n    image: ghcr.io/example/notes-api:2.3.0\n")
+		if out.Error != "" || len(codes(out, "credential-not-delivered")) > 0 {
+			t.Errorf("want a clean import, got %q %+v", out.Error, out.Diagnostics)
+		}
+	})
+}
+
 // TestTheHostPortAServicePublishesIsDraftedForCompose imports an API whose ports
 // entry publishes 9000 on the host for its container's 8080, and one whose
 // entry states the container's port alone, for compose, for helm and for no

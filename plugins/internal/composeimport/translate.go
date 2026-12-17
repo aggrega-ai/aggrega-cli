@@ -70,8 +70,11 @@ type candidate struct {
 //     have not already been read from; otherwise the variable is not read.
 //
 // A variable read as none of these is left in the comment above the service's
-// entry in the Release, as the source writes it.
-func translate(in aggrega.ImportInput, read []*project, types map[*service]string, referenced map[*service]bool) {
+// entry in the Release, as the source writes it. Where the target is helm, a
+// variable that reads a secret of the project on a Server is left there too,
+// and each is returned as a credential-not-delivered warning.
+func translate(in aggrega.ImportInput, read []*project, types map[*service]string, referenced map[*service]bool) []aggrega.Diagnostic {
+	var diags []aggrega.Diagnostic
 	for _, p := range read {
 		for _, s := range p.services {
 			s.translated = map[string]bool{}
@@ -108,15 +111,18 @@ func translate(in aggrega.ImportInput, read []*project, types map[*service]strin
 			}
 		}
 		for _, s := range p.services {
-			connect(in.Target, p, s, types[s])
+			diags = append(diags, connect(in.Target, p, s, types[s])...)
 		}
 	}
+	return diags
 }
 
 // connect reads the variables of s that name another service of p, or a value
 // another service publishes, and the references to a variable a secret of p is
-// read from, as translate describes.
-func connect(target string, p *project, s *service, typ string) {
+// read from, as translate describes. It returns a warning for each variable of s
+// that reads a secret the helm target cannot deliver.
+func connect(target string, p *project, s *service, typ string) []aggrega.Diagnostic {
+	var diags []aggrega.Diagnostic
 	used := map[candidate]bool{}
 	var deferred []envVar
 	for _, e := range s.env {
@@ -131,6 +137,9 @@ func connect(target string, p *project, s *service, typ string) {
 				if !secret.Form(target).ByName {
 					s.secrets = append(s.secrets, secret)
 					s.translated[e.name] = true
+				} else if target == helmTarget {
+					diags = append(diags, aggrega.Diagnostic{Severity: "warn", Code: "credential-not-delivered",
+						Message: notDeliveredMessage(s, e.name, variable), SourceRef: s.ref})
 				}
 			}
 			continue
@@ -161,6 +170,20 @@ func connect(target string, p *project, s *service, typ string) {
 			used[keyOf(left[0])] = true
 		}
 	}
+	return diags
+}
+
+// helmTarget is the import target whose Kubernetes realization of a Server takes
+// a credential only as a value written into the Deployment.
+const helmTarget = "helm"
+
+// notDeliveredMessage tells the author that the variable of service s reads the
+// secret variable and that the helm draft leaves it for the Release.
+func notDeliveredMessage(s *service, name, variable string) string {
+	return "the variable " + name + " of service " + s.name + " reads the secret " + variable + ", and the helm " +
+		"draft does not deliver it: the Kubernetes realization of core/compute/server takes a credential only as a " +
+		"value written into the Deployment, so " + name + " is left in the comment above " + s.key + " in " +
+		"release.yaml for you to supply; the rest of the draft is unchanged"
 }
 
 // deliver records that the connection from s to c's producer delivers the

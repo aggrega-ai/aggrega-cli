@@ -236,7 +236,7 @@ func Import(in aggrega.ImportInput, parse func(syntax string, source []byte) (js
 			types[s], referenced[s] = entity.Name, entity.Mode == "reference"
 		}
 	}
-	translate(in, read, types, referenced)
+	out.Diagnostics = append(out.Diagnostics, translate(in, read, types, referenced)...)
 	hints := map[*service][]string{}
 	for _, p := range read {
 		for _, s := range p.services {
