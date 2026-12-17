@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+#
+# The boundary declares a namespace the shipped helm claim covers on artifacts-only
+# input and an image registry it does not.
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: ns-release-namespaced
+  environment: local
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate.yaml
+  manifest: ./manifest.yaml
+  boundaries:
+    app-ns:
+      directory: ./dist/app
+      annotations:
+        aggrega.ai/namespace: "app-zone"
+        aggrega.ai/image-registry: "registry.example.org"
+      components:
+        app: {}

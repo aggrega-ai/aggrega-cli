@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata: { name: annapp-artifacts, version: "1.0.0" }
+spec:
+  capability: helm
+  implements: core/annapp
+  provides:
+    host: "{{ .context.instance_id }}"
+  # Artifacts and nothing else, so this node's whole output is imported artifact
+  # documents. One namespaced resource writes no namespace, one pins its own, and
+  # one cluster-scoped resource has none to write.
+  artifacts:
+    app-config.yaml: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: {{ .context.instance_id }}-app-config
+      data:
+        SERVICE: {{ .context.instance_id }}
+    pinned-config.yaml: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: {{ .context.instance_id }}-pinned-config
+        namespace: kube-system
+      data:
+        SERVICE: {{ .context.instance_id }}
+    reader-role.yaml: |
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata:
+        name: {{ .context.instance_id }}-reader
+      rules: []

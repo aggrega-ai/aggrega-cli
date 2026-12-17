@@ -374,13 +374,16 @@ func renderSynthFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNodeO
 // splices the host-computed build provenance into the manifest's metadata via the
 // shared placer, using the default "{{"/"}}" delimiters (helm's artifact bodies
 // carry no surviving downstream template syntax, so a template-output parse
-// failure is a hard authoring error). Entries are placed in author order.
+// failure is a hard authoring error). The namespace the node's Release declares
+// is then written into each namespaced resource that names none, through the
+// placement a chart render uses. Entries are placed in author order.
 func placeArtifactsFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNodeOutput, error) {
 	if in.ArtifactsProjection == nil {
 		return rendercore.RenderNodeOutput{}, errors.New("helm-provider: render_node input carries no artifacts projection")
 	}
 	indent := in.Context.YAMLIndent
 	var out rendercore.RenderNodeOutput
+	files := make([]helmcore.ArtifactFile, 0, len(in.ArtifactsProjection.Entries))
 	for _, ent := range in.ArtifactsProjection.Entries {
 		body, warning, err := rendercore.SpliceArtifactProvenance(ent.Name, ent.Content, ent.Labels, ent.Annotations, true, indent, ent.SensitiveContent)
 		if err != nil {
@@ -389,7 +392,15 @@ func placeArtifactsFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNo
 		if warning != "" {
 			out.Diagnostics = append(out.Diagnostics, rendercore.ArtifactProvenanceSkippedDiagnostic(warning))
 		}
-		out.Files = append(out.Files, rendercore.RenderedFile{Path: ent.Name, Content: body})
+		files = append(files, helmcore.ArtifactFile{Name: ent.Name, Content: body, SensitiveContent: ent.SensitiveContent})
+	}
+	bodies, advisories, err := helmcore.PlaceArtifactNamespaces(rendercore.NamespaceFromAnnotations(rendercore.NodeContextFromInput(in).Annotations), files, indent)
+	if err != nil {
+		return rendercore.RenderNodeOutput{}, err
+	}
+	out.Diagnostics = append(out.Diagnostics, advisories...)
+	for i, ent := range in.ArtifactsProjection.Entries {
+		out.Files = append(out.Files, rendercore.RenderedFile{Path: ent.Name, Content: bodies[i]})
 	}
 	return out, nil
 }

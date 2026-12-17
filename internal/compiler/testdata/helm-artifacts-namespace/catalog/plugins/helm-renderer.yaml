@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+apiVersion: aggrega.ai/v1beta1
+kind: Plugin
+metadata:
+  name: helm
+  version: 1.0.0
+  pluginType: provider
+  description: Provider-rendering plugin for the helm provider.
+spec:
+  abiVersion: v1beta1
+  provider:
+    capabilities:
+      - helm
+    # The support claim this corpus turns on, as the shipped helm provider's: the
+    # namespace key is read on all three input kinds, and the image registry key
+    # only where this provider builds the pod itself. The second entry is the
+    # positive control: an authored key the claim does not cover on artifacts-only
+    # input is still advised beside the one it covers.
+    wellKnownAnnotations:
+      - key: aggrega.ai/namespace
+        purpose: Kubernetes namespace the boundary's resources render into.
+        defaultBehavior: No namespace field is injected; resources inherit the apply-time context namespace.
+        scope:
+          - sourced
+          - synthesized
+          - artifactsStandalone
+      - key: aggrega.ai/image-registry
+        purpose: Registry prefix prepended to container image references.
+        defaultBehavior: No prefix; images render with their authored references.
+        scope:
+          - synthesized
+    # The input kinds this provider renders.
+    contract:
+      inputKinds:
+        sourced: true
+        synthesized: true
+        artifactsStandalone: true
+      boundaryAssembly: none
+      reusableInstance: true
+      omits: true
+  exports:
+    - name: render_node
+  runtime:
+    maxMemoryPages: 4096
+    # Generous per-call cap so guest runtime initialization completes even where
+    # the host runs the Wasm engine without native code generation (a sandboxed
+    # environment that denies executable memory falls back to slow interpretation).
+    timeoutMs: 300000

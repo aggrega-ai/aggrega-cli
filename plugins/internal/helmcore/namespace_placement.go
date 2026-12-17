@@ -15,8 +15,9 @@ import (
 )
 
 // namespacePlacement writes the namespace a node's Release declares into the
-// resources of a chart render that need one and name none, which is where a Helm
-// install with that release namespace puts them.
+// resources of a chart render, or of the artifact files a Recipe or Feature adds
+// ([PlaceArtifactNamespaces]), that need one and name none, which is where a Helm
+// install with that release namespace, or an apply into it, puts them.
 //
 // A resource is placed when its kind is namespaced and its document writes no
 // metadata.namespace, or writes it empty or null, which names none either. A
@@ -41,13 +42,17 @@ type namespacePlacement struct {
 	advised map[advisedKind]bool
 	// advisories is what the render reports, in the order it met each kind.
 	advisories []renderctx.Diagnostic
+	// scopeSource names, in an advisory, where a custom kind's scope would have
+	// been declared: "this chart's render" for a chart, the node's artifacts for
+	// the files a Recipe or Feature adds.
+	scopeSource string
 }
 
 // newNamespacePlacement prepares the placement of one render's documents into
 // namespace, classifying their kinds by scopes. An empty namespace yields a
 // placement that places nothing.
 func newNamespacePlacement(namespace string, scopes kindScopes, indent int) *namespacePlacement {
-	p := &namespacePlacement{namespace: namespace, indent: indent, scopes: scopes}
+	p := &namespacePlacement{namespace: namespace, indent: indent, scopes: scopes, scopeSource: "this chart's render"}
 	if namespace == "" {
 		return p
 	}
@@ -117,9 +122,9 @@ func (p *namespacePlacement) advise(gk groupKind, recognisable bool) {
 			group = "the core API group"
 		}
 		message = fmt.Sprintf("resources of kind %q in %s write no namespace and are left without one rather than placed in namespace %q: "+
-			"the kind is not one the Kubernetes API serves itself, and no CustomResourceDefinition in this chart's render gives it a single scope, "+
+			"the kind is not one the Kubernetes API serves itself, and no CustomResourceDefinition in %s gives it a single scope, "+
 			"so whether it is namespaced is not known when the build runs, and they land wherever the tool applying the output places them",
-			gk.kind, group, p.namespace)
+			gk.kind, group, p.namespace, p.scopeSource)
 	} else {
 		message = fmt.Sprintf("resources of kind %q whose documents name no apiVersion write no namespace and are left without one rather than placed in namespace %q: "+
 			"with no API group to read, whether the kind is namespaced is not known when the build runs, "+
@@ -165,4 +170,77 @@ func encodeRenderedDocument(doc *yaml.Node, indent int) ([]byte, error) {
 	}
 	_ = enc.Close()
 	return buf.Bytes(), nil
+}
+
+// ArtifactFile is one file a Recipe or Feature adds as an artifact: the name it is
+// emitted under, for a refusal to name, and its evaluated content.
+type ArtifactFile struct {
+	Name    string
+	Content []byte
+	// SensitiveContent marks content a template produced from a value an author
+	// declared sensitive, so a refusal withholds the parser's text.
+	SensitiveContent bool
+}
+
+// PlaceArtifactNamespaces places the namespace a node's Release declares into the
+// resources of the node's artifact files that need one and name none, by the same
+// placement and the same classification a chart render uses: a namespaced kind
+// writing no namespace is placed, one writing a namespace keeps it, a
+// cluster-scoped kind is left without one, and a kind neither the Kubernetes API
+// nor a CustomResourceDefinition among the node's artifacts classifies is left and
+// reported once per kind.
+//
+// The kinds are classified over every document of every file before any is
+// placed, so a definition in one file classifies a resource in another. A file
+// that needs no placement keeps its bytes as written. A file in which a resource
+// is placed is written again document by document at indent, the encoding a
+// chart render writes its placed documents in. It returns the files' content in
+// the order given, and does nothing where namespace is empty. A file whose
+// documents are not resource mappings halts, naming the file.
+func PlaceArtifactNamespaces(namespace string, files []ArtifactFile, indent int) ([][]byte, []renderctx.Diagnostic, error) {
+	out := make([][]byte, len(files))
+	for i, f := range files {
+		out[i] = f.Content
+	}
+	if namespace == "" {
+		return out, nil, nil
+	}
+
+	split := make([][]renderedDocument, len(files))
+	var roots []*yaml.Node
+	for i, f := range files {
+		docs, err := splitRenderedDocuments(f.Content, indent)
+		if err != nil {
+			return nil, nil, rendercore.ArtifactNotYAML("", f.Name, err, f.SensitiveContent)
+		}
+		split[i] = docs
+		for j := range docs {
+			roots = append(roots, docs[j].root())
+		}
+	}
+
+	placement := newNamespacePlacement(namespace, classifyKinds(roots), indent)
+	placement.scopeSource = "this node's artifacts"
+	for i, docs := range split {
+		placed := false
+		for j := range docs {
+			before := docs[j].namespace
+			if err := placement.place(&docs[j]); err != nil {
+				return nil, nil, fmt.Errorf("place a resource of artifact %q in namespace %q: %w", files[i].Name, namespace, err)
+			}
+			placed = placed || docs[j].namespace != before
+		}
+		if !placed {
+			continue
+		}
+		var body bytes.Buffer
+		for j := range docs {
+			if j > 0 {
+				body.WriteString("---\n")
+			}
+			body.Write(docs[j].content)
+		}
+		out[i] = body.Bytes()
+	}
+	return out, placement.advisories, nil
 }
