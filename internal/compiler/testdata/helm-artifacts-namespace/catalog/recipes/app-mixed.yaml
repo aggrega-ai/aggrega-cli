@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Cognitio s.r.l.
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata: { name: annapp-mixed, version: "1.0.0" }
+spec:
+  capability: helm
+  implements: core/annapp
+  provides:
+    host: "{{ .context.instance_id }}"
+  artifacts:
+    app-config.yaml: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: {{ .context.instance_id }}-app-config
+      data:
+        SERVICE: {{ .context.instance_id }}
+    run.sh: |
+      #!/bin/sh
+      echo "hello: world"
+    list.yaml: |
+      - a
+      - b

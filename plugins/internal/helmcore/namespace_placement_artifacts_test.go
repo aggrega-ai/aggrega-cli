@@ -139,24 +139,32 @@ func TestPlaceArtifacts_NoDeclaredNamespaceLeavesEveryByteAsWritten(t *testing.T
 	}
 }
 
-// TestPlaceArtifacts_MalformedYAMLHaltsNamingTheFile halts on a file that does not
-// parse, without a panic, naming the file.
-func TestPlaceArtifacts_MalformedYAMLHaltsNamingTheFile(t *testing.T) {
+// TestPlaceArtifacts_AFileHoldingNoResourceIsLeftAsWritten leaves a script body, a
+// YAML sequence, a bare scalar and text that is not YAML exactly as given, with
+// no halt and no advisory, while the resource beside them is placed and a
+// ConfigMap in the same node still classifies and places.
+func TestPlaceArtifacts_AFileHoldingNoResourceIsLeftAsWritten(t *testing.T) {
 	t.Parallel()
-	_, _, err := helmcore.PlaceArtifactNamespaces("shop", []helmcore.ArtifactFile{artifactFile("broken.yaml", "kind: [unclosed\n")}, 2)
-	if err == nil || !strings.Contains(err.Error(), `"broken.yaml"`) {
-		t.Fatalf("want a halt naming broken.yaml, got %v", err)
-	}
-}
-
-// TestPlaceArtifacts_ASensitiveFilesParserTextIsWithheld keeps the parser's text
-// out of the refusal for content produced from a sensitive value.
-func TestPlaceArtifacts_ASensitiveFilesParserTextIsWithheld(t *testing.T) {
-	t.Parallel()
-	f := artifactFile("broken.yaml", "kind: [hunter2\n")
-	f.SensitiveContent = true
-	_, _, err := helmcore.PlaceArtifactNamespaces("shop", []helmcore.ArtifactFile{f}, 2)
-	if err == nil || strings.Contains(err.Error(), "hunter2") {
-		t.Fatalf("want a halt withholding the content, got %v", err)
+	for name, body := range map[string]string{
+		"script":   "#!/bin/sh\necho \"hello: world\"\nexit 0\n",
+		"sequence": "- a\n- b\n",
+		"scalar":   "just text\n",
+		"notyaml":  "kind: [unclosed\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			out, adv, err := helmcore.PlaceArtifactNamespaces("shop", []helmcore.ArtifactFile{
+				artifactFile("odd", body), artifactFile("cm.yaml", configMapNoNamespace),
+			}, 2)
+			if err != nil || len(adv) != 0 {
+				t.Fatalf("err=%v advisories=%v; a file holding no resource must not halt or be reported", err, adv)
+			}
+			if string(out[0]) != body {
+				t.Errorf("the file changed: %q", out[0])
+			}
+			if !strings.Contains(string(out[1]), "  namespace: shop\n") {
+				t.Errorf("the ConfigMap beside it was not placed: %q", out[1])
+			}
+		})
 	}
 }

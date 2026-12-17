@@ -392,7 +392,7 @@ func placeArtifactsFromInput(in rendercore.RenderNodeInput) (rendercore.RenderNo
 		if warning != "" {
 			out.Diagnostics = append(out.Diagnostics, rendercore.ArtifactProvenanceSkippedDiagnostic(warning))
 		}
-		files = append(files, helmcore.ArtifactFile{Name: ent.Name, Content: body, SensitiveContent: ent.SensitiveContent})
+		files = append(files, helmcore.ArtifactFile{Name: ent.Name, Content: body})
 	}
 	bodies, advisories, err := helmcore.PlaceArtifactNamespaces(rendercore.NamespaceFromAnnotations(rendercore.NodeContextFromInput(in).Annotations), files, indent)
 	if err != nil {

@@ -16,6 +16,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline/pipelinetest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 func artifactsNamespaceInput(release string) pipelinetest.Input {
@@ -106,4 +107,41 @@ func TestHelmArtifactsNamespacePlacement_DeclaredNothingLeavesTheFilesAsWritten(
 func TestHelmArtifactsNamespacePlacement_PlacementIsDeterministic(t *testing.T) {
 	t.Parallel()
 	pipelinetest.AssertDeterministic(t, artifactsNamespaceInput("release-namespaced.yaml"))
+}
+
+// TestHelmArtifactsNamespacePlacement_AFileHoldingNoResourceBuildsBesideAConfigMap
+// builds a node whose artifacts are a ConfigMap, a shell script and a YAML
+// sequence. The script and the sequence hold no resource, so they are emitted as
+// written, and the ConfigMap beside them is still placed.
+func TestHelmArtifactsNamespacePlacement_AFileHoldingNoResourceBuildsBesideAConfigMap(t *testing.T) {
+	t.Parallel()
+	result := pipelinetest.Build(t, artifactsNamespaceInput("release-mixed.yaml"))
+
+	_, cm := emittedFile(t, result.Artifacts, "app-config.yaml")
+	if !strings.Contains(cm, "\n  namespace: app-zone\n") {
+		t.Errorf("the ConfigMap was not placed in app-zone:\n%s", cm)
+	}
+	_, script := emittedFile(t, result.Artifacts, "run.sh")
+	if !strings.HasPrefix(script, "#!/bin/sh\n") || strings.Contains(script, "app-zone") {
+		t.Errorf("the script changed:\n%s", script)
+	}
+	_, list := emittedFile(t, result.Artifacts, "list.yaml")
+	if strings.TrimSpace(list) != "- a\n- b" || strings.Contains(list, "app-zone") {
+		t.Errorf("the sequence changed:\n%s", list)
+	}
+}
+
+// TestHelmArtifactsNamespacePlacement_AnArtifactThatIsNotYAMLStillHalts keeps the
+// halt on an artifact that does not parse, with a namespace declared.
+func TestHelmArtifactsNamespacePlacement_AnArtifactThatIsNotYAMLStillHalts(t *testing.T) {
+	t.Parallel()
+	_, err := pipelinetest.BuildE(t, artifactsNamespaceInput("release-malformed.yaml"))
+	if err == nil {
+		t.Fatal("a malformed artifact built")
+	}
+	for _, want := range []string{`artifact "broken.yaml" template output is not valid YAML`} {
+		if text := err.Error() + "\n" + cerrors.CauseChain(err); !strings.Contains(text, want) {
+			t.Errorf("the halt does not say %q: %s", want, text)
+		}
+	}
 }

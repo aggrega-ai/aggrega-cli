@@ -173,13 +173,10 @@ func encodeRenderedDocument(doc *yaml.Node, indent int) ([]byte, error) {
 }
 
 // ArtifactFile is one file a Recipe or Feature adds as an artifact: the name it is
-// emitted under, for a refusal to name, and its evaluated content.
+// emitted under, for an error to name, and its evaluated content.
 type ArtifactFile struct {
 	Name    string
 	Content []byte
-	// SensitiveContent marks content a template produced from a value an author
-	// declared sensitive, so a refusal withholds the parser's text.
-	SensitiveContent bool
 }
 
 // PlaceArtifactNamespaces places the namespace a node's Release declares into the
@@ -196,7 +193,10 @@ type ArtifactFile struct {
 // is placed is written again document by document at indent, the encoding a
 // chart render writes its placed documents in. It returns the files' content in
 // the order given, and does nothing where namespace is empty. A file whose
-// documents are not resource mappings halts, naming the file.
+// documents are not all resource mappings — a script, a sequence, text that is
+// not YAML — holds no resource to place: it is returned as given, with nothing
+// placed and nothing reported, and what the provenance splice does with such a
+// file is decided before this runs.
 func PlaceArtifactNamespaces(namespace string, files []ArtifactFile, indent int) ([][]byte, []renderctx.Diagnostic, error) {
 	out := make([][]byte, len(files))
 	for i, f := range files {
@@ -211,7 +211,7 @@ func PlaceArtifactNamespaces(namespace string, files []ArtifactFile, indent int)
 	for i, f := range files {
 		docs, err := splitRenderedDocuments(f.Content, indent)
 		if err != nil {
-			return nil, nil, rendercore.ArtifactNotYAML("", f.Name, err, f.SensitiveContent)
+			continue
 		}
 		split[i] = docs
 		for j := range docs {
