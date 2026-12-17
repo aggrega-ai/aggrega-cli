@@ -136,7 +136,7 @@ func connect(target string, p *project, s *service, typ string) []aggrega.Diagno
 				secret := importer.Secret{Path: "features." + slotName(e.name), Variable: variable, Key: e.name,
 					Text: "the value " + s.key + " reads as " + e.name}
 				if why := undeliveredReason(target); secret.Form(target).ByName && why != "" {
-					diags = append(diags, aggrega.Diagnostic{Severity: "warn", Code: "credential-not-delivered",
+					diags = append(diags, aggrega.Diagnostic{Severity: aggrega.SeverityWarn, Code: "credential-not-delivered",
 						Message: notDeliveredMessage(s, e.name, variable, why), SourceRef: s.ref})
 				} else {
 					s.secrets = append(s.secrets, secret)
