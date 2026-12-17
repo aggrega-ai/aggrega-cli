@@ -290,6 +290,11 @@ func serviceEntry(s *service, typ string) importer.ReleaseEntry {
 				" of " + typ + " its Compose Recipes run."})
 	}
 	entry.Secrets = append(entry.Secrets, s.secrets...)
+	if s.readsKeyVault {
+		entry.Left = append(entry.Left, importer.LeftItem{Path: "infra.overrides.identity_ids", NonString: true,
+			Text: "a list of the resource IDs of the user-assigned managed identities allowed to read the Key Vault " +
+				"secret attached below, without which the build halts"})
+	}
 
 	var stated []string
 	if !server && s.image != "" && s.tag == "" {

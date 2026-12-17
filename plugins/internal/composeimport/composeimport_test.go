@@ -544,12 +544,15 @@ func TestTheSourcesFactsAreTranslatedIntoTheDrafts(t *testing.T) {
 // TestAHelmDraftNamesEachCredentialItCannotDeliver imports notesSource, whose
 // API reads the database's secret as DATABASE_PASSWORD, and requires, for helm,
 // one credential-not-delivered warning naming the service, the variable, the
-// secret and the Release's comment, and for arm the same with its two Azure
-// realizations; for compose, terraform and cloudformation, which deliver the
-// secret, and for no target, none. A service with no environment imports with none.
+// secret and the Release's comment; for arm, which attaches it by reference,
+// no warning, the secret attached with its Key Vault secret left empty and the
+// Release's comment naming infra.overrides.identity_ids; for compose, terraform
+// and cloudformation, which deliver the secret, and for no target, none. A
+// service with no environment imports with none.
 //
 // 🔴 PLANTED DEFECT: in undeliveredReason (translate.go), return "" for "helm":
-// the helm case finds no warning and fails; likewise "arm" for the arm case.
+// the helm case finds no warning and fails; return a reason for "arm" and the
+// arm case finds a warning and fails.
 func TestAHelmDraftNamesEachCredentialItCannotDeliver(t *testing.T) {
 	t.Parallel()
 	run := func(target, source string) aggrega.ImportOutput {
@@ -577,17 +580,33 @@ func TestAHelmDraftNamesEachCredentialItCannotDeliver(t *testing.T) {
 			t.Errorf("severity %q, want warn", got[0].Severity)
 		}
 	})
-	t.Run("arm names the variable, the secret and the two realizations", func(t *testing.T) {
+	t.Run("arm attaches it by reference and names the identity the Release owes", func(t *testing.T) {
 		t.Parallel()
-		got := codes(run("arm", notesSource), "credential-not-delivered")
-		if len(got) != 1 {
-			t.Fatalf("want one credential-not-delivered warning, got %v", got)
+		out := run("arm", notesSource)
+		if got := codes(out, "credential-not-delivered"); len(got) > 0 {
+			t.Fatalf("arm warned of a credential it delivers: %v", got)
 		}
-		for _, want := range []string{"DATABASE_PASSWORD", "service api", "POSTGRES_PASSWORD", "release.yaml",
-			"arm/server-container-apps", "arm/server-app-service"} {
-			if !strings.Contains(got[0], want) {
-				t.Errorf("the warning %q does not name %q", got[0], want)
+		release := fileContent(t, out, "release.yaml")
+		for _, want := range []string{
+			"        database_password:\n          type: core/referenced-secret\n          infra:\n",
+			"the resource ID of the Azure Key Vault secret holding the value api reads as DATABASE_PASSWORD",
+			"          origin: \"\"\n",
+			"infra.overrides.identity_ids, a list of the resource IDs of the user-assigned managed identities",
+		} {
+			if !strings.Contains(release, want) {
+				t.Errorf("the Release does not hold\n%s\nin\n%s", want, release)
 			}
+		}
+		if strings.Contains(release, "    #     DATABASE_PASSWORD:") {
+			t.Errorf("the Release leaves DATABASE_PASSWORD in the comment though it attaches it:\n%s", release)
+		}
+	})
+	t.Run("only a service reading a Key Vault secret names the identity", func(t *testing.T) {
+		t.Parallel()
+		release := fileContent(t, run("arm", "services:\n  api:\n    image: ghcr.io/example/notes-api:2.3.0\n"),
+			"release.yaml")
+		if strings.Contains(release, "identity_ids") {
+			t.Errorf("the Release names identity_ids for a service reading no secret:\n%s", release)
 		}
 	})
 	for _, target := range []string{"compose", "terraform", "cloudformation", ""} {

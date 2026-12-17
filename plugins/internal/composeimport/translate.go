@@ -70,9 +70,10 @@ type candidate struct {
 //     have not already been read from; otherwise the variable is not read.
 //
 // A variable read as none of these is left in the comment above the service's
-// entry in the Release, as the source writes it. Where the target is helm or arm, a
+// entry in the Release, as the source writes it. Where the target is helm, a
 // variable that reads a secret of the project on a Server is left there too,
-// and each is returned as a credential-not-delivered warning.
+// and each is returned as a credential-not-delivered warning; where it is arm,
+// the secret is attached by reference, its Key Vault secret left for the Release.
 func translate(in aggrega.ImportInput, read []*project, types map[*service]string, referenced map[*service]bool) []aggrega.Diagnostic {
 	var diags []aggrega.Diagnostic
 	for _, p := range read {
@@ -134,12 +135,13 @@ func connect(target string, p *project, s *service, typ string) []aggrega.Diagno
 			if typ == Server && secretVariable(p, variable) {
 				secret := importer.Secret{Path: "features." + slotName(e.name), Variable: variable, Key: e.name,
 					Text: "the value " + s.key + " reads as " + e.name}
-				if !secret.Form(target).ByName {
-					s.secrets = append(s.secrets, secret)
-					s.translated[e.name] = true
-				} else if why := undeliveredReason(target); why != "" {
+				if why := undeliveredReason(target); secret.Form(target).ByName && why != "" {
 					diags = append(diags, aggrega.Diagnostic{Severity: "warn", Code: "credential-not-delivered",
 						Message: notDeliveredMessage(s, e.name, variable, why), SourceRef: s.ref})
+				} else {
+					s.secrets = append(s.secrets, secret)
+					s.translated[e.name] = true
+					s.readsKeyVault = target == "arm"
 				}
 			}
 			continue
@@ -175,17 +177,13 @@ func connect(target string, p *project, s *service, typ string) []aggrega.Diagno
 
 // undeliveredReason is why the draft for target leaves a secret a Server reads
 // undelivered, in the reader's terms, and empty for a target whose drafts
-// deliver it or whose reason is not known. It is the one place a target is
-// decided to leave such a secret, and connect's one reader of it.
+// deliver it, by value or by reference. It is the one place a target is decided
+// to leave such a secret, and connect's one reader of it.
 func undeliveredReason(target string) string {
 	switch target {
 	case "helm":
 		return "the Kubernetes realization of core/compute/server takes a credential only as a value written " +
 			"into the Deployment"
-	case "arm":
-		return "of the Azure realizations of core/compute/server, arm/server-container-apps reads a Key Vault " +
-			"secret attached to the component and arm/server-app-service reads none, and the draft's Manifest " +
-			"leaves the choice between them to you"
 	}
 	return ""
 }

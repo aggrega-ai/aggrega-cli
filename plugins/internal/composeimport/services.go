@@ -77,6 +77,11 @@ type service struct {
 	secrets    []importer.Secret
 	inject     map[string][]draftyaml.Injected
 	translated map[string]bool
+
+	// readsKeyVault says a secret of the service is attached by reference to a
+	// Key Vault secret, which the service's workload reads through a managed
+	// identity the Release names.
+	readsKeyVault bool
 }
 
 // modelVars is what one long-form entry of a service's models states: the model
