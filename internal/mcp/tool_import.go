@@ -412,7 +412,7 @@ var importToolSpec = toolSpec{
 		"source directory — which holds, under each drafted file's path, the key path inside it and its answer, " +
 		"and the answers are written into the drafts; an answer for a key these drafts do not leave empty is kept " +
 		"in the file and not applied, so one answers file serves every target. A secret's answer is the name of where it comes from — a " +
-		"variable name, ${NAME}, or the form the key's own comment names for the target drafted — and anything else is refused with nothing " +
+		"variable name, ${NAME}, or the form the key's comment names for the target drafted — and anything else is refused with nothing " +
 		"written. Nothing is ever asked here: every value still owed comes back in the answer's `owed` — the " +
 		"file, the `key` leading to it as a list, the `question` saying what it is, whether it is `sensitive`, " +
 		"and on a secret's value its `secret_advice` — and as a warning diagnostic naming the file, the key and " +

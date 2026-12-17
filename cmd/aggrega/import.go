@@ -250,7 +250,7 @@ and holds no answer.
 
 The answers file never holds a secret. A secret's value — one its schema marks
 sensitive — is answered with where the secret comes from: a variable name, a
-reference such as ${OPENAI_API_KEY}, or the form the key's own comment names for the
+reference such as ${OPENAI_API_KEY}, or the form the key's comment names for the
 target drafted.
 Anything else is refused, naming the key and never the answer, and nothing is
 written.

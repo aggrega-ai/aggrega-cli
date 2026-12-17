@@ -28,6 +28,10 @@ func TestAnAnswerToASecretIsAName(t *testing.T) {
 		// A resource's identifier written as segments joined by a slash or a colon.
 		{"/subscriptions/s1/resourceGroups/g/providers/Microsoft.KeyVault/vaults/v/secrets/db-password", true},
 		{"arn:aws:secretsmanager:eu-west-1:123456789012:secret:db-password-AbCdEf", true},
+		{"projects/p/secrets/s", true},
+		{"user:password", false},
+		{"a/b", false},
+		{"x:y:z", false},
 		{"", false},
 		{"/", false},
 		{"/has space/x", false},

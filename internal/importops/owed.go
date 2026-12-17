@@ -76,8 +76,8 @@ func (o Owed) Question() string {
 
 // secretAdvice is what a person answering a secret's value is told before they
 // answer it.
-const secretAdvice = "This is a secret: answer with where it comes from — a variable name, ${NAME}, or the form its " +
-	"description names — never the secret itself."
+const secretAdvice = "This is a secret: answer with where it comes from — a variable name, ${NAME}, or the form the " +
+	"key's comment names for the target drafted — never the secret itself."
 
 // SecretAdvice is what anyone answering the owed value is told its answer must
 // be, where it is a secret's, and empty otherwise. It is the one sentence every
