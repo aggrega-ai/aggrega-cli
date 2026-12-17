@@ -13,5 +13,6 @@ metadata:
     aggrega.ai/boundary-path: frontend-ns
     aggrega.ai/recipe-uri: helm-web-ui-synthesized-with-artifacts:1.0.0
   name: frontend-web-config
+  namespace: frontend-zone
 data:
   BACKEND: backend.backend-zone.svc

@@ -13,5 +13,6 @@ metadata:
     aggrega.ai/boundary-path: data-ns
     aggrega.ai/recipe-uri: helm-postgres-sourced-with-artifacts:1.0.0
   name: data-zdmain-db-init
+  namespace: database-zone
 data:
   DATABASE: app_production

@@ -13,6 +13,7 @@ metadata:
     aggrega.ai/boundary-path: backend-ns
     aggrega.ai/recipe-uri: helm-api-server-synthesized-with-artifacts:1.0.0
   name: backend-app-config
+  namespace: backend-zone
 data:
   SERVICE: backend
   PORT: "8082"
