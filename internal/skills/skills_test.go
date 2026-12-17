@@ -440,6 +440,7 @@ type decodedManifest struct {
 	Homepage    *string                       `json:"homepage"`
 	Repository  *string                       `json:"repository"`
 	License     *string                       `json:"license"`
+	Keywords    []string                      `json:"keywords"`
 	Interface   *struct{ DisplayName string } `json:"interface"`
 	Plugins     []decodedPluginEntry          `json:"plugins"`
 	MCPServers  map[string]decodedServer      `json:"mcpServers"`
@@ -503,7 +504,7 @@ func TestThePluginManifestsCarryTheOneSourcedValues(t *testing.T) {
 		stdio  bool   // the server entry states its transport
 	}{
 		{path: "plugin.json", schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-			keys: "name description author homepage repository license"},
+			keys: "name version description author homepage repository license keywords"},
 		{path: "mcp.json", schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
 			keys: "mcpServers", stdio: true},
 		{path: ".claude-plugin/plugin.json", keys: "name description author homepage repository license mcpServers"},
@@ -593,8 +594,12 @@ func TestThePluginManifestsCarryTheOneSourcedValues(t *testing.T) {
 			eq("repository", m.Repository, repository)
 			eq("license", m.License, license)
 			eq("displayName", m.DisplayName, "Aggrega")
-			if m.Version != nil && *m.Version == "" {
-				t.Error("version is empty")
+			eq("version", m.Version, "1.0.0")
+			if m.Keywords != nil {
+				const keywords = "aggrega mcp kubernetes helm terraform infrastructure-as-code"
+				if got := strings.Join(m.Keywords, " "); got != keywords {
+					t.Errorf("keywords = %q, want %q", got, keywords)
+				}
 			}
 			if m.Author != nil && *m.Author != author {
 				t.Errorf("author = %+v, want %+v", *m.Author, author)

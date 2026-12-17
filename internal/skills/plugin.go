@@ -110,13 +110,17 @@ func mcpServerCommandLine() string {
 	return strings.Join(append([]string{name}, args...), " ")
 }
 
-// geminiExtensionVersion is the version Gemini CLI requires its extension
-// manifest to state. It is the version of the extension package's own shape,
-// not of the Aggrega release the tree is generated from: a release number here
-// would change the committed tree at every release, and an extension installed
-// from the repository's address is updated by comparing commits, not by this
-// value.
-const geminiExtensionVersion = "1.0.0"
+// packageShapeVersion is the version the Agent Plugins manifest and Gemini
+// CLI's extension manifest state. It is the version of the package's own
+// shape, not of the Aggrega release the tree is generated from: a release
+// number here would change the committed tree at every release, and a package
+// installed from the repository's address is updated by comparing commits, not
+// by this value.
+const packageShapeVersion = "1.0.0"
+
+// pluginKeywords are the tags the Agent Plugins manifest lists, lowercase and
+// hyphenated.
+var pluginKeywords = []string{"aggrega", "mcp", "kubernetes", "helm", "terraform", "infrastructure-as-code"}
 
 // The paths, from the tree's root, of the files each format reads.
 const (
@@ -151,11 +155,13 @@ type mcpServer struct {
 type agentPluginManifest struct {
 	Schema      string       `json:"$schema"`
 	Name        string       `json:"name"`
+	Version     string       `json:"version"`
 	Description string       `json:"description"`
 	Author      pluginPerson `json:"author"`
 	Homepage    string       `json:"homepage"`
 	Repository  string       `json:"repository"`
 	License     string       `json:"license"`
+	Keywords    []string     `json:"keywords"`
 }
 
 // agentPluginMCP is the root mcp.json of the Agent Plugins format.
@@ -270,11 +276,13 @@ func pluginFiles() ([]File, error) {
 		{agentPluginManifestPath, agentPluginManifest{
 			Schema:      agentPluginManifestSchema,
 			Name:        pluginName,
+			Version:     packageShapeVersion,
 			Description: pluginDescription,
 			Author:      pluginAuthor,
 			Homepage:    homepage,
 			Repository:  repositoryURL,
 			License:     pluginLicense,
+			Keywords:    pluginKeywords,
 		}},
 		{agentPluginMCPPath, agentPluginMCP{
 			Schema: agentPluginMCPSchema,
@@ -309,7 +317,7 @@ func pluginFiles() ([]File, error) {
 		}},
 		{geminiExtensionPath, geminiExtension{
 			Name:        pluginName,
-			Version:     geminiExtensionVersion,
+			Version:     packageShapeVersion,
 			Description: pluginDescription,
 			MCPServers:  aggregaServers(""),
 		}},
