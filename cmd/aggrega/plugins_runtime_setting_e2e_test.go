@@ -136,7 +136,9 @@ func TestPluginsRuntimeSettingGovernsACorePluginsCeiling(t *testing.T) {
 		if err == nil {
 			t.Fatal("the build passed a 1 ms execution ceiling the setting set; the setting did not reach the provider")
 		}
-		const ceiling = "call to describe ran past its 1ms execution ceiling and was cancelled"
+		// Which of the provider's calls first runs past 1 ms depends on the
+		// machine, so the halt is matched on the ceiling, not on the call.
+		const ceiling = "ran past its 1ms execution ceiling and was cancelled"
 		if !cerrors.ChainContains(err, ceiling) || !cerrors.ChainContains(err, `plugin "provider/compose`) {
 			t.Fatalf("the halt must be the setting's 1 ms ceiling on the compose provider (%q):\n%s", ceiling, formatCompilerError(err))
 		}
