@@ -541,6 +541,7 @@ func TestRegoCachedGate_TheRecordedDigestGovernsWhichArtifactRuns(t *testing.T) 
 				t.Fatalf("the gate must resolve and reach its own verdict here; got: %v", err)
 			}
 			if tc.refusedOnTrust {
+				assertTrustMismatchHead(t, err)
 				// Both digests are named, because the remediation is to decide which
 				// of the two artifacts is the intended one.
 				for _, want := range []string{plantedDigest, gate.WasmDigest, gate.Coordinate} {

@@ -25,6 +25,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/compilerops"
 	"github.com/aggrega-ai/aggrega-cli/internal/verdicttest"
 	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pluginstrust"
 	"github.com/aggrega-ai/aggrega-cli/pkg/plugintype"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
@@ -207,6 +208,9 @@ func TestValidateReleaseHonoursADisagreeingRecordedDigest(t *testing.T) {
 	if !strings.Contains(combined, resolver.ErrVerdictPluginTrustMismatch().Error()) {
 		t.Fatalf("the halt must name the trust-mismatch condition; got verdict %v\n diagOut: %s", verr, diag.String())
 	}
+	// validate --release returns a count and prints each finding through the
+	// formatter, so the head is read from the first line of the printed finding.
+	assertTrustMismatchHeadAtLine(t, strings.TrimSpace(firstLine(diag.String())))
 }
 
 // TestValidateReleaseWithTheRecordedDigestResolvesTheGate is the A/B for the test
@@ -286,5 +290,27 @@ func assertRecordedGateIsIdentifiable(t *testing.T, rw *workspaceconfig.Resolved
 	if got := entity.ArtifactReference(); got != trustGateCoordinate {
 		t.Fatalf("the attached gate resolves to coordinate %q; the record is addressed by %q, so the silence would not be a match",
 			got, trustGateCoordinate)
+	}
+}
+
+// assertTrustMismatchHead fails unless the rendered refusal opens with the trust
+// category and the short code of the trust-mismatch condition, both read through
+// their accessors.
+func assertTrustMismatchHead(t *testing.T, err error) {
+	t.Helper()
+	assertTrustMismatchHeadAtLine(t, firstLine(formatCompilerError(err)))
+}
+
+// assertTrustMismatchHeadAtLine is assertTrustMismatchHead over an already
+// rendered first line.
+func assertTrustMismatchHeadAtLine(t *testing.T, line string) {
+	t.Helper()
+	code, ok := cerrors.ShortCodeOf(resolver.ErrVerdictPluginTrustMismatch())
+	if !ok {
+		t.Fatalf("the trust-mismatch condition carries no short code")
+	}
+	want := cerrors.Head(cerrors.TrustError, code)
+	if !strings.HasPrefix(line, want) {
+		t.Errorf("the refusal must open with %q; first line: %q", want, line)
 	}
 }
