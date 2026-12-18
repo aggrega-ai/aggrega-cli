@@ -346,7 +346,9 @@ func resolveFromIndexProduction(g *productionGetter, repoURL, chart, version str
 	}
 	ver, err := idx.Get(chart, version)
 	if err != nil {
-		return "", err
+		// The repository answered and its index parsed, so a failed lookup
+		// means the index lists no chart or version matching the request.
+		return "", &indexMissError{repoURL: repoURL, chart: chart, version: version, cause: err}
 	}
 	if len(ver.URLs) == 0 {
 		return "", fmt.Errorf("helm-https-chart: index entry %s@%s has no URLs", chart, version)
@@ -359,6 +361,19 @@ func resolveFromIndexProduction(g *productionGetter, repoURL, chart, version str
 	return chartURL, nil
 }
 
+// indexMissError marks a lookup in a repository index that parsed but lists no
+// chart or version matching the request. It keeps helm's own error as the cause.
+type indexMissError struct {
+	repoURL, chart, version string
+	cause                   error
+}
+
+func (e *indexMissError) Error() string {
+	return fmt.Sprintf("the index of %s lists no chart %q at version %q: %v", e.repoURL, e.chart, e.version, e.cause)
+}
+
+func (e *indexMissError) Unwrap() error { return e.cause }
+
 // mapHTTPError maps a raw helm getter / index-parse error to a
 // sourceresolver-wrapped sentinel. Helm getter's HTTPGetter wraps
 // HTTP-status errors with "failed to fetch <url> : <status>"; we
@@ -367,6 +382,10 @@ func resolveFromIndexProduction(g *productionGetter, repoURL, chart, version str
 // after the URL, so a URL whose port or path holds the digits of a
 // status is not mistaken for that status.
 func mapHTTPError(spec sourceresolver.SourceSpec, err error) error {
+	var miss *indexMissError
+	if errors.As(err, &miss) {
+		return sourceresolver.Wrap(spec, sourceresolver.ErrFetchNotFound(), err)
+	}
 	msg := err.Error()
 	status := msg
 	if i := strings.LastIndex(msg, " : "); i >= 0 {

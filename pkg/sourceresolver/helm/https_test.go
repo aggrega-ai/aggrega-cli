@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/sourceresolver"
@@ -275,5 +276,98 @@ func TestTheHTTPSAdapterRegistersNoGetterPluginFromTheWorkingDirectory(t *testin
 	}
 	if got, want := len(production.providers), len(getter.Getters()); got != want {
 		t.Errorf("the adapter registered %d download providers, want Helm's %d built-in ones", got, want)
+	}
+}
+
+// indexServer serves body as the repository's index.yaml and answers any other
+// path with 404, standing in for a chart repository that is reachable.
+func indexServer(t *testing.T, body string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/index.yaml" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+const listedChartIndex = `apiVersion: v1
+entries:
+  listed:
+    - name: listed
+      version: 1.0.0
+      urls:
+        - listed-1.0.0.tgz
+generated: "2026-01-01T00:00:00Z"
+`
+
+// resolveAgainstIndex resolves chart at version from the repository root url
+// through the production adapter, so the real index lookup runs.
+func resolveAgainstIndex(t *testing.T, url, chart, version string) error {
+	t.Helper()
+	_, err := NewHTTPSAdapter().Resolve(context.Background(), sourceresolver.SourceSpec{
+		Kind:          KindHTTPS,
+		URL:           url,
+		Chart:         chart,
+		Version:       version,
+		Client:        &http.Client{Transport: &http.Transport{}},
+		WorkspaceRoot: t.TempDir(),
+		CacheDir:      ".aggrega/cache",
+	})
+	return err
+}
+
+// TestHTTPSChartVersionNotInIndexIsNotFound holds that a repository which
+// answered, but whose index lists the chart at no matching version or does not
+// list the chart at all, halts as not found, naming the chart, the version and
+// the repository, and not as an unreachable network.
+func TestHTTPSChartVersionNotInIndexIsNotFound(t *testing.T) {
+	t.Parallel()
+	srv := indexServer(t, listedChartIndex)
+	for _, tc := range []struct{ name, chart, version string }{
+		{"chart present, version absent", "listed", "9.9.9"},
+		{"chart absent", "missing", "1.0.0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := resolveAgainstIndex(t, srv.URL, tc.chart, tc.version)
+			if !errors.Is(err, sourceresolver.ErrFetchNotFound()) {
+				t.Fatalf("want ErrFetchNotFound; got %v", err)
+			}
+			if errors.Is(err, sourceresolver.ErrFetchNetworkUnreachable()) {
+				t.Errorf("must not be reported as unreachable: %v", err)
+			}
+			for _, want := range []string{tc.chart, tc.version, srv.URL} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("message should name %q; got %v", want, err)
+				}
+			}
+		})
+	}
+}
+
+// TestHTTPSChartRepositoryUnreachableStaysUnreachable holds that a repository
+// that does not answer keeps the network-unreachable classification.
+func TestHTTPSChartRepositoryUnreachableStaysUnreachable(t *testing.T) {
+	t.Parallel()
+	srv := indexServer(t, listedChartIndex)
+	url := srv.URL
+	srv.Close()
+	err := resolveAgainstIndex(t, url, "listed", "1.0.0")
+	if !errors.Is(err, sourceresolver.ErrFetchNetworkUnreachable()) {
+		t.Fatalf("want ErrFetchNetworkUnreachable; got %v", err)
+	}
+}
+
+// TestHTTPSChartIndexThatDoesNotParseDoesNotPanic holds that an index.yaml that
+// is not a chart index returns an error rather than panicking.
+func TestHTTPSChartIndexThatDoesNotParseDoesNotPanic(t *testing.T) {
+	t.Parallel()
+	srv := indexServer(t, "entries: [not, a, map\n")
+	if err := resolveAgainstIndex(t, srv.URL, "listed", "1.0.0"); err == nil {
+		t.Fatal("an index that does not parse should return an error")
 	}
 }
