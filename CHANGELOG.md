@@ -4,6 +4,26 @@ This file lists the releases of the Aggrega compiler, its documentation, its edi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.8] - 2026-12-18
+
+### Added
+
+- A guide runs the full Dify installation on your own Kubernetes cluster, with network policies, Gateway API routes and external PostgreSQL.
+- A page shows what Aggrega, Kompose and Compose Bridge each write from the same Compose file.
+- A page shows a developer portal's template or self-service action running aggrega build through a CI job.
+- A guide runs your LangGraph application on your own Kubernetes cluster with Aegra, PostgreSQL and Redis.
+- The Dify guide shows a Release that turns the plugin marketplace on, so the console installs model providers from it.
+
+### Changed
+
+- The skills package's plugin.json states a version and keywords, as awesome-copilot's external plugin listing asks.
+- aggrega import --target helm warns when a draft leaves a service's credential undelivered; --target arm attaches it by reference, naming the identity to set.
+
+### Fixed
+
+- On Kubernetes, ConfigMaps and other files a Recipe or Feature adds now land in the boundary's declared namespace, without a warning.
+- On --target arm the answers file asks for a Key Vault secret's resource ID and accepts it; a secret's question names its target's form.
+
 ## [0.10.7] - 2026-12-16
 
 ### Added
