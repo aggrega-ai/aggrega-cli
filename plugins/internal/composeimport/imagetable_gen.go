@@ -7,7 +7,7 @@ package composeimport
 
 // TableRevision is the aggrega-hub revision whose Compose Recipes and
 // Components the image table was generated from.
-const TableRevision = "eb589b8d04ae3a4bc226254051260df5bb2684fb"
+const TableRevision = "6f2d65fd0336a2b484e3aa5fd8490d2aa85174aa"
 
 // imageTable maps each image repository the main container of a Compose
 // Recipe of the hub names literally to the Component the Recipe implements,
