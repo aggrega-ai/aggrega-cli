@@ -13,11 +13,12 @@ import (
 )
 
 // TestResolveRefusesAVerdictAttachmentNamingAFunctionAndNoURI drives the real
-// configuration load over an attachment at the verdict tier — a linter entry, or
-// a governance entry in a verdict role — that names an entry function and no
-// plugin uri. A cross-cutting socket selects its plugin by uri alone, so such an
-// entry attaches nothing and the function it names would never be called; it is
-// refused as the file carrying it is read. The refusal is asserted against its
+// configuration load over an attachment on a governance or linter list — in any
+// governance role, transform roles included — that names no plugin uri. A
+// cross-cutting socket selects its plugin by uri alone, so such an entry attaches
+// nothing and a function it names would never be called; it is refused as the
+// file carrying it is read, with one sentence for an entry naming a function and
+// another for an entry naming neither. The refusal is asserted against its
 // condition's accessor, and it must name the file, the list and the entry's
 // position, the function as written and the uri the author is to add.
 //
@@ -29,8 +30,7 @@ import (
 // The controls are the attachments that stay legitimate and a configuration
 // with none, which must load as before. Two further rows bound the check: a
 // capability-bound entry stays under the cross-cutting socket refusal it already
-// met, and a governance entry in a transform role is not at the verdict tier, so
-// this check does not judge it.
+// met, and a governance entry with no role is left to the role check.
 func TestResolveRefusesAVerdictAttachmentNamingAFunctionAndNoURI(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -114,9 +114,70 @@ func TestResolveRefusesAVerdictAttachmentNamingAFunctionAndNoURI(t *testing.T) {
 			names:     []string{`"lint"`},
 		},
 		{
-			name: "a governance transform-role entry naming a function and no uri is not judged by this check",
+			name: "a governance label-transform entry naming a function and no uri is refused",
 			files: map[string]string{
 				".aggrega-config.yaml": "workspace: {}\nplugins:\n  governance:\n    - role: label-transform\n      function: custom_mutate\n",
+			},
+			refusedBy: workspaceconfig.ErrConfigInvalid(),
+			file:      ".aggrega-config.yaml",
+			names:     []string{"plugins.governance[0]", `"custom_mutate"`, "`uri`"},
+		},
+		{
+			name: "a linter entry naming neither a function nor a uri is refused",
+			files: map[string]string{
+				".aggrega-config.yaml": "workspace: {}\nplugins:\n  linter:\n    - uri: linter/publishing\n    - with: {}\n",
+			},
+			refusedBy: workspaceconfig.ErrConfigInvalid(),
+			file:      ".aggrega-config.yaml",
+			names:     []string{"plugins.linter[1]", "names no plugin `uri`", "the plugin this attachment runs"},
+		},
+		{
+			name: "a governance ir-verdict entry naming neither a function nor a uri is refused",
+			files: map[string]string{
+				".aggrega-config.yaml": "workspace: {}\nplugins:\n  governance:\n    - role: ir-verdict\n",
+			},
+			refusedBy: workspaceconfig.ErrConfigInvalid(),
+			file:      ".aggrega-config.yaml",
+			names:     []string{"plugins.governance[0]", "names no plugin `uri`"},
+		},
+		{
+			name: "a governance annotation-transform entry naming neither is refused",
+			files: map[string]string{
+				".aggrega-config.yaml": "workspace: {}\nplugins:\n  governance:\n    - role: annotation-transform\n",
+			},
+			refusedBy: workspaceconfig.ErrConfigInvalid(),
+			file:      ".aggrega-config.yaml",
+			names:     []string{"plugins.governance[0]", "names no plugin `uri`"},
+		},
+		{
+			name: "a governance_append entry naming neither is refused naming that list",
+			files: map[string]string{
+				".aggrega-config.yaml": "workspace: {}\nplugins:\n  governance_append:\n    - uri: governance/redact\n      role: label-transform\n    - role: label-transform\n",
+			},
+			refusedBy: workspaceconfig.ErrConfigInvalid(),
+			file:      ".aggrega-config.yaml",
+			names:     []string{"plugins.governance_append[1]", "names no plugin `uri`"},
+		},
+		{
+			name: "a governance entry with no role and no uri is left to the role check",
+			files: map[string]string{
+				".aggrega-config.yaml": "workspace: {}\nplugins:\n  governance:\n    - function: custom_mutate\n",
+			},
+			refusedBy: workspaceconfig.ErrGovernanceRoleInvalid(),
+			names:     []string{"declares no role"},
+		},
+		{
+			name: "a capability-bound governance transform entry stays under the cross-cutting socket refusal",
+			files: map[string]string{
+				".aggrega-config.yaml": "workspace: {}\nplugins:\n  governance:\n    - role: label-transform\n      capability: tagging\n",
+			},
+			refusedBy: workspaceconfig.ErrCapabilityOnCrossCuttingSocket(),
+			names:     []string{`"tagging"`},
+		},
+		{
+			name: "control: a governance label-transform entry naming a uri and a function loads",
+			files: map[string]string{
+				".aggrega-config.yaml": "workspace: {}\nplugins:\n  governance:\n    - uri: governance/redact\n      role: label-transform\n      function: custom_mutate\n",
 			},
 		},
 		{

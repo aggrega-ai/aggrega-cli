@@ -400,7 +400,7 @@ func validateBytes(data []byte, path string) error {
 	if err := checkProviderBindingForms(probe, path); err != nil {
 		return err
 	}
-	if err := checkVerdictAttachmentsNamePlugin(probe, path); err != nil {
+	if err := checkAttachmentsNamePlugin(probe, path); err != nil {
 		return err
 	}
 	if err := checkPluginRuntimeEntries(probe, path); err != nil {
@@ -554,34 +554,30 @@ func checkProviderBindingForms(probe any, path string) error {
 // its socket's own name and under that name's `_append` companion.
 var entryFunctionSockets = []Socket{SocketGovernance, SocketLinter}
 
-// checkVerdictAttachmentsNamePlugin refuses an attachment at the verdict tier
-// that names an entry function with `function:` and no plugin `uri:`, naming the
-// file, the list and the entry's position in it, the function as written, and
-// the fix.
+// checkAttachmentsNamePlugin refuses an attachment on a governance or linter list
+// that selects no plugin, naming the file, the list and the entry's position in
+// it, and the fix. An attachment on these lists selects its plugin by `uri` (or
+// resolves one through `capability`), so an entry carrying neither attaches no
+// plugin: the lint goes on as though the entry were not there, a verdict
+// attachment fails only when the build comes to resolve a plugin the entry never
+// named, and a transform attachment is dropped without a word. An author who
+// wrote the entry expects it to run, so it is refused where it was written. An
+// entry that also names an entry function with `function:` is told that the
+// function is never called; an entry naming no function is told to add the
+// `uri` of the plugin the attachment runs.
 //
-// The verdict tier is read per attachment through Socket.RefTier, so it is the
-// set the tier classification places there — every linter entry, and a
-// governance entry whose role is a verdict role — and a role later classified as
-// a verdict role is judged without an edit here. A cross-cutting socket selects
-// its plugin by uri alone, so such an entry attaches no plugin and the function
-// it names is never called: the lint goes on as though the entry were not there,
-// and a governance verdict attachment fails only when the build comes to resolve
-// a plugin the entry never named. An author who named a function expects it to
-// run, so the entry is refused where it was written.
-//
-// It reads every authored list of one layer, the `_append` companions included,
-// so the refusal names the file whichever list carried the entry and whichever
-// layer — a tree file, the global file or a CI-owned overlay — it sits in. Left
-// to other checks: an entry carrying a capability, which the cross-cutting socket
-// check refuses on the composed list; a governance entry with no role or an
-// unknown one, which is no verdict attachment and which the role check refuses;
-// and a value of another type, which the schema reports. An entry naming neither
-// a function nor a uri is not judged, and neither is a governance entry in a
-// transform role, which is not at the verdict tier.
+// Every role is judged, transform roles included. It reads every authored list
+// of one layer, the `_append` companions included, so the refusal names the file
+// whichever list carried the entry and whichever layer — a tree file, the global
+// file or a CI-owned overlay — it sits in. Left to other checks: an entry
+// carrying a capability, which the cross-cutting socket check refuses on the
+// composed list; a governance entry with no role or an unknown one, which the
+// role check refuses with the roles to choose from; and a value of another type,
+// which the schema reports.
 //
 // Like checkProviderBindingForms it runs ahead of the schema, which admits an
 // entry carrying no uri.
-func checkVerdictAttachmentsNamePlugin(probe any, path string) error {
+func checkAttachmentsNamePlugin(probe any, path string) error {
 	root, ok := probe.(map[string]any)
 	if !ok {
 		return nil
@@ -598,19 +594,22 @@ func checkVerdictAttachmentsNamePlugin(probe any, path string) error {
 				if !ok {
 					continue
 				}
-				function, ok := entry["function"].(string)
-				if !ok || function == "" {
-					continue
-				}
 				if uri, present := entry["uri"]; present && uri != "" {
 					continue
 				}
 				if capability, present := entry["capability"]; present && capability != "" {
 					continue
 				}
-				role, _ := entry["role"].(string)
-				if socket.RefTier(PluginRef{Role: plugintype.Role(role)}) != SocketTierVerdict {
-					continue
+				if socket == SocketGovernance {
+					role, _ := entry["role"].(string)
+					if _, known := plugintype.GovernanceRoleTier(plugintype.Role(role)); !known {
+						continue
+					}
+				}
+				function, _ := entry["function"].(string)
+				if function == "" {
+					return fmt.Errorf("%s: plugins.%s[%d] names no plugin `uri`; add the `uri` of the plugin this attachment runs: %w",
+						path, key, i, ErrConfigInvalid())
 				}
 				return fmt.Errorf("%s: plugins.%s[%d] names the entry function %q but no plugin `uri`; an attachment on this list selects its plugin by `uri`, so this one attaches no plugin and %q is never called — add the `uri` of the plugin that exports it: %w",
 					path, key, i, function, function, ErrConfigInvalid())
