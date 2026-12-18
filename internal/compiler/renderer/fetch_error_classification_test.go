@@ -17,6 +17,7 @@ import (
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/lockfile"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
+	"github.com/aggrega-ai/aggrega-cli/pkg/recipepin"
 )
 
 // TestOfflineEgressRoutesToFetchErrorFamily proves the offline-egress refusal
@@ -166,5 +167,46 @@ func TestInterruptedTransferRoutesToFetchErrorFamily(t *testing.T) {
 	}
 	if !errors.Is(ce, oci.ErrFetchInterrupted()) {
 		t.Errorf("classified error no longer detects ErrFetchInterrupted in its chain")
+	}
+}
+
+// TestWrapSourceResolutionKeepsTheCategoryACauseCarries proves the
+// source-resolution classifier files a failure under the category the condition
+// beneath it carries, reads the category off the chain rather than the message,
+// and falls back to TRANSLATION_ERROR only where nothing beneath carries one; a
+// fetch sentinel stays FETCH_ERROR with its remedy.
+func TestWrapSourceResolutionKeepsTheCategoryACauseCarries(t *testing.T) {
+	t.Parallel()
+	categorised := cerrors.Wrap(recipepin.ErrLocalSourceContentMismatch(), cerrors.CatalogError,
+		cerrors.SourceLocation{File: "/ws/recipe.yaml"}, "a local source file moved")
+	cases := []struct {
+		name string
+		err  error
+		want cerrors.Category
+		is   error
+	}{
+		{"a catalog-category cause keeps CATALOG_ERROR", fmt.Errorf("resolving: %w", categorised),
+			cerrors.CatalogError, recipepin.ErrLocalSourceContentMismatch()},
+		{"a plain error stays TRANSLATION_ERROR", errors.New("plain failure"), cerrors.TranslationError, nil},
+		{"a fetch sentinel stays FETCH_ERROR", fmt.Errorf("source descent: %w", oci.ErrFetchNotFound()),
+			cerrors.FetchError, oci.ErrFetchNotFound()},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ce, ok := renderer.WrapSourceResolutionErrorForTest(tc.err)
+			if !ok {
+				t.Fatal("the wrap did not produce a CompilerError")
+			}
+			if ce.Category() != tc.want {
+				t.Errorf("Category = %q; want %q", ce.Category(), tc.want)
+			}
+			if tc.is != nil && !errors.Is(ce, tc.is) {
+				t.Errorf("the classified error no longer matches its condition")
+			}
+			if tc.want == cerrors.FetchError && !strings.Contains(cerrors.CauseChain(ce), "remediation:") {
+				t.Errorf("a fetch failure lost its remedy: %q", cerrors.CauseChain(ce))
+			}
+		})
 	}
 }

@@ -133,7 +133,8 @@ func frSourceURI(fr *types.FeatureRecipe) string {
 
 // wrapSourceResolutionError categorises a source-resolution error: fetch sentinels
 // route to FETCH_ERROR with an appended remediation pointer (unless the chain already
-// carries one); everything else routes to TRANSLATION_ERROR. Shared by the component
+// carries one); a failure whose chain carries a categorised condition keeps that
+// category; everything else routes to TRANSLATION_ERROR. Shared by the component
 // node loop and the FeatureRecipe render sites so both surface source-fetch failures
 // identically. label is the leading "node %q ... source resolution" message.
 func wrapSourceResolutionError(err error, nodeID, label string) error {
@@ -144,6 +145,13 @@ func wrapSourceResolutionError(err error, nodeID, label string) error {
 // position is not a node: a boundary-scope attachment is located at its boundary.
 func wrapSourceResolutionErrorAt(err error, location cerrors.SourceLocation, label string) error {
 	category := cerrors.TranslationError
+	// A condition raised beneath the resolution already says which concern it
+	// belongs to; the wrap files it there rather than under the translation
+	// category. The category is read off the chain before it is wrapped.
+	var carried *cerrors.CompilerError
+	if errors.As(err, &carried) && carried.Category() != "" {
+		category = carried.Category()
+	}
 	message := label
 	if sentinel, ok := matchFetchSentinel(err); ok {
 		category = cerrors.FetchError

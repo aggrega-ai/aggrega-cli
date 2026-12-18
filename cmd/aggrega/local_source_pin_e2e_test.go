@@ -202,6 +202,56 @@ func TestALocalSourceIsPinnedAndABuildRefusesItsDrift(t *testing.T) {
 		t.Fatalf("the build must be intact again once the file is restored: %v", err)
 	}
 
+	// A pin the lock records for a file no longer matches that file: the Recipe's row
+	// in the lockfile is unmoved, so the build reaches the comparison of the files with
+	// their pins. The refusal leads with the category the condition carries and its
+	// short code, as a verifying pull's does.
+	lockPath := recipepin.LockPath(recipePath)
+	pinnedLock := mustReadFile(t, lockPath)
+	var cmPin string
+	for _, p := range readLockForTest(t, recipePath).LocalSourceDigests {
+		if p.Path == "chart/templates/cm.yaml" {
+			cmPin = p.Digest
+		}
+	}
+	if cmPin == "" || !bytes.Contains(pinnedLock, []byte(cmPin)) {
+		t.Fatalf("the lock does not record the template's pin as text; cannot plant a disagreeing one:\n%s", pinnedLock)
+	}
+	if err := os.WriteFile(lockPath, bytes.Replace(pinnedLock, []byte(cmPin),
+		[]byte("sha256:"+strings.Repeat("0", 64)), 1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The Recipe's row covers the lock beside it, so the edit moves the row; the row is
+	// recorded again so that the lockfile agrees with the tree and the comparison of
+	// the files with their pins is the first thing that disagrees.
+	lockfilePath := lockfile.PathFor(releasePath)
+	lockfileBefore := mustReadFile(t, lockfilePath)
+	if !bytes.Contains(lockfileBefore, []byte(recorded)) {
+		t.Fatalf("the lockfile does not record the Recipe's row as text; cannot record it again:\n%s", lockfileBefore)
+	}
+	if err := os.WriteFile(lockfilePath, bytes.Replace(lockfileBefore, []byte(recorded),
+		[]byte(rowDigestAt(t, recipePath)), 1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	driftErr := build()
+	if !errors.Is(driftErr, recipepin.ErrLocalSourceContentMismatch()) {
+		t.Fatalf("a build over a source its lock disagrees with must halt under the local-source condition; got %v", driftErr)
+	}
+	shortCode, coded := cerrors.ShortCodeOf(recipepin.ErrLocalSourceContentMismatch())
+	if !coded {
+		t.Fatal("the local-source condition carries no short code")
+	}
+	firstLine, _, _ := strings.Cut(formatCompilerError(driftErr), "\n")
+	if want := cerrors.Head(cerrors.CatalogError, shortCode); !strings.HasPrefix(firstLine, want) {
+		t.Errorf("the build's first printed line must open with %q, the condition's own category; got %q", want, firstLine)
+	}
+	if err := os.WriteFile(lockPath, pinnedLock, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(lockfilePath, lockfileBefore, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
 	// A file beside the source, which nothing the Recipe declares names.
 	note := filepath.Join(filepath.Dir(recipePath), "NOTES.md")
 	if err := os.WriteFile(note, []byte("an edit to a file nothing declares\n"), 0o644); err != nil {
