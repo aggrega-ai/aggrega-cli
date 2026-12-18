@@ -267,10 +267,11 @@ func carryForwardExternalInputs(lf *lockfile.Lockfile, prior *lockfile.Lockfile)
 // advisory, reported and skipped otherwise. A lookup that never finished asking
 // whether a marker is attached falls under the same policy, because nothing was
 // learned that could stand in for the check: it halts where a marker that does not
-// verify halts, and is reported and skipped where that one is. Its report is its
-// own, though, and says the lookup did not complete rather than that a marker was
-// found, since the reader would otherwise go looking for a withdrawal that may not
-// exist.
+// verify halts, and is reported and skipped where that one is. Its halt and its
+// report are its own, though: each says the lookup did not complete rather than
+// that a marker was found, since the reader would otherwise go looking for a
+// withdrawal that may not exist. A marker that was listed and did not verify halts
+// as the verification of the marker published for the artifact.
 func honorDeprecationDiscoveryError(
 	e pullverify.Entity,
 	policy workspaceconfig.RegistryConfig,
@@ -281,11 +282,15 @@ func honorDeprecationDiscoveryError(
 	if registryindex.IsNoMarker(verr) {
 		return nil
 	}
+	var unfinished *unfinishedMarkerLookup
+	isUnfinished := errors.As(verr, &unfinished)
 	if configured && policy.SigningRequiredForKind(e.Kind) && !policy.Advisory {
+		if isUnfinished {
+			return fmt.Errorf("the deprecation marker lookup for %s did not complete: %w", e.URI, verr)
+		}
 		return fmt.Errorf("verifying the deprecation marker published for %s: %w", e.URI, verr)
 	}
-	var unfinished *unfinishedMarkerLookup
-	if errors.As(verr, &unfinished) {
+	if isUnfinished {
 		fmt.Fprintf(diagOut, "  deprecation: %s: marker lookup did not complete (%v); nothing recorded\n", e.URI, verr)
 		return nil
 	}

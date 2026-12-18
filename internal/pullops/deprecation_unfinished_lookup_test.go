@@ -239,11 +239,13 @@ func TestAnUnfinishedDeprecationLookupIsNotReportedAsAMarker(t *testing.T) {
 	}
 }
 
-// TestAnUnfinishedDeprecationLookupHaltsWhereAnUnhonoredMarkerHalts proves the
-// halt is unchanged for a lookup that did not complete: under a registry that
-// requires a signature for the kind and is not advisory, both passes halt on a
-// failed marker listing with the same words as before, keeping the listing's
-// cause and the failed-listing condition reachable, and print no notice.
+// TestAnUnfinishedDeprecationLookupHaltsWhereAnUnhonoredMarkerHalts proves that
+// under a registry that requires a signature for the kind and is not advisory,
+// both passes halt over a lookup that did not complete, and print no notice. The
+// halt opens by saying the lookup did not complete, never that a marker was
+// published, and keeps the cause and the failed-listing condition reachable. A
+// marker that was listed and carries no signature halts as a published marker
+// that failed verification.
 func TestAnUnfinishedDeprecationLookupHaltsWhereAnUnhonoredMarkerHalts(t *testing.T) {
 	t.Parallel()
 	wsCfg := workspaceconfig.Config{
@@ -252,25 +254,65 @@ func TestAnUnfinishedDeprecationLookupHaltsWhereAnUnhonoredMarkerHalts(t *testin
 			Signing: workspaceconfig.SigningConfig{Required: true},
 		}},
 	}
+	errTargetRefused := errors.New("no registry target for this test")
+	cases := []struct {
+		name   string
+		target func(t *testing.T) (pullverify.Entity, pullverify.TargetFor)
+		// wantPrefix is how the halt opens; is lists the conditions it carries.
+		wantPrefix string
+		is         []error
+	}{
+		{
+			name: "the marker listing fails",
+			target: func(t *testing.T) (pullverify.Entity, pullverify.TargetFor) {
+				store, e := unfinishedLookupArtifact(t, "")
+				return e, targetForStore(refusesMarkerListing{Store: store})
+			},
+			wantPrefix: "the deprecation marker lookup for " + unfinishedLookupURI + " did not complete: list deprecation referrers: ",
+			is:         []error{errMarkerListingRefused, oci.ErrReferrerDiscoveryUnavailable()},
+		},
+		{
+			name: "the registry target cannot be obtained",
+			target: func(t *testing.T) (pullverify.Entity, pullverify.TargetFor) {
+				_, e := unfinishedLookupArtifact(t, "")
+				return e, func(pullverify.Entity) (oras.ReadOnlyTarget, string, error) {
+					return nil, "", errTargetRefused
+				}
+			},
+			wantPrefix: "the deprecation marker lookup for " + unfinishedLookupURI + " did not complete: resolve target: ",
+			is:         []error{errTargetRefused},
+		},
+		{
+			name: "control: a listed marker carrying no signature",
+			target: func(t *testing.T) (pullverify.Entity, pullverify.TargetFor) {
+				store, e := unfinishedLookupArtifact(t, "tagged")
+				return e, targetForStore(store)
+			},
+			wantPrefix: "verifying the deprecation marker published for " + unfinishedLookupURI + ": ",
+		},
+	}
 	for _, pass := range deprecationDiscoveries {
-		t.Run(pass.name, func(t *testing.T) {
-			t.Parallel()
-			store, e := unfinishedLookupArtifact(t, "")
-			var diag bytes.Buffer
-			err := pass.run(context.Background(), wsCfg, e, targetForStore(refusesMarkerListing{Store: store}), &diag)
-			if err == nil {
-				t.Fatalf("no halt over a failed marker listing under a required signature; diagnostics %q", diag.String())
-			}
-			wantPrefix := "verifying the deprecation marker published for " + unfinishedLookupURI + ": list deprecation referrers: "
-			if !strings.HasPrefix(err.Error(), wantPrefix) {
-				t.Errorf("halt %q; want it to open %q", err, wantPrefix)
-			}
-			if !errors.Is(err, errMarkerListingRefused) || !errors.Is(err, oci.ErrReferrerDiscoveryUnavailable()) {
-				t.Errorf("halt %v does not carry the listing's cause and the failed-listing condition", err)
-			}
-			if diag.Len() != 0 {
-				t.Errorf("a halt also printed %q", diag.String())
-			}
-		})
+		for _, tc := range cases {
+			t.Run(pass.name+"/"+tc.name, func(t *testing.T) {
+				t.Parallel()
+				e, targetFor := tc.target(t)
+				var diag bytes.Buffer
+				err := pass.run(context.Background(), wsCfg, e, targetFor, &diag)
+				if err == nil {
+					t.Fatalf("no halt under a required signature; diagnostics %q", diag.String())
+				}
+				if !strings.HasPrefix(err.Error(), tc.wantPrefix) {
+					t.Errorf("halt %q; want it to open %q", err, tc.wantPrefix)
+				}
+				for _, want := range tc.is {
+					if !errors.Is(err, want) {
+						t.Errorf("halt %v does not carry %v", err, want)
+					}
+				}
+				if diag.Len() != 0 {
+					t.Errorf("a halt also printed %q", diag.String())
+				}
+			})
+		}
 	}
 }
