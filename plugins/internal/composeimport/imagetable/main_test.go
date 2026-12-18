@@ -331,6 +331,53 @@ func TestTwoRecipesNamingOneRepositoryForDifferentComponentsAreRefused(t *testin
 	}
 }
 
+// TestARepositoryTwoComponentsNameIsSettledByItsOwner generates the table from a
+// Recipe of the Component that owns the repository nginx and from one of another
+// Component running the same image, in either path order, and requires the
+// owner's row as the owner's Recipe alone writes it, with the other Recipe's note
+// saying the repository is owned by the other Component; and, for a repository
+// with no owner, a refusal naming both Recipes.
+func TestARepositoryTwoComponentsNameIsSettledByItsOwner(t *testing.T) {
+	t.Parallel()
+	owned := "apiVersion: aggrega.ai/v1beta1\nkind: Workload\ncontainers:\n  main:\n    image: \"nginx:{{ .infra.v }}\"\n"
+	ownedOther := "apiVersion: aggrega.ai/v1beta1\nkind: Workload\ncontainers:\n  main:\n    image: \"nginx:{{ .infra.w }}\"\n" +
+		"    environment:\n      X: \"{{ .values.x }}\"\n"
+	alone, _, err := generate(writeRecipes(t, map[string]string{"b": recipeDoc("core/gateway/nginx", "", owned)}))
+	if err != nil || len(alone) != 1 {
+		t.Fatalf("the owner's Recipe alone generated %v, %v; want one row", alone, err)
+	}
+	for _, names := range [][2]string{{"a", "b"}, {"b", "a"}} {
+		dir := writeRecipes(t, map[string]string{
+			names[0]: recipeDoc("core/x/other", "", ownedOther),
+			names[1]: recipeDoc("core/gateway/nginx", "", owned),
+		})
+		rows, notes, err := generate(dir)
+		if err != nil || !reflect.DeepEqual(rows, alone) {
+			t.Errorf("nginx named by its owner and another Component generated %v, %v; want %v", rows, err, alone)
+		}
+		other := names[0] + "/1.0.0/recipe.yaml"
+		found := false
+		for _, n := range notes {
+			if strings.HasPrefix(n, other+":") && strings.Contains(n, "nginx is owned by core/gateway/nginx") {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("no note says %s's nginx is owned by the other Component: %v", other, notes)
+		}
+	}
+	unowned := "apiVersion: aggrega.ai/v1beta1\nkind: Workload\ncontainers:\n  main:\n    image: \"acme/db:{{ .infra.v }}\"\n"
+	rows, _, err := generate(writeRecipes(t, map[string]string{"a": recipeDoc("core/x/a", "", unowned), "b": recipeDoc("core/x/b", "", unowned)}))
+	if err == nil || rows != nil {
+		t.Fatalf("an unowned repository two Components name generated %v, %v; want a refusal", rows, err)
+	}
+	for _, want := range []string{"acme/db", "a/1.0.0/recipe.yaml implements core/x/a", "b/1.0.0/recipe.yaml implements core/x/b", "repositoryOwners"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal does not name %q: %v", want, err)
+		}
+	}
+}
+
 // TestWhatARecipeSaysOfItsServiceIsReadLiterally generates the table from Recipes
 // written for the purpose and requires each row's translation as the Recipes
 // write it: the infra key the image's tag is written from; each variable of the

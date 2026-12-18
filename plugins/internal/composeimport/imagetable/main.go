@@ -16,7 +16,11 @@
 // other containers beside main and of artifacts. Two Recipes naming one
 // repository for one Component make one row; two naming it for different
 // Components are refused, naming both, and no table is written, since a table
-// naming one of them would decide which Component a service of that image is.
+// naming one of them would decide which Component a service of that image is,
+// unless repositoryOwners names the Component that owns the repository: a Recipe
+// naming it for another Component then contributes nothing for it, no row, no
+// tag and no reading of its service, and its note says the repository is owned
+// by the other Component.
 // The rows are ordered by repository, so one set of Recipes always writes the
 // same bytes.
 //
@@ -237,10 +241,18 @@ func withTraits(rows []row, labels map[string]map[string]string) ([]row, error) 
 	return out, nil
 }
 
+// repositoryOwners settles a repository that Recipes of several Components name:
+// it maps the repository to the one Component a Compose service of that image is
+// drafted as. A repository absent here that two Components name is refused.
+var repositoryOwners = map[string]string{
+	"nginx": "core/gateway/nginx",
+}
+
 // generate reads every Recipe under dir, by the order of its path, and returns
 // the table's rows ordered by repository and one note per Recipe saying what it
 // contributed. Two Recipes naming one repository for different Components are
-// refused, every such repository named with the Recipes naming it.
+// refused, every such repository named with the Recipes naming it, unless
+// repositoryOwners names one of them as its owner.
 func generate(dir string) ([]row, []string, error) {
 	paths, err := filepath.Glob(filepath.Join(dir, "*", "*", "recipe.yaml"))
 	if err != nil {
@@ -271,14 +283,30 @@ func generate(dir string) ([]row, []string, error) {
 			notes = append(notes, rel+": no row, since "+r.why)
 			continue
 		}
-		notes = append(notes, rel+": "+strings.Join(r.repositories, ", ")+" -> "+r.component)
+		var kept, owned []string
+		for _, repository := range r.repositories {
+			if owner, ok := repositoryOwners[repository]; ok && owner != r.component {
+				owned = append(owned, repository+" is owned by "+owner)
+				continue
+			}
+			kept = append(kept, repository)
+		}
+		if len(kept) == 0 {
+			notes = append(notes, rel+": no row, since "+strings.Join(owned, ", ")+", not by "+r.component)
+			continue
+		}
+		note := rel + ": " + strings.Join(kept, ", ") + " -> " + r.component
+		if len(owned) > 0 {
+			note += "; " + strings.Join(owned, ", ") + ", not by " + r.component
+		}
+		notes = append(notes, note)
 		if prior, seen := translations[r.component]; seen {
 			prior.merge(r.translation)
 		} else {
 			t := r.translation
 			translations[r.component] = &t
 		}
-		for _, repository := range r.repositories {
+		for _, repository := range kept {
 			namedBy[repository] = append(namedBy[repository], rel+" implements "+r.component)
 			if prior, seen := tags[repository]; !seen {
 				tag := r.tag
@@ -299,7 +327,8 @@ func generate(dir string) ([]row, []string, error) {
 			lines = append(lines, "the image repository "+r+" is named by "+strings.Join(namedBy[r], " and by "))
 		}
 		return nil, notes, errors.New(strings.Join(lines, "; ") + "; the table maps a repository to one Component, " +
-			"so no table is written")
+			"so no table is written; a repository two Components run is settled by an entry in repositoryOwners " +
+			"in the generator naming the Component that owns it")
 	}
 	rows := make([]row, 0, len(byRepository))
 	for _, r := range slices.Sorted(maps.Keys(byRepository)) {
