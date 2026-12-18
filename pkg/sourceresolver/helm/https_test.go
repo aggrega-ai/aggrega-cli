@@ -10,7 +10,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/sourceresolver"
@@ -340,10 +339,17 @@ func TestHTTPSChartVersionNotInIndexIsNotFound(t *testing.T) {
 			if errors.Is(err, sourceresolver.ErrFetchNetworkUnreachable()) {
 				t.Errorf("must not be reported as unreachable: %v", err)
 			}
-			for _, want := range []string{tc.chart, tc.version, srv.URL} {
-				if !strings.Contains(err.Error(), want) {
-					t.Errorf("message should name %q; got %v", want, err)
-				}
+			// The source wrap keeps its cause as text, so what the miss names
+			// is read where the index lookup returns it.
+			_, lookupErr := resolveFromIndexProduction(&productionGetter{providers: builtInProviders()},
+				srv.URL, tc.chart, tc.version, func(string) []getter.Option { return nil })
+			var miss *indexMissError
+			if !errors.As(lookupErr, &miss) {
+				t.Fatalf("want the index lookup to return an index miss; got %v", lookupErr)
+			}
+			if miss.chart != tc.chart || miss.version != tc.version || miss.repoURL != srv.URL {
+				t.Errorf("the miss must name chart %q, version %q and repository %q; got chart %q, version %q, repository %q",
+					tc.chart, tc.version, srv.URL, miss.chart, miss.version, miss.repoURL)
 			}
 		})
 	}
