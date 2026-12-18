@@ -17,6 +17,8 @@ import (
 	"testing"
 
 	"github.com/sigstore/sigstore/pkg/cryptoutils"
+
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 // profileDigest is the artifact digest the bundles below are signed for.
@@ -130,6 +132,15 @@ func assertProfileRefusal(t *testing.T, role, names string, err error) {
 	t.Helper()
 	if !errors.Is(err, ErrUnsupportedKey()) {
 		t.Fatalf("the %s-key check did not refuse with the unsupported-key condition: %v", role, err)
+	}
+	// The sentence is the condition's own and reads true for either role: it names
+	// a signing key, never only a held one.
+	head, ok := cerrors.MessageOf(ErrUnsupportedKey())
+	if !ok || !strings.HasPrefix(err.Error(), head) {
+		t.Errorf("the %s-key refusal does not open with the condition's message %q: %v", role, head, err)
+	}
+	if strings.Contains(head, "held") {
+		t.Errorf("the condition's message %q names a held key, which is untrue of the %s-key check", head, role)
 	}
 	if want := role + " key is " + names; !strings.Contains(err.Error(), want) {
 		t.Errorf("the refusal does not say %q: %v", want, err)

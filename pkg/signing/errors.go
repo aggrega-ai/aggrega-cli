@@ -7,15 +7,16 @@ import (
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
-// ErrUnsupportedKey is returned when a held key supplied to the keyed
-// signer is not an ECDSA P-256 key — the only key profile the keyed
-// escape hatch supports, matching cosign's default.
+// ErrUnsupportedKey is returned when a signing key is not an ECDSA P-256
+// key — the only key profile the keyed escape hatch supports, matching
+// cosign's default. It is raised for the private key the keyed signer
+// holds and for the public key a pull is pinned to verify against.
 func ErrUnsupportedKey() error { return errUnsupportedKey }
 
 var errUnsupportedKey = cerrors.Register("unsupported-key", cerrors.Meta{
 	ShortCode: "E0184",
-	Message:   "signing: unsupported held-key type",
-	RulePlace: cerrors.NotARule("A held key supplied to the keyed signer is not of the one key profile that signer supports. " +
+	Message:   "signing: unsupported signing key type",
+	RulePlace: cerrors.NotARule("A signing key, held by the keyed signer or pinned for verification, is not of the one key profile keyed signing supports. " +
 		"It reports an input the signing operation cannot use rather than a rule over anything " +
 		"authored in a document."),
 })
