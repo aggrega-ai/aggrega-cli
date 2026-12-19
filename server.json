@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://aggrega.ai",
-  "version": "0.10.8",
+  "version": "0.10.9",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/aggrega-ai/aggrega-cli/releases/download/v0.10.8/aggrega-0.10.8.mcpb",
-      "fileSha256": "7433206875eb9040cef993ef47cd70206b5542a12d24163a0949c8311f1436e3",
+      "identifier": "https://github.com/aggrega-ai/aggrega-cli/releases/download/v0.10.9/aggrega-0.10.9.mcpb",
+      "fileSha256": "555b7510e367f73cad3d82106a50eb25903f0908329e95bc6fd0c02e651480fc",
       "transport": {
         "type": "stdio"
       }
