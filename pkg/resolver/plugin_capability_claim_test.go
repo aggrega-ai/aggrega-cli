@@ -84,6 +84,7 @@ func TestWasmContractClaimCarriesEveryCapabilityField(t *testing.T) {
 			ReusableInstance:       true,
 			CrossBoundaryLinking:   true,
 			Omits:                  true,
+			Components:             true,
 			BoundaryArtifacts:      true,
 		},
 	}
@@ -100,6 +101,7 @@ func TestWasmContractClaimCarriesEveryCapabilityField(t *testing.T) {
 		ReusableInstance:       true,
 		CrossBoundaryLinking:   true,
 		Omits:                  true,
+		Components:             true,
 		BoundaryArtifacts:      true,
 	}
 	if !reflect.DeepEqual(got.Contract, want) {

@@ -89,5 +89,6 @@ func (c ProviderContract) isZero() bool {
 		!c.ReusableInstance &&
 		!c.CrossBoundaryLinking &&
 		!c.Omits &&
+		!c.Components &&
 		!c.BoundaryArtifacts
 }

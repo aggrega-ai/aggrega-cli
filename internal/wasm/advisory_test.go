@@ -60,6 +60,19 @@ func TestUnderDeclaredNotices(t *testing.T) {
 		t.Errorf("a contract claiming only omits support should yield the contract notice; got %v", omitsOnly)
 	}
 
+	// The same holds for a contract whose only claim is components support.
+	componentsOnly := UnderDeclaredNotices(EntityCuratedSurface{
+		ExportNames:  []string{"render_node"},
+		Capabilities: []string{"helm", "compose"},
+	}, PluginDescriptor{
+		Exports:      []PluginExport{{Name: "render_node"}},
+		Capabilities: []string{"helm", "compose"},
+		Contract:     &ProviderContract{Components: true},
+	})
+	if len(componentsOnly) != 1 || !strings.Contains(componentsOnly[0], "render-behavior contract") {
+		t.Errorf("a contract claiming only components support should yield the contract notice; got %v", componentsOnly)
+	}
+
 	// Likewise a contract whose only claim is that it accepts the files a Recipe
 	// contributes to its boundary's shared output.
 	sharedOnly := UnderDeclaredNotices(EntityCuratedSurface{

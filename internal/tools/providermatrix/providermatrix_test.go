@@ -39,7 +39,7 @@ func TestScanReadsDeclaredContractsInManifestOrder(t *testing.T) {
 
 	want := []provider{
 		{Name: "alpha", PluginInputKinds: kinds(true, true, true), Omits: true},
-		{Name: "beta", PluginInputKinds: kinds(true, false, false), DelimLeft: "[[", DelimRight: "]]", BoundaryArtifacts: true},
+		{Name: "beta", PluginInputKinds: kinds(true, false, false), DelimLeft: "[[", DelimRight: "]]", Components: true, BoundaryArtifacts: true},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("extracted %d providers, want %d: %+v", len(got), len(want), got)
@@ -149,8 +149,8 @@ func TestRenderRegionProjectsEveryClaim(t *testing.T) {
 		if !ok {
 			t.Fatalf("no row for provider %q in:\n%s", p.Name, region)
 		}
-		if len(cells) != 6 {
-			t.Fatalf("provider %q has %d capability cells, want 6", p.Name, len(cells))
+		if len(cells) != 7 {
+			t.Fatalf("provider %q has %d capability cells, want 7", p.Name, len(cells))
 		}
 		if want := mark(p.Sourced); cells[0] != want {
 			t.Errorf("%s sourced cell = %q, want %q", p.Name, cells[0], want)
@@ -167,8 +167,11 @@ func TestRenderRegionProjectsEveryClaim(t *testing.T) {
 		if want := mark(p.Omits); cells[4] != want {
 			t.Errorf("%s omits cell = %q, want %q", p.Name, cells[4], want)
 		}
-		if want := mark(p.BoundaryArtifacts); cells[5] != want {
-			t.Errorf("%s boundary artifacts cell = %q, want %q", p.Name, cells[5], want)
+		if want := mark(p.Components); cells[5] != want {
+			t.Errorf("%s components cell = %q, want %q", p.Name, cells[5], want)
+		}
+		if want := mark(p.BoundaryArtifacts); cells[6] != want {
+			t.Errorf("%s boundary artifacts cell = %q, want %q", p.Name, cells[6], want)
 		}
 	}
 }
@@ -250,6 +253,41 @@ func TestTheBoundaryArtifactsColumnIsMarkedOnlyForAGuestDeclaringTheClaim(t *tes
 		if !seen[name] {
 			t.Errorf("no row for %s in:\n%s", name, region)
 		}
+	}
+}
+
+// TestTheComponentsColumnIsMarkedOnlyForAGuestDeclaringTheClaim reads the
+// components claim from guest source end to end: beta's declaration sets it and
+// alpha's leaves it out. The second grid sets the claim on one row and no other
+// claim on either, so a grid writing a neighbouring claim into this column, or
+// this one into a neighbour's, marks a wrong cell.
+func TestTheComponentsColumnIsMarkedOnlyForAGuestDeclaringTheClaim(t *testing.T) {
+	providers, err := scan(fixtureRoot)
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	region, err := renderRegion(providers)
+	if err != nil {
+		t.Fatalf("renderRegion: %v", err)
+	}
+	if !strings.Contains(region, "| `omits:` | `components:` | `boundary.artifacts:` |") {
+		t.Fatalf("the grid carries no components column:\n%s", region)
+	}
+	for _, row := range []string{
+		"| alpha | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |",
+		"| beta | ✅ | ❌ | ✅ templated with `[[` `]]` delimiters | ❌ | ❌ | ✅ | ✅ |",
+	} {
+		if !strings.Contains(region, row+"\n") {
+			t.Errorf("no row %q in:\n%s", row, region)
+		}
+	}
+
+	alone, err := renderRegion([]provider{{Name: "gamma", Components: true}})
+	if err != nil {
+		t.Fatalf("renderRegion: %v", err)
+	}
+	if row := "| gamma | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |"; !strings.Contains(alone, row+"\n") {
+		t.Errorf("no row %q in:\n%s", row, alone)
 	}
 }
 

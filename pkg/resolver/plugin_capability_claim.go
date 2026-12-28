@@ -88,6 +88,7 @@ func pluginContractClaim(c types.ProviderContract) *pluginpath.ProviderContractC
 		ReusableInstance:     c.ReusableInstance,
 		CrossBoundaryLinking: c.CrossBoundaryLinking,
 		Omits:                c.Omits,
+		Components:           c.Components,
 		BoundaryArtifacts:    c.BoundaryArtifacts,
 		NestSegment:          c.NestSegment,
 		SourceIgnore:         c.SourceIgnore,

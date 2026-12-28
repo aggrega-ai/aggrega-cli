@@ -270,6 +270,10 @@ type ProviderContractClaim struct {
 	// its output every rendered unit an omit entry matches and reports one count
 	// per entry. False when the plugin makes no such claim.
 	Omits bool
+	// Components is the authored components claim: whether the plugin sorts its
+	// render into the components a Recipe declares and reports what it could not
+	// place in exactly one. False when the plugin makes no such claim.
+	Components bool
 	// BoundaryArtifacts is the authored shared-files claim: whether the plugin's
 	// target accepts the files a Recipe contributes to the shared output of the
 	// boundary it renders in. False when the plugin makes no such claim.

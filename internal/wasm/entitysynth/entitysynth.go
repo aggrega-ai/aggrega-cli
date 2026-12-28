@@ -263,6 +263,7 @@ func IsZeroContract(c wasm.ProviderContract) bool {
 		!c.ReusableInstance &&
 		!c.CrossBoundaryLinking &&
 		!c.Omits &&
+		!c.Components &&
 		!c.BoundaryArtifacts &&
 		c.NestSegment == "" &&
 		c.SourceIgnore == nil
@@ -298,6 +299,7 @@ func descriptorContract(c *wasm.ProviderContract) *types.ProviderContract {
 		ReusableInstance:     c.ReusableInstance,
 		CrossBoundaryLinking: c.CrossBoundaryLinking,
 		Omits:                c.Omits,
+		Components:           c.Components,
 		BoundaryArtifacts:    c.BoundaryArtifacts,
 		NestSegment:          c.NestSegment,
 	}

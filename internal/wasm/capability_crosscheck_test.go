@@ -449,6 +449,67 @@ func TestCrossCheckContract_BoundaryArtifacts(t *testing.T) {
 	}
 }
 
+// TestCrossCheckContract_ComponentsClaim exercises the components arm of the
+// plugin-level comparison over all four cells of its two axes. The omit-entries
+// and shared-files claims are set opposite to the components claim on the guest
+// and the entity agrees with both, so an arm comparing either of them in place of
+// this one would load both disagreeing cells.
+func TestCrossCheckContract_ComponentsClaim(t *testing.T) {
+	t.Parallel()
+
+	contract := func(components, others bool) *ProviderContract {
+		return &ProviderContract{
+			InputKinds:        InputKinds{Sourced: true},
+			BoundaryAssembly:  BoundaryAssemblyNone,
+			Omits:             others,
+			Components:        components,
+			BoundaryArtifacts: others,
+		}
+	}
+
+	cases := []struct {
+		name    string
+		entity  bool
+		guest   bool
+		wantErr bool
+	}{
+		{name: "both claim components: match", entity: true, guest: true},
+		{name: "neither claims components: match", entity: false, guest: false},
+		{name: "entity claims components the descriptor does not report: halt", entity: true, guest: false, wantErr: true},
+		{name: "descriptor reports components the entity does not claim: halt", entity: false, guest: true, wantErr: true},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			desc := PluginDescriptor{
+				AbiVersion: ABIVersion,
+				PluginType: string(PluginTypeProvider),
+				Exports:    []PluginExport{{Name: "render_node"}},
+				Contract:   contract(tc.guest, !tc.guest),
+			}
+			err := CrossCheckContract("provider/sorting-renderer:1.0.0",
+				EntityContractClaim{Contract: contract(tc.entity, !tc.guest)}, desc)
+			if !tc.wantErr {
+				if err != nil {
+					t.Fatalf("expected nil, got %v", err)
+				}
+				return
+			}
+			if !errors.Is(err, ErrWasmContractMismatch()) {
+				t.Fatalf("error does not wrap ErrWasmContractMismatch: %v", err)
+			}
+			if !strings.Contains(err.Error(), "provider/sorting-renderer:1.0.0") {
+				t.Errorf("error should name the entity identity; got: %v", err)
+			}
+			if !strings.Contains(err.Error(), "declares components") {
+				t.Errorf("error should name the components field; got: %v", err)
+			}
+		})
+	}
+}
+
 // TestCrossCheckContract_EmptyClaim proves an entity with no authored
 // exports declares no claim and never halts, regardless of what the plugin
 // reports.

@@ -23,9 +23,10 @@ const (
 // The input-kind columns match the ones the page's curated introduction
 // describes, so the introduction stays true without being generated: the three
 // input kinds a provider declares, plus the alongside-artifacts case the
-// introduction singles out. The last two columns are the provider's claims that
-// it honours omit entries and that it accepts the files a Recipe contributes to
-// its boundary's shared output, each headed by the key an author writes under.
+// introduction singles out. The last three columns are the provider's claims that
+// it honours omit entries, that it sorts its render into the components a Recipe
+// declares, and that it accepts the files a Recipe contributes to its boundary's
+// shared output, each headed by the key an author writes under.
 // Rows follow the order the guests are declared in, so a row moves only when a
 // declaration moves.
 //
@@ -36,20 +37,21 @@ func renderRegion(providers []provider) (string, error) {
 	var b strings.Builder
 
 	standaloneWord, _ := types.InputKindWord(types.WellKnownAnnotationScopeArtifactsStandalone)
-	fmt.Fprintf(&b, "| Provider | `source:` + `valuesMapping:` | `workload:` | `artifacts:` (alongside) | %s (standalone) | `omits:` | `boundary.artifacts:` |\n", standaloneWord)
-	b.WriteString("| --- | --- | --- | --- | --- | --- | --- |\n")
+	fmt.Fprintf(&b, "| Provider | `source:` + `valuesMapping:` | `workload:` | `artifacts:` (alongside) | %s (standalone) | `omits:` | `components:` | `boundary.artifacts:` |\n", standaloneWord)
+	b.WriteString("| --- | --- | --- | --- | --- | --- | --- | --- |\n")
 
 	for _, p := range providers {
 		if strings.Contains(p.Name, "|") {
 			return "", fmt.Errorf("provider %q contains a table separator, which no escaping renders correctly inside a cell", p.Name)
 		}
-		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s | %s |\n",
+		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s | %s | %s |\n",
 			p.Name,
 			mark(p.Sourced),
 			mark(p.Synthesized),
 			alongsideCell(p),
 			mark(p.ArtifactsStandalone),
 			mark(p.Omits),
+			mark(p.Components),
 			mark(p.BoundaryArtifacts))
 	}
 
@@ -58,7 +60,8 @@ func renderRegion(providers []provider) (string, error) {
 	// list is the drift this region exists to remove.
 	b.WriteString("\n*This grid covers the providers distributed with the compiler. ")
 	b.WriteString("A provider supplied separately declares the input kinds it accepts, whether ")
-	b.WriteString("it honours `omits:` and whether it accepts `boundary.artifacts:`, in the same way, ")
+	b.WriteString("it honours `omits:`, whether it sorts its render into `components:` and whether it ")
+	b.WriteString("accepts `boundary.artifacts:`, in the same way, ")
 	b.WriteString("and the compiler reads that declaration by the same route — it is not listed here, ")
 	b.WriteString("because a published page cannot enumerate providers it has never seen.*")
 
@@ -91,15 +94,15 @@ func alongsideCell(p provider) string {
 // what the guests declare without touching the page.
 func renderList(providers []provider) string {
 	var b strings.Builder
-	b.WriteString("provider\tsourced\tsynthesized\tartifacts_standalone\tartifacts_alongside\tdelimiters\tomits\tboundary_artifacts\n")
+	b.WriteString("provider\tsourced\tsynthesized\tartifacts_standalone\tartifacts_alongside\tdelimiters\tomits\tcomponents\tboundary_artifacts\n")
 	for _, p := range providers {
 		delims := "-"
 		if p.DelimLeft != "" && p.DelimRight != "" {
 			delims = p.DelimLeft + " " + p.DelimRight
 		}
-		fmt.Fprintf(&b, "%s\t%t\t%t\t%t\t%t\t%s\t%t\t%t\n",
+		fmt.Fprintf(&b, "%s\t%t\t%t\t%t\t%t\t%s\t%t\t%t\t%t\n",
 			p.Name, p.Sourced, p.Synthesized, p.ArtifactsStandalone,
-			p.AcceptsAlongsideArtifacts(), delims, p.Omits, p.BoundaryArtifacts)
+			p.AcceptsAlongsideArtifacts(), delims, p.Omits, p.Components, p.BoundaryArtifacts)
 	}
 	return b.String()
 }

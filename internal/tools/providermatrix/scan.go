@@ -54,6 +54,10 @@ type provider struct {
 	// Omits is the guest's claim that it honours omit entries, false where its
 	// declaration leaves the claim out.
 	Omits bool
+	// Components is the guest's claim that it sorts its render into the
+	// components a Recipe declares, false where its declaration leaves the claim
+	// out.
+	Components bool
 	// BoundaryArtifacts is the guest's claim that it accepts the files a Recipe
 	// contributes to its boundary's shared output, false where its declaration
 	// leaves the claim out.
@@ -229,6 +233,7 @@ func readContract(lit *ast.CompositeLit) provider {
 		p.DelimRight = stringValue(field(delims, "Right"))
 	}
 	p.Omits = boolValue(field(lit, "Omits"))
+	p.Components = boolValue(field(lit, "Components"))
 	p.BoundaryArtifacts = boolValue(field(lit, "BoundaryArtifacts"))
 	return p
 }
