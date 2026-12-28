@@ -23,6 +23,23 @@
 // workload, "tier=none" none, and two components both selecting "app=example"
 // share both. A workload no selector matches is reported as unassigned.
 //
+// Four selectors are reserved: each makes the report malformed in one way, so the
+// host's handling of such a report can be driven. They have the key=value form,
+// and no workload carries a "report" label, so they match nothing.
+//
+//	report=absent        no component_report at all
+//	report=short         one count too few: the last one is left out
+//	report=negative      -1 as the count of the component selecting it
+//	report=missing-list  a component_report without its shared list
+//
+// The rest of the reply is as for any other selector. Selectors of several kinds
+// apply together, except that report=absent leaves nothing for the others to
+// change.
+//
+// A render handed components also writes one more file, received-components.txt,
+// saying for each, in the order it arrived, its name and whether the input marked
+// it sensitive. That lets a build read the mark as this guest received it.
+//
 // It reports one fact, "workloads", listing workload names: once for the whole
 // node, and then, for each component in the order it arrived, once more carrying
 // that component's name. Handed components, it returns a component_report with
@@ -74,10 +91,29 @@ var workloads = []workload{
 	{name: "worker", path: "worker.yaml", body: "kind: Deployment\nname: worker\n", labels: map[string]string{"app": "example", "tier": "worker"}},
 }
 
-// component is one selection the host hands over.
+// component is one selection the host hands over, and whether the input marked it
+// sensitive.
 type component struct {
-	Name     string
-	Selector string
+	Name      string
+	Selector  string
+	Sensitive bool
+}
+
+// receivedComponentsPath is the file a render handed components writes its
+// account of their marks to.
+const receivedComponentsPath = "received-components.txt"
+
+// The reserved selectors, each asking for one malformation of the report.
+const (
+	reportAbsent      = "report=absent"
+	reportShort       = "report=short"
+	reportNegative    = "report=negative"
+	reportMissingList = "report=missing-list"
+)
+
+// outputFile is one returned output file.
+type outputFile struct {
+	path, body string
 }
 
 // matches reports whether a workload's labels meet every requirement of a
@@ -136,7 +172,22 @@ func render(components []component) ([]byte, error) {
 	facts := []renderFact{{names: all}}
 	counts := make([]int, len(components))
 	holders := make([][]string, len(workloads))
+	var absent, short, missingList bool
+	negative := make([]bool, len(components))
+	var received strings.Builder
 	for i, c := range components {
+		switch c.Selector {
+		case reportAbsent:
+			absent = true
+		case reportShort:
+			short = true
+		case reportNegative:
+			negative[i] = true
+		case reportMissingList:
+			missingList = true
+		}
+		fmt.Fprintf(&received, "components[%d] %s sensitive=%t\n", i, c.Name, c.Sensitive)
+
 		names := []string{}
 		for j, w := range workloads {
 			matched, ok := matches(c.Selector, w.labels)
@@ -152,19 +203,28 @@ func render(components []component) ([]byte, error) {
 		facts = append(facts, renderFact{component: c.Name, names: names})
 	}
 
-	pairs := uint64(2)
+	files := []outputFile{}
+	for _, w := range workloads {
+		files = append(files, outputFile{path: w.path, body: w.body})
+	}
 	if len(components) > 0 {
+		files = append(files, outputFile{path: receivedComponentsPath, body: received.String()})
+	}
+	reported := len(components) > 0 && !absent
+
+	pairs := uint64(2)
+	if reported {
 		pairs++
 	}
 	out := appendHead(nil, majorMap, pairs)
 	out = appendText(out, "files")
-	out = appendHead(out, majorArray, uint64(len(workloads)))
-	for _, w := range workloads {
+	out = appendHead(out, majorArray, uint64(len(files)))
+	for _, f := range files {
 		out = appendHead(out, majorMap, 2)
 		out = appendText(out, "path")
-		out = appendText(out, w.path)
+		out = appendText(out, f.path)
 		out = appendText(out, "content")
-		out = append(appendHead(out, majorBytes, uint64(len(w.body))), w.body...)
+		out = append(appendHead(out, majorBytes, uint64(len(f.body))), f.body...)
 	}
 	out = appendText(out, "render_facts")
 	out = appendHead(out, majorArray, uint64(len(facts)))
@@ -187,7 +247,7 @@ func render(components []component) ([]byte, error) {
 			out = appendText(out, f.component)
 		}
 	}
-	if len(components) == 0 {
+	if !reported {
 		return out, nil
 	}
 
@@ -201,12 +261,25 @@ func render(components []component) ([]byte, error) {
 		}
 	}
 	out = appendText(out, "component_report")
-	out = appendHead(out, majorMap, 3)
-	out = appendText(out, "shared")
-	out = appendTexts(out, shared)
+	if missingList {
+		out = appendHead(out, majorMap, 2)
+	} else {
+		out = appendHead(out, majorMap, 3)
+		out = appendText(out, "shared")
+		out = appendTexts(out, shared)
+	}
 	out = appendText(out, "matched")
-	out = appendHead(out, majorArray, uint64(len(counts)))
-	for _, n := range counts {
+	sent := len(counts)
+	if short {
+		sent--
+	}
+	out = appendHead(out, majorArray, uint64(sent))
+	for i, n := range counts[:sent] {
+		if negative[i] {
+			// A negative integer's argument is its distance below -1.
+			out = appendHead(out, majorNeg, 0)
+			continue
+		}
 		out = appendHead(out, majorUint, uint64(n))
 	}
 	out = appendText(out, "unassigned")
@@ -271,8 +344,8 @@ func componentsOf(data []byte) ([]component, error) {
 	return nil, nil
 }
 
-// readComponent reads one component selection map: its name and selector,
-// skipping any key it does not use.
+// readComponent reads one component selection map: its name, its selector and its
+// sensitivity mark, skipping any key it does not use.
 func readComponent(data []byte) (component, []byte, error) {
 	var c component
 	major, n, rest, err := readHead(data)
@@ -289,6 +362,11 @@ func readComponent(data []byte) (component, []byte, error) {
 			c.Name, rest, err = readText(rest)
 		case "selector":
 			c.Selector, rest, err = readText(rest)
+		case "sensitive":
+			if len(rest) == 0 || (rest[0] != 0xf4 && rest[0] != 0xf5) {
+				return c, nil, errNotARenderInput
+			}
+			c.Sensitive, rest = rest[0] == 0xf5, rest[1:]
 		default:
 			rest, err = skip(rest)
 		}
