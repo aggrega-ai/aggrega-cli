@@ -1450,6 +1450,9 @@ func (t IREdge) appendCBOR(dst []byte) ([]byte, error) {
 	if t.OriginRelease != false {
 		n++
 	}
+	if t.ExportedComponent != "" {
+		n++
+	}
 	if t.OriginFeatureInstance != "" {
 		n++
 	}
@@ -1500,6 +1503,10 @@ func (t IREdge) appendCBOR(dst []byte) ([]byte, error) {
 	if t.OriginRelease != false {
 		dst = appendCBORTextString(dst, "origin_release")
 		dst = appendCBORBool(dst, t.OriginRelease)
+	}
+	if t.ExportedComponent != "" {
+		dst = appendCBORTextString(dst, "exported_component")
+		dst = appendCBORTextString(dst, t.ExportedComponent)
 	}
 	dst = appendCBORTextString(dst, "socket_declaration")
 	dst = appendCBORTextString(dst, t.SocketDeclaration)
@@ -1559,6 +1566,12 @@ func (t *IREdge) decodeCBOR(dec *cborDec) error {
 				return err
 			} else {
 				t.Alias = s
+			}
+		case "exported_component":
+			if s, err := dec.readTextString(); err != nil {
+				return err
+			} else {
+				t.ExportedComponent = s
 			}
 		case "socket_declaration":
 			if s, err := dec.readTextString(); err != nil {
@@ -1649,7 +1662,7 @@ func (t *IREdge) decodeCBOR(dec *cborDec) error {
 // would yield an empty value indistinguishable from a real one. The check
 // reads the map's own keys and does not descend.
 func (t *IREdge) DecodeCBORStrict(data []byte) error {
-	if err := checkCBORKeySet(data, []string{"source", "target", "socket", "alias", "socket_declaration", "origin_feature", "origin_feature_instance", "origin_release", "values", "infra", "inject", "sensitive_payload_leaves"}, []string{"source", "target", "socket_declaration"}); err != nil {
+	if err := checkCBORKeySet(data, []string{"source", "target", "socket", "alias", "exported_component", "socket_declaration", "origin_feature", "origin_feature_instance", "origin_release", "values", "infra", "inject", "sensitive_payload_leaves"}, []string{"source", "target", "socket_declaration"}); err != nil {
 		return err
 	}
 	return t.DecodeCBOR(data)

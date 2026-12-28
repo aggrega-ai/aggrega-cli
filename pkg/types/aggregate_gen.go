@@ -45,7 +45,7 @@ type AggregateSpec struct {
 	Parameters OrderedMap[any] `json:"parameters,omitzero" yaml:"parameters,omitempty"`
 	// Aggregates Nested aggregates acting as imported modules.
 	Aggregates OrderedMap[SubAggregate] `json:"aggregates,omitzero" yaml:"aggregates,omitempty"`
-	// ExportedComponents The Public API Interface. Maps an exposed public name to an internal component ID. Parent Aggregates importing this module reference components by these public names.
+	// ExportedComponents The Public API Interface. Maps an exposed public name to an internal component ID, or to one of the components that component's own Component exports, written `<component>.<name>`; the component's ID alone exports the whole component. Parent Aggregates importing this module reference components by these public names.
 	ExportedComponents OrderedMap[string] `json:"exportedComponents,omitzero" yaml:"exportedComponents,omitempty"`
 	// Subsystems Named logical groupings of an Aggregate's components into subsystems. Mutually exclusive with top-level components — declaring both is rejected. A subsystem the author names default is an ordinary declared subsystem, distinct from the synthesized default the compiler creates for a components-only Aggregate.
 	Subsystems OrderedMap[Subsystem] `json:"subsystems,omitzero" yaml:"subsystems,omitempty"`

@@ -177,6 +177,26 @@ type ContextBlock struct {
 	// not report reads nothing rather than failing. It is nil on the node's own
 	// context and wherever a template runs before the node has rendered.
 	RenderFacts *OrderedMap[[]any] `json:"render_facts,omitempty" yaml:"render_facts,omitempty"`
+
+	// Components describes each component this node's Recipe declares, keyed by
+	// name. It is set only where RenderFacts is, and is empty where the Recipe
+	// declares none.
+	Components OrderedMap[TemplateComponent] `json:"components,omitzero" yaml:"components,omitempty"`
+}
+
+// TemplateComponent is one component of a Recipe's components as an attached
+// Feature's templates read it.
+//
+// Schema: template-context-v1beta1.schema.json#/$defs/recipe_component
+type TemplateComponent struct {
+	// Exported reports whether the Component lists the name in
+	// exportedComponents, so that a connection may target it.
+	Exported bool `json:"exported" yaml:"exported"`
+	// Uses is what the component connects to, as its Recipe lists it.
+	Uses []string `json:"uses" yaml:"uses"`
+	// RenderFacts is what the provider reported about this component's part of
+	// the output, keyed by fact name.
+	RenderFacts OrderedMap[[]any] `json:"render_facts" yaml:"render_facts"`
 }
 
 // InboundEdge is one connection made TO a node, as an attached Feature's context
@@ -193,7 +213,9 @@ type ContextBlock struct {
 // with a root pillar of the render context reads, to every analysis that attributes
 // a dotted read to the pillar of that name, as a read of the pillar.
 //
-// Socket is the socket the connection fills on the connecting side. Provides is
+// Socket is the socket the connection fills on the connecting side.
+// ExportedComponent is the name, among what this node's Component exports, that
+// the connection names; empty when it reaches the whole component. Provides is
 // the connecting node's resolved provides, narrowed to the keys its Component
 // declares, so it is exactly the bag a consumer of that node reads at
 // .context.uses.<alias>.provides: one projection of what one node may read of
@@ -222,6 +244,7 @@ type ContextBlock struct {
 type InboundEdge struct {
 	ComponentID        string             `json:"component_id" yaml:"component_id"`
 	Socket             string             `json:"socket" yaml:"socket"`
+	ExportedComponent  string             `json:"exported_component,omitempty" yaml:"exported_component,omitempty"`
 	Provides           OrderedMap[string] `json:"provides" yaml:"provides"`
 	SourceNamespace    string             `json:"source_namespace,omitempty" yaml:"source_namespace,omitempty"`
 	SourceBoundaryPath string             `json:"source_boundary_path,omitempty" yaml:"source_boundary_path,omitempty"`
@@ -510,17 +533,21 @@ func customMechanismTemplateKeys[V any](additional OrderedMap[V]) map[string]any
 // EnrichedEdge is an enriched topological edge assembled by the compiler for template consumption.
 // Schema: template-context-v1beta1.schema.json#/$defs/enriched_edge
 type EnrichedEdge struct {
-	Source          string                         `json:"source,omitempty" yaml:"source,omitempty"`
-	Target          string                         `json:"target" yaml:"target"`
-	Socket          string                         `json:"socket" yaml:"socket"`
-	Provides        OrderedMap[string]             `json:"provides" yaml:"provides"`
-	Inject          OrderedMap[OrderedMap[string]] `json:"inject" yaml:"inject"`
-	Labels          OrderedMap[string]             `json:"labels,omitzero" yaml:"labels,omitempty"`
-	Annotations     *AnnotationBuckets             `json:"annotations,omitempty" yaml:"annotations,omitempty"`
-	Component       string                         `json:"component,omitempty" yaml:"component,omitempty"`
-	ResolvedVersion string                         `json:"resolved_version,omitempty" yaml:"resolved_version,omitempty"`
-	BoundaryPath    string                         `json:"boundary_path,omitempty" yaml:"boundary_path,omitempty"`
-	OriginFeature   string                         `json:"origin_feature,omitempty" yaml:"origin_feature,omitempty"`
+	Source string `json:"source,omitempty" yaml:"source,omitempty"`
+	Target string `json:"target" yaml:"target"`
+	Socket string `json:"socket" yaml:"socket"`
+	// ExportedComponent is the name, among what the target's Component exports,
+	// that the connection names; Target is then the whole component. Empty when
+	// the connection reaches the whole component.
+	ExportedComponent string                         `json:"exported_component,omitempty" yaml:"exported_component,omitempty"`
+	Provides          OrderedMap[string]             `json:"provides" yaml:"provides"`
+	Inject            OrderedMap[OrderedMap[string]] `json:"inject" yaml:"inject"`
+	Labels            OrderedMap[string]             `json:"labels,omitzero" yaml:"labels,omitempty"`
+	Annotations       *AnnotationBuckets             `json:"annotations,omitempty" yaml:"annotations,omitempty"`
+	Component         string                         `json:"component,omitempty" yaml:"component,omitempty"`
+	ResolvedVersion   string                         `json:"resolved_version,omitempty" yaml:"resolved_version,omitempty"`
+	BoundaryPath      string                         `json:"boundary_path,omitempty" yaml:"boundary_path,omitempty"`
+	OriginFeature     string                         `json:"origin_feature,omitempty" yaml:"origin_feature,omitempty"`
 	// OriginRelease is true for a Release-created edge (authorship marker,
 	// mirroring IREdge). Values / Infra carry the resolved per-connection
 	// config, opaque to the core, projected at

@@ -591,3 +591,31 @@ type OmitEntry struct {
 	Subchart  string `json:"subchart,omitempty" yaml:"subchart,omitempty"`
 	When      string `json:"when,omitempty" yaml:"when,omitempty"`
 }
+
+// ExportedComponent is one entry of a Component's exportedComponents: a named part
+// of a component realized as several workloads at once, which a connection may
+// target on its own.
+// Defined in component-v1beta1.schema.json#/properties/spec/properties/exportedComponents.
+type ExportedComponent struct {
+	// Description says what the part is, for someone choosing which one to
+	// connect to.
+	Description string `json:"description,omitempty" yaml:"description,omitempty"`
+	// Provides names the keys of the Component's provides that belong to this
+	// part; a connection to it reads those alone. Empty means every key.
+	Provides []string `json:"provides,omitempty" yaml:"provides,omitempty"`
+}
+
+// RecipeComponent is one entry of a Recipe's components: which of the workloads
+// one render produces a named component is, and what it connects to.
+// Defined in recipe-v1beta1.schema.json#/properties/spec/properties/components.
+type RecipeComponent struct {
+	// Selector is a template rendering a label selector the provider matches
+	// against the workloads it rendered.
+	Selector string `json:"selector" yaml:"selector"`
+	// Uses lists the sockets of the Component, and the other components declared
+	// beside this one, that this one connects to.
+	Uses []string `json:"uses,omitempty" yaml:"uses,omitempty"`
+	// When is a template evaluated before Selector: a falsy result leaves the
+	// component out of the build. An empty When keeps it.
+	When string `json:"when,omitempty" yaml:"when,omitempty"`
+}

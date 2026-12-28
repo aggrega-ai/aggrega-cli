@@ -311,6 +311,13 @@ func TestSuite_CBORVectors(t *testing.T) {
 	vec[abi.PluginDescriptor](t, "PluginDescriptorCLI", false)
 	vec[abi.PluginDescriptor](t, "PluginDescriptorProvider", false)
 	vec[abi.PluginDescriptor](t, "PluginDescriptorProviderOmits", false)
+	// A render input carrying component selections, an output sorted into them, and
+	// a provider contract claiming to do the sorting. The members they add are
+	// lists of maps, text strings, integers and booleans, and the facts' values are
+	// byte strings the reference encoder writes the same way, so all stay anchored.
+	vec[abi.RenderNodeInput](t, "RenderNodeInputComponents", false)
+	vec[abi.RenderNodeOutput](t, "RenderNodeOutputComponents", false)
+	vec[abi.PluginDescriptor](t, "PluginDescriptorProviderComponents", false)
 	// A provider contract claiming to accept the files a Recipe contributes to its
 	// boundary's shared output. The member it adds is a boolean, which the
 	// reference encoder writes the same way, so it stays anchored.

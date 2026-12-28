@@ -320,6 +320,10 @@ type IREdge struct {
 	Target string `json:"target"`
 	Socket string `json:"socket,omitempty"`
 	Alias  string `json:"alias,omitempty"`
+	// ExportedComponent is the name, among what the target's Component exports,
+	// that the connection names; Target is then the node of the whole component.
+	// Empty when the connection reaches the whole component.
+	ExportedComponent string `json:"exported_component,omitempty"`
 	// SocketDeclaration records where the socket came from:
 	// [SocketDeclarationDeclared] when the catalog entity that owns the socket
 	// lists it in usesSchema, [SocketDeclarationAdHoc] when the Aggregate author

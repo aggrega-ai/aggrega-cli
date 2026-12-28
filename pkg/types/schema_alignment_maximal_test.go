@@ -82,7 +82,11 @@ func maximalComponent() types.Component {
 			// writes the inheritance marker instead. Both fields stay populated
 			// here — Extends above, Schema as the marker — so neither loses its
 			// admit-the-Go-field coverage.
-			Schema:     mustNode(validator.InheritedSchemaMarker),
+			Schema: mustNode(validator.InheritedSchemaMarker),
+			ExportedComponents: om[types.ExportedComponent]("server", types.ExportedComponent{
+				Description: "the request path",
+				Provides:    []string{"host"},
+			}),
 			Assertions: om[string]("rule", "{{ if lt .values.port 1024 }}{{ fail \"low\" }}{{ end }}"),
 		},
 	}
@@ -124,6 +128,11 @@ func maximalRecipe() types.Recipe {
 			Workload:   types.WorkloadTemplate{Inline: "apiVersion: aggrega.ai/v1beta1\nkind: Workload\ncontainers:\n  main:\n    image: x:1"},
 			Pipeline:   []types.PipelineStep{{ID: "s1", Plugin: "p.wasm", Function: "render", With: "{}", Optional: true}},
 			Omits:      []types.OmitEntry{{Kind: "Secret", Name: "{{ .context.rendered_name }}-token", Namespace: "apps", Subchart: "auth", When: "{{ true }}"}},
+			Components: om[types.RecipeComponent]("server", types.RecipeComponent{
+				Selector: "app.kubernetes.io/component=server",
+				Uses:     []string{"databases"},
+				When:     "{{ true }}",
+			}),
 			Boundary: types.RecipeSpecBoundary{
 				Artifacts: om[types.ArtifactEntry]("providers.tf", types.ArtifactEntry{Inline: "provider \"azurerm\" {\n  features {}\n}\n"}),
 			},
@@ -206,6 +215,7 @@ func maximalPlugin() types.Plugin {
 						ArtifactsStandalone: true,
 					},
 					BoundaryAssembly:   "merge",
+					Components:         true,
 					ArtifactDelimiters: &types.PluginArtifactDelimiters{Left: "[[", Right: "]]"},
 				},
 			},

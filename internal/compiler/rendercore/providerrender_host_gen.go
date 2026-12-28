@@ -22,7 +22,7 @@ import (
 	"unicode/utf8"
 )
 
-// RenderNodeInput The payload a Provider guest receives on its render_node export: the per-node IR projection the guest renders, the render-time context, the pre-evaluated inputs the node's bound Recipe declares — an acquired-source listing, a workload, an artifact set — each present only when that Recipe declares it, and the entries naming rendered units the guest leaves out of a source render.
+// RenderNodeInput The payload a Provider guest receives on its render_node export: the per-node IR projection the guest renders, the render-time context, the pre-evaluated inputs the node's bound Recipe declares — an acquired-source listing, a workload, an artifact set — each present only when that Recipe declares it, the entries naming rendered units the guest leaves out of a source render, and the component selections the guest sorts its render by.
 type RenderNodeInput struct {
 	Node IRNodeProjection `json:"node" yaml:"node" cbor:"node"`
 	// Context The render-time context the host hands the guest, carried as the bytes of its JSON document; this schema leaves the object undeclared. It is the context a pipeline step of the same node receives, plus the indentation width: parameters, the Release's parameter values sorted by name, absent when there are none; annotations, the node's annotations split by where each was written into aggregate, release and catalog, each absent when empty; boundary, the boundary the node sits in: name, path (its segments), sync_wave (absent when 0), directory, sub_directory (absent when there is none) and annotations (the set the Release's boundaries cascade down to the node, with its own Release entry's layered last; absent when empty); and yaml_indent, the render-wide indentation width the guest serializes its output at. The render of a boundary-scope FeatureRecipe, which has no host component, receives the context its pipeline step receives, plus yaml_indent: parameters; annotations carrying the release bucket alone, which is the boundary's own annotation set; and a boundary carrying its name, path and that same set as its annotations. The well-known aggrega.ai/* annotations are read from the aggregate bucket with the release bucket written over it, so a key both carry takes the Release's value; a standard-library provider reads them from that layered set and never from the catalog bucket, so a catalog value never decides one, and a boundary-scope FeatureRecipe, whose context carries no aggregate bucket, renders by its boundary's values rather than by any component's.
@@ -35,6 +35,8 @@ type RenderNodeInput struct {
 	ArtifactsProjection *ArtifactsProjection `json:"artifacts_projection,omitempty" yaml:"artifacts_projection,omitempty" cbor:"artifacts_projection,omitempty"`
 	// Omits The entries naming rendered units the guest leaves out of this node's output, in the order the author declared them. Each entry arrives resolved, its fields plain strings, and an entry that does not apply to this build is not carried. What an entry's kind, name, namespace and subchart select is this provider's own documented contract, not this socket's: the guest matches every entry against what it rendered in its own format's terms, leaves each unit an entry matches out of everything it returns — its files, the names it declares in derived_keys and the facts it reports in render_facts — and reports in the output's omitted how many units each entry matched. The entries accompany a source listing and no other input: a render of a synthesized workload or of an artifact set never carries them. Absent when there are no entries, and a guest handed none renders exactly as it would if the field did not exist.
 	Omits []OmitEntry `json:"omits,omitempty" yaml:"omits,omitempty" cbor:"omits,omitempty"`
+	// Components The components the node's Recipe declares, each with the selector saying which rendered workloads it is, in the order the author declared them; one left out of this build is not carried. The guest matches every selector against what it rendered, labels the facts it reports about each component with that component's name, and reports in the output's component_report what each selector matched and what it could not place. Unlike omit entries, which accompany only a source listing, the selections accompany every render of the component itself: of a source, of a synthesized workload and of an artifact set. Absent when the Recipe declares no components, and a guest handed none renders exactly as it would if the field did not exist.
+	Components []ComponentSelection `json:"components,omitempty" yaml:"components,omitempty" cbor:"components,omitempty"`
 }
 
 // IRNodeProjection The per-node IR data a Provider guest renders — a bounded projection of the full IR node carrying the per-node identity and the provenance the guest stamps onto every emitted manifest: its id, type, resolved recipe, values, whether a values mapping produced those values, feature attachments, the sensitivity marking over its rendered keys and over the values as a whole, outbound uses edges, boundary path, sync wave, Recipe identity, component-id override, derived-name basis, and build provenance. The identity and the derived-name basis are two carries because they answer two questions — what a resource belongs to, and what an author's own source renders against — and a Feature attachment delivering source its author wrote is where the two answers differ. Source-file content is not carried here; it travels separately in the source projection. Every key set here has a fixed order — features and uses in author order, values and the sensitivity marking in sorted key order — so the wire payload is byte-identical across runs of identical input.
@@ -89,16 +91,18 @@ type NodeProvenance struct {
 	ProviderVersion string `json:"provider_version,omitempty" yaml:"provider_version,omitempty" cbor:"provider_version,omitempty"`
 }
 
-// RenderNodeOutput The payload a Provider guest returns from its render_node export: the serialized bytes of each output file the guest emitted, the names it derived into each of its own key spaces, the facts it reports about what it emitted, how many rendered units each omit entry it was handed matched, and any diagnostics the guest raised while rendering. The guest returns each file's serialized bytes; the host writes them verbatim and runs no serializer. Determinism is the guest's responsibility: identical input must produce identical bytes.
+// RenderNodeOutput The payload a Provider guest returns from its render_node export: the serialized bytes of each output file the guest emitted, the names it derived into each of its own key spaces, the facts it reports about what it emitted, how many rendered units each omit entry it was handed matched, how the render sorted into the components it was handed, and any diagnostics the guest raised while rendering. The guest returns each file's serialized bytes; the host writes them verbatim and runs no serializer. Determinism is the guest's responsibility: identical input must produce identical bytes.
 type RenderNodeOutput struct {
 	// Files The output files the guest emitted, in emission order. Each names its on-disk path and carries the serialized bytes the host writes verbatim.
 	Files []RenderedFile `json:"files" yaml:"files" cbor:"files"`
 	// DerivedKeys The names the guest derived while rendering this node, keyed by the key space it derived them into, each space carrying its names in derivation order. A guest that derives the name its output addresses a resource by has put that name inside the file bytes the host writes verbatim, where the host cannot see it; declaring it here is how the guest asks the host to confirm no two derivations landed on one name. The host compares declared names for equality within one declared space and does nothing else — it does not parse a name, does not learn what a space or a name means, and never derives one itself. Two contributors to the same assembled output that declare the same name in the same space halt the build, and the halt names the space, the name, and both contributors. Both the space names and the names within them are the guest's own vocabulary: a guest wanting uniqueness across a narrower or wider scope than one assembled output expresses that scope in the space name it declares. Preserves declaration order so the payload is byte-identical across runs of identical input. Absent when the guest derives no names it wants checked, which leaves the check inert for that guest.
 	DerivedKeys types.OrderedMap[[]string] `json:"derived_keys,omitzero" yaml:"derived_keys,omitempty" cbor:"derived_keys,omitempty"`
-	// RenderFacts Facts the guest reports about what it emitted for this node, in the order the guest lists them. Each fact pairs a name with a value, and both are the guest's own vocabulary: which facts a provider reports, what each name means and what its entries hold are part of that provider's documented contract, not of this socket's. Every fact's value is a list, even when it holds one entry: the host refuses a fact whose value is anything else, naming the provider and the fact, and halts the build. That is the one thing the host learns about a value. It keys facts by name and hands each list to the templates that read it, joining the lists of one name reported by more than one render of the same node in the order those renders ran, and it never learns what a name or an entry means or derives a fact itself — so a provider can report something only its own format knowledge can see, such as a property of the documents it wrote, without the host learning that format. Reporting facts never changes what is written: the files the host writes are the files the guest returned, whether or not facts accompany them. The guest lists its facts in a fixed order so the payload is byte-identical across runs of identical input. Absent when the guest reports nothing, which is a complete answer rather than a missing one.
+	// RenderFacts Facts the guest reports about what it emitted for this node, in the order the guest lists them. Each fact pairs a name with a value, and both are the guest's own vocabulary: which facts a provider reports, what each name means and what its entries hold are part of that provider's documented contract, not of this socket's. Every fact's value is a list, even when it holds one entry: the host refuses a fact whose value is anything else, naming the provider and the fact, and halts the build. That is the one thing the host learns about a value. It keys facts by name and hands each list to the templates that read it, joining the lists of one name reported by more than one render of the same node in the order those renders ran, and it never learns what a name or an entry means or derives a fact itself — so a provider can report something only its own format knowledge can see, such as a property of the documents it wrote, without the host learning that format. Reporting facts never changes what is written: the files the host writes are the files the guest returned, whether or not facts accompany them. The guest lists its facts in a fixed order so the payload is byte-identical across runs of identical input. Absent when the guest reports nothing, which is a complete answer rather than a missing one. A guest handed component selections returns its facts about the whole node as if it had been handed none, and beside them the facts of each component, each naming its component.
 	RenderFacts []RenderFact `json:"render_facts,omitempty" yaml:"render_facts,omitempty" cbor:"render_facts,omitempty"`
 	// Omitted How many rendered units each entry of the input's omits matched: one count per entry the guest was handed, in the same order, each the number of units that entry matched whether or not another entry also matched them. A count of zero is a complete answer — the entry matched nothing the guest rendered. The counts are all the socket carries back about what was left out: the units themselves are simply absent from what the guest returned. Absent when the guest was handed no entries.
 	Omitted []int `json:"omitted,omitempty" yaml:"omitted,omitempty" cbor:"omitted,omitempty"`
+	// ComponentReport How what the guest rendered sorted into the components the input carried. Absent when the guest was handed none.
+	ComponentReport *ComponentReport `json:"component_report,omitempty" yaml:"component_report,omitempty" cbor:"component_report,omitempty"`
 	// Diagnostics Diagnostics the guest raised while rendering. Each element is the shared Wasm-plugin diagnostic shape.
 	Diagnostics []renderctx.Diagnostic `json:"diagnostics,omitempty" yaml:"diagnostics,omitempty" cbor:"diagnostics,omitempty"`
 	// Error A failure message set when the guest ran but could not complete the operation; absent on success. It is distinct from any diagnostics the output carries: diagnostics report issues found during a run that still produced a result, while error reports that the operation itself did not complete. The host surfaces a present error as a failed plugin invocation.
@@ -135,6 +139,8 @@ type RenderedFile struct {
 type RenderFact struct {
 	// Name The fact's name, from the provider's own documented vocabulary.
 	Name string `json:"name" yaml:"name" cbor:"name"`
+	// Component The component of the Recipe the fact is about, exported or not, by the name the input's components gave it. Absent on a fact about the whole node. The host keeps the facts of each component apart from those of the whole node.
+	Component string `json:"component,omitempty" yaml:"component,omitempty" cbor:"component,omitempty"`
 	// Value The fact's value: a JSON array — always a list, even with one entry or none — whose entries are any JSON values in the shape the provider documents for that name. A list is what lets one name be reported by more than one render of a node: the host joins the lists into one. It is carried as the JSON document the guest wrote, byte for byte, so the order of the list's entries and of each object's keys is the guest's own.
 	Value json.RawMessage `json:"value" yaml:"value" cbor:"value"`
 }
@@ -151,6 +157,26 @@ type OmitEntry struct {
 	Subchart string `json:"subchart,omitempty" yaml:"subchart,omitempty" cbor:"subchart,omitempty"`
 	// Sensitive True when the template that produced any of the entry's kind, name, namespace or subchart reads a value an author declared sensitive, or a value traced to one. It is read from each field's template against the declarations — a reference reaching a declared value, the template handing on the whole of its data, or a template that does not parse all count — and never from the resolved strings. The mark covers the whole entry rather than naming the field, so a guest treats a marked entry as it treats every other marked value on its input: it still matches and counts the entry by its fields, which is what the entry is for, and keeps every field of it out of any text a person reads — a refusal, a warning or a log line. Absent when no field's template reads such a value; absence never states that no field is sensitive.
 	Sensitive bool `json:"sensitive,omitempty" yaml:"sensitive,omitempty" cbor:"sensitive,omitempty"`
+}
+
+// ComponentSelection One component a Recipe declares, as a Provider guest is handed it: its name and the selector, already resolved to a plain string, saying which rendered workloads it is.
+type ComponentSelection struct {
+	// Name The component's name, which the guest writes on each fact it reports about the component.
+	Name string `json:"name" yaml:"name" cbor:"name"`
+	// Selector Kubernetes-style label selector the guest matches against the labels of the workloads it rendered, in the terms of its own format.
+	Selector string `json:"selector" yaml:"selector" cbor:"selector"`
+	// Sensitive True when the template that produced the selector reads a value an author declared sensitive, or a value traced to one. It is read from the selector's template against the declarations — a reference reaching a declared value, the template handing on the whole of its data, or a template that does not parse all count — and never from the resolved string. A guest treats a marked selection as it treats every other marked value on its input: it still matches and counts by the selector, which is what the selector is for, and keeps the selector, and any label value of a workload that it matches on, out of any text a person reads — a refusal, a warning, a log line or a sentence of its component_report. Absent when the template reads no such value; absence never states that the selector is not sensitive.
+	Sensitive bool `json:"sensitive,omitempty" yaml:"sensitive,omitempty" cbor:"sensitive,omitempty"`
+}
+
+// ComponentReport What a Provider guest reports about sorting one render into the components it was handed. All three lists are always present: unlike omitted, which is absent when the guest was handed no entries, the report exists only when components were handed, and a list with nothing to report is written as an empty list, never null and never left out.
+type ComponentReport struct {
+	// Matched How many rendered workloads each entry of the input's components matched: one count per entry, in the same order. A count of zero is a complete answer for one render.
+	Matched []int `json:"matched" yaml:"matched" cbor:"matched"`
+	// Unassigned The rendered workloads no selector matched, one sentence-ready string each, worded by the guest in its own format's terms. Empty when every workload was matched.
+	Unassigned []string `json:"unassigned" yaml:"unassigned" cbor:"unassigned"`
+	// Shared The rendered workloads more than one selector matched, one sentence-ready string each, worded by the guest in its own format's terms. Empty when no workload was matched twice.
+	Shared []string `json:"shared" yaml:"shared" cbor:"shared"`
 }
 
 // SourceFile One file of a pre-packaged source projection: its path relative to the source root and its raw bytes, exactly as the host read them from the local source at compile time.
@@ -562,6 +588,26 @@ func (t RenderNodeInput) MarshalJSON() ([]byte, error) {
 		}
 		buf.WriteByte(']')
 	}
+	if len(t.Components) != 0 {
+		if !first {
+			buf.WriteByte(',')
+		}
+		first = false
+		buf.WriteString("\"components\":")
+		buf.WriteByte('[')
+		for i := range t.Components {
+			if i > 0 {
+				buf.WriteByte(',')
+			}
+			ev := t.Components[i]
+			if enc, err := ev.MarshalJSON(); err != nil {
+				return nil, err
+			} else {
+				buf.Write(enc)
+			}
+		}
+		buf.WriteByte(']')
+	}
 	buf.WriteByte('}')
 	return buf.Bytes(), nil
 }
@@ -647,6 +693,25 @@ func (t *RenderNodeInput) UnmarshalJSON(data []byte) error {
 			if err := expectDelim(dec, ']'); err != nil {
 				return err
 			}
+		case "components":
+			t.Components = nil
+			if err := expectDelim(dec, '['); err != nil {
+				return err
+			}
+			for dec.More() {
+				var elem ComponentSelection
+				if raw, err := readRaw(dec, data); err != nil {
+					return err
+				} else {
+					if err := elem.UnmarshalJSON(raw); err != nil {
+						return err
+					}
+				}
+				t.Components = append(t.Components, elem)
+			}
+			if err := expectDelim(dec, ']'); err != nil {
+				return err
+			}
 		default:
 			if _, err := readRaw(dec, data); err != nil {
 				return err
@@ -667,7 +732,7 @@ func (t *RenderNodeInput) UnmarshalJSON(data []byte) error {
 // would yield an empty value indistinguishable from a real one. The check
 // reads the object's own keys and does not descend.
 func (t *RenderNodeInput) UnmarshalJSONStrict(data []byte) error {
-	if err := checkJSONKeySet(data, []string{"node", "context", "source_listing", "workload_projection", "artifacts_projection", "omits"}, []string{"node", "context"}); err != nil {
+	if err := checkJSONKeySet(data, []string{"node", "context", "source_listing", "workload_projection", "artifacts_projection", "omits", "components"}, []string{"node", "context"}); err != nil {
 		return err
 	}
 	return t.UnmarshalJSON(data)
@@ -1241,6 +1306,18 @@ func (t RenderNodeOutput) MarshalJSON() ([]byte, error) {
 		}
 		buf.WriteByte(']')
 	}
+	if t.ComponentReport != nil {
+		if !first {
+			buf.WriteByte(',')
+		}
+		first = false
+		buf.WriteString("\"component_report\":")
+		if enc, err := t.ComponentReport.MarshalJSON(); err != nil {
+			return nil, err
+		} else {
+			buf.Write(enc)
+		}
+	}
 	if len(t.Diagnostics) != 0 {
 		if !first {
 			buf.WriteByte(',')
@@ -1366,6 +1443,16 @@ func (t *RenderNodeOutput) UnmarshalJSON(data []byte) error {
 			if err := expectDelim(dec, ']'); err != nil {
 				return err
 			}
+		case "component_report":
+			if raw, err := readRaw(dec, data); err != nil {
+				return err
+			} else {
+				v := new(ComponentReport)
+				if err := v.UnmarshalJSON(raw); err != nil {
+					return err
+				}
+				t.ComponentReport = v
+			}
 		case "diagnostics":
 			t.Diagnostics = nil
 			if err := expectDelim(dec, '['); err != nil {
@@ -1423,7 +1510,7 @@ func (t *RenderNodeOutput) UnmarshalJSON(data []byte) error {
 // would yield an empty value indistinguishable from a real one. The check
 // reads the object's own keys and does not descend.
 func (t *RenderNodeOutput) UnmarshalJSONStrict(data []byte) error {
-	if err := checkJSONKeySet(data, []string{"files", "derived_keys", "render_facts", "omitted", "diagnostics", "error", "condition_code", "condition_short_code"}, []string{"files"}); err != nil {
+	if err := checkJSONKeySet(data, []string{"files", "derived_keys", "render_facts", "omitted", "component_report", "diagnostics", "error", "condition_code", "condition_short_code"}, []string{"files"}); err != nil {
 		return err
 	}
 	return t.UnmarshalJSON(data)
@@ -1660,6 +1747,14 @@ func (t RenderFact) MarshalJSON() ([]byte, error) {
 	first = false
 	buf.WriteString("\"name\":")
 	writeJSONString(&buf, t.Name)
+	if t.Component != "" {
+		if !first {
+			buf.WriteByte(',')
+		}
+		first = false
+		buf.WriteString("\"component\":")
+		writeJSONString(&buf, t.Component)
+	}
 	if !first {
 		buf.WriteByte(',')
 	}
@@ -1690,6 +1785,12 @@ func (t *RenderFact) UnmarshalJSON(data []byte) error {
 			} else {
 				t.Name = s
 			}
+		case "component":
+			if s, err := readString(dec); err != nil {
+				return err
+			} else {
+				t.Component = s
+			}
 		case "value":
 			if raw, err := readRaw(dec, data); err != nil {
 				return err
@@ -1716,7 +1817,7 @@ func (t *RenderFact) UnmarshalJSON(data []byte) error {
 // would yield an empty value indistinguishable from a real one. The check
 // reads the object's own keys and does not descend.
 func (t *RenderFact) UnmarshalJSONStrict(data []byte) error {
-	if err := checkJSONKeySet(data, []string{"name", "value"}, []string{"name", "value"}); err != nil {
+	if err := checkJSONKeySet(data, []string{"name", "component", "value"}, []string{"name", "value"}); err != nil {
 		return err
 	}
 	return t.UnmarshalJSON(data)
@@ -1837,6 +1938,241 @@ func (t *OmitEntry) UnmarshalJSON(data []byte) error {
 // reads the object's own keys and does not descend.
 func (t *OmitEntry) UnmarshalJSONStrict(data []byte) error {
 	if err := checkJSONKeySet(data, []string{"kind", "name", "namespace", "subchart", "sensitive"}, []string{"kind", "name"}); err != nil {
+		return err
+	}
+	return t.UnmarshalJSON(data)
+}
+
+// MarshalJSON encodes ComponentSelection in field-declaration order, omitting
+// empty non-required fields, dispatch-free.
+func (t ComponentSelection) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	buf.WriteByte('{')
+	first := true
+	if !first {
+		buf.WriteByte(',')
+	}
+	first = false
+	buf.WriteString("\"name\":")
+	writeJSONString(&buf, t.Name)
+	if !first {
+		buf.WriteByte(',')
+	}
+	first = false
+	buf.WriteString("\"selector\":")
+	writeJSONString(&buf, t.Selector)
+	if t.Sensitive != false {
+		if !first {
+			buf.WriteByte(',')
+		}
+		first = false
+		buf.WriteString("\"sensitive\":")
+		if t.Sensitive {
+			buf.WriteString("true")
+		} else {
+			buf.WriteString("false")
+		}
+	}
+	buf.WriteByte('}')
+	return buf.Bytes(), nil
+}
+
+// UnmarshalJSON decodes ComponentSelection with a streaming token walk, descending
+// into composite fields by direct call to each nested type's generated
+// UnmarshalJSON, dispatch-free. Unknown keys are skipped.
+func (t *ComponentSelection) UnmarshalJSON(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if err := expectDelim(dec, '{'); err != nil {
+		return err
+	}
+	for dec.More() {
+		key, err := readKey(dec)
+		if err != nil {
+			return err
+		}
+		switch key {
+		case "name":
+			if s, err := readString(dec); err != nil {
+				return err
+			} else {
+				t.Name = s
+			}
+		case "selector":
+			if s, err := readString(dec); err != nil {
+				return err
+			} else {
+				t.Selector = s
+			}
+		case "sensitive":
+			if v, err := readBool(dec); err != nil {
+				return err
+			} else {
+				t.Sensitive = v
+			}
+		default:
+			if _, err := readRaw(dec, data); err != nil {
+				return err
+			}
+		}
+	}
+	if err := expectDelim(dec, '}'); err != nil {
+		return err
+	}
+	return nil
+}
+
+// UnmarshalJSONStrict decodes ComponentSelection exactly as UnmarshalJSON does, except
+// that a top-level key this shape does not declare is refused rather than
+// skipped, and so is an object missing a key the shape requires, each naming
+// the key. It is the entry point for a payload whose identity is carried by
+// the keys it holds, where skipping an unknown key or defaulting an absent one
+// would yield an empty value indistinguishable from a real one. The check
+// reads the object's own keys and does not descend.
+func (t *ComponentSelection) UnmarshalJSONStrict(data []byte) error {
+	if err := checkJSONKeySet(data, []string{"name", "selector", "sensitive"}, []string{"name", "selector"}); err != nil {
+		return err
+	}
+	return t.UnmarshalJSON(data)
+}
+
+// MarshalJSON encodes ComponentReport in field-declaration order, omitting
+// empty non-required fields, dispatch-free.
+func (t ComponentReport) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	buf.WriteByte('{')
+	first := true
+	if !first {
+		buf.WriteByte(',')
+	}
+	first = false
+	buf.WriteString("\"matched\":")
+	buf.WriteByte('[')
+	for i := range t.Matched {
+		if i > 0 {
+			buf.WriteByte(',')
+		}
+		ev := t.Matched[i]
+		buf.WriteString(strconv.FormatInt(int64(ev), 10))
+	}
+	buf.WriteByte(']')
+	if !first {
+		buf.WriteByte(',')
+	}
+	first = false
+	buf.WriteString("\"unassigned\":")
+	buf.WriteByte('[')
+	for i := range t.Unassigned {
+		if i > 0 {
+			buf.WriteByte(',')
+		}
+		ev := t.Unassigned[i]
+		writeJSONString(&buf, ev)
+	}
+	buf.WriteByte(']')
+	if !first {
+		buf.WriteByte(',')
+	}
+	first = false
+	buf.WriteString("\"shared\":")
+	buf.WriteByte('[')
+	for i := range t.Shared {
+		if i > 0 {
+			buf.WriteByte(',')
+		}
+		ev := t.Shared[i]
+		writeJSONString(&buf, ev)
+	}
+	buf.WriteByte(']')
+	buf.WriteByte('}')
+	return buf.Bytes(), nil
+}
+
+// UnmarshalJSON decodes ComponentReport with a streaming token walk, descending
+// into composite fields by direct call to each nested type's generated
+// UnmarshalJSON, dispatch-free. Unknown keys are skipped.
+func (t *ComponentReport) UnmarshalJSON(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if err := expectDelim(dec, '{'); err != nil {
+		return err
+	}
+	for dec.More() {
+		key, err := readKey(dec)
+		if err != nil {
+			return err
+		}
+		switch key {
+		case "matched":
+			t.Matched = nil
+			if err := expectDelim(dec, '['); err != nil {
+				return err
+			}
+			for dec.More() {
+				var elem int
+				if n, err := readInt(dec); err != nil {
+					return err
+				} else {
+					elem = int(n)
+				}
+				t.Matched = append(t.Matched, elem)
+			}
+			if err := expectDelim(dec, ']'); err != nil {
+				return err
+			}
+		case "unassigned":
+			t.Unassigned = nil
+			if err := expectDelim(dec, '['); err != nil {
+				return err
+			}
+			for dec.More() {
+				var elem string
+				if s, err := readString(dec); err != nil {
+					return err
+				} else {
+					elem = s
+				}
+				t.Unassigned = append(t.Unassigned, elem)
+			}
+			if err := expectDelim(dec, ']'); err != nil {
+				return err
+			}
+		case "shared":
+			t.Shared = nil
+			if err := expectDelim(dec, '['); err != nil {
+				return err
+			}
+			for dec.More() {
+				var elem string
+				if s, err := readString(dec); err != nil {
+					return err
+				} else {
+					elem = s
+				}
+				t.Shared = append(t.Shared, elem)
+			}
+			if err := expectDelim(dec, ']'); err != nil {
+				return err
+			}
+		default:
+			if _, err := readRaw(dec, data); err != nil {
+				return err
+			}
+		}
+	}
+	if err := expectDelim(dec, '}'); err != nil {
+		return err
+	}
+	return nil
+}
+
+// UnmarshalJSONStrict decodes ComponentReport exactly as UnmarshalJSON does, except
+// that a top-level key this shape does not declare is refused rather than
+// skipped, and so is an object missing a key the shape requires, each naming
+// the key. It is the entry point for a payload whose identity is carried by
+// the keys it holds, where skipping an unknown key or defaulting an absent one
+// would yield an empty value indistinguishable from a real one. The check
+// reads the object's own keys and does not descend.
+func (t *ComponentReport) UnmarshalJSONStrict(data []byte) error {
+	if err := checkJSONKeySet(data, []string{"matched", "unassigned", "shared"}, []string{"matched", "unassigned", "shared"}); err != nil {
 		return err
 	}
 	return t.UnmarshalJSON(data)
@@ -5517,6 +5853,9 @@ func (t RenderNodeInput) appendCBOR(dst []byte) ([]byte, error) {
 	if len(t.Omits) != 0 {
 		n++
 	}
+	if len(t.Components) != 0 {
+		n++
+	}
 	if t.SourceListing != nil {
 		n++
 	}
@@ -5547,6 +5886,16 @@ func (t RenderNodeInput) appendCBOR(dst []byte) ([]byte, error) {
 		return nil, mErr
 	} else {
 		dst = appendCBORByteString(dst, raw)
+	}
+	if len(t.Components) != 0 {
+		dst = appendCBORTextString(dst, "components")
+		dst = appendCBORHead(dst, 4, uint64(len(t.Components)))
+		for i := range t.Components {
+			ev := t.Components[i]
+			if dst, err = ev.appendCBOR(dst); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if t.SourceListing != nil {
 		dst = appendCBORTextString(dst, "source_listing")
@@ -5647,6 +5996,22 @@ func (t *RenderNodeInput) decodeCBOR(dec *cborDec) error {
 				}
 				t.Omits = s
 			}
+		case "components":
+			{
+				sn, err := dec.readArrayHeader()
+				if err != nil {
+					return err
+				}
+				s := make([]ComponentSelection, 0, sn)
+				for si := 0; si < sn; si++ {
+					var ev ComponentSelection
+					if err := (&ev).decodeCBOR(dec); err != nil {
+						return err
+					}
+					s = append(s, ev)
+				}
+				t.Components = s
+			}
 		default:
 			if err := dec.skip(); err != nil {
 				return err
@@ -5664,7 +6029,7 @@ func (t *RenderNodeInput) decodeCBOR(dec *cborDec) error {
 // would yield an empty value indistinguishable from a real one. The check
 // reads the map's own keys and does not descend.
 func (t *RenderNodeInput) DecodeCBORStrict(data []byte) error {
-	if err := checkCBORKeySet(data, []string{"node", "context", "source_listing", "workload_projection", "artifacts_projection", "omits"}, []string{"node", "context"}); err != nil {
+	if err := checkCBORKeySet(data, []string{"node", "context", "source_listing", "workload_projection", "artifacts_projection", "omits", "components"}, []string{"node", "context"}); err != nil {
 		return err
 	}
 	return t.DecodeCBOR(data)
@@ -6236,6 +6601,9 @@ func (t RenderNodeOutput) appendCBOR(dst []byte) ([]byte, error) {
 	if t.ConditionCode != "" {
 		n++
 	}
+	if t.ComponentReport != nil {
+		n++
+	}
 	if t.ConditionShortCode != "" {
 		n++
 	}
@@ -6299,6 +6667,14 @@ func (t RenderNodeOutput) appendCBOR(dst []byte) ([]byte, error) {
 	if t.ConditionCode != "" {
 		dst = appendCBORTextString(dst, "condition_code")
 		dst = appendCBORTextString(dst, t.ConditionCode)
+	}
+	if t.ComponentReport != nil {
+		dst = appendCBORTextString(dst, "component_report")
+		if t.ComponentReport == nil {
+			dst = append(dst, 0xf6)
+		} else if dst, err = t.ComponentReport.appendCBOR(dst); err != nil {
+			return nil, err
+		}
 	}
 	if t.ConditionShortCode != "" {
 		dst = appendCBORTextString(dst, "condition_short_code")
@@ -6412,6 +6788,14 @@ func (t *RenderNodeOutput) decodeCBOR(dec *cborDec) error {
 				}
 				t.Omitted = s
 			}
+		case "component_report":
+			{
+				v := new(ComponentReport)
+				if err := v.decodeCBOR(dec); err != nil {
+					return err
+				}
+				t.ComponentReport = v
+			}
 		case "diagnostics":
 			{
 				sn, err := dec.readArrayHeader()
@@ -6469,7 +6853,7 @@ func (t *RenderNodeOutput) decodeCBOR(dec *cborDec) error {
 // would yield an empty value indistinguishable from a real one. The check
 // reads the map's own keys and does not descend.
 func (t *RenderNodeOutput) DecodeCBORStrict(data []byte) error {
-	if err := checkCBORKeySet(data, []string{"files", "derived_keys", "render_facts", "omitted", "diagnostics", "error", "condition_code", "condition_short_code"}, []string{"files"}); err != nil {
+	if err := checkCBORKeySet(data, []string{"files", "derived_keys", "render_facts", "omitted", "component_report", "diagnostics", "error", "condition_code", "condition_short_code"}, []string{"files"}); err != nil {
 		return err
 	}
 	return t.DecodeCBOR(data)
@@ -6703,11 +7087,18 @@ func (t RenderFact) EncodeCBOR() ([]byte, error) {
 // non-required fields so the map head's pair count matches.
 func (t RenderFact) appendCBOR(dst []byte) ([]byte, error) {
 	n := 2
+	if t.Component != "" {
+		n++
+	}
 	dst = appendCBORHead(dst, 5, uint64(n))
 	dst = appendCBORTextString(dst, "name")
 	dst = appendCBORTextString(dst, t.Name)
 	dst = appendCBORTextString(dst, "value")
 	dst = appendCBORByteString(dst, t.Value)
+	if t.Component != "" {
+		dst = appendCBORTextString(dst, "component")
+		dst = appendCBORTextString(dst, t.Component)
+	}
 	return dst, nil
 }
 
@@ -6735,6 +7126,12 @@ func (t *RenderFact) decodeCBOR(dec *cborDec) error {
 			} else {
 				t.Name = s
 			}
+		case "component":
+			if s, err := dec.readTextString(); err != nil {
+				return err
+			} else {
+				t.Component = s
+			}
 		case "value":
 			if v, err := dec.readByteString(); err != nil {
 				return err
@@ -6758,7 +7155,7 @@ func (t *RenderFact) decodeCBOR(dec *cborDec) error {
 // would yield an empty value indistinguishable from a real one. The check
 // reads the map's own keys and does not descend.
 func (t *RenderFact) DecodeCBORStrict(data []byte) error {
-	if err := checkCBORKeySet(data, []string{"name", "value"}, []string{"name", "value"}); err != nil {
+	if err := checkCBORKeySet(data, []string{"name", "component", "value"}, []string{"name", "value"}); err != nil {
 		return err
 	}
 	return t.DecodeCBOR(data)
@@ -6870,6 +7267,219 @@ func (t *OmitEntry) decodeCBOR(dec *cborDec) error {
 // reads the map's own keys and does not descend.
 func (t *OmitEntry) DecodeCBORStrict(data []byte) error {
 	if err := checkCBORKeySet(data, []string{"kind", "name", "namespace", "subchart", "sensitive"}, []string{"kind", "name"}); err != nil {
+		return err
+	}
+	return t.DecodeCBOR(data)
+}
+
+// EncodeCBOR encodes ComponentSelection as canonical CBOR (RFC 8949 §4.2.1; floats per
+// CBOR CDE §4.2), dispatch-free.
+func (t ComponentSelection) EncodeCBOR() ([]byte, error) {
+	return t.appendCBOR(nil)
+}
+
+// appendCBOR appends ComponentSelection's canonical CBOR encoding to dst. Fields emit in
+// canonical key order (fixed at generation time), omitting empty
+// non-required fields so the map head's pair count matches.
+func (t ComponentSelection) appendCBOR(dst []byte) ([]byte, error) {
+	n := 2
+	if t.Sensitive != false {
+		n++
+	}
+	dst = appendCBORHead(dst, 5, uint64(n))
+	dst = appendCBORTextString(dst, "name")
+	dst = appendCBORTextString(dst, t.Name)
+	dst = appendCBORTextString(dst, "selector")
+	dst = appendCBORTextString(dst, t.Selector)
+	if t.Sensitive != false {
+		dst = appendCBORTextString(dst, "sensitive")
+		dst = appendCBORBool(dst, t.Sensitive)
+	}
+	return dst, nil
+}
+
+// DecodeCBOR decodes ComponentSelection from canonical CBOR, dispatch-free. Unknown keys
+// are skipped.
+func (t *ComponentSelection) DecodeCBOR(data []byte) error {
+	dec := &cborDec{data: data}
+	return t.decodeCBOR(dec)
+}
+
+func (t *ComponentSelection) decodeCBOR(dec *cborDec) error {
+	n, err := dec.readMapHeader()
+	if err != nil {
+		return err
+	}
+	for i := 0; i < n; i++ {
+		key, err := dec.readTextString()
+		if err != nil {
+			return err
+		}
+		switch key {
+		case "name":
+			if s, err := dec.readTextString(); err != nil {
+				return err
+			} else {
+				t.Name = s
+			}
+		case "selector":
+			if s, err := dec.readTextString(); err != nil {
+				return err
+			} else {
+				t.Selector = s
+			}
+		case "sensitive":
+			if v, err := dec.readBool(); err != nil {
+				return err
+			} else {
+				t.Sensitive = v
+			}
+		default:
+			if err := dec.skip(); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// DecodeCBORStrict decodes ComponentSelection exactly as DecodeCBOR does, except
+// that a top-level key this shape does not declare is refused rather than
+// skipped, and so is a map missing a key the shape requires, each naming the
+// key. It is the entry point for a payload whose identity is carried by the
+// keys it holds, where skipping an unknown key or defaulting an absent one
+// would yield an empty value indistinguishable from a real one. The check
+// reads the map's own keys and does not descend.
+func (t *ComponentSelection) DecodeCBORStrict(data []byte) error {
+	if err := checkCBORKeySet(data, []string{"name", "selector", "sensitive"}, []string{"name", "selector"}); err != nil {
+		return err
+	}
+	return t.DecodeCBOR(data)
+}
+
+// EncodeCBOR encodes ComponentReport as canonical CBOR (RFC 8949 §4.2.1; floats per
+// CBOR CDE §4.2), dispatch-free.
+func (t ComponentReport) EncodeCBOR() ([]byte, error) {
+	return t.appendCBOR(nil)
+}
+
+// appendCBOR appends ComponentReport's canonical CBOR encoding to dst. Fields emit in
+// canonical key order (fixed at generation time), omitting empty
+// non-required fields so the map head's pair count matches.
+func (t ComponentReport) appendCBOR(dst []byte) ([]byte, error) {
+	n := 3
+	dst = appendCBORHead(dst, 5, uint64(n))
+	dst = appendCBORTextString(dst, "shared")
+	dst = appendCBORHead(dst, 4, uint64(len(t.Shared)))
+	for i := range t.Shared {
+		ev := t.Shared[i]
+		dst = appendCBORTextString(dst, ev)
+	}
+	dst = appendCBORTextString(dst, "matched")
+	dst = appendCBORHead(dst, 4, uint64(len(t.Matched)))
+	for i := range t.Matched {
+		ev := t.Matched[i]
+		dst = appendCBORInt(dst, int64(ev))
+	}
+	dst = appendCBORTextString(dst, "unassigned")
+	dst = appendCBORHead(dst, 4, uint64(len(t.Unassigned)))
+	for i := range t.Unassigned {
+		ev := t.Unassigned[i]
+		dst = appendCBORTextString(dst, ev)
+	}
+	return dst, nil
+}
+
+// DecodeCBOR decodes ComponentReport from canonical CBOR, dispatch-free. Unknown keys
+// are skipped.
+func (t *ComponentReport) DecodeCBOR(data []byte) error {
+	dec := &cborDec{data: data}
+	return t.decodeCBOR(dec)
+}
+
+func (t *ComponentReport) decodeCBOR(dec *cborDec) error {
+	n, err := dec.readMapHeader()
+	if err != nil {
+		return err
+	}
+	for i := 0; i < n; i++ {
+		key, err := dec.readTextString()
+		if err != nil {
+			return err
+		}
+		switch key {
+		case "matched":
+			{
+				sn, err := dec.readArrayHeader()
+				if err != nil {
+					return err
+				}
+				s := make([]int, 0, sn)
+				for si := 0; si < sn; si++ {
+					var ev int
+					if v, err := dec.readInt(); err != nil {
+						return err
+					} else {
+						ev = int(v)
+					}
+					s = append(s, ev)
+				}
+				t.Matched = s
+			}
+		case "unassigned":
+			{
+				sn, err := dec.readArrayHeader()
+				if err != nil {
+					return err
+				}
+				s := make([]string, 0, sn)
+				for si := 0; si < sn; si++ {
+					var ev string
+					if s, err := dec.readTextString(); err != nil {
+						return err
+					} else {
+						ev = s
+					}
+					s = append(s, ev)
+				}
+				t.Unassigned = s
+			}
+		case "shared":
+			{
+				sn, err := dec.readArrayHeader()
+				if err != nil {
+					return err
+				}
+				s := make([]string, 0, sn)
+				for si := 0; si < sn; si++ {
+					var ev string
+					if s, err := dec.readTextString(); err != nil {
+						return err
+					} else {
+						ev = s
+					}
+					s = append(s, ev)
+				}
+				t.Shared = s
+			}
+		default:
+			if err := dec.skip(); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// DecodeCBORStrict decodes ComponentReport exactly as DecodeCBOR does, except
+// that a top-level key this shape does not declare is refused rather than
+// skipped, and so is a map missing a key the shape requires, each naming the
+// key. It is the entry point for a payload whose identity is carried by the
+// keys it holds, where skipping an unknown key or defaulting an absent one
+// would yield an empty value indistinguishable from a real one. The check
+// reads the map's own keys and does not descend.
+func (t *ComponentReport) DecodeCBORStrict(data []byte) error {
+	if err := checkCBORKeySet(data, []string{"matched", "unassigned", "shared"}, []string{"matched", "unassigned", "shared"}); err != nil {
 		return err
 	}
 	return t.DecodeCBOR(data)
