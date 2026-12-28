@@ -277,6 +277,9 @@ func TestSuite_CBORVectors(t *testing.T) {
 	// which the reference encoder writes the same way and leaves out when empty, so
 	// it stays anchored.
 	vec[abi.IREdge](t, "IREdgeSensitivePayloadLeaves", false)
+	// A connection to a component its target exports. The member it adds is a text
+	// string, which the reference encoder writes the same way, so it stays anchored.
+	vec[abi.IREdge](t, "IREdgeExportedComponent", false)
 	vec[abi.AssembleBoundaryInput](t, "AssembleBoundaryInput", false)
 	vec[abi.AssembleBoundaryOutput](t, "AssembleBoundaryOutput", false)
 	vec[abi.LinkPublishInput](t, "LinkPublishInput", false)

@@ -179,8 +179,9 @@ type ContextBlock struct {
 	RenderFacts *OrderedMap[[]any] `json:"render_facts,omitempty" yaml:"render_facts,omitempty"`
 
 	// Components describes each component this node's Recipe declares, keyed by
-	// name. It is set only where RenderFacts is, and is empty where the Recipe
-	// declares none.
+	// name. It is set only where RenderFacts is, and is absent where the Recipe
+	// declares none. A component whose when is false is still listed, with
+	// empty RenderFacts.
 	Components OrderedMap[TemplateComponent] `json:"components,omitzero" yaml:"components,omitempty"`
 }
 
@@ -192,7 +193,9 @@ type TemplateComponent struct {
 	// Exported reports whether the Component lists the name in
 	// exportedComponents, so that a connection may target it.
 	Exported bool `json:"exported" yaml:"exported"`
-	// Uses is what the component connects to, as its Recipe lists it.
+	// Uses is what the component connects to, as its Recipe lists it. It is
+	// never nil, and empty where the Recipe lists nothing: whoever builds a
+	// TemplateComponent sets an empty slice, so that it is a list and not a null.
 	Uses []string `json:"uses" yaml:"uses"`
 	// RenderFacts is what the provider reported about this component's part of
 	// the output, keyed by fact name.

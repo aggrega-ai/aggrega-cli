@@ -615,7 +615,9 @@ type RecipeComponent struct {
 	// Uses lists the sockets of the Component, and the other components declared
 	// beside this one, that this one connects to.
 	Uses []string `json:"uses,omitempty" yaml:"uses,omitempty"`
-	// When is a template evaluated before Selector: a falsy result leaves the
-	// component out of the build. An empty When keeps it.
+	// When is a template evaluated before Selector, for a component the render
+	// does not emit in this build. It removes nothing from the render: on a
+	// falsy result Selector is not evaluated and need not match anything. An
+	// empty When keeps the selector.
 	When string `json:"when,omitempty" yaml:"when,omitempty"`
 }
