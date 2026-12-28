@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Cognitio s.r.l.
+
+package helmcore_test
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
+	"github.com/aggrega-ai/aggrega-cli/internal/redact"
+	"github.com/aggrega-ai/aggrega-cli/plugins/internal/helmcore"
+	"helm.sh/helm/v4/pkg/chart/common"
+	chart "helm.sh/helm/v4/pkg/chart/v2"
+)
+
+// workloadDoc is one workload whose pod template carries the labels app=<app>
+// and one container port.
+func workloadDoc(apiVersion, kind, name, app string) string {
+	return "apiVersion: " + apiVersion + "\nkind: " + kind + "\nmetadata:\n  name: " + name + "\nspec:\n" +
+		"  selector:\n    matchLabels:\n      app: " + app + "\n" +
+		"  template:\n    metadata:\n      labels:\n        app: " + app + "\n        tier: back\n" +
+		"    spec:\n      containers:\n        - name: main\n          ports:\n            - containerPort: 80\n"
+}
+
+func serviceDoc(name, selector string) string {
+	return "apiVersion: v1\nkind: Service\nmetadata:\n  name: " + name + "\nspec:\n  selector: {" + selector + "}\n"
+}
+
+// renderedFiles renders a chart of the given templates, in file-name order.
+func renderedFiles(t *testing.T, namespace string, docs ...string) []rendercore.RenderedFile {
+	t.Helper()
+	templates := make([]*common.File, len(docs))
+	for i, doc := range docs {
+		templates[i] = &common.File{Name: "templates/" + string(rune('a'+i)) + ".yaml", Data: []byte(doc)}
+	}
+	ch := &chart.Chart{Metadata: &chart.Metadata{APIVersion: "v2", Name: "parts", Version: "0.1.0"}, Templates: templates}
+	nc := nodeCtx("x", "in-memory")
+	if namespace != "" {
+		nc.Annotations = map[string]string{rendercore.AnnotationNamespace: namespace}
+	}
+	rendered, err := helmcore.RenderChart(context.Background(), ch, map[string]any{}, nc,
+		helmcore.NewHermeticValuesValidator(forbidFetch(t)))
+	if err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	return filesOf(rendered)
+}
+
+func partsFiles(t *testing.T) []rendercore.RenderedFile {
+	t.Helper()
+	return renderedFiles(t, "",
+		workloadDoc("apps/v1", "Deployment", "web", "web"),
+		workloadDoc("apps/v1", "Deployment", "worker", "worker"),
+		workloadDoc("batch/v1", "Job", "migrate", "migrate"),
+		serviceDoc("web", "app: web"),
+	)
+}
+
+func selections(pairs ...string) []rendercore.ComponentSelection {
+	var out []rendercore.ComponentSelection
+	for i := 0; i < len(pairs); i += 2 {
+		out = append(out, rendercore.ComponentSelection{Name: pairs[i], Selector: pairs[i+1]})
+	}
+	return out
+}
+
+func sorted(t *testing.T, files []rendercore.RenderedFile, components []rendercore.ComponentSelection) ([]rendercore.RenderFact, *rendercore.ComponentReport) {
+	t.Helper()
+	_, facts, report, err := helmcore.ReportEmittedByComponent(files, "default", components)
+	if err != nil {
+		t.Fatalf("ReportEmittedByComponent: %v", err)
+	}
+	return facts, report
+}
+
+// factOf is the value of one component's fact, the whole node's under "".
+func factOf(t *testing.T, facts []rendercore.RenderFact, component, name string) string {
+	t.Helper()
+	for _, f := range facts {
+		if f.Component == component && f.Name == name {
+			return string(f.Value)
+		}
+	}
+	t.Fatalf("no fact %q for component %q", name, component)
+	return ""
+}
+
+func assertReport(t *testing.T, got *rendercore.ComponentReport, want rendercore.ComponentReport) {
+	t.Helper()
+	if got == nil || !reflect.DeepEqual(*got, want) {
+		t.Fatalf("report = %#v, want %#v", got, want)
+	}
+}
+
+func TestComponentsLabelEachFact(t *testing.T) {
+	t.Parallel()
+	files := partsFiles(t)
+	_, whole, err := helmcore.ReportEmitted(files, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts, report := sorted(t, files, selections("worker", "app=worker", "web", "app=web", "jobs", "app=migrate"))
+
+	if !reflect.DeepEqual(facts[:len(whole)], whole) {
+		t.Errorf("the whole-node facts moved: %v", facts[:len(whole)])
+	}
+	var order []string
+	for _, f := range facts[len(whole):] {
+		order = append(order, f.Component+"/"+f.Name)
+	}
+	var want []string
+	for _, c := range []string{"worker", "web", "jobs"} {
+		for _, n := range renderFactNames {
+			want = append(want, c+"/"+n)
+		}
+	}
+	if !reflect.DeepEqual(order, want) {
+		t.Fatalf("labelled facts = %v, want %v", order, want)
+	}
+	if got := factOf(t, facts, "web", "container_ports"); !strings.Contains(got, `"name":"web"`) || strings.Contains(got, "worker") {
+		t.Errorf("web container_ports = %s", got)
+	}
+	if got := factOf(t, facts, "web", "service_selectors"); !strings.Contains(got, `"name":"web"`) {
+		t.Errorf("web service_selectors = %s", got)
+	}
+	if got := factOf(t, facts, "worker", "service_selectors"); got != "[]" {
+		t.Errorf("worker service_selectors = %s", got)
+	}
+	assertReport(t, report, rendercore.ComponentReport{Matched: []int{1, 1, 1}, Unassigned: []string{}, Shared: []string{}})
+}
+
+func TestAWorkloadNoSelectorMatchesIsReported(t *testing.T) {
+	t.Parallel()
+	files := renderedFiles(t, "y", workloadDoc("apps/v1", "Deployment", "x-web", "web"))
+	facts, report := sorted(t, files, selections("api", "app=api"))
+	if len(report.Unassigned) != 1 || !strings.HasPrefix(report.Unassigned[0], `Deployment "x-web" in namespace "y" with pod labels app=web, tier=back`) {
+		t.Fatalf("unassigned = %q", report.Unassigned)
+	}
+	if got := factOf(t, facts, "api", "pod_template_labels"); got != "[]" {
+		t.Errorf("api pod_template_labels = %s", got)
+	}
+}
+
+func TestAWorkloadTwoSelectorsMatchIsReported(t *testing.T) {
+	t.Parallel()
+	facts, report := sorted(t, partsFiles(t), selections("web", "app=web", "back", "tier=back,app=web", "rest", "app in (worker,migrate)"))
+	if len(report.Shared) != 1 || !strings.HasPrefix(report.Shared[0], `Deployment "web" with pod labels app=web, tier=back`) ||
+		!strings.HasSuffix(report.Shared[0], `matched by components "web", "back"`) {
+		t.Fatalf("shared = %q", report.Shared)
+	}
+	if !reflect.DeepEqual(report.Matched, []int{1, 1, 2}) || len(report.Unassigned) != 0 {
+		t.Errorf("matched = %v, unassigned = %q", report.Matched, report.Unassigned)
+	}
+	for _, c := range []string{"web", "back"} {
+		for _, n := range renderFactNames {
+			if got := factOf(t, facts, c, n); got != "[]" {
+				t.Errorf("%s %s = %s", c, n, got)
+			}
+		}
+	}
+}
+
+func TestASelectorMatchingNothingCountsZero(t *testing.T) {
+	t.Parallel()
+	_, report := sorted(t, partsFiles(t), selections("all", "tier=back", "none", "app=absent"))
+	assertReport(t, report, rendercore.ComponentReport{Matched: []int{3, 0}, Unassigned: []string{}, Shared: []string{}})
+}
+
+func TestNoComponentsChangesNoBytes(t *testing.T) {
+	t.Parallel()
+	files := partsFiles(t)
+	declared, whole, err := helmcore.ReportEmitted(files, "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotDeclared, facts, report, err := helmcore.ReportEmittedByComponent(files, "default", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report != nil || !reflect.DeepEqual(facts, whole) || !reflect.DeepEqual(gotDeclared, declared) {
+		t.Fatalf("report = %v, facts = %v", report, facts)
+	}
+}
+
+func TestComponentsReadACronJobAndABarePod(t *testing.T) {
+	t.Parallel()
+	files := renderedFiles(t, "",
+		"apiVersion: batch/v1\nkind: CronJob\nmetadata:\n  name: nightly\nspec:\n  jobTemplate:\n    spec:\n      template:\n"+
+			"        metadata:\n          labels:\n            app: nightly\n        spec:\n          containers: []\n",
+		"apiVersion: v1\nkind: Pod\nmetadata:\n  name: probe\n  labels:\n    app: probe\nspec:\n  containers: []\n",
+	)
+	facts, report := sorted(t, files, selections("cron", "app=nightly", "pod", "app=probe"))
+	assertReport(t, report, rendercore.ComponentReport{Matched: []int{1, 1}, Unassigned: []string{}, Shared: []string{}})
+	if got := factOf(t, facts, "pod", "pod_template_labels"); !strings.Contains(got, `"name":"probe"`) {
+		t.Errorf("pod pod_template_labels = %s", got)
+	}
+}
+
+func TestComponentsWithholdALabelASensitiveSelectorNames(t *testing.T) {
+	t.Parallel()
+	components := []rendercore.ComponentSelection{
+		{Name: "secret", Selector: "app=web", Sensitive: true},
+		{Name: "back", Selector: "tier=back,app!=worker,app!=migrate"},
+	}
+	_, report := sorted(t, partsFiles(t), components)
+	lines := append(append([]string{}, report.Unassigned...), report.Shared...)
+	if len(lines) != 3 {
+		t.Fatalf("lines = %q", lines)
+	}
+	for _, line := range lines {
+		if !strings.Contains(line, "app="+redact.Placeholder()+", tier=back") || strings.Contains(line, "app=w") || strings.Contains(line, "app=m") {
+			t.Errorf("line = %q", line)
+		}
+	}
+}
+
+func TestComponentsKeepAServiceSpanningTwoForTheWholeNode(t *testing.T) {
+	t.Parallel()
+	files := renderedFiles(t, "",
+		workloadDoc("apps/v1", "Deployment", "web", "web"),
+		workloadDoc("apps/v1", "Deployment", "worker", "worker"),
+		serviceDoc("both", "tier: back"),
+		serviceDoc("nothing", "app: absent"),
+	)
+	facts, _ := sorted(t, files, selections("web", "app=web", "worker", "app=worker"))
+	whole := factOf(t, facts, "", "service_selectors")
+	if !strings.Contains(whole, `"name":"both"`) || !strings.Contains(whole, `"name":"nothing"`) {
+		t.Errorf("whole service_selectors = %s", whole)
+	}
+	for _, c := range []string{"web", "worker"} {
+		if got := factOf(t, facts, c, "service_selectors"); got != "[]" {
+			t.Errorf("%s service_selectors = %s", c, got)
+		}
+	}
+}
+
+func TestComponentsRefuseASelectorThatDoesNotParse(t *testing.T) {
+	t.Parallel()
+	_, _, _, err := helmcore.ReportEmittedByComponent(partsFiles(t), "default", selections("api", "app in hidden"))
+	if err == nil || !strings.Contains(err.Error(), `component "api"`) || strings.Contains(err.Error(), "hidden") {
+		t.Fatalf("err = %v", err)
+	}
+}

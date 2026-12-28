@@ -87,6 +87,9 @@ func descriptor() aggrega.PluginDescriptor {
 			// by its kind, its metadata.name and, where the entry gives one, its
 			// namespace, and reports how many documents each entry matched.
 			Omits: true,
+			// A render handed the components of its Recipe labels the facts of each
+			// and reports the workloads that are in none of them or in several.
+			Components: true,
 			// What the chart ecosystem never ships beside a chart, the chart's own
 			// .helmignore among it. The host records these rules when an entity is
 			// pinned and applies them to every publication and render of its chart,
@@ -190,8 +193,11 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 	// render emitted, which a Feature attached to this node or to one this node
 	// connects to can read. Both come from one read of the emitted files, so the
 	// facts describe exactly the documents the names were taken from.
+	// Where the input carries the Recipe's components, the same read sorts the
+	// render into them.
+	//
 	// The effective namespace reads the release annotations from the context.
-	declared, facts, err := helmcore.ReportEmitted(out.Files, helmcore.EffectiveNamespace(rendercore.NodeContextFromInput(in)))
+	declared, facts, report, err := helmcore.ReportEmittedByComponent(out.Files, helmcore.EffectiveNamespace(rendercore.NodeContextFromInput(in)), in.Components)
 	if err != nil {
 		return rendercore.RenderNodeOutput{}, err
 	}
@@ -199,6 +205,7 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 		out.DerivedKeys = declared
 	}
 	out.RenderFacts = facts
+	out.ComponentReport = report
 	return out, nil
 }
 

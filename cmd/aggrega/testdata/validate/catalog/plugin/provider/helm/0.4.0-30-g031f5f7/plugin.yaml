@@ -88,3 +88,4 @@ spec:
       boundaryAssembly: none
       reusableInstance: true
       omits: true
+      components: true

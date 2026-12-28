@@ -39,6 +39,7 @@ spec:
       boundaryAssembly: none
       reusableInstance: true
       omits: true
+      components: true
   exports:
     - name: render_node
   runtime:

@@ -582,6 +582,7 @@ func TestPushPluginProviderReusableInstanceCrossCheck(t *testing.T) {
       boundaryAssembly: none
       reusableInstance: true
       omits: true
+      components: true
   runtime:
     maxMemoryPages: 4096
 `)
@@ -626,6 +627,7 @@ func TestPushPluginProviderReusableInstanceMismatchHalts(t *testing.T) {
       boundaryAssembly: none
       reusableInstance: false
       omits: true
+      components: true
   runtime:
     maxMemoryPages: 4096
 `)

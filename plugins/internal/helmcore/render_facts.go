@@ -52,12 +52,31 @@ const (
 // It fails only if a fact cannot be written as JSON, which no value it builds can
 // cause: every entry holds strings, integers and ordered string maps.
 func ReportEmitted(files []rendercore.RenderedFile, fallbackNamespace string) (types.OrderedMap[[]string], []rendercore.RenderFact, error) {
+	declared, facts, _, err := ReportEmittedByComponent(files, fallbackNamespace, nil)
+	return declared, facts, err
+}
+
+// ReportEmittedByComponent is [ReportEmitted] for a render handed the components
+// of its Recipe: after the whole node's facts come those of each component,
+// labelled with its name, and the report says what each selector matched and
+// which workloads are in no component or in several — see [sortByComponent] for
+// how a render is sorted. It is read from the same documents as everything else.
+// A render handed no components gets no labelled fact and a nil report.
+func ReportEmittedByComponent(files []rendercore.RenderedFile, fallbackNamespace string, components []rendercore.ComponentSelection) (types.OrderedMap[[]string], []rendercore.RenderFact, *rendercore.ComponentReport, error) {
 	resources := emittedResources(files)
 	facts, err := renderFactsOf(resources)
 	if err != nil {
-		return types.OrderedMap[[]string]{}, nil, err
+		return types.OrderedMap[[]string]{}, nil, nil, err
 	}
-	return declaredNamesOf(resources, fallbackNamespace), facts, nil
+	var report *rendercore.ComponentReport
+	if len(components) > 0 {
+		own, sorted, err := sortByComponent(resources, components)
+		if err != nil {
+			return types.OrderedMap[[]string]{}, nil, nil, err
+		}
+		facts, report = append(facts, own...), &sorted
+	}
+	return declaredNamesOf(resources, fallbackNamespace), facts, report, nil
 }
 
 // podTemplateLabels is one entry of pod_template_labels: one pod template the
