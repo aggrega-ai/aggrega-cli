@@ -125,6 +125,26 @@ func CrossCheckContract(entityIdentity string, claim EntityContractClaim, desc P
 	return crossCheckDefaultTarget(entityIdentity, claim.DefaultTarget, desc.Importer)
 }
 
+// ContractClaimMismatch is a yes-or-no contract claim on which a Plugin entity
+// and its plugin's describe() disagree. It matches [ErrWasmContractMismatch].
+type ContractClaimMismatch struct {
+	// Entity is the identity of the Plugin entity.
+	Entity string
+	// Field is the contract field, as it is authored.
+	Field string
+	// Claimed is the entity's value and Reported the one describe() returned.
+	Claimed, Reported bool
+}
+
+// Error names the entity, the field and both values.
+func (m *ContractClaimMismatch) Error() string {
+	return fmt.Sprintf("entity %q declares %s %t but the plugin's describe() reports %t: %v",
+		m.Entity, m.Field, m.Claimed, m.Reported, ErrWasmContractMismatch())
+}
+
+// Unwrap returns the condition the disagreement is.
+func (m *ContractClaimMismatch) Unwrap() error { return ErrWasmContractMismatch() }
+
 // crossCheckDeclaredCapabilities verifies that every capability an entity's list
 // names is one the plugin's describe() reports, returning a Loud Guardrail error
 // wrapping [ErrWasmContractMismatch] that names each capability the plugin does not
@@ -352,9 +372,10 @@ func crossCheckProviderContract(entityIdentity string, want, got ProviderContrac
 			entityIdentity, want.Omits, got.Omits, ErrWasmContractMismatch())
 	}
 	if want.Components != got.Components {
-		return fmt.Errorf(
-			"entity %q declares components %t but the plugin's describe() reports %t: %w",
-			entityIdentity, want.Components, got.Components, ErrWasmContractMismatch())
+		return &ContractClaimMismatch{
+			Entity: entityIdentity, Field: "components",
+			Claimed: want.Components, Reported: got.Components,
+		}
 	}
 	if want.BoundaryArtifacts != got.BoundaryArtifacts {
 		return fmt.Errorf(

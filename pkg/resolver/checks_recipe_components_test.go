@@ -171,9 +171,10 @@ func TestRecipeComponentsMatchTheirComponent(t *testing.T) {
 			if finding.File != file || finding.Field != tc.at {
 				t.Errorf("positioned at %q %q, want %q %q", finding.File, finding.Field, file, tc.at)
 			}
+			said := strings.Join([]string{finding.Entity, finding.Message, finding.Advice}, "\n")
 			for _, want := range tc.detail {
-				if !strings.Contains(got[0].Error(), want) {
-					t.Errorf("message lacks %q: %v", want, got[0])
+				if !strings.Contains(said, want) {
+					t.Errorf("finding lacks %q: %q", want, said)
 				}
 			}
 		})

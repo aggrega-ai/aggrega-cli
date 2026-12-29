@@ -500,11 +500,16 @@ func TestCrossCheckContract_ComponentsClaim(t *testing.T) {
 			if !errors.Is(err, ErrWasmContractMismatch()) {
 				t.Fatalf("error does not wrap ErrWasmContractMismatch: %v", err)
 			}
-			if !strings.Contains(err.Error(), "provider/sorting-renderer:1.0.0") {
-				t.Errorf("error should name the entity identity; got: %v", err)
+			var mismatch *ContractClaimMismatch
+			if !errors.As(err, &mismatch) {
+				t.Fatalf("error carries no claim mismatch: %v", err)
 			}
-			if !strings.Contains(err.Error(), "declares components") {
-				t.Errorf("error should name the components field; got: %v", err)
+			want := ContractClaimMismatch{
+				Entity: "provider/sorting-renderer:1.0.0", Field: "components",
+				Claimed: tc.entity, Reported: tc.guest,
+			}
+			if *mismatch != want {
+				t.Errorf("mismatch = %+v, want %+v", *mismatch, want)
 			}
 		})
 	}

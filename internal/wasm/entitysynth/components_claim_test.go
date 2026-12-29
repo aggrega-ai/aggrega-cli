@@ -6,7 +6,6 @@ package entitysynth_test
 import (
 	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/wasm"
@@ -76,21 +75,21 @@ func TestTheLoadRefusesADisagreeingComponentsClaim(t *testing.T) {
 		identity string
 		bytes    func(*testing.T) []byte
 		claim    *wasm.ProviderContract
-		want     string
+		claimed  bool
 	}{
 		{
 			name:     "an entity not claiming support its guest declares",
 			identity: "provider/components-example:1.0.0",
 			bytes:    componentsGuest,
 			claim:    componentsGuestClaim(false),
-			want:     "declares components false but the plugin's describe() reports true",
+			claimed:  false,
 		},
 		{
 			name:     "an entity claiming support its guest does not declare",
 			identity: "provider/nonconforming:1.0.0",
 			bytes:    decliningGuest,
 			claim:    declining,
-			want:     "declares components true but the plugin's describe() reports false",
+			claimed:  true,
 		},
 	}
 	for _, c := range cases {
@@ -99,11 +98,16 @@ func TestTheLoadRefusesADisagreeingComponentsClaim(t *testing.T) {
 			if !errors.Is(err, wasm.ErrWasmContractMismatch()) {
 				t.Fatalf("load = %v; want the contract-mismatch refusal", err)
 			}
-			if !strings.Contains(err.Error(), c.want) {
-				t.Errorf("the refusal does not name the field and both values (%q): %v", c.want, err)
+			var mismatch *wasm.ContractClaimMismatch
+			if !errors.As(err, &mismatch) {
+				t.Fatalf("the refusal carries no claim mismatch: %v", err)
 			}
-			if !strings.Contains(err.Error(), c.identity) {
-				t.Errorf("the refusal does not name the entity: %v", err)
+			// The guest reports the opposite of what each entity claims.
+			want := wasm.ContractClaimMismatch{
+				Entity: c.identity, Field: "components", Claimed: c.claimed, Reported: !c.claimed,
+			}
+			if *mismatch != want {
+				t.Errorf("mismatch = %+v, want %+v", *mismatch, want)
 			}
 		})
 	}
