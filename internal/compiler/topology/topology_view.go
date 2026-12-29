@@ -64,9 +64,10 @@ type topologyView struct {
 	// flattening recorded them.
 	modules []ModuleDeclaration
 
-	// partialAliases is what each exported alias stands for where that is one
-	// component another exports, keyed by the alias behind its module's prefix. An
-	// alias publishing a whole component, or naming nothing, has no entry.
+	// partialAliases is what each exported alias stands for where that is written
+	// as one component of another, whether or not the other exports it, keyed by
+	// the alias behind its module's prefix. An alias publishing a whole component,
+	// or reaching none, has no entry.
 	partialAliases map[string]string
 
 	// pruned is every node a false activation toggle removed from the
@@ -177,9 +178,13 @@ func newTopologyView(
 		}
 	}
 
+	// An owner with the module's own id is a component of the document importing
+	// the module, which the module's list cannot name: there the value reaches no
+	// component.
 	for alias, publishes := range flat.ExportedComponents.All() {
-		if node, exported := resolveTarget(flat, publishes); exported != "" {
-			v.partialAliases[alias] = types.JoinExportedComponent(node, exported)
+		owner, name := exportingOwner(flat, resolveAlias(flat, publishes))
+		if owner != "" && owner != types.QualifiedIDModule(alias) {
+			v.partialAliases[alias] = types.JoinExportedComponent(owner, name)
 		}
 	}
 
@@ -511,8 +516,9 @@ func (v *topologyView) ModuleExportedAliases(module string) ([]string, bool) {
 }
 
 // ModuleAliasExportedComponent returns what one of a sub-module's exported
-// aliases stands for, where that is one component another exports rather than a
-// whole one, and is empty for every other name.
+// aliases stands for, where that is written as one component of another rather
+// than a whole one, whether or not the other exports it. It is empty for every
+// other name.
 func (v *topologyView) ModuleAliasExportedComponent(module string, alias string) string {
 	return v.partialAliases[types.JoinQualifiedID(module, alias)]
 }

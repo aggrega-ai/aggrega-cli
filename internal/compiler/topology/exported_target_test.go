@@ -430,8 +430,11 @@ func TestExportedTargetThroughModuleExports(t *testing.T) {
 // TestExportedTargetAliasBearingAComponentsName enumerates what a module's alias
 // `dify` may stand for in a module that holds a component `dify`. The name
 // reaches the component, whatever the alias stands for, so a document importing
-// the module is refused where the alias publishes one component of another rather
-// than a whole one. The module's own components reach `dify` freely.
+// the module is refused where the alias is written as one component of another
+// rather than a whole one, whether or not that other exports it. Where neither the
+// alias nor the target names anything exported, the one finding is the
+// component's. An alias standing for no component refuses nothing, and the
+// module's own components reach `dify` freely.
 func TestExportedTargetAliasBearingAComponentsName(t *testing.T) {
 	t.Parallel()
 
@@ -446,7 +449,11 @@ func TestExportedTargetAliasBearingAComponentsName(t *testing.T) {
 	refused := func(target, standsFor string) *refusedTarget {
 		return &refusedTarget{topology.ErrUsesTargetNotExported(), []string{
 			`"` + target + `"`, `module "m"`, `which lists the alias "dify"`, `standing for "` + standsFor + `"`,
-			"Give the alias a name none of the module's components has"}}
+			"Give the alias a name none of the module's components has, and check that what it stands for is exported"}}
+	}
+	sharingItsModulesName := exportedWorkspace{
+		rootImports: "dify:\n  type: inner-module:1.0.0\n",
+		inner:       strings.Replace(moduleSuite("dify: api\n", ""), "name: suite-module", "name: inner-module", 1),
 	}
 
 	for _, tc := range []struct {
@@ -470,6 +477,15 @@ func TestExportedTargetAliasBearingAComponentsName(t *testing.T) {
 			target: "m.dify", refused: refused("m.dify", "dify.api")},
 		{name: "one a nested module publishes", workspace: nested,
 			target: "m.dify", refused: refused("m.dify", "inner.dify.api")},
+		{name: "a name the component does not export, the target naming it alone", workspace: publishes("dify: dify.apii\n"),
+			target: "m.dify", refused: refused("m.dify", "dify.apii")},
+		{name: "a name the component does not export, the target naming one it does", workspace: publishes("dify: dify.apii\n"),
+			target: "m.dify.console", refused: refused("m.dify.console", "dify.apii")},
+		{name: "a name another component does not export", workspace: publishes("dify: other.api\n"),
+			target: "m.dify", refused: refused("m.dify", "other.api")},
+		{name: "a name the component does not export, the target naming it too", workspace: publishes("dify: dify.apii\n"),
+			target: "m.dify.apii", refused: &refusedTarget{topology.ErrUsesTargetNotExported(),
+				[]string{`"m.dify.apii"`, `component "m.dify"`, `which exports "api, console"`}}},
 
 		{name: "the component itself", workspace: publishes("dify: dify\n"),
 			target: "m.dify", source: "app", alias: "main", node: "m.dify"},
@@ -477,6 +493,12 @@ func TestExportedTargetAliasBearingAComponentsName(t *testing.T) {
 			target: "m.dify.console", source: "app", alias: "main", node: "m.dify", exported: "console"},
 		{name: "another component", workspace: publishes("dify: other\n"),
 			target: "m.dify", source: "app", alias: "main", node: "m.dify"},
+		{name: "no component", workspace: publishes("dify: nope\n"),
+			target: "m.dify", source: "app", alias: "main", node: "m.dify"},
+		{name: "one of no component", workspace: publishes("dify: nope.api\n"),
+			target: "m.dify", source: "app", alias: "main", node: "m.dify"},
+		{name: "no component, beside a component with the module's name exporting one of that name", workspace: sharingItsModulesName,
+			target: "dify.dify", source: "app", alias: "main", node: "dify.dify"},
 		{name: "one of the component, from inside the module", workspace: publishes("dify: dify.api\n"),
 			target: "db", source: "m.user", alias: "own", node: "m.dify"},
 	} {

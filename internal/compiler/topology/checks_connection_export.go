@@ -44,17 +44,22 @@ import (
 // module and crosses no module. A dotted name passes into the nested module its
 // first segment names, and is accepted only when what follows is one of that
 // module's exported aliases — so a component's id inside the module, and a path
-// reaching through the module into one nested inside it, are both refused, while
-// an alias the module re-exports from a nested module is accepted like any other.
+// reaching through the module into one nested inside it, are both refused. An
+// alias the module re-exports from a nested module is accepted like any other,
+// and what it stands for is not compared with the nested module's own list.
 //
 // An alias may carry the id of a component of its module and stand for less than
 // that component: `dify: dify.api`. The id wins over the alias, so a target
 // naming `dify` in the module reaches the component whole, or any other it
 // exports, and the module published neither. Such a target is refused, and what
-// frees the name is an alias none of the module's components has.
+// frees the name is an alias none of the module's components has. The same holds
+// where the component the alias names exports nothing by that name
+// (`dify: dify.apii`), since the alias published no more than it says.
 //
 // A target past both lists is one finding, against the module: the author who
-// names the component by an exported alias meets the component's list next.
+// names the component by an exported alias meets the component's list next. Where
+// the alias and the target both name something not exported, the one finding is
+// against the component the target names, whose list shows what it can name.
 //
 // It is invoked once per connection whichever surface drew it, so a connection a
 // component's own dependency block wrote, one an attachment projected and one the
@@ -93,15 +98,20 @@ var ConnectionTargetIsExported = constraint.Check[
 			)}
 		}
 		if standsFor := v.ModuleAliasExportedComponent(module, inside); crosses && component == addressed && standsFor != "" {
-			return []constraint.Objection{s.RaiseWithAdvice(
-				ErrUsesTargetNotExported(),
-				"Give the alias a name none of the module's components has: under this one the target reaches the component itself.",
-				constraint.Uncaptioned(written),
-				constraint.Captioned("module", moduleAsWritten(written, inside, exported)),
-				constraint.Captioned("which lists the alias", inside),
-				constraint.Captioned("standing for", strings.TrimPrefix(standsFor, module+".")),
-				constraint.Captioned("wired into socket", socket),
-			)}
+			owner, name, _ := types.CutExportedComponent(standsFor)
+			ownerType, _ := v.FlattenedNodeComponentType(owner)
+			if component == resolved || slices.Contains(v.DeclaredExportedComponentNames(ownerType), name) {
+				return []constraint.Objection{s.RaiseWithAdvice(
+					ErrUsesTargetNotExported(),
+					"Give the alias a name none of the module's components has, and check that what it stands for is exported: "+
+						"under its present name the target reaches the component itself.",
+					constraint.Uncaptioned(written),
+					constraint.Captioned("module", moduleAsWritten(written, inside, exported)),
+					constraint.Captioned("which lists the alias", inside),
+					constraint.Captioned("standing for", strings.TrimPrefix(standsFor, module+".")),
+					constraint.Captioned("wired into socket", socket),
+				)}
+			}
 		}
 		if component == resolved {
 			return nil

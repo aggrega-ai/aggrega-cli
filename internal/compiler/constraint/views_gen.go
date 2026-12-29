@@ -5449,11 +5449,12 @@ type TopologyView interface {
 	ModuleExportedAliases(module string) ([]string, bool)
 
 	// ModuleAliasExportedComponent is what one of a sub-module's exported
-	// aliases stands for, where that is one component another exports rather
-	// than a whole component: the component's id in the flattened composition,
-	// a dot, and the name its type exports. Empty for an alias publishing a
-	// whole component, for one naming nothing, and for a name the module does
-	// not list.
+	// aliases stands for, where that is written as one component of another
+	// rather than a whole component: the component's id in the flattened
+	// composition, a dot, and the name that follows it, whether or not the
+	// component's type exports that name. Empty for an alias publishing a
+	// whole component, for one reaching no component, and for a name the
+	// module does not list.
 	//
 	// It is read off the alias and not off a connection naming it, and the two
 	// can differ. A component's id wins over an alias of the same name, so a
