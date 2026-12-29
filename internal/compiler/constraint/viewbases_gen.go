@@ -6580,6 +6580,17 @@ func (GraphViewBase) ModuleExportedAliases(module string) ([]string, bool) {
 	panic("this view does not carry module-exported-aliases, which is read from topology.ModuleDeclaration.Exports; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
+// ModuleAliasExportedComponent panics. This view does not carry
+// module-alias-exported-component, which is read from
+// topology.TopologyResult.ExportedComponents; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
+func (GraphViewBase) ModuleAliasExportedComponent(module string, alias string) string {
+	panic("this view does not carry module-alias-exported-component, which is read from topology.TopologyResult.ExportedComponents; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
 // ComponentDeactivated panics. This view does not carry
 // component-deactivated, which is read from
 // topology.TopologyResult.Pruned; it refuses instead of answering empty,
@@ -8151,6 +8162,7 @@ type TopologyStageFacts interface {
 	NodeDeclaringSubsystems(node string) []string
 	ModuleContributedNodes(module string) []string
 	ModuleExportedAliases(module string) ([]string, bool)
+	ModuleAliasExportedComponent(module string, alias string) string
 	ComponentDeactivated(node string) bool
 	BoundaryDeclaredComponentReferences() []string
 	BoundaryAttachmentReachedNodes(boundary string, attachment string) []string

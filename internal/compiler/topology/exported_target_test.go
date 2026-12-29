@@ -427,6 +427,76 @@ func TestExportedTargetThroughModuleExports(t *testing.T) {
 	}
 }
 
+// TestExportedTargetAliasBearingAComponentsName enumerates what a module's alias
+// `dify` may stand for in a module that holds a component `dify`. The name
+// reaches the component, whatever the alias stands for, so a document importing
+// the module is refused where the alias publishes one component of another rather
+// than a whole one. The module's own components reach `dify` freely.
+func TestExportedTargetAliasBearingAComponentsName(t *testing.T) {
+	t.Parallel()
+
+	publishes := func(exports string) exportedWorkspace {
+		return exportedWorkspace{module: strings.Replace(moduleSuite(exports, "uses:\n  databases:\n    own:\n      target: dify\n"),
+			"    user:\n", "    other:\n      type: core/db\n    user:\n", 1)}
+	}
+	nested := publishes("dify: inner.front\n")
+	nested.module = strings.Replace(nested.module, "  exportedComponents:\n",
+		"  aggregates:\n    inner:\n      type: inner-module:1.0.0\n  exportedComponents:\n", 1)
+	nested.inner = strings.Replace(moduleSuite(suiteExports, ""), "name: suite-module", "name: inner-module", 1)
+	refused := func(target, standsFor string) *refusedTarget {
+		return &refusedTarget{topology.ErrUsesTargetNotExported(), []string{
+			`"` + target + `"`, `module "m"`, `which lists the alias "dify"`, `standing for "` + standsFor + `"`,
+			"Give the alias a name none of the module's components has"}}
+	}
+
+	for _, tc := range []struct {
+		name          string
+		workspace     exportedWorkspace
+		target        string
+		source, alias string
+		node          string
+		exported      string
+		refused       *refusedTarget
+	}{
+		{name: "one of the component, the target naming it alone", workspace: publishes("dify: dify.api\n"),
+			target: "m.dify", refused: refused("m.dify", "dify.api")},
+		{name: "one of the component, the target naming another", workspace: publishes("dify: dify.api\n"),
+			target: "m.dify.console", refused: refused("m.dify.console", "dify.api")},
+		{name: "one of the component, the target naming the same", workspace: publishes("dify: dify.api\n"),
+			target: "m.dify.api", refused: refused("m.dify.api", "dify.api")},
+		{name: "one of the component, the target naming nothing it exports", workspace: publishes("dify: dify.api\n"),
+			target: "m.dify.apii", refused: refused("m.dify.apii", "dify.api")},
+		{name: "one of the component, through another alias", workspace: publishes("whole: dify\ndify: whole.api\n"),
+			target: "m.dify", refused: refused("m.dify", "dify.api")},
+		{name: "one a nested module publishes", workspace: nested,
+			target: "m.dify", refused: refused("m.dify", "inner.dify.api")},
+
+		{name: "the component itself", workspace: publishes("dify: dify\n"),
+			target: "m.dify", source: "app", alias: "main", node: "m.dify"},
+		{name: "the component itself, the target naming one it exports", workspace: publishes("dify: dify\n"),
+			target: "m.dify.console", source: "app", alias: "main", node: "m.dify", exported: "console"},
+		{name: "another component", workspace: publishes("dify: other\n"),
+			target: "m.dify", source: "app", alias: "main", node: "m.dify"},
+		{name: "one of the component, from inside the module", workspace: publishes("dify: dify.api\n"),
+			target: "db", source: "m.user", alias: "own", node: "m.dify"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tc.workspace.app = databases(tc.target)
+			if tc.refused != nil {
+				_, err := pipelinetest.BuildE(t, tc.workspace.write(t))
+				assertOneRefusal(t, err, *tc.refused)
+				return
+			}
+			edge := connection(t, tc.workspace, tc.source, tc.alias)
+			if edge.Target != tc.node || edge.ExportedComponent != tc.exported {
+				t.Errorf("the connection reaches %q, exported component %q; want %q, %q",
+					edge.Target, edge.ExportedComponent, tc.node, tc.exported)
+			}
+		})
+	}
+}
+
 // TestExportedTargetYieldsToAModulesComponent holds the order a dotted name is
 // read in: where a module `dify` publishes a component of its own as `api`, the
 // target `dify.api` names that component, and never what the component `dify`

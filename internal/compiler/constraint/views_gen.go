@@ -5448,6 +5448,27 @@ type TopologyView interface {
 	// source-field: topology.ModuleDeclaration.Exports
 	ModuleExportedAliases(module string) ([]string, bool)
 
+	// ModuleAliasExportedComponent is what one of a sub-module's exported
+	// aliases stands for, where that is one component another exports rather
+	// than a whole component: the component's id in the flattened composition,
+	// a dot, and the name its type exports. Empty for an alias publishing a
+	// whole component, for one naming nothing, and for a name the module does
+	// not list.
+	//
+	// It is read off the alias and not off a connection naming it, and the two
+	// can differ. A component's id wins over an alias of the same name, so a
+	// connection to a name that is both reaches the whole component whatever
+	// the alias stands for, and only the alias says how much of it the module
+	// published.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per
+	// module. These are not the accessor's parameters, which are module,
+	// alias: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: topology.TopologyResult.ExportedComponents
+	ModuleAliasExportedComponent(module string, alias string) string
+
 	// ComponentDeactivated reports whether the composition removed a component
 	// because its activation toggle read false.
 	//

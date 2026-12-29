@@ -214,6 +214,11 @@ var errDanglingUsesTarget = cerrors.Register("dangling-uses-target", cerrors.Met
 // diagnostic naming the component and what its type exports, or saying that it
 // exports nothing. A target past both lists is reported against the module alone:
 // it is the first of the two the connection meets.
+//
+// A module may list an alias that carries the id of one of its own components and
+// stands for one component another exports (`dify: dify.api`). A target naming it
+// reaches the component of that id, which the module did not publish whole, and is
+// refused here as well, the diagnostic naming what the alias stands for.
 func ErrUsesTargetNotExported() cerrors.Identity { return errUsesTargetNotExported }
 
 var errUsesTargetNotExported = cerrors.Register("uses-target-not-exported", cerrors.Meta{

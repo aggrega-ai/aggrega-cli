@@ -64,6 +64,11 @@ type topologyView struct {
 	// flattening recorded them.
 	modules []ModuleDeclaration
 
+	// partialAliases is what each exported alias stands for where that is one
+	// component another exports, keyed by the alias behind its module's prefix. An
+	// alias publishing a whole component, or naming nothing, has no entry.
+	partialAliases map[string]string
+
 	// pruned is every node a false activation toggle removed from the
 	// composition. Only ever stores true, so presence is membership.
 	pruned types.OrderedMap[bool]
@@ -148,6 +153,7 @@ func newTopologyView(
 		connections:         map[string]types.OrderedMap[int]{},
 		edges:               edges,
 		modules:             flat.Modules,
+		partialAliases:      map[string]string{},
 		pruned:              flat.Pruned,
 		declaringSubsystems: flat.DeclaringSubsystems,
 		contributed:         map[string][]string{},
@@ -168,6 +174,12 @@ func newTopologyView(
 				continue
 			}
 			v.recipeResolutions[nodeID] = resolveRecipe(nodeID, node.ComponentType)
+		}
+	}
+
+	for alias, publishes := range flat.ExportedComponents.All() {
+		if node, exported := resolveTarget(flat, publishes); exported != "" {
+			v.partialAliases[alias] = types.JoinExportedComponent(node, exported)
 		}
 	}
 
@@ -496,6 +508,13 @@ func (v *topologyView) ModuleExportedAliases(module string) ([]string, bool) {
 		}
 	}
 	return nil, false
+}
+
+// ModuleAliasExportedComponent returns what one of a sub-module's exported
+// aliases stands for, where that is one component another exports rather than a
+// whole one, and is empty for every other name.
+func (v *topologyView) ModuleAliasExportedComponent(module string, alias string) string {
+	return v.partialAliases[types.JoinQualifiedID(module, alias)]
 }
 
 // BoundaryDeclaredComponentReferences returns the components the Release's

@@ -47,6 +47,12 @@ import (
 // reaching through the module into one nested inside it, are both refused, while
 // an alias the module re-exports from a nested module is accepted like any other.
 //
+// An alias may carry the id of a component of its module and stand for less than
+// that component: `dify: dify.api`. The id wins over the alias, so a target
+// naming `dify` in the module reaches the component whole, or any other it
+// exports, and the module published neither. Such a target is refused, and what
+// frees the name is an alias none of the module's components has.
+//
 // A target past both lists is one finding, against the module: the author who
 // names the component by an exported alias meets the component's list next.
 //
@@ -83,6 +89,17 @@ var ConnectionTargetIsExported = constraint.Check[
 				constraint.Uncaptioned(written),
 				constraint.Captioned("module", moduleAsWritten(written, inside, exported)),
 				constraint.Captioned("which exports", publishedNames(exports)),
+				constraint.Captioned("wired into socket", socket),
+			)}
+		}
+		if standsFor := v.ModuleAliasExportedComponent(module, inside); crosses && component == addressed && standsFor != "" {
+			return []constraint.Objection{s.RaiseWithAdvice(
+				ErrUsesTargetNotExported(),
+				"Give the alias a name none of the module's components has: under this one the target reaches the component itself.",
+				constraint.Uncaptioned(written),
+				constraint.Captioned("module", moduleAsWritten(written, inside, exported)),
+				constraint.Captioned("which lists the alias", inside),
+				constraint.Captioned("standing for", strings.TrimPrefix(standsFor, module+".")),
 				constraint.Captioned("wired into socket", socket),
 			)}
 		}
