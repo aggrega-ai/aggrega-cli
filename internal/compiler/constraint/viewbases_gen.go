@@ -6582,13 +6582,13 @@ func (GraphViewBase) ModuleExportedAliases(module string) ([]string, bool) {
 
 // ModuleAliasExportedComponent panics. This view does not carry
 // module-alias-exported-component, which is read from
-// topology.TopologyResult.ExportedComponents; it refuses instead of
-// answering empty, because an empty result is also the truthful answer for
-// a document that declares none, so nothing downstream could tell the two
-// apart and a rule invoked once per item over an empty set would read as
-// having run and approved.
+// topology.TopologyResult.ExportedComponentsDeclared; it refuses instead
+// of answering empty, because an empty result is also the truthful answer
+// for a document that declares none, so nothing downstream could tell the
+// two apart and a rule invoked once per item over an empty set would read
+// as having run and approved.
 func (GraphViewBase) ModuleAliasExportedComponent(module string, alias string) string {
-	panic("this view does not carry module-alias-exported-component, which is read from topology.TopologyResult.ExportedComponents; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+	panic("this view does not carry module-alias-exported-component, which is read from topology.TopologyResult.ExportedComponentsDeclared; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // ComponentDeactivated panics. This view does not carry

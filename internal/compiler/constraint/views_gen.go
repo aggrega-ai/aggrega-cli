@@ -5452,7 +5452,8 @@ type TopologyView interface {
 	// aliases stands for, where that is written as one component of another
 	// rather than a whole component: the component's id in the flattened
 	// composition, a dot, and the name that follows it, whether or not the
-	// component's type exports that name. Empty for an alias publishing a
+	// component's type exports that name, and whether the composition kept the
+	// component or a false toggle removed it. Empty for an alias publishing a
 	// whole component, for one reaching no component, and for a name the
 	// module does not list.
 	//
@@ -5467,7 +5468,7 @@ type TopologyView interface {
 	// alias: the arguments the accessor is handed in order to answer for that
 	// subject, and which may be a projection of one of its coordinates.
 	//
-	// source-field: topology.TopologyResult.ExportedComponents
+	// source-field: topology.TopologyResult.ExportedComponentsDeclared
 	ModuleAliasExportedComponent(module string, alias string) string
 
 	// ComponentDeactivated reports whether the composition removed a component

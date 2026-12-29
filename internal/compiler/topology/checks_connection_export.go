@@ -54,7 +54,8 @@ import (
 // exports, and the module published neither. Such a target is refused, and what
 // frees the name is an alias none of the module's components has. The same holds
 // where the component the alias names exports nothing by that name
-// (`dify: dify.apii`), since the alias published no more than it says.
+// (`dify: dify.apii`), and where a false toggle removed it, since the alias
+// published no more than it says.
 //
 // A target past both lists is one finding, against the module: the author who
 // names the component by an exported alias meets the component's list next. Where

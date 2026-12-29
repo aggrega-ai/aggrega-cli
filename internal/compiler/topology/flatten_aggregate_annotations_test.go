@@ -166,7 +166,7 @@ spec:
 	result := &flattenResult{
 		Nodes:              types.OrderedMap[*TopologyNode]{},
 		FeatureAttachments: map[string][]FeatureAttachment{},
-		ExportedComponents: types.OrderedMap[string]{},
+		ExportedComponents: types.OrderedMap[placedName]{},
 		Pruned:             types.OrderedMap[bool]{},
 	}
 	if err := flattenSubsystems(result, "", "hung", "", types.Normalize(agg), nil); err != nil {

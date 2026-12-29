@@ -172,7 +172,7 @@ func (w exportedWorkspace) write(t *testing.T) pipelinetest.Input {
 		"aggregate.yaml":                      w.aggregate(),
 		"manifest.yaml":                       strings.Replace(aliasManifest, "        core/db:", "        core/suite: suite-recipe:1.0.0\n        core/db:", 1),
 		"release.yaml":                        w.release(),
-		"catalog/components/consumer.yaml":    aliasConsumer,
+		"catalog/components/consumer.yaml":    identityConsumer,
 		"catalog/components/suite.yaml":       exportingSuite,
 		"catalog/features/marker.yaml":        aliasMarker,
 		"catalog/recipes/consumer.yaml":       aliasConsumerRecipe,
@@ -431,10 +431,11 @@ func TestExportedTargetThroughModuleExports(t *testing.T) {
 // `dify` may stand for in a module that holds a component `dify`. The name
 // reaches the component, whatever the alias stands for, so a document importing
 // the module is refused where the alias is written as one component of another
-// rather than a whole one, whether or not that other exports it. Where neither the
-// alias nor the target names anything exported, the one finding is the
-// component's. An alias standing for no component refuses nothing, and the
-// module's own components reach `dify` freely.
+// rather than a whole one, whether or not that other exports it and whether the
+// composition kept that other or a false toggle removed it. Where neither the alias
+// nor the target names anything exported, the one finding is the component's. An
+// alias standing for no component refuses nothing, and the module's own components
+// reach `dify` freely.
 func TestExportedTargetAliasBearingAComponentsName(t *testing.T) {
 	t.Parallel()
 
@@ -450,6 +451,11 @@ func TestExportedTargetAliasBearingAComponentsName(t *testing.T) {
 		return &refusedTarget{topology.ErrUsesTargetNotExported(), []string{
 			`"` + target + `"`, `module "m"`, `which lists the alias "dify"`, `standing for "` + standsFor + `"`,
 			"Give the alias a name none of the module's components has, and check that what it stands for is exported"}}
+	}
+	removingOther := func(exports string) exportedWorkspace {
+		w := publishes(exports)
+		w.module = strings.Replace(w.module, "    other:\n", "    other:\n      active: false\n", 1)
+		return w
 	}
 	sharingItsModulesName := exportedWorkspace{
 		rootImports: "dify:\n  type: inner-module:1.0.0\n",
@@ -483,6 +489,10 @@ func TestExportedTargetAliasBearingAComponentsName(t *testing.T) {
 			target: "m.dify.console", refused: refused("m.dify.console", "dify.apii")},
 		{name: "a name another component does not export", workspace: publishes("dify: other.api\n"),
 			target: "m.dify", refused: refused("m.dify", "other.api")},
+		{name: "one of a removed component", workspace: removingOther("dify: other.api\n"),
+			target: "m.dify", refused: refused("m.dify", "other.api")},
+		{name: "one of a removed component, through another alias", workspace: removingOther("whole: other\ndify: whole.api\n"),
+			target: "m.dify", refused: refused("m.dify", "other.api")},
 		{name: "a name the component does not export, the target naming it too", workspace: publishes("dify: dify.apii\n"),
 			target: "m.dify.apii", refused: &refusedTarget{topology.ErrUsesTargetNotExported(),
 				[]string{`"m.dify.apii"`, `component "m.dify"`, `which exports "api, console"`}}},
@@ -514,6 +524,94 @@ func TestExportedTargetAliasBearingAComponentsName(t *testing.T) {
 			if edge.Target != tc.node || edge.ExportedComponent != tc.exported {
 				t.Errorf("the connection reaches %q, exported component %q; want %q, %q",
 					edge.Target, edge.ExportedComponent, tc.node, tc.exported)
+			}
+		})
+	}
+}
+
+// TestExportedTargetIsReadInTheDocumentThatWroteIt holds what a name is cut
+// against: the document that wrote it. The module `dify` stands beside a component
+// `dify` exporting `api`, at the root and again inside `m`, so a name `api` written
+// in the module is spelled in the composition as the component's exported one is.
+// Written alone it names a component of the module, which has none, and the
+// component beside the module is never reached; written `dify.api` in the document
+// holding both, it reaches that component.
+func TestExportedTargetIsReadInTheDocumentThatWroteIt(t *testing.T) {
+	t.Parallel()
+
+	module := func(exports, userApp string) string {
+		doc := strings.Replace(moduleSuite(exports, userApp), "name: suite-module", "name: inner-module", 1)
+		return strings.Replace(doc, "    user:\n", "    web:\n      type: core/suite\n    user:\n", 1)
+	}
+	beside := func(exports, userApp string) exportedWorkspace {
+		return exportedWorkspace{rootImports: "dify:\n  type: inner-module:1.0.0\n", inner: module(exports, userApp)}
+	}
+	insideM := func(exports, inner string) exportedWorkspace {
+		return exportedWorkspace{
+			module: strings.Replace(moduleSuite(exports, ""), "  exportedComponents:\n",
+				"  aggregates:\n    dify:\n      type: inner-module:1.0.0\n  exportedComponents:\n", 1),
+			inner: module(inner, ""),
+		}
+	}
+	drawnBy := func(w exportedWorkspace, app, releaseApp string) exportedWorkspace {
+		w.app, w.releaseApp = app, releaseApp
+		return w
+	}
+	missing := func(id string) *refusedTarget {
+		return &refusedTarget{topology.ErrDanglingUsesTarget(), []string{`"` + id + `"`}}
+	}
+	const sized = "      infra:\n        pool_size: 7\n"
+
+	for _, tc := range []struct {
+		name      string
+		workspace exportedWorkspace
+		node      string
+		exported  string
+		sized     bool
+		refused   *refusedTarget
+	}{
+		{name: "a connection in the module, written alone",
+			workspace: beside("suite: dify\n", databases("api")), refused: missing("dify.api")},
+		{name: "the module's list, written alone",
+			workspace: drawnBy(beside("x: api\n", ""), databases("dify.x"), ""), refused: missing("dify.api")},
+		{name: "the module's list, written alone behind another alias",
+			workspace: drawnBy(beside("x: y\ny: api\n", ""), databases("dify.x"), ""), refused: missing("dify.api")},
+		{name: "the module's list, written alone beside a removed component",
+			workspace: func() exportedWorkspace {
+				w := drawnBy(beside("x: api\n", ""), databases("dify.x"), "")
+				w.dify = "active: false\n"
+				return w
+			}(), refused: missing("dify.api")},
+		{name: "the list of a module inside another, written alone and published again",
+			workspace: drawnBy(insideM("relay: dify.leak\n", "leak: api\n"), databases("m.relay"), ""), refused: missing("m.dify.api")},
+		{name: "the list of a module inside another, naming itself and published again",
+			workspace: drawnBy(insideM("relay: dify.api\n", "api: api\n"), databases("m.relay"), ""), refused: missing("m.dify.api")},
+
+		{name: "a connection beside the module",
+			workspace: drawnBy(beside("suite: dify\n", ""), databases("dify.api"), ""), node: "dify", exported: "api"},
+		{name: "a list beside the module",
+			workspace: drawnBy(insideM("relay: dify.api\n", "suite: dify\n"), databases("m.relay"), ""), node: "m.dify", exported: "api"},
+		{name: "the list of a module inside another, naming the component and published again",
+			workspace: drawnBy(insideM("relay: dify.leak\n", "leak: web.api\n"), databases("m.relay"), ""), node: "m.dify.web", exported: "api"},
+		{name: "a Release entry drawing the connection",
+			workspace: drawnBy(beside("suite: dify\n", ""), "", databases("dify.api")+sized), node: "dify", exported: "api", sized: true},
+		{name: "a Release entry configuring the connection",
+			workspace: drawnBy(beside("suite: dify\n", ""), databases("dify.api"), databases("dify.api")+sized), node: "dify", exported: "api", sized: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if tc.refused != nil {
+				_, err := pipelinetest.BuildE(t, tc.workspace.write(t))
+				assertOneRefusal(t, err, *tc.refused)
+				return
+			}
+			edge := connection(t, tc.workspace, "app", "main")
+			if edge.Target != tc.node || edge.ExportedComponent != tc.exported {
+				t.Errorf("the connection reaches %q, exported component %q; want %q, %q",
+					edge.Target, edge.ExportedComponent, tc.node, tc.exported)
+			}
+			if _, configured := edge.Infra.Get("pool_size"); configured != tc.sized {
+				t.Errorf("the connection carries the Release's sizing: %v; want %v", configured, tc.sized)
 			}
 		})
 	}

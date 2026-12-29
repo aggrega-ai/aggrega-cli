@@ -74,9 +74,9 @@ func TestFlattenAggregate_ModuleExportsAtEveryDepth(t *testing.T) {
 		"outer.reexported": "outer.inner.store",
 		"outer.inner.db":   "outer.inner.store",
 	} {
-		if got, ok := result.ExportedComponents.Get(alias); !ok || got != want {
+		if got, ok := result.ExportedComponents.Get(alias); !ok || got.id != want {
 			t.Errorf("alias %q resolves to %q (present %v); want %q — the table holds %v",
-				alias, got, ok, want, result.ExportedComponents.Keys())
+				alias, got.id, ok, want, result.ExportedComponents.Keys())
 		}
 	}
 

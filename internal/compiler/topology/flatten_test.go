@@ -172,7 +172,7 @@ func TestFlattenAggregate_SubAggregate(t *testing.T) {
 	if !ok || childDB == nil {
 		t.Fatal("expected data-module.child-db node with dot-notation ID")
 	}
-	if got, _ := result.ExportedComponents.Get("data-module.db"); got != "data-module.child-db" {
+	if got, _ := result.ExportedComponents.Get("data-module.db"); got.id != "data-module.child-db" {
 		t.Errorf("exported: %v", result.ExportedComponents.Keys())
 	}
 }

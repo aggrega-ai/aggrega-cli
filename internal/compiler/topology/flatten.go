@@ -22,6 +22,28 @@ import (
 // stops where the build stops by reading this rather than a bound of its own.
 const MaxModuleDepth = 10
 
+// placedName is a component's name as a document wrote it, placed in the
+// flattened composition.
+//
+// The place alone does not say how the name reads. `api` in the module `suite` and
+// `suite.api` in the document importing it are both placed at `suite.api`: the
+// first names a component of the module, and the second may name one that a
+// component `suite` beside the module exports. What was written tells the two
+// apart, so it travels with the place.
+type placedName struct {
+	// id is the written name behind the prefix of the module whose document wrote
+	// it, as [qualifiedID] composes the two.
+	id string
+	// written is the name as that document wrote it.
+	written string
+}
+
+// placeName places a name written in the document of the module at prefix, the
+// empty prefix being the root's.
+func placeName(prefix, written string) placedName {
+	return placedName{id: qualifiedID(prefix, written), written: written}
+}
+
 // flattenResult is the intermediate output of aggregate flattening.
 //
 // Nodes uses OrderedMap so the Aggregate's author-declared component order
@@ -32,12 +54,14 @@ const MaxModuleDepth = 10
 type flattenResult struct {
 	Nodes              types.OrderedMap[*TopologyNode]
 	FeatureAttachments map[string][]FeatureAttachment
-	// ExportedComponents maps the alias an Aggregate publishes to the
-	// dot-notation ID that alias resolves to after flattening. Ordered because
-	// the table is read downstream to rewrite edge targets, which is in the
-	// byte-identical-output path; the order is the order the authoring surface
-	// declares the aliases in.
-	ExportedComponents types.OrderedMap[string]
+	// ExportedComponents maps the alias an Aggregate publishes to the last name it
+	// leads to: the dot-notation ID it resolves to after flattening, with the name
+	// as the document that wrote it spells it, which is a nested module's document
+	// where the alias re-publishes one of that module's. An alias of a component a
+	// false toggle removed is held like any other. Ordered because the table is
+	// read downstream to rewrite edge targets, which is in the byte-identical-output
+	// path; the order is the order the authoring surface declares the aliases in.
+	ExportedComponents types.OrderedMap[placedName]
 	// Pruned is the set of flattened node IDs a false `active` toggle removed
 	// from the topology. Pruned nodes are absent from Nodes (so their own edges
 	// and attachments never materialize); the set is retained so the rules over
@@ -296,7 +320,7 @@ func flattenAggregateContext(
 	result := &flattenResult{
 		Nodes:              types.OrderedMap[*TopologyNode]{},
 		FeatureAttachments: make(map[string][]FeatureAttachment),
-		ExportedComponents: types.OrderedMap[string]{},
+		ExportedComponents: types.OrderedMap[placedName]{},
 		Pruned:             types.OrderedMap[bool]{},
 	}
 
@@ -428,8 +452,7 @@ func flattenAggregateContext(
 			// false toggle removed, and as dangling-uses-target otherwise.
 			followed := childExportAliases(childPrefix, childAgg.Spec.ExportedComponents, childResult.ExportedComponents)
 			for exportAlias, localRef := range childAgg.Spec.ExportedComponents.All() {
-				candidate := qualifiedID(childPrefix, localRef)
-				resolved, err := resolveExportTarget(candidate, result.Nodes, followed)
+				resolved, err := resolveExportTarget(placeName(childPrefix, localRef), result.Nodes, followed)
 				if err != nil {
 					return nil, err
 				}
@@ -599,10 +622,10 @@ func collectAttachments(result *flattenResult, nodeID string, comp types.Compone
 // export written over it. The second layer is the table the module's flattening
 // stored, already resolved; written over the first, a key both hold reads as the
 // module below exports it, as it does in the table the composition ends with.
-func childExportAliases(childPrefix string, ownList, below types.OrderedMap[string]) types.OrderedMap[string] {
-	followed := types.OrderedMap[string]{}
+func childExportAliases(childPrefix string, ownList types.OrderedMap[string], below types.OrderedMap[placedName]) types.OrderedMap[placedName] {
+	followed := types.OrderedMap[placedName]{}
 	for exportAlias, localRef := range ownList.All() {
-		followed.Set(qualifiedID(childPrefix, exportAlias), qualifiedID(childPrefix, localRef))
+		followed.Set(qualifiedID(childPrefix, exportAlias), placeName(childPrefix, localRef))
 	}
 	for alias, resolved := range below.All() {
 		followed.Set(alias, resolved)
@@ -617,9 +640,11 @@ func childExportAliases(childPrefix string, ownList, below types.OrderedMap[stri
 // indirection until it lands on a node, so every value stored in the export
 // table is the node ID a followed alias names; a value that follows no alias is
 // stored as written, naming either a component and one its type exports or
-// nothing, which the resolution of each connection's target tells apart.
+// nothing, which the resolution of each connection's target tells apart. What the
+// walk returns is spelled as the document that wrote the last name spells it, so a
+// name an alias of a nested module leads to stays that module's.
 //
-// candidate is the freshly-qualified export value. nodes is the flattened node
+// candidate is the freshly-placed export value. nodes is the flattened node
 // map built so far (the child's nodes are already merged in at the call site).
 // aliases is the table childExportAliases builds for the exporting module. The
 // walk returns:
@@ -635,44 +660,45 @@ func childExportAliases(childPrefix string, ownList, below types.OrderedMap[stri
 // `b: a`) gives the walk a table that comes back on itself; the visited set is
 // what ends that walk, so the author's list halts the build with reexport-cycle
 // as the module is merged instead of looping.
-func resolveExportTarget(candidate string, nodes types.OrderedMap[*TopologyNode], aliases types.OrderedMap[string]) (string, error) {
+func resolveExportTarget(candidate placedName, nodes types.OrderedMap[*TopologyNode], aliases types.OrderedMap[placedName]) (placedName, error) {
 	visited := make(map[string]bool)
 	var chain []string
 	cur := candidate
 	for {
 		next, onward := exportHop(cur, nodes, aliases)
 		if !onward {
-			return cur, nil
+			return next, nil
 		}
-		chain = append(chain, cur)
-		if visited[cur] {
-			return "", cerrors.Wrap(ErrReexportCycle(), cerrors.DeveloperError, cerrors.SourceLocation{Instance: candidate},
+		chain = append(chain, cur.id)
+		if visited[cur.id] {
+			return placedName{}, cerrors.Wrap(ErrReexportCycle(), cerrors.DeveloperError, cerrors.SourceLocation{Instance: candidate.id},
 				cerrors.ComposeMessage(ErrReexportCycle(), []string{
 					fmt.Sprintf("alias chain %s", strings.Join(chain, " -> ")),
 				}, ""))
 		}
-		visited[cur] = true
+		visited[cur.id] = true
 		cur = next
 	}
 }
 
 // exportHop is where the walk of resolveExportTarget ends, in one place: it
-// returns the name an alias leads on to from cur, and whether the walk goes on.
-// It ends at a node, so a component's id wins over an alias of the same name;
-// at a name that is no alias of the table; and at an alias naming itself. The
-// last is an export publishing a component under its own name (`db: db`): the
+// returns the name an alias leads on to from cur, and whether the walk goes on;
+// where it does not, the name is the one it ends at. It ends at a node, so a
+// component's id wins over an alias of the same name; at a name that is no alias
+// of the table; and at an alias naming itself, spelled as that alias spells it.
+// The last is an export publishing a component under its own name (`db: db`): the
 // alias names the component and ends there whether the composition keeps the
 // component or a false toggle removed it, so a removed one takes its alias
 // with it rather than reading as a loop.
-func exportHop(cur string, nodes types.OrderedMap[*TopologyNode], aliases types.OrderedMap[string]) (string, bool) {
-	if _, isNode := nodes.Get(cur); isNode {
-		return "", false
+func exportHop(cur placedName, nodes types.OrderedMap[*TopologyNode], aliases types.OrderedMap[placedName]) (placedName, bool) {
+	if _, isNode := nodes.Get(cur.id); isNode {
+		return cur, false
 	}
-	next, isAlias := aliases.Get(cur)
-	if !isAlias || next == cur {
-		return "", false
+	next, isAlias := aliases.Get(cur.id)
+	if !isAlias {
+		return cur, false
 	}
-	return next, true
+	return next, next.id != cur.id
 }
 
 // qualifiedID composes a node's flattened id from the prefix of the sub-module

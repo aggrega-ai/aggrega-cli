@@ -787,9 +787,9 @@ func TestBuild_TransitiveReexportLeavesTheTargetUnresolved(t *testing.T) {
 // the same table is TestAnImportedModuleWhoseExportsNameEachOtherHaltsWhenReExported.
 func TestResolveExportTarget_CycleHalts(t *testing.T) {
 	t.Parallel()
-	childExports := types.OrderedMap[string]{}
-	childExports.Set("a", "b")
-	childExports.Set("b", "a")
+	childExports := types.OrderedMap[placedName]{}
+	childExports.Set("a", placeName("", "b"))
+	childExports.Set("b", placeName("", "a"))
 	nodes := types.OrderedMap[*TopologyNode]{} // contains neither a nor b
 
 	type outcome struct {
@@ -798,8 +798,8 @@ func TestResolveExportTarget_CycleHalts(t *testing.T) {
 	}
 	done := make(chan outcome, 1)
 	go func() {
-		r, e := resolveExportTarget("a", nodes, childExports)
-		done <- outcome{r, e}
+		r, e := resolveExportTarget(placeName("", "a"), nodes, childExports)
+		done <- outcome{r.id, e}
 	}()
 
 	select {
