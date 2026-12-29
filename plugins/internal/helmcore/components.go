@@ -48,6 +48,10 @@ type sortedWorkload struct {
 // fallbackNamespace. A Service picking the workloads of several components, or of
 // none, and one with no selector, is described by the whole node's facts alone.
 //
+// A controller in a component's facts names the workloads of other components,
+// those sorted here that add no fact included, whose pods its matchLabels selects
+// in the namespace it lands in — see [selectedOutside].
+//
 // Not seen: the documents [resourceMappings] cannot parse, and, for a Service,
 // the workloads another render of the same component emits.
 //
@@ -113,7 +117,7 @@ func sortByComponent(resources []*yaml.Node, fallbackNamespace string, component
 
 	var facts []rendercore.RenderFact
 	for i, c := range components {
-		own, err := renderFactsOf(owned[i])
+		own, err := renderFactsOf(owned[i], selectedOutside(i, fallbackNamespace, components, workloads))
 		if err != nil {
 			return nil, report, err
 		}
@@ -188,6 +192,33 @@ func componentOfService(service *yaml.Node, fallbackNamespace string, workloads 
 		return 0, false
 	}
 	return in[0], true
+}
+
+// selectedOutside answers, for a controller of the component at own, which
+// workloads of the other components its matchLabels selects among those landing in
+// the controller's namespace, in the order the render emitted them. As a
+// Kubernetes label selector does, an empty matchLabels selects every pod and any
+// other none that carries no labels. A workload in no one component is not listed:
+// the build refuses it.
+func selectedOutside(own int, fallbackNamespace string, components []rendercore.ComponentSelection, workloads []sortedWorkload) func(string, types.OrderedMap[string]) []selectedWorkload {
+	return func(namespace string, matchLabels types.OrderedMap[string]) []selectedWorkload {
+		var out []selectedWorkload
+		for _, w := range workloads {
+			if len(w.in) != 1 || w.in[0] == own ||
+				cmp.Or(w.namespace, fallbackNamespace) != cmp.Or(namespace, fallbackNamespace) ||
+				!selector.MatchLabels(matchLabels, w.labels) {
+				continue
+			}
+			metadata := childOf(w.root, "metadata")
+			out = append(out, selectedWorkload{
+				Component: components[w.in[0]].Name,
+				Kind:      scalarChildValue(w.root, "kind"),
+				Name:      scalarChildValue(metadata, "name"),
+				Namespace: w.namespace,
+			})
+		}
+		return out
+	}
 }
 
 // carriesSensitive reports whether anything on a render's input is marked

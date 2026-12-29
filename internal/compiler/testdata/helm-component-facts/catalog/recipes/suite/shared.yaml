@@ -1,0 +1,66 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: parts-suite-shared
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: core/parts/suite
+  # api and sandbox select their pods by the label the whole suite shares, and only
+  # their pod labels tell them apart. console selects its own.
+  components:
+    api:
+      selector: part=api
+      uses: [stores, sandbox]
+    console:
+      selector: part=console
+      uses: [portals]
+    sandbox:
+      selector: part=sandbox
+      uses: [stores, feeds]
+  artifacts:
+    api.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: {{ .context.instance_id }}-api
+      spec:
+        selector:
+          matchLabels: { app: suite }
+        template:
+          metadata:
+            labels: { app: suite, part: api }
+          spec:
+            containers:
+              - name: main
+                image: example/api:1
+    console.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: {{ .context.instance_id }}-console
+      spec:
+        selector:
+          matchLabels: { part: console }
+        template:
+          metadata:
+            labels: { app: suite, part: console }
+          spec:
+            containers:
+              - name: main
+                image: example/console:1
+    sandbox.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: {{ .context.instance_id }}-sandbox
+      spec:
+        selector:
+          matchLabels: { app: suite }
+        template:
+          metadata:
+            labels: { app: suite, part: sandbox }
+          spec:
+            containers:
+              - name: main
+                image: example/sandbox:1

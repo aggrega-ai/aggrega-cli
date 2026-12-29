@@ -434,3 +434,92 @@ func TestComponentsKeepAServiceOfAnotherNamespaceForTheWholeNode(t *testing.T) {
 	}
 	assertReport(t, report, rendercore.ComponentReport{Matched: []int{1}, Unassigned: []string{}, Shared: []string{}})
 }
+
+// partDoc is a workload whose selector is matchLabels, left out where that is
+// "none", and whose pod template carries podLabels.
+func partDoc(apiVersion, kind, name, matchLabels, podLabels string) string {
+	selector := "  selector:\n    matchLabels: {" + matchLabels + "}\n"
+	if matchLabels == "none" {
+		selector = ""
+	}
+	return "apiVersion: " + apiVersion + "\nkind: " + kind + "\nmetadata:\n  name: " + name + "\nspec:\n" + selector +
+		"  template:\n    metadata:\n      labels: {" + podLabels + "}\n    spec:\n      containers: []\n"
+}
+
+func deploymentDoc(name, matchLabels, podLabels string) string {
+	return partDoc("apps/v1", "Deployment", name, matchLabels, podLabels)
+}
+
+func TestComponentsNameTheOtherWorkloadsAControllerSelectorPicks(t *testing.T) {
+	t.Parallel()
+	api := deploymentDoc("api", "app: suite", "app: suite, part: api")
+	sandbox := deploymentDoc("sandbox", "app: suite", "app: suite, part: sandbox")
+	listed := "apiVersion: v1\nkind: List\nitems:\n  - " +
+		strings.ReplaceAll(strings.TrimSuffix(writingNamespace(deploymentDoc("inner", "none", "app: suite, part: sandbox"), "default"), "\n"), "\n", "\n    ") + "\n"
+	const alone = `[{"kind":"Deployment","name":"api","match_labels":{"app":"suite"}}]`
+	selecting := func(matchLabels, others string) string {
+		return `[{"kind":"Deployment","name":"api","match_labels":` + matchLabels + `,"also_selects":[` + others + `]}]`
+	}
+	const other = `{"component":"sandbox","kind":"Deployment","name":"sandbox"}`
+	components := selections("api", "part=api", "sandbox", "part=sandbox")
+
+	for name, tc := range map[string]struct {
+		docs       []string
+		components []rendercore.ComponentSelection
+		want       string
+	}{
+		"a selector two components share": {
+			docs: []string{api, sandbox}, want: selecting(`{"app":"suite"}`, other),
+		},
+		"an unlisted kind and an item of a list, in document order": {
+			docs: []string{
+				partDoc("argoproj.io/v1alpha1", "Rollout", "canary", "none", "app: suite, part: sandbox"),
+				api, listed, sandbox,
+			},
+			want: selecting(`{"app":"suite"}`, other+`,{"component":"sandbox","kind":"Deployment","name":"inner","namespace":"default"},`+
+				`{"component":"sandbox","kind":"Rollout","name":"canary"}`),
+		},
+		"a selector that tells the parts apart": {
+			docs: []string{deploymentDoc("api", "part: api", "app: suite, part: api"), sandbox},
+			want: `[{"kind":"Deployment","name":"api","match_labels":{"part":"api"}}]`,
+		},
+		"another workload of the same component": {
+			docs: []string{api, deploymentDoc("twin", "none", "app: suite, part: api")},
+			want: alone[:len(alone)-1] + `,{"kind":"Deployment","name":"twin"}]`,
+		},
+		"another namespace": {
+			docs: []string{api, writingNamespace(sandbox, "elsewhere")}, want: alone,
+		},
+		"a workload matched by no component": {
+			docs: []string{api, deploymentDoc("stray", "none", "app: suite")}, want: alone,
+		},
+		"a pod template with no labels": {
+			docs:       []string{api, deploymentDoc("bare", "none", "")},
+			components: selections("api", "part=api", "sandbox", "!part"),
+			want:       alone,
+		},
+		"empty match_labels selects every pod": {
+			docs:       []string{deploymentDoc("api", "", "part: api"), deploymentDoc("bare", "none", "")},
+			components: selections("api", "part=api", "sandbox", "!part"),
+			want:       selecting(`{}`, `{"component":"sandbox","kind":"Deployment","name":"bare"}`),
+		},
+		"no match_labels": {
+			docs: []string{deploymentDoc("api", "none", "app: suite, part: api"), sandbox},
+			want: `[{"kind":"Deployment","name":"api"}]`,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if tc.components == nil {
+				tc.components = components
+			}
+			facts, _ := sorted(t, renderedFiles(t, "", tc.docs...), tc.components)
+			if got := factOf(t, facts, "api", "controller_selectors"); got != tc.want {
+				t.Errorf("api controller_selectors = %s, want %s", got, tc.want)
+			}
+			if got := factOf(t, facts, "", "controller_selectors"); strings.Contains(got, "also_selects") {
+				t.Errorf("the whole node's controller_selectors = %s", got)
+			}
+		})
+	}
+}

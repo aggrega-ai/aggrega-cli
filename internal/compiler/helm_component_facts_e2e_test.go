@@ -208,6 +208,104 @@ func TestHelmComponentFacts_AFeatureReadsEachComponentApart(t *testing.T) {
 	}
 }
 
+// selectorsIn writes the controller selectors a printed set of facts holds, one line
+// for each controller: its name, what it selects by and each workload of another
+// component that selects too.
+func selectorsIn(t *testing.T, facts string) string {
+	t.Helper()
+	var held struct {
+		Controllers []struct {
+			Name        string            `json:"name"`
+			MatchLabels map[string]string `json:"match_labels"`
+			AlsoSelects []struct {
+				Component string `json:"component"`
+				Kind      string `json:"kind"`
+				Name      string `json:"name"`
+			} `json:"also_selects"`
+		} `json:"controller_selectors"`
+	}
+	if err := json.Unmarshal([]byte(facts), &held); err != nil {
+		t.Fatalf("read %q: %v", facts, err)
+	}
+	var out []string
+	for _, c := range held.Controllers {
+		var labels []string
+		for _, key := range slices.Sorted(maps.Keys(c.MatchLabels)) {
+			labels = append(labels, key+"="+c.MatchLabels[key])
+		}
+		line := c.Name + " " + strings.Join(labels, ",")
+		for _, a := range c.AlsoSelects {
+			line += " also " + a.Component + ":" + a.Kind + "/" + a.Name
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
+}
+
+// TestHelmComponentFacts_AControllerSelectorNamesWhatElseItSelects builds suite from
+// a Recipe whose api and sandbox select their pods by one shared label. The client
+// reads api and console apart, and is told of the other components' workloads the
+// api's selector picks; the console's selector picks only its own, and the whole of
+// suite says nothing of the kind. A template reading the key tests for it first.
+func TestHelmComponentFacts_AControllerSelectorNamesWhatElseItSelects(t *testing.T) {
+	const reader = `    shared.yaml: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: {{ .context.instance_id }}-shared
+      data:
+        also: |
+          {{- range $alias, $edge := .context.uses }}
+          {{- range optional $edge.render_facts "controller_selectors" (list) }}
+          {{- if hasKey . "also_selects" }}
+          {{- range .also_selects }}
+          {{ $alias }} {{ .component }} {{ .name }}
+          {{- end }}
+          {{- end }}
+          {{- end }}
+          {{- end }}
+`
+	in := componentFactsInput("release-shared.yaml")
+	in.CatalogPaths = stageColocatedCatalog(t, in.CatalogPaths, nil)
+	path := filepath.Join(in.CatalogPaths[0], "feature-recipes", "inspect.yaml")
+	authored, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, append(authored, reader...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	read := map[string]string{}
+	for _, d := range emittedDocuments(t, pipelinetest.Build(t, in).Artifacts) {
+		if d.Metadata.Name == "client-shared" {
+			read["also"] = strings.TrimSpace(d.Data["also"])
+		}
+		if d.Metadata.Name != "client-inspect" {
+			continue
+		}
+		t.Logf("client read\nuses\n%s", d.Data["uses"])
+		for line := range strings.Lines(d.Data["uses"]) {
+			if fields := strings.SplitN(strings.TrimSpace(line), " ", 3); len(fields) == 3 {
+				read[fields[0]] = selectorsIn(t, fields[2])
+			}
+		}
+	}
+	want := map[string]string{
+		"api":     "suite-api app=suite also console:Deployment/suite-console also sandbox:Deployment/suite-sandbox",
+		"console": "suite-console part=console",
+		"also":    "api console suite-console\napi sandbox suite-sandbox",
+	}
+	for name, lines := range want {
+		if read[name] != lines {
+			t.Errorf("client read %s as %q, want %q", name, read[name], lines)
+		}
+	}
+	if got := read["whole"]; strings.Contains(got, " also ") || !strings.Contains(got, "suite-sandbox app=suite") {
+		t.Errorf("client read the whole of suite as\n%s", got)
+	}
+}
+
 // TestHelmComponentFacts_ARecipeWithNoneIsReadWhole builds the fixture with a Recipe
 // rendering the same workloads and declaring no components. client still connects to
 // two of what suite exports, with no Feature reading its targets, and the build does

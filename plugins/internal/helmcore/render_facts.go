@@ -67,7 +67,7 @@ func ReportEmitted(files []rendercore.RenderedFile, fallbackNamespace string) (t
 // not parse.
 func ReportEmittedByComponent(files []rendercore.RenderedFile, fallbackNamespace string, in rendercore.RenderNodeInput) (types.OrderedMap[[]string], []rendercore.RenderFact, *rendercore.ComponentReport, error) {
 	resources := emittedResources(files)
-	facts, err := renderFactsOf(resources)
+	facts, err := renderFactsOf(resources, nil)
 	if err != nil {
 		return types.OrderedMap[[]string]{}, nil, nil, err
 	}
@@ -92,12 +92,24 @@ type podTemplateLabels struct {
 }
 
 // controllerSelector is one entry of controller_selectors: the label selector one
-// controller the render emitted selects its pods by.
+// controller the render emitted selects its pods by. AlsoSelects, written only in a
+// component's facts, names the workloads of other components whose pods
+// MatchLabels selects too.
 type controllerSelector struct {
 	Kind        string                    `json:"kind"`
 	Name        string                    `json:"name,omitempty"`
 	Namespace   string                    `json:"namespace,omitempty"`
 	MatchLabels *types.OrderedMap[string] `json:"match_labels,omitempty"`
+	AlsoSelects []selectedWorkload        `json:"also_selects,omitempty"`
+}
+
+// selectedWorkload is one workload of another component that a controller's
+// selector picks the pods of.
+type selectedWorkload struct {
+	Component string `json:"component"`
+	Kind      string `json:"kind"`
+	Name      string `json:"name,omitempty"`
+	Namespace string `json:"namespace,omitempty"`
 }
 
 // serviceSelector is one entry of service_selectors: the pods one Service the
@@ -271,7 +283,11 @@ func apiGroup(apiVersion string) (string, bool) {
 //
 // It is handed the documents and nothing else, so no namespace this provider would
 // otherwise fall back to can reach an entry: see [ReportEmitted].
-func renderFactsOf(resources []*yaml.Node) ([]rendercore.RenderFact, error) {
+//
+// alsoSelects, nil for the whole node's facts, says which workloads of other
+// components a controller's matchLabels selects, given the namespace the
+// controller writes.
+func renderFactsOf(resources []*yaml.Node, alsoSelects func(namespace string, matchLabels types.OrderedMap[string]) []selectedWorkload) ([]rendercore.RenderFact, error) {
 	templates := []podTemplateLabels{}
 	controllers := []controllerSelector{}
 	services := []serviceSelector{}
@@ -299,12 +315,16 @@ func renderFactsOf(resources []*yaml.Node) ([]rendercore.RenderFact, error) {
 			continue
 		}
 		if shape.controller() {
-			controllers = append(controllers, controllerSelector{
+			entry := controllerSelector{
 				Kind:        kind,
 				Name:        name,
 				Namespace:   namespace,
 				MatchLabels: stringMapping(childOf(pathOf(root, shape.selector...), "matchLabels")),
-			})
+			}
+			if alsoSelects != nil && entry.MatchLabels != nil {
+				entry.AlsoSelects = alsoSelects(namespace, *entry.MatchLabels)
+			}
+			controllers = append(controllers, entry)
 		}
 		template := podTemplateOf(root, shape)
 		if template == nil {
