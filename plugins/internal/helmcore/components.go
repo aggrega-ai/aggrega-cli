@@ -264,7 +264,7 @@ func sensitiveOnlyKeys(components []rendercore.ComponentSelection) (map[string]b
 // unreadableSelectorErr names the component whose selector does not parse, and
 // neither the selector nor the parser's words, which quote it.
 func unreadableSelectorErr(component string) error {
-	return fmt.Errorf("helm: the selector of component %q is not a label selector", component)
+	return fmt.Errorf("the selector of component %q is not a label selector", component)
 }
 
 // describeWorkload names one workload and its pod labels, in the order the
