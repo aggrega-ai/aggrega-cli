@@ -218,13 +218,28 @@ func TestComponentFacts_TheRecordIsTheTurnsOwn(t *testing.T) {
 	}
 }
 
+// attachedTo renders attachments on the node suite in its own turn, and returns what
+// they rendered and those held for the pass after every node.
+func attachedTo(
+	t *testing.T, hostCtx *types.TemplateContext, state *PhaseBState, input RendererInput, emitter Provider, attached ...FeatureRecipeRef,
+) (attachmentOutput, *heldAttachments) {
+	t.Helper()
+	out, later, err := phaseB6(context.Background(), hostCtx, state, attached,
+		func(string) (Provider, error) { return emitter, nil },
+		NodeProvides{}, RecipeLookup{}, NodeRenderContext{NodeID: "suite", BoundaryPath: "shop"},
+		nil, inboundGraph([]string{"suite"}), nil, nil, input, nil, true, "compose", false, renderctx.RenderContext{})
+	if err != nil {
+		t.Fatalf("phaseB6: %v", err)
+	}
+	return out, later
+}
+
 // componentsRead renders one attachment on a node and returns what it printed of its
 // host's components, and the context its pipeline steps would read. A held attachment
 // renders through the later pass's own entry; its provider reports facts of its own.
 func componentsRead(t *testing.T, state *PhaseBState, held bool, exports ...string) (string, *types.TemplateContext) {
 	t.Helper()
 	hostCtx := &types.TemplateContext{Context: types.ContextBlock{InstanceID: "suite"}}
-	graph := inboundGraph([]string{"suite"})
 	input := RendererInput{CatalogLookup: resolver.CatalogLookup{Component: func(string) (types.Component, bool) {
 		var component types.Component
 		for _, name := range exports {
@@ -240,22 +255,17 @@ func componentsRead(t *testing.T, state *PhaseBState, held bool, exports ...stri
 	fr.Spec.Pipeline = []types.PipelineStep{{ID: "stamp", Plugin: "mutator/stamp", Function: "mutate", With: "a: b"}}
 	emitter := &factReportingEmitter{facts: factsOf("pods", `["reader"]`)}
 
-	out, later, err := phaseB6(context.Background(), hostCtx, state,
-		[]FeatureRecipeRef{{InstanceName: "reader", FeatureRecipe: fr}},
-		func(string) (Provider, error) { return emitter, nil },
-		NodeProvides{}, RecipeLookup{}, NodeRenderContext{NodeID: "suite", BoundaryPath: "shop"},
-		nil, graph, nil, nil, input, nil, true, "compose", false, renderctx.RenderContext{})
-	if err != nil {
-		t.Fatalf("phaseB6: %v", err)
-	}
+	out, later := attachedTo(t, hostCtx, state, input, emitter, FeatureRecipeRef{InstanceName: "reader", FeatureRecipe: fr})
 	if (later != nil) != held {
 		t.Fatalf("the attachment was held for the pass after the walk: %v, want %v", later != nil, held)
 	}
 	if held {
 		before := state.renderFactsAsItStands()
-		if out, err = later.render(context.Background(), nil, types.OrderedMap[renderFactsRecord]{}); err != nil {
+		rendered, err := later.render(context.Background(), nil, types.OrderedMap[renderFactsRecord]{})
+		if err != nil {
 			t.Fatalf("the later pass: %v", err)
 		}
+		out = rendered
 		if _, reported := state.AttachmentRenderFacts.Get("reader"); !reported {
 			t.Fatal("the held attachment reported nothing, so nothing could have leaked")
 		}
@@ -320,6 +330,76 @@ func TestComponentFacts_AnAttachmentReadsItsHostsComponents(t *testing.T) {
 		}
 		if read != "absent" || strings.Contains(string(written), `"components"`) {
 			t.Errorf("held %v: a Recipe declaring no components was read as %s, from %s", held, read, written)
+		}
+	}
+}
+
+// TestComponentFacts_ATemplateWritesOnItsOwnCopy covers the functions that write over
+// the map they are given — set, unset, mergeOverwrite — called on everything an
+// attachment is handed about its host's components and connections. The template that
+// calls them reads what it wrote; the attachment's next entry, and the next attachment,
+// read what stood before.
+func TestComponentFacts_ATemplateWritesOnItsOwnCopy(t *testing.T) {
+	t.Parallel()
+	const (
+		reads  = `{{ with .context }}{{ toJson (list .components .render_facts .uses .used_by) }}{{ end }}`
+		writes = `{{ $_ := unset .context.components "worker" }}{{ $_ := set .context.components.api "exported" "written" }}` +
+			`{{ $_ := mergeOverwrite .context.components.bare.render_facts (dict "pods" (list "written")) }}` +
+			`{{ $_ := unset .context.render_facts "pods" }}` +
+			`{{ range $edge := .context.uses }}{{ $_ := set $edge "render_facts" "written" }}{{ end }}` +
+			`{{ range $edge := .context.used_by }}{{ $_ := set $edge "render_facts" "written" }}{{ end }}`
+	)
+	attached := func(instance string) FeatureRecipeRef {
+		fr := &types.FeatureRecipe{Metadata: types.FeatureRecipeMetadata{Name: instance, Version: "1.0.0"}}
+		fr.Spec.Capability, fr.Spec.Implements = "helm", "core/"+instance
+		fr.Spec.ReadsCallerRenderFacts, fr.Spec.ReadsTargetRenderFacts = true, true
+		fr.Spec.Artifacts.Set("before.yaml", types.ArtifactEntry{Inline: "read: " + reads + "\n"})
+		fr.Spec.Artifacts.Set("writing.yaml", types.ArtifactEntry{Inline: writes + "read: " + reads + "\n"})
+		fr.Spec.Artifacts.Set("after.yaml", types.ArtifactEntry{Inline: "read: " + reads + "\n"})
+		return FeatureRecipeRef{InstanceName: instance, FeatureRecipe: fr}
+	}
+
+	state := partsState()
+	state.InboundEdges = []types.InboundEdge{{ComponentID: "client", Socket: "apis"}}
+	hostCtx := &types.TemplateContext{Context: types.ContextBlock{InstanceID: "suite"}}
+	hostCtx.Context.Uses.Set("api", types.EnrichedEdge{Target: "peer", Socket: "apis", ExportedComponent: "api"})
+	recorded := map[string]renderFactsRecord{"peer": partsState().renderFactsAsItStands()}
+
+	_, later := attachedTo(t, hostCtx, state, RendererInput{}, &factReportingEmitter{}, attached("first"), attached("second"))
+	if later == nil {
+		t.Fatal("the attachments were not held for the pass that hands them the connections' facts")
+	}
+	out, err := later.render(context.Background(),
+		[]callerRenderFacts{{ComponentID: "client", Own: factsOf("pods", `["client"]`)}},
+		gatherTargetRenderFacts(hostCtx.Context.Uses, recorded))
+	if err != nil {
+		t.Fatalf("the later pass: %v", err)
+	}
+
+	read := func(instance, entry string) string {
+		for name, content := range out.files {
+			if strings.Contains(name, instance) && strings.HasSuffix(name, entry) {
+				return string(content)
+			}
+		}
+		t.Fatalf("%s rendered no %s: %v", instance, entry, out.files)
+		return ""
+	}
+	before := read("first", "before.yaml")
+	for _, want := range []string{`"worker":{`, `{"pods":["api","worker","bare"]}`, `{"pods":["api"]}`, `{"pods":["client"]}`} {
+		if !strings.Contains(before, want) {
+			t.Fatalf("the attachment was not handed %s, so writing over it proves nothing: %s", want, before)
+		}
+	}
+	for _, instance := range []string{"first", "second"} {
+		writing := read(instance, "writing.yaml")
+		if got := strings.Count(writing, "written"); got != 4 || strings.Contains(writing, `"worker":{`) {
+			t.Errorf("%s: the template that writes read %d of its 4 writes: %s", instance, got, writing)
+		}
+		for _, entry := range []string{"before.yaml", "after.yaml"} {
+			if got := read(instance, entry); got != before {
+				t.Errorf("%s: %s reads\n%s\nwant what stood before anything was written\n%s", instance, entry, got, before)
+			}
 		}
 	}
 }
