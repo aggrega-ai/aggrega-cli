@@ -1,0 +1,13 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Manifest
+metadata:
+  name: components-report-manifest
+  version: "1.0.0"
+spec:
+  mappings:
+    components:
+      type:
+        core/components/report: components-report:1.0.0
+    features:
+      type:
+        feature.components/twin: components-twin:1.0.0

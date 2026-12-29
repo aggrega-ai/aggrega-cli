@@ -135,6 +135,14 @@ func phaseB1(ctx *types.TemplateContext, state *PhaseBState) error {
 	}
 	state.Omits = omits
 
+	// The components are evaluated against the same context, so a selector can read
+	// what the values handed to the chart were computed from.
+	components, err := EvaluateComponents(state.Recipe.Spec.Components, ctx, state.Withheld)
+	if err != nil {
+		return cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{File: state.RecipePath}, fmt.Sprintf("recipe %q components", state.Recipe.Metadata.Name))
+	}
+	state.setComponents(components)
+
 	tmplText, vmErr := resolveValuesMappingText(state.Recipe.Spec.ValuesMapping, state.Recipe.Metadata.Name, "Recipe", state.MappingLibraries)
 	if vmErr != nil {
 		return vmErr

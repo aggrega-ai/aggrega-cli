@@ -1,0 +1,17 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: core/components/report
+  version: "1.0.0"
+  labels:
+    component.aggrega.ai/type: "server"
+spec:
+  schema:
+    infra:
+      # The label value the Recipe's api component is selected by. Declared
+      # sensitive, so that selection reaches the provider marked.
+      api_tier: { type: string, sensitive: true, default: api }
+      # The selector of the worker component, not declared sensitive. A Release
+      # points it at one of the selectors this provider reserves to return a
+      # malformed report.
+      worker_selector: { type: string, default: tier=worker }

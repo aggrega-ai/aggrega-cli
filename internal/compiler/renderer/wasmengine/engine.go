@@ -417,12 +417,12 @@ func (e *Engine) Close(ctx context.Context) error {
 // duplicate output path from the guest is a loud error rather than a silent
 // last-writer-wins overwrite.
 //
-// This is the one crossing that hands a guest omit entries: the node context's
-// resolved entries ride the input's omits list, and the counts the guest returns
-// for them are read through renderer.RequireOmitCounts as soon as the guest's own
-// halting diagnostics have been reported, before anything the crossing returned is
-// forwarded. A node with no entries sends none, so its payload is the one it would
-// be without the key.
+// This is the one crossing that hands a guest omit entries, while the components a
+// Recipe declares go with every crossing. The node context's resolved entries ride
+// the input's omits list, and the counts the guest returns for them are read through
+// renderer.RequireOmitCounts as soon as the guest's own halting diagnostics have been
+// reported, before anything the crossing returned is forwarded. A node with no
+// entries sends none, so its payload is the one it would be without the key.
 func (e *Engine) Render(ctx context.Context, values map[string]any, nodeCtx renderer.NodeRenderContext) ([]renderer.RenderedFile, error) {
 	src, ok := nodeCtx.Source.(string)
 	if !ok {
@@ -442,6 +442,7 @@ func (e *Engine) Render(ctx context.Context, values map[string]any, nodeCtx rend
 		Context:       e.renderContext(nodeCtx),
 		SourceListing: listing,
 		Omits:         renderer.OmitEntriesOf(nodeCtx.Omits),
+		Components:    renderer.ComponentSelectionsOf(nodeCtx.Components),
 	}
 	out, err := e.invoke(ctx, input, source)
 	if err != nil {
@@ -454,6 +455,7 @@ func (e *Engine) Render(ctx context.Context, values map[string]any, nodeCtx rend
 		return nil, err
 	}
 	e.surfaceDerivedKeys(nodeCtx, out.DerivedKeys)
+	surfaceComponentReport(nodeCtx, out.ComponentReport)
 	if err := e.surfaceRenderFacts(nodeCtx, out.RenderFacts); err != nil {
 		return nil, err
 	}
@@ -506,6 +508,7 @@ func (e *Engine) SynthesizeWorkload(
 			SensitiveWorkload:  nodeCtx.SensitiveWorkload,
 			AttachmentProvides: renderer.AttachmentProvidesFromContext(tmplCtx),
 		},
+		Components: renderer.ComponentSelectionsOf(nodeCtx.Components),
 	}
 	out, err := e.invoke(ctx, input, renderSource{})
 	if err != nil {
@@ -515,6 +518,7 @@ func (e *Engine) SynthesizeWorkload(
 		return nil, err
 	}
 	e.surfaceDerivedKeys(nodeCtx, out.DerivedKeys)
+	surfaceComponentReport(nodeCtx, out.ComponentReport)
 	if err := e.surfaceRenderFacts(nodeCtx, out.RenderFacts); err != nil {
 		return nil, err
 	}
@@ -564,6 +568,7 @@ func (e *Engine) EmitArtifacts(
 		Node:                e.nodeProjection(nodeCtx, types.OrderedMap[any]{}, nil),
 		Context:             e.renderContext(nodeCtx),
 		ArtifactsProjection: &proj,
+		Components:          renderer.ComponentSelectionsOf(nodeCtx.Components),
 	}
 	out, err := e.invoke(ctx, input, renderSource{})
 	if err != nil {
@@ -573,6 +578,7 @@ func (e *Engine) EmitArtifacts(
 		return nil, err
 	}
 	e.surfaceDerivedKeys(nodeCtx, out.DerivedKeys)
+	surfaceComponentReport(nodeCtx, out.ComponentReport)
 	if err := e.surfaceRenderFacts(nodeCtx, out.RenderFacts); err != nil {
 		return nil, err
 	}
@@ -838,10 +844,22 @@ func (e *Engine) surfaceRenderFacts(nodeCtx renderer.NodeRenderContext, reported
 	}
 	forwarded := make([]renderer.RenderFact, len(reported))
 	for i, fact := range reported {
-		forwarded[i] = renderer.RenderFact{Name: fact.Name, Value: bytes.Clone(fact.Value)}
+		forwarded[i] = renderer.RenderFact{Name: fact.Name, Component: fact.Component, Value: bytes.Clone(fact.Value)}
 	}
 	nodeCtx.RenderFactSink(forwarded)
 	return nil
+}
+
+// surfaceComponentReport forwards how a guest sorted what it rendered into the
+// components it was handed to the node's component-report sink (nil-safe),
+// verbatim: a report the guest was not asked for, and the absence of one it was
+// asked for, are both forwarded, because only the receiver, which sees every
+// crossing of the node, judges them.
+func surfaceComponentReport(nodeCtx renderer.NodeRenderContext, reported *renderer.ComponentReport) {
+	if nodeCtx.ComponentReportSink == nil || (len(nodeCtx.Components) == 0 && reported == nil) {
+		return
+	}
+	nodeCtx.ComponentReportSink(reported)
 }
 
 // advertisesExport reports whether the guest's describe() self-report declares

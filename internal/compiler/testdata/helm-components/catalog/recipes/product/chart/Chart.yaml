@@ -1,0 +1,4 @@
+apiVersion: v2
+name: product
+version: 0.1.0
+description: Two controllers named after the release, and a Service in front of one of them.

@@ -1,0 +1,64 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: components-product
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: core/components/product
+  # The chart renders web and back, the Workload renders gateway and the artifacts
+  # render worker, so no one of the three alone matches every selector below.
+  source: ./chart
+  omits:
+    - when: '{{ .infra.leave_back_out }}'
+      kind: Deployment
+      name: '{{ .context.rendered_name }}-back'
+  components:
+    web:
+      selector: '{{ .infra.web_selector }}'
+    back:
+      when: '{{ .infra.with_back }}'
+      selector: '{{ .infra.back_selector }}'
+    gateway:
+      selector: 'app={{ .context.instance_id }}'
+    worker:
+      selector: tier=worker
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    containers:
+      main:
+        image: example/gateway:1
+  artifacts:
+    worker.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: {{ .context.instance_id }}-worker
+      spec:
+        selector:
+          matchLabels: { tier: worker }
+        template:
+          metadata:
+            labels: { tier: worker }
+          spec:
+            containers:
+              - name: main
+                image: example/worker:1
+      {{- if .infra.with_stray }}
+      ---
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: {{ .context.instance_id }}-stray
+      spec:
+        selector:
+          matchLabels: { tier: stray }
+        template:
+          metadata:
+            labels: { tier: stray, team: payments }
+          spec:
+            containers:
+              - name: main
+                image: example/stray:1
+      {{- end }}

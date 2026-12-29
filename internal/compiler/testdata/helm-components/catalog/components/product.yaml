@@ -1,0 +1,20 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: core/components/product
+  version: "1.0.0"
+  labels:
+    component.aggrega.ai/type: "server"
+spec:
+  schema:
+    infra:
+      # The selectors of the Recipe's web and back components, so a Release can make
+      # either one wrong in one way. The defaults match the chart.
+      web_selector: { type: string, default: tier=web }
+      back_selector: { type: string, default: tier=back }
+      # Whether the Recipe's back component applies to this build.
+      with_back: { type: boolean, default: true }
+      # Leaves the chart's back controller out when true.
+      leave_back_out: { type: boolean, default: false }
+      # Adds a controller no component selects to the Recipe's artifacts when true.
+      with_stray: { type: boolean, default: false }

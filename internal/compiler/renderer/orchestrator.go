@@ -2315,6 +2315,11 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		// The omit entries the values pass resolved, which only this node's source
 		// render reads.
 		nodeCtx.Omits = state.Omits
+		// The components the values pass resolved, which every crossing of this node's
+		// own render carries, and the record of how each crossing's output sorted into
+		// them. Both are taken off again below, once that render is judged.
+		nodeCtx.Components = state.Components
+		nodeCtx.ComponentReportSink = state.recordComponentReport
 		// Route the non-fatal advisories a provider guest raises while rendering
 		// this node into the per-node warnings accumulator, which the orchestrator
 		// drains into result.Warnings at the end of the per-node sequence. Set once
@@ -2573,6 +2578,16 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		if err := phaseB4(ctx, tmplCtx, state, engine, nodeCtx); err != nil {
 			return nil, cerrors.Wrap(err, cerrors.TranslationError, cerrors.SourceLocation{Instance: nodeID}, fmt.Sprintf("rendering node %q", nodeID))
 		}
+		// The node's own render is complete, so what its provider reported about the
+		// Recipe's components is judged here, over the source, the artifacts and the
+		// workload together. The renders that copy this context from here on, a Feature
+		// attachment's and a boundary-scope FeatureRecipe's, are handed no components:
+		// the selectors are written for what this Recipe renders.
+		if err := state.requireComponentReport(nodeCtx.RecipeName, nodeID, providerName); err != nil {
+			return nil, cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{Instance: nodeID}, fmt.Sprintf("rendering node %q", nodeID))
+		}
+		nodeCtx.Components = nil
+		nodeCtx.ComponentReportSink = nil
 		// Slot 10 is wired per-emitted-file inside that stage itself, not at
 		// the orchestrator level: the granularity is per emitted file, not per
 		// node.

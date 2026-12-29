@@ -1,0 +1,16 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: components-report
+  version: "1.0.0"
+spec:
+  capability: components-example
+  implements: core/components/report
+  # The provider renders a fixed set of workloads whatever its source holds; the
+  # directory is here because a source render needs one.
+  source: ./src
+  components:
+    api:
+      selector: 'tier={{ .infra.api_tier }}'
+    worker:
+      selector: '{{ .infra.worker_selector }}'

@@ -1,0 +1,26 @@
+apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: components-sidecar
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: feature.components/sidecar
+  # A controller of the Feature's own, which none of the host Recipe's selectors
+  # matches: they are written for what the Recipe renders.
+  artifacts:
+    sidecar.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: {{ .context.instance_id }}-sidecar
+      spec:
+        selector:
+          matchLabels: { tier: sidecar }
+        template:
+          metadata:
+            labels: { tier: sidecar }
+          spec:
+            containers:
+              - name: main
+                image: example/sidecar:1

@@ -98,6 +98,9 @@ type (
 	OmitFieldsWithheld      = rendercore.OmitFieldsWithheld
 	ReassembleInput         = rendercore.ReassembleInput
 	ResolvedOmit            = rendercore.ResolvedOmit
+	ResolvedComponent       = rendercore.ResolvedComponent
+	ComponentReport         = rendercore.ComponentReport
+	ComponentSelection      = rendercore.ComponentSelection
 	ReassembleOutput        = rendercore.ReassembleOutput
 	RenderEdge              = rendercore.RenderEdge
 	RenderNodeInput         = rendercore.RenderNodeInput
@@ -140,6 +143,7 @@ const (
 // Pure placement, provenance, value-flattening, and codec constructors.
 var (
 	OmitEntriesOf            = rendercore.OmitEntriesOf
+	ComponentSelectionsOf    = rendercore.ComponentSelectionsOf
 	OrderedMapToPlain        = rendercore.OrderedMapToPlain
 	PlainValue               = rendercore.PlainValue
 	ClampYAMLIndent          = rendercore.ClampYAMLIndent

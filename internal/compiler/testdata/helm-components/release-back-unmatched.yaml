@@ -1,0 +1,16 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: components-back-unmatched
+  environment: testing
+  version: "1.0.0"
+spec:
+  aggregate: components-product
+  manifest: components-manifest
+  boundaries:
+    main:
+      directory: ./dist/main
+      components:
+        product:
+          infra:
+            with_back: false

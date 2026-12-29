@@ -28,6 +28,7 @@ const (
 	recipeFieldPipelineWhen  = "when"
 	recipeFieldOmits         = "omits"
 	recipeFieldBoundary      = "boundary"
+	recipeFieldComponents    = "components"
 
 	// The fields of one omits entry, in the order the entry is evaluated in: its
 	// gate first, then the ones it resolves to.
@@ -36,6 +37,10 @@ const (
 	omitFieldName      = "name"
 	omitFieldNamespace = "namespace"
 	omitFieldSubchart  = "subchart"
+
+	// The template fields of one component, in the order they are evaluated in.
+	componentFieldWhen     = "when"
+	componentFieldSelector = "selector"
 )
 
 // artifactsLabelPrefix opens the label of every field written inside a Recipe's
@@ -98,6 +103,13 @@ func omitTemplateFields(entries []types.OmitEntry, add func(label, text string, 
 	}
 }
 
+// componentFieldLabel names one field of one component a Recipe declares: the name
+// the field's template is evaluated under and the enumeration below presents it
+// under.
+func componentFieldLabel(name, field string) string {
+	return fmt.Sprintf("%s[%s].%s", recipeFieldComponents, name, field)
+}
+
 // RecipeTemplateField is one inline template field a Recipe declares: the label
 // an author reads it back by, the text as written, and the authored keys beneath
 // the document's spec that name it.
@@ -142,9 +154,10 @@ type RecipeTemplateField struct {
 //
 // The set is the fields evaluated against the whole render context: the values
 // mapping, the workload body, each artifacts entry, each field of each omits entry,
-// each pipeline step's input and its gate, and each entry of the boundary block —
-// the files the Recipe contributes to its boundary's shared output, which are
-// evaluated against the context its own artifacts are. A Recipe's provides and
+// each pipeline step's input and its gate, each component's when and selector, and
+// each entry of the boundary block — the files the Recipe contributes to its
+// boundary's shared output, which are evaluated against the context its own
+// artifacts are. A Recipe's provides and
 // locals entries are NOT here, and
 // their absence is a decision rather than an omission: each already has its own
 // axis and its own rules at this stage, so enumerating them again would report
@@ -169,8 +182,24 @@ func RecipeTemplateFields(recipe *types.Recipe) []RecipeTemplateField {
 	fields := inlineTemplateFieldsOf(
 		recipe.Spec.ValuesMapping, recipe.Spec.Workload, recipe.Spec.Artifacts, recipe.Spec.Omits, recipe.Spec.Pipeline,
 	)
-	// The boundary block is a Recipe's alone — a FeatureRecipe carries none — so it
-	// is enumerated here rather than in the body both kinds share.
+	// The components and the boundary block are a Recipe's alone — a FeatureRecipe
+	// carries neither — so they are enumerated here rather than in the body both
+	// kinds share.
+	for name, component := range recipe.Spec.Components.All() {
+		for _, field := range []struct{ name, text string }{
+			{componentFieldWhen, component.When},
+			{componentFieldSelector, component.Selector},
+		} {
+			if field.text == "" {
+				continue
+			}
+			fields = append(fields, RecipeTemplateField{
+				Label:        componentFieldLabel(name, field.name),
+				Text:         field.text,
+				AuthoredKeys: []string{recipeFieldComponents, name, field.name},
+			})
+		}
+	}
 	for k, v := range recipe.Spec.Boundary.Artifacts.All() {
 		if v.Inline == "" {
 			continue

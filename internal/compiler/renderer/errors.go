@@ -1466,6 +1466,88 @@ var errOmitReportMismatch = cerrors.Register("omit-report-mismatch", cerrors.Met
 		"contract rather than anything an author wrote."),
 })
 
+// ErrComponentSelectorMatchedNothing is the Loud Guardrail halt raised when the
+// selector of a component a Recipe declares matched none of the workloads the node's
+// own render produced: not in its source, not in its Workload and not among its
+// artifacts.
+//
+// Such a component describes nothing. Its render facts would be empty lists, and a
+// policy generated from them would cover no workload while reading as if it did. The
+// usual cause is a chart upgrade that changed its labels, or a typo. The build names
+// the component and its selector, shown as the placeholder where the selector's
+// template read a value declared sensitive, and beside them the workloads no
+// component matched. The first such component in the order the Recipe declares them
+// is the one named.
+//
+// A component whose when is false is never handed over and never checked: that is how
+// a Recipe states that a build renders nothing for it.
+//
+// Category: CATALOG_ERROR. Match with
+// errors.Is(err, ErrComponentSelectorMatchedNothing()).
+func ErrComponentSelectorMatchedNothing() error { return errComponentSelectorMatchedNothing }
+
+var errComponentSelectorMatchedNothing = cerrors.Register("component-selector-matched-nothing", cerrors.Meta{
+	ShortCode: "E0400",
+	Message:   "a component's selector matched none of the workloads the Recipe renders",
+	RulePlace: cerrors.RuleEvaluatedElsewhere("The provider guest rendering the node matches each component's " +
+		"selector against the labels of the workloads it rendered, in its own format's terms, and returns how many " +
+		"each matched; the host halts on a sum of zero over the node's crossings. Which workloads a render " +
+		"produces, and with which labels, is known only inside that guest, so no view of a compilation carries " +
+		"the fact this turns on."),
+})
+
+// ErrWorkloadNotInOneComponent is the Loud Guardrail halt raised when a workload the
+// node's own render produced is in none of the components its Recipe declares, or in
+// several of them.
+//
+// A Recipe that declares components states what every workload it renders belongs to.
+// A workload in none is in no component's render facts, so a policy written per
+// component would leave it out without a word; one in several has no single component
+// whose facts and connections are its own. The build names every such workload in the
+// provider's own words, with its labels and, for one in several, the components that
+// matched it. A label value a sensitive selector matched on is the placeholder there.
+//
+// A workload the Recipe does not want is left out of its source with an omits entry,
+// and is then rendered by nobody and in no list.
+//
+// Category: CATALOG_ERROR. Match with
+// errors.Is(err, ErrWorkloadNotInOneComponent()).
+func ErrWorkloadNotInOneComponent() error { return errWorkloadNotInOneComponent }
+
+var errWorkloadNotInOneComponent = cerrors.Register("workload-not-in-one-component", cerrors.Meta{
+	ShortCode: "E0401",
+	Message:   "a workload the Recipe renders is not in exactly one of the components it declares",
+	RulePlace: cerrors.RuleEvaluatedElsewhere("The provider guest rendering the node matches the components' " +
+		"selectors against the labels of the workloads it rendered and names each one that is in no component or in " +
+		"several; the host halts where any crossing named one. Which workloads a render produces, and with which " +
+		"labels, is known only inside that guest, so no view of a compilation carries the fact this turns on."),
+})
+
+// ErrComponentReportMismatch is the Loud Guardrail halt raised when a provider that
+// declares it sorts its render into components returns a report the host cannot read
+// against the components it handed over: no report, one missing a list, a list of
+// counts holding too few or too many, a count below zero, a render fact for a
+// component it was not handed, or a report for a render handed no components.
+//
+// The report is the provider's whole account of which workloads are in which
+// component. One that does not line up leaves the host unable to tell whether a
+// workload escaped every component, which is what the components are declared to
+// rule out.
+//
+// It is raised against what a guest RETURNED, so the reader holding it is someone
+// debugging a provider they wrote; the wording is the plugin contract's. Category:
+// CATALOG_ERROR. Match with errors.Is(err, ErrComponentReportMismatch()).
+func ErrComponentReportMismatch() error { return errComponentReportMismatch }
+
+var errComponentReportMismatch = cerrors.Register("component-report-mismatch", cerrors.Meta{
+	ShortCode: "E0402",
+	Message:   "a provider's component report does not match the components it was handed",
+	RulePlace: cerrors.NotARule("A provider guest that declares it sorts its render into components returned no " +
+		"readable account of them: one non-negative count per component it was handed, and the workloads in none and " +
+		"in several. What it meant is a question only that guest can answer, so it reports a guest whose returned " +
+		"output does not conform to the contract rather than anything an author wrote."),
+})
+
 // The four conditions below share an audience and a reason for carrying an
 // identity, so the reason is stated once here rather than four times.
 //

@@ -1,0 +1,10 @@
+apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: components-twin
+  version: "1.0.0"
+spec:
+  # The provider its host is rendered by, so it renders the same workloads.
+  capability: components-example
+  implements: feature.components/twin
+  source: ./src

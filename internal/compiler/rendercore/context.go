@@ -243,6 +243,26 @@ type NodeRenderContext struct {
 	// files the guest returned, whether or not facts accompany them. Host-only: not
 	// part of any wire projection sent to a guest.
 	RenderFactSink func([]RenderFact)
+	// ComponentReportSink, when non-nil, receives how what one crossing rendered
+	// sorted into Components: once per crossing that was handed any, and once per
+	// crossing whose guest reports without having been handed any. A guest handed
+	// components that returns no report delivers nil, so an absent report is an
+	// answer the receiver can judge rather than a call that never came.
+	//
+	// The orchestrator wires it to the node's own record, which is judged once the
+	// node's last crossing has run. It is host-only.
+	ComponentReportSink func(*ComponentReport)
+	// Components are the components a render of this node hands its provider: those
+	// the Recipe declares whose when kept them, in the order it declares them, each
+	// selector resolved to a plain string. Empty for a Recipe declaring none, and
+	// then the render's input carries none either.
+	//
+	// Every crossing of the node's own render carries them: a Recipe's source, its
+	// Workload and its artifacts each render workloads, and each belongs to one
+	// component. They are taken off this context before any render that copies it for
+	// something else, a Feature attachment's among them, because the selectors are
+	// written for what the Recipe itself renders.
+	Components []ResolvedComponent
 	// Omits are the omit entries this node's source render hands its provider: the
 	// entries of the rendering document's omits list whose when kept them, in the
 	// order that document declares them, each resolved to plain strings. Empty for a
@@ -358,6 +378,35 @@ func ResolvedOmitsOf(entries []OmitEntry) []ResolvedOmit {
 		withheld := omitFieldsWithheldByMark(e.Sensitive)
 		e.Sensitive = false
 		out[i] = ResolvedOmit{Entry: e, Position: i, Withheld: withheld}
+	}
+	return out
+}
+
+// ResolvedComponent is one component a render hands its provider, and whether a
+// report about it may quote its selector.
+type ResolvedComponent struct {
+	// Name is the component's name, as the Recipe declares it.
+	Name string
+	// Selector is the label selector its template resolved to.
+	Selector string
+	// Withheld reports that the selector's template read a value an author declared
+	// sensitive. A report about the component shows the placeholder instead of the
+	// selector. The provider is handed the selector unchanged, because it matches by
+	// it, and is told the selection is marked.
+	Withheld bool
+}
+
+// ComponentSelectionsOf returns the components list a render input carries, in the
+// order the components were resolved, each marked sensitive where its selector is
+// withheld. It is nil for none, so the input of a render handed no components is
+// the one it would be without the key.
+func ComponentSelectionsOf(resolved []ResolvedComponent) []ComponentSelection {
+	if len(resolved) == 0 {
+		return nil
+	}
+	out := make([]ComponentSelection, len(resolved))
+	for i, r := range resolved {
+		out[i] = ComponentSelection{Name: r.Name, Selector: r.Selector, Sensitive: r.Withheld}
 	}
 	return out
 }

@@ -96,6 +96,17 @@ type PhaseBState struct {
 	// when dropped. Populated at B.1; nil before then.
 	Omits []ResolvedOmit
 
+	// Components are the components the node's own render hands its provider, as B.1
+	// resolved them (see EvaluateComponents): those the Recipe declares, less the ones
+	// their when left out. Set through setComponents.
+	Components []ResolvedComponent
+
+	// ComponentReports are how what the node's own render produced sorted into
+	// Components: one report per crossing, in the order the crossings ran, the zero
+	// report where a guest handed components returned none. They are judged together
+	// once the last crossing has run (see requireComponentReport).
+	ComponentReports []ComponentReport
+
 	// BoundaryArtifacts are the files the Recipe contributes to the shared output
 	// of the boundary it renders in, evaluated by the walk its own artifacts are
 	// (see buildBoundaryArtifacts). They are held here until the node joins its
@@ -206,6 +217,16 @@ type PhaseBState struct {
 	// recorded beside it, in AttachmentRenderFacts, so this stays a statement about
 	// the host's own render alone.
 	RenderFacts []RenderFact
+
+	// ComponentRenderFacts are the facts the node's provider guest reported about one
+	// component of what the node's own render emitted, by the component's name: the
+	// facts of every crossing, in the order they arrived. RenderFacts holds none of
+	// them, so what the whole node reported reads the same whether or not its Recipe
+	// declares components.
+	//
+	// Every component handed over has an entry, in the order the Recipe declares
+	// them, whatever its provider reported. RenderFactsOfComponent reads it.
+	ComponentRenderFacts types.OrderedMap[[]RenderFact]
 
 	// AttachmentRenderFacts are the facts each Feature attachment's guest reported
 	// about what that attachment's render emitted, keyed by the instance name the
@@ -373,10 +394,39 @@ type PhaseBState struct {
 	InboundEdges []types.InboundEdge
 }
 
+// setComponents records the components the node's own render hands its provider and
+// opens an entry in ComponentRenderFacts for each.
+func (s *PhaseBState) setComponents(components []ResolvedComponent) {
+	s.Components = components
+	for _, c := range components {
+		s.ComponentRenderFacts.Set(c.Name, nil)
+	}
+}
+
+// RenderFactsOfComponent returns the facts reported about one component of the
+// node's own render, every crossing's in the order they arrived, and whether the
+// component was handed to the provider at all.
+//
+// It is false for a component whose when is false, which no provider was asked
+// about. A component that was rendered and has nothing to read is true, with
+// whatever its provider reported: facts whose lists are empty, or no facts.
+func (s *PhaseBState) RenderFactsOfComponent(name string) (facts []RenderFact, handedOver bool) {
+	return s.ComponentRenderFacts.Get(name)
+}
+
 // recordRenderFacts appends one crossing's report of what the node's own render
-// emitted, in the order the guest listed it. It is the node's render-fact sink.
+// emitted, in the order the guest listed it: a fact about the whole node to
+// RenderFacts, a fact about one component to that component's entry. It is the
+// node's render-fact sink.
 func (s *PhaseBState) recordRenderFacts(reported []RenderFact) {
-	s.RenderFacts = append(s.RenderFacts, reported...)
+	for _, fact := range reported {
+		if fact.Component == "" {
+			s.RenderFacts = append(s.RenderFacts, fact)
+			continue
+		}
+		prior, _ := s.ComponentRenderFacts.Get(fact.Component)
+		s.ComponentRenderFacts.Set(fact.Component, append(prior, fact))
+	}
 }
 
 // recordAttachmentRenderFacts appends one crossing's report of what the named

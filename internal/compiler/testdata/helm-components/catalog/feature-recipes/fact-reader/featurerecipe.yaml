@@ -1,0 +1,18 @@
+apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: components-fact-reader
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: feature.components/fact-reader
+  # Every fact the host's render reported, whole, so any change in what a
+  # FeatureRecipe reads of its host shows up in the file.
+  artifacts:
+    facts.yaml: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: {{ .context.instance_id }}-facts
+      data:
+        read: {{ .context.render_facts | toJson | quote }}
