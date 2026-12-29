@@ -4818,7 +4818,7 @@ var facts = []factDecl{
 	{
 		Name:        "module-alias-exported-component",
 		Stage:       "topology",
-		SourceField: "topology.TopologyResult.ExportedComponentsDeclared",
+		SourceField: "types.AggregateSpec.ExportedComponents",
 		Subject:     []string{"module"},
 		Params: []paramDecl{
 			{Name: "module", Type: "string"},

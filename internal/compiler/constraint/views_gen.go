@@ -5494,7 +5494,7 @@ type TopologyView interface {
 	// alias: the arguments the accessor is handed in order to answer for that
 	// subject, and which may be a projection of one of its coordinates.
 	//
-	// source-field: topology.TopologyResult.ExportedComponentsDeclared
+	// source-field: types.AggregateSpec.ExportedComponents
 	ModuleAliasExportedComponent(module string, alias string) string
 
 	// ComponentDeactivated reports whether the composition removed a component

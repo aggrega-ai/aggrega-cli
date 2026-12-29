@@ -45,6 +45,10 @@ import (
 // answers to nothing leaves the consumer's delivery silently empty, and which
 // document drew the connection changes nothing about that.
 //
+// The finding names the target as the composition looked it up. Where an export
+// alias led elsewhere, it names what the author wrote and what that stands for,
+// since the second alone can read as a name the author's own document could use.
+//
 // A target the composition removed ends this rule without an objection. The
 // removal is reported by [ConnectionTargetIsActive], whose sentence names the
 // toggle, and reporting both would tell an author two things about one target.
@@ -65,11 +69,17 @@ var ConnectionTargetIsAComponent = constraint.Check[
 		if v.PerEdgeUnreachedOwner(s.NodeID(), s.SocketName(), s.AliasName()) != "" {
 			return nil
 		}
+		detail := []constraint.DetailValue{constraint.Uncaptioned(target)}
+		if v.PerEdgeAddressedTarget(s.NodeID(), s.SocketName(), s.AliasName()) != target {
+			detail = []constraint.DetailValue{
+				constraint.Uncaptioned(v.PerEdgeAuthoredTarget(s.NodeID(), s.SocketName(), s.AliasName())),
+				constraint.Captioned("an alias of", target),
+			}
+		}
 		return []constraint.Objection{s.RaiseWithAdvice(
 			ErrDanglingUsesTarget(),
 			"Point the target at a component the Aggregate declares, or declare a component under that name.",
-			constraint.Uncaptioned(target),
-			constraint.Captioned("wired into socket", s.SocketName()),
+			append(detail, constraint.Captioned("wired into socket", s.SocketName()))...,
 		)}
 	},
 }
