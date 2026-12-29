@@ -4,6 +4,7 @@
 package helmcore
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -32,20 +33,26 @@ type sortedWorkload struct {
 // and in the order the components arrived, and what each selector matched and
 // what no one selector accounts for.
 //
-// A workload is a resource carrying a pod template, as [workloadShapeOf] reads
-// one, a bare Pod being its own; a selector is matched against that template's
-// labels. Every fact read from a workload goes to the component that matched it.
-// A workload several components match is reported as shared and its facts are
-// labelled for none; one none matches is reported as unassigned.
+// A workload is every resource carrying a pod template: one of the kinds
+// [workloadShapeOf] reads, a bare Pod being its own template, and any other
+// resource whose spec.template.spec.containers is a list. An item of a
+// `kind: List` is sorted as if it stood alone. A selector is matched against the
+// template's labels. A workload several components match is reported as shared
+// and its facts are labelled for none; one none matches is reported as
+// unassigned. Sorting adds no fact: only a resource the whole node's facts
+// describe is described by a component's.
 //
 // A Service goes to the component whose workloads its own selector picks, among
-// those writing the Service's namespace. A Service picking the workloads of
-// several components, or of none, and one with no selector, is described by the
-// whole node's facts alone.
+// those landing in the Service's namespace: the one a resource writes, else
+// fallbackNamespace. A Service picking the workloads of several components, or of
+// none, and one with no selector, is described by the whole node's facts alone.
+//
+// Not seen: the documents [resourceMappings] cannot parse, and, for a Service,
+// the workloads another render of the same component emits.
 //
 // A label value whose key a sensitive selector names is replaced by the
 // placeholder in every sentence of the report, and no selector is quoted.
-func sortByComponent(resources []*yaml.Node, components []rendercore.ComponentSelection) ([]rendercore.RenderFact, rendercore.ComponentReport, error) {
+func sortByComponent(resources []*yaml.Node, fallbackNamespace string, components []rendercore.ComponentSelection) ([]rendercore.RenderFact, rendercore.ComponentReport, error) {
 	report := rendercore.ComponentReport{
 		Matched:    make([]int, len(components)),
 		Unassigned: []string{},
@@ -56,17 +63,10 @@ func sortByComponent(resources []*yaml.Node, components []rendercore.ComponentSe
 		return nil, report, err
 	}
 
-	// owned holds each component's resources, in the order the render emitted them.
-	owned := make([][]*yaml.Node, len(components))
 	var workloads []sortedWorkload
-	for _, root := range resources {
-		apiVersion, kind := scalarChildValue(root, "apiVersion"), scalarChildValue(root, "kind")
-		shape, ok := workloadShapeOf(apiVersion, kind)
-		if !ok {
-			continue
-		}
-		template := pathOf(root, shape.template...)
-		if template == nil || template.Kind != yaml.MappingNode {
+	for _, root := range unlisted(resources) {
+		template := anyPodTemplateOf(root)
+		if template == nil {
 			continue
 		}
 		w := sortedWorkload{root: root, namespace: writtenNamespace(childOf(root, "metadata"))}
@@ -85,7 +85,7 @@ func sortByComponent(resources []*yaml.Node, components []rendercore.ComponentSe
 		}
 		switch len(w.in) {
 		case 0:
-			report.Unassigned = append(report.Unassigned, describeWorkload(w, withheld))
+			report.Unassigned = append(report.Unassigned, describeWorkload(w, "", withheld))
 		case 1:
 		default:
 			names := make([]string, len(w.in))
@@ -93,26 +93,17 @@ func sortByComponent(resources []*yaml.Node, components []rendercore.ComponentSe
 				names[n] = strconv.Quote(components[i].Name)
 			}
 			report.Shared = append(report.Shared,
-				describeWorkload(w, withheld)+", matched by components "+strings.Join(names, ", "))
+				describeWorkload(w, ", matched by components "+strings.Join(names, ", ")+",", withheld))
 		}
 		workloads = append(workloads, w)
 	}
 
-	// Walked again over every resource, so a Service is placed by the workloads
-	// emitted after it as well as before, and each component keeps render order.
-	next := 0
+	// Each component's facts are read from its own resources among those the
+	// whole node's facts are read from, so an item of a List, which those do not
+	// describe, is in no component's either.
+	owned := make([][]*yaml.Node, len(components))
 	for _, root := range resources {
-		if next < len(workloads) && workloads[next].root == root {
-			if in := workloads[next].in; len(in) == 1 {
-				owned[in[0]] = append(owned[in[0]], root)
-			}
-			next++
-			continue
-		}
-		if !isService(scalarChildValue(root, "apiVersion"), scalarChildValue(root, "kind")) {
-			continue
-		}
-		if i, ok := componentOfService(root, workloads); ok {
+		if i, ok := componentOf(root, fallbackNamespace, workloads); ok {
 			owned[i] = append(owned[i], root)
 		}
 	}
@@ -131,17 +122,61 @@ func sortByComponent(resources []*yaml.Node, components []rendercore.ComponentSe
 	return facts, report, nil
 }
 
+// unlisted is the resources with every `kind: List` replaced by its items.
+func unlisted(resources []*yaml.Node) []*yaml.Node {
+	var out []*yaml.Node
+	for _, root := range resources {
+		items := childOf(root, "items")
+		if scalarChildValue(root, "kind") != "List" || items == nil || items.Kind != yaml.SequenceNode {
+			out = append(out, root)
+			continue
+		}
+		for _, item := range items.Content {
+			out = append(out, unlisted([]*yaml.Node{rendercore.UnwrapAlias(item)})...)
+		}
+	}
+	return out
+}
+
+// anyPodTemplateOf is the pod template a resource carries, nil where it carries
+// none: where its kind keeps it, and for a kind [workloadShapeOf] does not list,
+// at spec.template where that holds a list of containers.
+func anyPodTemplateOf(root *yaml.Node) *yaml.Node {
+	if shape, ok := workloadShapeOf(scalarChildValue(root, "apiVersion"), scalarChildValue(root, "kind")); ok {
+		return podTemplateOf(root, shape)
+	}
+	if containers := pathOf(root, "spec", "template", "spec", "containers"); containers == nil || containers.Kind != yaml.SequenceNode {
+		return nil
+	}
+	return pathOf(root, "spec", "template")
+}
+
+// componentOf is the one component a resource the facts describe belongs to,
+// false for one in several or in none.
+func componentOf(root *yaml.Node, fallbackNamespace string, workloads []sortedWorkload) (int, bool) {
+	if isService(scalarChildValue(root, "apiVersion"), scalarChildValue(root, "kind")) {
+		return componentOfService(root, fallbackNamespace, workloads)
+	}
+	for _, w := range workloads {
+		if w.root == root && len(w.in) == 1 {
+			return w.in[0], true
+		}
+	}
+	return 0, false
+}
+
 // componentOfService is the one component whose workloads a Service's selector
 // picks, false where it picks those of several or of none.
-func componentOfService(service *yaml.Node, workloads []sortedWorkload) (int, bool) {
+func componentOfService(service *yaml.Node, fallbackNamespace string, workloads []sortedWorkload) (int, bool) {
 	picks := stringMapping(pathOf(service, "spec", "selector"))
 	if picks == nil || picks.Len() == 0 {
 		return 0, false
 	}
-	namespace := writtenNamespace(childOf(service, "metadata"))
+	landsIn := func(written string) string { return cmp.Or(written, fallbackNamespace) }
+	namespace := landsIn(writtenNamespace(childOf(service, "metadata")))
 	var in []int
 	for _, w := range workloads {
-		if w.namespace == namespace && selector.MatchLabels(*picks, w.labels) {
+		if landsIn(w.namespace) == namespace && selector.MatchLabels(*picks, w.labels) {
 			in = append(in, w.in...)
 		}
 	}
@@ -178,8 +213,9 @@ func unreadableSelectorErr(component string) error {
 }
 
 // describeWorkload names one workload and its pod labels, in the order the
-// document writes them, for a sentence of the component report.
-func describeWorkload(w sortedWorkload, withheld map[string]bool) string {
+// document writes them, for a sentence of the component report; matchedBy, where
+// not empty, stands between the two.
+func describeWorkload(w sortedWorkload, matchedBy string, withheld map[string]bool) string {
 	metadata := childOf(w.root, "metadata")
 	var b strings.Builder
 	b.WriteString(scalarChildValue(w.root, "kind"))
@@ -191,6 +227,7 @@ func describeWorkload(w sortedWorkload, withheld map[string]bool) string {
 	if w.namespace != "" {
 		b.WriteString(" in namespace " + strconv.Quote(w.namespace))
 	}
+	b.WriteString(matchedBy)
 	var labels []string
 	for key, value := range w.labels.All() {
 		if withheld[key] {

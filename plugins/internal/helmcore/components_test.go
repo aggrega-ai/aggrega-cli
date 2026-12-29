@@ -5,6 +5,7 @@ package helmcore_test
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -136,7 +137,8 @@ func TestAWorkloadNoSelectorMatchesIsReported(t *testing.T) {
 	t.Parallel()
 	files := renderedFiles(t, "y", workloadDoc("apps/v1", "Deployment", "x-web", "web"))
 	facts, report := sorted(t, files, selections("api", "app=api"))
-	if len(report.Unassigned) != 1 || !strings.HasPrefix(report.Unassigned[0], `Deployment "x-web" in namespace "y" with pod labels app=web, tier=back`) {
+	want := []string{`Deployment "x-web" in namespace "y" with pod labels app=web, tier=back`}
+	if !reflect.DeepEqual(report.Unassigned, want) {
 		t.Fatalf("unassigned = %q", report.Unassigned)
 	}
 	if got := factOf(t, facts, "api", "pod_template_labels"); got != "[]" {
@@ -147,8 +149,8 @@ func TestAWorkloadNoSelectorMatchesIsReported(t *testing.T) {
 func TestAWorkloadTwoSelectorsMatchIsReported(t *testing.T) {
 	t.Parallel()
 	facts, report := sorted(t, partsFiles(t), selections("web", "app=web", "back", "tier=back,app=web", "rest", "app in (worker,migrate)"))
-	if len(report.Shared) != 1 || !strings.HasPrefix(report.Shared[0], `Deployment "web" with pod labels app=web, tier=back`) ||
-		!strings.HasSuffix(report.Shared[0], `matched by components "web", "back"`) {
+	want := []string{`Deployment "web", matched by components "web", "back", with pod labels app=web, tier=back`}
+	if !reflect.DeepEqual(report.Shared, want) {
 		t.Fatalf("shared = %q", report.Shared)
 	}
 	if !reflect.DeepEqual(report.Matched, []int{1, 1, 2}) || len(report.Unassigned) != 0 {
@@ -171,17 +173,87 @@ func TestASelectorMatchingNothingCountsZero(t *testing.T) {
 
 func TestNoComponentsChangesNoBytes(t *testing.T) {
 	t.Parallel()
-	files := partsFiles(t)
-	declared, whole, err := helmcore.ReportEmitted(files, "default")
-	if err != nil {
-		t.Fatal(err)
+	files := renderedFiles(t, "",
+		"apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  selector:\n    matchLabels:\n      app: web\n"+
+			"  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n        - name: main\n"+
+			"          ports:\n            - containerPort: 80\n",
+		serviceDoc("web", "app: web"),
+	)
+	wantFacts := []rendercore.RenderFact{
+		{Name: "pod_template_labels", Value: []byte(`[{"kind":"Deployment","name":"web","labels":{"app":"web"}}]`)},
+		{Name: "controller_selectors", Value: []byte(`[{"kind":"Deployment","name":"web","match_labels":{"app":"web"}}]`)},
+		{Name: "service_selectors", Value: []byte(`[{"name":"web","selector":{"app":"web"}}]`)},
+		{Name: "container_ports", Value: []byte(`[{"kind":"Deployment","name":"web","container":"main","ports":[{"container_port":80}]}]`)},
+		{Name: "pod_template_volumes", Value: []byte(`[{"kind":"Deployment","name":"web","containers":[]}]`)},
 	}
-	gotDeclared, facts, report, err := helmcore.ReportEmittedByComponent(files, "default", nil)
-	if err != nil {
-		t.Fatal(err)
+	wantDeclared := `{"resource-names:Deployment--default":["web"],"resource-names:Service--default":["web"]}`
+	for _, components := range [][]rendercore.ComponentSelection{nil, {}} {
+		declared, facts, report, err := helmcore.ReportEmittedByComponent(files, "default", components)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if report != nil {
+			t.Errorf("report = %#v, want none", report)
+		}
+		if !reflect.DeepEqual(facts, wantFacts) {
+			for _, f := range facts {
+				t.Errorf("fact %q of component %q = %s", f.Name, f.Component, f.Value)
+			}
+		}
+		got, err := json.Marshal(&declared)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != wantDeclared {
+			t.Errorf("declared names = %s", got)
+		}
 	}
-	if report != nil || !reflect.DeepEqual(facts, whole) || !reflect.DeepEqual(gotDeclared, declared) {
-		t.Fatalf("report = %v, facts = %v", report, facts)
+}
+
+func TestComponentsSortAWorkloadOfAnotherKindAndOneInAList(t *testing.T) {
+	t.Parallel()
+	rollout := workloadDoc("argoproj.io/v1alpha1", "Rollout", "canary", "canary")
+	replication := workloadDoc("v1", "ReplicationController", "old", "old")
+	listed := "apiVersion: v1\nkind: List\nitems:\n  - " +
+		strings.ReplaceAll(strings.TrimSuffix(workloadDoc("apps/v1", "Deployment", "inner", "inner"), "\n"), "\n", "\n    ") + "\n"
+	for name, doc := range map[string]struct{ doc, kind, resource, app string }{
+		"a kind not listed":        {rollout, "Rollout", "canary", "canary"},
+		"a replication controller": {replication, "ReplicationController", "old", "old"},
+		"an item of a list":        {listed, "Deployment", "inner", "inner"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := renderedFiles(t, "", doc.doc, serviceDoc("front", "app: "+doc.app))
+			_, whole, err := helmcore.ReportEmitted(files, "default")
+			if err != nil {
+				t.Fatal(err)
+			}
+			line := doc.kind + ` "` + doc.resource + `"`
+			labels := " with pod labels app=" + doc.app + ", tier=back"
+
+			facts, report := sorted(t, files, selections("one", "app="+doc.app))
+			assertReport(t, report, rendercore.ComponentReport{Matched: []int{1}, Unassigned: []string{}, Shared: []string{}})
+			if !reflect.DeepEqual(facts[:len(whole)], whole) {
+				t.Errorf("the whole-node facts moved: %v", facts[:len(whole)])
+			}
+			for _, fact := range renderFactNames {
+				got := factOf(t, facts, "one", fact)
+				if fact == "service_selectors" {
+					if !strings.Contains(got, `"name":"front"`) {
+						t.Errorf("%s = %s", fact, got)
+					}
+				} else if got != "[]" {
+					t.Errorf("%s = %s, and the whole node has no such fact", fact, got)
+				}
+			}
+
+			_, report = sorted(t, files, selections("one", "app=absent"))
+			assertReport(t, report, rendercore.ComponentReport{Matched: []int{0}, Unassigned: []string{line + labels}, Shared: []string{}})
+
+			_, report = sorted(t, files, selections("one", "app="+doc.app, "two", "tier=back"))
+			assertReport(t, report, rendercore.ComponentReport{Matched: []int{1, 1}, Unassigned: []string{},
+				Shared: []string{line + `, matched by components "one", "two",` + labels}})
+		})
 	}
 }
 
@@ -243,4 +315,37 @@ func TestComponentsRefuseASelectorThatDoesNotParse(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), `component "api"`) || strings.Contains(err.Error(), "hidden") {
 		t.Fatalf("err = %v", err)
 	}
+}
+
+// writingNamespace writes a namespace into a document's metadata.
+func writingNamespace(doc, namespace string) string {
+	return strings.Replace(doc, "metadata:\n", "metadata:\n  namespace: "+namespace+"\n", 1)
+}
+
+func TestComponentsMatchAServiceByTheNamespaceEachResourceLandsIn(t *testing.T) {
+	t.Parallel()
+	// The chart writes the fallback namespace on the Service and none on the
+	// Deployment, so both land in it.
+	files := renderedFiles(t, "",
+		workloadDoc("apps/v1", "Deployment", "web", "web"),
+		writingNamespace(serviceDoc("web", "app: web"), "default"),
+	)
+	facts, _ := sorted(t, files, selections("web", "app=web"))
+	if got := factOf(t, facts, "web", "service_selectors"); !strings.Contains(got, `"name":"web"`) {
+		t.Errorf("web service_selectors = %s", got)
+	}
+}
+
+func TestComponentsKeepAServiceOfAnotherNamespaceForTheWholeNode(t *testing.T) {
+	t.Parallel()
+	files := renderedFiles(t, "",
+		writingNamespace(workloadDoc("apps/v1", "Deployment", "web", "web"), "apps"),
+		writingNamespace(serviceDoc("elsewhere", "app: web"), "edge"),
+		serviceDoc("unwritten", "app: web"),
+	)
+	facts, report := sorted(t, files, selections("web", "app=web"))
+	if got := factOf(t, facts, "web", "service_selectors"); got != "[]" {
+		t.Errorf("web service_selectors = %s", got)
+	}
+	assertReport(t, report, rendercore.ComponentReport{Matched: []int{1}, Unassigned: []string{}, Shared: []string{}})
 }

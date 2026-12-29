@@ -62,6 +62,9 @@ func ReportEmitted(files []rendercore.RenderedFile, fallbackNamespace string) (t
 // which workloads are in no component or in several — see [sortByComponent] for
 // how a render is sorted. It is read from the same documents as everything else.
 // A render handed no components gets no labelled fact and a nil report.
+//
+// Beyond what fails ReportEmitted, it fails on a component whose selector does
+// not parse.
 func ReportEmittedByComponent(files []rendercore.RenderedFile, fallbackNamespace string, components []rendercore.ComponentSelection) (types.OrderedMap[[]string], []rendercore.RenderFact, *rendercore.ComponentReport, error) {
 	resources := emittedResources(files)
 	facts, err := renderFactsOf(resources)
@@ -70,7 +73,7 @@ func ReportEmittedByComponent(files []rendercore.RenderedFile, fallbackNamespace
 	}
 	var report *rendercore.ComponentReport
 	if len(components) > 0 {
-		own, sorted, err := sortByComponent(resources, components)
+		own, sorted, err := sortByComponent(resources, fallbackNamespace, components)
 		if err != nil {
 			return types.OrderedMap[[]string]{}, nil, nil, err
 		}
@@ -226,6 +229,15 @@ func workloadShapeOf(apiVersion, kind string) (workloadShape, bool) {
 	return workloadShape{}, false
 }
 
+// podTemplateOf is the pod template of a workload of the given shape, nil where
+// the document writes none.
+func podTemplateOf(root *yaml.Node, shape workloadShape) *yaml.Node {
+	if template := pathOf(root, shape.template...); template != nil && template.Kind == yaml.MappingNode {
+		return template
+	}
+	return nil
+}
+
 // isService reports whether a resource is a Kubernetes Service in the core group.
 func isService(apiVersion, kind string) bool {
 	group, recognisable := apiGroup(apiVersion)
@@ -294,8 +306,8 @@ func renderFactsOf(resources []*yaml.Node) ([]rendercore.RenderFact, error) {
 				MatchLabels: stringMapping(childOf(pathOf(root, shape.selector...), "matchLabels")),
 			})
 		}
-		template := pathOf(root, shape.template...)
-		if template == nil || template.Kind != yaml.MappingNode {
+		template := podTemplateOf(root, shape)
+		if template == nil {
 			continue
 		}
 		templates = append(templates, podTemplateLabels{
