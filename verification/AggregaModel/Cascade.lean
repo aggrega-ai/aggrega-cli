@@ -68,8 +68,8 @@ leaves. A leaf's provenance is keyed by its segments joined by `.`.
   derive which boundary a component sits under.
 - Annotation expansion and transforms: the model reads what they wrote, the documents and the side
   table, as the build hands them to the cascade. The side table is an input.
-- The facts the catalog gives: each Feature type's declared defaults, and the type a contribution
-  names, are inputs the record carries.
+- The facts the catalog gives: each Feature type's declared defaults, the type a contribution
+  names, and the components each Component exports, are inputs the record carries.
 - The checks over the merged attachments: after the cascade the build checks each merged
   attachment's values and infrastructure against the schema its Feature declares
   (`validateNodeAttachments`), the slot-shape rule over the fills a broader scope contributed
@@ -631,17 +631,22 @@ def releaseUses (R : ReleaseTree) (bp id : String) : OMap (OMap ReleaseEntry) :=
     | none => none)).headD OMap.empty
 
 /-- The Release's half of each component's connection entries, by identity: the entries of the
-attachments its boundaries apply to the component, and its own entries for it. -/
-def releaseHalves (w : Walked) (R : ReleaseTree) (bp : String → String) : Connections :=
+attachments its boundaries apply to the component, and its own entries for it; beside them
+`exported`, what each component's Component exports. -/
+def releaseHalves (w : Walked) (R : ReleaseTree) (bp : String → String)
+    (exported : OMap (OMap ExportedComponent)) : Connections :=
   { nodes := w.nodes.keys.map (fun id =>
       { id, prefix_ := "", component := OMap.empty, attachments := [], scope := [],
         boundary := boundaryUses R (bp id) id, release := releaseUses R (bp id) id }),
-    exports := OMap.empty, pruned := [] }
+    exports := OMap.empty, exportWriters := OMap.empty, pruned := [],
+    exportedComponents := exported }
 
 /-- The connection entries the edge pass reads, derived whole: the composition's half from the
-documents and the Release's half from its boundary tree and each component's boundary path. -/
-def connections (w : Walked) (R : ReleaseTree) (bp : String → String) : Connections :=
-  Flatten.connectionsOf w (releaseHalves w R bp)
+documents and the Release's half from its boundary tree and each component's boundary path. What each
+component's Component exports is an input, `exported`: the catalog gives it. -/
+def connections (w : Walked) (R : ReleaseTree) (bp : String → String)
+    (exported : OMap (OMap ExportedComponent)) : Connections :=
+  Flatten.connectionsOf w (releaseHalves w R bp exported)
 
 /-! ## Examples
 
@@ -1007,8 +1012,8 @@ private def recordedHalt : String := r#"{"format":1,"id":"attachment-cascade/rel
     let r ← (parseRecord recorded).toOption
     let w ← (Flatten.compose (← r.composition).documents).toOption
     let I ← inputsOf r
-    let derived := connections w I.release I.boundaryPath
     let held ← r.connections
+    let derived := connections w I.release I.boundaryPath held.exportedComponents
     return (listBeq connectionNodeBeq derived.nodes held.nodes, derived.exports == held.exports,
       derived.pruned == held.pruned)) = some (true, true, true)
 
@@ -1028,8 +1033,8 @@ private def recordedHalt : String := r#"{"format":1,"id":"attachment-cascade/rel
     let r ← (parseRecord recordedHalt).toOption
     let w ← (Flatten.compose (← r.composition).documents).toOption
     let I ← inputsOf r
-    let derived := connections w I.release I.boundaryPath
     let held ← r.connections
+    let derived := connections w I.release I.boundaryPath held.exportedComponents
     return (listBeq connectionNodeBeq derived.nodes held.nodes, derived.exports == held.exports,
       derived.pruned == held.pruned)) = some (true, true, true)
 

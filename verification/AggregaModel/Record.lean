@@ -174,11 +174,20 @@ def connectionNode (j : Json) : Except String ConnectionNode := do
            boundary := ← field g "boundary" (list featureUses),
            release := ← field g "release" releaseEntries }
 
-/-- Every connection entry the composition's edge pass reads. -/
+/-- One of the components a Component exports; a list written empty stays apart from none. -/
+def exportedComponent (j : Json) : Except String ExportedComponent := do
+  let g ← members [] ["provides"] j
+  return { provides := ← opt g "provides" (list str) }
+
+/-- Every connection entry the composition's edge pass reads. The layout leaves `exportedComponents`
+out where no component's Component exports any. -/
 def connections (j : Json) : Except String Connections := do
-  let g ← members ["nodes", "exports", "pruned"] [] j
+  let g ← members ["nodes", "exports", "pruned"] ["exportedComponents"] j
   return { nodes := ← field g "nodes" (list connectionNode),
-           exports := ← field g "exports" (omap str), pruned := ← field g "pruned" (list str) }
+           exports := ← field g "exports" (omap str), exportWriters := OMap.empty,
+           pruned := ← field g "pruned" (list str),
+           exportedComponents :=
+             (← opt g "exportedComponents" (omap (omap exportedComponent))).getD OMap.empty }
 
 /-- One entry of an inject block as written. -/
 def injectEntry (j : Json) : Except String InjectEntry := do
@@ -269,10 +278,12 @@ def identity (j : Json) : Except String Identity := do
 /-- One edge. -/
 def edge (j : Json) : Except String Edge := do
   let g ← members ["source", "target", "authoredTarget", "addressedTarget", "socket", "alias",
-    "originFeature", "originFeatureInstance", "originSurface", "originRelease"] ["inject"] j
+    "originFeature", "originFeatureInstance", "originSurface", "originRelease"]
+    ["exportedComponent", "inject"] j
   return { source := ← field g "source" str, target := ← field g "target" str,
            authoredTarget := ← field g "authoredTarget" str,
            addressedTarget := ← field g "addressedTarget" str,
+           exportedComponent := ← opt g "exportedComponent" str,
            socket := ← field g "socket" str, alias := ← field g "alias" str,
            originFeature := ← field g "originFeature" str,
            originFeatureInstance := ← field g "originFeatureInstance" str,
@@ -312,8 +323,9 @@ def nodePipes (j : Json) : Except String NodePipes := do
 
 /-- One connection as a node's templates read it. -/
 def usesEntry (j : Json) : Except String UsesEntry := do
-  let g ← members ["target", "socket", "provides"] [] j
+  let g ← members ["target", "socket", "provides"] ["exportedComponent"] j
   return { target := ← field g "target" str, socket := ← field g "socket" str,
+           exportedComponent := ← opt g "exportedComponent" str,
            provides := ← field g "provides" bag }
 
 /-- A placeholder's coordinates, `[source, target, socket, providesKey]`. -/
@@ -679,6 +691,28 @@ private def edgeJson (inject : String) : String :=
   match r.topologyEdges with
   | some [x, y] => x.inject.isNone && y.inject.map OMap.keys == some []
   | _ => false
+
+-- An edge reaching a component its target exports is not an edge reaching the whole component.
+#guard holds (withMembers ("," ++ r#""topologyEdges":["# ++ edgeJson "" ++ "," ++
+    edgeJson r#","exportedComponent":"api""# ++ "]")) fun r =>
+  (r.topologyEdges.map fun es => es.map (·.exportedComponent)) == some [none, some "api"]
+
+/-- A record whose connections hold no component and the given `exportedComponents` text. -/
+private def withExported (text : String) : String :=
+  withMembers (r#","connections":{"nodes":[],"exports":[],"pruned":[],"exportedComponents":"# ++ text ++ "}")
+
+-- An exported component with no list of keys is not one whose list is empty; the names keep the
+-- order written, and one written twice is refused and named, as is a component written twice.
+#guard holds (withExported r#"[["dify",[["web",{}],["api",{"provides":["host"]}],["jobs",{"provides":[]}]]]]"#)
+  fun r => (r.connections.bind (·.exportedComponents.get? "dify")).map (·.entries) ==
+    some [("web", ⟨none⟩), ("api", ⟨some ["host"]⟩), ("jobs", ⟨some []⟩)]
+#guard refusedWith (withExported r#"[["dify",[["api",{}],["api",{}]]]]"#) r#"duplicate key "api""#
+#guard refusedWith (withExported r#"[["dify",[]],["dify",[]]]"#) r#"duplicate key "dify""#
+#guard refusedWith (withExported r#"[["dify",[["api",{"provides":null}]]]]"#) "null"
+#guard refusedWith (withExported r#"[["dify",[["api",{"description":"x"}]]]]"#) "description"
+-- A record leaving the member out holds none.
+#guard holds (withMembers r#","connections":{"nodes":[],"exports":[],"pruned":[]}"#) fun r =>
+  (r.connections.map fun c => c.exportedComponents.keys) == some []
 
 -- A socket holds exactly one form, a self-inject entry exactly one half, and a producer a kind the
 -- record names.

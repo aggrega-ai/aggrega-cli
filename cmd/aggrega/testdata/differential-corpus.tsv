@@ -35,6 +35,10 @@
 # sorted order. Rows are sorted by workspace and release.
 aggrega-cli/cmd/aggrega/testdata/boundary-scope-connection	release.yaml	catalog,@hub	0	-
 aggrega-cli/cmd/aggrega/testdata/custom-inject-order	release.yaml	catalog,@hub	0	-
+aggrega-cli/cmd/aggrega/testdata/exported-components	release-module-name-alias.yaml	catalog,@hub	1	E0066
+aggrega-cli/cmd/aggrega/testdata/exported-components	release-module-name.yaml	catalog,@hub	1	E0066
+aggrega-cli/cmd/aggrega/testdata/exported-components	release-not-exported.yaml	catalog,@hub	1	E0358
+aggrega-cli/cmd/aggrega/testdata/exported-components	release.yaml	catalog,@hub	0	-
 aggrega-cli/cmd/aggrega/testdata/module-connection-target	release-composition-identity.yaml	catalog,@hub	0	-
 aggrega-cli/cmd/aggrega/testdata/module-connection-target	release.yaml	catalog,@hub	0	-
 aggrega-cli/cmd/aggrega/testdata/nested-modules	release-module-off.yaml	catalog,@hub	0	-

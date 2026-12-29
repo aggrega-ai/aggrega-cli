@@ -1,0 +1,16 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: exported-components-module-name-alias
+  environment: local
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate-module-name-alias.yaml
+  manifest: ./manifest.yaml
+  boundaries:
+    cluster:
+      directory: ./dist/cluster
+      components:
+        suite: {}
+        reader: {}
+        suite.page: {}

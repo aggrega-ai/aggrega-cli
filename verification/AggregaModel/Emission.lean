@@ -18,8 +18,31 @@ attachments, as the cascade assembles them, are modelled in `AggregaModel.Cascad
   boundaries apply to it, each block through `normalizeUses` (`blockEdges`). The targets of the
   first three are local to the module the component comes from and are qualified with its prefix
   (`qualified`); a boundary's targets name graph identities as written. Then the Release's own
-  entries run (`releasePass`), and last the export retarget (`retarget`), which records each edge's
-  addressed target before it resolves the target.
+  entries run (`releasePass`), and last the retarget (`retarget`), which resolves each edge's target
+  (`resolveTarget`) and records the target it addressed.
+
+## What a target reaches
+
+`resolveTarget` answers a target in two steps. A name that is a component's identity stays, and one
+that is an export alias becomes what the alias publishes (`resolve`); where that reaches a
+component, held or removed by a false `active`, it is the whole component. Only a name left over is
+cut, once, at its last dot (`cut`): what precedes the dot is looked up the same way, and what follows
+it must be a name that component's Component exports (`exportsOf`). A module's alias therefore wins
+over the exported component of the same spelling, and a module may publish one, because the alias's
+own value is cut in its place.
+
+A name is cut only as its document wrote it. A name written in a module is looked up behind the
+module's prefix, so the prefix's own dot is no part of it: what precedes the last dot must lie inside
+the module whose document wrote the name (`inside`). That is the component's module for a target in
+the module's document, the root for a target the Release writes (`scope`), and, for an alias, the
+module that wrote the name the alias comes to stand for (`writer`). `api` written in a module `suite`
+is `suite.api` to the composition, and never the `api` a component `suite` beside the module exports;
+`suite.api` written at the root is.
+
+A name that reaches no exported component is left as `resolve` gives it, and the rules over the
+finalised graph refuse it: `uses-target-not-exported` (E0358) where the component exports nothing of
+that name, `uses-target-not-active` (E0077) where a false `active` removed the component,
+`dangling-uses-target` (E0066) where the name reaches no component at all.
 
 `authoredEntries` lists every connection entry the record holds, each with the block it is written
 in, and `draws` says which of them draws an edge. Precisely:
@@ -95,7 +118,8 @@ def qualified (prefix_ name : String) : String :=
 /-- The edge one entry of a target list draws from `source`: to the target, under the target as its
 alias, with no inject mapping. -/
 def compactEdge (source socket originFeature originFeatureInstance target : String) : Edge :=
-  { source, target, authoredTarget := target, addressedTarget := "", socket, alias := target,
+  { source, target, authoredTarget := target, addressedTarget := "", exportedComponent := none,
+    socket, alias := target,
     originFeature, originFeatureInstance, originSurface := "", originRelease := false,
     inject := none }
 
@@ -105,7 +129,8 @@ names, or to the alias where it names none, with the entry's inject mapping. It 
 def verboseEdge (source socket originFeature originFeatureInstance alias : String)
     (entry : VerboseEntry) : Edge :=
   let target := if entry.target = "" then alias else entry.target
-  { source, target, authoredTarget := target, addressedTarget := "", socket, alias,
+  { source, target, authoredTarget := target, addressedTarget := "", exportedComponent := none,
+    socket, alias,
     originFeature, originFeatureInstance, originSurface := "", originRelease := false,
     inject := entry.inject }
 
@@ -149,8 +174,9 @@ def configures (edges : List Edge) (source socket alias : String) : Bool :=
 /-- The edge a Release entry creates: from `source` to the target the entry names, stamped as the
 Release's. -/
 def releaseEdge (source socket alias : String) (entry : ReleaseEntry) : Edge :=
-  { source, target := entry.target, authoredTarget := entry.target, addressedTarget := "", socket,
-    alias, originFeature := "", originFeatureInstance := "", originSurface := "",
+  { source, target := entry.target, authoredTarget := entry.target, addressedTarget := "",
+    exportedComponent := none, socket, alias, originFeature := "", originFeatureInstance := "",
+    originSurface := "",
     originRelease := true, inject := none }
 
 /-- One Release entry of component `source` on `socket`, under its alias. Where an edge drawn so far
@@ -176,22 +202,99 @@ def releasePass (nodes : List ConnectionNode) (edges : List Edge) : List Edge :=
 /-- Whether `t` is the identity of a component the composition holds. -/
 def isNode (C : Connections) (t : String) : Bool := C.nodes.any (fun n => n.id == t)
 
-/-- The node a target resolves to: the target itself where it is a component's identity, else the
-component the export alias of that name publishes, whether the composition kept it or a false
-`active` removed it, else the target as it stands. The alias table is read as flattening returned
-it, before the aliases of removed components are dropped from what the composition publishes, so a
-connection through an alias of a removed component reaches that component, and
-`uses-target-not-active` (E0077) refuses it. -/
+/-- Whether `t` is the identity of a component flattening met: one the composition holds, or one a
+false `active` removed. -/
+def isComponent (C : Connections) (t : String) : Bool := isNode C t || C.pruned.contains t
+
+/-- What a name stands for before anything is cut from it: the name itself where it is a component's
+identity, else what the export alias of that name publishes, whether the composition kept that
+component or a false `active` removed it, else the name as it stands. The alias table is read as
+flattening returned it, before the aliases of removed components are dropped from what the
+composition publishes, so a connection through an alias of a removed component reaches that
+component, and `uses-target-not-active` (E0077) refuses it. It models `resolveAlias`. -/
 def resolve (C : Connections) (t : String) : String :=
   if isNode C t then t else (C.exports.get? t).getD t
 
-/-- An edge with its addressed target recorded and its target resolved through the exports. It
-models the export retarget of `topology.BuildContext`. -/
+/-- Whether `name` lies inside the module of prefix `module`: every name does in the root's, whose
+prefix is empty, and in another's a name behind its prefix. The module's own name does not. -/
+def inside (module name : String) : Bool :=
+  decide (module = "") || (module ++ ".").toList.isPrefixOf name.toList
+
+/-- The module whose document wrote what the name `t` stands for: where `t` is an export alias, the
+one that wrote the name the alias comes to stand for; else `module`, whose document wrote `t`. -/
+def writer (C : Connections) (module t : String) : String :=
+  if isNode C t then module
+  else if (C.exports.get? t).isSome then (C.exportWriters.get? t).getD "" else module
+
+/-- A name cut once, at its last dot: what precedes the dot and what follows it. None for a name
+holding no dot. It models `types.CutExportedComponent`. -/
+def cut (t : String) : Option (String × String) :=
+  match t.toList.reverse.dropWhile (· != '.') with
+  | [] => none
+  | _ :: before => some (String.ofList before.reverse,
+      String.ofList (t.toList.reverse.takeWhile (· != '.')).reverse)
+
+/-- The names of the components that component `n`'s Component exports, in the order it declares
+them; empty where it exports none. -/
+def exportsOf (C : Connections) (n : String) : List String :=
+  ((C.exportedComponents.get? n).map OMap.keys).getD []
+
+/-- A name read as a component and one that component may export, `module` being the module whose
+document wrote it: what precedes its last dot must lie inside that module and, looked up through the
+alias table once, be a component, held or removed, and what follows the dot is given beside that
+component's identity. None for a name that is itself a component's, and for one whose first part
+reaches none. What the first part stands for is tried before the first part as written, so the
+removed component is found where an alias of its name publishes something else that is no component.
+It models `exportingOwner`. -/
+def exportingOwner (C : Connections) (module t : String) : Option (String × String) :=
+  if isComponent C t then none
+  else match cut t with
+    | none => none
+    | some (first, name) =>
+      if inside module first then
+        ([resolve C first, first].find? (isComponent C)).map (fun owner => (owner, name))
+      else none
+
+/-- What the target `t`, written in the document of `module`, reaches: a component of the composition
+and, where the target names one of those its Component exports, that one's name. A target that
+reaches no exported component is what `resolve` gives, with no name. It models `resolveTarget`. -/
+def resolveTarget (C : Connections) (module t : String) : String × Option String :=
+  match exportingOwner C (writer C module t) (resolve C t) with
+  | some (owner, name) =>
+    if isNode C owner && (exportsOf C owner).contains name then (owner, some name)
+    else (resolve C t, none)
+  | none => (resolve C t, none)
+
+/-- The target an edge records as the one it addressed: the target it was looked up by, less the
+name of an exported component the target itself writes. A target that is an alias keeps its name,
+since what the alias publishes is the module's to write, an alias naming itself included. The name is
+left out whether the component exports it or not. It models what `resolveEdgeTarget` records. -/
+def addressed (C : Connections) (module t : String) : String :=
+  match exportingOwner C (writer C module t) (resolve C t) with
+  | some (_, name) =>
+    if name ≠ "" ∧ resolve C t = t ∧ writer C module t = module then
+      ((cut t).map Prod.fst).getD t
+    else t
+  | none => t
+
+/-- The prefix of the module whose document wrote edge `e`'s target. A target the edge names as it is
+written is the root's: one written in the root Aggregate, or by the Release, whose targets name graph
+identities. Any other is written in the document of the module `e`'s source comes from, and stands
+behind its prefix. -/
+def scope (C : Connections) (e : Edge) : String :=
+  if e.target = e.authoredTarget then ""
+  else ((C.nodes.find? (fun n => n.id == e.source)).map (·.prefix_)).getD ""
+
+/-- An edge with the target it addressed recorded and its target resolved, with the name of the
+exported component it reaches. It models `resolveEdgeTarget`, which `topology.BuildContext` asks of
+every edge. -/
 def retarget (C : Connections) (e : Edge) : Edge :=
-  { e with addressedTarget := e.target, target := resolve C e.target }
+  { e with addressedTarget := addressed C (scope C e) e.target,
+           target := (resolveTarget C (scope C e) e.target).1,
+           exportedComponent := (resolveTarget C (scope C e) e.target).2 }
 
 /-- The composition's edges: every component's authored blocks in the composition's order, then the
-Release's own entries, then the export retarget. It models the edge pass of `topology.BuildContext`
+Release's own entries, then the retarget. It models the edge pass of `topology.BuildContext`
 up to the point where the capture records the edges it drew. -/
 def edgeLoop (C : Connections) : List Edge :=
   (releasePass C.nodes (C.nodes.flatMap blockEdges)).map (retarget C)
@@ -248,6 +351,14 @@ def Block.address (b : Block) (t : String) : String :=
   | .boundary _ | .release => t
   | .component | .attachment _ | .scope _ => qualified b.prefix_ t
 
+/-- The prefix of the module whose document writes the block: the component's own module for its own
+block, its attachments' and its subsystems', and the root for a boundary's block and the Release's
+entries. -/
+def Block.scope (b : Block) : String :=
+  match b.place with
+  | .boundary _ | .release => ""
+  | .component | .attachment _ | .scope _ => b.prefix_
+
 /-- One authored connection entry: the block it is written in, where in the block, and what it
 says. -/
 structure Entry where
@@ -272,11 +383,12 @@ structure Entry where
 /-- The target an entry addresses: its target as its block names nodes. -/
 def address (a : Entry) : String := a.block.address a.target
 
-/-- The edge an entry draws, before the export retarget. -/
+/-- The edge an entry draws, before the retarget. -/
 def drawn (a : Entry) : Edge :=
   { source := a.block.source, target := address a, authoredTarget := a.target,
-    addressedTarget := "", socket := a.socket, alias := a.alias, originFeature := a.block.feature,
-    originFeatureInstance := a.block.instance_, originSurface := a.block.surface,
+    addressedTarget := "", exportedComponent := none, socket := a.socket, alias := a.alias,
+    originFeature := a.block.feature, originFeatureInstance := a.block.instance_,
+    originSurface := a.block.surface,
     originRelease := a.block.place.isRelease, inject := a.inject }
 
 /-- The entries one socket of block `b` holds, in author order, each at its position. -/
@@ -452,7 +564,9 @@ private def coordinates (e : Edge) : String × String × String × String × Str
                   boundary := [{ type := "f", instance_ := "i", surface := "boundary",
                                  uses := OMap.empty.set "s" (.compact ["store"]) }] }]
       exports := OMap.empty
-      pruned := [] }).map coordinates
+      pruned := []
+      exportWriters := OMap.empty
+      exportedComponents := OMap.empty }).map coordinates
   = [("data.c", "data.store", "store", "data.store", "store"),
      ("data.c", "store", "store", "store", "store")]
 
@@ -465,7 +579,9 @@ private def coordinates (e : Edge) : String × String × String × String × Str
                       { target := "b", creates := true }).set "z"
                         { target := "", creates := false }))]
       exports := OMap.empty
-      pruned := [] }).map (fun e => (coordinates e, e.originRelease))
+      pruned := []
+      exportWriters := OMap.empty
+      exportedComponents := OMap.empty }).map (fun e => (coordinates e, e.originRelease))
   = [(("c", "a", "a", "a", "a"), false), (("c", "b", "b", "b", "b"), true)]
 
 -- The export retarget: an alias resolves to the component it publishes, with the addressed target
@@ -475,7 +591,9 @@ private def coordinates (e : Edge) : String × String × String × String × Str
     { nodes := [component "c" "" (OMap.empty.set "s" (.compact ["pub", "gone", "d"])),
                 component "d" "" OMap.empty]
       exports := ((OMap.empty.set "pub" "m.store").set "gone" "m.old").set "d" "m.store"
-      pruned := ["m.old"] }).map coordinates
+      pruned := ["m.old"]
+      exportWriters := OMap.empty
+      exportedComponents := OMap.empty }).map coordinates
   = [("c", "m.store", "pub", "pub", "pub"), ("c", "m.old", "gone", "gone", "gone"),
      ("c", "d", "d", "d", "d")]
 
@@ -485,9 +603,99 @@ private def coordinates (e : Edge) : String × String × String × String × Str
 #guard (edgeLoop
     { nodes := [component "c" "" (OMap.empty.set "s" (.compact ["q.d", "q.m.db", "m.db"]))]
       exports := ((OMap.empty.set "q.d" "q.m.db").set "q.m.db" "q.m.db").set "m.db" "m.other"
-      pruned := ["q.m.db", "m.db"] }).map coordinates
+      pruned := ["q.m.db", "m.db"]
+      exportWriters := OMap.empty
+      exportedComponents := OMap.empty }).map coordinates
   = [("c", "q.m.db", "q.d", "q.d", "q.d"), ("c", "q.m.db", "q.m.db", "q.m.db", "q.m.db"),
      ("c", "m.other", "m.db", "m.db", "m.db")]
+
+/-- The composition the target examples resolve in: `dify`, whose Component exports `api` and
+`console`; `db`, whose Component exports nothing; the module `m`, which holds a `dify` of its own and
+publishes it whole as `suite`, its `api` as `front`, a name it does not export as `wrong` and its
+removed component `off` as `gone`; and the module `dify`, which publishes its `front` as `web`, the
+spelling of an exported component, and as `leak` the name `api`, which nothing in it has. A module
+`dify` inside `m` publishes the same `leak`, which `m` publishes as `relay`. -/
+private def exporting : Connections :=
+  { nodes := ["dify", "db", "m.dify", "dify.front"].map (fun id => component id "" OMap.empty)
+    exports := [("m.suite", "m.dify"), ("m.front", "m.dify.api"), ("m.wrong", "m.dify.apii"),
+      ("m.gone", "m.off"), ("dify.web", "dify.front"), ("dify.leak", "dify.api"),
+      ("m.dify.leak", "m.dify.api"), ("m.relay", "m.dify.api")].foldl
+        (fun m e => m.set e.1 e.2) OMap.empty
+    exportWriters := [("m.suite", "m"), ("m.front", "m"), ("m.wrong", "m"), ("m.gone", "m"),
+      ("dify.web", "dify"), ("dify.leak", "dify"), ("m.dify.leak", "m.dify"),
+      ("m.relay", "m.dify")].foldl (fun m e => m.set e.1 e.2) OMap.empty
+    pruned := ["m.off", "off"]
+    exportedComponents :=
+      let suite := ["api", "console", "web"].foldl (fun m k => m.set k ⟨none⟩) OMap.empty
+      (OMap.empty.set "dify" suite).set "m.dify" suite }
+
+-- What each target written at the root reaches. A component's identity and an alias of a component
+-- are the whole component; what is left names a component, or an alias of one, and one its Component
+-- exports, or is an alias publishing that; and an alias wins over the exported component of its
+-- spelling.
+#guard ["dify", "dify.api", "m.suite", "m.suite.console", "m.front", "dify.web"].map
+    (resolveTarget exporting "")
+  = [("dify", none), ("dify", some "api"), ("m.dify", none), ("m.dify", some "console"),
+     ("m.dify", some "api"), ("dify.front", none)]
+
+-- A target that reaches no exported component is left as the alias table gives it: a name the
+-- Component does not export, a component exporting nothing, a name no component has, an alias
+-- publishing a name the Component does not export, one written on an alias that already names an
+-- exported component, one of a removed component, written or through its alias, and an empty name.
+#guard ["dify.apii", "db.api", "nope.api", "m.wrong", "m.front.api", "off.api", "m.gone.api",
+    "dify.", ".api", "nope"].map (resolveTarget exporting "")
+  = [("dify.apii", none), ("db.api", none), ("nope.api", none), ("m.dify.apii", none),
+     ("m.front.api", none), ("off.api", none), ("m.gone.api", none), ("dify.", none),
+     (".api", none), ("nope", none)]
+
+-- A name is cut only as its document wrote it. Written in a module, a name with no dot is not cut at
+-- the module's prefix, whose spelling a component beside the module has; the same holds of the name
+-- an alias publishes, and of one that alias is published again by. A name the module writes with a
+-- dot is cut, and so is `dify.api` written at the root.
+#guard [("dify", "dify.api"), ("", "dify.leak"), ("m", "m.dify.leak"), ("", "m.relay"),
+    ("m.dify", "m.dify.api"), ("m", "m.dify.api"), ("m", "m.suite.console"), ("", "dify.api")].map
+      (fun e => resolveTarget exporting e.1 e.2)
+  = [("dify.api", none), ("dify.api", none), ("m.dify.api", none), ("m.dify.api", none),
+     ("m.dify.api", none), ("m.dify", some "api"), ("m.dify", some "console"), ("dify", some "api")]
+
+-- A module's prefix is inside no name but one behind it.
+#guard [("", "x"), ("m", "m.x"), ("m", "m"), ("m", "mx.y"), ("m.q", "m.x"), ("é", "é.x")].map
+    (fun e => inside e.1 e.2)
+  = [true, true, false, false, false, true]
+
+-- The target an edge records as addressed leaves out the name written on a component, whether the
+-- component exports it or not, and keeps an alias as written.
+#guard ["dify", "dify.api", "m.suite.console", "m.front", "dify.web", "dify.apii", "db.api",
+    "nope.api", "m.wrong", "off.api", "dify."].map (addressed exporting "")
+  = ["dify", "dify", "m.suite", "m.front", "dify.web", "dify", "db", "nope.api", "m.wrong", "off",
+     "dify."]
+#guard addressed exporting "dify" "dify.api" = "dify.api"
+
+-- A name is cut once, at its last dot.
+#guard ["a.b.c", "a", "", ".", "a.", ".b", "é.ключ"].map cut
+  = [some ("a.b", "c"), none, none, some ("", ""), some ("a", ""), some ("", "b"),
+     some ("é", "ключ")]
+
+-- An edge to an exported component reaches the component, with the name beside it, whichever of the
+-- three ways its target was written; a list's alias is the target as written.
+#guard (edgeLoop { exporting with
+    nodes := exporting.nodes ++
+      [component "app" "" (OMap.empty.set "s" (.compact ["dify.api", "m.front", "dify"]))] }).map
+      (fun e => (coordinates e, e.exportedComponent))
+  = [(("app", "dify", "dify.api", "dify", "dify.api"), some "api"),
+     (("app", "m.dify", "m.front", "m.front", "m.front"), some "api"),
+     (("app", "dify", "dify", "dify", "dify"), none)]
+
+-- The module `dify`'s own component writes `api` and reaches nothing; the Release writes `dify.api`
+-- on the same component and reaches what the component `dify` exports.
+#guard (edgeLoop { exporting with
+    nodes := exporting.nodes ++
+      [{ component "dify.user" "dify" (OMap.empty.set "s" (.compact ["api"])) with
+         release := OMap.empty.set "r"
+          (OMap.empty.set "a" { target := "dify.api", creates := true }) }] }).map
+      (fun e => (coordinates e, e.exportedComponent))
+  = [(("dify.user", "dify.api", "api", "dify.api", "api"), none),
+     (("dify.user", "dify", "dify.api", "dify", "a"), some "api")]
 
 -- Keys that stress the encodings reach the edges as written: the empty target, `/`, `~`, `.` and
 -- non-ASCII letters, in targets, aliases, sockets and a module prefix.
@@ -495,7 +703,9 @@ private def coordinates (e : Edge) : String × String × String × String × Str
     { nodes := [component "m.é" "m" ((OMap.empty.set "" (.compact [""])).set "/~"
         (.verbose (OMap.empty.set "ключ.x" { target := "", inject := none })))]
       exports := OMap.empty
-      pruned := [] }).map (fun e => (e.socket, coordinates e))
+      pruned := []
+      exportWriters := OMap.empty
+      exportedComponents := OMap.empty }).map (fun e => (e.socket, coordinates e))
   = [("", ("m.é", "m.", "", "m.", "")),
      ("/~", ("m.é", "m.ключ.x", "ключ.x", "m.ключ.x", "ключ.x"))]
 
@@ -506,7 +716,9 @@ private def coordinates (e : Edge) : String × String × String × String × Str
         ((OMap.empty.set "a" { target := "", inject := none }).set "b"
           { target := "", inject := some OMap.empty })))]
       exports := OMap.empty
-      pruned := [] }).map (·.inject) = [none, some OMap.empty]
+      pruned := []
+      exportWriters := OMap.empty
+      exportedComponents := OMap.empty }).map (·.inject) = [none, some OMap.empty]
 
 -- The nodes are the authored instances `active` kept, in order.
 #guard nodesOf [{ id := "a", active := true }, { id := "b", active := false },

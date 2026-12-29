@@ -25,7 +25,9 @@ needs:
   and `{"unfollowed": reason}` where the documents do not follow the walk.
 - `connections`: `Cascade.connections`, the connection entries derived from `composition.documents`
   and the Release's boundary tree, with each component's boundary path as `Cascade.inputsOf` reads
-  it, in the layout of the record's `connections` (`nodes`, `exports`, `pruned`). The `edges` section
+  it, in the layout of the record's `connections` (`nodes`, `exports`, `pruned`,
+  `exportedComponents`). What each component's Component exports is no part of any document, so it is
+  the record's own, carried through, and left out where nothing is exported. The `edges` section
   stays computed from the record's own `connections`. It needs `composition.documents`, `release`,
   `sideTable`, `defaults`, `cascade` and the boundary paths, and a composition flattening returns.
 - `cascade`: `Cascade.ofComposition` from the same inputs, for each component in the order the build
@@ -37,16 +39,19 @@ needs:
   the composition's order, printed where the verdict is clean; they are exactly the component
   declarations whose own toggle keeps them (`Flatten.nodes_exactly_active_authored`). Without
   documents, the identities `Emission.nodesOf` keeps, from `nodes.authored`.
-- `edges`: `Emission.edgeLoop`, from `connections`.
+- `edges`: `Emission.edgeLoop`, from `connections`, with the module that wrote each export alias read
+  off `composition.documents`. An edge reaching an exported component carries its
+  name as `exportedComponent`; one reaching a whole component has no such member.
 - `irEdges`: the graph's edges as `irGraphEdge` writes them from the composition's, from
   `topologyEdges`.
 - `pipes`: `Wiring.nodePipes` for each node of `nodes.ir`, in that order, from `nodes.ir`, `irEdges`
   (the edges the pipes read, in graph order), `provides`, `selfInject` and `attachmentInject`. A node
   `selfInject` or `attachmentInject` holds no entry for has no block. The `augment` section, where
   the record holds one, adds the bags it names; without it nothing is added.
-- `uses`: `Wiring.uses` for each node of `nodes.ir`, in that order, from `nodes.ir`, `irEdges` and
-  `provides`. A node `declared` holds no entry for is not narrowed, and without a `declared` section
-  no node is.
+- `uses`: `Wiring.uses` for each node of `nodes.ir`, in that order, from `nodes.ir`, `irEdges`,
+  `provides` and the exported components `connections` holds. A node `declared` holds no entry for is
+  not narrowed, and without a `declared` section no node is. A connection to an exported component
+  carries its name and reads the keys that one lists.
 - `stamp`: for each node of the record's `stamp`, in its order, the record's snapshot with `after`
   computed by `Wiring.stamp` from `before`, over `irEdges`, with the edges `firing` names and the
   placeholders the snapshot gives. It needs `stamp` and `irEdges`.
@@ -130,10 +135,18 @@ def connectionNode (n : ConnectionNode) : Json :=
     ("boundary", arr (n.boundary.map featureUses)),
     ("release", Order.encode (Order.encode releaseEntry) n.release)]
 
-/-- Every connection entry the composition's edge pass reads. -/
+/-- One component a Component exports; its key list is written where the Component writes one. -/
+def exportedComponent (x : ExportedComponent) : Json :=
+  Json.mkObj ((x.provides.map fun ks => [("provides", strs ks)]).getD [])
+
+/-- Every connection entry the composition's edge pass reads. The exported components are written
+where any component's Component exports one. -/
 def connections (c : Connections) : Json :=
-  Json.mkObj [("nodes", arr (c.nodes.map connectionNode)), ("exports", bag c.exports),
-    ("pruned", strs c.pruned)]
+  Json.mkObj ([("nodes", arr (c.nodes.map connectionNode)), ("exports", bag c.exports),
+    ("pruned", strs c.pruned)] ++
+    (if c.exportedComponents.keys.isEmpty then []
+     else [("exportedComponents", Order.encode (Order.encode exportedComponent)
+      c.exportedComponents)]))
 
 /-- A value tree: a mapping as `[key, tree]` pairs, a leaf as `{"leaf": value}`. -/
 partial def tree : Tree → Json
@@ -172,13 +185,19 @@ def cascadeNode (n : CascadeNode) : Json :=
     ("contributions", arr (n.contributions.map contribution)),
     ("attachments", Order.encode cascadeEntry n.attachments), ("order", strs n.order)]
 
-/-- A connection edge; the inject mapping is written where the edge holds one. -/
+/-- The member naming the exported component a connection reaches, where it reaches one. -/
+def exportedMember (name : Option String) : List (String × Json) :=
+  (name.map fun n => [("exportedComponent", .str n)]).getD []
+
+/-- A connection edge; the exported component and the inject mapping are written where the edge holds
+one. -/
 def edge (e : Edge) : Json :=
   Json.mkObj ([("source", .str e.source), ("target", .str e.target),
     ("authoredTarget", .str e.authoredTarget), ("addressedTarget", .str e.addressedTarget),
     ("socket", .str e.socket), ("alias", .str e.alias), ("originFeature", .str e.originFeature),
     ("originFeatureInstance", .str e.originFeatureInstance),
     ("originSurface", .str e.originSurface), ("originRelease", .bool e.originRelease)] ++
+    exportedMember e.exportedComponent ++
     (e.inject.map fun m => [("inject", mapping m)]).getD [])
 
 /-- A composition edge as the graph carries it: the authored and addressed targets and the origin
@@ -198,7 +217,8 @@ def nodePipes (n : NodePipes) : Json :=
 
 /-- A connection as a node's templates read it. -/
 def usesEntry (u : UsesEntry) : Json :=
-  Json.mkObj [("target", .str u.target), ("socket", .str u.socket), ("provides", bag u.provides)]
+  Json.mkObj ([("target", .str u.target), ("socket", .str u.socket), ("provides", bag u.provides)] ++
+    exportedMember u.exportedComponent)
 
 /-- A placeholder's coordinates. -/
 def linkKey (k : LinkKey) : Json := strs [k.source, k.target, k.socket, k.providesKey]
@@ -230,8 +250,12 @@ def perNode {V : Type} (nodes : List String) (f : String → V) : OMap V :=
 def sections (r : Record) : List (String × Json) :=
   let provides : String → Option Bag := fun n => r.provides.bind (·.get? n)
   let declared : String → Option (List String) := fun n => r.declared.bind (·.get? n)
+  let exported : String → OMap ExportedComponent := fun n =>
+    (r.connections.bind (·.exportedComponents.get? n)).getD OMap.empty
   let augment : Nat → Option Bag := fun i => r.augment.bind fun l => (l.find? (·.1 == i)).map (·.2)
   let flat : Option (Except Flatten.Halt Flattened) := r.composition.map (Flatten.flatten ·.documents)
+  let writers : OMap String := ((r.composition.bind fun c =>
+    (Flatten.compose c.documents).toOption).map (·.exportWriters)).getD OMap.empty
   let composition : List (String × Json) :=
     match flat with
     | some (.ok f) => [("composition", flattened f)]
@@ -257,7 +281,8 @@ def sections (r : Record) : List (String × Json) :=
   let derived : List (String × Json) :=
     match cascaded with
     | some (w, I, l) =>
-      [("connections", connections (Cascade.connections w I.release I.boundaryPath)),
+      [("connections", connections (Cascade.connections w I.release I.boundaryPath
+          ((r.connections.map (·.exportedComponents)).getD OMap.empty))),
        ("cascade", Order.encode cascadeNode
           (l.takeWhile (·.2.isSome) |>.foldl
             (fun m e => match e.2 with | some n => m.set e.1 n | none => m) OMap.empty))]
@@ -272,7 +297,7 @@ def sections (r : Record) : List (String × Json) :=
     | none, none => []
   let edges : List (String × Json) :=
     match r.connections with
-    | some c => [("edges", arr ((Emission.edgeLoop c).map edge))]
+    | some c => [("edges", arr ((Emission.edgeLoop { c with exportWriters := writers }).map edge))]
     | none => []
   let irEdges : List (String × Json) :=
     match r.topologyEdges with
@@ -289,7 +314,7 @@ def sections (r : Record) : List (String × Json) :=
     match r.nodes.bind (·.ir), r.irEdges, r.provides with
     | some ns, some es, some _ =>
       [("uses", Order.encode (Order.encode usesEntry) (perNode ns fun c =>
-        Wiring.uses provides declared ns es c))]
+        Wiring.uses provides declared exported ns es c))]
     | _, _, _ => []
   let stamped : List (String × Json) :=
     match r.stamp, r.irEdges with

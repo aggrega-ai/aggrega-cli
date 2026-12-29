@@ -36,7 +36,7 @@ structure Route where
 restates those entries on purpose, as the report's data: the prose there is the argument and
 this list is what the report prints, and the two are kept as a pair. -/
 def routes : List Route := [
-  { route := "A boundary-scope FeatureRecipe attached on a connection reads the target's whole provides, and the connection reads its evaluation over them"
+  { route := "A boundary-scope FeatureRecipe attached on a connection reads the target's whole provides, or the keys the exported component the connection reaches lists, and the connection reads its evaluation over them"
     standing := "a declared route, because the author declares it by attaching the FeatureRecipe; `noninterference` covers it" },
   { route := "A Feature attached to the target reads the provides of each component that connects to it"
     standing := "a named exception: the theorems do not cover it" },
@@ -71,7 +71,7 @@ def given : List Given := [
   { item := "Annotation expansion and transforms"
     taken := "the side table is an input: the model reads what the expansion and any transform wrote, the documents and the table, as the build hands them to the cascade" },
   { item := "The facts the catalog gives"
-    taken := "each Feature type's declared defaults, and the type a contribution names, are inputs the record carries" },
+    taken := "each Feature type's declared defaults, the type a contribution names, and the components each Component exports, with the keys each lists, are inputs the record carries" },
   { item := "The checks over the merged attachments"
     taken := "the model gives the attachments the cascade assembles; the build then checks each against the schema its Feature declares, the slot-shape rule over fills a broader scope contributed and the attachment socket rule over inherited dependency blocks, and the model asks none of them" }
 ]

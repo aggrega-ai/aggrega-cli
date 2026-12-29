@@ -99,14 +99,34 @@ structure ConnectionNode where
   /-- The Release's own entries for the component, by socket and then alias. -/
   release : OMap (OMap ReleaseEntry)
 
-/-- Every connection entry the composition's edge pass reads. It models `diffcapture.Connections`. -/
+/-- One of the components a Component exports, which a connection's target may name. It models
+`diffcapture.ExportedComponent`. -/
+structure ExportedComponent where
+  /-- The provides keys a connection to it may read. Absent where it carries no list, and the
+  connection reads every key the Component declares; empty where its list is written empty, and the
+  connection reads none. -/
+  provides : Option (List String)
+  deriving DecidableEq
+
+/-- Every connection entry the composition's edge pass reads, with what it resolves the targets
+against. It models `diffcapture.Connections`. -/
 structure Connections where
   /-- One entry per component. -/
   nodes : List ConnectionNode
-  /-- Every alias the Aggregate tree publishes, with the component it resolves to. -/
+  /-- Every alias the Aggregate tree publishes, with the component it resolves to, or the name as
+  written where it names no component of the composition: one naming a component and one of those its
+  Component exports is such a name. -/
   exports : OMap String
+  /-- By export alias, the prefix of the module whose document wrote the name the alias comes to stand
+  for: the module exporting it, or, where it leads through an alias of a module below, the module that
+  wrote the last one. The record's connections do not hold it; `Flatten.compose` reads it off the
+  documents. -/
+  exportWriters : OMap String
   /-- Every component a false `active` removed. -/
   pruned : List String
+  /-- By component of the composition, the components its Component exports, by name, in the order
+  the Component declares them. A component whose Component exports none has no entry. -/
+  exportedComponents : OMap (OMap ExportedComponent)
 
 /-- One connection edge. A graph edge carries no authored or addressed target and no origin
 surface, and holds them empty. It models `diffcapture.Edge`. -/
@@ -117,8 +137,11 @@ structure Edge where
   target : String
   /-- The target as authored. -/
   authoredTarget : String
-  /-- The target as addressed. -/
+  /-- The target as addressed, without the name of an exported component. -/
   addressedTarget : String
+  /-- The name of the component the edge reaches among those the target's Component exports; absent
+  where it reaches the whole component, and where its target reached none. -/
+  exportedComponent : Option String
   /-- The socket the edge connects. -/
   socket : String
   /-- The alias of the edge within its socket. -/
@@ -205,7 +228,10 @@ structure UsesEntry where
   target : String
   /-- The socket. -/
   socket : String
-  /-- The target's provides, as the connection delivers them. -/
+  /-- The name of the component the connection reaches among those the target's Component exports;
+  absent where it reaches the whole component. -/
+  exportedComponent : Option String
+  /-- The provides the connection reads of its target. -/
   provides : Bag
 
 /-- The edge coordinates and provides key a placeholder stands for. It models

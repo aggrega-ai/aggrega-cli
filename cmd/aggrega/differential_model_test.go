@@ -21,6 +21,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.yaml.in/yaml/v3"
 	"pgregory.net/rapid"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/diffcapture"
@@ -254,7 +255,7 @@ var modelSections = []modelSection{
 		// The graph's edges, against the model's copy of the composition's. A
 		// graph edge may carry the Feature type its attachment resolves to where
 		// the composition wrote the attachment's type as authored, which an edge
-		// alone does not say, so the edges are held to the six coordinates that
+		// alone does not say, so the edges are held to the coordinates that
 		// identify a connection.
 		name: "irEdges",
 		fromRecord: func(rec diffcapture.Record, _ buildEnd) (any, bool) {
@@ -309,8 +310,9 @@ var modelSections = []modelSection{
 }
 
 // edgeCoordinates reduces a list of edges to the coordinates that identify each
-// connection: source, target, socket, alias, the attachment that drew it and
-// whether a Release entry created it.
+// connection: source, target, the exported component it reaches where it reaches
+// one, socket, alias, the attachment that drew it and whether a Release entry
+// created it.
 func edgeCoordinates(v any) any {
 	edges, ok := v.([]any)
 	if !ok {
@@ -324,7 +326,7 @@ func edgeCoordinates(v any) any {
 			continue
 		}
 		kept := map[string]any{}
-		for _, name := range []string{"source", "target", "socket", "alias", "originFeatureInstance", "originRelease"} {
+		for _, name := range []string{"source", "target", "exportedComponent", "socket", "alias", "originFeatureInstance", "originRelease"} {
 			if value, present := fields[name]; present {
 				kept[name] = value
 			}
@@ -824,7 +826,7 @@ func compositionRecord(rt *rapid.T, c propgen.Composition) (diffcapture.Record, 
 // capture sink, reading the Manifest given, which may be nil, and the
 // Components and Features lookup serves, and returns what it recorded and the
 // error the graph build ended with.
-func graphRecord(rt *rapid.T, c propgen.Composition, manifest *types.Manifest, lookup resolver.CatalogLookup) (diffcapture.Record, error) {
+func graphRecord(rt rapid.TB, c propgen.Composition, manifest *types.Manifest, lookup resolver.CatalogLookup) (diffcapture.Record, error) {
 	sink := diffcapture.NewSink()
 	ctx := diffcapture.WithSink(context.Background(), sink)
 	// The graph entry reads one Release, loaded as a build loads it: a Release
@@ -962,6 +964,284 @@ func TestDifferentialModelAgreesOverGeneratedCompositions(t *testing.T) {
 		}
 	}
 	t.Logf("verdicts compared: %v", verdicts)
+	logComparison(t, len(records), sections)
+}
+
+// exportedTargetTypes are the Components a composition of exportedTarget names:
+// a suite exporting three components, one listing the keys its connections read,
+// one with an empty list and one with none, a store exporting nothing, and the
+// consumer.
+var exportedTargetTypes = map[string]string{
+	"core/suite:1.0.0": `apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: core/suite
+  version: "1.0.0"
+  labels:
+    component.aggrega.ai/type: "stateful-server"
+spec:
+  exportedComponents:
+    api:
+      provides: [host]
+    console:
+      provides: []
+    web: {}
+  schema:
+    provides:
+      host: { type: string }
+`,
+	"core/store:1.0.0": `apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: core/store
+  version: "1.0.0"
+  labels:
+    component.aggrega.ai/type: "stateful-server"
+spec:
+  schema: {}
+`,
+	"core/consumer:1.0.0": `apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: core/consumer
+  version: "1.0.0"
+  labels:
+    component.aggrega.ai/type: "server"
+spec:
+  usesSchema:
+    databases:
+      selector: "component.aggrega.ai/type=stateful-server"
+`,
+}
+
+// targetWriter is where the one connection of an exportedTarget is written.
+type targetWriter int
+
+const (
+	// inRoot writes it in the root Aggregate, on the component `app`.
+	inRoot targetWriter = iota
+	// inModule writes it in the document of the module `dify`, on its component
+	// `user`.
+	inModule
+	// inRelease writes it in the Release, on the module's component `dify.user`.
+	inRelease
+)
+
+// String says where the connection is written, for a row's name.
+func (w targetWriter) String() string {
+	return [...]string{inRoot: "the root Aggregate", inModule: "the module's document", inRelease: "the Release"}[w]
+}
+
+// exportedTarget is the composition whose one connection is written with target,
+// in the document writer says. It holds the suites `dify` and `own`, a removed one
+// `off`, a store `db`, and three modules, two of them bearing the name of a suite
+// beside them:
+//
+//   - `m` holds a suite `dify` and a removed one of its own. It publishes the
+//     first whole, one component it exports and a name it does not export, and the
+//     second whole. A module `dify` inside it publishes the name `api`, which
+//     nothing in that module has, and `m` publishes the alias again.
+//   - `dify` publishes a store under the name of a component the suite `dify`
+//     exports, and the name `api`, which nothing in it has.
+//   - `own` publishes that name under itself, and a component its suite `x`
+//     exports under the name it is written with.
+func exportedTarget(target string, writer targetWriter) propgen.Composition {
+	const head = "apiVersion: aggrega.ai/v1beta1\nkind: Aggregate\nmetadata:\n  name: %s\n  version: \"1.0.0\"\nspec:\n"
+	// uses is the dependency block holding the connection, where in is the
+	// document that writes it, and an empty one elsewhere.
+	uses := func(in targetWriter) string {
+		if in != writer {
+			return "uses: {}"
+		}
+		return "uses: { databases: { main: { target: " + target + " } } }"
+	}
+	return propgen.Composition{
+		Aggregate: fmt.Sprintf(head, "exported-target") + `  aggregates:
+    m:
+      type: suite-module:1.0.0
+    dify:
+      type: store-module:1.0.0
+    own:
+      type: own-module:1.0.0
+  components:
+    dify:
+      type: core/suite:1.0.0
+    own:
+      type: core/suite:1.0.0
+    off:
+      type: core/suite:1.0.0
+      active: false
+    db:
+      type: core/store:1.0.0
+    app:
+      type: core/consumer:1.0.0
+      ` + uses(inRoot) + "\n",
+		Release: `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: exported-target
+  environment: local
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate.yaml
+  manifest: ./manifest.yaml
+  boundaries:
+    cluster:
+      directory: ./dist/cluster
+      components:
+        dify: {}
+        own: {}
+        db: {}
+        app: {}
+        m.dify: {}
+        m.dify.store: {}
+        dify.store: {}
+        own.x: {}
+        dify.user:
+          ` + uses(inRelease) + "\n",
+		Modules: []propgen.Module{
+			{Type: "suite-module:1.0.0", Document: fmt.Sprintf(head, "suite-module") + `  aggregates:
+    dify:
+      type: inner-module:1.0.0
+  components:
+    dify:
+      type: core/suite:1.0.0
+    off:
+      type: core/suite:1.0.0
+      active: false
+  exportedComponents:
+    suite: dify
+    front: dify.api
+    wrong: dify.apii
+    gone: off
+    relay: dify.leak
+`},
+			{Type: "store-module:1.0.0", Document: fmt.Sprintf(head, "store-module") + `  components:
+    store:
+      type: core/store:1.0.0
+    user:
+      type: core/consumer:1.0.0
+      ` + uses(inModule) + `
+  exportedComponents:
+    web: store
+    leak: api
+`},
+			{Type: "inner-module:1.0.0", Document: fmt.Sprintf(head, "inner-module") + `  components:
+    store:
+      type: core/store:1.0.0
+  exportedComponents:
+    leak: api
+`},
+			{Type: "own-module:1.0.0", Document: fmt.Sprintf(head, "own-module") + `  components:
+    x:
+      type: core/suite:1.0.0
+  exportedComponents:
+    api: api
+    x.api: x.api
+`},
+		},
+	}
+}
+
+// TestDifferentialModelAgreesOverExportedComponents enumerates what the target of
+// a connection can name, and the document that writes it, against what the
+// connection reaches: a whole component, a component another one exports, either of
+// them through a module's alias, or neither. It builds each through the graph entry
+// with a capture sink and holds the model's own resolution of the target to the
+// compiler's.
+//
+// A target the rules over the composition refuse is refused after the edges are
+// drawn, so its row compares the composition and the edges, which hold what the
+// refused target was taken for; a row that reaches the graph compares every
+// section the graph entry computes.
+func TestDifferentialModelAgreesOverExportedComponents(t *testing.T) {
+	exe := modelExecutable(t)
+	components := map[string]types.Component{}
+	for ref, document := range exportedTargetTypes {
+		var component types.Component
+		if err := yaml.Unmarshal([]byte(document), &component); err != nil {
+			t.Fatalf("component %s: %v", ref, err)
+		}
+		components[ref] = component
+	}
+	lookup := resolver.CatalogLookup{Component: func(ref string) (types.Component, bool) {
+		component, held := components[ref]
+		return component, held
+	}}
+
+	rows := []struct {
+		target string
+		writer targetWriter
+		// node and exported are what the connection is recorded as reaching.
+		node, exported string
+		// refused is the condition the build halts on, nil for a target it accepts.
+		refused error
+	}{
+		{target: "dify", node: "dify"},
+		{target: "dify.api", node: "dify", exported: "api"},
+		{target: "dify.console", node: "dify", exported: "console"},
+		{target: "m.suite", node: "m.dify"},
+		{target: "m.suite.console", node: "m.dify", exported: "console"},
+		{target: "m.front", node: "m.dify", exported: "api"},
+		// The module's alias, not the component of that name the suite exports.
+		{target: "dify.web", node: "dify.store"},
+		{target: "m.suite.web", node: "m.dify", exported: "web"},
+		// The module's component is the root's to name in the Release.
+		{target: "dify.api", writer: inRelease, node: "dify", exported: "api"},
+		{target: "own.x.api", node: "own.x", exported: "api"},
+
+		{target: "dify.apii", node: "dify.apii", refused: topology.ErrUsesTargetNotExported()},
+		{target: "db.api", node: "db.api", refused: topology.ErrUsesTargetNotExported()},
+		{target: "m.wrong", node: "m.dify.apii", refused: topology.ErrUsesTargetNotExported()},
+		{target: "m.dify.api", node: "m.dify", exported: "api", refused: topology.ErrUsesTargetNotExported()},
+		{target: "nope.api", node: "nope.api", refused: topology.ErrDanglingUsesTarget()},
+		{target: "dify.api.host", node: "dify.api.host", refused: topology.ErrDanglingUsesTarget()},
+		{target: "m.front.api", node: "m.front.api", refused: topology.ErrDanglingUsesTarget()},
+		{target: "off.api", node: "off.api", refused: topology.ErrUsesPrunedComponent()},
+		{target: "m.gone", node: "m.off", refused: topology.ErrUsesPrunedComponent()},
+		{target: "m.gone.api", node: "m.gone.api", refused: topology.ErrUsesPrunedComponent()},
+
+		// The name `api`, written in the document of a module that bears the name of
+		// a suite beside it: by a component of the module, and by an alias the module
+		// publishes, once, again from the module around it, and under itself. It is a
+		// name of the module, which has none, and never what the suite exports.
+		{target: "api", writer: inModule, node: "dify.api", refused: topology.ErrDanglingUsesTarget()},
+		{target: "dify.leak", node: "dify.api", refused: topology.ErrDanglingUsesTarget()},
+		{target: "m.relay", node: "m.dify.api", refused: topology.ErrDanglingUsesTarget()},
+		{target: "own.api", node: "own.api", refused: topology.ErrDanglingUsesTarget()},
+	}
+	records := make([]diffcapture.Record, len(rows))
+	ends := make([]buildEnd, len(rows))
+	for i, row := range rows {
+		name := fmt.Sprintf("target %s in %s", row.target, row.writer)
+		rec, err := graphRecord(t, exportedTarget(row.target, row.writer), nil, lookup)
+		ends[i] = buildEndOf(err)
+		want := buildEnd{finished: true}
+		if row.refused != nil {
+			want = buildEndOf(row.refused)
+		}
+		if ends[i] != want {
+			t.Errorf("%s: the build ended with %+v; want %+v: %v", name, ends[i], want, err)
+		}
+		if rec.TopologyEdges == nil || len(*rec.TopologyEdges) != 1 {
+			t.Fatalf("%s: the record holds the edges %v; want one", name, rec.TopologyEdges)
+		}
+		if e := (*rec.TopologyEdges)[0]; e.Target != row.node || e.ExportedComponent != row.exported {
+			t.Errorf("%s: the connection reaches %q, exported component %q; want %q, %q",
+				name, e.Target, e.ExportedComponent, row.node, row.exported)
+		}
+		rec.ID = name
+		records[i] = rec
+	}
+	answers := modelAnswers(t, exe, records)
+	sections := 0
+	for i, rec := range records {
+		check := sectionCheck{required: []string{"composition", "edges"}}
+		if ends[i].finished {
+			check.required = append(check.required, "nodes", "irEdges", "connections", "cascade", "verdict")
+		}
+		sections += len(compareAnswer(t, rec.ID, rec, ends[i], answers[i], check))
+	}
 	logComparison(t, len(records), sections)
 }
 

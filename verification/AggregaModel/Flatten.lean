@@ -69,11 +69,17 @@ returns neither a document nor a failure breaks an internal invariant the compil
 and the halts a build raises between flattening and the rule over declarations. The model reads a
 build that loads its modules, as every production build does.
 
+What a Component exports is outside the model, an input the catalog gives. An export naming a
+component and one of those its Component exports (`front: suite.api`) names neither a node nor an
+alias here, so flattening stores it as written, as it stores one naming nothing; the resolution of
+each connection's target tells the two apart (`Emission.resolveTarget`).
+
 After flattening, the edges' targets are resolved through the export table, and then the aliases a
-false toggle left without a component are dropped from what the composition publishes
-(`topology.BuildContext`); a connection through such an alias reaches the removed component. The
-record holds the export table as flattening returned it, before the drop, in both its sections, and
-the retarget is `Emission.retarget` over the connections `connectionsOf` derives.
+false toggle left without a component, whole or one it exports, are dropped from what the
+composition publishes (`topology.BuildContext`); a connection through such an alias reaches the
+removed component. The record holds the export table as flattening returned it, before the drop, in
+both its sections, and the retarget is `Emission.retarget` over the connections `connectionsOf`
+derives.
 -/
 
 namespace Flatten
@@ -244,13 +250,16 @@ structure Walked where
   declaring : OMap (List String)
   /-- Every export alias, with the identity it resolves to. -/
   exports : OMap String
+  /-- By export alias, the prefix of the module whose document wrote the name it comes to stand
+  for. -/
+  exportWriters : OMap String
   /-- Every module brought in, by prefix, with the file of the document that imported it. -/
   modules : OMap String
 
 /-- What the walk of a document starts from: nothing. -/
 def Walked.empty : Walked :=
   { nodes := .empty, attachments := .empty, pruned := .empty, declaring := .empty,
-    exports := .empty, modules := .empty }
+    exports := .empty, exportWriters := .empty, modules := .empty }
 
 /-- One component declaration of document `d`: removed where its toggle is false, added otherwise,
 with its declaration and its attachments recorded under its identity. It models the visit
@@ -347,6 +356,29 @@ def resolveExports (nodes : List String) (table : OMap String) (pfx : String) :
     | .error h => .error h
     | .ok r => resolveExports nodes table pfx (m.set (qualified pfx alias) r) rest
 
+/-- The module whose document wrote the name that following `cur` lands on, `pfx` being the module
+whose list names `cur`: the walk `followExport` makes, through the same `table`, until it lands, where
+the name is `pfx`'s, or meets an alias a module below exports. That alias stands for its end already,
+which the module `below` gives for it wrote. `fuel` bounds the steps as it does there. -/
+def exportWriter (nodes : List String) (table below : OMap String) (pfx : String) :
+    String → Nat → String
+  | _, 0 => pfx
+  | cur, fuel + 1 =>
+    if cur ∈ nodes then pfx
+    else match below.get? cur with
+      | some m => m
+      | none =>
+        match exportStep nodes table cur with
+        | none => pfx
+        | some n => exportWriter nodes table below pfx n fuel
+
+/-- For each alias a module exports, behind the module's prefix, the module whose document wrote the
+name it comes to stand for. -/
+def exportWritersOf (nodes : List String) (table below : OMap String) (pfx : String)
+    (own : List (String × String)) : List (String × String) :=
+  own.map (fun e => (qualified pfx e.1,
+    exportWriter nodes table below pfx (qualified pfx e.2) (table.keys.length + 1)))
+
 /-- What the walk of module `c` built, `cw`, merged into the composition `w`: its components, then
 its export aliases, each resolved against the composition's identities through the module's own
 list and the aliases of the modules below it, then those aliases of the modules below it
@@ -365,6 +397,9 @@ def mergeChild (w cw : Walked) (c : Document) : Except Halt Walked :=
         pruned := copyInto w.pruned cw.pruned.entries,
         declaring := copyInto w.declaring cw.declaring.entries,
         exports := copyInto exports cw.exports.entries,
+        exportWriters := copyInto (copyInto w.exportWriters (exportWritersOf nodes.keys
+          (followedExports c.prefix_ c.exports.entries cw.exports) cw.exportWriters c.prefix_
+          c.exports.entries)) cw.exportWriters.entries,
         modules := copyInto w.modules cw.modules.entries }
 
 /-- Whether document `c` is the one the import `name` of document `d`, of type `type`, loads: its
@@ -472,7 +507,8 @@ composition: per node, in the composition's order, its identity, its module's pr
 dependency block, its attachments' entries and its scope entries; the export table and the pruned
 identities. The entries of the attachments the Release's boundaries apply to a node and the
 Release's own entries for it are taken from `recorded`, the record's connections, by the node's
-identity. -/
+identity, and so is what each component's Component exports, which the catalog gives and no document
+holds. -/
 def connectionsOf (w : Walked) (recorded : Connections) : Connections :=
   { nodes := w.nodes.entries.map (fun e =>
       { id := e.1, prefix_ := e.2.1.prefix_, component := e.2.2.decl.uses,
@@ -480,7 +516,8 @@ def connectionsOf (w : Walked) (recorded : Connections) : Connections :=
         boundary := ((recorded.nodes.find? (fun n => n.id == e.1)).map (·.boundary)).getD [],
         release := ((recorded.nodes.find? (fun n => n.id == e.1)).map (·.release)).getD
           OMap.empty }),
-    exports := w.exports, pruned := w.pruned.keys }
+    exports := w.exports, exportWriters := w.exportWriters, pruned := w.pruned.keys,
+    exportedComponents := recorded.exportedComponents }
 
 /-! ## Examples: a module's exports, used directly and re-exported -/
 
@@ -552,5 +589,28 @@ private def exportTable (docs : List Document) : Option (List (String × String)
   some [("m.x", "m.y"), ("m.a", "m.x"), ("m.b", "m.none")]
 #guard exportTable (reExported [("db", false), ("other", true)] [("db", "other")] [("d", "m.db")]) =
   some [("q.d", "q.m.other"), ("q.m.db", "q.m.other")]
+
+-- An export naming a component and one its Component exports stays as written, behind the prefix of
+-- the module that wrote it, and a module re-exporting that alias publishes the same.
+#guard exportTable (usedDirectly [("x", true)] [("front", "x.api")]) = some [("m.front", "m.x.api")]
+#guard exportTable (reExported [("x", true)] [("front", "x.api"), ("whole", "x")]
+    [("out", "m.front"), ("web", "m.whole.web")]) =
+  some [("q.out", "q.m.x.api"), ("q.web", "q.m.whole.web"), ("q.m.front", "q.m.x.api"),
+    ("q.m.whole", "q.m.x")]
+
+/-- The module that wrote what each export alias of the documents stands for, or none where
+flattening halts. -/
+private def exportWriterTable (docs : List Document) : Option (List (String × String)) :=
+  match compose docs with
+  | .ok w => some w.exportWriters.entries
+  | .error _ => none
+
+-- The name an alias comes to stand for is the exporting module's own, through its own list too, and
+-- the module's below where the alias leads through one of that module's aliases, one naming itself
+-- included.
+#guard exportWriterTable (reExported [("x", true)] [("front", "x.api"), ("leak", "api"), ("a", "a")]
+    [("relay", "m.leak"), ("again", "relay"), ("self", "m.a"), ("own", "m.x.api")]) =
+  some [("q.relay", "q.m"), ("q.again", "q.m"), ("q.self", "q.m"), ("q.own", "q"),
+    ("q.m.front", "q.m"), ("q.m.leak", "q.m"), ("q.m.a", "q.m")]
 
 end Flatten

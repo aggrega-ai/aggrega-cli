@@ -8,8 +8,8 @@ import AggregaModel.Theorems.Emission
 # What flattening keeps
 
 The theorems hold of every list of documents: none rests on a precondition beyond what it states.
-A build's identities are not split back into a prefix and a name anywhere here, so they hold
-whatever the names hold.
+A build's identities are split back into a prefix and a name by `exports_inside` alone, which asks
+that no export alias hold a dot; the others hold whatever the names hold.
 
 - `nodes_exactly_active_authored`, `author_order`: where the verdict is clean, the composition's
   nodes are exactly the component declarations of the documents the build read whose own toggle
@@ -24,6 +24,8 @@ whatever the names hold.
   module's own export list and the aliases of the modules below it: a node of the composition, a
   name that is neither a node nor an alias of that table, or an alias naming itself; following that
   revisits an alias halts with `reexport-cycle` (E0070).
+- `exports_inside`: what a module's export aliases publish lies inside the module, so a connection
+  written in a module's document stays inside it (`Emission.edges_inside`).
 - `scope_features`: a node's scope entries are the attachments of the subsystems on its path in
   the document declaring it, outer to inner, in the order written.
 - `verdict_exact`: what each halt the verdict names says of the documents.
@@ -1540,6 +1542,289 @@ theorem exports_resolved :
   · obtain ⟨w, hc, rfl⟩ := flatten_ok h
     obtain ⟨_, hw⟩ := compose_ok hc
     exact hw.exportKeys
+
+/-! ### What a module publishes lies inside it -/
+
+/-- Whether no name a document exports a component under holds a dot. -/
+def PlainAliases (d : Document) : Prop := ∀ e ∈ d.exports.entries, '.' ∉ e.1.toList
+
+section Inside
+
+open Emission (inside inside_iff inside_root inside_trans inside_of_join)
+
+/-- Whether the module of prefix `q` is the one of prefix `p` or lies inside it. -/
+private def Within (p q : String) : Prop := p = q ∨ inside p q = true
+
+private theorem Within.inside {p q n : String} (h : Within p q) (hn : inside q n = true) :
+    inside p n = true := by
+  rcases h with rfl | h
+  · exact hn
+  · exact inside_trans h hn
+
+private theorem Within.trans {p q r : String} (h : Within p q) (h' : Within q r) : Within p r := by
+  rcases h' with rfl | h'
+  · exact h
+  · exact Or.inr (h.inside h')
+
+private theorem inside_qualified (p n : String) : inside p (qualified p n) = true :=
+  inside_iff.mpr ⟨n, rfl⟩
+
+/-- An alias of a module of prefix `p`, or of one inside it, behind that module's prefix `q`. -/
+private def AliasOf (p q a : String) : Prop :=
+  Within p q ∧ ∃ x, '.' ∉ x.toList ∧ a = qualified q x
+
+private theorem AliasOf.lift {p p' q a : String} (hp : Within p p') (h : AliasOf p' q a) :
+    AliasOf p q a := ⟨hp.trans h.1, h.2⟩
+
+/-- A module other than the root's that an alias lies inside is the one publishing it, or holds
+it. -/
+private theorem AliasOf.within {p q a m : String} (h : AliasOf p q a) (hm : m ≠ "")
+    (ha : inside m a = true) : Within m q := by
+  obtain ⟨_, x, hx, rfl⟩ := h
+  unfold qualified at ha
+  split at ha
+  · next hq =>
+    obtain ⟨r, hr⟩ := inside_iff.mp ha
+    refine absurd ?_ hx
+    rw [hr]
+    simp [qualified, hm]
+  · exact inside_of_join hm hx ha
+
+/-- What the walk of the module of prefix `p` has built keeps each alias's value, and the module that
+wrote it, inside the module publishing the alias. -/
+private structure Kept (p : String) (w : Walked) : Prop where
+  value : ∀ a v, w.exports.get? a = some v → ∃ q, AliasOf p q a ∧ inside q v = true
+  writer : ∀ a m, w.exportWriters.get? a = some m → ∃ q, AliasOf p q a ∧ Within q m
+  keys : ∀ a ∈ w.exports.keys, a ∈ w.exportWriters.keys
+
+private theorem followExport_inside {nodes : List String} {table : OMap String} {p : String}
+    (ht : ∀ a v, table.get? a = some v → inside p v = true) :
+    ∀ {fuel : Nat} {visited : List String} {cur v : String}, inside p cur = true →
+      followExport nodes table visited cur fuel = .ok v → inside p v = true
+  | 0, _, _, _, _, h => by simp [followExport] at h
+  | fuel + 1, visited, cur, v, hc, h => by
+    simp only [followExport] at h
+    split at h
+    · simp only [Except.ok.injEq] at h
+      exact h ▸ hc
+    · next n hs =>
+      split at h
+      · cases h
+      · exact followExport_inside ht (ht _ _ (exportStep_some hs)) h
+
+private theorem exportWriter_within {nodes : List String} {table below : OMap String} {p : String}
+    (hb : ∀ a m, below.get? a = some m → Within p m) :
+    ∀ (fuel : Nat) (cur : String), Within p (exportWriter nodes table below p cur fuel)
+  | 0, _ => Or.inl rfl
+  | fuel + 1, cur => by
+    unfold exportWriter
+    split
+    · exact Or.inl rfl
+    · split
+      · next m hm => exact hb cur m hm
+      · split
+        · exact Or.inl rfl
+        · exact exportWriter_within hb fuel _
+
+private theorem mergeChild_kept {p : String} {w cw w' : Walked} {c : Document}
+    (hp : Within p c.prefix_) (hc : PlainAliases c) (hw : Kept p w) (hcw : Kept c.prefix_ cw)
+    (h : mergeChild w cw c = .ok w') : Kept p w' := by
+  unfold mergeChild at h
+  split at h
+  · cases h
+  · next nodes _ =>
+    split at h
+    · cases h
+    · next exports hex =>
+      simp only [Except.ok.injEq] at h
+      subst h
+      obtain ⟨hexg, hexk⟩ := resolveExports_ok hex
+      have hown : ∀ e ∈ c.exports.entries, AliasOf p c.prefix_ (qualified c.prefix_ e.1) :=
+        fun e he => ⟨hp, e.1, hc e he, rfl⟩
+      have htable : ∀ a v, (followedExports c.prefix_ c.exports.entries cw.exports).get? a =
+          some v → inside c.prefix_ v = true := by
+        intro a v ha
+        rcases get?_copyInto ha with ha | ha
+        · obtain ⟨q, hq, hv⟩ := hcw.value a v (OMap.get?_eq_some_iff.mpr ha)
+          exact hq.1.inside hv
+        · rcases get?_copyInto ha with ha | ha
+          · obtain ⟨e, _, he⟩ := List.mem_map.mp ha
+            cases he
+            exact inside_qualified _ _
+          · simp at ha
+      have hwriters : ∀ a m, cw.exportWriters.get? a = some m → Within c.prefix_ m := by
+        intro a m ha
+        obtain ⟨q, hq, hm⟩ := hcw.writer a m ha
+        exact hq.1.trans hm
+      refine ⟨fun a v ha => ?_, fun a m ha => ?_, fun a ha => ?_⟩
+      · rcases get?_copyInto ha with ha | ha
+        · obtain ⟨q, hq, hv⟩ := hcw.value a v (OMap.get?_eq_some_iff.mpr ha)
+          exact ⟨q, hq.lift hp, hv⟩
+        · rcases hexg a v ha with ha | ⟨e, he, rfl, hr⟩
+          · exact hw.value a v ha
+          · exact ⟨c.prefix_, hown e he, followExport_inside htable (inside_qualified _ _) hr⟩
+      · rcases get?_copyInto ha with ha | ha
+        · obtain ⟨q, hq, hm⟩ := hcw.writer a m (OMap.get?_eq_some_iff.mpr ha)
+          exact ⟨q, hq.lift hp, hm⟩
+        · rcases get?_copyInto ha with ha | ha
+          · obtain ⟨e, he, heq⟩ := List.mem_map.mp ha
+            cases heq
+            exact ⟨c.prefix_, hown e he, exportWriter_within hwriters _ _⟩
+          · exact hw.writer a m ha
+      · change a ∈ (copyInto exports cw.exports.entries).keys at ha
+        change a ∈ (copyInto (copyInto w.exportWriters (exportWritersOf _ _ _ _ _))
+          cw.exportWriters.entries).keys
+        rw [mem_keys_copyInto] at ha ⊢
+        rw [mem_keys_copyInto]
+        rcases ha with ha | ha
+        · rcases (hexk a).mp ha with ha | ⟨e, he, rfl⟩
+          · exact Or.inl (Or.inl (hw.keys a ha))
+          · refine Or.inl (Or.inr ?_)
+            simp only [exportWritersOf, List.map_map]
+            exact List.mem_map.mpr ⟨e, he, rfl⟩
+        · exact Or.inr (hcw.keys a ha)
+
+private theorem visitAll_writers {d : Document} :
+    ∀ {is : List Instance} {w w' : Walked}, visitAll d is w = .ok w' →
+      w'.exportWriters = w.exportWriters
+  | [], w, w', h => by
+    simp only [visitAll, Except.ok.injEq] at h
+    rw [h]
+  | i :: is, w, w', h => by
+    simp only [visitAll] at h
+    split at h
+    · cases h
+    · next w1 hv =>
+      rw [visitAll_writers h]
+      unfold visit at hv
+      split at hv <;> cases hv <;> rfl
+
+/-- What a walk at `fuel` that returns keeps inside the module it walks. -/
+private def WalkKept (fuel : Nat) : Prop :=
+  ∀ {visited : List String} {d : Document} {rest left : List Document} {w : Walked},
+    (∀ c ∈ rest, PlainAliases c) → walk fuel visited d rest = (.ok w, left) → Kept d.prefix_ w
+
+private theorem importsLoop_kept {n : Nat} {visited : List String} {d : Document}
+    (ih : WalkKept n) :
+    ∀ {es : List (String × ModuleImport)} {w w' : Walked} {rest left : List Document},
+      (∀ c ∈ rest, PlainAliases c) → Kept d.prefix_ w →
+      importsLoop (walk n) visited d es w rest = (.ok w', left) → Kept d.prefix_ w'
+  | [], w, w', rest, left, _, hw, h => by
+    simp only [importsLoop, Prod.mk.injEq, Except.ok.injEq] at h
+    exact h.1 ▸ hw
+  | (name, imp) :: more, w, w', rest, left, hr, hw, h => by
+    simp only [importsLoop] at h
+    cases he : evalActive imp.active with
+    | error x =>
+      rw [he] at h
+      cases h
+    | ok b =>
+      cases b with
+      | false =>
+        rw [he] at h
+        exact importsLoop_kept ih hr hw h
+      | true =>
+        rw [he] at h
+        simp only at h
+        split at h
+        · cases h
+        · split at h
+          · cases h
+          · next c rest' =>
+            split at h
+            · next hl =>
+              split at h
+              · cases h
+              · next cw left' hsub =>
+                split at h
+                · cases h
+                · next w'' hm =>
+                  have hr' : ∀ k ∈ rest', PlainAliases k :=
+                    fun k hk => hr k (List.mem_cons_of_mem _ hk)
+                  obtain ⟨ds, hds, _⟩ := walk_ok n hsub
+                  have hpre : Within d.prefix_ c.prefix_ := by
+                    unfold loads at hl
+                    simp only [Bool.and_eq_true, beq_iff_eq] at hl
+                    rw [hl.1.1]
+                    exact Or.inr (inside_qualified _ _)
+                  have hw' : Kept d.prefix_ { w with
+                      modules := w.modules.set (qualified d.prefix_ name) d.sourceFile } :=
+                    ⟨hw.value, hw.writer, hw.keys⟩
+                  refine importsLoop_kept ih (fun k hk => hr' k ?_)
+                    (mergeChild_kept hpre (hr c List.mem_cons_self) hw' (ih hr' hsub) hm) h
+                  rw [hds]
+                  exact List.mem_append_right _ hk
+            · cases h
+
+private theorem walk_kept : ∀ (n : Nat), WalkKept n
+  | 0, _, _, _, _, _, _, h => by simp [walk] at h
+  | n + 1, visited, d, rest, left, w, hr, h => by
+    simp only [walk] at h
+    split at h
+    · cases h
+    · next w0 hv =>
+      obtain ⟨_, _, _, _, hexp⟩ := visitAll_ok hv
+      have hwr := visitAll_writers hv
+      refine importsLoop_kept (walk_kept n) hr ⟨?_, ?_, ?_⟩ h
+      · intro a v ha
+        rw [hexp] at ha
+        simp [Walked.empty] at ha
+      · intro a v ha
+        rw [hwr] at ha
+        simp [Walked.empty] at ha
+      · intro a ha
+        rw [hexp] at ha
+        exact absurd ha (by simp [Walked.empty])
+
+private theorem compose_walk {docs : List Document} {w : Walked} (h : compose docs = .ok w) :
+    ∃ root rest, docs = root :: rest ∧
+      walk (maxModuleDepth + 1) [] root rest = (.ok w, []) := by
+  match docs, h with
+  | [], h => simp [compose] at h
+  | root :: rest, h =>
+    simp only [compose] at h
+    split at h
+    · cases hwk : walk (maxModuleDepth + 1) [] root rest with
+      | mk r left =>
+        rw [hwk] at h
+        cases r with
+        | error y => cases left <;> cases y <;> simp at h
+        | ok w' =>
+          cases left with
+          | cons _ _ => simp at h
+          | nil =>
+            simp only [Except.ok.injEq] at h
+            exact ⟨root, rest, rfl, by rw [hwk, h]⟩
+    · cases h
+
+/-- Where no name a module exports a component under holds a dot, what a module publishes lies inside
+it: every module an alias lies inside holds the name the alias publishes, and is the module that
+wrote that name or holds it. The connections derived from the composition therefore satisfy what
+`Emission.edges_inside` asks, and a connection written in a module's document stays inside the
+module. -/
+theorem exports_inside {docs : List Document} {w : Walked} (h : compose docs = .ok w)
+    (hp : ∀ d ∈ docs.tail, PlainAliases d) (recorded : Connections) :
+    Emission.ExportsInside (connectionsOf w recorded) := by
+  obtain ⟨root, rest, rfl, hwk⟩ := compose_walk h
+  have hk : Kept root.prefix_ w := walk_kept _ hp hwk
+  refine ⟨fun a v ha m hm => ?_, fun a ha m hm => ?_⟩
+  · by_cases hm0 : m = ""
+    · rw [hm0]
+      exact inside_root v
+    · obtain ⟨q, hq, hv⟩ := hk.value a v ha
+      exact (hq.within hm0 hm).inside hv
+  · by_cases hm0 : m = ""
+    · rw [hm0]
+      exact Or.inr (inside_root _)
+    · change (w.exports.get? a).isSome = true at ha
+      have hmem := hk.keys a (OMap.mem_keys_iff_isSome.mpr ha)
+      obtain ⟨u, hu⟩ := Option.isSome_iff_exists.mp (OMap.mem_keys_iff_isSome.mp hmem)
+      obtain ⟨q, hq, hv⟩ := hk.writer a u hu
+      change Within m ((w.exportWriters.get? a).getD "")
+      rw [hu]
+      exact (hq.within hm0 hm).trans hv
+
+end Inside
 
 /-- A node's scope entries are the attachments the subsystems on its path declare, in the document
 that declares it, outer to inner and each subsystem's in the order written; the node takes its name

@@ -1,0 +1,20 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: exported-components-module-name-alias
+  version: "1.0.0"
+spec:
+  aggregates:
+    # A module bearing the name of a component beside it, which publishes under
+    # an alias a name the module does not have and suite's type exports.
+    suite:
+      type: publishing-module
+  components:
+    suite:
+      type: core/suite
+    reader:
+      type: core/reader
+      uses:
+        apis:
+          alias:
+            target: suite.x

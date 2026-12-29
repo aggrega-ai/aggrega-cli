@@ -1,0 +1,20 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: tools-module
+  version: "1.0.0"
+spec:
+  components:
+    suite:
+      type: core/suite
+    # The module's own connection names the exported component as the module
+    # names its components.
+    job:
+      type: core/reader
+      uses:
+        apis:
+          console:
+            target: suite.console
+  exportedComponents:
+    whole: suite
+    front: suite.api

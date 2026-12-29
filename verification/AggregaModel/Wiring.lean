@@ -28,9 +28,14 @@ author wrote them. The merged view `.all` is `allOf`.
 follow them:
 
 - `uses`: the connections as its templates read them at `.context.uses`, keyed by alias, each with
-  its target's provides narrowed to the keys the target's Component declares (`narrow`).
+  its target's provides narrowed to the keys the target's Component declares (`narrow`) and, where
+  the connection reaches a component the target exports, to the keys that one lists (`limit`).
 - `stamp`: the cross-boundary placeholder stamp, which writes a placeholder over each key the pipe
   holds that a connection the cross-boundary link pass wires names in its mapping.
+
+A connection to an exported component delivers from the target's whole bag, as any other does: what
+it may read there (`MayRead`) is checked before anything renders, `invalid-inject-key` (E0156)
+refusing a `from:` that names another key.
 -/
 
 namespace Wiring
@@ -270,16 +275,45 @@ def narrow (declared : String → Option (List String)) (target : String) (bag :
   | some keys => bag.filter (fun k => decide (k ∈ keys))
   | none => bag
 
+/-- The keys the exported component connection `e` reaches lists: none where `e` reaches the whole
+component, and none where the exported component writes no `provides`, which leaves every key the
+target's Component declares; a list written empty is an empty list. `exported n` gives the
+components node `n`'s Component exports, by name. It models the list
+`resolver.ConnectionProvidesKeys` reads. -/
+def listedKeys (exported : String → OMap ExportedComponent) (e : Edge) : Option (List String) :=
+  e.exportedComponent.bind (fun name => ((exported e.target).get? name).bind (·.provides))
+
+/-- A bag limited to the keys a list names, in the bag's own order; whole where there is no list. It
+models `exportedOnly`. -/
+def limit (keys : Option (List String)) (bag : Bag) : Bag :=
+  match keys with
+  | some ks => bag.filter (fun k => decide (k ∈ ks))
+  | none => bag
+
+/-- Connection `e` may read key `k` of its target's provides: `k` is a key the target's Component
+declares, where its declaration was read, and one the exported component `e` reaches lists, where
+that one writes a list. -/
+def MayRead (declared : String → Option (List String)) (exported : String → OMap ExportedComponent)
+    (e : Edge) (k : String) : Prop :=
+  (∀ ks, declared e.target = some ks → k ∈ ks) ∧ ∀ ks, listedKeys exported e = some ks → k ∈ ks
+
 /-- The key a connection is held under in its consumer's `uses`: its alias, or its target where it
 carries none. It models `connectionAlias`. -/
 def connectionAlias (e : Edge) : String := if e.alias = "" then e.target else e.alias
 
-/-- What a consumer's templates read of connection `e`: its target, its socket, and the target's
-provides narrowed by `narrow`. A target with no provides reads an empty bag. -/
-def useOf (provides : String → Option Bag) (declared : String → Option (List String)) (e : Edge) :
-    UsesEntry :=
-  { target := e.target, socket := e.socket,
-    provides := narrow declared e.target ((provides e.target).getD OMap.empty) }
+/-- The provides connection `e` may read of its target, in the bag's own order: the target's bag
+narrowed by `narrow`, then limited to the keys the exported component `e` reaches lists. A target
+with no provides gives an empty bag. -/
+def readable (provides : String → Option Bag) (declared : String → Option (List String))
+    (exported : String → OMap ExportedComponent) (e : Edge) : Bag :=
+  limit (listedKeys exported e) (narrow declared e.target ((provides e.target).getD OMap.empty))
+
+/-- What a consumer's templates read of connection `e`: its target, its socket, the exported
+component it reaches where it reaches one, and the provides `readable` gives. -/
+def useOf (provides : String → Option Bag) (declared : String → Option (List String))
+    (exported : String → OMap ExportedComponent) (e : Edge) : UsesEntry :=
+  { target := e.target, socket := e.socket, exportedComponent := e.exportedComponent,
+    provides := readable provides declared exported e }
 
 /-- Whether `uses` carries connection `e` for component `c`: `c` is its source and its target is a
 node of the graph. -/
@@ -292,9 +326,11 @@ order, skipping an edge whose source is not `c` and one whose target is not a no
 take the later connection's entry. It models `AssembleEnrichedUses`, before the cross-boundary link
 stamp writes read placeholders into a linked connection's provides. -/
 def uses (provides : String → Option Bag) (declared : String → Option (List String))
-    (nodes : List String) (edges : List Edge) (c : String) : OMap UsesEntry :=
+    (exported : String → OMap ExportedComponent) (nodes : List String) (edges : List Edge)
+    (c : String) : OMap UsesEntry :=
   edges.foldl
-    (fun acc e => if projected nodes c e then acc.set (connectionAlias e) (useOf provides declared e)
+    (fun acc e =>
+      if projected nodes c e then acc.set (connectionAlias e) (useOf provides declared exported e)
       else acc)
     OMap.empty
 
@@ -356,15 +392,18 @@ private def omap {V : Type} (l : List (String × V)) : OMap V := foldSet OMap.em
 
 /-- A graph edge from `source` to `target` with the given mapping. -/
 private def edge (source target : String) (mapping : Mapping) : Edge :=
-  { source, target, authoredTarget := "", addressedTarget := "", socket := "s", alias := target,
-    originFeature := "", originFeatureInstance := "", originSurface := "", originRelease := false,
-    inject := some mapping }
+  { source, target, authoredTarget := "", addressedTarget := "", exportedComponent := none,
+    socket := "s", alias := target, originFeature := "", originFeatureInstance := "",
+    originSurface := "", originRelease := false, inject := some mapping }
 
 /-- Provides by node, from literal pairs. -/
 private def bags (l : List (String × Bag)) : String → Option Bag := fun n => (omap l).get? n
 
 /-- No boundary-scope FeatureRecipe adds a bag at any edge position. -/
 private def noAugment : Nat → Option Bag := fun _ => none
+
+/-- No Component exports a component. -/
+private def noExports : String → OMap ExportedComponent := fun _ => OMap.empty
 
 -- An edge whose target has no bag delivers nothing, and a custom mechanism only it names is absent.
 #guard ((edgePipe (bags []) noAugment
@@ -444,18 +483,19 @@ private def usesEdges : List Edge :=
 
 -- A connection is held under its alias, and under its target where it carries none; a connection to
 -- an id that is not a node is skipped, and so is a connection of another component.
-#guard (uses (bags [("t", omap [("p", "1")])]) (fun _ => none) ["t", "u"] usesEdges "c").keys
+#guard (uses (bags [("t", omap [("p", "1")])]) (fun _ => none) noExports ["t", "u"] usesEdges
+    "c").keys
   = ["db", "u"]
 
 -- A target that is a node with no provides is present, with an empty bag.
-#guard ((uses (bags [("t", omap [("p", "1")])]) (fun _ => none) ["t", "u"] usesEdges "c").get?
-    "u").map (·.provides.entries) = some []
+#guard ((uses (bags [("t", omap [("p", "1")])]) (fun _ => none) noExports ["t", "u"] usesEdges
+    "c").get? "u").map (·.provides.entries) = some []
 
 -- A declaration read narrows the bag to the keys it declares, in the bag's own order, the keys that
 -- stress the encodings included.
 #guard ((uses (bags [("t", omap [("", "e"), ("/", "s"), ("~", "t"), (".", "d"), ("ключ", "k"),
                                  ("x", "1")])])
-    (fun n => if n = "t" then some ["ключ", "", ".", "/"] else none) ["t"]
+    (fun n => if n = "t" then some ["ключ", "", ".", "/"] else none) noExports ["t"]
     [edge "c" "t" OMap.empty] "c").get? "t").map (·.provides.entries)
   = some [("", "e"), ("/", "s"), (".", "d"), ("ключ", "k")]
 
@@ -463,6 +503,24 @@ private def usesEdges : List Edge :=
 #guard (narrow (fun _ => none) "t" (omap [("b", "2"), ("a", "1")])).entries
   = [("b", "2"), ("a", "1")]
 #guard (narrow (fun _ => some []) "t" (omap [("a", "1")])).entries = []
+
+/-- What `t`'s Component exports in the examples: `whole` writes no `provides`, `none` writes an
+empty list, and `api` lists two keys, in an order that is not the bag's, and one the Component does
+not declare. -/
+private def exportsOfT : String → OMap ExportedComponent := fun n =>
+  if n = "t" then omap [("whole", ⟨none⟩), ("none", ⟨some []⟩), ("api", ⟨some ["b", "x", "a"]⟩)]
+  else OMap.empty
+
+-- An exported component that writes no `provides` leaves every declared key; one that writes an
+-- empty list, no key; one that lists keys, those of them the Component declares, in the bag's own
+-- order. The same connection to the whole component reads every declared key.
+#guard [some "whole", some "none", some "api", none].map (fun name =>
+    ((uses (bags [("t", omap [("a", "1"), ("b", "2"), ("c", "3"), ("x", "4")])])
+      (fun _ => some ["a", "b", "c"]) exportsOfT ["t"]
+      [{ edge "c" "t" OMap.empty with exportedComponent := name }] "c").get? "t").map
+        (fun u => (u.exportedComponent, u.provides.entries)))
+  = [some (some "whole", [("a", "1"), ("b", "2"), ("c", "3")]), some (some "none", []),
+     some (some "api", [("a", "1"), ("b", "2")]), some (none, [("a", "1"), ("b", "2"), ("c", "3")])]
 
 /-- A placeholder spelling out the coordinates it stands for. -/
 private def ph (l : LinkKey) : String :=

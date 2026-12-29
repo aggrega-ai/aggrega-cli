@@ -13,9 +13,10 @@ states what the theorems say and what they do not cover.
   `Theorems/Cascade.lean` state what those two keep.
 - `AggregaModel/Record.lean`: the capture record's layout and its reader. The Go side writes the record; the model
   reads it. Besides the graph's sections, the record holds the composition (the documents flattening read and the
-  composition it built), each component's placement, the cascade's inputs (the attachment names each component held before
-  annotation expansion ran, the Release's boundary tree, the annotation side table and the Feature defaults) and the
-  cascade (each component's contributions and attachments).
+  composition it built), the components each component's Component exports with the keys each lists, each component's
+  placement, the cascade's inputs (the attachment names each component held before annotation expansion ran, the
+  Release's boundary tree, the annotation side table and the Feature defaults) and the cascade (each component's
+  contributions and attachments).
 - `AggregaModel/Audit.lean`: the list of theorems, by full name. Building it fails when a listed theorem is not
   proved, rests on an axiom beyond `propext`, `Classical.choice` and `Quot.sound`, or when the model declares an
   axiom.

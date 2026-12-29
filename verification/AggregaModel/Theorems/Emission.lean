@@ -10,10 +10,26 @@ import AggregaModel.Theorems.Cascade
 `nodes_exactly_authored` states that the composition's nodes are the component instances whose
 `active` kept them. `edges_bijection` states that the composition's edges and the authored
 connection entries that draw an edge correspond one to one through `origin`, each edge carrying its
-entry's component, socket and alias and the target the entry wrote, resolved through the exports.
-`release_never_retargets` states that a Release entry for a connection an authored block already
-draws creates no edge of its own and leaves that edge's target as its author wrote it. `edgeLoop_eq`
-states the edges as the edges of the entries that draw one, in order.
+entry's component, socket and alias and the target the entry wrote, resolved as `resolveTarget`
+resolves it. `release_never_retargets` states that a Release entry for a connection an authored block
+already draws creates no edge of its own and leaves that edge's target as its author wrote it.
+`edgeLoop_eq` states the edges as the edges of the entries that draw one, in order.
+
+`resolveTarget_exported_iff` states when a target reaches an exported component, and which:
+exactly where its name, looked up through the alias table, is no component, and its last dot parts a
+name that stands for a component of the composition from one that component's Component exports.
+`resolveTarget_exported` states that the component and the exported name a target reaches are ones
+the composition and the Component hold, and that the name the component was looked up by lies inside
+the module whose document wrote it, `resolveTarget_unreached` that every other target is left as
+the alias table gives it, and `resolveTarget_no_exports` that where no component's Component exports
+anything, every target is. `edgeLoop_no_exports` states the same of the edges, and
+`addressed_of_component` that the target an edge records as addressed is the one it was written
+with, wherever that is a component or an alias of one.
+
+`resolveTarget_inside` states that a name written in a module's document reaches nothing outside the
+module, and `edges_inside` the same of the edges: a module's own name is never read as a component
+beside it. Both ask that what a module's aliases publish lies inside the module (`ExportsInside`),
+which `Flatten.exports_inside` proves of the connections the documents flatten to.
 
 `attachments_declared` states that every attachment the cascade (`Cascade.ofNode`) leaves a node
 with comes from a declared contribution of its name, an attachment one of the node's tiers declares
@@ -29,6 +45,303 @@ condition refuses each kind where a build refuses it.
 -/
 
 namespace Emission
+
+/-! ## What a target reaches -/
+
+section Targets
+
+private theorem dropWhile_ne {d : Char} :
+    ∀ {l : List Char} {x : Char} {rest : List Char}, l.dropWhile (· != d) = x :: rest →
+      l = l.takeWhile (· != d) ++ d :: rest
+  | [], _, _, h => by simp at h
+  | a :: l, x, rest, h => by
+    by_cases ha : a = d
+    · subst ha
+      simp only [List.dropWhile_cons, bne_self_eq_false, Bool.false_eq_true, ite_false,
+        List.cons.injEq] at h
+      simp [h.2]
+    · have hb : (a != d) = true := by simpa using ha
+      simp only [List.dropWhile_cons, hb, ite_true] at h
+      simp only [List.takeWhile_cons, hb, ite_true, List.cons_append]
+      exact congrArg (a :: ·) (dropWhile_ne h)
+
+private theorem not_mem_takeWhile_ne {d : Char} :
+    ∀ (l : List Char), d ∉ l.takeWhile (· != d)
+  | [] => by simp
+  | a :: l => by
+    by_cases ha : a = d
+    · simp [ha]
+    · have hb : (a != d) = true := by simpa using ha
+      simp only [List.takeWhile_cons, hb, ite_true, List.mem_cons, not_or]
+      exact ⟨Ne.symm ha, not_mem_takeWhile_ne l⟩
+
+private theorem split_ne {d : Char} {rest : List Char} :
+    ∀ {l : List Char}, d ∉ l →
+      (l ++ d :: rest).takeWhile (· != d) = l ∧ (l ++ d :: rest).dropWhile (· != d) = d :: rest
+  | [], _ => by simp
+  | a :: l, h => by
+    simp only [List.mem_cons, not_or] at h
+    have hb : (a != d) = true := by simpa using Ne.symm h.1
+    obtain ⟨h1, h2⟩ := split_ne (rest := rest) h.2
+    simp [hb, h1, h2]
+
+/-- A name is cut at its last dot and nowhere else: what `cut` gives, joined by a dot, is the name,
+and the second piece holds no dot. -/
+theorem cut_eq_some_iff {t first name : String} :
+    cut t = some (first, name) ↔ t = first ++ "." ++ name ∧ '.' ∉ name.toList := by
+  have hjoin : t = first ++ "." ++ name ↔ t.toList = first.toList ++ '.' :: name.toList := by
+    rw [← String.toList_inj]
+    simp
+  rw [hjoin]
+  unfold cut
+  constructor
+  · intro h
+    split at h
+    · cases h
+    · next x before hd =>
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      have hl := congrArg List.reverse (dropWhile_ne hd)
+      simp only [List.reverse_reverse, List.reverse_append, List.reverse_cons,
+        List.append_assoc, List.singleton_append] at hl
+      refine ⟨by simpa using hl, ?_⟩
+      simpa using not_mem_takeWhile_ne t.toList.reverse
+  · rintro ⟨h, hn⟩
+    have hr : t.toList.reverse = name.toList.reverse ++ '.' :: first.toList.reverse := by
+      rw [h]
+      simp
+    obtain ⟨h1, h2⟩ := split_ne (rest := first.toList.reverse)
+      (show '.' ∉ name.toList.reverse by simpa using hn)
+    rw [hr, h2, h1]
+    simp
+
+private theorem isComponent_of_isNode {C : Connections} {n : String} (h : isNode C n = true) :
+    isComponent C n = true := by
+  simp [isComponent, h]
+
+/-- The component `exportingOwner` finds, where the composition holds it, is what the name before the
+last dot stands for. -/
+private theorem exportingOwner_node_iff {C : Connections} {m t n x : String}
+    (hn : isNode C n = true) :
+    exportingOwner C m t = some (n, x) ↔
+      isComponent C t = false ∧
+        ∃ first, cut t = some (first, x) ∧ inside m first = true ∧ resolve C first = n := by
+  unfold exportingOwner
+  cases ht : isComponent C t with
+  | true => simp
+  | false =>
+    simp only [Bool.false_eq_true, ite_false, true_and]
+    cases hc : cut t with
+    | none => simp
+    | some p =>
+      obtain ⟨first, name⟩ := p
+      simp only [Option.ite_none_right_eq_some, Option.map_eq_some_iff, Prod.mk.injEq,
+        Option.some.injEq]
+      constructor
+      · rintro ⟨hm, owner, hf, rfl, rfl⟩
+        refine ⟨first, ⟨rfl, rfl⟩, hm, ?_⟩
+        rw [List.find?_cons] at hf
+        split at hf
+        · exact Option.some.inj hf
+        · have : first = owner := by
+            rw [List.find?_cons] at hf
+            split at hf
+            · exact Option.some.inj hf
+            · simp at hf
+          subst this
+          simp [resolve, hn]
+      · rintro ⟨f, ⟨rfl, rfl⟩, hm, hr⟩
+        refine ⟨hm, n, ?_, rfl, rfl⟩
+        rw [List.find?_cons, hr, isComponent_of_isNode hn]
+
+/-- A target written in the document of the module `m` reaches the exported component `x` of `n`
+exactly where the alias table takes its name to no component, held or removed, and to a name that,
+cut at its last dot, is `x` after a name standing for `n`, a component of the composition whose
+Component exports `x`, and lying inside the module whose document wrote it. The whole name is
+therefore looked up first, as a component and as an alias, and only what is left is cut, as its
+document wrote it. -/
+theorem resolveTarget_exported_iff {C : Connections} {m t n x : String} :
+    resolveTarget C m t = (n, some x) ↔
+      isComponent C (resolve C t) = false ∧
+        (∃ first, resolve C t = first ++ "." ++ x ∧ '.' ∉ x.toList ∧
+          inside (writer C m t) first = true ∧ resolve C first = n) ∧
+        isNode C n = true ∧ x ∈ exportsOf C n := by
+  constructor
+  · intro h
+    unfold resolveTarget at h
+    split at h
+    · next owner name ho =>
+      split at h
+      · next hx =>
+        simp only [Prod.mk.injEq, Option.some.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        simp only [Bool.and_eq_true, List.contains_iff_mem] at hx
+        obtain ⟨hc, first, hcut, hm, hr⟩ := (exportingOwner_node_iff hx.1).mp ho
+        obtain ⟨h1, h2⟩ := cut_eq_some_iff.mp hcut
+        exact ⟨hc, ⟨first, h1, h2, hm, hr⟩, hx⟩
+      · simp at h
+    · simp at h
+  · rintro ⟨hc, ⟨first, h1, h2, hm, hr⟩, hn, hx⟩
+    have ho := (exportingOwner_node_iff (t := resolve C t) (x := x) hn).mpr
+      ⟨hc, first, cut_eq_some_iff.mpr ⟨h1, h2⟩, hm, hr⟩
+    unfold resolveTarget
+    rw [ho]
+    simp [hn, hx]
+
+/-- A target resolved to an exported component names one that exists: the component is one the
+composition holds, and its Component exports the name. The name the component is looked up by, as a
+component or as an alias of one, lies inside the module whose document wrote it. -/
+theorem resolveTarget_exported {C : Connections} {m t n x : String}
+    (h : resolveTarget C m t = (n, some x)) : isNode C n = true ∧ x ∈ exportsOf C n ∧
+      ∃ first, inside (writer C m t) first = true ∧ resolve C first = n := by
+  obtain ⟨_, ⟨first, _, _, hm, hr⟩, hn, hx⟩ := resolveTarget_exported_iff.mp h
+  exact ⟨hn, hx, first, hm, hr⟩
+
+/-- A target that reaches no exported component is left as the alias table gives it. -/
+theorem resolveTarget_unreached {C : Connections} {m t : String}
+    (h : (resolveTarget C m t).2 = none) : resolveTarget C m t = (resolve C t, none) := by
+  unfold resolveTarget at h ⊢
+  split
+  · next ho =>
+    simp only [ho] at h
+    split
+    · next hx =>
+      rw [ite_eq_left hx] at h
+      cases h
+    · rfl
+  · rfl
+
+/-- Where no component of the composition exports anything, every target resolves as it does
+through the alias table alone, to a whole component or to the name as it stands, whichever module's
+document wrote it. -/
+theorem resolveTarget_no_exports {C : Connections}
+    (hx : ∀ n, isNode C n = true → exportsOf C n = []) (m t : String) :
+    resolveTarget C m t = (resolve C t, none) := by
+  apply resolveTarget_unreached
+  cases h : (resolveTarget C m t).2 with
+  | none => rfl
+  | some x =>
+    obtain ⟨hn, hm, _⟩ := resolveTarget_exported (n := (resolveTarget C m t).1) (Prod.ext rfl h)
+    rw [hx _ hn] at hm
+    cases hm
+
+/-- The target an edge records as addressed is the one it was looked up by, wherever the alias table
+takes that to a component. -/
+theorem addressed_of_component {C : Connections} {m t : String}
+    (h : isComponent C (resolve C t) = true) : addressed C m t = t := by
+  unfold addressed exportingOwner
+  simp [h]
+
+/-! ### Inside a module -/
+
+/-- A name lies inside a module exactly where it is some name behind the module's prefix. -/
+theorem inside_iff {m n : String} : inside m n = true ↔ ∃ rest, n = qualified m rest := by
+  unfold inside qualified
+  by_cases hm : m = ""
+  · simp [hm]
+  · simp only [hm, decide_false, Bool.false_or, ite_false, List.isPrefixOf_iff_prefix]
+    constructor
+    · rintro ⟨r, hr⟩
+      refine ⟨String.ofList r, ?_⟩
+      rw [← String.toList_inj, String.toList_append, ← hr]
+      simp
+    · rintro ⟨r, rfl⟩
+      exact ⟨r.toList, by simp⟩
+
+/-- Every name lies inside the root's module. -/
+theorem inside_root (n : String) : inside "" n = true := by
+  simp [inside]
+
+/-- What lies inside a module that lies inside another lies inside that one. -/
+theorem inside_trans {m w n : String} (h : inside m w = true) (h' : inside w n = true) :
+    inside m n = true := by
+  by_cases hm : m = ""
+  · rw [hm]
+    exact inside_root n
+  · obtain ⟨r, rfl⟩ := inside_iff.mp h
+    obtain ⟨s, rfl⟩ := inside_iff.mp h'
+    refine inside_iff.mpr ⟨r ++ "." ++ s, ?_⟩
+    have hne : qualified m r ≠ "" := by
+      unfold qualified
+      simp only [hm, ite_false]
+      intro he
+      have := congrArg String.toList he
+      simp at this
+    rw [qualified, ite_eq_right hne]
+    simp only [qualified, hm, ite_false, String.append_assoc]
+
+/-- A name whose last piece holds no dot and which lies inside a module other than the root's is the
+module's own name with that piece behind it, or a name inside the module with it behind. -/
+theorem inside_of_join {m first x : String} (hm : m ≠ "") (hx : '.' ∉ x.toList)
+    (h : inside m (first ++ "." ++ x) = true) : m = first ∨ inside m first = true := by
+  obtain ⟨r, hr⟩ := inside_iff.mp h
+  simp only [qualified, hm, ite_false] at hr
+  have hl : first.toList ++ '.' :: x.toList = m.toList ++ '.' :: r.toList := by
+    have := congrArg String.toList hr
+    simpa using this
+  rcases List.append_eq_append_iff.mp hl with ⟨l, h1, h2⟩ | ⟨l, h1, h2⟩
+  · cases l with
+    | nil => exact Or.inl (String.toList_inj.mp (by simpa using h1))
+    | cons c l =>
+      simp only [List.cons_append, List.cons.injEq] at h2
+      exact absurd (h2.2 ▸ by simp) hx
+  · cases l with
+    | nil => exact Or.inl (String.toList_inj.mp (by simpa using h1.symm))
+    | cons c l =>
+      simp only [List.cons_append, List.cons.injEq] at h2
+      refine Or.inr (inside_iff.mpr ⟨String.ofList l, ?_⟩)
+      simp only [qualified, hm, ite_false]
+      rw [← String.toList_inj, h1, ← h2.1]
+      simp
+
+/-- What a module publishes lies inside it. -/
+structure ExportsInside (C : Connections) : Prop where
+  /-- Every module an export alias lies inside holds the name the alias publishes too. -/
+  value_inside : ∀ a v, C.exports.get? a = some v → ∀ m, inside m a = true → inside m v = true
+  /-- Every module an export alias lies inside is the one that wrote the name the alias comes to
+  stand for, or holds it. `Flatten.exports_inside` proves both of the connections the documents
+  flatten to, where no module's export alias holds a dot. No rule of the compiler asks that: an alias
+  `a.b` a module exports is, in the composition, also the name `b` of the module `a` inside it, and
+  takes that module's connections to `b` where the exporting module says. -/
+  writer_inside : ∀ a, (C.exports.get? a).isSome = true → ∀ m, inside m a = true →
+    m = (C.exportWriters.get? a).getD "" ∨ inside m ((C.exportWriters.get? a).getD "") = true
+
+private theorem resolve_inside {C : Connections} (hC : ExportsInside C) {m t : String}
+    (h : inside m t = true) : inside m (resolve C t) = true := by
+  unfold resolve
+  split
+  · exact h
+  · cases hg : C.exports.get? t with
+    | none => exact h
+    | some v => exact hC.value_inside t v hg m h
+
+/-- A name written in a module's document reaches nothing outside the module: whatever it resolves
+to, a component, one with the exported component beside it or the name as it stands, lies inside the
+module. In particular a module's own name is never read as a component beside the module. -/
+theorem resolveTarget_inside {C : Connections} (hC : ExportsInside C) {m t : String}
+    (h : inside m t = true) : inside m (resolveTarget C m t).1 = true := by
+  cases hx : (resolveTarget C m t).2 with
+  | none =>
+    rw [resolveTarget_unreached hx]
+    exact resolve_inside hC h
+  | some x =>
+    obtain ⟨_, _, first, hf, hr⟩ :=
+      resolveTarget_exported (n := (resolveTarget C m t).1) (Prod.ext rfl hx)
+    rw [← hr]
+    apply resolve_inside hC
+    have hw : m = writer C m t ∨ inside m (writer C m t) = true := by
+      unfold writer
+      split
+      · exact Or.inl rfl
+      · split
+        · next ha => exact hC.writer_inside t ha m h
+        · exact Or.inl rfl
+    rcases hw with hw | hw
+    · rw [hw]
+      exact hf
+    · exact inside_trans hw hf
+
+end Targets
 
 /-! ## Nodes -/
 
@@ -436,6 +749,74 @@ private theorem releaseKeys_nodup {C : Connections} (hC : ComponentsOnce C) :
     rw [key, mem_releaseEntriesOf ha]
     rfl
 
+/-- An entry's block names the component it is written on by its identity and its module's prefix. -/
+private theorem block_of_mem {C : Connections} {a : Entry} (h : a ∈ authoredEntries C) :
+    ∃ n ∈ C.nodes, a.block.source = n.id ∧ a.block.prefix_ = n.prefix_ := by
+  rcases List.mem_append.mp h with h | h
+  · obtain ⟨nk, hn, ha⟩ := List.mem_flatMap.mp h
+    refine ⟨nk.1, List.fst_mem_of_mem_zipIdx hn, ?_⟩
+    unfold componentEntries at ha
+    simp only [List.mem_append] at ha
+    rcases ha with ((ha | ha) | ha) | ha
+    · rw [mem_usesEntries ha]
+      exact ⟨rfl, rfl⟩
+    all_goals
+      obtain ⟨fj, _, ha⟩ := List.mem_flatMap.mp ha
+      rw [mem_usesEntries ha]
+      exact ⟨rfl, rfl⟩
+  · obtain ⟨nk, hn, ha⟩ := List.mem_flatMap.mp h
+    refine ⟨nk.1, List.fst_mem_of_mem_zipIdx hn, ?_⟩
+    rw [mem_releaseEntriesOf ha]
+    exact ⟨rfl, rfl⟩
+
+private theorem find?_of_ids_distinct {n : ConnectionNode} :
+    ∀ {l : List ConnectionNode}, (l.map (·.id)).Nodup → n ∈ l →
+      l.find? (fun k => k.id == n.id) = some n
+  | k :: l, hnd, h => by
+    rw [List.map_cons, List.nodup_cons] at hnd
+    rw [List.find?_cons]
+    rcases List.mem_cons.mp h with rfl | h
+    · simp
+    · have hne : (k.id == n.id) = false := by
+        rw [beq_eq_false_iff_ne]
+        exact fun he => hnd.1 (he ▸ List.mem_map.mpr ⟨n, h, rfl⟩)
+      rw [hne]
+      exact find?_of_ids_distinct hnd.2 h
+
+private theorem qualified_ne {m t : String} (hm : m ≠ "") : qualified m t ≠ t := by
+  intro h
+  have := congrArg (fun s => s.toList.length) h
+  simp only [qualified, hm, ite_false, String.toList_append, List.length_append] at this
+  simp at this
+
+/-- The module whose document wrote the target of the edge an entry draws, as the edge pass reads it
+off the edge, is the one whose document writes the entry's block. -/
+private theorem scope_drawn {C : Connections} (hC : ComponentsOnce C) {a : Entry}
+    (ha : a ∈ authoredEntries C) : scope C (drawn a) = a.block.scope := by
+  obtain ⟨n, hn, hs, hp⟩ := block_of_mem ha
+  have hinner : (if qualified a.block.prefix_ a.target = a.target then ""
+      else ((C.nodes.find? (fun k => k.id == a.block.source)).map (·.prefix_)).getD "") =
+      a.block.prefix_ := by
+    by_cases hm : a.block.prefix_ = ""
+    · simp [qualified, hm]
+    · rw [ite_eq_right (qualified_ne hm), hs, find?_of_ids_distinct hC.ids_distinct hn, hp]
+      rfl
+  cases hpl : a.block.place <;>
+    simp only [scope, drawn, address, Block.address, Block.scope, hpl] <;>
+    first | exact hinner | simp
+
+/-- The edge an entry draws after the retarget: its target resolved, and its addressed target
+recorded, as a name written in the document of the module that writes the entry's block. -/
+private theorem retarget_drawn {C : Connections} (hC : ComponentsOnce C) {a : Entry}
+    (ha : a ∈ authoredEntries C) :
+    retarget C (drawn a) =
+      { drawn a with addressedTarget := addressed C a.block.scope (address a),
+                     target := (resolveTarget C a.block.scope (address a)).1,
+                     exportedComponent := (resolveTarget C a.block.scope (address a)).2 } := by
+  unfold retarget
+  rw [scope_drawn hC ha]
+  rfl
+
 private theorem authoredEntries_nodup {C : Connections} (hC : ComponentsOnce C) :
     (authoredEntries C).Nodup := by
   unfold authoredEntries
@@ -449,7 +830,7 @@ private theorem authoredEntries_nodup {C : Connections} (hC : ComponentsOnce C) 
 /-! ## The edges are the drawing entries' edges -/
 
 /-- The composition's edges are the edges the entries that draw one draw, in the order of the
-entries, each through the export retarget. -/
+entries, each through the retarget. -/
 theorem edgeLoop_eq {C : Connections} (hC : ComponentsOnce C) :
     edgeLoop C = (drawing C).map (fun a => retarget C (drawn a)) := by
   have hrel := foldl_entryStep ((blockEntries C).map drawn) (releaseEntries C) []
@@ -483,14 +864,32 @@ private theorem getElem_edgeLoop {C : Connections} (hC : ComponentsOnce C) (i : 
   have hi' : i < (drawing C).length := length_edgeLoop hC ▸ hi
   rw [List.getElem_of_eq (edgeLoop_eq hC) hi, List.getElem_map, origin_eq hi']
 
+/-- Where no component of the composition exports anything, the edges are those the entries that draw
+one draw, each with its target resolved through the alias table alone and reaching a whole
+component, and with the target it was looked up by as its addressed target wherever that is a
+component or an alias of one. A build whose target is neither halts: `dangling-uses-target`
+(E0066). -/
+theorem edgeLoop_no_exports {C : Connections} (hC : ComponentsOnce C)
+    (hx : ∀ n, isNode C n = true → exportsOf C n = [])
+    (hr : ∀ a ∈ drawing C, isComponent C (resolve C (address a)) = true) :
+    edgeLoop C = (drawing C).map (fun a =>
+      { drawn a with addressedTarget := address a, target := resolve C (address a),
+                     exportedComponent := none }) := by
+  rw [edgeLoop_eq hC]
+  apply List.map_congr_left
+  intro a ha
+  rw [retarget_drawn hC (List.mem_filter.mp ha).1, resolveTarget_no_exports hx,
+    addressed_of_component (hr a ha)]
+
 /-! ## The edges correspond one to one to the entries that draw one -/
 
 /-- The composition's edges and the authored connection entries that draw an edge correspond one to
 one through `origin`: no two edges come from one entry, every entry that draws an edge is some
 edge's origin, and every edge's origin is an authored entry that draws one. Each edge has its
-origin's component as its source, its socket and its alias, the target its origin wrote as its
-authored target, that target as its origin's block names nodes as its addressed target, and that
-target resolved through the exports as its target. -/
+origin's component as its source, its socket and its alias, and the target its origin wrote as its
+authored target. That target, as its origin's block names nodes and as a name the document of the
+block's module wrote (`Block.scope`), gives the rest: `resolveTarget` of it is the edge's target and
+the exported component it reaches, and `addressed` of it the edge's addressed target. -/
 theorem edges_bijection {C : Connections} (hC : ComponentsOnce C) :
     Function.Injective (fun i : Fin (edgeLoop C).length => origin C i) ∧
     (∀ a ∈ authoredEntries C, draws C a = true →
@@ -501,8 +900,10 @@ theorem edges_bijection {C : Connections} (hC : ComponentsOnce C) :
       (edgeLoop C)[i].socket = (origin C i).socket ∧
       (edgeLoop C)[i].alias = (origin C i).alias ∧
       (edgeLoop C)[i].authoredTarget = (origin C i).target ∧
-      (edgeLoop C)[i].addressedTarget = address (origin C i) ∧
-      (edgeLoop C)[i].target = resolve C (address (origin C i)) := by
+      (edgeLoop C)[i].addressedTarget =
+        addressed C (origin C i).block.scope (address (origin C i)) ∧
+      ((edgeLoop C)[i].target, (edgeLoop C)[i].exportedComponent) =
+        resolveTarget C (origin C i).block.scope (address (origin C i)) := by
   have hlen := length_edgeLoop hC
   have hnd : (drawing C).Nodup := List.Nodup.sublist List.filter_sublist (authoredEntries_nodup hC)
   refine ⟨fun i j hij => ?_, fun a ha hd => ?_, fun i => ?_⟩
@@ -516,18 +917,36 @@ theorem edges_bijection {C : Connections} (hC : ComponentsOnce C) :
     have he := getElem_edgeLoop hC i.val i.isLt
     refine ⟨(List.mem_filter.mp hmem).1, (List.mem_filter.mp hmem).2, ?_⟩
     simp only [Fin.getElem_fin, he]
+    rw [← scope_drawn hC (List.mem_filter.mp hmem).1]
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
+/-- An edge drawn in a module's document stays inside the module: its target, a component or a name
+that reaches none, lies inside the module whose document writes its origin's block. -/
+theorem edges_inside {C : Connections} (hC : ComponentsOnce C) (hx : ExportsInside C)
+    (i : Fin (edgeLoop C).length) :
+    inside (origin C i).block.scope (edgeLoop C)[i].target = true := by
+  obtain ⟨_, _, fields⟩ := edges_bijection hC
+  obtain ⟨_, _, _, _, _, _, _, ht⟩ := fields i
+  have h : (edgeLoop C)[i].target =
+      (resolveTarget C (origin C i).block.scope (address (origin C i))).1 := congrArg Prod.fst ht
+  rw [h]
+  apply resolveTarget_inside hx
+  unfold address Block.address Block.scope
+  cases (origin C i).block.place <;>
+    first | exact inside_root _ | exact inside_iff.mpr ⟨_, rfl⟩
+
 /-- A Release entry for a connection an authored block's entry draws (the same component, socket and
-alias) draws no edge, and the edge that entry draws keeps the target its author wrote, resolved
-through the exports, and stays the authored block's, whatever target the Release entry names. A
-build halts where the Release entry names a different target: `release-edge-retarget` (E0071). -/
+alias) draws no edge, and the edge that entry draws keeps the target its author wrote, resolved as
+`resolveTarget` resolves it, the exported component it reaches included, and stays the authored
+block's, whatever target the Release entry names. A build halts where the Release entry names a
+different target: `release-edge-retarget` (E0071). -/
 theorem release_never_retargets {C : Connections} (hC : ComponentsOnce C) {r b : Entry}
     (hr : r ∈ releaseEntries C) (hb : b ∈ blockEntries C) (hm : sameConnection r b = true) :
     draws C r = false ∧
       ∃ i : Fin (edgeLoop C).length, origin C i = b ∧
         (edgeLoop C)[i].authoredTarget = b.target ∧
-        (edgeLoop C)[i].target = resolve C (address b) ∧
+        ((edgeLoop C)[i].target, (edgeLoop C)[i].exportedComponent) =
+          resolveTarget C b.block.scope (address b) ∧
         (edgeLoop C)[i].originRelease = false := by
   have hany : (blockEntries C).any (sameConnection r) = true := List.any_eq_true.mpr ⟨b, hb, hm⟩
   refine ⟨by simp [draws, isRelease_of_mem_releaseEntries hr, hany], ?_⟩

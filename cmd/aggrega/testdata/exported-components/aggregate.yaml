@@ -1,0 +1,67 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: exported-components
+  version: "1.0.0"
+spec:
+  aggregates:
+    tools:
+      type: tools-module
+    # A module bearing the name of a component beside it.
+    suite:
+      type: web-module
+  components:
+    suite:
+      type: core/suite
+    # Connections to the whole of suite and to components its type exports, then
+    # the ways a module's own suite is reached: through the alias publishing it
+    # whole, through the alias publishing its api, and as a component exported by
+    # what the first alias publishes. suite.web is both an alias of the module
+    # suite and a component the type of the component suite exports, and reaches
+    # what the alias publishes.
+    reader:
+      type: core/reader
+      uses:
+        apis:
+          whole:
+            target: suite
+            inject:
+              env:
+                - in: WHOLE_CONSOLE
+                  from: console_host
+          api:
+            target: suite.api
+            inject:
+              env:
+                - in: API_HOST
+                  from: host
+          everything:
+            target: suite.everything
+            inject:
+              env:
+                - in: EVERYTHING_PROTOCOL
+                  from: protocol
+          worker:
+            target: suite.worker
+          web:
+            target: suite.web
+          tools:
+            target: tools.whole
+          front:
+            target: tools.front
+            inject:
+              env:
+                - in: FRONT_PORT
+                  from: port
+          tools_console:
+            target: tools.whole.console
+            inject:
+              env:
+                - in: TOOLS_CONSOLE_HOST
+                  from: console_host
+    # The same targets as a list, where each connection takes its target as
+    # written for its alias.
+    lister:
+      type: core/reader
+      uses:
+        apis: [suite.api, tools.front, suite]

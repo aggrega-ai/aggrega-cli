@@ -1,0 +1,11 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: publishing-module
+  version: "1.0.0"
+spec:
+  components:
+    page:
+      type: core/suite
+  exportedComponents:
+    x: api

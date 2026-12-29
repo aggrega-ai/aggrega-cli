@@ -1,0 +1,14 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: exported-components-module-name
+  version: "1.0.0"
+spec:
+  aggregates:
+    # A module bearing the name of a component beside it, whose own component
+    # connects to a name the module does not have and suite's type exports.
+    suite:
+      type: calling-module
+  components:
+    suite:
+      type: core/suite

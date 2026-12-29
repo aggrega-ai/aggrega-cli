@@ -1,0 +1,22 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: reader-recipe
+  version: "1.0.0"
+spec:
+  capability: compose
+  implements: core/reader
+  # The workload writes, for each connection, the component it reaches, the
+  # exported component it names and the keys it reads, then what the
+  # connections delivered.
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    containers:
+      main:
+        image: reader:1.0
+        variables:
+          READS: '{{ range $alias, $edge := .context.uses }}[{{ $alias }} of {{ $edge.target }}/{{ optional $edge "exported_component" "whole" }}:{{ range $key, $value := $edge.provides }} {{ $key }}={{ $value }}{{ end }}]{{ end }}'
+          DELIVERED: '{{ range $name, $value := optional (default dict .context.inject) "env" dict }}{{ $name }}={{ $value }};{{ end }}'
+        ports:
+          p: 8080

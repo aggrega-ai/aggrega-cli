@@ -1,0 +1,13 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: calling-module
+  version: "1.0.0"
+spec:
+  components:
+    job:
+      type: core/reader
+      uses:
+        apis:
+          x:
+            target: api

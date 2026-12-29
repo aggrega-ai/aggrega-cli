@@ -1,0 +1,27 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: suite-recipe
+  version: "1.0.0"
+spec:
+  capability: compose
+  implements: core/suite
+  provides:
+    protocol: http
+    host: "{{ .context.instance_id }}"
+    port: 5001
+    console_host: "{{ .context.instance_id }}-console"
+    console_port: 3000
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    containers:
+      main:
+        image: suite:1.0
+        ports:
+          p: 5001
+    services:
+      suite:
+        type: ClusterIP
+        ports:
+          p: 5001

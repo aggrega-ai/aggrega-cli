@@ -1,0 +1,11 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Manifest
+metadata:
+  name: exported-components-manifest
+  version: "1.0.0"
+spec:
+  mappings:
+    components:
+      type:
+        core/suite: suite-recipe:1.0.0
+        core/reader: reader-recipe:1.0.0

@@ -23,8 +23,16 @@ its merged view `.all`.
 `noninterference` states that a component's pipe and its `uses` read the provides of no component
 but itself and the targets of its connections: its own provides, because its own injection block
 reads them, and its targets', because its connections do. `uses_projection` states what `uses`
-holds: the component's connections to nodes, each under its alias, with its target's provides
-narrowed to the target's declaration. `stamp_only_delivered` states what the cross-boundary
+holds: the component's connections to nodes, each under its alias, with the provides it may read of
+its target. `readable_iff` says which those are: a key the target's Component declares and, where the
+connection reaches an exported component that lists keys, one of the listed. `mayRead_whole`,
+`mayRead_unlisted`, `mayRead_listed` and `readable_empty_list` take that apart by what the exported
+component writes, a list left out and a list written empty kept apart. `edgePipe_reads_allowed`
+states the same of the pipe: a value a connection delivers was read at a key the connection may
+read, under the condition the build refuses a delivery by. `noninterference_readable` then limits
+what `noninterference` holds fixed: two builds that differ only in keys a component's connections
+may not read, the ones an exported component does not list included, give the component the same pipe
+and the same `uses`. `stamp_only_delivered` states what the cross-boundary
 placeholder stamp changes: only a value the pipe holds under a key a firing connection names, which
 takes that connection's placeholder. `stamp_replaces_delivered` adds that, under the conditions
 completeness needs, such a value is one the connection delivered.
@@ -35,7 +43,8 @@ Four more routes carry a component's provides, or rewrite what a pipe holds, and
 follows.
 
 - A FeatureRecipe rendering once for its boundary reads every connection with an end in that
-  boundary, with the target's whole provides. Where a component's connection is drawn by an
+  boundary, with the target's whole provides, or, where the connection reaches an exported
+  component, the keys that one lists. Where a component's connection is drawn by an
   attachment bound to such a FeatureRecipe, the connection reads that FeatureRecipe's evaluation
   written over its target's provides (`edgeBag`). This is a route the author declares by attaching
   the FeatureRecipe, and `noninterference` covers it: it holds that evaluation fixed for each of the
@@ -839,6 +848,99 @@ theorem all_order (p : Pipe) (k : String) :
   · rw [get?_foldSources, OMap.get?_empty, Option.or_none]
   · rw [keys_foldSources, OMap.keys_empty]
 
+/-! ## What a connection may read -/
+
+private theorem get?_limit {keys : Option (List String)} {bag : Bag} {k v : String} :
+    (limit keys bag).get? k = some v ↔ (∀ ks, keys = some ks → k ∈ ks) ∧ bag.get? k = some v := by
+  cases keys with
+  | none => simp [limit]
+  | some ks => by_cases hk : k ∈ ks <;> simp [limit, OMap.get?_filter, hk]
+
+private theorem narrow_eq_limit (declared : String → Option (List String)) (target : String)
+    (bag : Bag) : narrow declared target bag = limit (declared target) bag := rfl
+
+/-- What a consumer reads of a connection's target is what the connection may read and the target
+publishes: the bag its templates read holds `v` at `k` exactly where the connection may read `k`
+(`MayRead`) and the target's own bag holds `v` there. -/
+theorem readable_iff {provides : String → Option Bag} {declared : String → Option (List String)}
+    {exported : String → OMap ExportedComponent} {e : Edge} {k v : String} :
+    (readable provides declared exported e).get? k = some v ↔
+      MayRead declared exported e k ∧
+        ((provides e.target).getD OMap.empty).get? k = some v := by
+  unfold readable MayRead
+  rw [get?_limit, narrow_eq_limit, get?_limit, ← and_assoc]
+  constructor
+  · rintro ⟨⟨h1, h2⟩, h3⟩
+    exact ⟨⟨h2, h1⟩, h3⟩
+  · rintro ⟨⟨h1, h2⟩, h3⟩
+    exact ⟨⟨h2, h1⟩, h3⟩
+
+/-- A connection to a whole component may read every key the component's Component declares. -/
+theorem mayRead_whole {declared : String → Option (List String)}
+    {exported : String → OMap ExportedComponent} {e : Edge} {k : String}
+    (he : e.exportedComponent = none) :
+    MayRead declared exported e k ↔ ∀ ks, declared e.target = some ks → k ∈ ks := by
+  simp [MayRead, listedKeys, he]
+
+/-- A connection to an exported component that writes no `provides` may read every key the target's
+Component declares, as a connection to the whole component may. -/
+theorem mayRead_unlisted {declared : String → Option (List String)}
+    {exported : String → OMap ExportedComponent} {e : Edge} {k x : String} {c : ExportedComponent}
+    (he : e.exportedComponent = some x) (hc : (exported e.target).get? x = some c)
+    (hp : c.provides = none) :
+    MayRead declared exported e k ↔ ∀ ks, declared e.target = some ks → k ∈ ks := by
+  simp [MayRead, listedKeys, he, hc, hp]
+
+/-- A connection to an exported component that lists keys may read those of them the target's
+Component declares, and no other. -/
+theorem mayRead_listed {declared : String → Option (List String)}
+    {exported : String → OMap ExportedComponent} {e : Edge} {k x : String} {c : ExportedComponent}
+    {l : List String} (he : e.exportedComponent = some x)
+    (hc : (exported e.target).get? x = some c) (hp : c.provides = some l) :
+    MayRead declared exported e k ↔ (∀ ks, declared e.target = some ks → k ∈ ks) ∧ k ∈ l := by
+  simp [MayRead, listedKeys, he, hc, hp]
+
+/-- A connection to an exported component whose list is written empty reads nothing, whatever the
+target publishes. -/
+theorem readable_empty_list {provides : String → Option Bag}
+    {declared : String → Option (List String)} {exported : String → OMap ExportedComponent}
+    {e : Edge} {x : String} {c : ExportedComponent} (he : e.exportedComponent = some x)
+    (hc : (exported e.target).get? x = some c) (hp : c.provides = some []) :
+    (readable provides declared exported e).keys = [] := by
+  rw [List.eq_nil_iff_forall_not_mem]
+  intro k hk
+  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (OMap.mem_keys_iff_isSome.mp hk)
+  have := (mayRead_listed he hc hp).mp (readable_iff.mp hv).1
+  exact List.not_mem_nil this.2
+
+/-- Every entry of a connection of `c` reads a key the connection may read. -/
+structure EdgesReadable (declared : String → Option (List String))
+    (exported : String → OMap ExportedComponent) (edges : List Edge) (c : String) : Prop where
+  /-- `invalid-inject-key` (E0156) refuses a `from:` naming a key the target's Component does not
+  declare and, on a connection to an exported component that lists keys, one the list does not
+  hold. -/
+  reads_allowed : ∀ e ∈ edges, e.source = c →
+    ∀ m km k p, (edgeMapping e).get? m = some km → km.get? k = some p →
+      MayRead declared exported e p
+
+/-- Where every entry reads a key its connection may read, a value component `c`'s pipe holds after
+its connections delivered was in the pipe before, or was read by one of them at a key that
+connection may read. -/
+theorem edgePipe_reads_allowed {provides : String → Option Bag} {augment : Nat → Option Bag}
+    {declared : String → Option (List String)} {exported : String → OMap ExportedComponent}
+    {edges : List Edge} {c : String} {start : Pipe} {m k v : String}
+    (hr : EdgesReadable declared exported edges c)
+    (h : (edgePipe provides augment edges c start).get m k = some v) :
+    start.get m k = some v ∨
+      ∃ e i p bag, (e, i) ∈ edges.zipIdx ∧ e.source = c ∧ MayRead declared exported e p ∧
+        edgeBag provides augment e i = some bag ∧ bag.get? p = some v := by
+  rcases edgePipe_sound h with h | ⟨e, i, hmem, hs, km, p, bag, hm, hk, hb, hv⟩
+  · exact Or.inl h
+  · have he : e ∈ edges := by
+      rw [← List.zipIdx_map_fst 0 edges]
+      exact List.mem_map_of_mem (f := Prod.fst) hmem
+    exact Or.inr ⟨e, i, p, bag, hmem, hs, hr.reads_allowed e he hs m km k p hm hk, hb, hv⟩
+
 /-! ## Supporting lemmas for the views of the connections -/
 
 section Views
@@ -875,25 +977,116 @@ private theorem edgePipe_congr {provides provides' : String → Option Bag}
     rw [hb]
   · simp [hs]
 
+private theorem updateAll_congr {V : Type} {f g : String → V → Bag → Bag} {l : List (String × V)}
+    (p : Pipe) (h : ∀ mx ∈ l, f mx.1 mx.2 = g mx.1 mx.2) : updateAll p f l = updateAll p g l := by
+  unfold updateAll
+  apply foldl_congr_of_mem
+  intro mx hm p
+  rw [h mx hm]
+
+/-- Two bags that agree on the keys a mechanism's map reads deliver the same through it. -/
+private theorem resolveKeys_congr {km : OMap String} {bag bag' : Bag}
+    (h : ∀ k p, km.get? k = some p → bag.get? p = bag'.get? p) (dest : Bag) :
+    resolveKeys dest km bag = resolveKeys dest km bag' := by
+  unfold resolveKeys setResolved
+  apply foldl_congr_of_mem
+  intro kp hm d
+  rw [h kp.1 kp.2 (OMap.get?_eq_some_iff.mpr hm)]
+
+/-- Two builds whose targets hold the same at every key a connection may read, and hold a bag at
+all in the same places, give the pipes the same connections deliver into the same start. -/
+private theorem edgePipe_congr_readable {provides provides' : String → Option Bag}
+    {augment augment' : Nat → Option Bag} {declared : String → Option (List String)}
+    {exported : String → OMap ExportedComponent} {edges : List Edge} {c : String} (start : Pipe)
+    (hr : EdgesReadable declared exported edges c)
+    (hbag : ∀ e ∈ edges, e.source = c → (provides e.target).isSome = (provides' e.target).isSome)
+    (hreads : ∀ e ∈ edges, e.source = c →
+      readable provides declared exported e = readable provides' declared exported e)
+    (haugment : ∀ e i, (e, i) ∈ edges.zipIdx → e.source = c → augment i = augment' i) :
+    edgePipe provides augment edges c start = edgePipe provides' augment' edges c start := by
+  unfold edgePipe
+  congr 1
+  apply foldl_congr_of_mem
+  intro ei hmem p
+  obtain ⟨e, i⟩ := ei
+  unfold deliverEdge
+  dsimp only
+  by_cases hs : e.source = c
+  · have he := mem_of_mem_zipIdx hmem
+    have hkey : ∀ q, MayRead declared exported e q →
+        ((provides e.target).getD OMap.empty).get? q =
+          ((provides' e.target).getD OMap.empty).get? q := by
+      intro q hq
+      apply Option.ext
+      intro v
+      have h1 := readable_iff (provides := provides) (declared := declared) (exported := exported)
+        (e := e) (k := q) (v := v)
+      have h2 := readable_iff (provides := provides') (declared := declared)
+        (exported := exported) (e := e) (k := q) (v := v)
+      rw [hreads e he hs] at h1
+      constructor
+      · intro hv
+        exact (h2.mp (h1.mpr ⟨hq, hv⟩)).2
+      · intro hv
+        exact (h1.mp (h2.mpr ⟨hq, hv⟩)).2
+    have hdeliver : ∀ {bag bag' : Bag},
+        (∀ q, MayRead declared exported e q → bag.get? q = bag'.get? q) →
+        deliverMechanisms p (edgeMapping e) (fun _ km dest => resolveKeys dest km bag) =
+          deliverMechanisms p (edgeMapping e) (fun _ km dest => resolveKeys dest km bag') := by
+      intro bag bag' hq
+      unfold deliverMechanisms
+      apply updateAll_congr
+      intro mx hm
+      funext dest
+      exact resolveKeys_congr
+        (fun k q hk => hq q (hr.reads_allowed e he hs mx.1 mx.2 k q (mem_mechanisms.mp hm) hk)) dest
+    have hb := hbag e he hs
+    unfold edgeBag
+    rw [haugment e i hmem hs]
+    cases ha : augment' i with
+    | some added =>
+      have := hdeliver (bag := foldSet ((provides e.target).getD OMap.empty) added.entries)
+        (bag' := foldSet ((provides' e.target).getD OMap.empty) added.entries) (fun q hq => by
+          rw [get?_foldSet q _ _ added.distinct, get?_foldSet q _ _ added.distinct, hkey q hq])
+      simp only [this]
+    | none =>
+      cases hp : provides e.target with
+      | none =>
+        cases hp' : provides' e.target with
+        | none => rfl
+        | some _ => simp [hp, hp'] at hb
+      | some bag =>
+        cases hp' : provides' e.target with
+        | none => simp [hp, hp'] at hb
+        | some bag' =>
+          have := hdeliver (bag := bag) (bag' := bag') (fun q hq => by
+            have h := hkey q hq
+            rw [hp, hp'] at h
+            exact h)
+          simp only [this]
+  · simp [hs]
+
 private theorem source_of_projected {nodes : List String} {c : String} {e : Edge}
     (h : projected nodes c e = true) : e.source = c := by
   simp only [projected, Bool.and_eq_true, decide_eq_true_eq] at h
   exact h.1
 
 private theorem uses_congr {provides provides' : String → Option Bag}
-    {declared declared' : String → Option (List String)} {nodes : List String} {edges : List Edge}
-    {c : String}
-    (htargets : ∀ e ∈ edges, e.source = c → provides e.target = provides' e.target)
-    (hdeclared : ∀ e ∈ edges, e.source = c → declared e.target = declared' e.target) :
-    uses provides declared nodes edges c = uses provides' declared' nodes edges c := by
+    {declared declared' : String → Option (List String)}
+    {exported exported' : String → OMap ExportedComponent} {nodes : List String}
+    {edges : List Edge} {c : String}
+    (hreads : ∀ e ∈ edges, e.source = c →
+      readable provides declared exported e = readable provides' declared' exported' e) :
+    uses provides declared exported nodes edges c =
+      uses provides' declared' exported' nodes edges c := by
   unfold uses
   apply foldl_congr_of_mem
   intro e he acc
   by_cases hp : projected nodes c e = true
   · have hs := source_of_projected hp
-    have hu : useOf provides declared e = useOf provides' declared' e := by
-      unfold useOf narrow
-      rw [hdeclared e he hs, htargets e he hs]
+    have hu : useOf provides declared exported e = useOf provides' declared' exported' e := by
+      unfold useOf
+      rw [hreads e he hs]
     simp [hp, hu]
   · simp [hp]
 
@@ -912,26 +1105,58 @@ end Views
 
 /-- A component's pipe and its `uses` read no provides but its own and those of its connections'
 targets. Where two builds agree on component `c`'s own provides, on the provides and the declaration
-of the target of each of `c`'s connections, and on the bag a FeatureRecipe rendering once for its
-boundary adds for each of `c`'s connections, `c`'s pipe at every stage and its `uses` are the same in
-both. `c`'s own injection block and its attachments' blocks, each with the evaluation it is read
-against, are the same in both. -/
+of the target of each of `c`'s connections and the components that target exports, and on the bag a
+FeatureRecipe rendering once for its boundary adds for each of `c`'s connections, `c`'s pipe at every
+stage and its `uses` are the same in both. `c`'s own injection block and its attachments' blocks,
+each with the evaluation it is read against, are the same in both. -/
 theorem noninterference {entries : SelfEntries} {blocks : List AttachmentInjectBlock}
     {nodes : List String} {edges : List Edge} {c : String}
     {provides provides' : String → Option Bag} {augment augment' : Nat → Option Bag}
     {declared declared' : String → Option (List String)}
+    {exported exported' : String → OMap ExportedComponent}
     (hown : provides c = provides' c)
     (htargets : ∀ e ∈ edges, e.source = c → provides e.target = provides' e.target)
     (haugment : ∀ e i, (e, i) ∈ edges.zipIdx → e.source = c → augment i = augment' i)
-    (hdeclared : ∀ e ∈ edges, e.source = c → declared e.target = declared' e.target) :
+    (hdeclared : ∀ e ∈ edges, e.source = c → declared e.target = declared' e.target)
+    (hexported : ∀ e ∈ edges, e.source = c → exported e.target = exported' e.target) :
     nodePipes entries blocks provides augment edges c =
         nodePipes entries blocks provides' augment' edges c ∧
-      uses provides declared nodes edges c = uses provides' declared' nodes edges c := by
-  refine ⟨?_, uses_congr htargets hdeclared⟩
+      uses provides declared exported nodes edges c =
+        uses provides' declared' exported' nodes edges c := by
+  refine ⟨?_, uses_congr fun e he hs => ?_⟩
+  · have hself : selfPipe entries ((provides c).getD OMap.empty) =
+        selfPipe entries ((provides' c).getD OMap.empty) := by rw [hown]
+    simp only [nodePipes]
+    rw [hself, edgePipe_congr _ htargets haugment]
+  · unfold readable listedKeys narrow
+    rw [hdeclared e he hs, htargets e he hs, hexported e he hs]
+
+/-- A component's pipe and its `uses` read nothing of a target beyond the keys its connections may
+read. Where two builds agree on component `c`'s own provides, on what each of `c`'s connections may
+read of its target (`readable`), on which targets have provides at all, and on the bag a
+FeatureRecipe rendering once for its boundary adds for each of them, `c`'s pipe at every stage and
+its `uses` are the same in both, whatever else the targets publish. A key an exported component does
+not list is one of those: changing its value, or removing it, changes nothing for a component whose
+connections all reach that exported component. -/
+theorem noninterference_readable {entries : SelfEntries} {blocks : List AttachmentInjectBlock}
+    {nodes : List String} {edges : List Edge} {c : String}
+    {provides provides' : String → Option Bag} {augment augment' : Nat → Option Bag}
+    {declared : String → Option (List String)} {exported : String → OMap ExportedComponent}
+    (hr : EdgesReadable declared exported edges c)
+    (hown : provides c = provides' c)
+    (hbag : ∀ e ∈ edges, e.source = c → (provides e.target).isSome = (provides' e.target).isSome)
+    (hreads : ∀ e ∈ edges, e.source = c →
+      readable provides declared exported e = readable provides' declared exported e)
+    (haugment : ∀ e i, (e, i) ∈ edges.zipIdx → e.source = c → augment i = augment' i) :
+    nodePipes entries blocks provides augment edges c =
+        nodePipes entries blocks provides' augment' edges c ∧
+      uses provides declared exported nodes edges c =
+        uses provides' declared exported nodes edges c := by
+  refine ⟨?_, uses_congr hreads⟩
   have hself : selfPipe entries ((provides c).getD OMap.empty) =
       selfPipe entries ((provides' c).getD OMap.empty) := by rw [hown]
   simp only [nodePipes]
-  rw [hself, edgePipe_congr _ htargets haugment]
+  rw [hself, edgePipe_congr_readable _ hr hbag hreads haugment]
 
 /-! ## The uses projection -/
 
@@ -945,26 +1170,28 @@ structure AliasesUnique (nodes : List String) (edges : List Edge) (c : String) :
 
 /-- Where no two of component `c`'s connections to nodes share an alias, `uses` holds exactly those
 connections, in the graph's order: each under its alias, or its target where it carries none, with
-its target, its socket, and its target's provides narrowed to the target's declaration. -/
+its target, its socket, the exported component it reaches where it reaches one, and the provides it
+may read of its target (`readable`). -/
 theorem uses_projection {provides : String → Option Bag} {declared : String → Option (List String)}
-    {nodes : List String} {edges : List Edge} {c : String} (hu : AliasesUnique nodes edges c) :
-    (uses provides declared nodes edges c).entries =
+    {exported : String → OMap ExportedComponent} {nodes : List String} {edges : List Edge}
+    {c : String} (hu : AliasesUnique nodes edges c) :
+    (uses provides declared exported nodes edges c).entries =
       (edges.filter (projected nodes c)).map
-        (fun e => (connectionAlias e, useOf provides declared e)) := by
+        (fun e => (connectionAlias e, useOf provides declared exported e)) := by
   have hkeys : ((edges.filter (projected nodes c)).map
-      (fun e => (connectionAlias e, useOf provides declared e))).map Prod.fst =
+      (fun e => (connectionAlias e, useOf provides declared exported e))).map Prod.fst =
         (edges.filter (projected nodes c)).map connectionAlias := by
     simp [List.map_map]
   have hnd : (((edges.filter (projected nodes c)).map
-      (fun e => (connectionAlias e, useOf provides declared e))).map Prod.fst).Nodup := by
+      (fun e => (connectionAlias e, useOf provides declared exported e))).map Prod.fst).Nodup := by
     rw [hkeys]
     exact hu.distinct
-  have hfold : uses provides declared nodes edges c = foldSet OMap.empty
+  have hfold : uses provides declared exported nodes edges c = foldSet OMap.empty
       ((edges.filter (projected nodes c)).map
-        (fun e => (connectionAlias e, useOf provides declared e))) := by
+        (fun e => (connectionAlias e, useOf provides declared exported e))) := by
     unfold uses foldSet
     rw [List.foldl_map, List.foldl_filter]
-  have h := OMap.ext (m₁ := uses provides declared nodes edges c) (m₂ := ⟨_, hnd⟩) ?_ ?_
+  have h := OMap.ext (m₁ := uses provides declared exported nodes edges c) (m₂ := ⟨_, hnd⟩) ?_ ?_
   · exact congrArg OMap.entries h
   · rw [hfold, keys_foldSet, OMap.keys_empty, firstPositions_fresh [] _ (by simpa using hnd)]
     rfl

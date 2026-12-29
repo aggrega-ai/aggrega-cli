@@ -52,7 +52,7 @@ ordered map the edge pass reads only by key, so the order of none of them is ass
 - `placement`: by component identity, what the component's placement yields, as the edge pass reads
   the boundary placement (`BoundaryInfra`, a Go `map`) and walks the Release's boundaries along
   it.
-- `exports`: the alias table the export retarget reads, an ordered map. -/
+- `exports`: the alias table the retarget reads, an ordered map. -/
 structure Lookups where
   /-- The attachments' connection entries, by component identity. -/
   attachments : OMap (List FU)
@@ -72,10 +72,13 @@ def readNode (L : Lookups) (n : ConnectionNode) : ConnectionNode :=
 
 /-- The record's connection entries as the edge pass reads them through the lookups: every
 component in the composition's order, each with what the lookups give for its identity, and the
-alias table the lookups enumerate. The removed components are the record's: the edge pass resolves
-a target through the alias table alone. -/
+alias table the lookups enumerate. The module that wrote each alias, the removed components and what
+each component's Component exports are `C`'s: the edge pass asks each for a name, and enumerates
+none. -/
 def readThrough (L : Lookups) (C : Connections) : Connections :=
-  { nodes := C.nodes.map (readNode L), exports := L.exports, pruned := C.pruned }
+  { nodes := C.nodes.map (readNode L), exports := L.exports, exportWriters := C.exportWriters,
+    pruned := C.pruned,
+    exportedComponents := C.exportedComponents }
 
 /-- The composition's graph, its nodes and its edges, with the edge pass reading every finite map
 through the lookups `L`. The edges are `edgeLoop` over the connection entries `readThrough` reads;
@@ -199,7 +202,9 @@ private def lookupsIn (attachments : List (String × List FU)) (exports : List (
 private def twoNodes : Connections :=
   { nodes := [node "a" (OMap.empty.set "s" (.compact ["pub"])), node "b" OMap.empty]
     exports := OMap.empty
-    pruned := [] }
+    exportWriters := OMap.empty
+    pruned := []
+    exportedComponents := OMap.empty }
 
 /-- An edge's source, target, socket, alias and the surface it was written on. -/
 private def coords (e : Edge) : String × String × String × String × String :=

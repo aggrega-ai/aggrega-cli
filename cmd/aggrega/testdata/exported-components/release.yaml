@@ -1,0 +1,25 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: exported-components
+  environment: local
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate.yaml
+  manifest: ./manifest.yaml
+  boundaries:
+    cluster:
+      directory: ./dist/cluster
+      components:
+        suite: {}
+        reader:
+          # The Release wires a socket the Aggregate leaves unwired, to a
+          # component suite's type exports.
+          uses:
+            extras:
+              console:
+                target: suite.console
+        lister: {}
+        tools.suite: {}
+        tools.job: {}
+        suite.page: {}

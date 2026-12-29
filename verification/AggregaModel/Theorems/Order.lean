@@ -28,11 +28,40 @@ open Emission (ComponentsOnce nodesOf edgeLoop normalizeUses compactEdge verbose
 
 /-- The edge pass reads the alias table only by key. -/
 private theorem edgeLoop_congr {C₁ C₂ : Connections} (hn : C₁.nodes = C₂.nodes)
-    (he : ∀ k, C₁.exports.get? k = C₂.exports.get? k) : edgeLoop C₁ = edgeLoop C₂ := by
+    (he : ∀ k, C₁.exports.get? k = C₂.exports.get? k) (hp : C₁.pruned = C₂.pruned)
+    (hw : C₁.exportWriters = C₂.exportWriters)
+    (hx : C₁.exportedComponents = C₂.exportedComponents) : edgeLoop C₁ = edgeLoop C₂ := by
+  have hnode : Emission.isNode C₁ = Emission.isNode C₂ := by
+    funext t
+    simp only [Emission.isNode, hn]
+  have hcomp : Emission.isComponent C₁ = Emission.isComponent C₂ := by
+    funext t
+    simp only [Emission.isComponent, hnode, hp]
+  have hres : Emission.resolve C₁ = Emission.resolve C₂ := by
+    funext t
+    simp only [Emission.resolve, hnode, he]
+  have hexp : Emission.exportsOf C₁ = Emission.exportsOf C₂ := by
+    funext t
+    simp only [Emission.exportsOf, hx]
+  have howner : Emission.exportingOwner C₁ = Emission.exportingOwner C₂ := by
+    funext m t
+    simp only [Emission.exportingOwner, hcomp, hres]
+  have hwriter : Emission.writer C₁ = Emission.writer C₂ := by
+    funext m t
+    simp only [Emission.writer, hnode, he, hw]
+  have hscope : Emission.scope C₁ = Emission.scope C₂ := by
+    funext e
+    simp only [Emission.scope, hn]
+  have htarget : Emission.resolveTarget C₁ = Emission.resolveTarget C₂ := by
+    funext m t
+    simp only [Emission.resolveTarget, howner, hwriter, hres, hnode, hexp]
+  have haddressed : Emission.addressed C₁ = Emission.addressed C₂ := by
+    funext m t
+    unfold Emission.addressed
+    rw [howner, hwriter, hres]
   have hr : retarget C₁ = retarget C₂ := by
     funext e
-    simp only [retarget, Emission.resolve, Emission.isNode, hn, he]
-    rfl
+    simp only [retarget, hscope, htarget, haddressed]
   unfold edgeLoop
   rw [hn, hr]
 
@@ -48,6 +77,9 @@ private theorem edgeLoop_readThrough_perm {L₁ L₂ : Lookups} (h : L₁.Perm L
       OMap.lookup_perm h.placement L₁.placement.distinct
     simp only [readNode, ha, hp]
   · exact fun k => OMap.lookup_perm h.exports L₁.exports.distinct
+  · rfl
+  · rfl
+  · rfl
 
 private theorem readNode_recorded {C : Connections} (h : (C.nodes.map (·.id)).Nodup)
     {n : ConnectionNode} (hn : n ∈ C.nodes) : readNode (recorded C h) n = n := by
@@ -64,7 +96,8 @@ private theorem readThrough_recorded {C : Connections} (h : (C.nodes.map (·.id)
     List.map_congr_left (fun n hn => readNode_recorded h hn)
   rw [List.map_id] at hn
   show { nodes := C.nodes.map (readNode (recorded C h)), exports := C.exports,
-         pruned := C.pruned } = C
+         exportWriters := C.exportWriters, pruned := C.pruned,
+         exportedComponents := C.exportedComponents } = C
   rw [hn]
 
 /-- The composition's graph does not depend on the order in which any finite map the edge pass
@@ -120,7 +153,7 @@ composition's order, and for each its own dependency block, then its attachments
 blocks of the attachments its subsystems apply, then those of the attachments the Release's
 boundaries apply, each attachment's in order; then the edges the Release creates, for each
 component in the composition's order, socket by socket and alias by alias in author order, where an
-entry creates one and no authored block draws its connection; every edge through the export
+entry creates one and no authored block draws its connection; every edge through the
 retarget. Within a block, `normalizeUses` takes the sockets in author order and each socket's
 entries in author order. -/
 theorem edge_order {C : Connections} (hC : ComponentsOnce C) :
