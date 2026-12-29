@@ -553,6 +553,18 @@ type Connections struct {
 	Exports Pairs[string, string] `json:"exports"`
 	// Pruned is every component a false `active` removed.
 	Pruned List[string] `json:"pruned"`
+	// ExportedComponents is, for each component whose Component exports any, the
+	// components it exports, by name, in the order the Component declares them:
+	// what a target such as `suite.api` may name. It is left out where no
+	// component's Component exports one.
+	ExportedComponents Pairs[string, Pairs[string, ExportedComponent]] `json:"exportedComponents,omitempty"`
+}
+
+// ExportedComponent is one component a Component exports, with the provides
+// keys it lists for the connections that reach it. An absent list leaves them
+// every key the Component declares, and an empty one leaves them none.
+type ExportedComponent struct {
+	Provides *List[string] `json:"provides,omitempty"`
 }
 
 // ConnectionNode is the connection entries one component carries on each
@@ -621,10 +633,14 @@ type VerboseEntry struct {
 // Edge is one connection edge. A graph edge carries no authored or addressed
 // target and no origin surface, and holds them empty.
 type Edge struct {
-	Source                string `json:"source"`
-	Target                string `json:"target"`
-	AuthoredTarget        string `json:"authoredTarget"`
-	AddressedTarget       string `json:"addressedTarget"`
+	Source          string `json:"source"`
+	Target          string `json:"target"`
+	AuthoredTarget  string `json:"authoredTarget"`
+	AddressedTarget string `json:"addressedTarget"`
+	// ExportedComponent is the name of the component the target's Component
+	// exports that the edge reaches, left out where it reaches the whole
+	// component.
+	ExportedComponent     string `json:"exportedComponent,omitempty"`
 	Socket                string `json:"socket"`
 	Alias                 string `json:"alias"`
 	OriginFeature         string `json:"originFeature"`
@@ -714,11 +730,13 @@ type PipeSnapshot struct {
 	All        Bag                `json:"all"`
 }
 
-// UsesEntry is one connection as a node's templates read it.
+// UsesEntry is one connection as a node's templates read it. ExportedComponent
+// is left out where the connection reaches the whole component.
 type UsesEntry struct {
-	Target   string `json:"target"`
-	Socket   string `json:"socket"`
-	Provides Bag    `json:"provides"`
+	Target            string `json:"target"`
+	Socket            string `json:"socket"`
+	ExportedComponent string `json:"exportedComponent,omitempty"`
+	Provides          Bag    `json:"provides"`
 }
 
 // StampSnapshot is a node's pipe around the cross-boundary placeholder stamp: before
@@ -1480,12 +1498,28 @@ func UsesOf(uses types.OrderedMap[types.UsesSocketValue], payloads func(*types.I
 	return out
 }
 
+// ExportedComponentsOf copies the components a Component exports, in the order
+// it declares them, keeping a key list left out apart from one written empty.
+func ExportedComponentsOf(exported types.OrderedMap[types.ExportedComponent]) Pairs[string, ExportedComponent] {
+	out := make(Pairs[string, ExportedComponent], 0, exported.Len())
+	for name, component := range exported.All() {
+		var entry ExportedComponent
+		if component.Provides != nil {
+			keys := List[string](slices.Clone(component.Provides))
+			entry.Provides = &keys
+		}
+		out = append(out, Pair[string, ExportedComponent]{Key: name, Value: entry})
+	}
+	return out
+}
+
 // GraphEdgeOf copies a graph edge.
 func GraphEdgeOf(e types.IREdge) Edge {
 	inject := MappingOf(e.Inject)
 	return Edge{
 		Source:                e.Source,
 		Target:                e.Target,
+		ExportedComponent:     e.ExportedComponent,
 		Socket:                e.Socket,
 		Alias:                 e.Alias,
 		OriginFeature:         e.OriginFeature,

@@ -1126,7 +1126,8 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 // flattening met, the connection entries the edge pass of [BuildContext] reads
 // for each component — its own dependency block, its attachments', its
 // subsystems', its boundaries' and the Release's own entries — with the export
-// aliases and the removed components, and the edges the pass drew.
+// aliases, the removed components and what each component's Component exports,
+// and the edges the pass drew.
 //
 // Each surface is read through the reader the edge pass reads it through, so
 // the entries recorded are the entries the edges were drawn from.
@@ -1175,6 +1176,12 @@ func captureComposition(ctx context.Context, cfg BuildConfig, flat *flattenResul
 			}
 		}
 		connections.Nodes = append(connections.Nodes, entry)
+		if cfg.CatalogLookup.Component == nil {
+			continue
+		}
+		if component, found := cfg.CatalogLookup.Component(node.ComponentType); found && component.Spec.ExportedComponents.Len() > 0 {
+			connections.ExportedComponents.Set(nodeID, diffcapture.ExportedComponentsOf(component.Spec.ExportedComponents))
+		}
 	}
 	for alias, target := range declaredExports.All() {
 		connections.Exports.Set(alias, target)
@@ -1191,6 +1198,7 @@ func captureComposition(ctx context.Context, cfg BuildConfig, flat *flattenResul
 			Target:                e.Target,
 			AuthoredTarget:        e.AuthoredTarget,
 			AddressedTarget:       e.AddressedTarget,
+			ExportedComponent:     e.ExportedComponent,
 			Socket:                e.Socket,
 			Alias:                 e.Alias,
 			OriginFeature:         e.OriginFeature,

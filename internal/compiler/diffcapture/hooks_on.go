@@ -280,8 +280,11 @@ func Uses(ctx context.Context, node string, uses types.OrderedMap[types.Enriched
 		view := make(Pairs[string, UsesEntry], 0, uses.Len())
 		for alias, edge := range uses.All() {
 			view = append(view, Pair[string, UsesEntry]{
-				Key:   alias,
-				Value: UsesEntry{Target: edge.Target, Socket: edge.Socket, Provides: BagOf(edge.Provides)},
+				Key: alias,
+				Value: UsesEntry{
+					Target: edge.Target, Socket: edge.Socket,
+					ExportedComponent: edge.ExportedComponent, Provides: BagOf(edge.Provides),
+				},
 			})
 		}
 		setIn(&s.rec.Uses, node, view)

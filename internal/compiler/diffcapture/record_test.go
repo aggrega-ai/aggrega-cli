@@ -241,6 +241,62 @@ func TestDecodeRecordKeepsAnAbsentSectionApartFromAnEmptyOne(t *testing.T) {
 	}
 }
 
+// TestExportedComponentsOfKeepsAnAbsentListApartFromAnEmptyOne copies a
+// Component's exported components, one writing no provides, one writing an empty
+// list and one listing keys, and reads them back through a record: the three stay
+// apart, in the order the Component declares them.
+func TestExportedComponentsOfKeepsAnAbsentListApartFromAnEmptyOne(t *testing.T) {
+	var declared types.OrderedMap[types.ExportedComponent]
+	declared.Set("whole", types.ExportedComponent{Description: "every key"})
+	declared.Set("none", types.ExportedComponent{Provides: types.ProvidesList{}})
+	declared.Set("api", types.ExportedComponent{Provides: types.ProvidesList{"url", "port"}})
+
+	encoded, err := diffcapture.Record{
+		Format: diffcapture.Format, ID: "r",
+		Connections: &diffcapture.Connections{ExportedComponents: diffcapture.Pairs[string, diffcapture.Pairs[string, diffcapture.ExportedComponent]]{
+			{Key: "suite", Value: diffcapture.ExportedComponentsOf(declared)},
+		}},
+	}.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `"exportedComponents":[["suite",[["whole",{}],["none",{"provides":[]}],["api",{"provides":["url","port"]}]]]]`
+	if !bytes.Contains(encoded, []byte(want)) {
+		t.Errorf("the record holds %s; want it to hold %s", encoded, want)
+	}
+	record, err := diffcapture.DecodeRecord(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	suite, _ := record.Connections.ExportedComponents.Get("suite")
+	if whole, _ := suite.Get("whole"); whole.Provides != nil {
+		t.Errorf("a list left out decoded as %v; want it absent", *whole.Provides)
+	}
+	if none, _ := suite.Get("none"); none.Provides == nil || len(*none.Provides) != 0 {
+		t.Errorf("a list written empty decoded as %v; want it present and empty", none.Provides)
+	}
+}
+
+// TestRecordOmitsWhatNoExportedComponentNeeds encodes a record of a composition
+// whose Components export nothing: no member speaks of exported components, so
+// its bytes are those of a build that knows none.
+func TestRecordOmitsWhatNoExportedComponentNeeds(t *testing.T) {
+	encoded, err := diffcapture.Record{
+		Format: diffcapture.Format, ID: "r",
+		Connections:   &diffcapture.Connections{},
+		TopologyEdges: &diffcapture.List[diffcapture.Edge]{{Source: "app", Target: "db"}},
+		Uses: &diffcapture.Pairs[string, diffcapture.Pairs[string, diffcapture.UsesEntry]]{
+			{Key: "app", Value: diffcapture.Pairs[string, diffcapture.UsesEntry]{{Key: "db", Value: diffcapture.UsesEntry{Target: "db"}}}},
+		},
+	}.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(encoded, []byte("xportedComponent")) {
+		t.Errorf("the record of a composition without exported components names them: %s", encoded)
+	}
+}
+
 // pinnedTree is a value tree holding each shape a document's values take: a
 // nested mapping held by pointer and one held by value, an empty mapping, a
 // null, a list holding a mapping and a null, a map of another type, and
@@ -616,9 +672,10 @@ func drawRecord(t *rapid.T) diffcapture.Record {
 		return pairsOf(t, label, func(t *rapid.T, label string) diffcapture.Pairs[string, diffcapture.UsesEntry] {
 			return pairsOf(t, label, func(t *rapid.T, label string) diffcapture.UsesEntry {
 				return diffcapture.UsesEntry{
-					Target:   propgen.Key().Draw(t, label+".target"),
-					Socket:   propgen.Key().Draw(t, label+".socket"),
-					Provides: bag(t, label+".provides"),
+					Target:            propgen.Key().Draw(t, label+".target"),
+					Socket:            propgen.Key().Draw(t, label+".socket"),
+					ExportedComponent: propgen.Key().Draw(t, label+".exportedComponent"),
+					Provides:          bag(t, label+".provides"),
 				}
 			})
 		})
@@ -778,6 +835,11 @@ func drawConnections(t *rapid.T, label string) diffcapture.Connections {
 		}),
 		Exports: pairsOf(t, label+".exports", func(t *rapid.T, label string) string { return propgen.Key().Draw(t, label) }),
 		Pruned:  keyList(t, label+".pruned"),
+		ExportedComponents: pairsOf(t, label+".exportedComponents", func(t *rapid.T, label string) diffcapture.Pairs[string, diffcapture.ExportedComponent] {
+			return pairsOf(t, label, func(t *rapid.T, label string) diffcapture.ExportedComponent {
+				return diffcapture.ExportedComponent{Provides: optional(t, label+".provides", keyList)}
+			})
+		}),
 	}
 }
 
@@ -945,7 +1007,8 @@ func edges(t *rapid.T, label string) diffcapture.List[diffcapture.Edge] {
 		key := func(field string) string { return propgen.Key().Draw(t, label+"."+field) }
 		return diffcapture.Edge{
 			Source: key("source"), Target: key("target"), AuthoredTarget: key("authoredTarget"),
-			AddressedTarget: key("addressedTarget"), Socket: key("socket"), Alias: key("alias"),
+			AddressedTarget: key("addressedTarget"), ExportedComponent: key("exportedComponent"),
+			Socket: key("socket"), Alias: key("alias"),
 			OriginFeature: key("originFeature"), OriginFeatureInstance: key("originFeatureInstance"),
 			OriginSurface: key("originSurface"), OriginRelease: rapid.Bool().Draw(t, label+".originRelease"),
 			Inject: optional(t, label+".inject", mapping),
