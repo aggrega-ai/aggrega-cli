@@ -601,8 +601,20 @@ type ExportedComponent struct {
 	// connect to.
 	Description string `json:"description,omitempty" yaml:"description,omitempty"`
 	// Provides names the keys of the Component's provides that belong to this
-	// part; a connection to it reads those alone. Empty means every key.
-	Provides []string `json:"provides,omitempty" yaml:"provides,omitempty"`
+	// part; a connection to it reads those alone. A nil list means every key and
+	// an empty one means none.
+	Provides ProvidesList `json:"provides,omitzero" yaml:"provides,omitempty"`
+}
+
+// ProvidesList is an authored list of provides keys whose absence and whose
+// emptiness mean different things: a nil list was not written, an empty one says
+// that there are no keys. Both encodings keep the two apart.
+type ProvidesList []string
+
+// IsZero reports whether the list was not written. It is what the encoders ask
+// before leaving the field out, so a list written empty is written back empty.
+func (l ProvidesList) IsZero() bool {
+	return l == nil
 }
 
 // RecipeComponent is one entry of a Recipe's components: which of the workloads
