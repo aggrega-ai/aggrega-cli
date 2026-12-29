@@ -197,7 +197,7 @@ func renderNodeOutput() (rendercore.RenderNodeOutput, error) {
 	// render into them.
 	//
 	// The effective namespace reads the release annotations from the context.
-	declared, facts, report, err := helmcore.ReportEmittedByComponent(out.Files, helmcore.EffectiveNamespace(rendercore.NodeContextFromInput(in)), in.Components)
+	declared, facts, report, err := helmcore.ReportEmittedByComponent(out.Files, helmcore.EffectiveNamespace(rendercore.NodeContextFromInput(in)), in)
 	if err != nil {
 		return rendercore.RenderNodeOutput{}, err
 	}

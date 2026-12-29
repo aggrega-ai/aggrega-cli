@@ -70,7 +70,7 @@ func selections(pairs ...string) []rendercore.ComponentSelection {
 
 func sorted(t *testing.T, files []rendercore.RenderedFile, components []rendercore.ComponentSelection) ([]rendercore.RenderFact, *rendercore.ComponentReport) {
 	t.Helper()
-	_, facts, report, err := helmcore.ReportEmittedByComponent(files, "default", components)
+	_, facts, report, err := helmcore.ReportEmittedByComponent(files, "default", rendercore.RenderNodeInput{Components: components})
 	if err != nil {
 		t.Fatalf("ReportEmittedByComponent: %v", err)
 	}
@@ -188,7 +188,7 @@ func TestNoComponentsChangesNoBytes(t *testing.T) {
 	}
 	wantDeclared := `{"resource-names:Deployment--default":["web"],"resource-names:Service--default":["web"]}`
 	for _, components := range [][]rendercore.ComponentSelection{nil, {}} {
-		declared, facts, report, err := helmcore.ReportEmittedByComponent(files, "default", components)
+		declared, facts, report, err := helmcore.ReportEmittedByComponent(files, "default", rendercore.RenderNodeInput{Components: components})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -271,21 +271,106 @@ func TestComponentsReadACronJobAndABarePod(t *testing.T) {
 	}
 }
 
-func TestComponentsWithholdALabelASensitiveSelectorNames(t *testing.T) {
+// labelledDoc is a Deployment named web whose pod template carries the labels.
+func labelledDoc(labels string) string {
+	return "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  template:\n" +
+		"    metadata:\n      labels: {" + labels + "}\n    spec:\n      containers: []\n"
+}
+
+// reportOf is the report on files for one render's input.
+func reportOf(t *testing.T, files []rendercore.RenderedFile, in rendercore.RenderNodeInput) rendercore.ComponentReport {
+	t.Helper()
+	_, _, report, err := helmcore.ReportEmittedByComponent(files, "default", in)
+	if err != nil || report == nil {
+		t.Fatalf("report = %v, err = %v", report, err)
+	}
+	return *report
+}
+
+func TestComponentsKeepAValueAChartPutInALabelOutOfTheReport(t *testing.T) {
 	t.Parallel()
-	components := []rendercore.ComponentSelection{
-		{Name: "secret", Selector: "app=web", Sensitive: true},
-		{Name: "back", Selector: "tier=back,app!=worker,app!=migrate"},
+	ch := &chart.Chart{
+		Metadata:  &chart.Metadata{APIVersion: "v2", Name: "parts", Version: "0.1.0"},
+		Templates: []*common.File{{Name: "templates/a.yaml", Data: []byte(labelledDoc("app: web, note: {{ .Values.note }}"))}},
 	}
-	_, report := sorted(t, partsFiles(t), components)
-	lines := append(append([]string{}, report.Unassigned...), report.Shared...)
-	if len(lines) != 3 {
-		t.Fatalf("lines = %q", lines)
+	rendered, err := helmcore.RenderChart(context.Background(), ch, map[string]any{"note": "hunter2"}, nodeCtx("x", "in-memory"),
+		helmcore.NewHermeticValuesValidator(forbidFetch(t)))
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, line := range lines {
-		if !strings.Contains(line, "app="+redact.Placeholder()+", tier=back") || strings.Contains(line, "app=w") || strings.Contains(line, "app=m") {
-			t.Errorf("line = %q", line)
-		}
+	report := reportOf(t, filesOf(rendered), rendercore.RenderNodeInput{
+		Components: selections("api", "app=api"),
+		Node:       rendercore.IRNodeProjection{SensitiveRenderedKeys: map[string]string{"note": "infra.note"}},
+	})
+	hidden := redact.Placeholder()
+	want := []string{`Deployment "web" with pod labels app=` + hidden + `, note=` + hidden}
+	if !reflect.DeepEqual(report.Unassigned, want) {
+		t.Fatalf("unassigned = %q", report.Unassigned)
+	}
+}
+
+func TestComponentsWithholdEveryLabelValueWhereAnythingIsSensitive(t *testing.T) {
+	t.Parallel()
+	hidden := redact.Placeholder()
+	for name, mark := range map[string]func(*rendercore.RenderNodeInput){
+		"the values as a whole": func(in *rendercore.RenderNodeInput) { in.Node.SensitiveValues = true },
+		"a rendered key": func(in *rendercore.RenderNodeInput) {
+			in.Node.SensitiveRenderedKeys = map[string]string{"note": "infra.note"}
+		},
+		"the workload": func(in *rendercore.RenderNodeInput) {
+			in.WorkloadProjection = &rendercore.WorkloadProjection{SensitiveWorkload: true}
+		},
+		"an artifact entry": func(in *rendercore.RenderNodeInput) {
+			in.ArtifactsProjection = &rendercore.ArtifactsProjection{Entries: []rendercore.ArtifactProjectionEntry{
+				{Name: "plain.yaml"}, {Name: "marked.yaml", SensitiveContent: true},
+			}}
+		},
+		"a selection": func(in *rendercore.RenderNodeInput) { in.Components[0].Sensitive = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			// The first selection names no label any row's sentence carries, so a
+			// marked selection withholds no key.
+			in := rendercore.RenderNodeInput{Components: selections("none", "absent=1", "one", "app=web", "two", "app=web")}
+			mark(&in)
+			shared := reportOf(t, renderedFiles(t, "y", labelledDoc("app: web, note: hunter2")), in)
+			want := []string{`Deployment "web" in namespace "y", matched by components "one", "two", with pod labels app=` + hidden + `, note=` + hidden}
+			if !reflect.DeepEqual(shared.Shared, want) {
+				t.Errorf("shared = %q", shared.Shared)
+			}
+			in.Components = in.Components[:1]
+			unassigned := reportOf(t, renderedFiles(t, "y", labelledDoc("app: web, note: hunter2")), in)
+			want = []string{`Deployment "web" in namespace "y" with pod labels app=` + hidden + `, note=` + hidden}
+			if !reflect.DeepEqual(unassigned.Unassigned, want) {
+				t.Errorf("unassigned = %q", unassigned.Unassigned)
+			}
+		})
+	}
+}
+
+func TestComponentsWithholdALabelKeyOnlyASensitiveSelectorNames(t *testing.T) {
+	t.Parallel()
+	hidden := redact.Placeholder()
+	components := selections("secret", "hunter2=x,app=web", "plain", "app=api")
+	components[0].Sensitive = true
+	report := reportOf(t, renderedFiles(t, "", labelledDoc("app: web, hunter2: y")), rendercore.RenderNodeInput{Components: components})
+	want := []string{`Deployment "web" with pod labels app=` + hidden + `, ` + hidden + `=` + hidden}
+	if !reflect.DeepEqual(report.Unassigned, want) {
+		t.Fatalf("unassigned = %q", report.Unassigned)
+	}
+}
+
+func TestComponentsQuoteEveryLabelWhereNothingIsSensitive(t *testing.T) {
+	t.Parallel()
+	report := reportOf(t, renderedFiles(t, "", labelledDoc("app: web, note: hunter2")), rendercore.RenderNodeInput{
+		Components:          selections("api", "app=api"),
+		WorkloadProjection:  &rendercore.WorkloadProjection{},
+		ArtifactsProjection: &rendercore.ArtifactsProjection{Entries: []rendercore.ArtifactProjectionEntry{{Name: "plain.yaml"}}},
+		Node:                rendercore.IRNodeProjection{SensitiveRenderedKeys: map[string]string{}},
+	})
+	want := []string{`Deployment "web" with pod labels app=web, note=hunter2`}
+	if !reflect.DeepEqual(report.Unassigned, want) {
+		t.Fatalf("unassigned = %q", report.Unassigned)
 	}
 }
 
@@ -311,7 +396,7 @@ func TestComponentsKeepAServiceSpanningTwoForTheWholeNode(t *testing.T) {
 
 func TestComponentsRefuseASelectorThatDoesNotParse(t *testing.T) {
 	t.Parallel()
-	_, _, _, err := helmcore.ReportEmittedByComponent(partsFiles(t), "default", selections("api", "app in hidden"))
+	_, _, _, err := helmcore.ReportEmittedByComponent(partsFiles(t), "default", rendercore.RenderNodeInput{Components: selections("api", "app in hidden")})
 	if err == nil || !strings.Contains(err.Error(), `component "api"`) || strings.Contains(err.Error(), "hidden") {
 		t.Fatalf("err = %v", err)
 	}

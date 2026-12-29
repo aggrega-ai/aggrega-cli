@@ -6,6 +6,7 @@ package helmcore
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -50,15 +51,17 @@ type sortedWorkload struct {
 // Not seen: the documents [resourceMappings] cannot parse, and, for a Service,
 // the workloads another render of the same component emits.
 //
-// A label value whose key a sensitive selector names is replaced by the
-// placeholder in every sentence of the report, and no selector is quoted.
-func sortByComponent(resources []*yaml.Node, fallbackNamespace string, components []rendercore.ComponentSelection) ([]rendercore.RenderFact, rendercore.ComponentReport, error) {
+// No selector is quoted. Where withholdValues is set (see [carriesSensitive]),
+// every label value in a sentence of the report is the placeholder; a label key
+// that only a sensitive selector names is the placeholder too. The kind, the
+// name, the namespace and the other keys are written as the document has them.
+func sortByComponent(resources []*yaml.Node, fallbackNamespace string, components []rendercore.ComponentSelection, withholdValues bool) ([]rendercore.RenderFact, rendercore.ComponentReport, error) {
 	report := rendercore.ComponentReport{
 		Matched:    make([]int, len(components)),
 		Unassigned: []string{},
 		Shared:     []string{},
 	}
-	withheld, err := sensitiveLabelKeys(components)
+	keys, err := sensitiveOnlyKeys(components)
 	if err != nil {
 		return nil, report, err
 	}
@@ -85,7 +88,7 @@ func sortByComponent(resources []*yaml.Node, fallbackNamespace string, component
 		}
 		switch len(w.in) {
 		case 0:
-			report.Unassigned = append(report.Unassigned, describeWorkload(w, "", withheld))
+			report.Unassigned = append(report.Unassigned, describeWorkload(w, "", withholdValues, keys))
 		case 1:
 		default:
 			names := make([]string, len(w.in))
@@ -93,7 +96,7 @@ func sortByComponent(resources []*yaml.Node, fallbackNamespace string, component
 				names[n] = strconv.Quote(components[i].Name)
 			}
 			report.Shared = append(report.Shared,
-				describeWorkload(w, ", matched by components "+strings.Join(names, ", ")+",", withheld))
+				describeWorkload(w, ", matched by components "+strings.Join(names, ", ")+",", withholdValues, keys))
 		}
 		workloads = append(workloads, w)
 	}
@@ -187,23 +190,44 @@ func componentOfService(service *yaml.Node, fallbackNamespace string, workloads 
 	return in[0], true
 }
 
-// sensitiveLabelKeys is the label keys the sensitive selectors name, after every
-// selector has been read.
-func sensitiveLabelKeys(components []rendercore.ComponentSelection) (map[string]bool, error) {
-	keys := map[string]bool{}
+// carriesSensitive reports whether anything on a render's input is marked
+// sensitive: the values as a whole, a rendered key, the workload, an artifact
+// entry or a component's selector. A label can hold any of them, under any key
+// and by any route a template takes, so the report on such a render writes no
+// label value.
+func carriesSensitive(in rendercore.RenderNodeInput) bool {
+	if in.Node.SensitiveValues || len(in.Node.SensitiveRenderedKeys) > 0 {
+		return true
+	}
+	if in.WorkloadProjection != nil && in.WorkloadProjection.SensitiveWorkload {
+		return true
+	}
+	if in.ArtifactsProjection != nil && slices.ContainsFunc(in.ArtifactsProjection.Entries,
+		func(e rendercore.ArtifactProjectionEntry) bool { return e.SensitiveContent }) {
+		return true
+	}
+	return slices.ContainsFunc(in.Components, func(c rendercore.ComponentSelection) bool { return c.Sensitive })
+}
+
+// sensitiveOnlyKeys is the label keys that sensitive selectors name and no other
+// selector does, after every selector has been read.
+func sensitiveOnlyKeys(components []rendercore.ComponentSelection) (map[string]bool, error) {
+	sensitive, plain := map[string]bool{}, map[string]bool{}
 	for _, c := range components {
 		requirements, err := selector.Parse(c.Selector)
 		if err != nil {
 			return nil, unreadableSelectorErr(c.Name)
 		}
-		if !c.Sensitive {
-			continue
-		}
 		for _, r := range requirements {
-			keys[r.Key] = true
+			if c.Sensitive {
+				sensitive[r.Key] = true
+			} else {
+				plain[r.Key] = true
+			}
 		}
 	}
-	return keys, nil
+	maps.DeleteFunc(sensitive, func(key string, _ bool) bool { return plain[key] })
+	return sensitive, nil
 }
 
 // unreadableSelectorErr names the component whose selector does not parse, and
@@ -215,7 +239,7 @@ func unreadableSelectorErr(component string) error {
 // describeWorkload names one workload and its pod labels, in the order the
 // document writes them, for a sentence of the component report; matchedBy, where
 // not empty, stands between the two.
-func describeWorkload(w sortedWorkload, matchedBy string, withheld map[string]bool) string {
+func describeWorkload(w sortedWorkload, matchedBy string, withholdValues bool, withheldKeys map[string]bool) string {
 	metadata := childOf(w.root, "metadata")
 	var b strings.Builder
 	b.WriteString(scalarChildValue(w.root, "kind"))
@@ -230,8 +254,11 @@ func describeWorkload(w sortedWorkload, matchedBy string, withheld map[string]bo
 	b.WriteString(matchedBy)
 	var labels []string
 	for key, value := range w.labels.All() {
-		if withheld[key] {
+		if withholdValues {
 			value = redact.Placeholder()
+		}
+		if withheldKeys[key] {
+			key = redact.Placeholder()
 		}
 		labels = append(labels, key+"="+value)
 	}
