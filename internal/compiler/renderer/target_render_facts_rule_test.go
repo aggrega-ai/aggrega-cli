@@ -33,6 +33,28 @@ func targetFactsFR(block, text string, declaresTargets, declaresCallers bool) *t
 	return fr
 }
 
+// What a template reading the facts of its host's own components writes, off an element
+// and through a variable, and what a refusal taking the first for a connection's facts
+// says of the second. The rules over a caller's facts and over a target's share both.
+const (
+	hostComponentsOffTheDot     = `{{ range .context.components }}{{ .render_facts.pods }}{{ end }}`
+	hostComponentsByVariable    = `{{ range $name, $c := .context.components }}{{ $c.render_facts.pods }}{{ end }}`
+	hostComponentsAlternatePair = `[[ range .context.components ]][[ .render_facts.pods ]][[ end ]]`
+
+	variableForm              = "{{ range $name, $c := .context.components }} with $c.render_facts"
+	variableFormAlternatePair = "[[ range $name, $c := .context.components ]] with $c.render_facts"
+)
+
+// requireComponentsAdvice holds a refusal to what it says of the host's own components:
+// the advice given, or nothing where that is empty.
+func requireComponentsAdvice(t *testing.T, halt error, advice string) {
+	t.Helper()
+	if said := strings.Contains(halt.Error(), "$c.render_facts"); said != (advice != "") ||
+		!strings.Contains(halt.Error(), advice) {
+		t.Errorf("the refusal says of the host's own components other than %q: %v", advice, halt)
+	}
+}
+
 // TestTheTargetRenderFactsRuleIsReachedAndHalts is the invocation proof: one
 // template per row, driven through the production site, asserted against the
 // condition's own accessor — and against every other condition over a connection's
@@ -77,12 +99,9 @@ func TestTheTargetRenderFactsRuleIsReachedAndHalts(t *testing.T) {
 	const callersFacts = `{{ range .context.used_by }}{{ .render_facts }}{{ end }}`
 	const inRangeAlternatePair = `[[ range .context.uses ]][[ .render_facts ]][[ end ]]`
 	const targets = `{{ range .context.uses }}{{ .target }}{{ end }}`
-	const componentsOffTheDot = targets + `{{ range .context.components }}{{ .render_facts.pods }}{{ end }}`
-	const componentsByVariable = targets + `{{ range $name, $c := .context.components }}{{ $c.render_facts.pods }}{{ end }}`
-	const componentsAlternatePair = `[[ range .context.uses ]][[ .target ]][[ end ]]` +
-		`[[ range .context.components ]][[ .render_facts.pods ]][[ end ]]`
-	const variableForm = "{{ range $name, $c := .context.components }} with $c.render_facts"
-	const variableFormAlternatePair = "[[ range $name, $c := .context.components ]] with $c.render_facts"
+	const componentsOffTheDot = targets + hostComponentsOffTheDot
+	const componentsByVariable = targets + hostComponentsByVariable
+	const componentsAlternatePair = `[[ range .context.uses ]][[ .target ]][[ end ]]` + hostComponentsAlternatePair
 	alternatePair := [2]string{"[[", "]]"}
 
 	undeclared := ErrTargetRenderFactsNotDeclared
@@ -213,10 +232,7 @@ func TestTheTargetRenderFactsRuleIsReachedAndHalts(t *testing.T) {
 			if !strings.Contains(halt.Error(), tc.field) {
 				t.Errorf("the refusal does not name the field %q it was written in: %v", tc.field, halt)
 			}
-			if said := strings.Contains(halt.Error(), "$c.render_facts"); said != (tc.advice != "") ||
-				!strings.Contains(halt.Error(), tc.advice) {
-				t.Errorf("the refusal says of the host's own components other than %q: %v", tc.advice, halt)
-			}
+			requireComponentsAdvice(t, halt, tc.advice)
 			t.Logf("REFUSED %s -> %v", tc.name, halt)
 		})
 	}

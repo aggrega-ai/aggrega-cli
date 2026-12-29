@@ -1692,7 +1692,8 @@ var AttachmentTemplateReadsNoHostRenderedName = constraint.Check[
 //
 // Its detail carries the offending reference bare and the field it was written in
 // captioned, so an author whose position stops at the block holding an artifacts
-// entry is still told which entry.
+// entry is still told which entry. Its advice is [hostComponentFactsAdvice]'s, for a
+// reading that may be one of the host's own components'.
 var AttachmentTemplateReadsCallerRenderFactsDeclared = constraint.Check[
 	constraint.DescribedView,
 	constraint.NodeAttachmentTemplateFieldSubject,
@@ -1717,15 +1718,14 @@ var AttachmentTemplateReadsCallerRenderFactsDeclared = constraint.Check[
 			delims := v.AttachmentProviderArtifactTemplateDelimiters(s.NodeID(), s.AttachmentName())
 			left, right = delims.Left, delims.Right
 		}
-		ref, reads := attachmentTemplateCallerRenderFactsReference(
-			v.AttachmentAuthoredTemplateText(s.NodeID(), s.AttachmentName(), s.TemplateField()),
-			left, right,
-		)
+		text := v.AttachmentAuthoredTemplateText(s.NodeID(), s.AttachmentName(), s.TemplateField())
+		ref, reads := attachmentTemplateCallerRenderFactsReference(text, left, right)
 		if !reads {
 			return nil
 		}
-		return []constraint.Objection{s.RaiseWith(
+		return []constraint.Objection{s.RaiseWithAdvice(
 			ErrCallerRenderFactsNotDeclared(),
+			hostComponentFactsAdvice(ref, text, left, right),
 			constraint.Uncaptioned(ref),
 			constraint.Captioned("written in", s.TemplateField()),
 		)}
@@ -1769,7 +1769,9 @@ var AttachmentTemplateReadsCallerRenderFactsDeclared = constraint.Check[
 // refuses any reference to the connection list.
 //
 // Its detail carries the offending reference bare and the field it was written in
-// captioned, which names the step by its id.
+// captioned, which names the step by its id. Its advice is
+// [hostComponentFactsAdvice]'s, for a reading that may be one of the host's own
+// components'.
 var AttachmentPipelineStepReadsNoCallerRenderFacts = constraint.Check[
 	constraint.DescribedView,
 	constraint.NodeAttachmentTemplateFieldSubject,
@@ -1791,15 +1793,14 @@ var AttachmentPipelineStepReadsNoCallerRenderFacts = constraint.Check[
 			delims := v.AttachmentProviderArtifactTemplateDelimiters(s.NodeID(), s.AttachmentName())
 			left, right = delims.Left, delims.Right
 		}
-		ref, reads := attachmentTemplateCallerRenderFactsReference(
-			v.AttachmentAuthoredTemplateText(s.NodeID(), s.AttachmentName(), s.TemplateField()),
-			left, right,
-		)
+		text := v.AttachmentAuthoredTemplateText(s.NodeID(), s.AttachmentName(), s.TemplateField())
+		ref, reads := attachmentTemplateCallerRenderFactsReference(text, left, right)
 		if !reads {
 			return nil
 		}
-		return []constraint.Objection{s.RaiseWith(
+		return []constraint.Objection{s.RaiseWithAdvice(
 			ErrPipelineStepReadsCallerRenderFacts(),
+			hostComponentFactsAdvice(ref, text, left, right),
 			constraint.Uncaptioned(ref),
 			constraint.Captioned("written in", s.TemplateField()),
 		)}
@@ -2061,14 +2062,15 @@ func targetRenderFactsReference(refs []string) (string, bool) {
 	return "", false
 }
 
-// hostComponentFactsAdvice is what a refused reading of a target's render facts tells
-// an author who meant the facts of the host's own components: how to spell that read so
-// that it is not taken for a connection's. It never sends that author to the
+// hostComponentFactsAdvice is what a refused reading of a connection's render facts, a
+// caller's or a target's, tells an author who meant the facts of the host's own
+// components: how to spell that read so that it is not taken for a connection's. The
+// rules over both ends of a connection raise with it. It never sends that author to the
 // declaration, which renders the attachment after every node and hands it facts it did
 // not ask for.
 //
 // It is empty where the reading cannot be one of a component's: where the reference
-// names a connection itself, and where the template does not read
+// names the connections themselves, and where the template does not read
 // `.context.components`. left and right are the pair the field is written with, so the
 // advice spells the action as the author has to.
 func hostComponentFactsAdvice(ref, text, left, right string) string {

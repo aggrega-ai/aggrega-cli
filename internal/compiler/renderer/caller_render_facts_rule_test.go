@@ -131,6 +131,12 @@ func callerFactsFR(block, text string, declares bool) *types.FeatureRecipe {
 // observable: a reading spelled in that pair halts, and the usual pair's spelling
 // of the same reading is plain text there and is admitted. Read with the wrong
 // pair, both rows flip.
+//
+// The rows over the host's own components hold the matcher's limit and the way round
+// it: their facts read off an element beside the connections are refused, and the
+// refusal spells the variable form, in the pair the field is written with; that form is
+// admitted; and a caller's facts read in a loop are refused beside it all the same. A
+// refusal over a template that reads no component does not mention them.
 func TestTheCallerRenderFactsRuleIsReachedAndHalts(t *testing.T) {
 	t.Parallel()
 
@@ -138,6 +144,10 @@ func TestTheCallerRenderFactsRuleIsReachedAndHalts(t *testing.T) {
 	const byIndex = `{{ (index .context.used_by 0).render_facts.pod_labels }}`
 	const hostOwn = `{{ range .context.render_facts.pod_labels }}{{ .name }}{{ end }}`
 	const inRangeAlternatePair = `[[ range .context.used_by ]][[ .render_facts ]][[ end ]]`
+	const callers = `{{ range .context.used_by }}{{ .component_id }}{{ end }}`
+	const componentsOffTheDot = callers + hostComponentsOffTheDot
+	const componentsByVariable = callers + hostComponentsByVariable
+	const componentsAlternatePair = `[[ range .context.used_by ]][[ .component_id ]][[ end ]]` + hostComponentsAlternatePair
 	alternatePair := [2]string{"[[", "]]"}
 
 	undeclared := ErrCallerRenderFactsNotDeclared
@@ -153,7 +163,23 @@ func TestTheCallerRenderFactsRuleIsReachedAndHalts(t *testing.T) {
 		want     func() cerrors.Identity // nil: admitted
 		wantRef  string
 		field    string
+		advice   string // what the refusal says of the host's own components; "": nothing
 	}{
+		{name: "an artifacts entry reading its host's components off an element beside the connections", block: "artifacts",
+			text: componentsOffTheDot, want: undeclared, wantRef: ".render_facts.pods", field: "artifacts[probe.yaml]", advice: variableForm},
+		{name: "the same reading in the pair its provider declares", block: "artifacts", text: componentsAlternatePair, pair: alternatePair,
+			want: undeclared, wantRef: ".render_facts.pods", field: "artifacts[probe.yaml]", advice: variableFormAlternatePair},
+		{name: "an artifacts entry reading its host's components through a variable", block: "artifacts", text: componentsByVariable},
+		{name: "each caller's facts read beside the host's components through a variable", block: "artifacts",
+			text: componentsByVariable + inRange, want: undeclared, wantRef: ".render_facts", field: "artifacts[probe.yaml]", advice: variableForm},
+		{name: "a pipeline step gate reading its host's components off an element beside the connections", block: "pipeline-when",
+			text: componentsOffTheDot, want: inAStep, wantRef: ".render_facts.pods", field: "pipeline[patch].when", advice: variableForm},
+		{name: "a pipeline step input reading them so under a FeatureRecipe that declares the callers' read", block: "pipeline-with",
+			text: componentsOffTheDot, declares: true,
+			want: inAStep, wantRef: ".render_facts.pods", field: "pipeline[patch].with", advice: variableForm},
+		{name: "a pipeline step gate reading its host's components through a variable", block: "pipeline-when", text: componentsByVariable},
+		{name: "a pipeline step gate reading each caller's facts beside them", block: "pipeline-when",
+			text: componentsByVariable + inRange, want: inAStep, wantRef: ".render_facts", field: "pipeline[patch].when", advice: variableForm},
 		{name: "an artifacts entry reading each caller's facts in the pair its provider declares",
 			block: "artifacts", text: inRangeAlternatePair, pair: alternatePair,
 			want: undeclared, wantRef: ".render_facts", field: "artifacts[probe.yaml]"},
@@ -232,6 +258,7 @@ func TestTheCallerRenderFactsRuleIsReachedAndHalts(t *testing.T) {
 			if !strings.Contains(halt.Error(), tc.field) {
 				t.Errorf("the refusal does not name the field %q it was written in: %v", tc.field, halt)
 			}
+			requireComponentsAdvice(t, halt, tc.advice)
 			t.Logf("REFUSED %s -> %v", tc.name, halt)
 		})
 	}
