@@ -612,6 +612,19 @@ var errProvidesKeyNotDeclared = cerrors.Register("provides-key-not-declared", ce
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
+// ErrRecipeComponentsMismatch marks a Recipe whose spec.components disagrees
+// with the Component it realizes (an exported component left out, a uses entry
+// naming neither a socket nor a component beside it or naming both, a socket no
+// component uses), and a Component whose exported component lists a provides key
+// the Component does not declare.
+func ErrRecipeComponentsMismatch() cerrors.Identity { return errRecipeComponentsMismatch }
+
+var errRecipeComponentsMismatch = cerrors.Register("recipe-components-mismatch", cerrors.Meta{
+	ShortCode: "E0398",
+	Message:   "a Component's exported components or a Recipe's components do not agree with the Component's contract",
+	RulePlace: cerrors.RuleOverAuthoredInput(),
+})
+
 // ErrUnreadParameter marks an ADVISORY finding, not a halt: a parameter the
 // Aggregate declares that no reference in the Aggregate's own text reads.
 // Declaring a parameter nothing reads is legal — the compiler does not police

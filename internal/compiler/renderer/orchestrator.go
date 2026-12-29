@@ -1102,6 +1102,9 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	// methods with its own rules asked between them.
 	stage := bindRecipes(graph, recipeLookup)
 	nodeRecipes, nodeIDs := stage.recipes, stage.nodeIDs
+	if err := stage.checkComponentContracts(input.CatalogLookup, recipeLookup); err != nil {
+		return nil, err
+	}
 
 	// Ask each node's own provider what name it will give the resources it renders
 	// for that node, before anything is evaluated.

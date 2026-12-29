@@ -453,6 +453,14 @@ func validateComponentEntity(res *EntityResult, wsRoot, cacheDir string, dirs, n
 		return fmt.Errorf("pillars: %w", errors.Join(errs...))
 	}
 	res.Diagnostics = append(res.Diagnostics, "Pillars: valid")
+	// The contract is read merged. A base the catalog directories do not hold
+	// leaves it unmerged, which the note above already says.
+	merged, _ := validator.ResolveComponentExtends(comp, func(uri string) (types.Component, bool) {
+		return cat.CatalogLookup().Component(uri)
+	})
+	if errs := resolver.ExportedComponentsRefusals(path, merged, schemaLibraries); len(errs) > 0 {
+		return fmt.Errorf("contract: %w", errors.Join(errs...))
+	}
 	res.Valid = true
 	return nil
 }
@@ -684,6 +692,10 @@ func validateRecipeEntity(ctx context.Context, res *EntityResult, wsRoot, cacheD
 		// adds no condition: the message and what the failure matches are unchanged.
 		return closure.NewUnresolvedEntityError(rec.Spec.Implements, closure.KindComponent,
 			fmt.Errorf("render: implements target %q not found in catalog", rec.Spec.Implements))
+	}
+
+	if errs := resolver.RecipeComponentsRefusals(path, &rec, comp, lookup.SchemaLibraries); len(errs) > 0 {
+		return fmt.Errorf("contract: %w", errors.Join(errs...))
 	}
 
 	recipeURI := catalog.RecipeMappingURI(rec.Metadata.Name, rec.Metadata.Version)

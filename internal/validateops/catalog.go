@@ -18,6 +18,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/compactform"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator/declaredselector"
 	"github.com/aggrega-ai/aggrega-cli/pkg/validator/envelope"
@@ -33,6 +34,9 @@ import (
 // advisory lines (schema-pillar overlap, narrowing-on-extend) in deterministic
 // order. A load failure is returned as the function's error, not in this result.
 //
+// ContractErrs carries each disagreement between a Component's exported
+// components or a Recipe's components and the Component's contract.
+//
 // SelectorErrs carries one error per label selector a Component or Feature
 // document under the catalog directories declares on a dependency socket or an
 // attachment slot that the selector grammar refuses, each naming its document,
@@ -41,6 +45,7 @@ import (
 type CatalogResult struct {
 	Valid         bool
 	ExtendsErrs   []error
+	ContractErrs  []error
 	SelectorErrs  []error
 	OCICollision  error
 	InputKindErrs []error
@@ -56,8 +61,8 @@ type CatalogResult struct {
 // where a broken catalog entity is meant to surface.
 //
 // It halts at the first failing category and reports that category's full detail
-// in the result; the categories are checked in order (extends, selector,
-// oci-location, input-kind). A catalog that cannot load at all is returned as an
+// in the result; the categories are checked in order (extends, contract,
+// selector, oci-location, input-kind). A catalog that cannot load at all is returned as an
 // error. The
 // caller supplies the already-resolved workspace root, cache directory, catalog
 // search directories, and the part of them somebody named.
@@ -99,6 +104,9 @@ func ValidateCatalog(ctx context.Context, wsRoot, cacheDir string, dirs, named [
 		}
 		return CatalogResult{ExtendsErrs: errs}, nil
 	}
+	if errs := componentContractRefusals(cat); len(errs) > 0 {
+		return CatalogResult{ContractErrs: errs}, nil
+	}
 	if errs := declaredSelectorRefusals(wsRoot, cacheDir, dirs, named); len(errs) > 0 {
 		return CatalogResult{SelectorErrs: errs}, nil
 	}
@@ -124,6 +132,36 @@ func ValidateCatalog(ctx context.Context, wsRoot, cacheDir string, dirs, named [
 	// A fresh slice: the lint accessor may hand back the catalog's own.
 	notices := append(append([]string(nil), cat.LintWarnings()...), schemaNotices...)
 	return CatalogResult{Valid: true, Notices: notices}, nil
+}
+
+// componentContractRefusals holds every Component's exported components, and
+// every Recipe's components, to the Component's contract, Components first and
+// then Recipes, each in identity order. A Recipe is held to the Component its
+// spec.implements resolves to; one resolving to none is reported where
+// references are resolved. cat is read after its extends chains are merged.
+func componentContractRefusals(cat *catalog.Catalog) []error {
+	lookup := cat.CatalogLookup()
+	var errs []error
+	componentKeys := make([]string, 0, len(cat.Components))
+	for k := range cat.Components {
+		componentKeys = append(componentKeys, k)
+	}
+	sort.Strings(componentKeys)
+	for _, k := range componentKeys {
+		errs = append(errs, resolver.ExportedComponentsRefusals("", cat.Components[k], lookup.SchemaLibraries)...)
+	}
+	recipeKeys := make([]string, 0, len(cat.Recipes))
+	for k := range cat.Recipes {
+		recipeKeys = append(recipeKeys, k)
+	}
+	sort.Strings(recipeKeys)
+	for _, k := range recipeKeys {
+		recipe := cat.Recipes[k]
+		if component, found := lookup.Component(recipe.Spec.Implements); found {
+			errs = append(errs, resolver.RecipeComponentsRefusals("", &recipe, component, lookup.SchemaLibraries)...)
+		}
+	}
+	return errs
 }
 
 // catalogSchemaNotices is the x-aggrega-* discouragement over every Component's

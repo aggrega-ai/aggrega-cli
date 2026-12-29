@@ -138,6 +138,9 @@ func EvaluateRecipeAssertionStage(
 		return nil
 	}
 	s := bindRecipes(graph, recipeLookup)
+	if err := s.checkComponentContracts(catalogLookup, recipeLookup); err != nil {
+		return err
+	}
 	if err := s.askRenderedNames(ctx, engineFactory); err != nil {
 		return err
 	}

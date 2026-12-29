@@ -5478,6 +5478,70 @@ func (NormalizedViewBase) MappedRecipeImplements(tier string, reference string) 
 	panic("this view does not carry mapped-recipe-implements, which is read from resolver.MappedRecipeImplements(catalog, tier, reference); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
+// RecipeComponentNames panics. This view does not carry
+// recipe-component-names, which is read from types.RecipeSpec.Components;
+// it refuses instead of answering empty, because an empty result is also
+// the truthful answer for a document that declares none, so nothing
+// downstream could tell the two apart and a rule invoked once per item
+// over an empty set would read as having run and approved.
+func (NormalizedViewBase) RecipeComponentNames(document string) []string {
+	panic("this view does not carry recipe-component-names, which is read from types.RecipeSpec.Components; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
+// RecipeComponentUses panics. This view does not carry
+// recipe-component-uses, which is read from types.RecipeComponent.Uses; it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
+func (NormalizedViewBase) RecipeComponentUses(document string, component string) []string {
+	panic("this view does not carry recipe-component-uses, which is read from types.RecipeComponent.Uses; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
+// HeldComponentExports panics. This view does not carry
+// held-component-exports, which is read from
+// types.ComponentSpec.ExportedComponents; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
+func (NormalizedViewBase) HeldComponentExports(document string) []string {
+	panic("this view does not carry held-component-exports, which is read from types.ComponentSpec.ExportedComponents; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
+// HeldComponentSockets panics. This view does not carry
+// held-component-sockets, which is read from
+// types.ComponentSpec.UsesSchema; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
+func (NormalizedViewBase) HeldComponentSockets(document string) []string {
+	panic("this view does not carry held-component-sockets, which is read from types.ComponentSpec.UsesSchema; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
+// HeldComponentExportProvides panics. This view does not carry
+// held-component-export-provides, which is read from
+// types.ExportedComponent.Provides; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
+func (NormalizedViewBase) HeldComponentExportProvides(document string, export string) []string {
+	panic("this view does not carry held-component-export-provides, which is read from types.ExportedComponent.Provides; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
+// HeldComponentProvidesKeys panics. This view does not carry
+// held-component-provides-keys, which is read from
+// resolver.ComponentProvidesKeys(component, libraries); it refuses instead
+// of answering empty, because an empty result is also the truthful answer
+// for a document that declares none, so nothing downstream could tell the
+// two apart and a rule invoked once per item over an empty set would read
+// as having run and approved.
+func (NormalizedViewBase) HeldComponentProvidesKeys(document string) []string {
+	panic("this view does not carry held-component-provides-keys, which is read from resolver.ComponentProvidesKeys(component, libraries); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
 // MappedTypeExtendsAncestry panics. This view does not carry
 // mapped-type-extends-ancestry, which is read from
 // resolver.CatalogLookup.ComponentAncestry(componentType); it refuses
@@ -7913,6 +7977,12 @@ type PluginDocumentFacts interface {
 // and a second copy would be the one that drifts.
 type CatalogStageFacts interface {
 	MappedRecipeImplements(tier string, reference string) (string, bool)
+	RecipeComponentNames(document string) []string
+	RecipeComponentUses(document string, component string) []string
+	HeldComponentExports(document string) []string
+	HeldComponentSockets(document string) []string
+	HeldComponentExportProvides(document string, export string) []string
+	HeldComponentProvidesKeys(document string) []string
 	MappedTypeExtendsAncestry(componentType string) ([]string, bool)
 	CatalogFeaturePresent(featureType string) bool
 	CompiledFeatureSchema(featureType string) (map[string]any, bool)

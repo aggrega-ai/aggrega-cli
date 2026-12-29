@@ -689,6 +689,9 @@ func catalogDiagnostics(res validateops.CatalogResult) []string {
 	for _, e := range res.ExtendsErrs {
 		diags = append(diags, "extends: "+e.Error())
 	}
+	for _, e := range res.ContractErrs {
+		diags = append(diags, "contract: "+cerrors.HeadedCauseChain(e))
+	}
 	for _, e := range res.SelectorErrs {
 		diags = append(diags, "selector: "+cerrors.HeadedCauseChain(e))
 	}

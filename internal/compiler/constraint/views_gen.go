@@ -2345,6 +2345,74 @@ type CatalogView interface {
 	// source-field: resolver.MappedRecipeImplements(catalog, tier, reference)
 	MappedRecipeImplements(tier string, reference string) (string, bool)
 
+	// RecipeComponentNames are the names the presented Recipe declares under
+	// spec.components, in author order.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Components
+	RecipeComponentNames(document string) []string
+
+	// RecipeComponentUses is the uses list one component of the presented
+	// Recipe declares, as written.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document,
+	// component: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeComponent.Uses
+	RecipeComponentUses(document string, component string) []string
+
+	// HeldComponentExports are the names the Component the presented document
+	// is held to lists under spec.exportedComponents, inherited ones first.
+	// The Component a Recipe is held to is the one it realizes; a Component is
+	// held to itself.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentSpec.ExportedComponents
+	HeldComponentExports(document string) []string
+
+	// HeldComponentSockets are the sockets the Component the presented
+	// document is held to declares, inherited ones included, in author order.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentSpec.UsesSchema
+	HeldComponentSockets(document string) []string
+
+	// HeldComponentExportProvides is the provides list one exported component
+	// of that Component declares, as written.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document,
+	// export: the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ExportedComponent.Provides
+	HeldComponentExportProvides(document string, export string) []string
+
+	// HeldComponentProvidesKeys are the names that Component's own contract
+	// declares under provides, resolved and sorted.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per
+	// document. These are not the accessor's parameters, which are document:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.ComponentProvidesKeys(component, libraries)
+	HeldComponentProvidesKeys(document string) []string
+
 	// MappedTypeExtendsAncestry are the mapping keys of every base a component
 	// type descends from, nearest parent first, and whether the chain could be
 	// walked at all.

@@ -47,6 +47,8 @@ type manifestCatalogView struct {
 	// fact another authored kind carries.
 	manifestDocumentView
 
+	noComponentContractFacts
+
 	// catalog is how a Feature a binding targets is reached.
 	catalog CatalogLookup
 

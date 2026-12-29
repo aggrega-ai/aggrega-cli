@@ -216,6 +216,9 @@ func mergeComponent(parent, child types.Component) types.Component {
 	out.Spec.CrossPillarKeys = concatDedupeString(parent.Spec.CrossPillarKeys, child.Spec.CrossPillarKeys)
 	out.Spec.UsesSchema = mergeUsesSchema(parent.Spec.UsesSchema, child.Spec.UsesSchema)
 
+	out.Spec.ExportedComponents = mergeExportedComponents(
+		parent.Spec.ExportedComponents, child.Spec.ExportedComponents)
+
 	out.Spec.Assertions = mergeAssertions(parent.Spec.Assertions, child.Spec.Assertions)
 	return out
 }
@@ -375,6 +378,22 @@ func concatDedupeString(parent, child []string) []string {
 // Same semantics as mergeUsesSchema.
 func mergeFeaturesSchema(parent, child types.OrderedMap[types.AttachmentSlot]) types.OrderedMap[types.AttachmentSlot] {
 	out := types.OrderedMap[types.AttachmentSlot]{}
+	for k, v := range parent.All() {
+		out.Set(k, v)
+	}
+	for k, v := range child.All() {
+		out.Set(k, v)
+	}
+	return out
+}
+
+// mergeExportedComponents overlays parent and child exportedComponents. The
+// parent's names come first in author order, then the child's new ones; a name
+// both declare takes the child's entry whole.
+func mergeExportedComponents(
+	parent, child types.OrderedMap[types.ExportedComponent],
+) types.OrderedMap[types.ExportedComponent] {
+	out := types.OrderedMap[types.ExportedComponent]{}
 	for k, v := range parent.All() {
 		out.Set(k, v)
 	}

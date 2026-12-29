@@ -146,8 +146,8 @@ func reportCatalogPasses(ctx context.Context, rw *workspaceconfig.ResolvedWorksp
 
 // renderCatalogWide renders one whole-catalog result and returns its verdict. It
 // halts loudly on any schema-pillar violation, unresolvable or invalid library,
-// extends-resolution failure, socket or slot selector the selector grammar
-// refuses, location collision, or input-kind capability error, checked in that
+// extends-resolution failure, disagreement over a Component's exported or a
+// Recipe's components, socket or slot selector the selector grammar refuses, location collision, or input-kind capability error, checked in that
 // halt-at-first order: loadErr, a catalog that could not be loaded, is the failure
 // itself; otherwise the first failing category of res is, and a passing res writes
 // its notices and the success summary. Advisory and error diagnostics are written
@@ -163,6 +163,12 @@ func renderCatalogWide(res validateops.CatalogResult, loadErr error, diagOut, ou
 			fmt.Fprint(diagOut, releaseFinding("extends", e))
 		}
 		return fmt.Errorf("catalog validation failed: %d extends resolution error(s)", len(res.ExtendsErrs))
+	}
+	if len(res.ContractErrs) > 0 {
+		for _, e := range res.ContractErrs {
+			fmt.Fprintf(diagOut, "  contract: %s\n", cerrors.HeadedCauseChain(e))
+		}
+		return fmt.Errorf("catalog validation failed: %d component contract error(s)", len(res.ContractErrs))
 	}
 	if len(res.SelectorErrs) > 0 {
 		for _, e := range res.SelectorErrs {
