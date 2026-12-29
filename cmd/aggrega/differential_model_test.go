@@ -968,9 +968,8 @@ func TestDifferentialModelAgreesOverGeneratedCompositions(t *testing.T) {
 }
 
 // exportedTargetTypes are the Components a composition of exportedTarget names:
-// a suite exporting three components, one listing the keys its connections read,
-// one with an empty list and one with none, a store exporting nothing, and the
-// consumer.
+// a suite exporting a component that lists the keys its connections read, one with
+// an empty list and one with no list, a store exporting nothing, and the consumer.
 var exportedTargetTypes = map[string]string{
 	"core/suite:1.0.0": `apiVersion: aggrega.ai/v1beta1
 kind: Component
@@ -1034,8 +1033,8 @@ func (w targetWriter) String() string {
 
 // exportedTarget is the composition whose one connection is written with target,
 // in the document writer says. It holds the suites `dify` and `own`, a removed one
-// `off`, a store `db`, and three modules, two of them bearing the name of a suite
-// beside them:
+// `off`, a store `db`, and these modules, `dify` and `own` each bearing the name of
+// a suite beside it:
 //
 //   - `m` holds a suite `dify` and a removed one of its own. It publishes the
 //     first whole, one component it exports and a name it does not export, and the
