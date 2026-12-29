@@ -78,6 +78,20 @@ func TestExtractNodeBaseContext_UsesKeysEveryConnectionByAliasUnderItsSocket(t *
 			}}},
 		},
 		{
+			name: "a connection to an exported component names it beside the whole component",
+			edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
+				{Source: "router", Target: "suite", Socket: "apis", Alias: "api", ExportedComponent: "api", SocketDeclaration: types.SocketDeclarationDeclared},
+				{Source: "router", Target: "suite", Socket: "apis", Alias: "whole", SocketDeclaration: types.SocketDeclarationDeclared},
+			}...)...),
+			want: map[string]any{"apis": map[string]any{
+				"api": map[string]any{
+					"target": "suite", "alias": "api", "exported_component": "api",
+					"labels": map[string]any{}, "values": map[string]any{}, "features": map[string]any{},
+				},
+				"whole": conn("suite", "whole"),
+			}},
+		},
+		{
 			name: "another node's connections and a socketless edge are left out",
 			edges: irtest.RequireConformingEdges(t, irtest.RequireConformingEdges(t, []types.IREdge{
 				{Source: "other", Target: "llama", Socket: "models", Alias: "local", SocketDeclaration: types.SocketDeclarationDeclared},

@@ -48,9 +48,10 @@ type NodeBaseContext struct {
 // Uses is populated from the IR's outbound edges sourced at this node, in
 // the shape the author writes under `uses:`: one entry per socket, and under
 // it one entry per connection on that socket, keyed by the connection's
-// alias. Each connection's entry carries target, alias and, only where an
-// attachment drew the connection, origin_feature — its identity — and three
-// facts about it, under the names a Recipe template reads them by on
+// alias. Each connection's entry carries target, alias, origin_feature only
+// where an attachment drew the connection, and exported_component only where the
+// connection names one of the components its target exports — its identity — and
+// three facts about it, under the names a Recipe template reads them by on
 // .context.uses.<alias>: labels, the TARGET's labels; values, the values
 // written on the connection; and features, the attachments written on it,
 // keyed by the slot each fills. The three are read off the projection
@@ -120,6 +121,9 @@ func ExtractNodeBaseContext(nodeID string, graph *types.IRGraph) NodeBaseContext
 		entry := map[string]any{"target": e.Target, "alias": e.Alias}
 		if e.OriginFeature != "" {
 			entry["origin_feature"] = e.OriginFeature
+		}
+		if e.ExportedComponent != "" {
+			entry["exported_component"] = e.ExportedComponent
 		}
 		// A connection the projection holds no entry for — its target is not a
 		// node of the graph — reads its three facts empty, as one carrying none.
