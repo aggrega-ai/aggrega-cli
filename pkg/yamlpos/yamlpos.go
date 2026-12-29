@@ -596,15 +596,16 @@ func descend(n *yaml.Node, line, col int, path []string) (*yaml.Node, []string, 
 	}
 }
 
-// unwrittenValue returns the path and the key node of the key on line whose
-// value is left empty, where col stands past that key.
+// unwrittenValue returns the path and the key node of the last key on line,
+// before col, whose value is left empty.
 func unwrittenValue(n *yaml.Node, line, col int, path []string) ([]string, *yaml.Node, bool) {
 	if n == nil {
 		return nil, nil, false
 	}
 	switch n.Kind {
 	case yaml.MappingNode:
-		// The nearest such key before col: one flow mapping can hold several.
+		// Document order, so a later match, at any depth, is nearer to col: one
+		// flow mapping can hold several.
 		var found []string
 		var foundKey *yaml.Node
 		for i := 0; i+1 < len(n.Content); i += 2 {
@@ -614,24 +615,28 @@ func unwrittenValue(n *yaml.Node, line, col int, path []string) ([]string, *yaml
 				found, foundKey = appendPath(path, key.Value), key
 			}
 			if below, at, ok := unwrittenValue(value, line, col, appendPath(path, key.Value)); ok {
-				return below, at, true
+				found, foundKey = below, at
 			}
 		}
 		return found, foundKey, foundKey != nil
 	case yaml.SequenceNode:
+		var found []string
+		var foundKey *yaml.Node
 		for i, child := range n.Content {
-			if found, key, ok := unwrittenValue(child, line, col, appendPath(path, strconv.Itoa(i))); ok {
-				return found, key, true
+			if below, at, ok := unwrittenValue(child, line, col, appendPath(path, strconv.Itoa(i))); ok {
+				found, foundKey = below, at
 			}
 		}
+		return found, foundKey, foundKey != nil
 	}
 	return nil, nil, false
 }
 
 // valueFits reports whether a scalar written at col reads as key's value: only
 // blanks, and at least one, stand between the key's colon and col. Written
-// against the colon it makes the line one scalar, and past a comment, a comma or
-// a closing brace it is not that key's.
+// against the colon it makes the line one scalar, against a `#` it takes the
+// comment into itself, and past a comment, a comma or a closing brace it is not
+// that key's.
 func (idx LineIndex) valueFits(key *yaml.Node, col int) bool {
 	line, err := idx.lineBytes(key.Line - 1)
 	if err != nil {
@@ -639,6 +644,9 @@ func (idx LineIndex) valueFits(key *yaml.Node, col int) bool {
 	}
 	from := idx.nodeColumnToByte(key.Line-1, key.Column+utf8.RuneCountInString(key.Value))
 	to := idx.nodeColumnToByte(key.Line-1, col)
+	if to < len(line) && line[to] == '#' {
+		return false
+	}
 	_, after, colon := bytes.Cut(line[from:to], []byte(":"))
 	return colon && len(after) > 0 && len(bytes.TrimLeft(after, " \t")) == 0
 }

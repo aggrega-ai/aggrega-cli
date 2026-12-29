@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -87,6 +88,10 @@ func (s *Server) handleCompletion(reqCtx context.Context, params completionParam
 		out := adaptItems(items)
 		if ctx.Kind == yamlpos.ContextKindUsesTarget {
 			replaceTarget(out, entry.node, idx, params.Position)
+			// A dotted name is offered only as a replacement of the whole target.
+			out = slices.DeleteFunc(out, func(item CompletionItem) bool {
+				return item.TextEdit == nil && strings.Contains(item.Label, ".")
+			})
 		}
 		return out, nil
 	}
@@ -396,6 +401,7 @@ func sortStringSlice(s []string) {
 //
 // doc is the text the server was last sent. Where the target in it does not
 // reach pos, the client has typed since, and no item carries a range of it.
+// The caller then withholds the dotted names.
 func replaceTarget(items []CompletionItem, doc *yaml.Node, idx yamlpos.LineIndex, pos yamlpos.Position) {
 	node, err := yamlpos.Lookup(doc, idx, pos)
 	if err != nil {

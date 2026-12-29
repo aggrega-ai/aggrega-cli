@@ -6,6 +6,7 @@ package yamlpos
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
@@ -671,5 +672,58 @@ func TestBuildLineIndexWithEncodingPropagates(t *testing.T) {
 	defaultIdx := BuildLineIndex([]byte("x\n"))
 	if defaultIdx.Encoding() != PositionEncodingUTF16 {
 		t.Errorf("BuildLineIndex (default) Encoding() = %q; want %q", defaultIdx.Encoding(), PositionEncodingUTF16)
+	}
+}
+
+// classifyAt classifies the cursor marked `|` in doc.
+func classifyAt(t *testing.T, doc string) Context {
+	t.Helper()
+	before, after, found := strings.Cut(doc, "|")
+	if !found {
+		t.Fatal("the document marks no cursor")
+	}
+	content := []byte(before + after)
+	var node yaml.Node
+	if err := yaml.Unmarshal(content, &node); err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	lines := strings.Split(before, "\n")
+	ctx, err := Classify(&node, BuildLineIndex(content),
+		Position{Line: len(lines) - 1, Character: len(lines[len(lines)-1])})
+	if err != nil {
+		t.Fatalf("classify: %v", err)
+	}
+	return ctx
+}
+
+func TestClassifyOffersNoUsesTargetAgainstAComment(t *testing.T) {
+	const head = "kind: Aggregate\nspec:\n  components:\n    app:\n      uses:\n        apis:\n          main:\n"
+	for name, line := range map[string]string{
+		"against the hash":   "            target: |# c\n",
+		"past two blanks":    "            target:  |# c\n",
+		"inside flow braces": "            {target: |# c\n            }\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if ctx := classifyAt(t, head+line); ctx.Kind == ContextKindUsesTarget {
+				t.Errorf("a target written here would run into the comment; got %+v", ctx)
+			}
+		})
+	}
+}
+
+func TestClassifyTakesTheLastUnwrittenTargetBeforeTheCursor(t *testing.T) {
+	const head = "kind: Aggregate\nspec:\n  components:\n    app:\n"
+	for name, row := range map[string]struct{ line, path string }{
+		"beside another in the socket": {
+			"      uses: {apis: {main: {target: }, other: {target: |}}}\n", "spec.components.app.uses.apis.other.target"},
+		"beside another socket's": {
+			"      uses: {apis: {main: {target: }}, dbs: {main: {target: |}}}\n", "spec.components.app.uses.dbs.main.target"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := classifyAt(t, head+row.line)
+			if ctx.Kind != ContextKindUsesTarget || strings.Join(ctx.Path, ".") != row.path {
+				t.Errorf("got %+v, want a target at %s", ctx, row.path)
+			}
+		})
 	}
 }

@@ -53,11 +53,13 @@ func (s *Server) topologyOf(uri string, doc *yaml.Node, content []byte, terms re
 // releaseAggregateRef returns the spec.aggregate the Release written in doc, at
 // path, deploys: its own, or the nearest one along its extends chain, which is
 // what a build folds the chain to. The Release is read as doc has it and every
-// base from disk. It returns "" where no link names one or the chain cannot be
-// followed.
+// base from disk. Its own answers whatever its extends says; otherwise it
+// returns "" where no base names one or the chain cannot be followed.
 func (s *Server) releaseAggregateRef(path string, doc *yaml.Node) string {
+	if own := scalarValueAtPath(doc, []string{"spec", "aggregate"}); own != "" {
+		return own
+	}
 	release := &types.Release{}
-	release.Spec.Aggregate = scalarValueAtPath(doc, []string{"spec", "aggregate"})
 	release.Spec.Extends = scalarValueAtPath(doc, []string{"spec", "extends"})
 	chain, err := resolver.ReleaseExtendsChain(s.workspaceRoot, filepath.Dir(path),
 		resolver.ResolvedRelease{Release: release, Path: path})

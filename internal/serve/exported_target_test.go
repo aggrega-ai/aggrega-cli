@@ -484,16 +484,57 @@ func TestExportedTargetInReleaseReadsTheOpenText(t *testing.T) {
 	}
 }
 
-// A completion asked over text the server has not been sent replaces nothing: a
-// range from the older text would leave what was typed since.
+// A completion asked over text the server has not been sent has no range to
+// replace, and offers no dotted name: a client writing one over the word at its
+// cursor would leave what stands before the last dot.
 func TestExportedTargetCompletionOverOlderText(t *testing.T) {
 	t.Parallel()
 	_, aggregate, srv := exportedTargetWorkspace(t)
-	const written = "            target: "
 	validateFile(t, srv, aggregate, strings.Replace(exportedTargetAggregate, "target: dify.api", "target: ", 1))
-	items := completionRequest(t, srv, aggregate, exportedTargetLine, len(written)+1).Items
-	if edit := completionNamed(t, items, "dify.api").TextEdit; edit != nil {
-		t.Errorf("textEdit = %+v, want none", edit)
+	items := completionRequest(t, srv, aggregate, exportedTargetLine, len("            target: d")).Items
+	if got, want := labelsList(items), []string{"app", "dify"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("completion = %q, want %q", got, want)
+	}
+}
+
+// Text no parser reads leaves the server holding no older tree of the document
+// to offer from.
+func TestExportedTargetCompletionOverUnparsableText(t *testing.T) {
+	t.Parallel()
+	_, aggregate, srv := exportedTargetWorkspace(t)
+	validateFile(t, srv, aggregate, strings.Replace(exportedTargetAggregate, "target: dify.api", "target: [dify.a", 1))
+	var in, out bytes.Buffer
+	in.Write(framedRequest(2, "aggrega/completion", completionParams{
+		URI:      aggregate,
+		Position: yamlpos.Position{Line: exportedTargetLine, Character: exportedTargetColumn},
+	}))
+	if resp := runOneRequest(t, srv, &in, &out); resp.Error == nil || resp.Error.Code != errFileNotValidated {
+		t.Errorf("response = %s, error = %+v; want the file not validated", resp.Result, resp.Error)
+	}
+}
+
+// The open Release's own spec.aggregate is the one a build deploys, whatever its
+// extends says.
+func TestExportedTargetInReleaseNamingItsAggregateOverABrokenChain(t *testing.T) {
+	t.Parallel()
+	for name, extends := range map[string]string{
+		"half typed": "./release-b",
+		"missing":    "./gone.yaml",
+		"looping":    "./release.yaml",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, _, srv := exportedTargetWorkspace(t)
+			content := strings.Replace(exportedTargetFlatRelease, "spec:\n", "spec:\n  extends: "+extends+"\n", 1)
+			release := writeFile(t, dir, "release.yaml", content)
+			validateFile(t, srv, release, content)
+			lines := strings.Split(content, "\n")
+			line := len(lines) - 2
+			labels := labelsList(completionRequest(t, srv, release, line, strings.Index(lines[line], "dify")+1).Items)
+			if !slices.Contains(labels, "dify.api") {
+				t.Errorf("completion = %q, want dify.api offered", labels)
+			}
+		})
 	}
 }
 
@@ -508,6 +549,7 @@ func TestExportedTargetCompletionWhereNoValueFits(t *testing.T) {
 		"colon of target":      {"target:", "target:", false},
 		"colon of shorthand":   {"", "main:", false},
 		"in a comment":         {"target: # c", "target: # c", false},
+		"against a comment":    {"target: # c", "target: ", false},
 		"past a closing brace": {"", "main: {target: }", false},
 		"past a comma":         {"", "main: {target: , infra: {}}", false},
 		"inside braces":        {"", "main: {target: |}", true},
