@@ -448,8 +448,8 @@ func renderLabelPairs(labels map[string]string) string {
 //
 // There is deliberately no catalog_dirs. The targets are the workspace-local
 // Components and the sockets are read from the addressed document's own
-// usesSchema, so a catalog search stack would change nothing about the answer
-// and declaring one would advertise an argument that does not work.
+// usesSchema; the workspace's configured catalog stack is read only for a base a
+// target extends.
 type connectionCandidatesArgs struct {
 	Node          string `json:"node"`
 	Socket        string `json:"socket"`
@@ -481,7 +481,9 @@ var connectionCandidatesToolSpec = toolSpec{
 		"socket by name, which is the only way to ask about one the entity does not declare. Unlike attach-candidates " +
 		"there is NO coordinate-free form here: this answers about a named entity and takes no label set. It ANSWERS AND " +
 		"STOPS: it creates no edge, writes nothing to any file and proposes no text; composing and applying any edit is " +
-		"yours. Join each target on kind, name and file against list-entities for anything more to display. A name that " +
+		"yours. A Component's exported components follow it, each named `<component>.<name>` with the Component's kind and " +
+		"file and its description: a connection targets one by that name. Join every other target on kind, name and file " +
+		"against list-entities for anything more to display. A name that " +
 		"does not resolve is refused rather than answered with an empty socket list, so a typo never reads as an entity " +
 		"with nothing to offer.",
 	inputSchema: `{
@@ -524,7 +526,7 @@ func connectionCandidatesInvoke(s *server, ctx context.Context, args json.RawMes
 		return errorResult(explainToolError("Could not resolve the workspace to report connection candidates.", err, "component"))
 	}
 
-	result, found := serve.ConnectionCandidates(ctx, tw.root, tw.cfg, a.Node, a.Socket)
+	result, found := serve.ConnectionCandidates(ctx, tw.root, tw.cfg, tw.newView("", nil), a.Node, a.Socket)
 	if !found {
 		return errorResult(explainDiagnostic(fmt.Sprintf(
 			"No workspace entity is named %q, so there is nothing to report connection candidates for. Call "+
@@ -563,6 +565,9 @@ func renderConnectionCandidatesText(p connectionCandidatesPayload) string {
 		}
 		for _, t := range sock.Targets {
 			fmt.Fprintf(&b, "      %s %s [%s]\n", t.Kind, t.Name, t.File)
+			if t.Description != "" {
+				fmt.Fprintf(&b, "          %s\n", t.Description)
+			}
 		}
 	}
 	if len(p.Sockets) == 0 {

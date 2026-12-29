@@ -90,8 +90,8 @@ func (s *Server) handleCompletion(reqCtx context.Context, params completionParam
 // is non-Unknown. Returns (items, true) when the Kind has a
 // registered completion handler; (_, false) when the Kind has no
 // completion equivalent (MetadataName, SchemaProperty — no candidates
-// at those positions). sourceDoc is the cursor's source file used by
-// the intra-document UsesTarget branch. terms are the request's, as
+// at those positions). sourceDoc is the cursor's source file, whose
+// component instances the UsesTarget branch offers. terms are the request's, as
 // handleCompletion states.
 func (s *Server) completionForNavigationContext(reqCtx context.Context, ctx yamlpos.Context, hostKind string, sourceDoc *yaml.Node, prefix string, terms releaseTerms) ([]completion.CompletionItem, bool) {
 	switch ctx.Kind {
@@ -142,8 +142,7 @@ func (s *Server) completionForNavigationContext(reqCtx context.Context, ctx yaml
 		paths := s.enumerateWorkspaceRelativePaths(reqCtx, "Manifest", terms.reach)
 		return completion.ReleaseManifestPath(paths, prefix), true
 	case yamlpos.ContextKindUsesTarget:
-		names := completion.EnumerateLocalComponentKeys(sourceDoc)
-		return completion.UsesTarget(names, prefix), true
+		return completion.UsesTarget(usesTargetCandidates(reqCtx, sourceDoc, terms), prefix), true
 	case yamlpos.ContextKindMetadataName,
 		yamlpos.ContextKindSchemaProperty,
 		yamlpos.ContextKindUnknown:

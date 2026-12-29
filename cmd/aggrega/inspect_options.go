@@ -90,6 +90,9 @@ type inspectOptions struct {
 	// It reaches the surfaces that carry authored pillar data. A surface that
 	// prints no such data has nothing to reveal and is unaffected by it.
 	unredacted bool
+	// asAuthored marks a Component read from its file, with what it extends not
+	// merged in, so the keys it declares are not all there to name.
+	asAuthored bool
 	// irGraph asks for the IR graph this run computed, in addition to the view
 	// the command would render anyway. It is orthogonal to output: that field
 	// says in what format the command's own document is written, and this one

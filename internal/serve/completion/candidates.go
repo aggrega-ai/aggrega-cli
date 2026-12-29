@@ -3,6 +3,8 @@
 
 package completion
 
+import "fmt"
+
 import "github.com/aggrega-ai/aggrega-cli/pkg/types"
 
 // This file holds the per-context candidate generators. Each takes
@@ -198,12 +200,49 @@ func ReleaseManifestPath(paths []string, prefix string) []CompletionItem {
 	return filterByPrefix(items, prefix)
 }
 
-// UsesTarget returns the candidate list for a uses.target: cursor.
-// names is the pre-enumerated list of local Component instance keys
-// from the same Aggregate document (no workspace walk).
-func UsesTarget(names []string, prefix string) []CompletionItem {
-	items := alphabeticalItems(names, KindField, func(label string) string {
+// UsesTargetCandidate is one component instance a uses.target: cursor may name,
+// with the components its type exports.
+type UsesTargetCandidate struct {
+	Name     string
+	Exported []ExportedCandidate
+}
+
+// ExportedCandidate is one component an instance's type exports: its name under
+// that instance, its description and what to show as its documentation.
+type ExportedCandidate struct {
+	Name          string
+	Description   string
+	Documentation string
+}
+
+// UsesTarget returns the candidate list for a uses.target: cursor. targets are
+// the local component instances of the same Aggregate document, offered
+// alphabetically, each followed by the components it exports, written
+// `<instance>.<name>`, in the order given.
+func UsesTarget(targets []UsesTargetCandidate, prefix string) []CompletionItem {
+	byName := make(map[string][]ExportedCandidate, len(targets))
+	names := make([]string, len(targets))
+	for i, target := range targets {
+		names[i] = target.Name
+		byName[target.Name] = target.Exported
+	}
+	var items []CompletionItem
+	for _, item := range alphabeticalItems(names, KindField, func(string) string {
 		return "Local component instance"
-	})
+	}) {
+		items = append(items, item)
+		for i, exported := range byName[item.Label] {
+			detail := exported.Description
+			if detail == "" {
+				detail = "Exported component"
+			}
+			// A space sorts before every character a name may hold, so the
+			// entries stay beneath their instance and in the order given.
+			one := buildItem(item.Label+"."+exported.Name, KindField, detail,
+				fmt.Sprintf("%s %04d", item.SortText, i))
+			one.Documentation = exported.Documentation
+			items = append(items, one)
+		}
+	}
 	return filterByPrefix(items, prefix)
 }

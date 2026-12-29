@@ -37,11 +37,15 @@ import (
 // identical by construction rather than by agreement, and it is why a
 // response reports this shape unadorned wherever it has nothing to add: the
 // entities it names then arrive under the three keys and no more.
-// sortCandidates orders any reference shape.
+//
+// Description is the one addition, written for a component another one exports
+// and nowhere else: a connection candidate named `<component>.<name>` carries
+// what its Component says of it.
 type WorkspaceEntityRef struct {
-	Kind string `json:"kind"`
-	Name string `json:"name"`
-	File string `json:"file"`
+	Kind        string `json:"kind"`
+	Name        string `json:"name"`
+	File        string `json:"file"`
+	Description string `json:"description,omitempty"`
 }
 
 // SourcedEntityRef is the entity identity together with where the daemon

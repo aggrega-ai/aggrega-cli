@@ -53,7 +53,10 @@ func (s *Server) handleHover(reqCtx context.Context, params hoverParams, terms r
 
 	// UsesTarget — intra-document sibling Component instance.
 	if ctx.Kind == yamlpos.ContextKindUsesTarget {
-		return s.hoverUsesTarget(entry.node, ctx.Value), nil
+		if local := s.hoverUsesTarget(entry.node, ctx.Value); local != nil {
+			return local, nil
+		}
+		return hoverExportedTarget(reqCtx, entry.node, ctx.Value, terms), nil
 	}
 
 	// Release-path lookups — workspace-relative filesystem path + kind validation.
@@ -96,9 +99,15 @@ func (s *Server) hoverByURI(reqCtx context.Context, reference string, terms rele
 	return s.renderEntityFromCache(doc, content)
 }
 
-// findEntityForHover finds the document declaring the entity reference names,
-// in terms, and returns its parsed root and raw bytes; (nil, nil) when nothing
-// declares it.
+// findEntityForHover is findEntityDocument without the document's path.
+func (s *Server) findEntityForHover(reqCtx context.Context, reference string, terms releaseTerms) (*yaml.Node, []byte) {
+	_, doc, content := s.findEntityDocument(reqCtx, reference, terms)
+	return doc, content
+}
+
+// findEntityDocument finds the document declaring the entity reference names,
+// in terms, and returns its path, parsed root and raw bytes; a nil root when
+// nothing declares it.
 //
 // Two sources answer, and which comes first depends on whether the request named
 // a Release:
@@ -122,13 +131,13 @@ func (s *Server) hoverByURI(reqCtx context.Context, reference string, terms rele
 //
 // A withdrawn request reads no catalog, whether it was withdrawn before a named
 // Release's lookup or during the walk.
-func (s *Server) findEntityForHover(reqCtx context.Context, reference string, terms releaseTerms) (*yaml.Node, []byte) {
+func (s *Server) findEntityDocument(reqCtx context.Context, reference string, terms releaseTerms) (string, *yaml.Node, []byte) {
 	if terms.release != "" {
 		if reqCtx.Err() != nil {
-			return nil, nil
+			return "", nil, nil
 		}
-		if _, doc, content, ok := s.catalogDocumentFor(terms, reference); ok {
-			return doc, content
+		if path, doc, content, ok := s.catalogDocumentFor(terms, reference); ok {
+			return path, doc, content
 		}
 	}
 	targetURI, _, _ := resolver.SplitVersionedURI(reference)
@@ -139,6 +148,7 @@ func (s *Server) findEntityForHover(reqCtx context.Context, reference string, te
 	// entry check answers a request that had already been withdrawn when it
 	// arrived, and a withdrawal that lands while the walk is running reaches it
 	// here.
+	var foundPath string
 	var foundDoc *yaml.Node
 	var foundContent []byte
 	s.rangeWorkspaceDocs(reqCtx, func(doc workspaceDoc) bool {
@@ -149,24 +159,24 @@ func (s *Server) findEntityForHover(reqCtx context.Context, reference string, te
 			return true
 		}
 		if name, _ := metadataNameOf(doc.node); name == targetURI {
-			foundDoc, foundContent = doc.node, doc.content
+			foundPath, foundDoc, foundContent = doc.path, doc.node, doc.content
 			return false
 		}
 		return true
 	})
 	if foundDoc != nil {
-		return foundDoc, foundContent
+		return foundPath, foundDoc, foundContent
 	}
 	// A named Release's lookup was read above; a request withdrawn during the walk
 	// does not go on to read the catalog.
 	if terms.release != "" || reqCtx.Err() != nil {
-		return nil, nil
+		return "", nil, nil
 	}
-	_, doc, content, ok := s.catalogDocumentFor(terms, reference)
+	path, doc, content, ok := s.catalogDocumentFor(terms, reference)
 	if !ok {
-		return nil, nil
+		return "", nil, nil
 	}
-	return doc, content
+	return path, doc, content
 }
 
 // renderEntityFromCache reads the entity's kind: field and dispatches

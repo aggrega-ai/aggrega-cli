@@ -370,7 +370,8 @@ func renderAggregateNodeRequiredAttachments(opts inspectOptions, indent, compone
 }
 
 // renderAggregateDependencyGraph prints the reverse view of the uses-graph:
-// each target node followed by the nodes that use it. It reads the topology
+// each target — a node, or one of the components a node exports — followed by
+// the nodes that use it. It reads the topology
 // edge slice directly (no parallel graph walk). The edge slice carries
 // compositional author order (Build's contract); targets appear in first-seen
 // edge order and per-target consumers in first-seen edge order, both
@@ -387,13 +388,14 @@ func renderAggregateDependencyGraph(opts inspectOptions, topo *topology.Topology
 	consumers := map[string][]string{}
 	seen := map[string]map[string]bool{}
 	for _, e := range topo.Edges {
-		if _, ok := seen[e.Target]; !ok {
-			seen[e.Target] = map[string]bool{}
-			order = append(order, e.Target)
+		target := types.JoinExportedComponent(e.Target, e.ExportedComponent)
+		if _, ok := seen[target]; !ok {
+			seen[target] = map[string]bool{}
+			order = append(order, target)
 		}
-		if !seen[e.Target][e.Source] {
-			seen[e.Target][e.Source] = true
-			consumers[e.Target] = append(consumers[e.Target], e.Source)
+		if !seen[target][e.Source] {
+			seen[target][e.Source] = true
+			consumers[target] = append(consumers[target], e.Source)
 		}
 	}
 	for _, target := range order {

@@ -277,8 +277,8 @@ func TestCompletionReleaseManifestPathEnumeratesManifestPaths(t *testing.T) {
 
 func TestCompletionUsesTargetEnumeratesLocalSiblings(t *testing.T) {
 	t.Parallel()
-	names := []string{"db", "cache", "api"}
-	items := UsesTarget(names, "")
+	targets := []UsesTargetCandidate{{Name: "db"}, {Name: "cache"}, {Name: "api"}}
+	items := UsesTarget(targets, "")
 	if len(items) != 3 {
 		t.Fatalf("UsesTarget returned %d items; want 3", len(items))
 	}

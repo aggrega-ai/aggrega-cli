@@ -73,7 +73,10 @@ func (s *Server) resolveDefinitionSite(reqCtx context.Context, uri string, pos y
 		if ctx.Value == "" {
 			return nil, nil
 		}
-		return s.resolveUsesTarget(uri, entry.node, idx, ctx.Value), nil
+		if local := s.resolveUsesTarget(uri, entry.node, idx, ctx.Value); local != nil {
+			return local, nil
+		}
+		return s.resolveExportedTarget(reqCtx, entry.node, ctx.Value, terms), nil
 	case yamlpos.ContextKindReleaseAggregatePath,
 		yamlpos.ContextKindReleaseManifestPath:
 		// Workspace-relative path reference. Resolve against workspaceRoot,

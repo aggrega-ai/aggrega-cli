@@ -8,9 +8,12 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/aggrega-ai/aggrega-cli/pkg/catalog"
+	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 	"github.com/aggrega-ai/aggrega-cli/pkg/pathscope"
 	"github.com/aggrega-ai/aggrega-cli/pkg/selector"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
+	"github.com/aggrega-ai/aggrega-cli/pkg/validator"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
@@ -38,10 +41,12 @@ import (
 // the same place rather than from a second lookup that could disagree.
 //
 // Targets is always an array on the wire, empty rather than null, so a
-// client iterates without a nil check. Each entry is the joinable
+// client iterates without a nil check. Each component is the joinable
 // identity triple and nothing else: the labels that decided the match are
 // already reported by aggrega/catalogIndex for the same triple, and a
-// second copy here would be free to disagree with it.
+// second copy here would be free to disagree with it. Behind a component
+// come the components it exports, each named `<component>.<name>` with the
+// component's kind and file, and its description where it has one.
 type SocketCandidacy struct {
 	Socket      string               `json:"socket"`
 	Declaration string               `json:"declaration"`
@@ -218,7 +223,7 @@ func (s *Server) dispatchConnectionCandidates(ctx context.Context, req *jsonRPCR
 // response bytes a function of the workspace content rather than of its
 // file names.
 func (s *Server) connectionCandidates(ctx context.Context, node, socket string) (ConnectionCandidatesResult, bool) {
-	return connectionCandidatesIn(ctx, s.workspaceRoot, s.wsConfig, s.overlayDocs(), node, socket)
+	return connectionCandidatesIn(ctx, s.workspaceRoot, s.wsConfig, s.workspaceTerms().lookup, s.overlayDocs(), node, socket)
 }
 
 // ConnectionCandidates is the whole of connectionCandidates with the root and the
@@ -227,20 +232,22 @@ func (s *Server) connectionCandidates(ctx context.Context, node, socket string) 
 // two that agree today. cfg is read for the Releases it names, as the workspace
 // documents are read for every surface; see WorkspaceEntityIndex.
 //
-// It takes no catalog lookup, and that is a property of the answer rather than an
-// omission: the target set is the workspace-local Components, and the sockets are
-// read from the addressed document's own usesSchema.
+// view is read only for the bases a workspace Component extends, whose exported
+// components it inherits: the target set is the workspace-local Components, and
+// the sockets are read from the addressed document's own usesSchema.
 //
 // What a caller without a session does not supply is the overlay of documents an
 // editor is holding unsaved; with none, the answer is read from what is on disk,
 // which is what such a caller can see anyway.
-func ConnectionCandidates(ctx context.Context, root string, cfg workspaceconfig.Config, node, socket string) (ConnectionCandidatesResult, bool) {
-	return connectionCandidatesIn(ctx, root, cfg, nil, node, socket)
+func ConnectionCandidates(ctx context.Context, root string, cfg workspaceconfig.Config, view *catalog.LazyLookup,
+	node, socket string) (ConnectionCandidatesResult, bool) {
+	return connectionCandidatesIn(ctx, root, cfg, view, nil, node, socket)
 }
 
 // connectionCandidatesIn is the whole of ConnectionCandidates with the
 // fresher-than-disk overlay supplied, which only a caller holding a session has.
-func connectionCandidatesIn(ctx context.Context, root string, cfg workspaceconfig.Config, overlay []workspaceDoc, node, socket string) (ConnectionCandidatesResult, bool) {
+func connectionCandidatesIn(ctx context.Context, root string, cfg workspaceconfig.Config, view *catalog.LazyLookup,
+	overlay []workspaceDoc, node, socket string) (ConnectionCandidatesResult, bool) {
 	// A workspace may declare the requested name on more than one document
 	// — two kinds may each carry it. Every match is collected and the total
 	// order below picks between them, so the answer does not depend on
@@ -251,6 +258,7 @@ func connectionCandidatesIn(ctx context.Context, root string, cfg workspaceconfi
 	type componentDecl struct {
 		entity WorkspaceEntityRef
 		labels types.OrderedMap[string]
+		doc    *yaml.Node
 	}
 	var components []componentDecl
 
@@ -286,6 +294,7 @@ func connectionCandidatesIn(ctx context.Context, root string, cfg workspaceconfi
 			components = append(components, componentDecl{
 				entity: entity,
 				labels: orderedLabels(stringMapAtPathOnDoc(doc.node, []string{"metadata", "labels"})),
+				doc:    doc.node,
 			})
 		}
 		return true
@@ -318,14 +327,21 @@ func connectionCandidatesIn(ctx context.Context, root string, cfg workspaceconfi
 		// declaration marker alone would leave a client to infer that, and
 		// a target list is the part a client acts on.
 		if declaration == types.SocketDeclarationDeclared || result.AdHocSocketsAccepted {
+			var fitting []WorkspaceEntityRef
+			docs := map[string]*yaml.Node{}
 			for _, c := range components {
 				match, err := selector.MatchString(entry.Selector, c.labels)
 				if err != nil || !match {
 					continue
 				}
-				candidacy.Targets = append(candidacy.Targets, c.entity)
+				fitting = append(fitting, c.entity)
+				docs[c.entity.File] = c.doc
 			}
-			sortCandidates(candidacy.Targets)
+			sortCandidates(fitting)
+			for _, c := range fitting {
+				candidacy.Targets = append(candidacy.Targets, c)
+				candidacy.Targets = append(candidacy.Targets, exportedTargetsOf(ctx, view, c, docs[c.File])...)
+			}
 		}
 		result.Sockets = append(result.Sockets, candidacy)
 	}
@@ -344,6 +360,37 @@ func connectionCandidatesIn(ctx context.Context, root string, cfg workspaceconfi
 		appendSocket(name, entry, types.SocketDeclarationDeclared)
 	}
 	return result, true
+}
+
+// exportedTargetsOf lists the components the workspace Component written in doc
+// exports, its bases' included, in the order they are declared. A base is read
+// from the workspace and the catalog directories alone, so this query reaches no
+// registry. A Component that cannot be read exports nothing here.
+func exportedTargetsOf(ctx context.Context, view *catalog.LazyLookup, component WorkspaceEntityRef,
+	doc *yaml.Node) []WorkspaceEntityRef {
+	var comp types.Component
+	if err := doc.Decode(&comp); err != nil {
+		return nil
+	}
+	if comp.Spec.Extends != "" && view != nil {
+		local := view.ForRequest(nil)
+		merged, errs := validator.ResolveComponentExtends(comp, func(uri string) (types.Component, bool) {
+			return local.ClosureComponent(ctx, closure.ResolvedRef{URI: uri})
+		})
+		if len(errs) == 0 {
+			comp = merged
+		}
+	}
+	var out []WorkspaceEntityRef
+	for name, entry := range comp.Spec.ExportedComponents.All() {
+		out = append(out, WorkspaceEntityRef{
+			Kind:        component.Kind,
+			Name:        types.JoinExportedComponent(component.Name, name),
+			File:        component.File,
+			Description: entry.Description,
+		})
+	}
+	return out
 }
 
 // adHocSocketsAccepted reports whether an entity of the given kind accepts

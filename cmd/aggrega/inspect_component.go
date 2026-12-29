@@ -10,6 +10,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/authoredshape"
+	"github.com/aggrega-ai/aggrega-cli/internal/serve"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
@@ -35,6 +36,7 @@ func renderComponentFile(_ context.Context, _ *workspaceconfig.ResolvedWorkspace
 	if comp.Metadata.Name == "" {
 		identifier = path
 	}
+	opts.asAuthored = true
 	return renderComponentStructured(comp, identifier, comp.Metadata.Description, opts)
 }
 
@@ -44,8 +46,8 @@ func renderComponentFile(_ context.Context, _ *workspaceconfig.ResolvedWorkspace
 // source path for an unnamed file).
 //
 //   - levelList: the identifier plus its usesSchema socket names.
-//   - levelDefault: header, description, schema body, and the usesSchema
-//     sockets (selector).
+//   - levelDefault: header, description, schema body, the usesSchema sockets
+//     (selector), and the exported components with the keys each provides.
 //   - levelDetail: adds inject mechanisms, the declared presence mandates,
 //     featuresSchema, the assertion names in author order, and metadata labels.
 //
@@ -84,6 +86,8 @@ func renderComponentStructured(comp types.Component, identifier, description str
 		}
 	}
 
+	renderExportedComponents(opts, comp)
+
 	if opts.level == levelDetail {
 		if len(comp.Spec.Inject) > 0 {
 			fmt.Fprintf(opts.out, "Self-inject mechanisms: %v\n", comp.Spec.Inject)
@@ -113,4 +117,22 @@ func renderComponentStructured(comp types.Component, identifier, description str
 		}
 	}
 	return nil
+}
+
+// renderExportedComponents prints the components comp exports, in the order it
+// declares them, each with the keys a connection to it reads.
+func renderExportedComponents(opts inspectOptions, comp types.Component) {
+	if comp.Spec.ExportedComponents.Len() == 0 {
+		return
+	}
+	fmt.Fprintln(opts.out, "Exported components:")
+	for name, entry := range comp.Spec.ExportedComponents.All() {
+		if entry.Description != "" {
+			fmt.Fprintf(opts.out, "  %s: %s\n", name, entry.Description)
+		} else {
+			fmt.Fprintf(opts.out, "  %s\n", name)
+		}
+		fmt.Fprintf(opts.out, "    provides: %s\n", serve.ExportedProvidesSummary(comp, name, nil,
+			!opts.asAuthored || comp.Spec.Extends == ""))
+	}
 }

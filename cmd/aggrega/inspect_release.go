@@ -199,7 +199,7 @@ func renderReleaseComponent(opts inspectOptions, nodeID, boundaryPath string, gr
 			if nodeBoundary[e.Target] != boundaryPath {
 				marker = "  [cross-boundary]"
 			}
-			fmt.Fprintf(opts.out, "      %s → %s%s\n", e.Alias, opts.colorize.uri(e.Target), marker)
+			fmt.Fprintf(opts.out, "      %s → %s%s\n", e.Alias, opts.colorize.uri(types.JoinExportedComponent(e.Target, e.ExportedComponent)), marker)
 			// An edge an attachment drew is wired through a socket the attached
 			// Feature declares, and a connection attachment is written on one of
 			// the component's own connections, so only those edges carry one.
