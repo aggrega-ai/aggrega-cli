@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
@@ -77,8 +78,8 @@ spec:
 			if err != nil {
 				t.Fatalf("catalog: %v", err)
 			}
-			if len(res.ContractErrs) == 0 {
-				t.Fatalf("catalog: want a contract refusal, got %+v", res)
+			if len(res.ContractErrs) != 1 {
+				t.Fatalf("catalog: want one contract refusal, got %d: %v", len(res.ContractErrs), res.ContractErrs)
 			}
 			for _, refusal := range res.ContractErrs {
 				if !errors.Is(refusal, resolver.ErrRecipeComponentsMismatch()) {
@@ -90,6 +91,59 @@ spec:
 				filepath.Join(dir, tc.at), false)
 			if !errors.Is(err, resolver.ErrRecipeComponentsMismatch()) {
 				t.Errorf("entity: want the components refusal, got %v", err)
+			}
+		})
+	}
+}
+
+// TestContractChecksAreDeclinedWithoutTheBase validates one Component, and one
+// Recipe, whose contract comes partly from a base no catalog directory holds:
+// what it declares cannot be told, so neither is judged and the report says so.
+func TestContractChecksAreDeclinedWithoutTheBase(t *testing.T) {
+	const component = `apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: example/product
+  version: 1.0.0
+  labels:
+    component.aggrega.ai/type: server
+spec:
+  extends: example/absent
+  schema: inherited
+  exportedComponents:
+    api:
+      provides: [url]
+`
+	const recipe = `apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: example/product-chart
+  version: 1.0.0
+spec:
+  implements: example/product
+  capability: helm
+  source: ./chart
+  components:
+    api: {selector: "component=api", uses: [backend]}
+`
+	dir := t.TempDir()
+	for name, body := range map[string]string{"product.yaml": component, "recipe.yaml": recipe} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for file, line := range map[string]string{
+		"product.yaml": "Contract: exported components not checked (the extends chain did not resolve)",
+		"recipe.yaml":  "Contract: components not checked (the extends chain of example/product did not resolve)",
+	} {
+		t.Run(file, func(t *testing.T) {
+			res, err := ValidateEntity(context.Background(), dir, "", []string{dir}, []string{dir},
+				filepath.Join(dir, file), false)
+			if errors.Is(err, resolver.ErrRecipeComponentsMismatch()) {
+				t.Fatalf("judged against an unresolved contract: %v", err)
+			}
+			if !slices.Contains(res.Diagnostics, line) {
+				t.Errorf("report lacks %q: %q (%v)", line, res.Diagnostics, err)
 			}
 		})
 	}

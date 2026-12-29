@@ -978,6 +978,11 @@ type RecipeLookup struct {
 	//
 	// It may be nil, with the same reading as a nil RecipeDocument.
 	FeatureRecipeDocument func(fr *types.FeatureRecipe) (string, bool)
+
+	// ComponentDocument reports the file a Component was read from, which is
+	// where a finding about that Component's own entry is positioned. It may be
+	// nil, which reports no file.
+	ComponentDocument func(c types.Component) (string, bool)
 }
 
 // recipeDocument reports the file a resolved Recipe was declared in, tolerating

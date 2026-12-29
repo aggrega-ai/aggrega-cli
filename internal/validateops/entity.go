@@ -453,16 +453,42 @@ func validateComponentEntity(res *EntityResult, wsRoot, cacheDir string, dirs, n
 		return fmt.Errorf("pillars: %w", errors.Join(errs...))
 	}
 	res.Diagnostics = append(res.Diagnostics, "Pillars: valid")
-	// The contract is read merged. A base the catalog directories do not hold
-	// leaves it unmerged, which the note above already says.
-	merged, _ := validator.ResolveComponentExtends(comp, func(uri string) (types.Component, bool) {
-		return cat.CatalogLookup().Component(uri)
-	})
-	if errs := resolver.ExportedComponentsRefusals(path, merged, schemaLibraries); len(errs) > 0 {
+	// The contract is read merged, so a chain that did not resolve leaves nothing
+	// to judge an entry against.
+	lookup := cat.CatalogLookup()
+	merged, resolved := mergedComponent(comp, lookup)
+	if !resolved {
+		res.Diagnostics = append(res.Diagnostics,
+			"Contract: exported components not checked (the extends chain did not resolve)")
+		res.Valid = true
+		return nil
+	}
+	lookup.SchemaLibraries = schemaLibraries
+	document := func(c types.Component) string {
+		if c.Metadata.Name == comp.Metadata.Name && c.Metadata.Version == comp.Metadata.Version {
+			return path
+		}
+		file, _ := cat.ComponentDocument(c)
+		return file
+	}
+	if errs := resolver.ExportedComponentsRefusals([]types.Component{merged}, lookup, document); len(errs) > 0 {
 		return fmt.Errorf("contract: %w", errors.Join(errs...))
 	}
 	res.Valid = true
 	return nil
+}
+
+// mergedComponent is comp with what it extends merged in, and whether the whole
+// chain resolved; where it did not, comp's inherited contract is unknown.
+func mergedComponent(comp types.Component, lookup resolver.CatalogLookup) (types.Component, bool) {
+	if comp.Spec.Extends == "" {
+		return comp, true
+	}
+	if lookup.Component == nil {
+		return comp, false
+	}
+	merged, errs := validator.ResolveComponentExtends(comp, lookup.Component)
+	return merged, len(errs) == 0
 }
 
 // validateFeatureEntity runs the Feature pillar check, loading the catalog for
@@ -694,7 +720,12 @@ func validateRecipeEntity(ctx context.Context, res *EntityResult, wsRoot, cacheD
 			fmt.Errorf("render: implements target %q not found in catalog", rec.Spec.Implements))
 	}
 
-	if errs := resolver.RecipeComponentsRefusals(path, &rec, comp, lookup.SchemaLibraries); len(errs) > 0 {
+	if _, resolved := mergedComponent(comp, lookup); !resolved {
+		if rec.Spec.Components.Len() > 0 {
+			res.Diagnostics = append(res.Diagnostics, fmt.Sprintf(
+				"Contract: components not checked (the extends chain of %s did not resolve)", rec.Spec.Implements))
+		}
+	} else if errs := resolver.RecipeComponentsRefusals(path, &rec, comp, lookup.SchemaLibraries); len(errs) > 0 {
 		return fmt.Errorf("contract: %w", errors.Join(errs...))
 	}
 

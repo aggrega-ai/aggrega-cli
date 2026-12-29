@@ -27,8 +27,8 @@ import (
 // CatalogResult is the structured outcome of whole-catalog validation.
 //
 // Exactly one failing category is populated on failure, in the halt-at-first
-// order the pass applies: ExtendsErrs, then SelectorErrs, then OCICollision,
-// then InputKindErrs. Each carries the full ordered diagnostic detail for its
+// order the pass applies: ExtendsErrs, then ContractErrs, then SelectorErrs, then
+// OCICollision, then InputKindErrs. Each carries the full ordered diagnostic detail for its
 // category so a caller renders it faithfully; the count-summary phrasing is the
 // caller's to compose. On a clean pass, Valid is true and Notices carries the
 // advisory lines (schema-pillar overlap, narrowing-on-extend) in deterministic
@@ -141,15 +141,20 @@ func ValidateCatalog(ctx context.Context, wsRoot, cacheDir string, dirs, named [
 // references are resolved. cat is read after its extends chains are merged.
 func componentContractRefusals(cat *catalog.Catalog) []error {
 	lookup := cat.CatalogLookup()
-	var errs []error
+	documents := cat.RecipeLookupWithManifest(nil)
 	componentKeys := make([]string, 0, len(cat.Components))
 	for k := range cat.Components {
 		componentKeys = append(componentKeys, k)
 	}
 	sort.Strings(componentKeys)
+	components := make([]types.Component, 0, len(componentKeys))
 	for _, k := range componentKeys {
-		errs = append(errs, resolver.ExportedComponentsRefusals("", cat.Components[k], lookup.SchemaLibraries)...)
+		components = append(components, cat.Components[k])
 	}
+	errs := resolver.ExportedComponentsRefusals(components, lookup, func(c types.Component) string {
+		file, _ := documents.ComponentDocument(c)
+		return file
+	})
 	recipeKeys := make([]string, 0, len(cat.Recipes))
 	for k := range cat.Recipes {
 		recipeKeys = append(recipeKeys, k)
@@ -158,7 +163,8 @@ func componentContractRefusals(cat *catalog.Catalog) []error {
 	for _, k := range recipeKeys {
 		recipe := cat.Recipes[k]
 		if component, found := lookup.Component(recipe.Spec.Implements); found {
-			errs = append(errs, resolver.RecipeComponentsRefusals("", &recipe, component, lookup.SchemaLibraries)...)
+			file, _ := documents.RecipeDocument(&recipe)
+			errs = append(errs, resolver.RecipeComponentsRefusals(file, &recipe, component, lookup.SchemaLibraries)...)
 		}
 	}
 	return errs

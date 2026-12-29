@@ -62,6 +62,7 @@ func TestRecipeComponentsMatchTheirComponent(t *testing.T) {
 		component   func(t *testing.T) string
 		recipe      func(t *testing.T) string
 		onComponent bool
+		at          string
 		detail      []string
 	}{
 		{name: "matching"},
@@ -84,17 +85,20 @@ func TestRecipeComponentsMatchTheirComponent(t *testing.T) {
 				return edit(t, componentsRecipe, `    api: {selector: "component=api", uses: [backend, worker]}`,
 					`    web: {selector: "component=api", uses: [backend, worker]}`)
 			},
-			detail: []string{`"api"`, "spec.components", "product-chart"},
+			at:     ".spec.components",
+			detail: []string{`"api"`, "product-chart"},
 		},
 		{
 			name:   "use naming neither",
 			recipe: func(t *testing.T) string { return edit(t, componentsRecipe, "worker]", "cache]") },
-			detail: []string{"spec.components.api.uses", `"cache"`, "backend", "worker"},
+			at:     ".spec.components.api.uses",
+			detail: []string{`"cache"`, "backend", "worker"},
 		},
 		{
 			name:   "use naming itself",
 			recipe: func(t *testing.T) string { return edit(t, componentsRecipe, "worker]", "api]") },
-			detail: []string{"spec.components.api.uses", `"api"`, "backend", "worker"},
+			at:     ".spec.components.api.uses",
+			detail: []string{`"api"`, "backend", "worker"},
 		},
 		{
 			name: "name that is both",
@@ -103,12 +107,14 @@ func TestRecipeComponentsMatchTheirComponent(t *testing.T) {
 					`    worker: {selector: "component=worker"}
     backend: {selector: "component=db"}`)
 			},
-			detail: []string{"spec.components.api.uses", `"backend"`, "both"},
+			at:     ".spec.components.api.uses",
+			detail: []string{`"backend"`, "both"},
 		},
 		{
 			name:   "socket no component uses",
 			recipe: func(t *testing.T) string { return edit(t, componentsRecipe, "[backend, worker]", "[worker]") },
-			detail: []string{"spec.components", `"backend"`},
+			at:     ".spec.components",
+			detail: []string{`"backend"`},
 		},
 		{
 			name: "exported provides key not declared",
@@ -116,7 +122,8 @@ func TestRecipeComponentsMatchTheirComponent(t *testing.T) {
 				return edit(t, componentsContract, "[host, port]", "[host, url]")
 			},
 			onComponent: true,
-			detail:      []string{"spec.exportedComponents.api.provides", `"url"`, "host", "port", "Product"},
+			at:          ".spec.exportedComponents.api.provides",
+			detail:      []string{`"url"`, "host", "port", "Product"},
 		},
 	}
 	for _, tc := range cases {
@@ -131,7 +138,8 @@ func TestRecipeComponentsMatchTheirComponent(t *testing.T) {
 			component := decodeContract[types.Component](t, componentDoc)
 			recipe := decodeContract[types.Recipe](t, recipeDoc)
 
-			onComponent := resolver.ExportedComponentsRefusals("component.yaml", component, nil)
+			onComponent := resolver.ExportedComponentsRefusals([]types.Component{component},
+				resolver.CatalogLookup{}, func(types.Component) string { return "component.yaml" })
 			onRecipe := resolver.RecipeComponentsRefusals("recipe.yaml", &recipe, component, nil)
 			got, other := onRecipe, onComponent
 			if tc.onComponent {
@@ -152,9 +160,60 @@ func TestRecipeComponentsMatchTheirComponent(t *testing.T) {
 			if !errors.Is(got[0], resolver.ErrRecipeComponentsMismatch()) {
 				t.Fatalf("condition: %v", got[0])
 			}
+			file := "recipe.yaml"
+			if tc.onComponent {
+				file = "component.yaml"
+			}
+			var finding *resolver.ResolverError
+			if !errors.As(got[0], &finding) {
+				t.Fatalf("want a positioned finding, got %T", got[0])
+			}
+			if finding.File != file || finding.Field != tc.at {
+				t.Errorf("positioned at %q %q, want %q %q", finding.File, finding.Field, file, tc.at)
+			}
 			for _, want := range tc.detail {
 				if !strings.Contains(got[0].Error(), want) {
 					t.Errorf("message lacks %q: %v", want, got[0])
+				}
+			}
+		})
+	}
+}
+
+// TestAnInheritedExportIsReportedWhereItIsDeclared gives the judge a base and
+// the Components extending it, already merged, as a catalog holds them.
+func TestAnInheritedExportIsReportedWhereItIsDeclared(t *testing.T) {
+	broken := edit(t, componentsContract, "[host, port]", "[host, url]")
+	base := decodeContract[types.Component](t, broken)
+	heir := edit(t, broken, "name: Product,", "name: Heir,")
+	heir = edit(t, heir, "spec:\n", "spec:\n  extends: Product\n")
+	inheriting := decodeContract[types.Component](t, heir)
+	adding := decodeContract[types.Component](t, edit(t, heir, "  exportedComponents:\n",
+		"  exportedComponents:\n    jobs:\n      provides: [queue]\n"))
+	lookup := resolver.CatalogLookup{Component: func(string) (types.Component, bool) { return base, true }}
+
+	for _, tc := range []struct {
+		name       string
+		components []types.Component
+		want       []string
+	}{
+		{name: "base and heir", components: []types.Component{inheriting, base}, want: []string{"Product:1.0.0"}},
+		{name: "heir alone", components: []types.Component{inheriting}, want: []string{"Product:1.0.0"}},
+		{
+			name:       "the heir's own entry",
+			components: []types.Component{adding, base},
+			want:       []string{"Heir:1.0.0", "Product:1.0.0"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := resolver.ExportedComponentsRefusals(tc.components, lookup, nil)
+			if len(got) != len(tc.want) {
+				t.Fatalf("want %d refusals, got %v", len(tc.want), got)
+			}
+			for i, refusal := range got {
+				var finding *resolver.ResolverError
+				if !errors.As(refusal, &finding) || finding.Entity != "Component "+tc.want[i] {
+					t.Errorf("refusal %d: want Component %s, got %v", i, tc.want[i], refusal)
 				}
 			}
 		})

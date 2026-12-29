@@ -62,6 +62,10 @@ type Subject interface {
 	// caption. See [DetailValue].
 	RaiseAtWith(sentinel cerrors.Identity, leaf string, detail ...DetailValue) Objection
 
+	// RaiseAtWithAdvice is RaiseAtWith for a rule whose remedy is a property
+	// of the occurrence. See [Objection.Advice].
+	RaiseAtWithAdvice(sentinel cerrors.Identity, advice, leaf string, detail ...DetailValue) Objection
+
 	sealed()
 }
 
@@ -312,7 +316,15 @@ func (p provenance) RaiseAt(sentinel cerrors.Identity, leaf string, detail ...st
 // leaf is the first detail value, uncaptioned, and the values follow it. It is
 // the form RaiseAt widens into, so the two position an objection identically.
 func (p provenance) RaiseAtWith(sentinel cerrors.Identity, leaf string, detail ...DetailValue) Objection {
-	o := p.RaiseWith(sentinel, append([]DetailValue{Uncaptioned(leaf)}, detail...)...)
+	return p.RaiseAtWithAdvice(sentinel, "", leaf, detail...)
+}
+
+// RaiseAtWithAdvice is [Subject.RaiseAtWith] carrying the occurrence's advice,
+// and the one place an objection is positioned inside its subject.
+func (p provenance) RaiseAtWithAdvice(
+	sentinel cerrors.Identity, advice, leaf string, detail ...DetailValue,
+) Objection {
+	o := p.RaiseWithAdvice(sentinel, advice, append([]DetailValue{Uncaptioned(leaf)}, detail...)...)
 	if p.locator == "" {
 		return o
 	}

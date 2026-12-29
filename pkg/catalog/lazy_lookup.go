@@ -3146,7 +3146,23 @@ func (l *LazyLookup) RecordedPins() recipepin.Lookup {
 func (l *LazyLookup) RecipeLookupWithManifest(manifest *types.Manifest) renderer.RecipeLookup {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.recipeCatalog().RecipeLookupWithManifest(manifest)
+	lookup := l.recipeCatalog().RecipeLookupWithManifest(manifest)
+	// The recipe shell holds no Component index, so this lookup answers.
+	lookup.ComponentDocument = l.componentDocument
+	return lookup
+}
+
+// componentDocument reports the file the Component of this identity was read
+// from, and whether one is recorded.
+func (l *LazyLookup) componentDocument(component types.Component) (string, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.buildComponentIndex()
+	entry, found := l.componentIndex[entityIndexKey(component.Metadata.Name, component.Metadata.Version)]
+	if !found || entry.path == "" {
+		return "", false
+	}
+	return entry.path, true
 }
 
 // ResolutionFindings runs the shared resolution-completeness producer over the

@@ -42,6 +42,10 @@ func (impostor) RaiseAtWith(cerrors.Identity, string, ...constraint.DetailValue)
 	return constraint.Objection{}
 }
 
+func (impostor) RaiseAtWithAdvice(cerrors.Identity, string, string, ...constraint.DetailValue) constraint.Objection {
+	return constraint.Objection{}
+}
+
 func (impostor) sealed() {}
 
 // Passed claims the impostor satisfies the framework's subject contract.

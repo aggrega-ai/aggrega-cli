@@ -23,6 +23,9 @@ type componentContractView struct {
 	recipe    *types.Recipe
 	component types.Component
 	libraries map[string]types.SchemaLibrary
+
+	// export, where set, is the one exported name the view presents.
+	export string
 }
 
 // RecipeComponentNames returns the names the Recipe declares, in author order.
@@ -38,6 +41,9 @@ func (v componentContractView) RecipeComponentUses(_ string, component string) [
 
 // HeldComponentExports returns the Component's exported names, inherited first.
 func (v componentContractView) HeldComponentExports(string) []string {
+	if v.export != "" {
+		return []string{v.export}
+	}
 	return v.component.Spec.ExportedComponents.Keys()
 }
 

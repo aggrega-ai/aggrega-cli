@@ -448,7 +448,18 @@ func (c *Catalog) RecipeLookupWithManifest(manifest *types.Manifest) renderer.Re
 		FeatureRecipe:         c.featureTypeToFeatureRecipeWithManifest(manifest),
 		RecipeDocument:        c.recipeDocument,
 		FeatureRecipeDocument: c.featureRecipeDocument,
+		ComponentDocument:     c.ComponentDocument,
 	}
+}
+
+// ComponentDocument reports the file the Component of this identity was indexed
+// from, and whether one is recorded.
+func (c *Catalog) ComponentDocument(component types.Component) (string, bool) {
+	key := entityIndexKey(component.Metadata.Name, component.Metadata.Version)
+	if path := c.componentSources[key]; path != "" {
+		return path, true
+	}
+	return "", false
 }
 
 // recipeDocument reports the document a resolved Recipe was parsed at, and

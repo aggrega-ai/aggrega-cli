@@ -201,6 +201,9 @@ type unsealed interface {
 	RaiseWithAdvice(sentinel cerrors.Identity, advice string, detail ...constraint.DetailValue) constraint.Objection
 	RaiseAt(sentinel cerrors.Identity, leaf string, detail ...string) constraint.Objection
 	RaiseAtWith(sentinel cerrors.Identity, leaf string, detail ...constraint.DetailValue) constraint.Objection
+	RaiseAtWithAdvice(
+		sentinel cerrors.Identity, advice, leaf string, detail ...constraint.DetailValue,
+	) constraint.Objection
 }
 `
 	dir, err := os.MkdirTemp("testdata", "embed_subject_control_")

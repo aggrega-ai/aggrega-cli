@@ -9,7 +9,9 @@ package constraint
 // Its locator is empty. A document is the whole file, so there is no authored
 // element inside it for the subject to name — a check raising about a
 // particular field inside a document names that field in its detail, and the
-// consumer positions at file level.
+// consumer positions at file level. The exception is the subject presented by
+// [RunOnDocumentSpec], which stands at the document's spec block so that a
+// check can raise at an element inside it.
 type DocumentSubject interface {
 	Subject
 	document()
@@ -66,6 +68,14 @@ func newDocumentSubject(sourceFile string) DocumentSubject {
 // one difference among several.
 func RunOnDocument[V View](sourceFile string, view V, check Check[V, DocumentSubject]) []Objection {
 	return check.Run(view, newDocumentSubject(sourceFile))
+}
+
+// RunOnDocumentSpec is [RunOnDocument] with the subject standing at the
+// document's spec block, for a rule that raises each finding at the element at
+// fault inside it: such a rule names that element relative to spec and raises
+// with [Subject.RaiseAtWithAdvice].
+func RunOnDocumentSpec[V View](sourceFile string, view V, check Check[V, DocumentSubject]) []Objection {
+	return check.Run(view, docSubject{newProvenance(sourceFile, authoredKeySpec)})
 }
 
 // RunOnDocumentParameters invokes check once per parameter the presented

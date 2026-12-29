@@ -41,13 +41,13 @@ var recipeComponentsMatchTheirComponent = constraint.Check[
 			return nil
 		}
 		var out []constraint.Objection
-		raise := func(advice string, detail ...constraint.DetailValue) {
-			out = append(out, s.RaiseWithAdvice(ErrRecipeComponentsMismatch(), advice, detail...))
+		raise := func(advice, at string, detail ...constraint.DetailValue) {
+			out = append(out, s.RaiseAtWithAdvice(ErrRecipeComponentsMismatch(), advice, at, detail...))
 		}
 		for _, export := range v.HeldComponentExports(s.SourceFile()) {
 			if !slices.Contains(names, export) {
 				raise("declare the exported component under spec.components",
-					constraint.Uncaptioned("spec.components"),
+					"components",
 					constraint.Captioned("leaves out the exported component", export),
 					constraint.Captioned("components declared", listedNames(names)))
 			}
@@ -75,7 +75,7 @@ var recipeComponentsMatchTheirComponent = constraint.Check[
 				}
 				others := slices.DeleteFunc(slices.Clone(names), func(n string) bool { return n == name })
 				raise(advice,
-					constraint.Uncaptioned("spec.components."+name+".uses"),
+					"components."+name+".uses",
 					constraint.Captioned("names", use),
 					constraint.Captioned("sockets", listedNames(sockets)),
 					constraint.Captioned("components beside it", listedNames(others)))
@@ -84,7 +84,7 @@ var recipeComponentsMatchTheirComponent = constraint.Check[
 		for _, socket := range sockets {
 			if !used[socket] {
 				raise("list the socket in the uses of the component that connects to it",
-					constraint.Uncaptioned("spec.components"),
+					"components",
 					constraint.Captioned("has no uses naming the socket", socket),
 					constraint.Captioned("components declared", listedNames(names)))
 			}
@@ -112,9 +112,9 @@ var exportedProvidesAreDeclared = constraint.Check[
 				if slices.Contains(declared, key) {
 					continue
 				}
-				out = append(out, s.RaiseWithAdvice(ErrRecipeComponentsMismatch(),
+				out = append(out, s.RaiseAtWithAdvice(ErrRecipeComponentsMismatch(),
 					"declare the key under the Component's provides, or drop it from the list",
-					constraint.Uncaptioned("spec.exportedComponents."+export+".provides"),
+					"exportedComponents."+export+".provides",
 					constraint.Captioned("lists the key", key),
 					constraint.Captioned("keys the Component declares", listedNames(declared))))
 			}
@@ -133,8 +133,9 @@ func listedNames(names []string) string {
 
 // RecipeComponentsRefusals returns the refusals of a Recipe whose spec.components
 // disagrees with the contract of component, the Component it realizes with what
-// it extends already merged in. Each matches [ErrRecipeComponentsMismatch]. It
-// returns none for a Recipe declaring no components.
+// it extends already merged in. Each matches [ErrRecipeComponentsMismatch] and
+// is positioned at the entry at fault. It returns none for a Recipe declaring no
+// components.
 //
 // recipeFile is the file the Recipe was read from, empty where none is known.
 func RecipeComponentsRefusals(
@@ -150,29 +151,75 @@ func RecipeComponentsRefusals(
 		recipe: recipe, component: component, libraries: libraries,
 	}
 	return refusalsNaming(
-		constraint.RunOnDocument(recipeFile, view, recipeComponentsMatchTheirComponent),
+		constraint.RunOnDocumentSpec(recipeFile, view, recipeComponentsMatchTheirComponent),
 		"Recipe", recipe.Metadata.Name, recipe.Metadata.Version)
 }
 
-// ExportedComponentsRefusals returns the refusals of a Component one of whose
-// exportedComponents lists a provides key its contract does not declare.
-// component has what it extends already merged in. Each matches
-// [ErrRecipeComponentsMismatch].
+// ExportedComponentsRefusals returns the refusals of the Components among
+// components one of whose exportedComponents lists a provides key the contract
+// does not declare. Each arrives with what it extends merged in, and each
+// refusal matches [ErrRecipeComponentsMismatch].
 //
-// componentFile is the file the Component was read from, empty where none is
-// known.
+// An entry is judged once however many of the Components carry it, at the
+// Component furthest up the extends chain that carries it as it stands and
+// declares the same of the keys it lists: the one whose document to edit.
+// catalog supplies the bases and the SchemaLibraries. document reports the file
+// a Component was read from, empty where none is known, and may be nil.
 func ExportedComponentsRefusals(
-	componentFile string,
-	component types.Component,
-	libraries map[string]types.SchemaLibrary,
+	components []types.Component,
+	catalog CatalogLookup,
+	document func(types.Component) string,
 ) []error {
-	if component.Spec.ExportedComponents.Len() == 0 {
-		return nil
+	judged := map[string]bool{}
+	var out []error
+	for _, component := range components {
+		for _, export := range component.Spec.ExportedComponents.Keys() {
+			owner := exportDeclarer(component, export, catalog)
+			key := owner.Metadata.Name + "\x00" + owner.Metadata.Version + "\x00" + export
+			if judged[key] {
+				continue
+			}
+			judged[key] = true
+			file := ""
+			if document != nil {
+				file = document(owner)
+			}
+			var view constraint.CatalogView = componentContractView{
+				component: owner, libraries: catalog.SchemaLibraries, export: export,
+			}
+			out = append(out, refusalsNaming(
+				constraint.RunOnDocumentSpec(file, view, exportedProvidesAreDeclared),
+				"Component", owner.Metadata.Name, owner.Metadata.Version)...)
+		}
 	}
-	var view constraint.CatalogView = componentContractView{component: component, libraries: libraries}
-	return refusalsNaming(
-		constraint.RunOnDocument(componentFile, view, exportedProvidesAreDeclared),
-		"Component", component.Metadata.Name, component.Metadata.Version)
+	return out
+}
+
+// exportDeclarer walks up what component extends to the Component an exported
+// entry is to be judged at: the last one along the chain that carries the same
+// entry and declares the same of the keys it lists.
+func exportDeclarer(component types.Component, export string, catalog CatalogLookup) types.Component {
+	entry, _ := component.Spec.ExportedComponents.Get(export)
+	declared := ComponentProvidesKeys(component, catalog.SchemaLibraries)
+	owner := component
+	seen := map[string]bool{}
+	for owner.Spec.Extends != "" && catalog.Component != nil && !seen[owner.Spec.Extends] {
+		seen[owner.Spec.Extends] = true
+		base, found := catalog.Component(owner.Spec.Extends)
+		if !found {
+			break
+		}
+		inherited, has := base.Spec.ExportedComponents.Get(export)
+		if !has || inherited.Description != entry.Description || !slices.Equal(inherited.Provides, entry.Provides) {
+			break
+		}
+		baseKeys := ComponentProvidesKeys(base, catalog.SchemaLibraries)
+		if slices.ContainsFunc(entry.Provides, func(k string) bool { return declared[k] != baseKeys[k] }) {
+			break
+		}
+		owner = base
+	}
+	return owner
 }
 
 // refusalsNaming renders objections as findings attributed to the catalog entry
