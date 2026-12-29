@@ -293,7 +293,9 @@ func (l *crossBoundaryLinks) stampProvides(link linkTriple, alias string, provid
 }
 
 // readKeys returns the provides keys the render's templates read off the edge,
-// in the producer's author order of its provides.
+// in the producer's author order of its provides. A read is recorded against the
+// two nodes and the socket, which two connections naming two components of one
+// target share, so an edge answers only for the keys it may itself read.
 func (l *crossBoundaryLinks) readKeys(edge types.IREdge, allProvides NodeProvides) []string {
 	if l == nil {
 		return nil
@@ -302,7 +304,7 @@ func (l *crossBoundaryLinks) readKeys(edge types.IREdge, allProvides NodeProvide
 	if len(read) == 0 {
 		return nil
 	}
-	provides := allProvides[edge.Target]
+	provides := exportedOnly(allProvides[edge.Target], edge)
 	keys := make([]string, 0, len(read))
 	for _, key := range provides.Keys() {
 		if read[key] {

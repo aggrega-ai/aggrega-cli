@@ -5,6 +5,7 @@ package topology
 
 import (
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
 // The rule in this file is about who owns a connection's target. It is declared
@@ -41,8 +42,10 @@ import (
 // ReleaseEntryNamesTheDrawnTarget reports whether a Release entry's target is
 // the one its connection already has: true for an entry naming no target, for one
 // naming the target as the document that drew the connection wrote it (authored)
-// and for one naming the component the connection reached by its id in the
-// composition (flattened). It is the one comparison of the two, asked where the
+// and for one naming what the connection reached by its id in the composition
+// (flattened): the component, followed by the name of the one it exports where the
+// connection reaches one. So an entry naming the whole component, or another it
+// exports, redirects such a connection. It is the one comparison, asked where the
 // entry configures the connection and where the rule over the finalised graph
 // reports a redirection, so neither can answer it differently.
 func ReleaseEntryNamesTheDrawnTarget(named, authored, flattened string) bool {
@@ -79,7 +82,9 @@ var ReleaseKeepsTheDeclaredConnectionTarget = constraint.Check[
 	Run: func(v constraint.TopologyView, s constraint.EdgeSubject) []constraint.Objection {
 		named := v.ReleasePerEdgeTarget(s.NodeID(), s.SocketName(), s.AliasName())
 		declared := v.PerEdgeAuthoredTarget(s.NodeID(), s.SocketName(), s.AliasName())
-		flattened := v.PerEdgeFlattenedTarget(s.NodeID(), s.SocketName(), s.AliasName())
+		flattened := types.JoinExportedComponent(
+			v.PerEdgeFlattenedTarget(s.NodeID(), s.SocketName(), s.AliasName()),
+			v.PerEdgeExportedComponent(s.NodeID(), s.SocketName(), s.AliasName()))
 		if ReleaseEntryNamesTheDrawnTarget(named, declared, flattened) {
 			return nil
 		}

@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
 // ConnectionAliasNamesOneConnection reports each connection of a component wired
@@ -73,7 +74,8 @@ var ConnectionAliasNamesOneConnection = constraint.Check[
 			// other connection under the alias is its own subject and reports at
 			// its own entry.
 			if c.Origin != s.OriginKind() || c.Attachment != s.OriginAttachment() ||
-				c.Socket != s.SocketName() || c.Target != s.TargetNodeID() {
+				c.Socket != s.SocketName() || c.Target != s.TargetNodeID() ||
+				c.ExportedComponent != s.TargetExportedComponent() {
 				continue
 			}
 			held := drawn[holder]
@@ -81,12 +83,12 @@ var ConnectionAliasNamesOneConnection = constraint.Check[
 				constraint.Uncaptioned(s.AliasName()),
 				constraint.Captioned("on component", s.NodeID()),
 				constraint.Captioned("this connection wired into socket", c.Socket),
-				constraint.Captioned("with target", c.Target),
+				constraint.Captioned("with target", types.JoinExportedComponent(c.Target, c.ExportedComponent)),
 			}
 			detail = append(detail, connectionPlace(c, held)...)
 			detail = append(detail,
 				constraint.Captioned("the connection already holding the alias wired into socket", held.Socket),
-				constraint.Captioned("with target", held.Target),
+				constraint.Captioned("with target", types.JoinExportedComponent(held.Target, held.ExportedComponent)),
 			)
 			detail = append(detail, connectionPlace(held, c)...)
 			out = append(out, s.RaiseWithAdvice(

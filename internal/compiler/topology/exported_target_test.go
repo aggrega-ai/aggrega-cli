@@ -1,0 +1,530 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Cognitio s.r.l.
+
+package topology_test
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline/pipelinetest"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
+)
+
+// The grid of connections to a component another one exports, driven through the
+// real build.
+//
+// The composition holds `dify`, of a type exporting `api` and `console`; `db`, of
+// a type exporting nothing; `app`, the consumer; and the module `m`, which holds
+// a `dify` of its own and exports it whole as `suite` and its `api` as `front`.
+
+const exportingSuite = `apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: core/suite
+  version: "1.0.0"
+  labels:
+    component.aggrega.ai/type: "stateful-server"
+spec:
+  inject: ["env"]
+  exportedComponents:
+    api:
+      provides: [host, port]
+    console:
+      provides: [console_host, console_port]
+  schema:
+    provides:
+      host: { type: string, required: true }
+      port: { type: integer, required: true }
+      console_host: { type: string, required: true }
+      console_port: { type: integer, required: true }
+`
+
+const exportingSuiteRecipe = `apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: suite-recipe
+  version: "1.0.0"
+spec:
+  capability: compose
+  implements: core/suite
+  provides:
+    host: "{{ .context.instance_id }}"
+    port: 5001
+    console_host: "{{ .context.instance_id }}"
+    console_port: 3000
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    containers:
+      main:
+        image: suite:1.0
+        ports:
+          p: 5001
+`
+
+// exportedWorkspace is one row's workspace: what the row varies, everything else
+// being the composition described above.
+type exportedWorkspace struct {
+	// app is the consuming component's block, beneath its `type:`.
+	app string
+	// dify is what is written on the exporting component beneath its `type:`.
+	dify string
+	// subsystemFeatures, when set, is the attachment block of the subsystem the
+	// components then sit in.
+	subsystemFeatures string
+	// boundaryFeatures is the Release boundary's own attachment block, and
+	// releaseApp the Release's entry for the consumer beneath its key.
+	boundaryFeatures string
+	releaseApp       string
+	// module is the document of the module `m`, moduleSuite where empty; inner
+	// is that of the module it imports as `inner`, for a row that nests one.
+	module string
+	inner  string
+	// rootImports is what is written under the Aggregate's `aggregates:` beside
+	// `m`.
+	rootImports string
+}
+
+// moduleSuite is the module `m`, holding a consumer whose block is userApp.
+func moduleSuite(exports, userApp string) string {
+	return `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: suite-module
+  version: "1.0.0"
+spec:
+  components:
+    dify:
+      type: core/suite
+    user:
+      type: core/consumer
+` + indented(userApp, 6) + `  exportedComponents:
+` + indented(exports, 4)
+}
+
+const suiteExports = "suite: dify\nfront: dify.api\n"
+
+func (w exportedWorkspace) aggregate() string {
+	head := `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: exported-app
+  version: "1.0.0"
+spec:
+  aggregates:
+    m:
+      type: suite-module:1.0.0
+` + indented(w.rootImports, 4)
+	components := "dify:\n  type: core/suite\n" + indented(w.dify, 2) +
+		"db:\n  type: core/db\napp:\n  type: core/consumer\n" + indented(w.app, 2)
+	if w.subsystemFeatures == "" {
+		return head + "  components:\n" + indented(components, 4)
+	}
+	return head + "  subsystems:\n    core:\n      features:\n" + indented(w.subsystemFeatures, 8) +
+		"      components:\n" + indented(components, 8)
+}
+
+func (w exportedWorkspace) release() string {
+	doc := `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: exported-release
+  environment: local
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate.yaml
+  manifest: alias-manifest
+  boundaries:
+    cluster:
+      directory: ./dist/cluster
+      aggregates:
+        m: {}
+`
+	if w.rootImports != "" {
+		doc += "        dify: {}\n"
+	}
+	if w.boundaryFeatures != "" {
+		doc += "      features:\n" + indented(w.boundaryFeatures, 8)
+	}
+	doc += "      components:\n        db: {}\n"
+	if !strings.Contains(w.dify, "active: false") {
+		doc += "        dify: {}\n"
+	}
+	if w.releaseApp == "" {
+		return doc + "        app: {}\n"
+	}
+	return doc + "        app:\n" + indented(w.releaseApp, 10)
+}
+
+func (w exportedWorkspace) write(t *testing.T) pipelinetest.Input {
+	t.Helper()
+	dir := t.TempDir()
+	module := w.module
+	if module == "" {
+		module = moduleSuite(suiteExports, "")
+	}
+	files := map[string]string{
+		"aggregate.yaml":                      w.aggregate(),
+		"manifest.yaml":                       strings.Replace(aliasManifest, "        core/db:", "        core/suite: suite-recipe:1.0.0\n        core/db:", 1),
+		"release.yaml":                        w.release(),
+		"catalog/components/consumer.yaml":    aliasConsumer,
+		"catalog/components/suite.yaml":       exportingSuite,
+		"catalog/features/marker.yaml":        aliasMarker,
+		"catalog/recipes/consumer.yaml":       aliasConsumerRecipe,
+		"catalog/recipes/suite.yaml":          exportingSuiteRecipe,
+		"catalog/feature-recipes/marker.yaml": aliasMarkerRecipe,
+		"catalog/aggregates/suite.yaml":       module,
+	}
+	if w.inner != "" {
+		files["catalog/aggregates/inner.yaml"] = w.inner
+	}
+	for rel, content := range files {
+		p := filepath.Join(dir, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", rel, err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatalf("write %s: %v", rel, err)
+		}
+	}
+	return pipelinetest.Input{
+		ReleasePath:  filepath.Join(dir, "release.yaml"),
+		CatalogPaths: []string{filepath.Join(dir, "catalog"), aliasSharedCatalog},
+	}
+}
+
+// connection returns the edge the built graph holds from source under alias.
+func connection(t *testing.T, w exportedWorkspace, source, alias string) types.IREdge {
+	t.Helper()
+	result, err := pipelinetest.BuildE(t, w.write(t))
+	if err != nil {
+		t.Fatalf("the workspace must build, got halt: %v", err)
+	}
+	for _, edge := range result.IRGraph.Spec.Edges {
+		if edge.Source == source && edge.Alias == alias {
+			return edge
+		}
+	}
+	t.Fatalf("the graph holds no connection from %q under %q; it holds %v", source, alias, result.IRGraph.Spec.Edges)
+	return types.IREdge{}
+}
+
+// refusedTarget is what a refused row's one finding must carry.
+type refusedTarget struct {
+	condition error
+	names     []string
+}
+
+// assertOneRefusal holds a build's halt to one finding of the expected condition
+// and to no finding of the other conditions a target can be refused under.
+func assertOneRefusal(t *testing.T, err error, want refusedTarget) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("the workspace built; want a halt on %v", want.condition)
+	}
+	total := 0
+	for _, condition := range []error{
+		topology.ErrUsesTargetNotExported(), topology.ErrDanglingUsesTarget(), topology.ErrUsesPrunedComponent(),
+	} {
+		found := pipelinetest.Findings(err, condition)
+		total += len(found)
+		if !errors.Is(condition, want.condition) {
+			continue
+		}
+		if len(found) != 1 {
+			t.Fatalf("the halt carries %d finding(s) of %v; want exactly 1; got %v", len(found), condition, err)
+		}
+		for _, name := range want.names {
+			if !strings.Contains(found[0].Error(), name) {
+				t.Errorf("the finding does not name %s; got: %s", name, found[0].Error())
+			}
+		}
+	}
+	if total != 1 {
+		t.Errorf("one wrong target was reported %d times; got %v", total, err)
+	}
+}
+
+// TestExportedTargetResolution enumerates what a target's name can be against
+// what a connection reaches: the whole component, one it exports, either of them
+// through a module's alias, or nothing. A refused name is reported once.
+func TestExportedTargetResolution(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		target   string
+		node     string
+		exported string
+		refused  *refusedTarget
+	}{
+		{target: "dify", node: "dify"},
+		{target: "dify.api", node: "dify", exported: "api"},
+		{target: "dify.console", node: "dify", exported: "console"},
+		{target: "m.suite", node: "m.dify"},
+		{target: "m.suite.console", node: "m.dify", exported: "console"},
+		{target: "m.front", node: "m.dify", exported: "api"},
+
+		{target: "dify.apii", refused: &refusedTarget{topology.ErrUsesTargetNotExported(),
+			[]string{`"dify.apii"`, `component "dify"`, `which exports "api, console"`, `wired into socket "databases"`}}},
+		{target: "db.api", refused: &refusedTarget{topology.ErrUsesTargetNotExported(),
+			[]string{`"db.api"`, `component "db"`, `which exports "nothing"`}}},
+		{target: "m.suite.apii", refused: &refusedTarget{topology.ErrUsesTargetNotExported(),
+			[]string{`"m.suite.apii"`, `component "m.suite"`, `which exports "api, console"`}}},
+		{target: "m.dify.api", refused: &refusedTarget{topology.ErrUsesTargetNotExported(),
+			[]string{`"m.dify.api"`, `module "m"`, `which exports "suite, front"`}}},
+		{target: "nope.api", refused: &refusedTarget{topology.ErrDanglingUsesTarget(), []string{`"nope.api"`}}},
+		{target: "dify.api.port", refused: &refusedTarget{topology.ErrDanglingUsesTarget(), []string{`"dify.api.port"`}}},
+		{target: "m.front.api", refused: &refusedTarget{topology.ErrDanglingUsesTarget(), []string{`"m.front.api"`}}},
+	} {
+		t.Run(tc.target, func(t *testing.T) {
+			t.Parallel()
+			workspace := exportedWorkspace{app: databases(tc.target)}
+			if tc.refused != nil {
+				_, err := pipelinetest.BuildE(t, workspace.write(t))
+				assertOneRefusal(t, err, *tc.refused)
+				return
+			}
+			edge := connection(t, workspace, "app", "main")
+			if edge.Target != tc.node || edge.ExportedComponent != tc.exported {
+				t.Errorf("the connection reaches %q, exported component %q; want %q, %q",
+					edge.Target, edge.ExportedComponent, tc.node, tc.exported)
+			}
+		})
+	}
+}
+
+// TestExportedTargetOnEverySurface holds every place a connection's target is
+// written to one reading: the component's own block in both forms, an attachment
+// on the component, one on its subsystem, one on its boundary, the Release's entry
+// and a module's own document. On the four that draw one connection, a name the
+// component does not export is one finding.
+func TestExportedTargetOnEverySurface(t *testing.T) {
+	t.Parallel()
+
+	marker := func(target string) string { return attachment("marker", "databases", "main", target) }
+	for _, tc := range []struct {
+		surface       string
+		write         func(target string) exportedWorkspace
+		source, alias string
+		node          string
+		drawsMany     bool
+	}{
+		{surface: "the component's own block, keyed", source: "app", alias: "main", node: "dify",
+			write: func(target string) exportedWorkspace { return exportedWorkspace{app: databases(target)} }},
+		{surface: "the component's own block, listed", source: "app", alias: "dify.api", node: "dify",
+			write: func(target string) exportedWorkspace {
+				return exportedWorkspace{app: "uses:\n  databases: [" + target + "]\n"}
+			}},
+		{surface: "an attachment on the component", source: "app", alias: "main", node: "dify",
+			write: func(target string) exportedWorkspace {
+				return exportedWorkspace{app: "features:\n" + indented(marker(target), 2)}
+			}},
+		{surface: "an attachment on the subsystem", source: "app", alias: "main", node: "dify", drawsMany: true,
+			write: func(target string) exportedWorkspace { return exportedWorkspace{subsystemFeatures: marker(target)} }},
+		{surface: "an attachment on the boundary", source: "app", alias: "main", node: "dify", drawsMany: true,
+			write: func(target string) exportedWorkspace { return exportedWorkspace{boundaryFeatures: marker(target)} }},
+		{surface: "the Release's entry", source: "app", alias: "main", node: "dify",
+			write: func(target string) exportedWorkspace { return exportedWorkspace{releaseApp: databases(target)} }},
+		{surface: "a module's own document", source: "m.user", alias: "main", node: "m.dify",
+			write: func(target string) exportedWorkspace {
+				return exportedWorkspace{module: moduleSuite(suiteExports, databases(target))}
+			}},
+	} {
+		t.Run(tc.surface, func(t *testing.T) {
+			t.Parallel()
+			edge := connection(t, tc.write("dify.api"), tc.source, tc.alias)
+			if edge.Target != tc.node || edge.ExportedComponent != "api" {
+				t.Errorf("the connection reaches %q, exported component %q; want %q, %q",
+					edge.Target, edge.ExportedComponent, tc.node, "api")
+			}
+			if tc.drawsMany {
+				return
+			}
+			_, err := pipelinetest.BuildE(t, tc.write("dify.apii").write(t))
+			assertOneRefusal(t, err, refusedTarget{topology.ErrUsesTargetNotExported(),
+				[]string{`"dify.apii"`, `component "dify"`, `which exports "api, console"`}})
+		})
+	}
+}
+
+// TestExportedTargetThroughModuleExports enumerates what a module's export list
+// may publish an exported component by: its own component's, one of its own
+// aliases', and one a module it imports publishes whole or alone. The aliases of
+// one component a false toggle removed reach the removed component.
+func TestExportedTargetThroughModuleExports(t *testing.T) {
+	t.Parallel()
+
+	const inner = "aggregates:\n  inner:\n    type: inner-module:1.0.0\n"
+	innerModule := strings.Replace(moduleSuite(suiteExports, ""), "name: suite-module", "name: inner-module", 1)
+	withInner := func(exports string) exportedWorkspace {
+		return exportedWorkspace{
+			module: strings.Replace(moduleSuite(exports, ""), "  exportedComponents:\n", indented(inner, 2)+"  exportedComponents:\n", 1),
+			inner:  innerModule,
+		}
+	}
+	removed := func(exports string) exportedWorkspace {
+		return exportedWorkspace{module: strings.Replace(moduleSuite(exports, ""),
+			"      type: core/suite\n", "      type: core/suite\n      active: false\n", 1)}
+	}
+
+	for _, tc := range []struct {
+		name      string
+		workspace exportedWorkspace
+		target    string
+		node      string
+		exported  string
+		refused   *refusedTarget
+	}{
+		{name: "through an alias of the module's own list",
+			workspace: exportedWorkspace{module: moduleSuite("whole: dify\nfront: whole.api\n", "")},
+			target:    "m.front", node: "m.dify", exported: "api"},
+		{name: "one a nested module publishes whole, named in the export",
+			workspace: withInner("front: inner.suite.console\n"),
+			target:    "m.front", node: "m.inner.dify", exported: "console"},
+		{name: "one a nested module publishes alone",
+			workspace: withInner("front: inner.front\n"),
+			target:    "m.front", node: "m.inner.dify", exported: "api"},
+		{name: "one a nested module publishes whole, named in the target",
+			workspace: withInner("suite: inner.suite\n"),
+			target:    "m.suite.api", node: "m.inner.dify", exported: "api"},
+
+		{name: "a name the component does not export",
+			workspace: exportedWorkspace{module: moduleSuite("apii: dify.apii\n", "")},
+			target:    "m.apii", refused: &refusedTarget{topology.ErrUsesTargetNotExported(),
+				[]string{`"m.apii"`, `an alias of "m.dify.apii"`, `component "m.dify"`, `which exports "api, console"`}}},
+		{name: "a loop through an exported name",
+			workspace: exportedWorkspace{module: moduleSuite("a: b.api\nb: a\n", "")},
+			target:    "m.a", refused: &refusedTarget{topology.ErrDanglingUsesTarget(), []string{`"m.b.api"`}}},
+		{name: "one of a removed component",
+			workspace: removed(suiteExports),
+			target:    "m.front", refused: &refusedTarget{topology.ErrUsesPrunedComponent(), []string{`"m.dify"`}}},
+		{name: "one of a removed component, under the component's own name",
+			workspace: removed("dify: dify.api\n"),
+			target:    "m.dify", refused: &refusedTarget{topology.ErrUsesPrunedComponent(), []string{`"m.dify"`}}},
+		{name: "one the target names on a removed component",
+			workspace: exportedWorkspace{dify: "active: false\n"},
+			target:    "dify.api", refused: &refusedTarget{topology.ErrUsesPrunedComponent(), []string{`"dify"`}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tc.workspace.app = databases(tc.target)
+			if tc.refused != nil {
+				_, err := pipelinetest.BuildE(t, tc.workspace.write(t))
+				assertOneRefusal(t, err, *tc.refused)
+				return
+			}
+			edge := connection(t, tc.workspace, "app", "main")
+			if edge.Target != tc.node || edge.ExportedComponent != tc.exported {
+				t.Errorf("the connection reaches %q, exported component %q; want %q, %q",
+					edge.Target, edge.ExportedComponent, tc.node, tc.exported)
+			}
+		})
+	}
+}
+
+// TestExportedTargetYieldsToAModulesComponent holds the order a dotted name is
+// read in: where a module `dify` publishes a component of its own as `api`, the
+// target `dify.api` names that component, and never what the component `dify`
+// exports under the same name.
+func TestExportedTargetYieldsToAModulesComponent(t *testing.T) {
+	t.Parallel()
+	workspace := exportedWorkspace{
+		app:         databases("dify.api"),
+		rootImports: "dify:\n  type: inner-module:1.0.0\n",
+		inner: `apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: inner-module
+  version: "1.0.0"
+spec:
+  components:
+    store:
+      type: core/db
+  exportedComponents:
+    api: store
+`,
+	}
+	edge := connection(t, workspace, "app", "main")
+	if edge.Target != "dify.store" || edge.ExportedComponent != "" {
+		t.Errorf("the connection reaches %q, exported component %q; want the module's %q, whole",
+			edge.Target, edge.ExportedComponent, "dify.store")
+	}
+}
+
+// TestExportedTargetRetarget holds a Release's entry to the connection it
+// configures: repeating the target, or spelling what it reached by its id, is a
+// configuration, and naming the whole component or another it exports redirects
+// the connection and halts.
+func TestExportedTargetRetarget(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		drawn, named string
+		redirects    bool
+	}{
+		{drawn: "dify.api", named: "dify.api"},
+		{drawn: "m.front", named: "m.front"},
+		{drawn: "m.front", named: "m.dify.api"},
+		{drawn: "m.suite.console", named: "m.dify.console"},
+
+		{drawn: "dify.api", named: "dify.console", redirects: true},
+		{drawn: "dify.api", named: "dify", redirects: true},
+		{drawn: "dify", named: "dify.api", redirects: true},
+		{drawn: "m.front", named: "m.dify", redirects: true},
+	} {
+		t.Run(tc.drawn+" named "+tc.named, func(t *testing.T) {
+			t.Parallel()
+			workspace := exportedWorkspace{app: databases(tc.drawn), releaseApp: databases(tc.named)}
+			_, err := pipelinetest.BuildE(t, workspace.write(t))
+			if !tc.redirects {
+				if err != nil {
+					t.Fatalf("the workspace must build, got halt: %v", err)
+				}
+				return
+			}
+			findings := pipelinetest.Findings(err, topology.ErrReleaseEdgeRetarget())
+			if len(findings) != 1 {
+				t.Fatalf("the halt carries %d retarget finding(s); want exactly 1; got %v", len(findings), err)
+			}
+			for _, want := range []string{`declared target "` + tc.drawn + `"`, `target the Release names "` + tc.named + `"`} {
+				if !strings.Contains(findings[0].Error(), want) {
+					t.Errorf("the finding does not name %s; got: %s", want, findings[0].Error())
+				}
+			}
+		})
+	}
+}
+
+// TestExportedTargetConnectionsAreCountedApart holds two connections of one
+// component to two components one target exports to being two connections: they
+// build under two aliases, and share one only as a repeated alias, each named by
+// what it reaches.
+func TestExportedTargetConnectionsAreCountedApart(t *testing.T) {
+	t.Parallel()
+
+	listed := exportedWorkspace{app: "uses:\n  databases: [dify.api, dify.console]\n"}
+	for alias, exported := range map[string]string{"dify.api": "api", "dify.console": "console"} {
+		if edge := connection(t, listed, "app", alias); edge.Target != "dify" || edge.ExportedComponent != exported {
+			t.Errorf("the connection under %q reaches %q, exported component %q; want %q, %q",
+				alias, edge.Target, edge.ExportedComponent, "dify", exported)
+		}
+	}
+
+	shared := exportedWorkspace{app: "uses:\n  databases:\n    main:\n      target: dify.api\n" +
+		"  models:\n    main:\n      target: dify.console\n"}
+	_, err := pipelinetest.BuildE(t, shared.write(t))
+	findings := pipelinetest.Findings(err, topology.ErrDuplicateConnectionAlias())
+	if len(findings) != 1 {
+		t.Fatalf("the halt carries %d repeated-alias finding(s); want exactly 1; got %v", len(findings), err)
+	}
+	for _, want := range []string{`with target "dify.console"`, `with target "dify.api"`} {
+		if !strings.Contains(findings[0].Error(), want) {
+			t.Errorf("the finding does not name %s; got: %s", want, findings[0].Error())
+		}
+	}
+}

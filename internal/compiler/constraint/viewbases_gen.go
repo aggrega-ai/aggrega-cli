@@ -6004,6 +6004,17 @@ func (TopologyViewBase) DeclaredSocketNames(componentType string) []string {
 	panic("this view does not carry declared-socket-names, which is read from types.ComponentSpec.UsesSchema; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
+// DeclaredExportedComponentNames panics. This view does not carry
+// declared-exported-component-names, which is read from
+// types.ComponentSpec.ExportedComponents; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
+func (TopologyViewBase) DeclaredExportedComponentNames(componentType string) []string {
+	panic("this view does not carry declared-exported-component-names, which is read from types.ComponentSpec.ExportedComponents; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
 // DeclaredInjectMechanismNames panics. This view does not carry
 // declared-inject-mechanism-names, which is read from
 // types.ComponentSpec.Inject; it refuses instead of answering empty,
@@ -6252,6 +6263,17 @@ func (TopologyViewBase) DeclaredProvidesKeys(componentType string) []string {
 	panic("this view does not carry declared-provides-keys, which is read from resolver.ComponentProvidesKeys(component, libraries); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
+// ConnectionProvidesKeys panics. This view does not carry
+// connection-provides-keys, which is read from
+// resolver.ConnectionProvidesKeys(component, exported, libraries); it
+// refuses instead of answering empty, because an empty result is also the
+// truthful answer for a document that declares none, so nothing downstream
+// could tell the two apart and a rule invoked once per item over an empty
+// set would read as having run and approved.
+func (TopologyViewBase) ConnectionProvidesKeys(componentType string, exported string) []string {
+	panic("this view does not carry connection-provides-keys, which is read from resolver.ConnectionProvidesKeys(component, exported, libraries); it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
 // ResolvedParameterContext panics. This view does not carry
 // resolved-parameter-context, which is read from
 // resolver.ApplyParameterDefaults(contract, params); it refuses instead of
@@ -6468,6 +6490,28 @@ func (GraphViewBase) PerEdgeAddressedTarget(node string, socket string, alias st
 // approved.
 func (GraphViewBase) PerEdgeFlattenedTarget(node string, socket string, alias string) string {
 	panic("this view does not carry per-edge-flattened-target, which is read from topology.NormalizedEdge.Target; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
+// PerEdgeExportedComponent panics. This view does not carry
+// per-edge-exported-component, which is read from
+// topology.NormalizedEdge.ExportedComponent; it refuses instead of
+// answering empty, because an empty result is also the truthful answer for
+// a document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
+func (GraphViewBase) PerEdgeExportedComponent(node string, socket string, alias string) string {
+	panic("this view does not carry per-edge-exported-component, which is read from topology.NormalizedEdge.ExportedComponent; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
+// PerEdgeUnreachedOwner panics. This view does not carry
+// per-edge-unreached-owner, which is read from
+// topology.NormalizedEdge.UnreachedOwner; it refuses instead of answering
+// empty, because an empty result is also the truthful answer for a
+// document that declares none, so nothing downstream could tell the two
+// apart and a rule invoked once per item over an empty set would read as
+// having run and approved.
+func (GraphViewBase) PerEdgeUnreachedOwner(node string, socket string, alias string) string {
+	panic("this view does not carry per-edge-unreached-owner, which is read from topology.NormalizedEdge.UnreachedOwner; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // PerEdgeConnectionDrawn panics. This view does not carry
@@ -6723,7 +6767,7 @@ func (DescribedViewBase) PerEdgeInject(node string, socket string, alias string)
 // an empty result is also the truthful answer for a document that declares
 // none, so nothing downstream could tell the two apart and a rule invoked
 // once per item over an empty set would read as having run and approved.
-func (DescribedViewBase) OriginatedConnectionAuthoredDelivery(node string, origin string, attachment string, socket string, alias string, target string) []types.OrderedMap[any] {
+func (DescribedViewBase) OriginatedConnectionAuthoredDelivery(node string, origin string, attachment string, socket string, alias string, target string, exported string) []types.OrderedMap[any] {
 	panic("this view does not carry originated-connection-authored-delivery, which is read from ir.OriginatedConnections; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
@@ -8040,6 +8084,7 @@ type NormalizedStageFacts interface {
 	AttachmentFeatureLabels(featureType string) types.OrderedMap[string]
 	RequiredAttachmentMandates(componentType string) []types.RequiredAttachmentType
 	DeclaredSocketNames(componentType string) []string
+	DeclaredExportedComponentNames(componentType string) []string
 	DeclaredInjectMechanismNames(componentType string) []string
 	AttachmentDeclaredSocketNames(featureType string) []string
 	DeclaredSlotNames(componentType string) []string
@@ -8063,6 +8108,7 @@ type NormalizedStageFacts interface {
 	CompiledSocketValueSchema(componentType string, socket string) (map[string]any, bool)
 	CompiledSocketInfraSchema(componentType string, socket string) (map[string]any, bool)
 	DeclaredProvidesKeys(componentType string) []string
+	ConnectionProvidesKeys(componentType string, exported string) []string
 	ResolvedParameterContext(document string) map[string]any
 }
 
@@ -8097,6 +8143,8 @@ type TopologyStageFacts interface {
 	PerEdgeAuthoredTarget(node string, socket string, alias string) string
 	PerEdgeAddressedTarget(node string, socket string, alias string) string
 	PerEdgeFlattenedTarget(node string, socket string, alias string) string
+	PerEdgeExportedComponent(node string, socket string, alias string) string
+	PerEdgeUnreachedOwner(node string, socket string, alias string) string
 	PerEdgeConnectionDrawn(node string, socket string, alias string) bool
 	ReleaseAuthoredEdgeConfigurations() []ReleaseEdgeConfiguration
 	NodeBoundaryPlacement(node string) (string, bool)
@@ -8134,7 +8182,7 @@ type GraphStageFacts interface {
 	AttachmentConnection(node string, attachment string) (AttachmentConnection, bool)
 	UsesInjectDeliverySockets(node string, mechanism string, key string) []string
 	PerEdgeInject(node string, socket string, alias string) types.OrderedMap[types.OrderedMap[string]]
-	OriginatedConnectionAuthoredDelivery(node string, origin string, attachment string, socket string, alias string, target string) []types.OrderedMap[any]
+	OriginatedConnectionAuthoredDelivery(node string, origin string, attachment string, socket string, alias string, target string, exported string) []types.OrderedMap[any]
 	NodeDrawnConnections(node string) []NodeConnection
 }
 

@@ -679,6 +679,7 @@ var coordinateAccessors = map[string][]string{
 	"edge":   {"NodeID", "SocketName", "AliasName"},
 	"originated-connection": {
 		"NodeID", "OriginKind", "OriginAttachment", "SocketName", "AliasName", "TargetNodeID",
+		"TargetExportedComponent",
 	},
 	"attachment":    {"AttachmentName"},
 	"slot":          {"SlotName"},
@@ -1381,6 +1382,7 @@ var subjectKindBindings = map[SubjectKind]struct {
 					socket:     "databases",
 					alias:      "primary",
 					target:     "db",
+					exported:   "reader",
 				},
 				[]string{"spec", "components", "web", "features", "tls", "uses", "databases", "primary"},
 			)

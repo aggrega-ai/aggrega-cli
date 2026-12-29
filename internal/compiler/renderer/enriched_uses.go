@@ -4,6 +4,8 @@
 package renderer
 
 import (
+	"slices"
+
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -35,6 +37,9 @@ import (
 // legal — the extra key is simply not part of the contract, and it is reported
 // where it is caused rather than where it is read.
 //
+// A connection naming one of the components the target exports is narrowed
+// further, to the keys that one lists ([exportedOnly]).
+//
 // Narrowing is skipped for a node the declared set does not cover, per
 // NodeDeclaredProvides: no declaration read is not the same as a declaration of
 // nothing.
@@ -65,18 +70,19 @@ func AssembleEnrichedUses(
 		}
 
 		ee := types.EnrichedEdge{
-			Target:          edge.Target,
-			Socket:          edge.Socket,
-			Provides:        narrowToDeclared(allProvides[edge.Target], declaredProvides, edge.Target),
-			Inject:          edge.Inject,
-			Labels:          targetNode.Labels,
-			Component:       targetNode.Component,
-			ResolvedVersion: targetNode.ResolvedVersion,
-			BoundaryPath:    targetNode.BoundaryPath,
-			OriginFeature:   edge.OriginFeature,
-			OriginRelease:   edge.OriginRelease,
-			Values:          edge.Values,
-			Infra:           edge.Infra,
+			Target:            edge.Target,
+			Socket:            edge.Socket,
+			ExportedComponent: edge.ExportedComponent,
+			Provides:          exportedOnly(narrowToDeclared(allProvides[edge.Target], declaredProvides, edge.Target), edge),
+			Inject:            edge.Inject,
+			Labels:            targetNode.Labels,
+			Component:         targetNode.Component,
+			ResolvedVersion:   targetNode.ResolvedVersion,
+			BoundaryPath:      targetNode.BoundaryPath,
+			OriginFeature:     edge.OriginFeature,
+			OriginRelease:     edge.OriginRelease,
+			Values:            edge.Values,
+			Infra:             edge.Infra,
 		}
 
 		// Target annotations as buckets
@@ -110,7 +116,8 @@ func connectionAlias(edge types.IREdge) string {
 
 // AssembleInboundEdges builds the connections other nodes make TO nodeID: one
 // entry per edge whose Target is nodeID, carrying the connecting node's identity,
-// the socket it connects through, its published provides, and where it is placed —
+// the socket it connects through, the exported component it names, where it names
+// one, the connecting node's published provides, and where that node is placed —
 // its namespace and boundary path.
 //
 // The placement is read by edgeEndpointNetworkInputs, the one derivation the
@@ -163,6 +170,7 @@ func AssembleInboundEdges(
 		result = append(result, types.InboundEdge{
 			ComponentID:        edge.Source,
 			Socket:             edge.Socket,
+			ExportedComponent:  edge.ExportedComponent,
 			Provides:           narrowToDeclared(allProvides[edge.Source], declaredProvides, edge.Source),
 			SourceNamespace:    namespace,
 			SourceBoundaryPath: boundaryPath,
@@ -186,18 +194,33 @@ func narrowToDeclared(produced types.OrderedMap[string], declared NodeDeclaredPr
 	if !covered {
 		return produced
 	}
+	return keepKeys(produced, func(key string) bool { return contract[key] })
+}
 
-	for k := range produced.All() {
-		if contract[k] {
+// exportedOnly returns provides, the target's bag as one connection meets it,
+// restricted to the keys the exported component the edge names lists, in the same
+// order. An edge reaching the whole component meets the bag as it is.
+func exportedOnly(provides types.OrderedMap[string], edge types.IREdge) types.OrderedMap[string] {
+	if edge.ExportedComponent == "" {
+		return provides
+	}
+	return keepKeys(provides, func(key string) bool { return slices.Contains(edge.ExportedProvides, key) })
+}
+
+// keepKeys returns the entries of bag whose key keep admits, in the bag's order,
+// and bag itself where it admits every one.
+func keepKeys(bag types.OrderedMap[string], keep func(key string) bool) types.OrderedMap[string] {
+	for k := range bag.All() {
+		if keep(k) {
 			continue
 		}
-		narrowed := types.OrderedMap[string]{}
-		for k, v := range produced.All() {
-			if contract[k] {
-				narrowed.Set(k, v)
+		kept := types.OrderedMap[string]{}
+		for k, v := range bag.All() {
+			if keep(k) {
+				kept.Set(k, v)
 			}
 		}
-		return narrowed
+		return kept
 	}
-	return produced
+	return bag
 }

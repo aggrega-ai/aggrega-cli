@@ -78,7 +78,10 @@ var selfInjectReferenceIsPublished = constraint.Check[
 //
 // A target naming no component the Aggregate declares ends the rule. Such a
 // component exists only once the composition is flattened, so there is no
-// published contract here to measure the reference against.
+// published contract here to measure the reference against. A target naming one
+// of the components another exports ends it too: which component a dotted name
+// reaches is settled by the flattened composition, and the rule over every
+// connection the composition drew measures it there.
 //
 // Delivery entries are read out of the connection's own authored payload, and
 // the entries of one mechanism are reported in delivery-key order: the reading
@@ -172,11 +175,15 @@ var connectionInjectReferenceIsPublished = constraint.Check[
 // different targets, and a reading keyed by the triple would measure one
 // origin's delivery against the other's published set.
 //
+// A connection naming one of the components the target's type exports reads the
+// keys that one lists, so its delivery is measured against those alone.
+//
 // A target naming no component the composition holds ends the rule, and so does
 // a component type the catalog holds no entry for — for the reasons the rule
 // above states. The detail is the mechanism, the delivery key, the key the entry
-// reads from, the component type it was resolved against, and then the keys that
-// type publishes, sorted.
+// reads from, the component type it was resolved against, the exported component
+// the connection reaches, where it reaches one, and then the keys the connection
+// may read, sorted.
 var OriginatedConnectionInjectReferenceIsPublished = constraint.Check[
 	constraint.GraphView,
 	constraint.OriginatedConnectionSubject,
@@ -189,7 +196,7 @@ var OriginatedConnectionInjectReferenceIsPublished = constraint.Check[
 	) []constraint.Objection {
 		dictated := v.OriginatedConnectionAuthoredDelivery(
 			s.NodeID(), s.OriginKind(), s.OriginAttachment(),
-			s.SocketName(), s.AliasName(), s.TargetNodeID())
+			s.SocketName(), s.AliasName(), s.TargetNodeID(), s.TargetExportedComponent())
 		if len(dictated) == 0 {
 			return nil
 		}
@@ -197,13 +204,23 @@ var OriginatedConnectionInjectReferenceIsPublished = constraint.Check[
 		if !present || !v.CatalogComponentPresent(targetType) {
 			return nil
 		}
-		published := v.DeclaredProvidesKeys(targetType)
+		published := v.ConnectionProvidesKeys(targetType, s.TargetExportedComponent())
 
 		var out []constraint.Objection
 		for _, payloads := range dictated {
 			for mechanism, payload := range payloads.All() {
 				for _, entry := range connectionProvidesReferences(payload) {
 					if slices.Contains(published, entry.providesKey) {
+						continue
+					}
+					if exported := s.TargetExportedComponent(); exported != "" {
+						out = append(out, s.RaiseWith(ErrInvalidInjectKey(),
+							constraint.Uncaptioned(mechanism),
+							constraint.Uncaptioned(entry.deliveryKey),
+							constraint.Uncaptioned(entry.providesKey),
+							constraint.Uncaptioned(targetType),
+							constraint.Captioned("exported component", exported),
+							constraint.Captioned("which provides", listedNames(published))))
 						continue
 					}
 					out = append(out, s.Raise(ErrInvalidInjectKey(),
@@ -247,7 +264,7 @@ var OriginatedConnectionInjectEntryNamesAKey = constraint.Check[
 	) []constraint.Objection {
 		dictated := v.OriginatedConnectionAuthoredDelivery(
 			s.NodeID(), s.OriginKind(), s.OriginAttachment(),
-			s.SocketName(), s.AliasName(), s.TargetNodeID())
+			s.SocketName(), s.AliasName(), s.TargetNodeID(), s.TargetExportedComponent())
 		var out []constraint.Objection
 		for _, payloads := range dictated {
 			for mechanism, payload := range payloads.All() {

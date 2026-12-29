@@ -201,12 +201,13 @@ func NewGraphStageCoordinates(
 			continue
 		}
 		c.connections = append(c.connections, constraint.OriginatedConnectionInstance{
-			Node:             node,
-			Origin:           entry.Origin,
-			Socket:           entry.Socket,
-			Alias:            entry.Alias,
-			Target:           entry.Target,
-			SynthesizedAlias: entry.SynthesizedAlias,
+			Node:              node,
+			Origin:            entry.Origin,
+			Socket:            entry.Socket,
+			Alias:             entry.Alias,
+			Target:            entry.Target,
+			ExportedComponent: entry.ExportedComponent,
+			SynthesizedAlias:  entry.SynthesizedAlias,
 		})
 	}
 	return c

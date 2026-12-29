@@ -1271,6 +1271,16 @@ func (v *normalizedView) DeclaredSocketNames(componentType string) []string {
 	return catComp.Spec.UsesSchema.Keys()
 }
 
+// DeclaredExportedComponentNames returns the names a component type exports, in
+// the order it declares them, those of the type it extends first.
+func (v *normalizedView) DeclaredExportedComponentNames(componentType string) []string {
+	catComp, found := lookupComponent(v.catalog, componentType)
+	if !found {
+		return nil
+	}
+	return catComp.Spec.ExportedComponents.Keys()
+}
+
 // DeclaredSlotNames returns the attachment slots a component type declares, in
 // author order.
 func (v *normalizedView) DeclaredSlotNames(componentType string) []string {
@@ -1301,6 +1311,17 @@ func (v *normalizedView) DeclaredProvidesKeys(componentType string) []string {
 		return nil
 	}
 	return sortedKeysOf(ComponentProvidesKeys(catComp, v.catalog.SchemaLibraries))
+}
+
+// ConnectionProvidesKeys returns the keys a connection to a component type may
+// read, sorted, reading them through the function the render narrows a connection
+// by.
+func (v *normalizedView) ConnectionProvidesKeys(componentType string, exported string) []string {
+	catComp, found := lookupComponent(v.catalog, componentType)
+	if !found {
+		return nil
+	}
+	return sortedKeysOf(ConnectionProvidesKeys(catComp, exported, v.catalog.SchemaLibraries))
 }
 
 // SocketRequired reports whether a dependency socket declared on a component

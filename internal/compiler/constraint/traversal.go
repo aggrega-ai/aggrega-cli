@@ -708,6 +708,7 @@ func RunOnOriginatedConnections[V View](
 				socket:     connection.Socket,
 				alias:      connection.Alias,
 				target:     connection.Target,
+				exported:   connection.ExportedComponent,
 			},
 			segments,
 		)

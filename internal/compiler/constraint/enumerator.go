@@ -294,9 +294,9 @@ func AuthoringDocumentKind(document string) (entitykind.Kind, bool) {
 // It is the edge's identity with the origin added, and the addition is what
 // makes it an identity at all — see [ConnectionOrigin] for the collision it
 // closes. The kind carries one coordinate, whose key is the whole of node,
-// origin kind, origin attachment, socket, alias and resolved target, so a
-// connection is enumerated as one instance and the enumerator promises one order
-// over the whole set.
+// origin kind, origin attachment, socket, alias, resolved target and exported
+// component, so a connection is enumerated as one instance and the enumerator
+// promises one order over the whole set.
 type OriginatedConnectionInstance struct {
 	// Node is the consumer the connection is drawn from.
 	Node NodeInstance
@@ -322,6 +322,12 @@ type OriginatedConnectionInstance struct {
 	// and an attachment's on the same socket and alias reach the graph as two
 	// connections pointing at two components.
 	Target string
+
+	// ExportedComponent is the name, among what the target's component type
+	// exports, that the connection names, empty where it reaches the whole
+	// component. It is part of the identity for the reason Target is: two origins
+	// may name two components of one node.
+	ExportedComponent string
 
 	// SynthesizedAlias reports whether that alias was derived by normalization
 	// rather than written by the author as a key, exactly as it does on

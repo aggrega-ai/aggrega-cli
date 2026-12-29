@@ -1289,17 +1289,20 @@ func buildBoundaryContext(
 // the same EnrichedEdge shape used elsewhere in the renderer; this
 // converter projects the IR edge's Source/Target/Socket/Alias onto the
 // renderer view so templates can reference `.boundary.*_uses_edges[].
-// target` etc.
+// target` etc. An edge naming one of the components the target exports carries that
+// name and the provides that one lists; any other carries every key the target
+// published.
 func EnrichedEdgeViewFromIREdge(edge types.IREdge, allProvides NodeProvides) types.EnrichedEdge {
 	view := types.EnrichedEdge{
-		Source:        edge.Source,
-		Target:        edge.Target,
-		Socket:        edge.Socket,
-		OriginFeature: edge.OriginFeature,
-		Inject:        edge.Inject,
+		Source:            edge.Source,
+		Target:            edge.Target,
+		Socket:            edge.Socket,
+		ExportedComponent: edge.ExportedComponent,
+		OriginFeature:     edge.OriginFeature,
+		Inject:            edge.Inject,
 	}
 	if p, ok := allProvides[edge.Target]; ok {
-		view.Provides = p
+		view.Provides = exportedOnly(p, edge)
 	}
 	return view
 }

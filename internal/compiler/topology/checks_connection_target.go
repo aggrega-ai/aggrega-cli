@@ -22,9 +22,15 @@ import (
 // construction — each ends without objecting on the case the other reports — so
 // one absent target produces exactly one finding.
 //
-// Each reads the SAME three facts and composes them; none is re-derived. The
-// resolved target is keyed by the connection, and membership of the flattened
-// set and removal by a toggle are both keyed by the node the target names. The
+// A target may name one of the components another exports, and reach none. The
+// component it names one of is then what is absent or not: a removed one is the
+// second rule's, exactly as a target naming it whole is, and one the composition
+// holds is [ConnectionTargetIsExported]'s, so the first rule reports neither.
+//
+// Each reads the SAME facts and composes them; none is re-derived. The resolved
+// target and the component a target names one of are keyed by the connection, and
+// membership of the flattened set and removal by a toggle are both keyed by the
+// node. The
 // membership fact deliberately does not separate "never contributed" from
 // "contributed and then removed", so the removal fact beside it is what draws
 // that line — which is why both rules ask both.
@@ -56,6 +62,9 @@ var ConnectionTargetIsAComponent = constraint.Check[
 		if v.ComponentDeactivated(target) {
 			return nil
 		}
+		if v.PerEdgeUnreachedOwner(s.NodeID(), s.SocketName(), s.AliasName()) != "" {
+			return nil
+		}
 		return []constraint.Objection{s.RaiseWithAdvice(
 			ErrDanglingUsesTarget(),
 			"Point the target at a component the Aggregate declares, or declare a component under that name.",
@@ -72,7 +81,9 @@ var ConnectionTargetIsAComponent = constraint.Check[
 // absence, and it exists separately so the author is told the target was switched
 // off rather than that it does not exist — the remedy is a different edit. A
 // target the composition never held ends this rule without an objection, for the
-// reason its sibling's documentation gives.
+// reason its sibling's documentation gives. A target naming one of the components
+// a removed one exports is reported as a target naming the removed component is,
+// by that component's id.
 //
 // It is invoked once per connection whichever surface drew it, so switching a
 // component off while some other document still depends on it halts the build
@@ -85,6 +96,9 @@ var ConnectionTargetIsActive = constraint.Check[
 	Severity: constraint.SeverityFatal,
 	Run: func(v constraint.GraphView, s constraint.EdgeSubject) []constraint.Objection {
 		target := v.PerEdgeResolvedTarget(s.NodeID(), s.SocketName(), s.AliasName())
+		if owner := v.PerEdgeUnreachedOwner(s.NodeID(), s.SocketName(), s.AliasName()); owner != "" {
+			target = owner
+		}
 		if _, held := v.FlattenedNodeComponentType(target); held {
 			return nil
 		}

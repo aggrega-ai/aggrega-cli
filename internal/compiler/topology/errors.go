@@ -181,8 +181,9 @@ var errDanglingUsesTarget = cerrors.Register("dangling-uses-target", cerrors.Met
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
-// ErrUsesTargetNotExported fires when a `uses` connection reaches a component
-// inside a sub-module by a name that module does not export.
+// ErrUsesTargetNotExported fires when a `uses` connection names a component by a
+// name its owner does not export: one inside a sub-module, which the module does
+// not export, or one of a component, which the component's type does not export.
 //
 // A module publishes its interface under `exportedComponents`: each alias there
 // is a name an importing document may reach one of the module's components by,
@@ -206,11 +207,18 @@ var errDanglingUsesTarget = cerrors.Register("dangling-uses-target", cerrors.Met
 // positioned by the framework at the authored entry. A target that answers to no
 // component is [ErrDanglingUsesTarget]'s to report, so one mistyped name is
 // reported once.
+//
+// A Component publishes some of what it is realized as under its own
+// `exportedComponents`, and a connection names one as the component's name
+// followed by that name. A target naming another is refused here too, the
+// diagnostic naming the component and what its type exports, or saying that it
+// exports nothing. A target past both lists is reported against the module alone:
+// it is the first of the two the connection meets.
 func ErrUsesTargetNotExported() cerrors.Identity { return errUsesTargetNotExported }
 
 var errUsesTargetNotExported = cerrors.Register("uses-target-not-exported", cerrors.Meta{
 	ShortCode: "E0358",
-	Message:   "uses edge target names a component its module does not export",
+	Message:   "uses edge target names a component its owner does not export",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 

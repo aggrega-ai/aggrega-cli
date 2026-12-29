@@ -74,6 +74,32 @@ func QualifiedIDModule(id string) string {
 	return ""
 }
 
+// JoinExportedComponent composes the name a connection's target writes for a
+// component another one exports: "suite" and "api" give "suite.api". With no
+// exported name it is the component itself, whole.
+func JoinExportedComponent(component, exported string) string {
+	if exported == "" {
+		return component
+	}
+	return JoinQualifiedID(component, exported)
+}
+
+// CutExportedComponent splits a target at its last separator into the name of a
+// component and the name of one that component may export: "data.suite.api"
+// gives "data.suite" and "api". It reports false for a target carrying no
+// separator, which is returned whole as the first result.
+//
+// It is the inverse of [JoinExportedComponent]. The dotted form alone does not
+// say that a target names an exported component, since "data.suite" is also a
+// component of the sub-module "data": a caller asks for the whole name first.
+func CutExportedComponent(target string) (component, exported string, ok bool) {
+	i := strings.LastIndex(target, ".")
+	if i < 0 {
+		return target, "", false
+	}
+	return target[:i], target[i+1:], true
+}
+
 // IsUnderModulePrefix reports whether id names something inside the sub-module
 // at prefix — the module itself, or anything nested below it.
 //

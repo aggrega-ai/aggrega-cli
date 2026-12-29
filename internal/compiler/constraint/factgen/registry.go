@@ -327,6 +327,7 @@ var records = []recordDecl{
 			{Name: "Socket", Type: "string", Doc: "Socket is the dependency socket the connection is wired into."},
 			{Name: "Alias", Type: "string", Doc: "Alias names the connection within its consumer, carried whether or not the author wrote it as a key: a list entry takes its target's own name."},
 			{Name: "Target", Type: "string", Doc: "Target is the node the connection resolves to, by the identity every keyed fact takes."},
+			{Name: "ExportedComponent", Type: "string", Doc: "ExportedComponent is the name, among what the target's component type exports, that the connection names, empty where it reaches the whole component."},
 			{Name: "Origin", Type: "string", Doc: "Origin is which surface drew the connection: one of [OriginComponent], [OriginAttachment] or [OriginRelease]."},
 			{Name: "Attachment", Type: "string", Doc: "Attachment is the attachment instance name the connection was drawn from, empty for every origin but [OriginAttachment]."},
 			{Name: "SourceFile", Type: "string", Doc: "SourceFile is the workspace-relative file the drawing surface's entry was written in, empty where no single file can be named."},
@@ -3097,6 +3098,18 @@ var facts = []factDecl{
 			"what it answers is which sockets carry a declaration to read.",
 	},
 	{
+		Name:        "declared-exported-component-names",
+		Stage:       "normalized",
+		SourceField: "types.ComponentSpec.ExportedComponents",
+		Subject:     []string{"edge"},
+		Params:      []paramDecl{{Name: "componentType", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "DeclaredExportedComponentNames are the names a component type " +
+			"exports, each of which a connection may add to its target to reach " +
+			"that one alone, in the order the type declares them, those of the " +
+			"type it extends first. Empty for a type exporting none.",
+	},
+	{
 		Name:        "declared-inject-mechanism-names",
 		Stage:       "normalized",
 		SourceField: "types.ComponentSpec.Inject",
@@ -3967,6 +3980,23 @@ var facts = []factDecl{
 			"a rule over either names a different authored site.",
 	},
 	{
+		Name:        "connection-provides-keys",
+		Stage:       "normalized",
+		SourceField: "resolver.ConnectionProvidesKeys(component, exported, libraries)",
+		Subject:     []string{"node"},
+		Params: []paramDecl{
+			{Name: "componentType", Type: "string"},
+			{Name: "exported", Type: "string"},
+		},
+		Returns: "[]string",
+		Doc: "ConnectionProvidesKeys are the names a connection to a component " +
+			"type may read, sorted. A connection to the whole component, whose " +
+			"exported name is empty, reads every key the type's contract " +
+			"declares. One to a component the type exports reads the keys that " +
+			"one lists, none where its list is empty, and every declared key " +
+			"where it carries no list.",
+	},
+	{
 		Name:        "resolved-parameter-context",
 		Stage:       "normalized",
 		SourceField: "resolver.ApplyParameterDefaults(contract, params)",
@@ -4493,7 +4523,10 @@ var facts = []factDecl{
 			"say which module it meant; the resolved target is the component " +
 			"reached and cannot say by which name it was reached. A rule asking " +
 			"how a connection passed into a module — through an alias the module " +
-			"exports, or past its export list — reads this.",
+			"exports, or past its export list — reads this.\n\nIt names a " +
+			"component and never one that component exports: a target written as " +
+			"a component and an exported name addresses the component, and the " +
+			"exported name is a fact of its own.",
 	},
 
 	{
@@ -4524,6 +4557,48 @@ var facts = []factDecl{
 			"by a local name, so an entry naming either one names the target the " +
 			"connection already has. Only an entry naming a different " +
 			"component redirects it.",
+	},
+
+	{
+		Name:        "per-edge-exported-component",
+		Stage:       "topology",
+		SourceField: "topology.NormalizedEdge.ExportedComponent",
+		Subject:     []string{"edge"},
+		Params: []paramDecl{
+			{Name: "node", Type: "string"},
+			{Name: "socket", Type: "string"},
+			{Name: "alias", Type: "string"},
+		},
+		Returns: "string",
+		Doc: "PerEdgeExportedComponent is the name, among what the type of the " +
+			"component one connection reached exports, that the connection's " +
+			"target names — empty when the connection reaches the whole " +
+			"component, and when the composition drew no connection there.\n\n" +
+			"The component itself is the flattened target, which names the whole " +
+			"component in both cases, so a rule asking where a connection ends " +
+			"reads the two together. The name may be the author's own or the one " +
+			"a module's alias was published for, and the answer is the same.",
+	},
+
+	{
+		Name:        "per-edge-unreached-owner",
+		Stage:       "topology",
+		SourceField: "topology.NormalizedEdge.UnreachedOwner",
+		Subject:     []string{"edge"},
+		Params: []paramDecl{
+			{Name: "node", Type: "string"},
+			{Name: "socket", Type: "string"},
+			{Name: "alias", Type: "string"},
+		},
+		Returns: "string",
+		Doc: "PerEdgeUnreachedOwner is the component one connection's target " +
+			"names a component of, by its id in the flattened composition, where " +
+			"the target reached none — empty for every other connection.\n\nTwo " +
+			"faults leave a target there: the component's type exports nothing " +
+			"under the name, and a false `active` toggle removed the component. " +
+			"The flattened target is then the name that reached nothing, exactly " +
+			"as it is for a target naming no component at all, and this is what " +
+			"separates the three, so that each is reported by one rule.",
 	},
 
 	{
@@ -5159,6 +5234,7 @@ var facts = []factDecl{
 			{Name: "socket", Type: "string"},
 			{Name: "alias", Type: "string"},
 			{Name: "target", Type: "string"},
+			{Name: "exported", Type: "string"},
 		},
 		Returns: "[]types.OrderedMap[any]",
 		Doc: "OriginatedConnectionAuthoredDelivery is the delivery a connection " +
@@ -5179,7 +5255,8 @@ var facts = []factDecl{
 			"reports the others as approved. The node the connection resolves to is in " +
 			"the key for the same reason: two origins writing one socket and one " +
 			"alias may name different components, and each delivers against the " +
-			"one it named.\n\nThe result is every payload the " +
+			"one it named. So is the name the target adds for a component the node's " +
+			"type exports, since two origins may name two of one node.\n\nThe result is every payload the " +
 			"key names rather than the first, and the plural is the honest shape " +
 			"rather than a convenience. One attachment instance name declared at " +
 			"two scopes draws one connection from each, and the graph records the " +

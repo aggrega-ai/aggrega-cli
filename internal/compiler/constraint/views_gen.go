@@ -175,6 +175,11 @@ type NodeConnection struct {
 	// keyed fact takes.
 	Target string
 
+	// ExportedComponent is the name, among what the target's component type
+	// exports, that the connection names, empty where it reaches the whole
+	// component.
+	ExportedComponent string
+
 	// Origin is which surface drew the connection: one of [OriginComponent],
 	// [OriginAttachment] or [OriginRelease].
 	Origin string
@@ -3572,6 +3577,19 @@ type NormalizedView interface {
 	// source-field: types.ComponentSpec.UsesSchema
 	DeclaredSocketNames(componentType string) []string
 
+	// DeclaredExportedComponentNames are the names a component type exports,
+	// each of which a connection may add to its target to reach that one
+	// alone, in the order the type declares them, those of the type it extends
+	// first. Empty for a type exporting none.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are componentType: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
+	//
+	// source-field: types.ComponentSpec.ExportedComponents
+	DeclaredExportedComponentNames(componentType string) []string
+
 	// DeclaredInjectMechanismNames are the delivery mechanisms a component
 	// type allows an instance of it to dictate for its own configuration, in
 	// author order.
@@ -4529,6 +4547,21 @@ type NormalizedView interface {
 	// source-field: resolver.ComponentProvidesKeys(component, libraries)
 	DeclaredProvidesKeys(componentType string) []string
 
+	// ConnectionProvidesKeys are the names a connection to a component type
+	// may read, sorted. A connection to the whole component, whose exported
+	// name is empty, reads every key the type's contract declares. One to a
+	// component the type exports reads the keys that one lists, none where its
+	// list is empty, and every declared key where it carries no list.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are componentType,
+	// exported: the arguments the accessor is handed in order to answer for
+	// that subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: resolver.ConnectionProvidesKeys(component, exported,
+	// libraries)
+	ConnectionProvidesKeys(componentType string, exported string) []string
+
 	// ResolvedParameterContext is what a document's declared parameter
 	// contract resolved to, as one map: each slot that resolved to a value,
 	// under the name the contract declares it by.
@@ -5117,6 +5150,10 @@ type TopologyView interface {
 	// — through an alias the module exports, or past its export list —
 	// reads this.
 	//
+	// It names a component and never one that component exports: a target
+	// written as a component and an exported name addresses the component, and
+	// the exported name is a fact of its own.
+	//
 	// Subject coordinates: a check reading this fact is invoked once per edge.
 	// These are not the accessor's parameters, which are node, socket, alias:
 	// the arguments the accessor is handed in order to answer for that
@@ -5151,6 +5188,42 @@ type TopologyView interface {
 	//
 	// source-field: topology.NormalizedEdge.Target
 	PerEdgeFlattenedTarget(node string, socket string, alias string) string
+
+	// PerEdgeExportedComponent is the name, among what the type of the
+	// component one connection reached exports, that the connection's target
+	// names — empty when the connection reaches the whole component, and
+	// when the composition drew no connection there.
+	//
+	// The component itself is the flattened target, which names the whole
+	// component in both cases, so a rule asking where a connection ends reads
+	// the two together. The name may be the author's own or the one a module's
+	// alias was published for, and the answer is the same.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: topology.NormalizedEdge.ExportedComponent
+	PerEdgeExportedComponent(node string, socket string, alias string) string
+
+	// PerEdgeUnreachedOwner is the component one connection's target names a
+	// component of, by its id in the flattened composition, where the target
+	// reached none — empty for every other connection.
+	//
+	// Two faults leave a target there: the component's type exports nothing
+	// under the name, and a false `active` toggle removed the component. The
+	// flattened target is then the name that reached nothing, exactly as it is
+	// for a target naming no component at all, and this is what separates the
+	// three, so that each is reported by one rule.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per edge.
+	// These are not the accessor's parameters, which are node, socket, alias:
+	// the arguments the accessor is handed in order to answer for that
+	// subject, and which may be a projection of one of its coordinates.
+	//
+	// source-field: topology.NormalizedEdge.UnreachedOwner
+	PerEdgeUnreachedOwner(node string, socket string, alias string) string
 
 	// PerEdgeConnectionDrawn reports whether the composition drew a connection
 	// at one coordinate, whichever surface drew it.
@@ -5847,7 +5920,9 @@ type GraphView interface {
 	// of up to three separately authored blocks and reports the others as
 	// approved. The node the connection resolves to is in the key for the same
 	// reason: two origins writing one socket and one alias may name different
-	// components, and each delivers against the one it named.
+	// components, and each delivers against the one it named. So is the name
+	// the target adds for a component the node's type exports, since two
+	// origins may name two of one node.
 	//
 	// The result is every payload the key names rather than the first, and the
 	// plural is the honest shape rather than a convenience. One attachment
@@ -5873,12 +5948,12 @@ type GraphView interface {
 	//
 	// Subject coordinates: a check reading this fact is invoked once per
 	// originated-connection. These are not the accessor's parameters, which
-	// are node, origin, attachment, socket, alias, target: the arguments the
-	// accessor is handed in order to answer for that subject, and which may be
-	// a projection of one of its coordinates.
+	// are node, origin, attachment, socket, alias, target, exported: the
+	// arguments the accessor is handed in order to answer for that subject,
+	// and which may be a projection of one of its coordinates.
 	//
 	// source-field: ir.OriginatedConnections
-	OriginatedConnectionAuthoredDelivery(node string, origin string, attachment string, socket string, alias string, target string) []types.OrderedMap[any]
+	OriginatedConnectionAuthoredDelivery(node string, origin string, attachment string, socket string, alias string, target string, exported string) []types.OrderedMap[any]
 
 	// NodeDrawnConnections is every connection the composition drew on a node,
 	// one entry per connection drawn, in the order they were drawn, each with

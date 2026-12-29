@@ -663,6 +663,11 @@ type OriginatedConnectionSubject interface {
 	// against the target it named.
 	TargetNodeID() string
 
+	// TargetExportedComponent is the name, among what the target's component type
+	// exports, that the connection names, empty where it reaches the whole
+	// component. It is in the identity for the reason the target is.
+	TargetExportedComponent() string
+
 	originatedConnection()
 }
 
@@ -678,6 +683,7 @@ type originatedConnectionCoordinates struct {
 	socket     string
 	alias      string
 	target     string
+	exported   string
 }
 
 // spelled returns the coordinates this kind spells on its locator path, each with
@@ -704,6 +710,8 @@ func (s originatedConnectionSubject) SocketName() string { return s.socket }
 func (s originatedConnectionSubject) AliasName() string { return s.alias }
 
 func (s originatedConnectionSubject) TargetNodeID() string { return s.target }
+
+func (s originatedConnectionSubject) TargetExportedComponent() string { return s.exported }
 
 func newOriginatedConnectionSubject(
 	sourceFile string, coordinates originatedConnectionCoordinates, segments []string,

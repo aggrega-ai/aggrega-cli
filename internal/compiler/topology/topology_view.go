@@ -406,6 +406,28 @@ func (v *topologyView) PerEdgeAddressedTarget(node string, socket string, alias 
 	return e.AddressedTarget
 }
 
+// PerEdgeExportedComponent returns the name, among what the type of the
+// component one connection reached exports, that the connection's target names,
+// empty when it reaches the whole component or the composition drew no connection
+// there.
+func (v *topologyView) PerEdgeExportedComponent(node string, socket string, alias string) string {
+	e, drawn := v.connectionAt(node, socket, alias)
+	if !drawn {
+		return ""
+	}
+	return e.ExportedComponent
+}
+
+// PerEdgeUnreachedOwner returns the component one connection's target names a
+// component of, where the target reached none, empty for every other connection.
+func (v *topologyView) PerEdgeUnreachedOwner(node string, socket string, alias string) string {
+	e, drawn := v.connectionAt(node, socket, alias)
+	if !drawn {
+		return ""
+	}
+	return e.UnreachedOwner
+}
+
 // PerEdgeConnectionDrawn returns whether the composition drew a connection at one
 // coordinate, whichever surface drew it.
 func (v *topologyView) PerEdgeConnectionDrawn(node string, socket string, alias string) bool {

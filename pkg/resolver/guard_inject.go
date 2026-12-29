@@ -59,6 +59,27 @@ func ComponentProvidesKeys(comp types.Component, libraries map[string]types.Sche
 	return pillarKeysFromSchema(comp.Spec.Schema, "provides", libraries)
 }
 
+// ConnectionProvidesKeys returns the set of `provides` keys a connection to comp
+// may read. With no exported name the connection reaches the whole component and
+// reads every key its contract declares ([ComponentProvidesKeys]). With one it
+// reads the keys that exported component lists, none where it lists none, or
+// every declared key where it carries no list at all.
+//
+// It is the one answer to what such a connection reads: the rule refusing a
+// delivery that names another key and the render handing a template the
+// connection's keys both ask it here.
+func ConnectionProvidesKeys(comp types.Component, exported string, libraries map[string]types.SchemaLibrary) map[string]bool {
+	entry, _ := comp.Spec.ExportedComponents.Get(exported)
+	if entry.Provides == nil {
+		return ComponentProvidesKeys(comp, libraries)
+	}
+	keys := make(map[string]bool, len(entry.Provides))
+	for _, key := range entry.Provides {
+		keys[key] = true
+	}
+	return keys
+}
+
 // ComponentValuesKeys returns the set of top-level keys a catalog Component's
 // `values` pillar declares — the names an Aggregate may set on an instance of
 // it. It reads the pillar exactly as ComponentProvidesKeys reads `provides`:

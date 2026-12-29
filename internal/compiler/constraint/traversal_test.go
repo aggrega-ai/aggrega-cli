@@ -397,7 +397,7 @@ func newTraversalFixture() traversalFixture {
 				},
 			},
 			{
-				Node: webNode, Socket: "zebra", Alias: "spare", Target: "cache-standby",
+				Node: webNode, Socket: "zebra", Alias: "spare", Target: "cache-standby", ExportedComponent: "reader",
 				Origin: ConnectionOrigin{
 					Kind:       OriginRelease,
 					Site:       AuthoredSite{ScopePath: "prod/edge", Component: "web"},
@@ -2922,15 +2922,16 @@ func coordinateFlowCases() []coordinateFlowCase {
 					return RunOnOriginatedConnections(nil, f, traversalView{}, c)
 				}, func(s OriginatedConnectionSubject) string {
 					return s.NodeID() + "|" + s.OriginKind() + "|" + s.OriginAttachment() +
-						"|" + s.SocketName() + "|" + s.AliasName() + "|" + s.TargetNodeID()
+						"|" + s.SocketName() + "|" + s.AliasName() + "|" + s.TargetNodeID() +
+						"|" + s.TargetExportedComponent()
 				})
 			},
 			want: []string{
-				"web|component||zebra|primary|db",
-				"web|attachment|tls|issuer|ca|ca",
-				"web|attachment|tls|issuer|ca|ca",
-				"web|deployment||zebra|spare|cache-standby",
-				"billing.api|component||db|store|store",
+				"web|component||zebra|primary|db|",
+				"web|attachment|tls|issuer|ca|ca|",
+				"web|attachment|tls|issuer|ca|ca|",
+				"web|" + OriginRelease + "||zebra|spare|cache-standby|reader",
+				"billing.api|component||db|store|store|",
 			},
 		},
 

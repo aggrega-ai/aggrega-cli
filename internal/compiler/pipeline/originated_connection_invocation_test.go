@@ -134,7 +134,7 @@ func TestTheCoordinateSeparatesEveryOriginOnOneSocketAndAlias(t *testing.T) {
 		key := connection.Origin.Kind + "/" + connection.Origin.Attachment
 		payloads := out.GraphView.OriginatedConnectionAuthoredDelivery(
 			connection.Node.ID, connection.Origin.Kind, connection.Origin.Attachment,
-			connection.Socket, connection.Alias, connection.Target,
+			connection.Socket, connection.Alias, connection.Target, connection.ExportedComponent,
 		)
 		if len(payloads) != 1 {
 			t.Errorf("origin %s reads %d authored delivery payload(s); want exactly 1 — "+

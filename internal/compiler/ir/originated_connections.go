@@ -30,6 +30,11 @@ type ConnectionOriginKey struct {
 	// and each delivers against the one it named — so a key without it would
 	// answer one origin's question with the other's target.
 	Target string
+
+	// ExportedComponent is the name the connection adds for a component the
+	// target's type exports, empty where it reaches the whole component. It is in
+	// the key for the reason Target is.
+	ExportedComponent string
 }
 
 // OriginatedConnections is the compilation product the originated-connection
@@ -132,11 +137,13 @@ type OriginatedConnectionEntry struct {
 	// surface's own block was written at.
 	Origin constraint.ConnectionOrigin
 
-	// Socket and Alias are the connection within its consumer, and Target is the
-	// node it resolves to.
-	Socket string
-	Alias  string
-	Target string
+	// Socket and Alias are the connection within its consumer, Target is the node
+	// it resolves to, and ExportedComponent the name of the one that node's type
+	// exports, empty where the connection reaches the whole component.
+	Socket            string
+	Alias             string
+	Target            string
+	ExportedComponent string
 
 	// SynthesizedAlias reports whether the alias was composed by the compiler
 	// rather than written by the author as a key.
@@ -160,17 +167,18 @@ func (c *OriginatedConnections) Entries() []OriginatedConnectionEntry {
 // composite, and a field added to it is silently defaulted in whatever keyed
 // literal does not set it, so a second reader spelling its own key would go on
 // compiling while addressing a different entry than the writer wrote.
-func (c *OriginatedConnections) deliveryOf(node, kind, attachment, socket, alias, target string) []types.OrderedMap[any] {
+func (c *OriginatedConnections) deliveryOf(node, kind, attachment, socket, alias, target, exported string) []types.OrderedMap[any] {
 	if c == nil {
 		return nil
 	}
 	return c.delivery[ConnectionOriginKey{
-		Node:       node,
-		Kind:       kind,
-		Attachment: attachment,
-		Socket:     socket,
-		Alias:      alias,
-		Target:     target,
+		Node:              node,
+		Kind:              kind,
+		Attachment:        attachment,
+		Socket:            socket,
+		Alias:             alias,
+		Target:            target,
+		ExportedComponent: exported,
 	}]
 }
 
@@ -252,12 +260,13 @@ func NewOriginatedConnections(
 		}
 		origin := originOf(edge, edge.Source, topoNode, tiers[edge.Source], res)
 		key := ConnectionOriginKey{
-			Node:       edge.Source,
-			Kind:       origin.Kind,
-			Attachment: origin.Attachment,
-			Socket:     edge.Socket,
-			Alias:      edge.Alias,
-			Target:     edge.Target,
+			Node:              edge.Source,
+			Kind:              origin.Kind,
+			Attachment:        origin.Attachment,
+			Socket:            edge.Socket,
+			Alias:             edge.Alias,
+			Target:            edge.Target,
+			ExportedComponent: edge.ExportedComponent,
 		}
 		out.byEdge[edgeOrigin{
 			Node:       edge.Source,
@@ -270,12 +279,13 @@ func NewOriginatedConnections(
 		if !seen[key] {
 			seen[key] = true
 			out.entries = append(out.entries, OriginatedConnectionEntry{
-				Node:             edge.Source,
-				Origin:           origin,
-				Socket:           edge.Socket,
-				Alias:            edge.Alias,
-				Target:           edge.Target,
-				SynthesizedAlias: synthesized,
+				Node:              edge.Source,
+				Origin:            origin,
+				Socket:            edge.Socket,
+				Alias:             edge.Alias,
+				Target:            edge.Target,
+				ExportedComponent: edge.ExportedComponent,
+				SynthesizedAlias:  synthesized,
 			})
 		}
 		out.delivery[key] = append(out.delivery[key], resolver.InjectMechanismPayloads(edge.Inject))
@@ -295,14 +305,15 @@ func NewOriginatedConnections(
 		file, locator := constraint.ConnectionLocation(
 			NodeInstanceOf(edge.Source, irNode), origin, edge.Socket, edge.Alias, synthesized)
 		out.drawn[edge.Source] = append(out.drawn[edge.Source], constraint.NodeConnection{
-			Socket:     edge.Socket,
-			Alias:      edge.Alias,
-			Target:     edge.Target,
-			Origin:     origin.Kind,
-			Attachment: origin.Attachment,
-			SourceFile: file,
-			Locator:    locator,
-			Position:   blockPosition(origin, tiers[edge.Source].shared, positions[block]),
+			Socket:            edge.Socket,
+			Alias:             edge.Alias,
+			Target:            edge.Target,
+			ExportedComponent: edge.ExportedComponent,
+			Origin:            origin.Kind,
+			Attachment:        origin.Attachment,
+			SourceFile:        file,
+			Locator:           locator,
+			Position:          blockPosition(origin, tiers[edge.Source].shared, positions[block]),
 		})
 	}
 	return out

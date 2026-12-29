@@ -420,9 +420,12 @@ func flattenAggregateContext(
 			// stored with the node it lands on, and a document drawing a
 			// connection to the alias and a module re-publishing it reach the same
 			// node. A value naming neither a node nor one of those aliases is
-			// stored as written, and a connection to it halts as
-			// uses-target-not-active where it names a component a false toggle
-			// removed, and as dangling-uses-target otherwise.
+			// stored as written. It may name a component and one that component's
+			// type exports (`front: suite.api`): what a type exports is read from the
+			// catalog, which flattening does not hold, so the pass resolving every
+			// connection's target settles it ([resolveTarget]). A connection to any
+			// other value halts as uses-target-not-active where it names a component a
+			// false toggle removed, and as dangling-uses-target otherwise.
 			followed := childExportAliases(childPrefix, childAgg.Spec.ExportedComponents, childResult.ExportedComponents)
 			for exportAlias, localRef := range childAgg.Spec.ExportedComponents.All() {
 				candidate := qualifiedID(childPrefix, localRef)
@@ -613,7 +616,8 @@ func childExportAliases(childPrefix string, ownList, below types.OrderedMap[stri
 // module re-publishes under a name of its own. This walk follows that
 // indirection until it lands on a node, so every value stored in the export
 // table is the node ID a followed alias names; a value that follows no alias is
-// stored as written, for the rule over the finalised graph to report.
+// stored as written, naming either a component and one its type exports or
+// nothing, which the resolution of each connection's target tells apart.
 //
 // candidate is the freshly-qualified export value. nodes is the flattened node
 // map built so far (the child's nodes are already merged in at the call site).

@@ -323,8 +323,9 @@ func (v *graphView) OriginatedConnectionAuthoredDelivery(
 	socket string,
 	alias string,
 	target string,
+	exported string,
 ) []types.OrderedMap[any] {
-	return v.connections.deliveryOf(node, origin, attachment, socket, alias, target)
+	return v.connections.deliveryOf(node, origin, attachment, socket, alias, target, exported)
 }
 
 // NodeDrawnConnections returns every connection the composition drew on a node,

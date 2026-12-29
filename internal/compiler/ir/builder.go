@@ -6,6 +6,7 @@ package ir
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
@@ -562,6 +563,8 @@ func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, Fea
 		irEdge := types.IREdge{
 			Source:                 e.Source,
 			Target:                 e.Target,
+			ExportedComponent:      e.ExportedComponent,
+			ExportedProvides:       exportedProvides(cfg.CatalogLookup, topo, e),
 			Socket:                 e.Socket,
 			Alias:                  e.Alias,
 			SocketDeclaration:      declarationFor(sourceComponentType, originFeature, e.Socket),
@@ -605,6 +608,25 @@ func BuildIRContext(ctx context.Context, cfg BuildIRConfig) (*types.IRGraph, Fea
 	}
 
 	return graph, featureOrder, attachmentSites, nil
+}
+
+// exportedProvides returns the keys an edge naming an exported component may read,
+// sorted, by the one answer to what such a connection reads
+// ([resolver.ConnectionProvidesKeys]); nil for one that may read none, and for an
+// edge reaching the whole component, which this says nothing about.
+func exportedProvides(catalog resolver.CatalogLookup, topo *topology.TopologyResult, edge topology.NormalizedEdge) []string {
+	if edge.ExportedComponent == "" || catalog.Component == nil {
+		return nil
+	}
+	target, held := topo.Nodes.Get(edge.Target)
+	if !held {
+		return nil
+	}
+	component, found := catalog.Component(target.ComponentType)
+	if !found {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(resolver.ConnectionProvidesKeys(component, edge.ExportedComponent, catalog.SchemaLibraries)))
 }
 
 // authoredUsesCopy returns the node's authored `uses` block for the graph's own

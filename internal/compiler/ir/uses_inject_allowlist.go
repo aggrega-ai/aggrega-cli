@@ -114,7 +114,7 @@ var OriginatedConnectionDeliveryIsSocketPermitted = constraint.Check[
 	) []constraint.Objection {
 		dictated := v.OriginatedConnectionAuthoredDelivery(
 			s.NodeID(), s.OriginKind(), s.OriginAttachment(),
-			s.SocketName(), s.AliasName(), s.TargetNodeID())
+			s.SocketName(), s.AliasName(), s.TargetNodeID(), s.TargetExportedComponent())
 		if len(dictated) == 0 {
 			return nil
 		}

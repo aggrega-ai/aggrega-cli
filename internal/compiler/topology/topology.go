@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/diffcapture"
@@ -43,7 +44,8 @@ import (
 // FeatureAttachments is a per-node slice; the per-node iteration order is
 // the YAML attachment order from collectAttachments. ExportedComponents maps the alias an Aggregate
 // publishes via spec.exportedComponents to the dot-notation ID that
-// alias resolves to after sub-aggregate flattening.
+// alias resolves to after sub-aggregate flattening, followed by the name of one
+// that component's type exports where the alias publishes that one alone.
 type TopologyResult struct {
 	Nodes              types.OrderedMap[*TopologyNode]
 	Edges              []NormalizedEdge
@@ -162,8 +164,8 @@ type StageAxes interface {
 //     sits in (empty at top level); SourceAggregate is the dotted prefix of the
 //     sub-aggregate that contributed the node (empty for root-aggregate
 //     components).
-//   - Phase 2 (Build steps 2 + 3): Labels populated from the catalog via
-//     CatalogLookup; BoundaryPath populated from the resolver's
+//   - Phase 2 (Build steps 2 + 3): Labels and Exports populated from the catalog
+//     via CatalogLookup; BoundaryPath populated from the resolver's
 //     BoundaryInfra map. Both are set after flattening because they
 //     require resources flattening doesn't reach (the catalog and the
 //     resolver result respectively).
@@ -176,8 +178,12 @@ type TopologyNode struct {
 	InstanceID    string
 	ComponentType string
 	Labels        types.OrderedMap[string]
-	Values        types.OrderedMap[any]
-	SelfInject    *types.InjectBlock // Component-level self-inject (carried to IR for Pass 2a)
+	// Exports are the names the node's component type exports, which a target may
+	// add to the node's own to reach one of them, in the order the type declares
+	// them. Read from the catalog beside Labels.
+	Exports    []string
+	Values     types.OrderedMap[any]
+	SelfInject *types.InjectBlock // Component-level self-inject (carried to IR for Pass 2a)
 	// Uses is the component's authored `uses` block, carried onto the node so
 	// the edge-normalisation pass can read it directly. Sub-aggregate components
 	// are not present in the root Aggregate, so resolving their `uses` by name
@@ -251,7 +257,9 @@ type TopologyNode struct {
 //
 //   - Source / Target: dot-notation node IDs. Source is the per-node
 //     position the `uses` block was declared on; Target is the sibling
-//     instance name the entry pointed at.
+//     instance name the entry pointed at, the whole component also where the
+//     entry named one of the components its type exports, which
+//     ExportedComponent then holds.
 //   - Socket: the `usesSchema` socket name from the Component or Feature
 //     catalog entity. The resolver enforces socket-allowlist and
 //     required-socket validation upstream, so the socket name is
@@ -303,10 +311,24 @@ type NormalizedEdge struct {
 	// so an edge it draws addresses exactly what it authored. It differs from
 	// Target where an export alias was resolved, which is the difference a rule
 	// about how a connection reached its target reads.
+	//
+	// It names a component and never one that component exports: a target written
+	// `suite.api` addresses `suite`.
 	AddressedTarget string
-	Socket          string
-	Alias           string
-	Inject          *types.InjectBlock
+	// ExportedComponent is the name, among what the type of the component at
+	// Target exports, that the target names, written by the author or by the
+	// module whose alias the author wrote. Empty for an edge reaching the whole
+	// component, and for one whose target reached none.
+	ExportedComponent string
+	// UnreachedOwner is the component whose exported component the target names,
+	// where the target reached none: the component's type exports nothing under
+	// that name, or a false `active` toggle removed the component. Target then
+	// holds the name that reached nothing, unresolved. Empty for every other
+	// edge, a target naming no component at all included.
+	UnreachedOwner string
+	Socket         string
+	Alias          string
+	Inject         *types.InjectBlock
 	// OriginFeature is the Feature type the attachment that drew this edge
 	// names; empty for a Component-own edge, and for an attachment entry naming
 	// no type. Whether an attachment drew the edge is answered by
@@ -553,6 +575,7 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 			catComp, found := cfg.CatalogLookup.Component(node.ComponentType)
 			if found {
 				node.Labels = catComp.Metadata.Labels
+				node.Exports = catComp.Spec.ExportedComponents.Keys()
 			}
 		}
 	}
@@ -743,10 +766,12 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 						// half-apply by leaving its infra behind.
 						// The comparison is the rule's own predicate, over the same
 						// pair of names: the authored target and the component the
-						// connection will reach once the export aliases are resolved.
+						// connection will reach once the export aliases are resolved,
+						// with the one it exports where the target names one.
 						// The resolution below has not run yet, so the target is
 						// resolved the way it will be.
-						if !ReleaseEntryNamesTheDrawnTarget(entry.Target, edges[idx].AuthoredTarget, resolveExportedTarget(flat, edges[idx].Target)) {
+						reached, exported := resolveTarget(flat, edges[idx].Target)
+						if !ReleaseEntryNamesTheDrawnTarget(entry.Target, edges[idx].AuthoredTarget, types.JoinExportedComponent(reached, exported)) {
 							continue
 						}
 						if entry.Infra.Len() > 0 {
@@ -799,7 +824,9 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 	// publishes a public interface through exported components; a consuming edge may
 	// target that public alias (the dotted path into the module) rather than the
 	// module's internal component ID. Each exported alias maps to the internal node ID
-	// flattening resolved it to, or to the value as written when it named no node.
+	// flattening resolved it to, or to the value as written when it named no node: one
+	// naming a component that node's type exports, which is resolved here like any
+	// other target naming one, or one naming nothing.
 	// An edge that names a real node directly keeps that target — a direct reference
 	// wins over the alias table — so this pass only rewrites a target that is not
 	// itself a node but is a known alias. Whether a direct reference into a module
@@ -823,22 +850,29 @@ func BuildContext(ctx context.Context, cfg BuildConfig) (*TopologyResult, error)
 	// wrote against what another wrote needs the typed string on both sides. The
 	// name the target was looked up by is recorded beside both before it is
 	// replaced, for a rule asking how the connection reached its target.
+	//
+	// What names neither a node nor an alias may name a component and one of those
+	// its type exports, and is then resolved to the two. A name the type does not
+	// export, or one on a component a false toggle removed, resolves to nothing and
+	// records the component beside it, for the rules that refuse each.
 	for i := range edges {
-		edges[i].AddressedTarget = edges[i].Target
-		edges[i].Target = resolveExportedTarget(flat, edges[i].Target)
+		resolveEdgeTarget(flat, &edges[i])
 	}
 
 	// Drop exported-component aliases whose resolved target was pruned. A pruned
 	// component must not be published as part of the module's public interface,
 	// so the live table the composition hands on holds only aliases whose
-	// component survived. The drop runs once every edge target is resolved: a
-	// connection through one of these aliases already names the removed
-	// component, for the rule that names the toggle. The aliases are collected
-	// first and deleted after the walk: deleting during iteration would mutate
-	// the key order the walk is reading.
+	// component survived, whether the alias publishes it whole or one it exports.
+	// The drop runs once every edge target is resolved: a connection through one of
+	// these aliases already names the removed component, for the rule that names the
+	// toggle. The aliases are collected first and deleted after the walk: deleting
+	// during iteration would mutate the key order the walk is reading.
 	var prunedAliases []string
 	for alias, target := range flat.ExportedComponents.All() {
-		if _, gone := flat.Pruned.Get(target); gone {
+		owner, _ := exportingOwner(flat, target)
+		_, gone := flat.Pruned.Get(target)
+		_, ownerGone := flat.Pruned.Get(owner)
+		if gone || ownerGone {
 			prunedAliases = append(prunedAliases, alias)
 		}
 	}
@@ -1227,24 +1261,89 @@ func captureFlattened(ctx context.Context, flat *flattenResult) {
 	diffcapture.Flattened(ctx, out)
 }
 
-// resolveExportedTarget returns the component id an edge's addressed target
-// reaches in the flattened composition. A name that is itself a node stays as it
-// is, because a direct reference wins over the alias table; a name that is an
-// export alias becomes the id the module publishes it for, whether the
-// composition kept that component or a false `active` toggle removed it, so a
-// connection to a removed one is reported by the rule that names the toggle; any
-// other name stays as written so the rules over the finalised graph can refuse
-// it. It reads the alias table as flattening returned it, before the aliases of
-// removed components are dropped. It is the one resolution both the Release's
-// configuring pass and the edge-target rewrite ask.
-func resolveExportedTarget(flat *flattenResult, target string) string {
-	if _, isNode := flat.Nodes.Get(target); isNode {
-		return target
+// resolveTarget returns the component an edge's addressed target reaches in the
+// flattened composition and, where the target names one that component's type
+// exports, its name. It is the one resolution both the Release's configuring
+// pass and the edge-target rewrite ask.
+//
+// A name [resolveAlias] settles, on a component the composition holds or on one a
+// false `active` toggle removed, is the whole component. Only what is left is
+// read as a component and one it exports, by [exportingOwner]. A name reaching
+// nothing is returned as the alias table leaves it, with no exported name, so the
+// rules over the finalised graph can refuse it.
+func resolveTarget(flat *flattenResult, target string) (node, exported string) {
+	reached := resolveAlias(flat, target)
+	owner, name := exportingOwner(flat, reached)
+	if held, ok := flat.Nodes.Get(owner); ok && slices.Contains(held.Exports, name) {
+		return owner, name
 	}
-	if resolved, isAlias := flat.ExportedComponents.Get(target); isAlias {
+	return reached, ""
+}
+
+// resolveEdgeTarget rewrites an edge's target to what [resolveTarget] answers,
+// recording beside it the name it was looked up by and, where a name on a
+// component reached nothing, that component.
+func resolveEdgeTarget(flat *flattenResult, edge *NormalizedEdge) {
+	written := edge.Target
+	node, exported := resolveTarget(flat, written)
+	owner, name := exportingOwner(flat, resolveAlias(flat, written))
+
+	edge.Target, edge.ExportedComponent = node, exported
+	if exported == "" {
+		edge.UnreachedOwner = owner
+	}
+	edge.AddressedTarget = written
+	// The name was written on the target itself rather than by the module whose
+	// alias the target is, so the target addresses what precedes it.
+	if name != "" && resolveAlias(flat, written) == written {
+		edge.AddressedTarget, _, _ = types.CutExportedComponent(written)
+	}
+}
+
+// resolveAlias returns the name a target or an export value stands for. A name
+// that is itself a node stays as it is, because a direct reference wins over the
+// alias table; a name that is an export alias becomes what the module publishes
+// it for, whether the composition kept that component or a false `active` toggle
+// removed it, so a connection to a removed one is reported by the rule that names
+// the toggle; any other name stays as written. It reads the alias table as
+// flattening returned it, before the aliases of removed components are dropped.
+func resolveAlias(flat *flattenResult, name string) string {
+	if _, isNode := flat.Nodes.Get(name); isNode {
+		return name
+	}
+	if resolved, isAlias := flat.ExportedComponents.Get(name); isAlias {
 		return resolved
 	}
-	return target
+	return name
+}
+
+// exportingOwner reads a name as a component and one that component may export:
+// what precedes the last dot must reach a component, held or removed by a false
+// `active` toggle, and what follows is returned beside that component's id. Both
+// are empty for a name that is itself a component, and for one whose first part
+// reaches none.
+//
+// What precedes the dot is looked up through the alias table once. An alias of an
+// exported component is no component there, because an exported component exports
+// nothing itself.
+func exportingOwner(flat *flattenResult, name string) (owner, exported string) {
+	reachesAComponent := func(id string) bool {
+		_, held := flat.Nodes.Get(id)
+		_, removed := flat.Pruned.Get(id)
+		return held || removed
+	}
+	component, exported, cut := types.CutExportedComponent(name)
+	if !cut || reachesAComponent(name) {
+		return "", ""
+	}
+	// The name itself is tried after what it is an alias for, so a removed
+	// component is found where its alias publishes one of those it exports.
+	for _, id := range []string{resolveAlias(flat, component), component} {
+		if reachesAComponent(id) {
+			return id, exported
+		}
+	}
+	return "", ""
 }
 
 // guardSubAggregateNodes runs the resolver's conformance validators over the

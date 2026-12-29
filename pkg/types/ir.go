@@ -324,6 +324,12 @@ type IREdge struct {
 	// that the connection names; Target is then the node of the whole component.
 	// Empty when the connection reaches the whole component.
 	ExportedComponent string `json:"exported_component,omitempty"`
+	// ExportedProvides names the keys of the target's provides the connection may
+	// read, where it names an exported component; empty there means none. It says
+	// nothing about a connection reaching the whole component. It is held beside the name for the readers of the graph
+	// that hold no catalog, and is no part of the graph's serialized form: the
+	// component's own declaration states it.
+	ExportedProvides []string `json:"-"`
 	// SocketDeclaration records where the socket came from:
 	// [SocketDeclarationDeclared] when the catalog entity that owns the socket
 	// lists it in usesSchema, [SocketDeclarationAdHoc] when the Aggregate author
