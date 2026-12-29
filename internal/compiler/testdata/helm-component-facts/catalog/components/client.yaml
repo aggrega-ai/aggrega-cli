@@ -1,0 +1,11 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Component
+metadata:
+  name: core/parts/client
+  version: "1.0.0"
+  labels:
+    component.aggrega.ai/type: "worker"
+spec:
+  usesSchema:
+    apis:
+      selector: "component.aggrega.ai/type=server"

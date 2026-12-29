@@ -1,0 +1,29 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: parts-suite-undivided
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: core/parts/suite
+  # The chart renders api and console, the artifact renders worker, so no one of the
+  # two alone holds every component's workload.
+  source: ./chart
+  valuesMapping: |
+    console: {{ .infra.with_console }}
+  artifacts:
+    worker.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: {{ .context.instance_id }}-worker
+      spec:
+        selector:
+          matchLabels: { part: worker }
+        template:
+          metadata:
+            labels: { part: worker }
+          spec:
+            containers:
+              - name: main
+                image: example/worker:1

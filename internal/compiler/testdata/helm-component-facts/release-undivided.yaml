@@ -1,0 +1,26 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: helm-component-facts-undivided
+  environment: testing
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate.yaml
+  manifest: ./manifest-undivided.yaml
+  boundaries:
+    shop:
+      directory: ./dist/shop
+      components:
+        client: {}
+        suite:
+          features:
+            inspect:
+              type: feature.parts/inspect
+        store:
+          features:
+            inspect:
+              type: feature.parts/inspect
+        archive:
+          features:
+            inspect:
+              type: feature.parts/inspect

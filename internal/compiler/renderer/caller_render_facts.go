@@ -12,7 +12,8 @@ import (
 
 // renderFactsRecord is what one node's renders reported about what they emitted,
 // as the node's own turn of the walk left it: the facts its own render reported,
-// and those each attachment rendered in that turn reported, by instance name.
+// those it reported about each component its Recipe declares, and those each
+// attachment rendered in that turn reported, by instance name.
 //
 // It is a copy rather than a view of the node's state, and the copy is the point.
 // An attachment held for the pass after the node walk renders onto its host's
@@ -21,6 +22,7 @@ import (
 // reading another's output is the dependency the pass is shaped to rule out.
 type renderFactsRecord struct {
 	own         []RenderFact
+	components  []componentRenderFacts
 	attachments types.OrderedMap[[]RenderFact]
 }
 
@@ -30,7 +32,7 @@ type renderFactsRecord struct {
 // shared: an ordered map shares its storage with every copy of the value, so a
 // later write to the state's record would reach this one through it.
 func (s *PhaseBState) renderFactsAsItStands() renderFactsRecord {
-	rec := renderFactsRecord{own: slices.Clone(s.RenderFacts)}
+	rec := renderFactsRecord{own: slices.Clone(s.RenderFacts), components: s.componentFactsAsTheyStand()}
 	for instance, facts := range s.AttachmentRenderFacts.All() {
 		rec.attachments.Set(instance, slices.Clone(facts))
 	}
@@ -66,8 +68,8 @@ type callerRenderFacts struct {
 	// ComponentID is the caller, as the connection names it.
 	ComponentID string
 
-	// Own are the facts the caller's own render reported, in the order they
-	// arrived.
+	// Own are the facts the caller's own render reported that stand behind the
+	// connection, as ownFactsBehind reads them.
 	Own []RenderFact
 
 	// Attachments are the facts each attachment rendered in the caller's own turn
@@ -88,23 +90,22 @@ func (c callerRenderFacts) onContext() (*types.OrderedMap[[]any], error) {
 // gatherCallerRenderFacts reads, for each connection made to a node, what that
 // connection's caller reported, from the record each node's turn left.
 //
-// One entry per connection, in the order the connections are held, so the
+// One entry per connection, in the order inboundConnections yields them, so the
 // entries line up one for one with the node's inbound connections — a caller
-// connecting twice appears twice. A caller with no record reports nothing, which
-// is the same answer as a caller whose provider reports nothing.
+// connecting twice appears twice, each time with the facts standing behind that
+// connection. A caller with no record reports nothing, which is the same answer as
+// a caller whose provider reports nothing.
 func gatherCallerRenderFacts(
-	inbound []types.InboundEdge,
+	nodeID string,
+	graph *types.IRGraph,
 	recorded map[string]renderFactsRecord,
 ) []callerRenderFacts {
-	if len(inbound) == 0 {
-		return nil
-	}
-	out := make([]callerRenderFacts, 0, len(inbound))
-	for _, edge := range inbound {
-		rec := recorded[edge.ComponentID]
+	var out []callerRenderFacts
+	for edge := range inboundConnections(nodeID, graph) {
+		rec := recorded[edge.Source]
 		out = append(out, callerRenderFacts{
-			ComponentID: edge.ComponentID,
-			Own:         rec.own,
+			ComponentID: edge.Source,
+			Own:         rec.ownFactsBehind(edge),
 			Attachments: rec.attachments,
 		})
 	}

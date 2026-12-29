@@ -1,0 +1,4 @@
+apiVersion: v2
+name: suite
+version: 0.1.0
+description: The suite's api, and its console where the values ask for one.

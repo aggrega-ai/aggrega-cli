@@ -1,0 +1,24 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: parts-store
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: core/parts/store
+  artifacts:
+    store.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: {{ .context.instance_id }}
+      spec:
+        selector:
+          matchLabels: { part: store }
+        template:
+          metadata:
+            labels: { part: store }
+          spec:
+            containers:
+              - name: main
+                image: example/store:1

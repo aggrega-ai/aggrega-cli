@@ -2949,7 +2949,7 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 	// them. Everything else a group hands its assembler is keyed by contributor.
 	for _, h := range heldHosts {
 		pass := h.held.pass
-		callers := gatherCallerRenderFacts(pass.state.InboundEdges, nodeRenderFacts)
+		callers := gatherCallerRenderFacts(h.nodeID, graph, nodeRenderFacts)
 		targets := gatherTargetRenderFacts(pass.tmplCtx.Context.Uses, nodeRenderFacts)
 		out, err := h.held.render(ctx, callers, targets)
 		if err != nil {

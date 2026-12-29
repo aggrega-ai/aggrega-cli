@@ -1,0 +1,21 @@
+{{- if .Values.console }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-console
+spec:
+  selector:
+    matchLabels:
+      part: console
+  template:
+    metadata:
+      labels:
+        part: console
+    spec:
+      containers:
+        - name: main
+          image: example/console:1
+          ports:
+            - name: http
+              containerPort: 3000
+{{- end }}

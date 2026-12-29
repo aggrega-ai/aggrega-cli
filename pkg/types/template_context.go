@@ -241,7 +241,10 @@ type TemplateComponent struct {
 // its callers' render facts — such an attachment renders once every node has, so
 // every caller's render is complete — and there it is present on every entry,
 // empty for a caller whose providers report nothing. Everywhere else it is nil
-// and absent.
+// and absent. Where the connecting node's Recipe declares components, the facts
+// of its own render are those of the components whose uses names Socket; all of
+// them stand where no uses names it, and where a Feature attached to the node
+// drew the connection.
 //
 // Schema: template-context-v1beta1.schema.json#/$defs/inbound_edge
 type InboundEdge struct {
@@ -601,7 +604,8 @@ type EnrichedEdge struct {
 	// so every target's render is complete — and there it is present on every
 	// entry, empty for a target whose providers report nothing. Everywhere else it
 	// is nil and absent: on the node's own context, on a pipeline step's, and on
-	// the edge lists of a boundary's view.
+	// the edge lists of a boundary's view. On a connection naming an
+	// ExportedComponent it holds the facts of that component alone.
 	RenderFacts *OrderedMap[[]any] `json:"render_facts,omitempty" yaml:"render_facts,omitempty"`
 }
 

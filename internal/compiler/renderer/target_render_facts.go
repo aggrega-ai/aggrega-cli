@@ -33,7 +33,8 @@ func gatherTargetRenderFacts(
 
 // usesWithTargetFacts returns the connections a node makes with each target's render
 // facts on its entry, for the context of an attachment whose FeatureRecipe declares
-// it reads them.
+// it reads them. A connection to a component its target exports carries that one's
+// facts alone, as reachedBy reads them.
 //
 // The map is rebuilt rather than written in place, and the rebuild is the point: an
 // ordered map shares its storage with every copy of the value, and the node's own
@@ -60,7 +61,11 @@ func usesWithTargetFacts(
 			return types.OrderedMap[types.EnrichedEdge]{}, fmt.Errorf(
 				"internal error: no target report was gathered for the connection %q", alias)
 		}
-		facts, err := rec.onContext()
+		reached, err := rec.reachedBy(edge)
+		if err != nil {
+			return types.OrderedMap[types.EnrichedEdge]{}, fmt.Errorf("connection %q to %q: %w", alias, edge.Target, err)
+		}
+		facts, err := reached.onContext()
 		if err != nil {
 			return types.OrderedMap[types.EnrichedEdge]{}, fmt.Errorf("connection %q to %q: %w", alias, edge.Target, err)
 		}

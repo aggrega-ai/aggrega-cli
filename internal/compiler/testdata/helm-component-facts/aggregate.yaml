@@ -1,0 +1,41 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: helm-component-facts
+  version: "1.0.0"
+spec:
+  components:
+    # Reads the suite three ways: two of its exported components and the whole.
+    client:
+      type: core/parts/client
+      uses:
+        apis:
+          api: { target: suite.api }
+          console: { target: suite.console }
+          whole: { target: suite }
+    # Rendered by one chart and one artifact as api, console and worker. Each of its
+    # connections to store goes through a socket of its own, so what store is shown
+    # of its caller depends on the socket alone. extras is a socket the Component does
+    # not declare, and shipper draws its connection through a socket of the same name
+    # as one the api and the worker use.
+    suite:
+      type: core/parts/suite
+      uses:
+        stores:
+          state: { target: store }
+        feeds:
+          feed: { target: store }
+        portals:
+          portal: { target: store }
+        extras:
+          extra: { target: store }
+      features:
+        shipper:
+          type: feature.parts/shipper
+          uses:
+            stores:
+              sink: { target: archive }
+    store:
+      type: core/parts/store
+    archive:
+      type: core/parts/store

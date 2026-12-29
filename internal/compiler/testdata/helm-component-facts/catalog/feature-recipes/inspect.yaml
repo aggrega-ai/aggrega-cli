@@ -1,0 +1,46 @@
+apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: parts-inspect
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: feature.parts/inspect
+  readsCallerRenderFacts: true
+  readsTargetRenderFacts: true
+  # What the attachment is handed, whole: the components its host's Recipe declares,
+  # then one line for each connection its host makes, by alias, and one for each made
+  # to its host, by socket and exported component, in the order they are held. The
+  # inspector workload is rendered after every component, so no line may show it.
+  artifacts:
+    facts.yaml: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: {{ .context.instance_id }}-inspect
+      data:
+        host: {{ .context.instance_id }}
+        components: {{ if .context.components }}{{ .context.components | toJson | quote }}{{ else }}absent{{ end }}
+        uses: |
+          {{- range $alias, $edge := .context.uses }}
+          {{ $alias }} {{ $edge.target }} {{ $edge.render_facts | toJson }}
+          {{- end }}
+        used_by: |
+          {{- range .context.used_by }}
+          {{ .socket }}{{ with get . "exported_component" }}.{{ . }}{{ end }} {{ .component_id }} {{ .render_facts | toJson }}
+          {{- end }}
+    inspector.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: {{ .context.instance_id }}-inspector
+      spec:
+        selector:
+          matchLabels: { part: inspector }
+        template:
+          metadata:
+            labels: { part: inspector }
+          spec:
+            containers:
+              - name: main
+                image: example/inspector:1

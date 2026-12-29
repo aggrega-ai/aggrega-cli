@@ -499,6 +499,8 @@ func phaseB4(ctx context.Context, tmplCtx *types.TemplateContext, state *PhaseBS
 // The host's own render facts appear at .context.render_facts on every template
 // of this context, pipeline steps included: they come from the host's own render
 // alone, so nothing that reads them makes the host's bytes depend on who connects.
+// Where the host's Recipe declares components they appear by component as well, at
+// .context.components, on the same terms.
 // Each caller's render facts appear on its .context.used_by entry only for an
 // attachment rendered after every node — one whose FeatureRecipe declares it reads
 // them — because before then a caller later in the walk has not rendered.
@@ -609,6 +611,12 @@ func phaseB6(
 		return attachmentOutput{}, nil, cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{Instance: nodeID},
 			fmt.Sprintf("node %q render facts", nodeID))
 	}
+	// The same facts by component, where the host's Recipe declares components.
+	hostComponents, err := state.hostComponentsOnContext(graph, input.CatalogLookup)
+	if err != nil {
+		return attachmentOutput{}, nil, cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{Instance: nodeID},
+			fmt.Sprintf("node %q render facts", nodeID))
+	}
 
 	// Everything an attachment's render reads of its host, held in one value. It
 	// is the value the declared pass after the node walk renders from too, which is
@@ -635,6 +643,7 @@ func phaseB6(
 		renderCtx:             renderCtx,
 		nodeAnnotations:       nodeAnnotations,
 		hostRenderFacts:       hostRenderFacts,
+		hostComponents:        hostComponents,
 		runningHost:           nonIntermediateFiles(hostOwn),
 	}
 	out := newAttachmentOutput()
@@ -805,6 +814,7 @@ type attachmentPass struct {
 	renderCtx             renderctx.RenderContext
 	nodeAnnotations       types.OrderedMap[string]
 	hostRenderFacts       *types.OrderedMap[[]any]
+	hostComponents        types.OrderedMap[types.TemplateComponent]
 	runningHost           []EmittedFile
 }
 
@@ -884,11 +894,12 @@ func (p *attachmentPass) render(
 	renderCtx, nodeAnnotations := p.renderCtx, p.nodeAnnotations
 
 	frCtx := attachmentFRContext(tmplCtx, item.Instance, item.CtxValues, item.CtxInfra)
-	// The host's own render facts and the connections made to the host, on this
-	// attachment's copy only. The copy holds its own context block by value, so
-	// setting the fields here leaves the host's context — the one its own Recipe
-	// rendered against — without them.
+	// The host's own render facts, whole and by component, and the connections made
+	// to the host, on this attachment's copy only. The copy holds its own context
+	// block by value, so setting the fields here leaves the host's context — the one
+	// its own Recipe rendered against — without them.
 	frCtx.Context.RenderFacts = p.hostRenderFacts
+	frCtx.Context.Components = p.hostComponents
 	frCtx.Context.UsedBy = state.InboundEdges
 	// Rendered after every node, as only an attachment whose FeatureRecipe declares
 	// it reads the render facts of its callers or of its targets is, the attachment

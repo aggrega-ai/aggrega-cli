@@ -5,6 +5,7 @@ package renderer
 
 import (
 	"fmt"
+	"iter"
 	"slices"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -145,28 +146,15 @@ func connectionAlias(edge types.IREdge) string {
 // node's own Recipe renders against, and a node whose rendered bytes depended on who
 // connects to it would change every time a consumer was wired to it.
 //
-// The order is the order the graph records the edges in, which is author order.
-// Nothing is sorted: a node connecting twice appears twice, once per connection, in
-// the order its connections were written. An edge whose source the graph does not
-// hold as a node is skipped, on the same terms AssembleEnrichedUses skips an edge
-// whose target it does not hold.
+// The entries are in the order inboundConnections yields the edges.
 func AssembleInboundEdges(
 	nodeID string,
 	graph *types.IRGraph,
 	allProvides NodeProvides,
 	declaredProvides NodeDeclaredProvides,
 ) []types.InboundEdge {
-	if graph == nil {
-		return nil
-	}
 	var result []types.InboundEdge
-	for _, edge := range graph.Spec.Edges {
-		if edge.Target != nodeID {
-			continue
-		}
-		if _, ok := graph.Spec.Nodes.Get(edge.Source); !ok {
-			continue
-		}
+	for edge := range inboundConnections(nodeID, graph) {
 		boundaryPath, namespace := edgeEndpointNetworkInputs(edge.Source, graph)
 		result = append(result, types.InboundEdge{
 			ComponentID:        edge.Source,
@@ -178,6 +166,33 @@ func AssembleInboundEdges(
 		})
 	}
 	return result
+}
+
+// inboundConnections yields the edges other nodes make to nodeID. A nil graph holds
+// none.
+//
+// The order is the order the graph records the edges in, which is author order.
+// Nothing is sorted: a node connecting twice is yielded twice, once per connection, in
+// the order its connections were written. An edge whose source the graph does not
+// hold as a node is skipped, on the same terms AssembleEnrichedUses skips an edge
+// whose target it does not hold.
+func inboundConnections(nodeID string, graph *types.IRGraph) iter.Seq[types.IREdge] {
+	return func(yield func(types.IREdge) bool) {
+		if graph == nil {
+			return
+		}
+		for _, edge := range graph.Spec.Edges {
+			if edge.Target != nodeID {
+				continue
+			}
+			if _, held := graph.Spec.Nodes.Get(edge.Source); !held {
+				continue
+			}
+			if !yield(edge) {
+				return
+			}
+		}
+	}
 }
 
 // narrowToDeclared returns the target's produced provides bag restricted to the

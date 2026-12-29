@@ -1,0 +1,26 @@
+apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: parts-shipper
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: feature.parts/shipper
+  # A workload of the Feature's own, rendered in its host's turn, so its facts join
+  # the host's wherever the whole host is read.
+  artifacts:
+    shipper.yaml: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: {{ .context.instance_id }}-shipper
+      spec:
+        selector:
+          matchLabels: { part: shipper }
+        template:
+          metadata:
+            labels: { part: shipper }
+          spec:
+            containers:
+              - name: main
+                image: example/shipper:1

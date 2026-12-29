@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-api
+spec:
+  selector:
+    matchLabels:
+      part: api
+  template:
+    metadata:
+      labels:
+        part: api
+    spec:
+      containers:
+        - name: main
+          image: example/api:1
+          ports:
+            - name: http
+              containerPort: 5001

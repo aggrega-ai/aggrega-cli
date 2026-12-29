@@ -1,0 +1,6 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Feature
+metadata:
+  name: feature.parts/inspect
+  version: "1.0.0"
+spec: {}

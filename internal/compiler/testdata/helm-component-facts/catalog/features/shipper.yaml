@@ -1,0 +1,9 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Feature
+metadata:
+  name: feature.parts/shipper
+  version: "1.0.0"
+spec:
+  usesSchema:
+    stores:
+      selector: "component.aggrega.ai/type=stateful-server"
