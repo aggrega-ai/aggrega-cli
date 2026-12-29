@@ -9,6 +9,7 @@ spec:
       type:
         core/components/product: components-product:1.0.0
         core/components/secret: components-secret:1.0.0
+        core/components/unsorted: components-unsorted:1.0.0
     features:
       type:
         feature.components/fact-reader: components-fact-reader:1.0.0

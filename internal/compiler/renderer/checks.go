@@ -4988,6 +4988,80 @@ var BoundaryAttachmentOmitsProviderHonoursTheEntries = constraint.Check[
 	},
 }
 
+// ComponentsProviderSortsItsRender reports a node whose Recipe declares components
+// while the provider rendering it does not declare that it sorts its render into them.
+//
+// Whether the Recipe declares any comes first, and the claim is read only for a Recipe
+// that does. Any component counts, whatever its when would evaluate to. The claim's
+// second result is read before its first: a binding that resolves to no provider is
+// reported where the render reaches for the provider, naming the binding.
+//
+// Its detail leads with the provider, which the registered wording is about, and names
+// the node, captioned.
+var ComponentsProviderSortsItsRender = constraint.Check[
+	constraint.DescribedView,
+	constraint.NodeSubject,
+]{
+	Sentinel: ErrUnsupportedComponents(),
+	Severity: constraint.SeverityFatal,
+	Run: func(
+		v constraint.DescribedView,
+		s constraint.NodeSubject,
+	) []constraint.Objection {
+		if !v.NodeDeclaresComponents(s.NodeID()) {
+			return nil
+		}
+		sorts, resolved := v.ProviderSortsComponents(s.NodeID())
+		if !resolved || sorts {
+			return nil
+		}
+		return []constraint.Objection{s.RaiseWithAdvice(
+			ErrUnsupportedComponents(),
+			"this provider's contract does not declare that it sorts what it renders into components; remove the "+
+				"components key, or render the Recipe through a provider whose contract declares it",
+			constraint.Uncaptioned(v.NodeRenderingProvider(s.NodeID())),
+			constraint.Captioned("node", s.NodeID()),
+		)}
+	},
+}
+
+// ComponentSelectorIsALabelSelector reports a component of a node's Recipe whose
+// selector, once its template resolved, is empty or is not a label selector.
+//
+// An empty selector picks every workload and one that does not parse picks none, so
+// neither says which workloads the component is. It acts on the fields that write a
+// component's selector and raises nothing for any other. A component switched off by
+// its when has no resolved selector and is not asked about.
+//
+// Its detail names the component and shows the text as the fact says it may be shown.
+var ComponentSelectorIsALabelSelector = constraint.Check[
+	constraint.HydratedView,
+	constraint.NodeTemplateFieldSubject,
+]{
+	Sentinel: resolver.ErrRecipeComponentsMismatch(),
+	Severity: constraint.SeverityFatal,
+	Run: func(
+		v constraint.HydratedView,
+		s constraint.NodeTemplateFieldSubject,
+	) []constraint.Objection {
+		selector, handedOver := v.ResolvedComponentSelector(s.NodeID(), s.TemplateField())
+		if !handedOver || (!selector.Empty && selector.Fault == "") {
+			return nil
+		}
+		advice := "write a label selector that picks this component's workloads; where a build renders none of " +
+			"them, give the component a when that is false in that build"
+		if selector.Fault != "" {
+			advice = selector.Fault + "; " + advice
+		}
+		return []constraint.Objection{s.RaiseWithAdvice(
+			resolver.ErrRecipeComponentsMismatch(),
+			advice,
+			constraint.Captioned("component", selector.Component),
+			constraint.Captioned("its selector resolved to", selector.Shown),
+		)}
+	},
+}
+
 // BoundaryArtifactsProviderAcceptsTheFiles reports a node whose Recipe declares
 // files for its boundary's shared output while the provider rendering it does not
 // declare that it accepts them.

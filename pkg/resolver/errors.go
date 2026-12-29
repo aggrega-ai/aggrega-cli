@@ -615,8 +615,12 @@ var errProvidesKeyNotDeclared = cerrors.Register("provides-key-not-declared", ce
 // ErrRecipeComponentsMismatch marks a Recipe whose spec.components disagrees
 // with the Component it realizes (an exported component left out, a uses entry
 // naming neither a socket nor a component beside it or naming both, a socket no
-// component uses), and a Component whose exported component lists a provides key
-// the Component does not declare.
+// component uses, a selector that is empty or is not a label selector once its
+// template has rendered), and a Component whose exported component lists a
+// provides key the Component does not declare.
+//
+// A selector is judged by the render, which is where its template is evaluated;
+// the others are judged over the documents as written.
 func ErrRecipeComponentsMismatch() cerrors.Identity { return errRecipeComponentsMismatch }
 
 var errRecipeComponentsMismatch = cerrors.Register("recipe-components-mismatch", cerrors.Meta{

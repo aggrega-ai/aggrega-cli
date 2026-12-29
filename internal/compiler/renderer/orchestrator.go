@@ -1320,6 +1320,13 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 			return nil, err
 		}
 
+		// The rule over a Recipe declaring components whose provider does not declare
+		// it sorts its render into them, asked here for the reason the omits rules above
+		// are.
+		if err := runComponentsProviderRule(ctx, result.DescribedView, describedAxes); err != nil {
+			return nil, err
+		}
+
 		// The rule over a Recipe declaring files for its boundary's shared output
 		// whose provider does not declare it accepts them, asked here for the reason
 		// the omits rules above are: what it reads is settled once the documents are
@@ -2242,6 +2249,11 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 
 		// Phase B.1 — valuesMapping → state.ResolvedValues.
 		if err := phaseB1(tmplCtx, state); err != nil {
+			return nil, cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{Instance: nodeID}, fmt.Sprintf("rendering node %q", nodeID))
+		}
+		// The selectors of the Recipe's components resolved in that pass, and nothing
+		// has called the provider for this node yet.
+		if err := runComponentSelectorRule(ctx.Err, state); err != nil {
 			return nil, cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{Instance: nodeID}, fmt.Sprintf("rendering node %q", nodeID))
 		}
 		values := state.ResolvedValues

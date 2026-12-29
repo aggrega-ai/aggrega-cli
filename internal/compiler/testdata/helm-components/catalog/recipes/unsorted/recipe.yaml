@@ -1,0 +1,20 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Recipe
+metadata:
+  name: components-unsorted
+  version: "1.0.0"
+spec:
+  # This provider does not claim to sort what it renders into components. The one
+  # component is switched off: the refusal is about the key, not about one build.
+  capability: compose
+  implements: core/components/unsorted
+  components:
+    main:
+      when: "false"
+      selector: tier=main
+  workload: |
+    apiVersion: aggrega.ai/v1beta1
+    kind: Workload
+    containers:
+      main:
+        image: example/main:1

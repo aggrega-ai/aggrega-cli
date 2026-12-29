@@ -431,6 +431,26 @@ func honoursOmits(engine Provider) bool {
 	return false
 }
 
+// ComponentsReporter is the optional interface an engine implements to report whether
+// its provider sorts what it renders into the components a Recipe declares: that it
+// matches each component's selector against the workloads it rendered and returns a
+// report of the outcome. A provider routed to a Wasm guest reports the claim from the
+// guest's live describe() self-report.
+type ComponentsReporter interface {
+	SortsComponents() bool
+}
+
+// sortsComponents reports whether engine declares that it sorts its render into
+// components. It is the single seam the claim is read through; an engine that does not
+// implement the interface makes no such claim, so a Recipe declaring components is
+// refused rather than rendered with nothing said of them.
+func sortsComponents(engine Provider) bool {
+	if r, ok := engine.(ComponentsReporter); ok {
+		return r.SortsComponents()
+	}
+	return false
+}
+
 // BoundaryArtifactsReporter is the optional interface an engine implements to
 // report whether its provider accepts the files a Recipe contributes to the shared
 // output of the boundary it renders in: whether its target treats a file the host

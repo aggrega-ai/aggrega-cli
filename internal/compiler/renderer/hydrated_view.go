@@ -201,6 +201,18 @@ func (v *hydratedView) ParsedNodeWorkloadEnvironmentNames(node string) []constra
 	return p.ParsedNodeWorkloadEnvironmentNames
 }
 
+// ResolvedComponentSelector returns what the selector one template field of a node's
+// Recipe writes resolved to, and whether its component is handed to the node's
+// provider. A field that writes no component's selector and a node the render did not
+// reach both report false.
+func (v *hydratedView) ResolvedComponentSelector(node string, field string) (constraint.ComponentSelector, bool) {
+	p, ok := v.projections.projection(node)
+	if !ok {
+		return constraint.ComponentSelector{}, false
+	}
+	return p.ResolvedComponentSelector.Get(field)
+}
+
 // NodeInjectDeliveries returns the deliveries a node's injection pipe carries
 // once every attachment attached to it has delivered, in delivery order.
 //

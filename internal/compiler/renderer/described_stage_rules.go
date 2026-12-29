@@ -1550,6 +1550,36 @@ func runOmitsProviderRule(
 	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "documents declaring omits whose provider does not honour them"))
 }
 
+// runComponentsProviderRule invokes the rule declared over a Recipe that declares
+// components rendered by a provider that does not declare it sorts its render into
+// them, and returns what it raised as the render's halt.
+//
+// It runs before anything renders and carries no plugin-resolution guard, for the
+// reasons the omits rules beside it do. A FeatureRecipe declares no components, so
+// there is one owner and one rule. Every offending node is reported.
+func runComponentsProviderRule(
+	ctx context.Context,
+	view constraint.DescribedView,
+	coordinates constraint.NodeEnumerator,
+) error {
+	if view == nil {
+		return nil
+	}
+	if coordinates == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{},
+			"the Recipes declaring components could not be checked against the provider that renders them")
+	}
+	var found stageFindings
+	objections, err := constraint.RunOnNodes(ctx.Err, coordinates, view, ComponentsProviderSortsItsRender)
+	if err != nil {
+		return err
+	}
+	if unrouted := found.record(ComponentsProviderSortsItsRender.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(view), unrouted)
+	}
+	return cmp.Or(selfReportRefusalOf(view), objectionsAsHalt(found.halting, "Recipes declaring components whose provider does not sort its render into them"))
+}
+
 // boundaryArtifactsProviderAxes is the axis pair the rule over a Recipe declaring
 // files for its boundary's shared output is invoked once per: the node set, and the
 // position each node's Recipe writes its boundary block at.

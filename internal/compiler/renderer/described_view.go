@@ -396,6 +396,25 @@ func (v *describedView) BoundaryAttachmentDeclaresOmits(boundary string, attachm
 	return declaresOmits(fr.Spec.Omits)
 }
 
+// ProviderSortsComponents reports whether the provider rendering a node's own
+// documents declares that it sorts its render into components, and whether a provider
+// resolved behind the node's binding at all. An unresolved engine answers false in
+// both results.
+func (v *describedView) ProviderSortsComponents(node string) (bool, bool) {
+	engine, ok := v.nodeEngine(node)
+	if !ok {
+		return false, false
+	}
+	return sortsComponents(engine), true
+}
+
+// NodeDeclaresComponents reports whether a node's own Recipe declares any component,
+// as written. A node with no bound Recipe declares none.
+func (v *describedView) NodeDeclaresComponents(node string) bool {
+	recipe, ok := v.recipes[node]
+	return ok && recipe != nil && recipe.Spec.Components.Len() > 0
+}
+
 // ProviderAcceptsBoundaryArtifacts reports whether the provider rendering a node's
 // own documents declares that it accepts the files a Recipe contributes to its
 // boundary's shared output, and whether a provider resolved behind the node's

@@ -1,0 +1,27 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Plugin
+metadata:
+  name: compose
+  version: 1.0.0
+  pluginType: provider
+  description: Provider plugin serving the compose capability.
+spec:
+  abiVersion: v1beta1
+  provider:
+    capabilities:
+      - compose
+    contract:
+      inputKinds:
+        sourced: true
+        synthesized: true
+        artifactsStandalone: true
+      boundaryAssembly: merge
+      reusableInstance: true
+      omits: true
+  exports:
+    - name: render_node
+  runtime:
+    maxMemoryPages: 4096
+    # Generous per-call cap so guest runtime initialization completes even where
+    # the host runs the Wasm engine without native code generation.
+    timeoutMs: 300000

@@ -7160,6 +7160,28 @@ func (HydratedViewBase) BoundaryAttachmentProviderArtifactTemplateDelimiters(bou
 	panic("this view does not carry boundary-attachment-provider-artifact-template-delimiters, which is read from wasm.ProviderContract.ArtifactDelimiters; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
+// ProviderSortsComponents panics. This view does not carry
+// provider-sorts-components, which is read from
+// wasm.ProviderContract.Components; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
+func (HydratedViewBase) ProviderSortsComponents(node string) (bool, bool) {
+	panic("this view does not carry provider-sorts-components, which is read from wasm.ProviderContract.Components; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
+// NodeDeclaresComponents panics. This view does not carry
+// node-declares-components, which is read from
+// types.RecipeSpec.Components; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
+func (HydratedViewBase) NodeDeclaresComponents(node string) bool {
+	panic("this view does not carry node-declares-components, which is read from types.RecipeSpec.Components; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
 // ProviderHonoursOmits panics. This view does not carry
 // provider-honours-omits, which is read from wasm.ProviderContract.Omits;
 // it refuses instead of answering empty, because an empty result is also
@@ -7442,6 +7464,17 @@ func (EmittedViewBase) ParsedNodeWorkloadPresent(node string) bool {
 // having run and approved.
 func (EmittedViewBase) ParsedNodeWorkloadEnvironmentNames(node string) []ContainerEnvironmentNames {
 	panic("this view does not carry parsed-node-workload-environment-names, which is read from renderer.PhaseBState.ParsedWorkload; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
+// ResolvedComponentSelector panics. This view does not carry
+// resolved-component-selector, which is read from
+// renderer.PhaseBState.Components; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
+func (EmittedViewBase) ResolvedComponentSelector(node string, field string) (ComponentSelector, bool) {
+	panic("this view does not carry resolved-component-selector, which is read from renderer.PhaseBState.Components; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
 // NodeInjectDeliveries panics. This view does not carry
@@ -8244,6 +8277,8 @@ type DescribedStageFacts interface {
 	ProviderArtifactTemplateDelimiters(node string) ArtifactTemplateDelimiters
 	AttachmentProviderArtifactTemplateDelimiters(node string, attachment string) ArtifactTemplateDelimiters
 	BoundaryAttachmentProviderArtifactTemplateDelimiters(boundary string, attachment string) ArtifactTemplateDelimiters
+	ProviderSortsComponents(node string) (bool, bool)
+	NodeDeclaresComponents(node string) bool
 	ProviderHonoursOmits(node string) (bool, bool)
 	AttachmentProviderHonoursOmits(node string, attachment string) (bool, bool)
 	BoundaryAttachmentProviderHonoursOmits(boundary string, attachment string) (bool, bool)
@@ -8284,6 +8319,7 @@ type HydratedStageFacts interface {
 	ResolvedNodeSourceDeclared(node string) bool
 	ParsedNodeWorkloadPresent(node string) bool
 	ParsedNodeWorkloadEnvironmentNames(node string) []ContainerEnvironmentNames
+	ResolvedComponentSelector(node string, field string) (ComponentSelector, bool)
 	NodeInjectDeliveries(node string) []InjectDelivery
 	AttachmentInjectMappingMechanisms(node string, attachment string) []InjectMappingMechanism
 	AttachmentInjectMappingUndeliveredKeys(node string, attachment string) []InjectMappingUndeliveredKey

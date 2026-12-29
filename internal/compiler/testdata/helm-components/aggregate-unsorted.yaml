@@ -1,0 +1,9 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: components-unsorted
+  version: "1.0.0"
+spec:
+  components:
+    product:
+      type: core/components/unsorted

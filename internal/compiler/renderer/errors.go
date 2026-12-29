@@ -1466,6 +1466,25 @@ var errOmitReportMismatch = cerrors.Register("omit-report-mismatch", cerrors.Met
 		"contract rather than anything an author wrote."),
 })
 
+// ErrUnsupportedComponents is the Loud Guardrail halt raised when a Recipe declares
+// components and the provider rendering it does not declare that it sorts its render
+// into them.
+//
+// Only the provider knows which workloads it rendered and which labels they carry, so
+// the selectors are handed to it and it does the matching. One that does not would
+// render the Recipe and say nothing of its components. The provider's own claim is
+// read before anything is dispatched, by the declared rule
+// [ComponentsProviderSortsItsRender], and never from a list of providers held here.
+//
+// Category: CATALOG_ERROR. Match with errors.Is(err, ErrUnsupportedComponents()).
+func ErrUnsupportedComponents() cerrors.Identity { return errUnsupportedComponents }
+
+var errUnsupportedComponents = cerrors.Register("unsupported-components", cerrors.Meta{
+	ShortCode: "E0399",
+	Message:   "provider does not support components",
+	RulePlace: cerrors.RuleOverAuthoredInput(),
+})
+
 // ErrComponentSelectorMatchedNothing is the Loud Guardrail halt raised when the
 // selector of a component a Recipe declares matched none of the workloads the node's
 // own render produced: not in its source, not in its Workload and not among its

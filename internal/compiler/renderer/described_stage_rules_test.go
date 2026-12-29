@@ -712,6 +712,12 @@ func presentationsWithoutEnumerations() []presentationWithoutEnumeration {
 			}
 			return runOmitsProviderRule(ctx, v, c)
 		}),
+		described("runComponentsProviderRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runComponentsProviderRule(ctx, v, nil)
+			}
+			return runComponentsProviderRule(ctx, v, c)
+		}),
 		described("runBoundaryArtifactsProviderRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
 			if c == nil {
 				return runBoundaryArtifactsProviderRule(ctx, v, nil)

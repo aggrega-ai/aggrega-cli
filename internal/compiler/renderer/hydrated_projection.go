@@ -84,6 +84,14 @@ type hydratedProjection struct {
 	// the presence answer above is, and empty where there is none.
 	ParsedNodeWorkloadEnvironmentNames []constraint.ContainerEnvironmentNames
 
+	// ResolvedComponentSelector is what the selector of each component handed to the
+	// node's provider resolved to, by the label of the template field that writes it,
+	// in the order the Recipe declares the components.
+	//
+	// It is recorded ahead of the fields around it, as soon as the selectors have
+	// resolved, because the rule over it is asked before the provider is called.
+	ResolvedComponentSelector types.OrderedMap[constraint.ComponentSelector]
+
 	// NodeInjectDeliveries are the deliveries the node's injection pipe carries
 	// once every attachment attached to it has delivered, in delivery order,
 	// each naming whatever attachment asked for it and whether a value arrived.
@@ -343,8 +351,9 @@ func (h *hydratedProjections) recordNode(state *PhaseBState) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if existing, ok := h.byNode[state.NodeID]; ok {
-		// The artifact walk and the attachment-delivery site may each have
-		// reached this node first; keep what either wrote.
+		// The artifact walk, the attachment-delivery site and the values pass may
+		// each have reached this node first; keep what any of them wrote.
+		p.ResolvedComponentSelector = existing.ResolvedComponentSelector
 		p.ArtifactTemplateText = existing.ArtifactTemplateText
 		p.NodeInjectDeliveries = existing.NodeInjectDeliveries
 	}
@@ -499,6 +508,28 @@ func (h *hydratedProjections) recordNodeInjectDeliveries(nodeID string, deliveri
 		h.byNode[nodeID] = p
 	}
 	p.NodeInjectDeliveries = deliveries
+}
+
+// recordComponentSelectors retains what the selectors of the components handed to
+// one node's provider resolved to. It is called once the values pass has resolved
+// them, before the provider is called for the node, and recordNode keeps what it
+// wrote. A nil set records nothing, as the recorders beside it do.
+func (h *hydratedProjections) recordComponentSelectors(nodeID string, components []ResolvedComponent) {
+	if h == nil {
+		return
+	}
+	var selectors types.OrderedMap[constraint.ComponentSelector]
+	for _, c := range components {
+		selectors.Set(componentFieldLabel(c.Name, componentFieldSelector), resolvedComponentSelector(c))
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	p, ok := h.byNode[nodeID]
+	if !ok {
+		p = &hydratedProjection{}
+		h.byNode[nodeID] = p
+	}
+	p.ResolvedComponentSelector = selectors
 }
 
 // projection returns one node's retained projection, and reports whether the

@@ -110,6 +110,7 @@ var (
 	_ renderer.RenderedNameReporter           = (*Engine)(nil)
 	_ renderer.BoundaryAssemblyReporter       = (*Engine)(nil)
 	_ renderer.OmitsReporter                  = (*Engine)(nil)
+	_ renderer.ComponentsReporter             = (*Engine)(nil)
 	_ renderer.BoundaryArtifactsReporter      = (*Engine)(nil)
 	_ renderer.AssemblyNameAnnotationReporter = (*Engine)(nil)
 	_ renderer.CodecProvider                  = (*Engine)(nil)
@@ -225,6 +226,19 @@ func (e *Engine) HonoursOmits() bool {
 		return false
 	}
 	return desc.Contract.Omits
+}
+
+// SortsComponents reports whether the provider guest declares that it sorts what it
+// renders into the components a Recipe declares, read from its live describe()
+// self-report (contract.components). The descriptor is loaded and cached on first use;
+// false is returned when the guest declares nothing or cannot be loaded or described.
+// It satisfies renderer.ComponentsReporter.
+func (e *Engine) SortsComponents() bool {
+	desc, err := e.describe()
+	if err != nil || desc.Contract == nil {
+		return false
+	}
+	return desc.Contract.Components
 }
 
 // AcceptsBoundaryArtifacts reports whether the provider guest declares that its

@@ -26,6 +26,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	"github.com/aggrega-ai/aggrega-cli/internal/wasmfixture"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 )
 
 // helmComponentsInput compiles one Release of the components fixture.
@@ -163,13 +164,42 @@ func TestHelmRecipeComponents_AFaultyDeclarationHalts(t *testing.T) {
 			never: []string{"in no component"},
 		},
 		{
+			name:      "a selector resolving to nothing",
+			release:   "release-web-empty.yaml",
+			condition: resolver.ErrRecipeComponentsMismatch(),
+			says:      []string{`component "web"`, `its selector resolved to ""`, ".spec.components.web.selector", "recipe.yaml"},
+		},
+		{
+			name:      "a selector resolving to something else",
+			release:   "release-web-malformed.yaml",
+			condition: resolver.ErrRecipeComponentsMismatch(),
+			says:      []string{`component "web"`, `its selector resolved to "tier in web"`, ".spec.components.web.selector", "recipe.yaml"},
+		},
+		{
+			name:      "a provider that does not sort what it renders",
+			release:   "release-unsorted.yaml",
+			condition: renderer.ErrUnsupportedComponents(),
+			says:      []string{`provider does not support components ("compose", node "product")`, "remove the components key"},
+		},
+		{
 			name:      "a workload in two components, one selected by a sensitive value",
 			release:   "release-secret-shared.yaml",
 			condition: renderer.ErrWorkloadNotInOneComponent(),
 			says: []string{
-				`matched by components "main", "other", with pod labels part=main, tier=` + redact.Placeholder(),
+				`matched by components "main", "other", with pod labels part=` + redact.Placeholder() + ", " +
+					redact.Placeholder() + "=" + redact.Placeholder(),
 			},
-			never: []string{plaintext},
+			never: []string{plaintext, "part=main", "tier"},
+		},
+		{
+			name:      "a workload in no component, one label holding a sensitive value no selector names",
+			release:   "release-secret-unnamed.yaml",
+			condition: renderer.ErrComponentSelectorMatchedNothing(),
+			says: []string{
+				`selector "part=elsewhere"`,
+				`in no component: Deployment "product" with pod labels part=` + redact.Placeholder() + ", tier=" + redact.Placeholder(),
+			},
+			never: []string{plaintext, "part=main"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

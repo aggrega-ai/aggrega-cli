@@ -589,6 +589,32 @@ type ContainerEnvironmentNames struct {
 	EnvAttachments []string
 }
 
+// ComponentSelector is what the selector of one component a Recipe
+// declares resolved to: the component, the text as a finding may show it,
+// whether there is any, and what is wrong with it.
+//
+// It does not carry the selector itself. Its template may have read a
+// value an author declared sensitive, so whether the text is a label
+// selector is settled where the text is resolved, and what a rule is
+// handed is safe to show.
+type ComponentSelector struct {
+	// Component is the component's name, as the Recipe declares it.
+	Component string
+
+	// Shown is the text the selector resolved to, or the placeholder where its
+	// template read a value declared sensitive.
+	Shown string
+
+	// Empty reports that the text holds nothing but whitespace, so it states
+	// no requirement.
+	Empty bool
+
+	// Fault says which requirement of the text is not a label requirement and
+	// why, without the reason where the text may not be shown. It is empty for
+	// a label selector and for an empty text.
+	Fault string
+}
+
 // ArtifactTemplateDelimiters is the delimiter pair an artifact template is
 // read with: the opening delimiter and the closing one.
 //
@@ -7028,6 +7054,40 @@ type DescribedView interface {
 	// source-field: wasm.ProviderContract.ArtifactDelimiters
 	BoundaryAttachmentProviderArtifactTemplateDelimiters(boundary string, attachment string) ArtifactTemplateDelimiters
 
+	// ProviderSortsComponents reports whether the rendering provider a node
+	// resolves to declares that it sorts what it renders into the components a
+	// Recipe declares, and, second, whether a provider resolved behind the
+	// node's binding at all.
+	//
+	// The claim is the provider's own statement about itself. A provider
+	// stating none answers false in the first result. A node with no bound
+	// Recipe, and a binding the build could not resolve, answer false in both,
+	// and a rule refusing on the claim reads the second result to stay silent
+	// there: such a binding is reported where the render reaches for the
+	// provider.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: wasm.ProviderContract.Components
+	ProviderSortsComponents(node string) (bool, bool)
+
+	// NodeDeclaresComponents reports whether a node's Recipe declares any
+	// component, as written: a component whose when would leave it out of one
+	// build counts, because whether the provider can sort its render does not
+	// depend on which components a build keeps. False covers a node with no
+	// bound Recipe as well as a Recipe declaring none.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: types.RecipeSpec.Components
+	NodeDeclaresComponents(node string) bool
+
 	// ProviderHonoursOmits reports whether the rendering provider a node
 	// resolves to declares that it honours omit entries — that it leaves out
 	// every document its source renders that an entry matches, and returns one
@@ -7670,6 +7730,23 @@ type HydratedView interface {
 	//
 	// source-field: renderer.PhaseBState.ParsedWorkload
 	ParsedNodeWorkloadEnvironmentNames(node string) []ContainerEnvironmentNames
+
+	// ResolvedComponentSelector is what the selector of one component a node's
+	// Recipe declares resolved to, by the template field that writes it, and
+	// whether the component is handed to the node's provider at all.
+	//
+	// The second result is false for a component whose when is false, whose
+	// selector is never resolved, and for a field that is no component's
+	// selector.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per
+	// (node, template-field). These are not the accessor's parameters, which
+	// are node, field: the arguments the accessor is handed in order to answer
+	// for that subject, and which may be a projection of one of its
+	// coordinates.
+	//
+	// source-field: renderer.PhaseBState.Components
+	ResolvedComponentSelector(node string, field string) (ComponentSelector, bool)
 
 	// NodeInjectDeliveries are the deliveries a node's injection pipe carries
 	// once every attachment attached to that node has delivered into it, one

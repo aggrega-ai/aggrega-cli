@@ -544,6 +544,21 @@ var records = []recordDecl{
 		},
 	},
 	{
+		Name: "ComponentSelector",
+		Doc: "ComponentSelector is what the selector of one component a Recipe " +
+			"declares resolved to: the component, the text as a finding may show it, " +
+			"whether there is any, and what is wrong with it.\n\nIt does not carry " +
+			"the selector itself. Its template may have read a value an author " +
+			"declared sensitive, so whether the text is a label selector is settled " +
+			"where the text is resolved, and what a rule is handed is safe to show.",
+		Fields: []recordField{
+			{Name: "Component", Type: "string", Doc: "Component is the component's name, as the Recipe declares it."},
+			{Name: "Shown", Type: "string", Doc: "Shown is the text the selector resolved to, or the placeholder where its template read a value declared sensitive."},
+			{Name: "Empty", Type: "bool", Doc: "Empty reports that the text holds nothing but whitespace, so it states no requirement."},
+			{Name: "Fault", Type: "string", Doc: "Fault says which requirement of the text is not a label requirement and why, without the reason where the text may not be shown. It is empty for a label selector and for an empty text."},
+		},
+	},
+	{
 		Name: "ArtifactTemplateDelimiters",
 		Doc: "ArtifactTemplateDelimiters is the delimiter pair an artifact " +
 			"template is read with: the opening delimiter and the closing " +
@@ -6247,6 +6262,38 @@ var facts = []factDecl{
 			"with, and no node-rooted key can name it.",
 	},
 
+	// Whether a node's Recipe declares components, and whether the provider
+	// rendering it claims to sort its render into them.
+	{
+		Name:        "provider-sorts-components",
+		Stage:       "described",
+		SourceField: "wasm.ProviderContract.Components",
+		Subject:     []string{"node"},
+		Params:      []paramDecl{{Name: "node", Type: "string"}},
+		Returns:     "(bool, bool)",
+		Doc: "ProviderSortsComponents reports whether the rendering provider a node " +
+			"resolves to declares that it sorts what it renders into the components a " +
+			"Recipe declares, and, second, whether a provider resolved behind the " +
+			"node's binding at all.\n\nThe claim is the provider's own statement about " +
+			"itself. A provider stating none answers false in the first result. A node " +
+			"with no bound Recipe, and a binding the build could not resolve, answer " +
+			"false in both, and a rule refusing on the claim reads the second result " +
+			"to stay silent there: such a binding is reported where the render reaches " +
+			"for the provider.",
+	},
+	{
+		Name:        "node-declares-components",
+		Stage:       "described",
+		SourceField: "types.RecipeSpec.Components",
+		Subject:     []string{"node"},
+		Params:      []paramDecl{{Name: "node", Type: "string"}},
+		Returns:     "bool",
+		Doc: "NodeDeclaresComponents reports whether a node's Recipe declares any " +
+			"component, as written: a component whose when would leave it out of one " +
+			"build counts, because whether the provider can sort its render does not " +
+			"depend on which components a build keeps. False covers a node with no " +
+			"bound Recipe as well as a Recipe declaring none.",
+	},
 	// The six facts below are the two halves of one question asked of each
 	// document that can declare omit entries — a node's Recipe, the FeatureRecipe
 	// an attachment binds on a node, and the FeatureRecipe an attachment declared
@@ -6870,6 +6917,23 @@ var facts = []factDecl{
 			"that presence fact and is a different question: that one answers " +
 			"whether a workload was parsed at all, this one what its containers " +
 			"name. It is empty for a node whose render parsed no workload.",
+	},
+	{
+		Name:        "resolved-component-selector",
+		Stage:       "hydrated",
+		SourceField: "renderer.PhaseBState.Components",
+		Subject:     []string{"node", "template-field"},
+		Params: []paramDecl{
+			{Name: "node", Type: "string"},
+			{Name: "field", Type: "string"},
+		},
+		Returns: "(ComponentSelector, bool)",
+		Doc: "ResolvedComponentSelector is what the selector of one component a " +
+			"node's Recipe declares resolved to, by the template field that writes " +
+			"it, and whether the component is handed to the node's provider at " +
+			"all.\n\nThe second result is false for a component whose when is false, " +
+			"whose selector is never resolved, and for a field that is no " +
+			"component's selector.",
 	},
 	{
 		Name:        "node-inject-deliveries",

@@ -4,14 +4,18 @@
 package renderer
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/constraint"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore"
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+	"github.com/aggrega-ai/aggrega-cli/pkg/selector"
 	"github.com/aggrega-ai/aggrega-cli/pkg/truthy"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
@@ -29,8 +33,9 @@ import (
 // judged to be in none.
 //
 // A kept component's selector is evaluated against data, the context the Recipe's
-// values mapping is evaluated against, and handed over as it resolved: whether the
-// text is a label selector is not asked here.
+// values mapping is evaluated against, and handed over as it resolved. Whether the
+// text is a label selector is [ComponentSelectorIsALabelSelector]'s to say, asked
+// before the provider is called.
 //
 // Withheld is recorded over everything withheld names, entries inside lists
 // included, although the marking other plugin inputs carry leaves those out. That
@@ -68,6 +73,110 @@ func componentSelectorText(c ResolvedComponent) string {
 		return redact.Placeholder()
 	}
 	return strconv.Quote(c.Selector)
+}
+
+// resolvedComponentSelector is what a rule may read of one component's resolved
+// selector. The parser's own words quote the text, so for a withheld selector the
+// fault says only which requirement it is about.
+func resolvedComponentSelector(c ResolvedComponent) constraint.ComponentSelector {
+	out := constraint.ComponentSelector{
+		Component: c.Name,
+		Shown:     c.Selector,
+		Empty:     strings.TrimSpace(c.Selector) == "",
+	}
+	if c.Withheld {
+		out.Shown = redact.Placeholder()
+	}
+	_, err := selector.Parse(c.Selector)
+	if err == nil {
+		return out
+	}
+	var syntax *selector.SyntaxError
+	switch {
+	case !errors.As(err, &syntax):
+		out.Fault = "it is not a label selector"
+	case c.Withheld:
+		out.Fault = fmt.Sprintf("requirement %d is not a label requirement", syntax.Position)
+	default:
+		out.Fault = fmt.Sprintf("requirement %d is not a label requirement: %s", syntax.Position, syntax.Reason)
+	}
+	return out
+}
+
+// handedOverSelectors is the node and template-field axes for the rule asked about
+// the selectors one node's render hands its provider.
+type handedOverSelectors struct {
+	// nodeID is the node being rendered, and the key the rule's fact is held under.
+	nodeID string
+
+	// sourceFile positions a finding at the Recipe the components are declared in. It
+	// labels rather than answers.
+	sourceFile string
+
+	// components are the ones handed over, in the order the Recipe declares them.
+	components []ResolvedComponent
+}
+
+// Nodes yields the one node being rendered.
+func (h handedOverSelectors) Nodes() []constraint.NodeInstance {
+	return []constraint.NodeInstance{{ID: h.nodeID}}
+}
+
+// NodeTemplateFields yields the selector field of each component handed over, and
+// nothing for any other node.
+func (h handedOverSelectors) NodeTemplateFields(node string) []constraint.TemplateFieldCoordinate {
+	if node != h.nodeID {
+		return nil
+	}
+	out := make([]constraint.TemplateFieldCoordinate, len(h.components))
+	for i, c := range h.components {
+		out[i] = constraint.TemplateFieldCoordinate{
+			Value:        componentFieldLabel(c.Name, componentFieldSelector),
+			SourceFile:   h.sourceFile,
+			AuthoredKeys: []string{recipeFieldComponents, c.Name, componentFieldSelector},
+		}
+	}
+	return out
+}
+
+var (
+	_ constraint.NodeEnumerator              = handedOverSelectors{}
+	_ constraint.NodeTemplateFieldEnumerator = handedOverSelectors{}
+)
+
+// runComponentSelectorRule records what the selectors of the components handed to a
+// node's provider resolved to, asks the rule declared over them, and returns what it
+// raised as the render's halt. Every selector at fault is reported.
+//
+// It is called between the values pass, which resolves them, and the first call into
+// the node's provider, so a provider is never handed a selector it cannot match by.
+// A render whose caller supplied no presentation is not asked, as with every rule
+// over this stage; a presentation without its retention halts, because it would
+// answer that no component was handed over.
+func runComponentSelectorRule(cancelled constraint.Cancellation, state *PhaseBState) error {
+	if state == nil || state.hydratedFacts == nil || len(state.Components) == 0 {
+		return nil
+	}
+	findingFile := artifactFindingFile(state)
+	if state.hydrated == nil {
+		return incompleteInputsHalt(cerrors.SourceLocation{File: findingFile},
+			"the selectors of the components this Recipe declares could not be checked")
+	}
+	state.hydrated.recordComponentSelectors(state.NodeID, state.Components)
+
+	axes := handedOverSelectors{nodeID: state.NodeID, sourceFile: findingFile, components: state.Components}
+	var found stageFindings
+	objections, err := constraint.RunOnNodeTemplateFields(
+		cancelled, axes, axes, state.hydratedFacts, ComponentSelectorIsALabelSelector,
+	)
+	if err != nil {
+		return err
+	}
+	if unrouted := found.record(ComponentSelectorIsALabelSelector.Severity, objections); unrouted != nil {
+		return cmp.Or(selfReportRefusalOf(state.hydratedFacts), unrouted)
+	}
+	halt := objectionsAsHalt(found.halting, "components of this Recipe whose selector is not a label selector")
+	return cmp.Or(selfReportRefusalOf(state.hydratedFacts), halt)
 }
 
 // RequireComponentReport holds what a node's provider reported about the
