@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 
@@ -23,7 +24,7 @@ import (
 //
 //   - levelList: identifier, implements, provider.
 //   - levelDefault: implements, provider, mode sections, valuesMapping summary,
-//     artifacts listing.
+//     artifacts listing, and the components the Recipe names.
 //   - levelDetail: adds workload body, provides / locals / assertions / pipeline.
 func renderRecipeFile(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, path string, data []byte, catalogDirs []string, opts inspectOptions) error {
 	if opts.output == outputYAML {
@@ -55,6 +56,7 @@ func renderRecipeFile(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace
 			fmt.Fprintf(opts.out, "  - %s\n", name)
 		}
 	}
+	renderRecipeComponents(opts, rec.Spec.Components)
 
 	if opts.level == levelDetail {
 		if !rec.Spec.Workload.IsEmpty() && rec.Spec.Workload.Inline != "" {
@@ -128,6 +130,26 @@ func sourceSummary(source any) string {
 		return s
 	}
 	return "(structured source)"
+}
+
+// renderRecipeComponents prints the components a Recipe names among what it
+// renders, in the order it declares them, each with the keys it authors: which
+// workloads the component is, what it connects to, and when it is part of the build.
+func renderRecipeComponents(opts inspectOptions, components types.OrderedMap[types.RecipeComponent]) {
+	if components.Len() == 0 {
+		return
+	}
+	fmt.Fprintln(opts.out, "Components:")
+	for name, entry := range components.All() {
+		fmt.Fprintf(opts.out, "  %s\n", name)
+		fmt.Fprintf(opts.out, "    selector: %q\n", entry.Selector)
+		if len(entry.Uses) > 0 {
+			fmt.Fprintf(opts.out, "    uses: %s\n", strings.Join(entry.Uses, ", "))
+		}
+		if entry.When != "" {
+			fmt.Fprintf(opts.out, "    when: %q\n", entry.When)
+		}
+	}
 }
 
 // renderNamedTemplateKeys prints the keys of a string-valued OrderedMap (the
