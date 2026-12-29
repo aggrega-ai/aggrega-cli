@@ -4,6 +4,7 @@
 package renderer
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -200,9 +201,20 @@ func narrowToDeclared(produced types.OrderedMap[string], declared NodeDeclaredPr
 // exportedOnly returns provides, the target's bag as one connection meets it,
 // restricted to the keys the exported component the edge names lists, in the same
 // order. An edge reaching the whole component meets the bag as it is.
+//
+// It panics on an edge that names an exported component and carries no list of
+// keys at all. The graph's builder fills the list for every such edge and the
+// graph's serialized form leaves it out, so its absence means the graph was
+// decoded rather than built, and answering with no keys would render every such
+// connection empty without a word.
 func exportedOnly(provides types.OrderedMap[string], edge types.IREdge) types.OrderedMap[string] {
 	if edge.ExportedComponent == "" {
 		return provides
+	}
+	if edge.ExportedProvides == nil {
+		panic(fmt.Sprintf("renderer: the connection from %q to %q carries no list of the keys it may read; "+
+			"render the graph its builder returned, not one decoded from its serialized form",
+			edge.Source, types.JoinExportedComponent(edge.Target, edge.ExportedComponent)))
 	}
 	return keepKeys(provides, func(key string) bool { return slices.Contains(edge.ExportedProvides, key) })
 }

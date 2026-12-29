@@ -4,6 +4,7 @@
 package renderer
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -79,6 +80,30 @@ func TestExportedComponentConnectionViews(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestExportedComponentConnectionWithoutItsKeysPanics tells an exported
+// connection that may read nothing from one whose keys were never filled in. The
+// list is no part of the serialized graph, so a graph decoded from its bytes
+// holds none, and reading it as empty would hand every consumer nothing.
+func TestExportedComponentConnectionWithoutItsKeysPanics(t *testing.T) {
+	t.Parallel()
+
+	provides := NodeProvides{"dify": inboundProvides("host", "dify")}
+	edge := types.IREdge{Source: "frontend", Target: "dify", Socket: "apis", Alias: "main", ExportedComponent: "worker"}
+
+	edge.ExportedProvides = []string{}
+	if got := EnrichedEdgeViewFromIREdge(edge, provides); got.Provides.Len() != 0 {
+		t.Errorf("a connection that may read no key reads [%s]", spellBag(got.Provides))
+	}
+
+	edge.ExportedProvides = nil
+	defer func() {
+		if said := fmt.Sprint(recover()); !strings.Contains(said, `"frontend"`) || !strings.Contains(said, `"dify.worker"`) {
+			t.Errorf("a connection whose keys were never filled in must panic naming its two ends; got: %s", said)
+		}
+	}()
+	EnrichedEdgeViewFromIREdge(edge, provides)
 }
 
 // TestExportedComponentLinkReads records reads of two connections that share

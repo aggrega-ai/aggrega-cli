@@ -325,10 +325,15 @@ type IREdge struct {
 	// Empty when the connection reaches the whole component.
 	ExportedComponent string `json:"exported_component,omitempty"`
 	// ExportedProvides names the keys of the target's provides the connection may
-	// read, where it names an exported component; empty there means none. It says
-	// nothing about a connection reaching the whole component. It is held beside the name for the readers of the graph
-	// that hold no catalog, and is no part of the graph's serialized form: the
-	// component's own declaration states it.
+	// read, where it names an exported component; an empty list there means none.
+	// It says nothing about a connection reaching the whole component.
+	//
+	// It is held beside the name for the readers of the graph that hold no
+	// catalog, and is no part of the graph's serialized form: the component's own
+	// declaration states it. Encoding a graph and decoding it therefore loses the
+	// list, and leaves nil on a connection naming an exported component. Nil there
+	// means the list was never filled in and never that the connection reads
+	// nothing, and the render refuses to read it.
 	ExportedProvides []string `json:"-"`
 	// SocketDeclaration records where the socket came from:
 	// [SocketDeclarationDeclared] when the catalog entity that owns the socket
