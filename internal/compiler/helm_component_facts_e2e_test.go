@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline/pipelinetest"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
 )
 
 func componentFactsInput(release string) pipelinetest.Input {
@@ -228,6 +229,36 @@ func TestHelmComponentFacts_ARecipeWithNoneIsReadWhole(t *testing.T) {
 		if got := undivided["store"].usedBy[socket]; got != whole {
 			t.Errorf("store read its caller through %s as\n%s\nwant the whole of it\n%s", socket, got, whole)
 		}
+	}
+}
+
+// TestHelmComponentFacts_AnUndividedTargetHaltsItsReader gives the client of the
+// undivided build a Feature that reads its targets' facts. The connection to each
+// exported component halts before anything renders, and the one to the whole of suite
+// does not. The build above, which differs by that Feature alone, is the control.
+func TestHelmComponentFacts_AnUndividedTargetHaltsItsReader(t *testing.T) {
+	t.Parallel()
+	_, err := pipelinetest.BuildE(t, componentFactsInput("release-undivided-read.yaml"))
+	findings := pipelinetest.Findings(err, renderer.ErrComponentFactsUnavailable())
+	if len(findings) == 1 {
+		// The findings of one rule come joined beneath a finding of their own.
+		findings = pipelinetest.Findings(findings[0].Unwrap(), renderer.ErrComponentFactsUnavailable())
+	}
+	if len(findings) != 2 {
+		t.Fatalf("the build carries %d finding(s) of the condition, want one for each exported component: %v", len(findings), err)
+	}
+	for i, exported := range []string{"api", "console"} {
+		message := findings[i].Error()
+		for _, want := range []string{
+			`connection "` + exported + `"`, `target "suite"`, `exported component "` + exported + `"`,
+			`Recipe "parts-suite-undivided:1.0.0"`, `read by "inspect"`,
+			".spec.components.client.uses.apis." + exported,
+		} {
+			if !strings.Contains(message, want) {
+				t.Errorf("the finding about %s does not carry %s: %s", exported, want, message)
+			}
+		}
+		t.Logf("REFUSED -> %s", message)
 	}
 }
 

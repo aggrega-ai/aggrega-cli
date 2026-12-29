@@ -485,6 +485,29 @@ var errPipelineStepReadsTargetRenderFacts = cerrors.Register("pipeline-step-read
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
+// ErrComponentFactsUnavailable fires when an attachment whose FeatureRecipe declares it
+// reads its targets' render facts is on a component connected to one its target
+// exports, and the Recipe rendering that target declares no components.
+//
+// The Recipe is what says which of the workloads it renders each component is. One that
+// declares none renders the target whole and reports one set of facts for all of it, so
+// the facts of the one component the connection names cannot be told from the rest.
+// Handing over all of them would describe more than the connection reaches, and handing
+// over none would describe a component this build does not render, so the build halts
+// before anything renders. The connection itself is sound: without such an attachment
+// it builds. The remedy is a Recipe that declares its components, or a connection to the
+// whole component.
+//
+// Category: CATALOG_ERROR. Match with
+// errors.Is(err, ErrComponentFactsUnavailable()).
+func ErrComponentFactsUnavailable() cerrors.Identity { return errComponentFactsUnavailable }
+
+var errComponentFactsUnavailable = cerrors.Register("component-facts-unavailable", cerrors.Meta{
+	ShortCode: "E0403",
+	Message:   "an attached Feature reads the render facts of an exported component, but the Recipe rendering it declares no components",
+	RulePlace: cerrors.RuleOverAuthoredInput(),
+})
+
 // ErrAssembledOutputCollision fires when two contributors to one assembly
 // write a file at the same output path — two components, a component and a
 // boundary-attached feature, or a contributor and the assembled output

@@ -670,6 +670,12 @@ func presentationsWithoutEnumerations() []presentationWithoutEnumeration {
 			}
 			return runTargetRenderFactsRule(ctx, v, c)
 		}),
+		described("runExportedComponentRenderFactsRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
+			if c == nil {
+				return runExportedComponentRenderFactsRule(ctx, v, nil)
+			}
+			return runExportedComponentRenderFactsRule(ctx, v, c)
+		}),
 		described("runArtifactsEntryImportRule", func(v constraint.DescribedView, c *describedStageCoordinates) error {
 			if c == nil {
 				return runArtifactsEntryImportRule(ctx, v, nil)

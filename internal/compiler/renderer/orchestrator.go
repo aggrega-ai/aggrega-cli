@@ -1227,6 +1227,14 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 			return nil, err
 		}
 
+		// The rule over a connection to an exported component whose facts such an
+		// attachment reads and the Recipe rendering its target cannot tell apart. It is
+		// asked after the pair above, so a template reading the facts without the
+		// declaration is told that first.
+		if err := runExportedComponentRenderFactsRule(ctx, result.DescribedView, describedAxes); err != nil {
+			return nil, err
+		}
+
 		// The rules over the text a Recipe wrote for each of its locals, asked here
 		// for the same reason and against the same presentation. They are asked
 		// AFTER the provides reading and BEFORE the pass below, and both halves of
