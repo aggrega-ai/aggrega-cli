@@ -1,0 +1,16 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Manifest
+metadata:
+  name: helm-component-facts-names-manifest
+  version: "1.0.0"
+spec:
+  mappings:
+    components:
+      type:
+        core/parts/client: parts-client:1.0.0
+        core/parts/suite: parts-suite:1.0.0
+        core/parts/store: parts-store:1.0.0
+    features:
+      type:
+        feature.parts/inspect: parts-names:1.0.0
+        feature.parts/shipper: parts-shipper:1.0.0

@@ -60,6 +60,12 @@ func targetFactsFR(block, text string, declaresTargets, declaresCallers bool) *t
 // delimiter pair for artifacts entries, so the pair an entry is read with is
 // observable: a reading spelled in that pair halts, and the usual pair's spelling of
 // the same reading is plain text there and is admitted.
+//
+// The rows over the host's own components hold the matcher's limit and the way round
+// it: their facts read off an element beside the connections are refused, and the
+// refusal spells the variable form, in the pair the field is written with; that form is
+// admitted; and a target's facts read in a loop are refused beside it all the same. A
+// refusal over a template that reads no component does not mention them.
 func TestTheTargetRenderFactsRuleIsReachedAndHalts(t *testing.T) {
 	t.Parallel()
 
@@ -70,6 +76,13 @@ func TestTheTargetRenderFactsRuleIsReachedAndHalts(t *testing.T) {
 	const hostOwn = `{{ range .context.render_facts.pod_template_labels }}{{ .name }}{{ end }}`
 	const callersFacts = `{{ range .context.used_by }}{{ .render_facts }}{{ end }}`
 	const inRangeAlternatePair = `[[ range .context.uses ]][[ .render_facts ]][[ end ]]`
+	const targets = `{{ range .context.uses }}{{ .target }}{{ end }}`
+	const componentsOffTheDot = targets + `{{ range .context.components }}{{ .render_facts.pods }}{{ end }}`
+	const componentsByVariable = targets + `{{ range $name, $c := .context.components }}{{ $c.render_facts.pods }}{{ end }}`
+	const componentsAlternatePair = `[[ range .context.uses ]][[ .target ]][[ end ]]` +
+		`[[ range .context.components ]][[ .render_facts.pods ]][[ end ]]`
+	const variableForm = "{{ range $name, $c := .context.components }} with $c.render_facts"
+	const variableFormAlternatePair = "[[ range $name, $c := .context.components ]] with $c.render_facts"
 	alternatePair := [2]string{"[[", "]]"}
 
 	undeclared := ErrTargetRenderFactsNotDeclared
@@ -90,7 +103,25 @@ func TestTheTargetRenderFactsRuleIsReachedAndHalts(t *testing.T) {
 		want            func() cerrors.Identity // nil: admitted
 		wantRef         string
 		field           string
+		advice          string // what the refusal says of the host's own components; "": nothing
 	}{
+		{name: "an artifacts entry reading its host's components off an element beside the connections", block: "artifacts",
+			text: componentsOffTheDot, want: undeclared, wantRef: ".render_facts.pods", field: "artifacts[probe.yaml]", advice: variableForm},
+		{name: "the same reading in the pair its provider declares", block: "artifacts", text: componentsAlternatePair, pair: alternatePair,
+			want: undeclared, wantRef: ".render_facts.pods", field: "artifacts[probe.yaml]", advice: variableFormAlternatePair},
+		{name: "an artifacts entry reading its host's components through a variable", block: "artifacts", text: componentsByVariable},
+		{name: "each target's facts read beside the host's components through a variable", block: "artifacts",
+			text: componentsByVariable + inRange, want: undeclared, wantRef: ".render_facts", field: "artifacts[probe.yaml]", advice: variableForm},
+		{name: "one target's facts beneath its alias beside the host's components", block: "artifacts",
+			text: componentsByVariable + byAlias, want: undeclared, wantRef: ".context.uses.db.render_facts.pod_template_labels", field: "artifacts[probe.yaml]"},
+		{name: "a pipeline step gate reading its host's components off an element beside the connections", block: "pipeline-when",
+			text: componentsOffTheDot, want: inAStep, wantRef: ".render_facts.pods", field: "pipeline[patch].when", advice: variableForm},
+		{name: "a pipeline step input reading them so under a FeatureRecipe that declares the targets' read", block: "pipeline-with",
+			text: componentsOffTheDot, declaresTargets: true,
+			want: inAStep, wantRef: ".render_facts.pods", field: "pipeline[patch].with", advice: variableForm},
+		{name: "a pipeline step gate reading its host's components through a variable", block: "pipeline-when", text: componentsByVariable},
+		{name: "a pipeline step gate reading each target's facts beside them", block: "pipeline-when",
+			text: componentsByVariable + inRange, want: inAStep, wantRef: ".render_facts", field: "pipeline[patch].when", advice: variableForm},
 		{name: "an artifacts entry reading each target's facts in the pair its provider declares",
 			block: "artifacts", text: inRangeAlternatePair, pair: alternatePair,
 			want: undeclared, wantRef: ".render_facts", field: "artifacts[probe.yaml]"},
@@ -181,6 +212,10 @@ func TestTheTargetRenderFactsRuleIsReachedAndHalts(t *testing.T) {
 			}
 			if !strings.Contains(halt.Error(), tc.field) {
 				t.Errorf("the refusal does not name the field %q it was written in: %v", tc.field, halt)
+			}
+			if said := strings.Contains(halt.Error(), "$c.render_facts"); said != (tc.advice != "") ||
+				!strings.Contains(halt.Error(), tc.advice) {
+				t.Errorf("the refusal says of the host's own components other than %q: %v", tc.advice, halt)
 			}
 			t.Logf("REFUSED %s -> %v", tc.name, halt)
 		})

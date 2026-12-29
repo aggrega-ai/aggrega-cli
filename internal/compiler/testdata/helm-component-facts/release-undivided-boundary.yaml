@@ -1,0 +1,21 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: helm-component-facts-undivided-boundary
+  environment: testing
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate.yaml
+  manifest: ./manifest-undivided.yaml
+  boundaries:
+    shop:
+      directory: ./dist/shop
+      # Attached to every component of the boundary.
+      features:
+        inspect:
+          type: feature.parts/inspect
+      components:
+        client: {}
+        suite: {}
+        store: {}
+        archive: {}

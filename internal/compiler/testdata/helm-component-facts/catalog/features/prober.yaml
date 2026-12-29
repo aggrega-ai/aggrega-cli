@@ -1,0 +1,9 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Feature
+metadata:
+  name: feature.parts/prober
+  version: "1.0.0"
+spec:
+  usesSchema:
+    probes:
+      selector: "component.aggrega.ai/type=server"

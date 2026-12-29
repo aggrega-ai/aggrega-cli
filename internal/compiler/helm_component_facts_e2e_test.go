@@ -12,12 +12,15 @@ package compiler_test
 import (
 	"encoding/json"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline/pipelinetest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
+	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 func componentFactsInput(release string) pipelinetest.Input {
@@ -232,33 +235,137 @@ func TestHelmComponentFacts_ARecipeWithNoneIsReadWhole(t *testing.T) {
 	}
 }
 
-// TestHelmComponentFacts_AnUndividedTargetHaltsItsReader gives the client of the
-// undivided build a Feature that reads its targets' facts. The connection to each
-// exported component halts before anything renders, and the one to the whole of suite
-// does not. The build above, which differs by that Feature alone, is the control.
+// eachFinding returns every finding of the condition a refusal carries. Several of one
+// rule come joined beneath a finding of their own, which is not one of them.
+func eachFinding(err, condition error) []*cerrors.CompilerError {
+	found := pipelinetest.Findings(err, condition)
+	if len(found) == 1 {
+		if joined := pipelinetest.Findings(found[0].Unwrap(), condition); len(joined) > 0 {
+			return joined
+		}
+	}
+	return found
+}
+
+// TestHelmComponentFacts_AnUndividedTargetHaltsItsReader gives the client a Feature
+// that reads its targets' facts, over a suite whose Recipe declares no components. Each
+// connection to an exported component halts before anything renders, and the one to the
+// whole of suite does not.
+//
+// The first row's build differs from release-undivided.yaml, which renders, by the
+// reader alone. In the second a Feature on the client draws the connection; in the third
+// the reader is attached to the boundary and renders once for each component in it.
 func TestHelmComponentFacts_AnUndividedTargetHaltsItsReader(t *testing.T) {
 	t.Parallel()
-	_, err := pipelinetest.BuildE(t, componentFactsInput("release-undivided-read.yaml"))
-	findings := pipelinetest.Findings(err, renderer.ErrComponentFactsUnavailable())
-	if len(findings) == 1 {
-		// The findings of one rule come joined beneath a finding of their own.
-		findings = pipelinetest.Findings(findings[0].Unwrap(), renderer.ErrComponentFactsUnavailable())
+	type refused struct{ alias, exported, position string }
+	written := []refused{
+		{"api", "api", ".spec.components.client.uses.apis.api"},
+		{"console", "console", ".spec.components.client.uses.apis.console"},
 	}
-	if len(findings) != 2 {
-		t.Fatalf("the build carries %d finding(s) of the condition, want one for each exported component: %v", len(findings), err)
-	}
-	for i, exported := range []string{"api", "console"} {
-		message := findings[i].Error()
-		for _, want := range []string{
-			`connection "` + exported + `"`, `target "suite"`, `exported component "` + exported + `"`,
-			`Recipe "parts-suite-undivided:1.0.0"`, `read by "inspect"`,
-			".spec.components.client.uses.apis." + exported,
-		} {
-			if !strings.Contains(message, want) {
-				t.Errorf("the finding about %s does not carry %s: %s", exported, want, message)
+	for _, tc := range []struct {
+		release string
+		want    []refused
+	}{
+		{"release-undivided-read.yaml", written},
+		{"release-undivided-drawn.yaml", []refused{
+			{"probe", "api", ".spec.components.client.features.prober.uses.probes.probe"},
+		}},
+		{"release-undivided-boundary.yaml", written},
+	} {
+		t.Run(tc.release, func(t *testing.T) {
+			t.Parallel()
+			_, err := pipelinetest.BuildE(t, componentFactsInput(tc.release))
+			findings := eachFinding(err, renderer.ErrComponentFactsUnavailable())
+			if len(findings) != len(tc.want) {
+				t.Fatalf("the build carries %d finding(s) of the condition, want %d: %v", len(findings), len(tc.want), err)
 			}
-		}
-		t.Logf("REFUSED -> %s", message)
+			for i, connection := range tc.want {
+				message := findings[i].Error()
+				t.Logf("REFUSED -> %s", message)
+				for _, want := range []string{
+					`connection "` + connection.alias + `"`, `target "suite"`, `exported component "` + connection.exported + `"`,
+					`Recipe "parts-suite-undivided:1.0.0"`, `read by "inspect"`,
+				} {
+					if !strings.Contains(message, want) {
+						t.Errorf("the finding about %s does not carry %s: %s", connection.alias, want, message)
+					}
+				}
+				if at := findings[i].Source().Locator; at != connection.position {
+					t.Errorf("the finding about %s is positioned at %s, want %s", connection.alias, at, connection.position)
+				}
+			}
+		})
+	}
+}
+
+// TestHelmComponentFacts_AVariableReadsAHostsComponents builds a Feature that declares
+// neither read and reads its host's components beside the connections, in an artifact
+// and in a pipeline step's gate. Through a variable both read what they name: the
+// artifact prints the pods, and the step runs on suite and not on client, which has no
+// components. Read off the dot, either one is taken for a target's facts, and the
+// refusal spells the variable form.
+func TestHelmComponentFacts_AVariableReadsAHostsComponents(t *testing.T) {
+	const variable = "range $name, $c := .context.components }}{{ range $c.render_facts."
+	const dot = "range .context.components }}{{ range .render_facts."
+	for _, tc := range []struct {
+		name, line string // the line of the FeatureRecipe that reads off the dot
+		want       error
+		field      string
+	}{
+		{name: "both through a variable"},
+		{name: "the artifact off the dot", line: `        pods: "{{ `, want: renderer.ErrTargetRenderFactsNotDeclared(), field: "artifacts[names.yaml]"},
+		{name: "the step off the dot", line: `      when: '{{ if .context.uses }}{{ `, want: renderer.ErrPipelineStepReadsTargetRenderFacts(), field: "pipeline[stamp].when"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := componentFactsInput("release-names.yaml")
+			in.CatalogPaths = stageColocatedCatalog(t, in.CatalogPaths, map[string]string{
+				"pipeline-step/patch": "pipeline-step-patch-rust.wasm",
+			})
+			t.Parallel()
+			if tc.want != nil {
+				path := filepath.Join(in.CatalogPaths[0], "feature-recipes", "names.yaml")
+				authored, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if strings.Count(string(authored), tc.line+variable) != 1 {
+					t.Fatalf("the fixture does not write %q once", tc.line+variable)
+				}
+				edited := strings.Replace(string(authored), tc.line+variable, tc.line+dot, 1)
+				if err := os.WriteFile(path, []byte(edited), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				_, err = pipelinetest.BuildE(t, in)
+				findings := pipelinetest.Findings(err, tc.want)
+				if len(findings) != 1 {
+					t.Fatalf("the build carries %d finding(s) of the condition, want one: %v", len(findings), err)
+				}
+				message := findings[0].Error()
+				for _, want := range []string{tc.field, "{{ range $name, $c := .context.components }} with $c.render_facts"} {
+					if !strings.Contains(message, want) {
+						t.Errorf("the refusal does not carry %q: %s", want, message)
+					}
+				}
+				t.Logf("REFUSED -> %s", message)
+				return
+			}
+
+			pods, stamped := map[string]string{}, 0
+			for _, d := range emittedDocuments(t, pipelinetest.Build(t, in).Artifacts) {
+				if host, names := strings.CutSuffix(d.Metadata.Name, "-names"); names {
+					pods[host] = strings.TrimSpace(d.Data["pods"])
+				}
+				if d.Metadata.Name == "pipeline-emitted" {
+					stamped++
+				}
+			}
+			if want := map[string]string{"suite": "suite-api suite-console suite-worker", "client": ""}; !maps.Equal(pods, want) {
+				t.Errorf("the artifacts read the pods %v, want %v", pods, want)
+			}
+			if stamped != 1 {
+				t.Errorf("the step ran on %d host(s), want suite alone", stamped)
+			}
+		})
 	}
 }
 

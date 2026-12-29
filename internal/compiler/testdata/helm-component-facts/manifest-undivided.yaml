@@ -14,3 +14,4 @@ spec:
       type:
         feature.parts/inspect: parts-inspect:1.0.0
         feature.parts/shipper: parts-shipper:1.0.0
+        feature.parts/prober: parts-prober:1.0.0

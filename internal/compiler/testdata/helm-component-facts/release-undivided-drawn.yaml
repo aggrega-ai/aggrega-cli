@@ -1,0 +1,19 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: helm-component-facts-undivided-drawn
+  environment: testing
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate-drawn.yaml
+  manifest: ./manifest-undivided.yaml
+  boundaries:
+    shop:
+      directory: ./dist/shop
+      components:
+        client:
+          features:
+            inspect:
+              type: feature.parts/inspect
+        suite: {}
+        store: {}

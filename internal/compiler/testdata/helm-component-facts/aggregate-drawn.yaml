@@ -1,0 +1,29 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: helm-component-facts-drawn
+  version: "1.0.0"
+spec:
+  components:
+    # Its one connection to an exported component is drawn by a Feature attached to it.
+    client:
+      type: core/parts/client
+      uses:
+        apis:
+          whole: { target: suite }
+      features:
+        prober:
+          type: feature.parts/prober
+          uses:
+            probes:
+              probe: { target: suite.api }
+    suite:
+      type: core/parts/suite
+      uses:
+        stores: [store]
+        feeds:
+          feed: { target: store }
+        portals:
+          portal: { target: store }
+    store:
+      type: core/parts/store

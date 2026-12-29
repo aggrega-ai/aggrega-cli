@@ -1830,7 +1830,8 @@ var AttachmentPipelineStepReadsNoCallerRenderFacts = constraint.Check[
 // is read.
 //
 // Its detail carries the offending reference bare and the field it was written in
-// captioned.
+// captioned. Its advice is [hostComponentFactsAdvice]'s, for a reading that may be one
+// of the host's own components'.
 var AttachmentTemplateReadsTargetRenderFactsDeclared = constraint.Check[
 	constraint.DescribedView,
 	constraint.NodeAttachmentTemplateFieldSubject,
@@ -1855,15 +1856,14 @@ var AttachmentTemplateReadsTargetRenderFactsDeclared = constraint.Check[
 			delims := v.AttachmentProviderArtifactTemplateDelimiters(s.NodeID(), s.AttachmentName())
 			left, right = delims.Left, delims.Right
 		}
-		ref, reads := attachmentTemplateTargetRenderFactsReference(
-			v.AttachmentAuthoredTemplateText(s.NodeID(), s.AttachmentName(), s.TemplateField()),
-			left, right,
-		)
+		text := v.AttachmentAuthoredTemplateText(s.NodeID(), s.AttachmentName(), s.TemplateField())
+		ref, reads := attachmentTemplateTargetRenderFactsReference(text, left, right)
 		if !reads {
 			return nil
 		}
-		return []constraint.Objection{s.RaiseWith(
+		return []constraint.Objection{s.RaiseWithAdvice(
 			ErrTargetRenderFactsNotDeclared(),
+			hostComponentFactsAdvice(ref, text, left, right),
 			constraint.Uncaptioned(ref),
 			constraint.Captioned("written in", s.TemplateField()),
 		)}
@@ -1892,7 +1892,9 @@ var AttachmentTemplateReadsTargetRenderFactsDeclared = constraint.Check[
 // which fields they own.
 //
 // Its detail carries the offending reference bare and the field it was written in
-// captioned, which names the step by its id.
+// captioned, which names the step by its id. Its advice is
+// [hostComponentFactsAdvice]'s, for a reading that may be one of the host's own
+// components'.
 var AttachmentPipelineStepReadsNoTargetRenderFacts = constraint.Check[
 	constraint.DescribedView,
 	constraint.NodeAttachmentTemplateFieldSubject,
@@ -1914,15 +1916,14 @@ var AttachmentPipelineStepReadsNoTargetRenderFacts = constraint.Check[
 			delims := v.AttachmentProviderArtifactTemplateDelimiters(s.NodeID(), s.AttachmentName())
 			left, right = delims.Left, delims.Right
 		}
-		ref, reads := attachmentTemplateTargetRenderFactsReference(
-			v.AttachmentAuthoredTemplateText(s.NodeID(), s.AttachmentName(), s.TemplateField()),
-			left, right,
-		)
+		text := v.AttachmentAuthoredTemplateText(s.NodeID(), s.AttachmentName(), s.TemplateField())
+		ref, reads := attachmentTemplateTargetRenderFactsReference(text, left, right)
 		if !reads {
 			return nil
 		}
-		return []constraint.Objection{s.RaiseWith(
+		return []constraint.Objection{s.RaiseWithAdvice(
 			ErrPipelineStepReadsTargetRenderFacts(),
+			hostComponentFactsAdvice(ref, text, left, right),
 			constraint.Uncaptioned(ref),
 			constraint.Captioned("written in", s.TemplateField()),
 		)}
@@ -1949,16 +1950,18 @@ func attachmentTemplateCallerRenderFactsReference(text, left, right string) (str
 }
 
 // The connection list a per-component attachment reads its callers from, the
-// connection map it reads its targets from, and the field a connection's render
-// facts sit under on an entry of either. Declared once and read only by
-// [callerRenderFactsReference] and [targetRenderFactsReference], so a renamed field
+// connection map it reads its targets from, the map it reads its host's own
+// components from, and the field render facts sit under on an entry of any of them.
+// Declared once and read only by [callerRenderFactsReference],
+// [targetRenderFactsReference] and [hostComponentFactsAdvice], so a renamed field
 // cannot leave a stale spelling matching nothing — which would turn a rule quiet
-// rather than failing. The field is one constant for both ends because it is one
-// field: a caller's entry and a target's entry carry their facts under one name, in
-// one shape.
+// rather than failing. The field is one constant because it is one field: a caller's
+// entry, a target's entry and a component's entry carry their facts under one name,
+// in one shape.
 const (
 	callerConnectionsRef     = ".context.used_by"
 	targetConnectionsRef     = ".context.uses"
+	hostComponentsRef        = ".context.components"
 	connectionRenderFactsRef = ".render_facts"
 )
 
@@ -1971,6 +1974,12 @@ const (
 // and `render_facts` read relative to an element — or `render_facts` named beneath
 // the list directly. Both halves go through [pillarRefMatches], the one statement
 // of what reaching a root or a key beneath it means.
+//
+// Nothing in a relative reference says which collection its element came from, so a
+// template reading the list and also the facts of its host's own components off an
+// element — `{{ range .context.components }}{{ .render_facts }}` — is taken as reading
+// its callers' as well. The same facts read through a variable the range declares are
+// not recorded, and are not taken for a reading.
 func callerRenderFactsReference(refs []string) (string, bool) {
 	readsCallers := false
 	for _, ref := range refs {
@@ -2018,9 +2027,10 @@ func attachmentTemplateTargetRenderFactsReference(text, left, right string) (str
 // as reading the facts where it names `render_facts` directly beneath an alias of
 // the map, or where it reads the map at all and also reads `render_facts` relative
 // to some element. That second half errs in the direction
-// [callerRenderFactsReference] does and for the same reason, with one more case in
-// it: a template reading the connections and also a caller's facts off
-// `.context.used_by` is taken as reading its targets' as well.
+// [callerRenderFactsReference] does and for the same reason, over its host's own
+// components as there, with one more case in it: a template reading the connections
+// and also a caller's facts off `.context.used_by` is taken as reading its targets'
+// as well.
 //
 // `render_facts` written one level beneath the map names a connection whose alias
 // is that word, and is not taken for a reading. Every half goes through
@@ -2049,6 +2059,31 @@ func targetRenderFactsReference(refs []string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// hostComponentFactsAdvice is what a refused reading of a target's render facts tells
+// an author who meant the facts of the host's own components: how to spell that read so
+// that it is not taken for a connection's. It never sends that author to the
+// declaration, which renders the attachment after every node and hands it facts it did
+// not ask for.
+//
+// It is empty where the reading cannot be one of a component's: where the reference
+// names a connection itself, and where the template does not read
+// `.context.components`. left and right are the pair the field is written with, so the
+// advice spells the action as the author has to.
+func hostComponentFactsAdvice(ref, text, left, right string) string {
+	if !pillarRefMatches(ref, connectionRenderFactsRef) {
+		return ""
+	}
+	refs, err := gotmpl.CollectTemplateFieldAccessesWithDelims(text, left, right)
+	if err != nil || !slices.ContainsFunc(refs, func(read string) bool {
+		return pillarRefMatches(read, hostComponentsRef)
+	}) {
+		return ""
+	}
+	return fmt.Sprintf("If these are the facts of the host's own components, read them through a variable, "+
+		"%s range $name, $c := .context.components %s with $c.render_facts, which needs no key in the FeatureRecipe.",
+		left, right)
 }
 
 // renderedNameSubject is the surface the rendered-name predicate needs of a

@@ -1,0 +1,17 @@
+apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: parts-prober
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: feature.parts/prober
+  # Draws a connection and reads no render facts.
+  artifacts:
+    prober.yaml: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: {{ .context.instance_id }}-prober
+      data:
+        targets: "{{ range .context.uses }}{{ .target }} {{ end }}"

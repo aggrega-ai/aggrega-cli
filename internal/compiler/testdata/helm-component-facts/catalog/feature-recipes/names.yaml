@@ -1,0 +1,26 @@
+apiVersion: aggrega.ai/v1beta1
+kind: FeatureRecipe
+metadata:
+  name: parts-names
+  version: "1.0.0"
+spec:
+  capability: helm
+  implements: feature.parts/inspect
+  # Reads its host's components beside the connections, and no connection's render
+  # facts, so it declares neither read. The facts are read through a variable: read off
+  # the dot, they are taken for a target's.
+  artifacts:
+    names.yaml: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: {{ .context.instance_id }}-names
+      data:
+        targets: "{{ range .context.uses }}{{ .target }} {{ end }}"
+        pods: "{{ range $name, $c := .context.components }}{{ range $c.render_facts.pod_template_labels }}{{ .name }} {{ end }}{{ end }}"
+  pipeline:
+    # Runs on a host one of whose components has a pod.
+    - id: stamp
+      plugin: pipeline-step/patch:1.0.0
+      function: step
+      when: '{{ if .context.uses }}{{ range $name, $c := .context.components }}{{ range $c.render_facts.pod_template_labels }}{{ .name }}{{ end }}{{ end }}{{ end }}'
