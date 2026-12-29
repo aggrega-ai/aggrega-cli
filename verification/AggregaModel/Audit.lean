@@ -82,6 +82,7 @@ def theorems : List Name := [
   `Emission.resolveTarget_unreached,
   `Emission.resolveTarget_no_exports,
   `Emission.addressed_of_component,
+  `Emission.addressed_of_direct_exported,
   `Emission.inside_iff,
   `Emission.inside_root,
   `Emission.inside_trans,

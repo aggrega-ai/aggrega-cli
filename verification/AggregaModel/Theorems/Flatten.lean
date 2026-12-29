@@ -24,8 +24,9 @@ that no export alias hold a dot; the others hold whatever the names hold.
   module's own export list and the aliases of the modules below it: a node of the composition, a
   name that is neither a node nor an alias of that table, or an alias naming itself; following that
   revisits an alias halts with `reexport-cycle` (E0070).
-- `exports_inside`: what a module's export aliases publish lies inside the module, so a connection
-  written in a module's document stays inside it (`Emission.edges_inside`).
+- `exports_inside`: where no export alias holds a dot, what a module's export aliases publish lies
+  inside the module, so a connection written in a module's document stays inside it
+  (`Emission.edges_inside`).
 - `scope_features`: a node's scope entries are the attachments of the subsystems on its path in
   the document declaring it, outer to inner, in the order written.
 - `verdict_exact`: what each halt the verdict names says of the documents.

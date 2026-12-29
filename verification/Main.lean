@@ -41,7 +41,9 @@ needs:
   documents, the identities `Emission.nodesOf` keeps, from `nodes.authored`.
 - `edges`: `Emission.edgeLoop`, from `connections`, with the module that wrote each export alias read
   off `composition.documents`. An edge reaching an exported component carries its
-  name as `exportedComponent`; one reaching a whole component has no such member.
+  name as `exportedComponent`; one reaching a whole component has no such member. It is left out for
+  a record with no `composition` whose export aliases publish a dotted name: which document wrote
+  that name decides whether it is cut.
 - `irEdges`: the graph's edges as `irGraphEdge` writes them from the composition's, from
   `topologyEdges`.
 - `pipes`: `Wiring.nodePipes` for each node of `nodes.ir`, in that order, from `nodes.ir`, `irEdges`
@@ -297,7 +299,9 @@ def sections (r : Record) : List (String × Json) :=
     | none, none => []
   let edges : List (String × Json) :=
     match r.connections with
-    | some c => [("edges", arr ((Emission.edgeLoop { c with exportWriters := writers }).map edge))]
+    | some c =>
+      if r.composition.isNone && c.exports.entries.any (fun e => e.2.toList.contains '.') then []
+      else [("edges", arr ((Emission.edgeLoop { c with exportWriters := writers }).map edge))]
     | none => []
   let irEdges : List (String × Json) :=
     match r.topologyEdges with

@@ -24,12 +24,15 @@ the module whose document wrote it, `resolveTarget_unreached` that every other t
 the alias table gives it, and `resolveTarget_no_exports` that where no component's Component exports
 anything, every target is. `edgeLoop_no_exports` states the same of the edges, and
 `addressed_of_component` that the target an edge records as addressed is the one it was written
-with, wherever that is a component or an alias of one.
+with, wherever that is a component or an alias of one, and `addressed_of_direct_exported` that a
+target written directly, no alias, which reaches an exported component addresses what precedes its
+last dot.
 
 `resolveTarget_inside` states that a name written in a module's document reaches nothing outside the
 module, and `edges_inside` the same of the edges: a module's own name is never read as a component
 beside it. Both ask that what a module's aliases publish lies inside the module (`ExportsInside`),
-which `Flatten.exports_inside` proves of the connections the documents flatten to.
+which `Flatten.exports_inside` proves of the connections the documents flatten to where no module's
+export alias holds a dot.
 
 `attachments_declared` states that every attachment the cascade (`Cascade.ofNode`) leaves a node
 with comes from a declared contribution of its name, an attachment one of the node's tiers declares
@@ -231,6 +234,24 @@ theorem addressed_of_component {C : Connections} {m t : String}
     (h : isComponent C (resolve C t) = true) : addressed C m t = t := by
   unfold addressed exportingOwner
   simp [h]
+
+/-- A target that is no export alias and reaches the exported component `x` addresses what precedes
+its last dot, `x` being what follows it. -/
+theorem addressed_of_direct_exported {C : Connections} {m t n x : String}
+    (ha : C.exports.get? t = none) (hx : x ≠ "") (h : resolveTarget C m t = (n, some x)) :
+    ∃ first, t = first ++ "." ++ x ∧ addressed C m t = first := by
+  have hr : resolve C t = t := by simp [resolve, ha]
+  have hw : writer C m t = m := by simp [writer, ha]
+  obtain ⟨hc, ⟨first, h1, h2, hm, hres⟩, hn, _⟩ := resolveTarget_exported_iff.mp h
+  rw [hr] at hc h1
+  rw [hw] at hm
+  have hcut : cut t = some (first, x) := cut_eq_some_iff.mpr ⟨h1, h2⟩
+  have ho : exportingOwner C m t = some (n, x) :=
+    (exportingOwner_node_iff hn).mpr ⟨hc, first, hcut, hm, hres⟩
+  refine ⟨first, h1, ?_⟩
+  unfold addressed
+  rw [hr, hw, ho]
+  simp [hx, hcut]
 
 /-! ### Inside a module -/
 
