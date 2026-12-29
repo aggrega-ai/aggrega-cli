@@ -6936,6 +6936,19 @@ var facts = []factDecl{
 			"component's selector.",
 	},
 	{
+		Name:        "switched-off-components",
+		Stage:       "hydrated",
+		SourceField: "renderer.PhaseBState.Components",
+		Subject:     []string{"node"},
+		Params:      []paramDecl{{Name: "node", Type: "string"}},
+		Returns:     "[]string",
+		Doc: "SwitchedOffComponents are the components a node's Recipe declares " +
+			"whose when is false in this build, in the order the Recipe declares " +
+			"them.\n\nThey are known once the when of each has been evaluated, in " +
+			"the node's own turn, so a node whose turn has not come answers empty, " +
+			"as one whose every component is switched on does.",
+	},
+	{
 		Name:        "node-inject-deliveries",
 		Stage:       "hydrated",
 		SourceField: "types.InjectPipe",

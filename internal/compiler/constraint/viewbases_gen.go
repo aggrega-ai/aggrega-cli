@@ -7477,6 +7477,17 @@ func (EmittedViewBase) ResolvedComponentSelector(node string, field string) (Com
 	panic("this view does not carry resolved-component-selector, which is read from renderer.PhaseBState.Components; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
 }
 
+// SwitchedOffComponents panics. This view does not carry
+// switched-off-components, which is read from
+// renderer.PhaseBState.Components; it refuses instead of answering empty,
+// because an empty result is also the truthful answer for a document that
+// declares none, so nothing downstream could tell the two apart and a rule
+// invoked once per item over an empty set would read as having run and
+// approved.
+func (EmittedViewBase) SwitchedOffComponents(node string) []string {
+	panic("this view does not carry switched-off-components, which is read from renderer.PhaseBState.Components; it refuses instead of answering empty, because an empty result is also the truthful answer for a document that declares none, so nothing downstream could tell the two apart and a rule invoked once per item over an empty set would read as having run and approved")
+}
+
 // NodeInjectDeliveries panics. This view does not carry
 // node-inject-deliveries, which is read from types.InjectPipe; it refuses
 // instead of answering empty, because an empty result is also the truthful
@@ -8320,6 +8331,7 @@ type HydratedStageFacts interface {
 	ParsedNodeWorkloadPresent(node string) bool
 	ParsedNodeWorkloadEnvironmentNames(node string) []ContainerEnvironmentNames
 	ResolvedComponentSelector(node string, field string) (ComponentSelector, bool)
+	SwitchedOffComponents(node string) []string
 	NodeInjectDeliveries(node string) []InjectDelivery
 	AttachmentInjectMappingMechanisms(node string, attachment string) []InjectMappingMechanism
 	AttachmentInjectMappingUndeliveredKeys(node string, attachment string) []InjectMappingUndeliveredKey

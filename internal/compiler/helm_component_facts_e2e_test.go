@@ -20,14 +20,48 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/pipeline/pipelinetest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderer"
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/topology"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
 )
 
 func componentFactsInput(release string) pipelinetest.Input {
+	return componentFactsIn("testdata/helm-component-facts", release)
+}
+
+// componentFactsIn is componentFactsInput over a copy of the fixture.
+func componentFactsIn(dir, release string) pipelinetest.Input {
 	return pipelinetest.Input{
-		ReleasePath:  "testdata/helm-component-facts/" + release,
-		CatalogPaths: []string{"testdata/helm-component-facts/catalog"},
+		ReleasePath:  filepath.Join(dir, release),
+		CatalogPaths: []string{filepath.Join(dir, "catalog")},
 	}
+}
+
+// edited is one replacement in a file of the fixture, of text the file holds once.
+type edited struct{ file, old, new string }
+
+// consoleUnconnected takes the one connection the fixture's Aggregate draws to console
+// out of it.
+var consoleUnconnected = edited{"aggregate.yaml", "          console: { target: suite.console }\n", ""}
+
+// editedComponentFacts copies the fixture and makes each edit in the copy.
+func editedComponentFacts(t *testing.T, edits ...edited) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "fixture")
+	copyDirTree(t, "testdata/helm-component-facts", dir)
+	for _, e := range edits {
+		path := filepath.Join(dir, e.file)
+		authored, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Count(string(authored), e.old) != 1 {
+			t.Fatalf("%s does not hold %q once", e.file, e.old)
+		}
+		if err := os.WriteFile(path, []byte(strings.Replace(string(authored), e.old, e.new, 1)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
 }
 
 // inspected is what one inspect Feature printed: the components of its host as it
@@ -41,11 +75,11 @@ type inspected struct {
 // inspectedIn reads what every inspect Feature of a build printed, by its host. No
 // print may show an inspector: it renders in the same pass as the readers, after
 // every component.
-func inspectedIn(t *testing.T, release string) map[string]inspected {
+func inspectedIn(t *testing.T, in pipelinetest.Input) map[string]inspected {
 	t.Helper()
 	out := map[string]inspected{}
 	inspectors := 0
-	for _, d := range emittedDocuments(t, pipelinetest.Build(t, componentFactsInput(release)).Artifacts) {
+	for _, d := range emittedDocuments(t, pipelinetest.Build(t, in).Artifacts) {
 		if strings.HasSuffix(d.Metadata.Name, "-inspector") {
 			inspectors++
 		}
@@ -129,7 +163,8 @@ func componentsIn(t *testing.T, printed string) string {
 }
 
 // TestHelmComponentFacts_AFeatureReadsEachComponentApart builds the fixture whole and
-// with its console switched off, and reads what each inspect Feature was handed.
+// with its console switched off and nothing connected to it, and reads what each
+// inspect Feature was handed.
 //
 // The socket stores is named by the worker and the api, which the api also has beside
 // it; feeds by the worker alone; portals by the console alone; extras by none. The
@@ -140,9 +175,11 @@ func TestHelmComponentFacts_AFeatureReadsEachComponentApart(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		release    string
+		edits      []edited
 		components string
 		target     map[string]string
 		caller     map[string]string
+		callers    map[string]string
 		whole      string
 	}{
 		{
@@ -156,25 +193,28 @@ func TestHelmComponentFacts_AFeatureReadsEachComponentApart(t *testing.T) {
 				"feeds":   "suite-worker suite-shipper",
 				"portals": "suite-console suite-shipper",
 			},
-			whole: "suite-api suite-console suite-worker suite-shipper",
+			callers: map[string]string{"apis": "client", "apis.api": "client", "apis.console": "client"},
+			whole:   "suite-api suite-console suite-worker suite-shipper",
 		},
 		{
 			release: "release-console-off.yaml",
+			edits:   []edited{consoleUnconnected},
 			components: "api exported [\"stores\",\"worker\"] suite-api\n" +
 				"console exported [\"portals\"] no facts\n" +
 				"worker internal [\"stores\",\"feeds\"] suite-worker",
-			target: map[string]string{"api": "suite-api", "console": "no facts"},
+			target: map[string]string{"api": "suite-api"},
 			caller: map[string]string{
 				"stores":  "suite-worker suite-api suite-shipper",
 				"feeds":   "suite-worker suite-shipper",
 				"portals": "suite-shipper",
 			},
-			whole: "suite-api suite-worker suite-shipper",
+			callers: map[string]string{"apis": "client", "apis.api": "client"},
+			whole:   "suite-api suite-worker suite-shipper",
 		},
 	} {
 		t.Run(tc.release, func(t *testing.T) {
 			t.Parallel()
-			read := inspectedIn(t, tc.release)
+			read := inspectedIn(t, componentFactsIn(editedComponentFacts(t, tc.edits...), tc.release))
 
 			if got := componentsIn(t, read["suite"].components); got != tc.components {
 				t.Errorf("suite's components read as\n%s\nwant\n%s", got, tc.components)
@@ -194,7 +234,7 @@ func TestHelmComponentFacts_AFeatureReadsEachComponentApart(t *testing.T) {
 				{"client", read["client"].uses, tc.target},
 				{"store", read["store"].usedBy, tc.caller},
 				{"archive", read["archive"].usedBy, map[string]string{"stores": tc.whole}},
-				{"suite", read["suite"].usedBy, map[string]string{"apis": "client", "apis.api": "client", "apis.console": "client"}},
+				{"suite", read["suite"].usedBy, tc.callers},
 			} {
 				got := map[string]string{}
 				for name, facts := range side.got {
@@ -313,7 +353,7 @@ func TestHelmComponentFacts_AControllerSelectorNamesWhatElseItSelects(t *testing
 // what an unnarrowed one carries where the components are declared.
 func TestHelmComponentFacts_ARecipeWithNoneIsReadWhole(t *testing.T) {
 	t.Parallel()
-	undivided, declared := inspectedIn(t, "release-undivided.yaml"), inspectedIn(t, "release.yaml")
+	undivided, declared := inspectedIn(t, componentFactsInput("release-undivided.yaml")), inspectedIn(t, componentFactsInput("release.yaml"))
 
 	if got := undivided["suite"].components; got != "absent" {
 		t.Errorf("suite, whose Recipe declares no components, was handed some: %s", got)
@@ -391,6 +431,80 @@ func TestHelmComponentFacts_AnUndividedTargetHaltsItsReader(t *testing.T) {
 				if at := findings[i].Source().Locator; at != connection.position {
 					t.Errorf("the finding about %s is positioned at %s, want %s", connection.alias, at, connection.position)
 				}
+			}
+		})
+	}
+}
+
+// TestHelmComponentFacts_ASwitchedOffTargetHaltsWhoeverConnectsToIt switches the
+// suite's console off and connects to it from each document that can draw a connection.
+// The build halts at the entry that draws it, naming the component, what exports it and
+// the Recipe whose when read false, and nothing halts at the connections to the api and
+// to the whole suite. The two builds of the test above are the controls: one connection
+// to the console while it is on, and the console off with none.
+func TestHelmComponentFacts_ASwitchedOffTargetHaltsWhoeverConnectsToIt(t *testing.T) {
+	t.Parallel()
+	const boundary = ".spec.boundaries.shop.components.client"
+	inRelease := func(drawn string) edited {
+		return edited{"release-console-off.yaml", "        client:\n", "        client:\n" + drawn}
+	}
+	for _, tc := range []struct {
+		name   string
+		edits  []edited
+		module bool
+		// what the finding quotes, and where it is positioned
+		target, alias, socket, exporter, position string
+	}{
+		{name: "the Aggregate",
+			target: "suite.console", alias: "console", socket: "apis", exporter: "suite",
+			position: ".spec.components.client.uses.apis.console"},
+		{name: "the Release",
+			edits:  []edited{consoleUnconnected, inRelease("          uses:\n            apis:\n              late: { target: suite.console }\n")},
+			target: "suite.console", alias: "late", socket: "apis", exporter: "suite",
+			position: boundary + ".uses.apis.late"},
+		{name: "an attachment",
+			edits: []edited{consoleUnconnected,
+				{"release-console-off.yaml", "        client:\n          features:\n", "        client:\n          features:\n" +
+					"            prober:\n              type: feature.parts/prober\n              uses:\n                probes:\n                  probe: { target: suite.console }\n"},
+				{"manifest.yaml", "        feature.parts/shipper: parts-shipper:1.0.0\n", "        feature.parts/shipper: parts-shipper:1.0.0\n        feature.parts/prober: parts-prober:1.0.0\n"}},
+			target: "suite.console", alias: "probe", socket: "probes", exporter: "suite",
+			position: boundary + ".features.prober.uses.probes.probe"},
+		{name: "a module", module: true,
+			target: "suite.console", alias: "console", socket: "apis", exporter: "kit.suite",
+			position: ".spec.components.client.uses.apis.console"},
+		{name: "through a module's alias", module: true, edits: []edited{
+			{"catalog/aggregates/kit.yaml", "          console: { target: suite.console }\n", ""},
+			{"aggregate-module.yaml", "      type: core/parts/client\n", "      type: core/parts/client\n      uses:\n        apis:\n          panel: { target: kit.panel }\n"}},
+			target: "kit.panel", alias: "panel", socket: "apis", exporter: "kit.suite",
+			position: ".spec.components.outer.uses.apis.panel"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			release := "release-console-off.yaml"
+			if tc.module {
+				release = "release-module-console-off.yaml"
+			}
+			_, err := pipelinetest.BuildE(t, componentFactsIn(editedComponentFacts(t, tc.edits...), release))
+			findings := eachFinding(err, topology.ErrUsesPrunedComponent())
+			if len(findings) != 1 {
+				t.Fatalf("the build carries %d finding(s) of the condition, want one: %v", len(findings), err)
+			}
+			message := findings[0].Error()
+			t.Logf("REFUSED -> %s", message)
+			for _, want := range []string{
+				`("` + tc.target + `", `, `connection "` + tc.alias + `"`, `wired into socket "` + tc.socket + `"`,
+				`exported component "console"`, `exported by "` + tc.exporter + `"`, `switched off by Recipe "parts-suite:1.0.0"`,
+				`switch "console" on in the configuration of "` + tc.exporter + `", or drop the connection`,
+			} {
+				if !strings.Contains(message, want) {
+					t.Errorf("the finding does not carry %s: %s", want, message)
+				}
+			}
+			if strings.Contains(message, "active") {
+				t.Errorf("the finding speaks of an active toggle nobody wrote: %s", message)
+			}
+			if at := findings[0].Source().Locator; at != tc.position {
+				t.Errorf("the finding is positioned at %s, want %s", at, tc.position)
 			}
 		})
 	}

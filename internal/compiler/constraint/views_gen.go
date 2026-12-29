@@ -7748,6 +7748,21 @@ type HydratedView interface {
 	// source-field: renderer.PhaseBState.Components
 	ResolvedComponentSelector(node string, field string) (ComponentSelector, bool)
 
+	// SwitchedOffComponents are the components a node's Recipe declares whose
+	// when is false in this build, in the order the Recipe declares them.
+	//
+	// They are known once the when of each has been evaluated, in the node's
+	// own turn, so a node whose turn has not come answers empty, as one whose
+	// every component is switched on does.
+	//
+	// Subject coordinates: a check reading this fact is invoked once per node.
+	// These are not the accessor's parameters, which are node: the arguments
+	// the accessor is handed in order to answer for that subject, and which
+	// may be a projection of one of its coordinates.
+	//
+	// source-field: renderer.PhaseBState.Components
+	SwitchedOffComponents(node string) []string
+
 	// NodeInjectDeliveries are the deliveries a node's injection pipe carries
 	// once every attachment attached to that node has delivered into it, one
 	// entry per mechanism and key, each naming whatever attachment asked for

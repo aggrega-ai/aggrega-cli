@@ -770,6 +770,20 @@ func presentationsWithoutEnumerations() []presentationWithoutEnumeration {
 	rows = append(rows, hydrated("runInjectMappingMechanismRule", runInjectMappingMechanismRule)...)
 	rows = append(rows, hydrated("runNodeInjectMappingDeliveryRule", runNodeInjectMappingDeliveryRule)...)
 	rows = append(rows, hydrated("runInjectMappingUndeliveredKeyRule", runInjectMappingUndeliveredKeyRule)...)
+	// Asked only of a node with a component switched off, so its state carries one.
+	switchedOff := func(connections constraint.EdgeEnumerator) error {
+		recipe := minimalRecipe("shop-chart")
+		recipe.Spec.Components = recipeComponents("web", types.RecipeComponent{When: "false", Selector: "tier=web"})
+		state := NewPhaseBState(recipe, "svc", "main", "recipe.yaml")
+		state.hydrated = newHydratedProjections(nil)
+		state.hydratedFacts = newHydratedView(view(), state.hydrated)
+		return runConnectedComponentRule(nil, state, connections)
+	}
+	rows = append(rows, presentationWithoutEnumeration{
+		name:    "runConnectedComponentRule",
+		absent:  func() error { return switchedOff(nil) },
+		present: func() error { return switchedOff(enumeratesNoComponent{}) },
+	})
 	return rows
 }
 

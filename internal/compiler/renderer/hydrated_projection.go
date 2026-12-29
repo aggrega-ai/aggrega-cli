@@ -92,6 +92,11 @@ type hydratedProjection struct {
 	// resolved, because the rule over it is asked before the provider is called.
 	ResolvedComponentSelector types.OrderedMap[constraint.ComponentSelector]
 
+	// SwitchedOffComponents are the components the node's Recipe declares whose when
+	// was false, in the order the Recipe declares them. It is recorded as soon as they
+	// have been evaluated, for the reason the selectors above are.
+	SwitchedOffComponents []string
+
 	// NodeInjectDeliveries are the deliveries the node's injection pipe carries
 	// once every attachment attached to it has delivered, in delivery order,
 	// each naming whatever attachment asked for it and whether a value arrived.
@@ -354,6 +359,7 @@ func (h *hydratedProjections) recordNode(state *PhaseBState) {
 		// The artifact walk, the attachment-delivery site and the values pass may
 		// each have reached this node first; keep what any of them wrote.
 		p.ResolvedComponentSelector = existing.ResolvedComponentSelector
+		p.SwitchedOffComponents = existing.SwitchedOffComponents
 		p.ArtifactTemplateText = existing.ArtifactTemplateText
 		p.NodeInjectDeliveries = existing.NodeInjectDeliveries
 	}
@@ -530,6 +536,23 @@ func (h *hydratedProjections) recordComponentSelectors(nodeID string, components
 		h.byNode[nodeID] = p
 	}
 	p.ResolvedComponentSelector = selectors
+}
+
+// recordSwitchedOffComponents retains the components of one node's Recipe whose when
+// was false. It is called once the values pass has evaluated them, and recordNode
+// keeps what it wrote. A nil set records nothing, as the recorders beside it do.
+func (h *hydratedProjections) recordSwitchedOffComponents(nodeID string, names []string) {
+	if h == nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	p, ok := h.byNode[nodeID]
+	if !ok {
+		p = &hydratedProjection{}
+		h.byNode[nodeID] = p
+	}
+	p.SwitchedOffComponents = names
 }
 
 // projection returns one node's retained projection, and reports whether the

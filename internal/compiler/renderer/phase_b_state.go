@@ -414,6 +414,22 @@ func (s *PhaseBState) RenderFactsOfComponent(name string) (facts []RenderFact, h
 	return s.ComponentRenderFacts.Get(name)
 }
 
+// switchedOffComponents returns the components the node's Recipe declares that were not
+// handed to its provider because their when is false, in the order the Recipe declares
+// them. It answers once B.1 has evaluated them.
+func (s *PhaseBState) switchedOffComponents() []string {
+	if s.Recipe == nil {
+		return nil
+	}
+	var off []string
+	for name := range s.Recipe.Spec.Components.All() {
+		if _, handedOver := s.RenderFactsOfComponent(name); !handedOver {
+			off = append(off, name)
+		}
+	}
+	return off
+}
+
 // recordRenderFacts appends one crossing's report of what the node's own render
 // emitted, in the order the guest listed it: a fact about the whole node to
 // RenderFacts, a fact about one component to that component's entry. It is the

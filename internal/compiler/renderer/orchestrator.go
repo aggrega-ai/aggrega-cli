@@ -2264,6 +2264,11 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		if err := runComponentSelectorRule(ctx.Err, state); err != nil {
 			return nil, cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{Instance: nodeID}, fmt.Sprintf("rendering node %q", nodeID))
 		}
+		// Which of those components are switched off was settled in that pass too. A
+		// connection to one is refused here, in its target's turn, whichever node drew it.
+		if err := runConnectedComponentRule(ctx.Err, state, input.GraphCoordinates); err != nil {
+			return nil, err
+		}
 		values := state.ResolvedValues
 
 		// Ghost Infrastructure: authored values, infra and per-connection uses

@@ -213,6 +213,14 @@ func (v *hydratedView) ResolvedComponentSelector(node string, field string) (con
 	return p.ResolvedComponentSelector.Get(field)
 }
 
+// SwitchedOffComponents returns the components a node's Recipe declares whose when is
+// false in this build, in the order the Recipe declares them. A node the render has not
+// reached answers empty.
+func (v *hydratedView) SwitchedOffComponents(node string) []string {
+	p, _ := v.projections.projection(node)
+	return p.SwitchedOffComponents
+}
+
 // NodeInjectDeliveries returns the deliveries a node's injection pipe carries
 // once every attachment attached to it has delivered, in delivery order.
 //

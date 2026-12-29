@@ -50,7 +50,7 @@ import (
 // since the second alone can read as a name the author's own document could use.
 //
 // A target the composition removed ends this rule without an objection. The
-// removal is reported by [ConnectionTargetIsActive], whose sentence names the
+// removal is reported by [ConnectionTargetIsActive], whose finding names the
 // toggle, and reporting both would tell an author two things about one target.
 var ConnectionTargetIsAComponent = constraint.Check[
 	constraint.GraphView,
@@ -117,8 +117,9 @@ var ConnectionTargetIsActive = constraint.Check[
 		}
 		return []constraint.Objection{s.RaiseWithAdvice(
 			ErrUsesPrunedComponent(),
-			"Keep the target's `active` toggle true, or drop the dependency on it.",
+			"The target's `active` toggle read false: switch the target on, or drop the dependency on it.",
 			constraint.Uncaptioned(target),
+			constraint.Captioned("removed by a false", "active"),
 			constraint.Captioned("wired into socket", s.SocketName()),
 		)}
 	},

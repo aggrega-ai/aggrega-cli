@@ -1,0 +1,12 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Aggregate
+metadata:
+  name: helm-component-facts-module
+  version: "1.0.0"
+spec:
+  aggregates:
+    kit:
+      type: kit
+  components:
+    outer:
+      type: core/parts/client

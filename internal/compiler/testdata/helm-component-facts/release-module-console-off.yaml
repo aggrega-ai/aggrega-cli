@@ -1,0 +1,20 @@
+apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: helm-component-facts-module-console-off
+  environment: testing
+  version: "1.0.0"
+spec:
+  aggregate: ./aggregate-module.yaml
+  manifest: ./manifest.yaml
+  boundaries:
+    shop:
+      directory: ./dist/shop
+      components:
+        outer: {}
+      aggregates:
+        kit:
+          components:
+            suite:
+              infra:
+                with_console: false

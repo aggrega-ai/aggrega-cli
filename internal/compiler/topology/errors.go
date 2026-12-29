@@ -355,24 +355,29 @@ var errInvalidActive = cerrors.Register("active-toggle-not-a-boolean", cerrors.M
 })
 
 // ErrUsesPrunedComponent fires when a surviving component's `uses` edge targets
-// a component that was pruned from the composition because its `active` toggle
-// resolved to false. It is the pruned-target sibling of ErrDanglingUsesTarget:
-// the target is not merely absent, it was deliberately removed, so the
-// diagnostic distinguishes the two rather than reporting a generic dangling
-// reference. Pruning a component that a survivor still depends on would
-// otherwise leave the consumer's inject silently empty, so the build halts
-// (Invariant 4).
+// something switched off in this build. It is the sibling of
+// ErrDanglingUsesTarget: the target is not merely absent, it was deliberately
+// left out, so the diagnostic distinguishes the two rather than reporting a
+// generic dangling reference. Two things switch a target off:
 //
-// It is raised by [ConnectionTargetIsActive], the rule declared over the
-// finalised graph, and by nothing else — origin-agnostic in the same way its
-// sibling is. The diagnostic carries the pruned target and the socket it was
-// wired into, positioned by the framework at the authored entry, so the author
-// can either keep the target present or drop the edge.
+//   - the `active` toggle of a component resolved to false, which prunes the
+//     component from the composition and would leave the consumer's inject
+//     silently empty. [ConnectionTargetIsActive], the rule declared over the
+//     finalised graph, raises it;
+//   - the `when` a Recipe gives one component its Component exports read false,
+//     so the render emits none of its workloads and the keys published for it
+//     would name an address nothing serves. That is known only while the target
+//     renders, so a rule of the renderer raises it.
+//
+// Both are origin-agnostic in the same way the sibling is. The detail names what
+// was switched off, by which of the two, and the socket it was wired into,
+// positioned by the framework at the authored entry, so the author can either
+// switch the target on or drop the edge.
 func ErrUsesPrunedComponent() cerrors.Identity { return errUsesPrunedComponent }
 
 var errUsesPrunedComponent = cerrors.Register("uses-target-not-active", cerrors.Meta{
 	ShortCode: "E0077",
-	Message:   "uses edge target was pruned because its active toggle resolved to false",
+	Message:   "uses edge target is switched off in this build",
 	RulePlace: cerrors.RuleOverAuthoredInput(),
 })
 
