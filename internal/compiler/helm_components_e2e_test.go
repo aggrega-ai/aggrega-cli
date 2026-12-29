@@ -121,6 +121,7 @@ func TestHelmRecipeComponents_AFaultyDeclarationHalts(t *testing.T) {
 			release:   "release-web-stale.yaml",
 			condition: renderer.ErrComponentSelectorMatchedNothing(),
 			says: []string{
+				"recipe.yaml at .spec.components.web.selector",
 				`node "product"`, `"components-product" components.web`, `selector "tier=frontend"`,
 				`in no component: Deployment "product-web" with pod labels tier=web`,
 			},
@@ -130,8 +131,10 @@ func TestHelmRecipeComponents_AFaultyDeclarationHalts(t *testing.T) {
 			name:      "a component whose only workload an omits entry left out",
 			release:   "release-back-left-out.yaml",
 			condition: renderer.ErrComponentSelectorMatchedNothing(),
-			says:      []string{`"components-product" components.back`, `selector "tier=back"`},
-			never:     []string{"in no component", "product-back"},
+			says: []string{
+				"recipe.yaml at .spec.components.back.selector", `"components-product" components.back`, `selector "tier=back"`,
+			},
+			never: []string{"in no component", "product-back"},
 		},
 		{
 			name:      "a workload of the chart in no component, its own switched off",
@@ -141,7 +144,7 @@ func TestHelmRecipeComponents_AFaultyDeclarationHalts(t *testing.T) {
 				`"components-product" components "web", "gateway", "worker"`,
 				`in no component: Deployment "product-back" with pod labels tier=back`,
 			},
-			never: []string{"in several", "product-web"},
+			never: []string{"in several", "product-web", ".spec.components"},
 		},
 		{
 			name:      "a workload the artifacts add in no component",

@@ -1684,6 +1684,30 @@ func RequireRenderFactLists(reported []RenderFact, nodeID, provider string) erro
 	return nil
 }
 
+// providerReportErr raises one condition about what a provider reported of a render:
+// the condition's registered sentence, the node and the provider the report is
+// about, the occurrence's own values, and what a reader can do about it.
+//
+// at is where the finding is positioned, and its Instance is the node. A provider
+// that is not known is left out.
+func providerReportErr(condition error, at cerrors.SourceLocation, provider string, values []string, advice string) error {
+	about := []string{fmt.Sprintf("node %q", at.Instance)}
+	if provider != "" {
+		about = append(about, fmt.Sprintf("provider %q", provider))
+	}
+	return cerrors.Wrap(condition, cerrors.CatalogError, at,
+		cerrors.ComposeMessage(condition, append(about, values...), advice))
+}
+
+// inDocument names a key of a document, after the document's name where it is
+// known.
+func inDocument(document, key string) string {
+	if document == "" {
+		return key
+	}
+	return fmt.Sprintf("%q %s", document, key)
+}
+
 // renderFactListKind is what renderFactValueKind answers for a list.
 const renderFactListKind = "a list"
 

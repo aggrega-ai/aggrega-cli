@@ -110,6 +110,13 @@ func componentFieldLabel(name, field string) string {
 	return fmt.Sprintf("%s[%s].%s", recipeFieldComponents, name, field)
 }
 
+// componentSelectorLocator is the authored key of one component's selector, for a
+// finding about it that no rule raises. The schema admits no dot in a component's
+// name, so the whole path can always be written.
+func componentSelectorLocator(name string) string {
+	return fmt.Sprintf(".spec.%s.%s.%s", recipeFieldComponents, name, componentFieldSelector)
+}
+
 // RecipeTemplateField is one inline template field a Recipe declares: the label
 // an author reads it back by, the text as written, and the authored keys beneath
 // the document's spec that name it.

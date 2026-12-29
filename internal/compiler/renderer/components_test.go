@@ -4,6 +4,7 @@
 package renderer
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/aggrega-ai/aggrega-cli/internal/redact"
 	cerrors "github.com/aggrega-ai/aggrega-cli/pkg/errors"
+	"github.com/aggrega-ai/aggrega-cli/pkg/recipepin"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
@@ -123,11 +125,15 @@ func TestRecipeComponents_ReportsAreSummedThenJudged(t *testing.T) {
 	plain := []ResolvedComponent{{Name: "web", Selector: "tier=web"}, {Name: "api", Selector: "tier=api"}}
 	withheld := []ResolvedComponent{{Name: "web", Selector: "tier=hunter2", Withheld: true}}
 	const orphan = `Deployment "jobs" with pod labels tier=jobs`
+	const recipeFile = "recipes/shop/recipe.yaml"
 	for _, tc := range []struct {
 		name    string
 		sent    []ResolvedComponent
 		reports []ComponentReport
 		want    error
+		// locator is the entry of the Recipe the finding is positioned at, empty for a
+		// finding about no one entry, which is positioned at the node alone.
+		locator string
 		says    []string
 		never   []string
 	}{
@@ -142,19 +148,22 @@ func TestRecipeComponents_ReportsAreSummedThenJudged(t *testing.T) {
 			sent:    plain,
 			reports: []ComponentReport{componentReport([]int{1, 0}, nil, nil), componentReport([]int{1, 0}, []string{orphan}, nil)},
 			want:    ErrComponentSelectorMatchedNothing(),
+			locator: ".spec.components.api.selector",
 			says:    []string{`"shop-chart" components.api`, `selector "tier=api"`, "in no component: " + orphan},
 		},
 		{
-			name: "no crossing at all",
-			sent: plain,
-			want: ErrComponentSelectorMatchedNothing(),
-			says: []string{"components.web"},
+			name:    "no crossing at all",
+			sent:    plain,
+			want:    ErrComponentSelectorMatchedNothing(),
+			locator: ".spec.components.web.selector",
+			says:    []string{"components.web"},
 		},
 		{
 			name:    "a sensitive selector matched in no crossing",
 			sent:    withheld,
 			reports: []ComponentReport{componentReport([]int{0}, nil, nil)},
 			want:    ErrComponentSelectorMatchedNothing(),
+			locator: ".spec.components.web.selector",
 			says:    []string{"components.web", "selector " + redact.Placeholder()},
 			never:   []string{"hunter2"},
 		},
@@ -235,7 +244,7 @@ func TestRecipeComponents_ReportsAreSummedThenJudged(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			err := RequireComponentReport(tc.sent, tc.reports, "shop-chart", "shop", "helm")
+			err := RequireComponentReport(tc.sent, tc.reports, "shop-chart", recipeFile, "shop", "helm")
 			if tc.want == nil {
 				if err != nil {
 					t.Fatalf("refused: %v", err)
@@ -244,6 +253,14 @@ func TestRecipeComponents_ReportsAreSummedThenJudged(t *testing.T) {
 			}
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+			at := cerrors.SourceLocation{Instance: "shop"}
+			if tc.locator != "" {
+				at.File, at.Locator = recipeFile, tc.locator
+			}
+			var finding *cerrors.CompilerError
+			if !errors.As(err, &finding) || finding.Source() != at {
+				t.Errorf("the refusal is positioned at %q, want %q", finding.Source(), at)
 			}
 			detail := cerrors.CauseChain(err)
 			for _, want := range append(tc.says, `node "shop"`, `provider "helm"`) {
@@ -312,5 +329,91 @@ func TestRecipeComponents_AFactForAComponentNotHandedOverIsRefused(t *testing.T)
 	err := state.requireComponentReport("shop-chart", "shop", "helm")
 	if !errors.Is(err, ErrComponentReportMismatch()) || !strings.Contains(cerrors.CauseChain(err), `"wbe"`) {
 		t.Fatalf("want the label refused, got %v", err)
+	}
+}
+
+// componentsAnsweringEmitter stands in for a provider guest that answers about
+// components whether or not it was handed any.
+type componentsAnsweringEmitter struct {
+	stubArtifactsEmitter
+	facts  []RenderFact
+	report *ComponentReport
+}
+
+func (e *componentsAnsweringEmitter) EmitArtifacts(ctx context.Context, proj ArtifactsProjection, nodeCtx NodeRenderContext) ([]EmittedFile, error) {
+	if nodeCtx.RenderFactSink != nil {
+		nodeCtx.RenderFactSink(e.facts)
+	}
+	if nodeCtx.ComponentReportSink != nil && e.report != nil {
+		nodeCtx.ComponentReportSink(e.report)
+	}
+	return e.stubArtifactsEmitter.EmitArtifacts(ctx, proj, nodeCtx)
+}
+
+// TestRecipeComponents_AFeatureRenderAnsweringAboutOneIsRefused covers the renders
+// that are handed no components because no Recipe declaring any is rendered: a
+// Feature attached to a node, whose facts are recorded for it, and one attached to a
+// boundary, whose facts are recorded nowhere. The control reports a fact about its
+// whole render, which reaches whoever asked for it once.
+func TestRecipeComponents_AFeatureRenderAnsweringAboutOneIsRefused(t *testing.T) {
+	t.Parallel()
+	report := componentReport([]int{1}, nil, nil)
+	labelled := []RenderFact{{Name: "service_ports", Component: "web", Value: json.RawMessage(`[]`)}}
+	plain := []RenderFact{{Name: "service_ports", Value: json.RawMessage(`[]`)}}
+	for _, scope := range []struct {
+		name     string
+		subject  diagnosticSubject
+		names    string
+		recorded bool
+	}{
+		{"on a node", componentAttachmentSubject("shop", "guard"), `attachment "guard"`, true},
+		{"on a boundary", boundaryAttachmentSubject(boundaryFRKey{BoundaryPath: "main", FRInstance: "guard"}),
+			`attachment "guard" at boundary "main"`, false},
+	} {
+		for _, tc := range []struct {
+			name  string
+			facts []RenderFact
+			from  *ComponentReport
+			says  string
+		}{
+			{name: "a report", from: &report, says: "returned a component report"},
+			{name: "a fact for a component", facts: labelled, says: `reported a render fact for component "web"`},
+			{name: "control: a fact for the whole render", facts: plain},
+		} {
+			t.Run(scope.name+"/"+tc.name, func(t *testing.T) {
+				t.Parallel()
+				fr := &types.FeatureRecipe{Metadata: types.FeatureRecipeMetadata{Name: "guard", Version: "1.0.0"}}
+				fr.Spec.Capability = "helm"
+				fr.Spec.Artifacts.Set("guard.yaml", types.ArtifactEntry{Inline: "kind: Guard\n"})
+				nodeCtx := NodeRenderContext{NodeID: "shop"}
+				var recorded []RenderFact
+				if scope.recorded {
+					nodeCtx.RenderFactSink = func(reported []RenderFact) { recorded = append(recorded, reported...) }
+				}
+				files, _, err := renderFeatureRecipeFiles(
+					context.Background(), &componentsAnsweringEmitter{facts: tc.facts, report: tc.from}, fr,
+					&types.TemplateContext{}, nodeCtx, nil, nil, "", recipepin.Pins{}, attachmentIdentity{}, scope.subject, nil,
+					types.OrderedMap[types.AttachmentSlot]{}, nil, nil, types.OrderedMap[string]{}, nil, nil, redact.Keys{},
+				)
+				if tc.says == "" {
+					if err != nil || len(files) != 1 {
+						t.Fatalf("the control renders %d files, %v; want one", len(files), err)
+					}
+					if scope.recorded && !reflect.DeepEqual(recorded, tc.facts) {
+						t.Errorf("the facts recorded are %+v, want %+v", recorded, tc.facts)
+					}
+					return
+				}
+				if !errors.Is(err, ErrComponentReportMismatch()) {
+					t.Fatalf("got %v, want the answer refused", err)
+				}
+				chain := cerrors.CauseChain(err)
+				for _, want := range []string{scope.names, `provider "helm"`, "handed 0 components", tc.says} {
+					if !strings.Contains(chain, want) {
+						t.Errorf("the refusal does not carry %q: %s", want, chain)
+					}
+				}
+			})
+		}
 	}
 }

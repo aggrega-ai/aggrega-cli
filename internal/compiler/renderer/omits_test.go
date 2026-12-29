@@ -276,6 +276,46 @@ func TestRequireOmitCounts_ReadsOneCountPerEntryAndHaltsOnTheFirstZero(t *testin
 	}
 }
 
+// TestRequireOmitCounts_EachRefusalReadsAsOneWholeSentence compares the two refusals
+// whole, position included, so a part that moved, doubled or lost its separator is
+// seen. The document and the provider are left out of the sentence where they are not
+// known.
+func TestRequireOmitCounts_EachRefusalReadsAsOneWholeSentence(t *testing.T) {
+	t.Parallel()
+	full := []ResolvedOmit{{Entry: OmitEntry{Kind: "Secret", Name: "token", Namespace: "apps", Subchart: "auth"}, Position: 3}}
+	short := []ResolvedOmit{{Entry: OmitEntry{Kind: "Secret", Name: "token"}, Position: 0}}
+	const advice = ". correct the entry so it names something the source renders, or remove it; " +
+		"a source upgrade that renamed or removed it is the usual cause"
+	for _, tc := range []struct {
+		name               string
+		sent               []ResolvedOmit
+		counts             []int
+		document, provider string
+		want               string
+	}{
+		{"an entry with every coordinate", full, []int{0}, "web-chart", "helm",
+			`[CATALOG_ERROR] instance app: an omits entry left out nothing the source rendered ` +
+				`(node "app", provider "helm", "web-chart" omits[3], kind "Secret", name "token", namespace "apps", subchart "auth")` + advice},
+		{"an entry of an unnamed document and provider", short, []int{0}, "", "",
+			`[CATALOG_ERROR] instance app: an omits entry left out nothing the source rendered ` +
+				`(node "app", omits[0], kind "Secret", name "token")` + advice},
+		{"a report that does not line up", full, nil, "web-chart", "helm",
+			`[CATALOG_ERROR] instance app: a provider's omitted counts do not match the omits entries it was handed ` +
+				`(node "app", provider "helm", handed 1 omits entries, returned 0 omitted counts)`},
+		{"a report of an unnamed provider", full, []int{-2}, "web-chart", "",
+			`[CATALOG_ERROR] instance app: a provider's omitted counts do not match the omits entries it was handed ` +
+				`(node "app", handed 1 omits entries, returned a count of -2 for the entry at omits[3])`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			err := RequireOmitCounts(tc.sent, tc.counts, tc.document, "app", tc.provider)
+			if got := cerrors.CauseChain(err); got != tc.want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestRequireOmitCounts_WithholdsAFieldItsTemplateProducedFromADeclaredValue pins
 // that the zero-count halt never quotes a field whose template read a value an
 // author declared sensitive: the field is shown as the placeholder, and the value

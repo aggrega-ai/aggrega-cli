@@ -1115,8 +1115,8 @@ func objectionsAsAuthoredHalt(objections []constraint.Objection, envelope string
 }
 
 // artifactFindingFile is the document an artifact finding is positioned at, and
-// the one a finding about the Workload the same document renders is positioned at
-// too.
+// the one a finding about the Workload or the components the same document declares
+// is positioned at too.
 //
 // It prefers the Recipe's own path and falls back to the Recipe's name. The path
 // is what an author opens, so it wins wherever the render has one; today the

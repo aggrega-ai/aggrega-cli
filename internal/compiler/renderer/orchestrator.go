@@ -2582,7 +2582,8 @@ func renderAll(ctx context.Context, input RendererInput, recipeLookup RecipeLook
 		// Recipe's components is judged here, over the source, the artifacts and the
 		// workload together. The renders that copy this context from here on, a Feature
 		// attachment's and a boundary-scope FeatureRecipe's, are handed no components:
-		// the selectors are written for what this Recipe renders.
+		// the selectors are written for what this Recipe renders. Each of them refuses
+		// a guest that answers about one.
 		if err := state.requireComponentReport(nodeCtx.RecipeName, nodeID, providerName); err != nil {
 			return nil, cerrors.Wrap(err, cerrors.CatalogError, cerrors.SourceLocation{Instance: nodeID}, fmt.Sprintf("rendering node %q", nodeID))
 		}

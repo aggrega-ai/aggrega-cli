@@ -158,28 +158,19 @@ const omitMatchedNothingAdvice = "correct the entry so it names something the so
 // omitMatchedNothingErr raises [ErrOmitMatchedNothing] for one entry, composed from
 // the condition's registered sentence and the entry's own coordinates.
 func omitMatchedNothingErr(entry ResolvedOmit, document, nodeID, provider string) error {
-	position := fmt.Sprintf("omits[%d]", entry.Position)
-	if document != "" {
-		position = fmt.Sprintf("%q %s", document, position)
-	}
-	values := []string{fmt.Sprintf("node %q", nodeID)}
-	if provider != "" {
-		values = append(values, fmt.Sprintf("provider %q", provider))
-	}
-	values = append(values,
-		position,
+	values := []string{
+		inDocument(document, fmt.Sprintf("omits[%d]", entry.Position)),
 		omitFieldValue("kind", entry.Entry.Kind, entry.Withheld.Kind),
 		omitFieldValue("name", entry.Entry.Name, entry.Withheld.Name),
-	)
+	}
 	if entry.Entry.Namespace != "" {
 		values = append(values, omitFieldValue("namespace", entry.Entry.Namespace, entry.Withheld.Namespace))
 	}
 	if entry.Entry.Subchart != "" {
 		values = append(values, omitFieldValue("subchart", entry.Entry.Subchart, entry.Withheld.Subchart))
 	}
-	return cerrors.Wrap(ErrOmitMatchedNothing(), cerrors.CatalogError,
-		cerrors.SourceLocation{Instance: nodeID},
-		cerrors.ComposeMessage(ErrOmitMatchedNothing(), values, omitMatchedNothingAdvice))
+	return providerReportErr(ErrOmitMatchedNothing(), cerrors.SourceLocation{Instance: nodeID}, provider, values,
+		omitMatchedNothingAdvice)
 }
 
 // omitFieldValue renders one resolved field of an entry for a report, after the
@@ -193,12 +184,6 @@ func omitFieldValue(field, resolved string, withheld bool) string {
 // omitReportMismatchErr raises [ErrOmitReportMismatch], composed from the
 // condition's registered sentence and what this report got wrong.
 func omitReportMismatchErr(nodeID, provider, handed, returned string) error {
-	values := []string{fmt.Sprintf("node %q", nodeID)}
-	if provider != "" {
-		values = append(values, fmt.Sprintf("provider %q", provider))
-	}
-	values = append(values, handed, returned)
-	return cerrors.Wrap(ErrOmitReportMismatch(), cerrors.CatalogError,
-		cerrors.SourceLocation{Instance: nodeID},
-		cerrors.ComposeMessage(ErrOmitReportMismatch(), values, ""))
+	return providerReportErr(ErrOmitReportMismatch(), cerrors.SourceLocation{Instance: nodeID}, provider,
+		[]string{handed, returned}, "")
 }

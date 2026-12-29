@@ -24,6 +24,10 @@ import (
 // nothing is handed over for it, and nothing about it is checked. An empty when
 // keeps the component.
 //
+// Where every when is falsy the result is empty: nothing is handed over, as for a
+// Recipe declaring no components, and a workload the render still emits is not
+// judged to be in none.
+//
 // A kept component's selector is evaluated against data, the context the Recipe's
 // values mapping is evaluated against, and handed over as it resolved: whether the
 // text is a label selector is not asked here.
@@ -80,7 +84,8 @@ func componentSelectorText(c ResolvedComponent) string {
 //     and all three of its lists; otherwise the provider's account cannot be read
 //     and the build halts with [ErrComponentReportMismatch]. A provider handed no
 //     components owes no report, and one that returns one anyway is refused the
-//     same way.
+//     same way. No components are handed over where the Recipe's every when is
+//     false, so the two checks below need at least one component switched on.
 //   - Every component must have matched a workload in some crossing. The first, in
 //     the order the Recipe declares them, that matched none halts with
 //     [ErrComponentSelectorMatchedNothing]. The workloads no component matched are
@@ -89,8 +94,11 @@ func componentSelectorText(c ResolvedComponent) string {
 //     [ErrWorkloadNotInOneComponent], naming each such workload in the provider's
 //     own words, its labels among them.
 //
-// document is the name of the Recipe declaring the components.
-func RequireComponentReport(sent []ResolvedComponent, reports []rendercore.ComponentReport, document, nodeID, provider string) error {
+// document is the name of the Recipe declaring the components, and file is where a
+// finding about that Recipe is positioned. A selector that matched nothing is
+// positioned at the entry that writes it; the other findings are about no one entry
+// and are positioned at the node.
+func RequireComponentReport(sent []ResolvedComponent, reports []rendercore.ComponentReport, document, file, nodeID, provider string) error {
 	for i, report := range reports {
 		if fault := componentReportFault(sent, report); fault != "" {
 			return componentReportMismatchErr(sent, nodeID, provider,
@@ -108,7 +116,7 @@ func RequireComponentReport(sent []ResolvedComponent, reports []rendercore.Compo
 	}
 	for i, count := range matched {
 		if count == 0 {
-			return componentMatchedNothingErr(sent[i], unassigned, document, nodeID, provider)
+			return componentMatchedNothingErr(sent[i], unassigned, document, file, nodeID, provider)
 		}
 	}
 	if len(unassigned) > 0 || len(shared) > 0 {
@@ -143,13 +151,13 @@ func componentReportFault(sent []ResolvedComponent, report rendercore.ComponentR
 // componentReportMismatchErr raises [ErrComponentReportMismatch] with what the
 // provider was handed and what it returned instead of a readable report.
 func componentReportMismatchErr(sent []ResolvedComponent, nodeID, provider, returned string) error {
-	return componentReportErr(ErrComponentReportMismatch(), nodeID, provider,
+	return providerReportErr(ErrComponentReportMismatch(), cerrors.SourceLocation{Instance: nodeID}, provider,
 		[]string{fmt.Sprintf("handed %d components", len(sent)), returned}, "")
 }
 
 // componentMatchedNothingErr raises [ErrComponentSelectorMatchedNothing] for one
-// component.
-func componentMatchedNothingErr(c ResolvedComponent, unassigned []string, document, nodeID, provider string) error {
+// component, at its selector in the Recipe.
+func componentMatchedNothingErr(c ResolvedComponent, unassigned []string, document, file, nodeID, provider string) error {
 	values := []string{
 		inDocument(document, fmt.Sprintf("%s.%s", recipeFieldComponents, c.Name)),
 		"selector " + componentSelectorText(c),
@@ -157,7 +165,8 @@ func componentMatchedNothingErr(c ResolvedComponent, unassigned []string, docume
 	if len(unassigned) > 0 {
 		values = append(values, "in no component: "+strings.Join(unassigned, "; "))
 	}
-	return componentReportErr(ErrComponentSelectorMatchedNothing(), nodeID, provider, values,
+	at := cerrors.SourceLocation{File: file, Locator: componentSelectorLocator(c.Name), Instance: nodeID}
+	return providerReportErr(ErrComponentSelectorMatchedNothing(), at, provider, values,
 		"correct the selector so that it matches the labels of this component's workloads; where a build renders "+
 			"none of them, give the component a when that is false in that build")
 }
@@ -180,29 +189,8 @@ func workloadNotInOneComponentErr(sent []ResolvedComponent, unassigned, shared [
 		values = append(values, "in several components: "+strings.Join(shared, "; "))
 		advice = append(advice, "narrow the selectors that match the same workload until only one does")
 	}
-	return componentReportErr(ErrWorkloadNotInOneComponent(), nodeID, provider, values, strings.Join(advice, "; "))
-}
-
-// inDocument names a key of a document, after the document's name where it is
-// known.
-func inDocument(document, key string) string {
-	if document == "" {
-		return key
-	}
-	return fmt.Sprintf("%q %s", document, key)
-}
-
-// componentReportErr raises one condition about a provider's component report,
-// composed from the condition's registered sentence, the node and the provider it
-// is about, and the occurrence's own values.
-func componentReportErr(condition error, nodeID, provider string, values []string, advice string) error {
-	about := []string{fmt.Sprintf("node %q", nodeID)}
-	if provider != "" {
-		about = append(about, fmt.Sprintf("provider %q", provider))
-	}
-	return cerrors.Wrap(condition, cerrors.CatalogError,
-		cerrors.SourceLocation{Instance: nodeID},
-		cerrors.ComposeMessage(condition, append(about, values...), advice))
+	return providerReportErr(ErrWorkloadNotInOneComponent(), cerrors.SourceLocation{Instance: nodeID}, provider, values,
+		strings.Join(advice, "; "))
 }
 
 // recordComponentReport keeps what one crossing of the node's own render reported
@@ -228,5 +216,5 @@ func (s *PhaseBState) requireComponentReport(document, nodeID, provider string) 
 				fmt.Sprintf("reported a render fact for component %q, which is none of them", name))
 		}
 	}
-	return RequireComponentReport(s.Components, s.ComponentReports, document, nodeID, provider)
+	return RequireComponentReport(s.Components, s.ComponentReports, document, artifactFindingFile(s), nodeID, provider)
 }

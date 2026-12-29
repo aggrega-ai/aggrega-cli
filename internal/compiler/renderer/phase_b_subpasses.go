@@ -1866,6 +1866,19 @@ func renderFeatureRecipeFiles(
 		derivedComponentID = settled
 	}
 
+	// A FeatureRecipe declares no components, so its provider is handed none and owes
+	// no answer about one. What its guest reports is kept on this render's own state
+	// and judged once the last crossing below has run, as a node's own render is. The
+	// facts still go where the caller wired them, if anywhere.
+	synthNodeCtx.ComponentReportSink = state.recordComponentReport
+	callerFactSink := synthNodeCtx.RenderFactSink
+	synthNodeCtx.RenderFactSink = func(reported []RenderFact) {
+		state.recordRenderFacts(reported)
+		if callerFactSink != nil {
+			callerFactSink(reported)
+		}
+	}
+
 	// Sourced mode hits engine.Render; synthesized renders at B.4, artifacts at
 	// B.3. EmitOriginSource files accumulate by sorted filename for
 	// determinism. The Intermediate flag follows the same rule the component
@@ -1920,6 +1933,9 @@ func renderFeatureRecipeFiles(
 	}
 	if err := phaseB4(ctx, frCtx, state, frEngine, synthNodeCtx); err != nil {
 		return nil, "", err
+	}
+	if err := state.requireComponentReport(fr.Metadata.Name, synthNodeCtx.NodeID, synthNodeCtx.ProviderName); err != nil {
+		return nil, "", cerrors.Wrap(err, cerrors.CatalogError, subject.sourceLocation(), "rendering "+subject.attachment())
 	}
 	// Reduce this render's completed emission to the projection that outlives it,
 	// then ask the value declared over this owner's emission whether two of the
