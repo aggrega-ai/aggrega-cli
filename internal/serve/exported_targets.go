@@ -50,32 +50,40 @@ func instanceTypeOf(doc *yaml.Node, key string) string {
 	return scalarValueAtPath(instance, []string{"type"})
 }
 
-// instanceComponent returns the Component the instance key's type resolves to in
-// terms, with what it extends merged in, and the SchemaLibraries it is read with.
-func instanceComponent(ctx context.Context, doc *yaml.Node, key string,
-	terms releaseTerms) (types.Component, map[string]types.SchemaLibrary, bool) {
-	typeRef := instanceTypeOf(doc, key)
-	if typeRef == "" || terms.lookup == nil || ctx.Err() != nil {
-		return types.Component{}, nil, false
+// requestCatalog returns the catalog lookup terms read, built once for a request:
+// taking it reads the catalog directories. Its Component field is nil where the
+// terms name no catalog or the request has ended.
+func requestCatalog(ctx context.Context, terms releaseTerms) resolver.CatalogLookup {
+	if terms.lookup == nil || ctx.Err() != nil {
+		return resolver.CatalogLookup{}
 	}
-	lookup := terms.lookup.ForRequest(nil).AsCatalogLookupContext(ctx)
-	comp, found := lookup.Component(typeRef)
-	return comp, lookup.SchemaLibraries, found
+	return terms.lookup.ForRequest(nil).AsCatalogLookupContext(ctx)
+}
+
+// instanceComponent returns the Component the instance key's type resolves to in
+// lookup, with what it extends merged in.
+func instanceComponent(doc *yaml.Node, key string, lookup resolver.CatalogLookup) (types.Component, bool) {
+	typeRef := instanceTypeOf(doc, key)
+	if typeRef == "" || lookup.Component == nil {
+		return types.Component{}, false
+	}
+	return lookup.Component(typeRef)
 }
 
 // usesTargetCandidates lists what a connection's target may name in doc: each
 // component instance, followed by the components its type exports, in the order
 // the type declares them.
 func usesTargetCandidates(ctx context.Context, doc *yaml.Node, terms releaseTerms) []completion.UsesTargetCandidate {
+	lookup := requestCatalog(ctx, terms)
 	var out []completion.UsesTargetCandidate
 	for _, key := range completion.EnumerateLocalComponentKeys(doc) {
 		candidate := completion.UsesTargetCandidate{Name: key}
-		if comp, libraries, found := instanceComponent(ctx, doc, key, terms); found {
+		if comp, found := instanceComponent(doc, key, lookup); found {
 			for name, entry := range comp.Spec.ExportedComponents.All() {
 				candidate.Exported = append(candidate.Exported, completion.ExportedCandidate{
 					Name:          name,
 					Description:   entry.Description,
-					Documentation: "Provides: " + ExportedProvidesSummary(comp, name, libraries, true),
+					Documentation: "Provides: " + ExportedProvidesSummary(comp, name, lookup.SchemaLibraries, true),
 				})
 			}
 		}
@@ -93,7 +101,8 @@ func hoverExportedTarget(ctx context.Context, doc *yaml.Node, target string, ter
 	if !cut {
 		return nil
 	}
-	comp, libraries, found := instanceComponent(ctx, doc, key, terms)
+	lookup := requestCatalog(ctx, terms)
+	comp, found := instanceComponent(doc, key, lookup)
 	if !found {
 		return nil
 	}
@@ -105,13 +114,15 @@ func hoverExportedTarget(ctx context.Context, doc *yaml.Node, target string, ter
 	if entry.Description != "" {
 		parts = append(parts, entry.Description)
 	}
-	parts = append(parts, "Provides: "+ExportedProvidesSummary(comp, exported, libraries, true))
+	parts = append(parts, "Provides: "+ExportedProvidesSummary(comp, exported, lookup.SchemaLibraries, true))
 	return &MarkupContent{Kind: "markdown", Value: strings.Join(parts, "\n\n")}
 }
 
 // resolveExportedTarget returns where the exported component a target names is
 // declared: its entry under exportedComponents in the instance's type, or in the
-// nearest base that type extends which declares it.
+// nearest base that type extends which declares it. Each is read at the version
+// its reference names, from the catalog, and from the workspace documents where
+// the catalog holds none.
 func (s *Server) resolveExportedTarget(ctx context.Context, doc *yaml.Node, target string,
 	terms releaseTerms) *yamlpos.Location {
 	key, exported, cut := types.CutExportedComponent(target)
@@ -121,7 +132,13 @@ func (s *Server) resolveExportedTarget(ctx context.Context, doc *yaml.Node, targ
 	seen := map[string]bool{}
 	for ref := instanceTypeOf(doc, key); ref != "" && !seen[ref]; {
 		seen[ref] = true
-		path, declaring, content := s.findEntityDocument(ctx, ref, terms)
+		if ctx.Err() != nil {
+			return nil
+		}
+		path, declaring, content, ok := s.catalogDocumentFor(terms, ref)
+		if !ok {
+			path, declaring, content = s.findEntityDocument(ctx, ref, terms)
+		}
 		if declaring == nil {
 			return nil
 		}

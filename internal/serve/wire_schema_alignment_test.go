@@ -148,6 +148,7 @@ func wireSubjects() []wireSubject {
 		{name: "SlotCandidacy", typ: reflect.TypeOf(SlotCandidacy{}), def: "#/$defs/SlotCandidacy"},
 		{name: "SocketCandidacy", typ: reflect.TypeOf(SocketCandidacy{}), def: "#/$defs/SocketCandidacy"},
 		{name: "SourcedEntityRef", typ: reflect.TypeOf(SourcedEntityRef{}), def: "#/$defs/SourcedEntityRef"},
+		{name: "TextEdit", typ: reflect.TypeOf(TextEdit{}), def: "#/$defs/TextEdit"},
 		{name: "WorkspaceEntityRef", typ: reflect.TypeOf(WorkspaceEntityRef{}), def: "#/$defs/WorkspaceEntityRef"},
 		{name: "activeReleaseResult", typ: reflect.TypeOf(activeReleaseResult{}), def: "#/$defs/ActiveReleaseResult"},
 		{name: "attachCandidatesParams", typ: reflect.TypeOf(attachCandidatesParams{}), def: "#/$defs/AttachCandidatesParams"},

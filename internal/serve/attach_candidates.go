@@ -39,7 +39,7 @@ import (
 // entities it names then arrive under the three keys and no more.
 //
 // Description is the one addition, written for a component another one exports
-// and nowhere else: a connection candidate named `<component>.<name>` carries
+// and nowhere else: a connection candidate listed as `<Component>.<name>` carries
 // what its Component says of it.
 type WorkspaceEntityRef struct {
 	Kind        string `json:"kind"`

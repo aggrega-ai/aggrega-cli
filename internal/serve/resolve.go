@@ -66,17 +66,19 @@ func (s *Server) resolveDefinitionSite(reqCtx context.Context, uri string, pos y
 		}
 		return s.findDefinitionByURI(reqCtx, ctx.Value, terms)
 	case yamlpos.ContextKindUsesTarget:
-		// Intra-document local-component reference. Walk the source
-		// document's spec.components (and recursively-nested
-		// spec.subsystems) for a sibling whose key matches the cursor
+		// A component instance reference. Walk the topology document's
+		// spec.components (and recursively-nested
+		// spec.subsystems) for one whose key matches the cursor
 		// value.
 		if ctx.Value == "" {
 			return nil, nil
 		}
-		if local := s.resolveUsesTarget(uri, entry.node, idx, ctx.Value); local != nil {
+		topology := s.topologyOf(uri, entry.node, entry.content, terms)
+		index := yamlpos.BuildLineIndexWithEncoding(topology.content, s.positionEncoding())
+		if local := s.resolveUsesTarget(topology.uri, topology.doc, index, ctx.Value); local != nil {
 			return local, nil
 		}
-		return s.resolveExportedTarget(reqCtx, entry.node, ctx.Value, terms), nil
+		return s.resolveExportedTarget(reqCtx, topology.doc, ctx.Value, terms), nil
 	case yamlpos.ContextKindReleaseAggregatePath,
 		yamlpos.ContextKindReleaseManifestPath:
 		// Workspace-relative path reference. Resolve against workspaceRoot,

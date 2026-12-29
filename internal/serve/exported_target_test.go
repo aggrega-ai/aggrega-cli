@@ -4,8 +4,11 @@
 package serve
 
 import (
+	"bytes"
+	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -208,5 +211,208 @@ func TestExportedTargetDefinition(t *testing.T) {
 				t.Errorf("location = %s:%d, want %s:%d", loc.URI, loc.Range.Start.Line, row.file, row.line)
 			}
 		})
+	}
+}
+
+// Accepting an item writes the target whole, whatever of it is already written.
+func TestExportedTargetCompletionReplacesTheTarget(t *testing.T) {
+	t.Parallel()
+	for _, row := range []struct {
+		name, written, want string
+		cursor              int
+	}{
+		{"after the separator", "target: dify.", "target: dify.api", 13},
+		{"inside the name", "target: dify.ap", "target: dify.api", 15},
+		{"empty", "target: ", "target: dify.api", 8},
+		{"quoted", `target: "dify."`, `target: "dify.api"`, 14},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+			_, aggregate, srv := exportedTargetWorkspace(t)
+			content := strings.Replace(exportedTargetAggregate, "target: dify.api", row.written, 1)
+			validateFile(t, srv, aggregate, content)
+			const indent = "            "
+			result := completionRequest(t, srv, aggregate, exportedTargetLine, len(indent)+row.cursor)
+			item := completionNamed(t, result.Items, "dify.api")
+			if item.TextEdit == nil {
+				t.Fatal("the item replaces only the word at the cursor")
+			}
+			line := strings.Split(content, "\n")[exportedTargetLine]
+			start, end := item.TextEdit.Range.Start, item.TextEdit.Range.End
+			cursor := len(indent) + row.cursor
+			if start.Line != exportedTargetLine || end.Line != exportedTargetLine || start.Character > cursor || end.Character < cursor {
+				t.Fatalf("range = %v, want one on the line that holds the cursor", item.TextEdit.Range)
+			}
+			if got := line[:start.Character] + item.TextEdit.NewText + line[end.Character:]; got != indent+row.want {
+				t.Errorf("accepting writes %q, want %q", got, indent+row.want)
+			}
+			if typed := line[start.Character:cursor]; !strings.HasPrefix(item.FilterText, typed) {
+				t.Errorf("filterText %q does not match what is written, %q", item.FilterText, typed)
+			}
+		})
+	}
+}
+
+func completionNamed(t *testing.T, items []CompletionItem, label string) CompletionItem {
+	t.Helper()
+	for _, item := range items {
+		if item.Label == label {
+			return item
+		}
+	}
+	t.Fatalf("no item %q in %q", label, labelsList(items))
+	return CompletionItem{}
+}
+
+const exportedTargetBoundaryRelease = `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: my-app-release
+  environment: local
+  version: 1.0.0
+spec:
+  aggregate: my-app
+  manifest: my-app-manifest
+  boundaries:
+    cluster:
+      directory: ./dist
+      components:
+        app:
+          uses:
+            apis:
+              main:
+                target: dify.api
+`
+
+const exportedTargetFlatRelease = `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: my-app-release
+  environment: local
+  version: 1.0.0
+spec:
+  aggregate: ./aggregate.yaml
+  manifest: my-app-manifest
+  components:
+    app:
+      uses:
+        apis:
+          main:
+            target: dify.api
+`
+
+const exportedTargetChildRelease = `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: my-app-child
+  environment: local
+  version: 1.0.0
+spec:
+  extends: ./release-base.yaml
+  components:
+    app:
+      uses:
+        apis:
+          main:
+            target: dify.api
+`
+
+// A Release's target names an instance of the Aggregate it deploys.
+func TestExportedTargetInRelease(t *testing.T) {
+	t.Parallel()
+	for name, content := range map[string]string{
+		"boundaries": exportedTargetBoundaryRelease,
+		"flat":       exportedTargetFlatRelease,
+		"extends":    exportedTargetChildRelease,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, _, srv := exportedTargetWorkspace(t)
+			writeFile(t, dir, "release-base.yaml", exportedTargetFlatRelease)
+			release := writeFile(t, dir, "release.yaml", content)
+			validateFile(t, srv, release, content)
+			lines := strings.Split(content, "\n")
+			line := len(lines) - 2
+			character := strings.Index(lines[line], "dify") + 1
+
+			hover := hoverRequest(t, srv, release, line, character)
+			if hover.Contents == nil || !strings.Contains(hover.Contents.Value, "Provides: port, host") {
+				t.Errorf("hover = %+v", hover.Contents)
+			}
+			loc, rpcErr := srv.resolveDefinitionSite(t.Context(), release,
+				yamlpos.Position{Line: line, Character: character}, srv.workspaceTerms())
+			if rpcErr != nil || loc == nil {
+				t.Errorf("location = %v, error = %v", loc, rpcErr)
+			} else if !strings.HasSuffix(loc.URI, "suite/1.0.0/component.yaml") || loc.Range.Start.Line != 11 {
+				t.Errorf("location = %s:%d", loc.URI, loc.Range.Start.Line)
+			}
+			want := []string{"app", "dify", "dify.admin", "dify.console", "dify.api", "dify.worker"}
+			if got := labelsList(completionRequest(t, srv, release, line, character).Items); !reflect.DeepEqual(got, want) {
+				t.Errorf("completion = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// Two versions of the Component and of its base are in the catalog, the first of
+// each lacking the name the target uses.
+func TestExportedTargetDefinitionInItsVersion(t *testing.T) {
+	t.Parallel()
+	const older = "catalog/component/example/%s/1.0.0/component.yaml"
+	for _, row := range []struct {
+		target, file string
+		line         int
+	}{
+		{"dify.api", "catalog/component/example/suite/2.0.0/component.yaml", 11},
+		{"dify.admin", "catalog/component/example/base/2.0.0/component.yaml", 9},
+	} {
+		t.Run(row.target, func(t *testing.T) {
+			t.Parallel()
+			dir, aggregate, _ := exportedTargetWorkspace(t)
+			second := func(s string) string {
+				s = strings.Replace(s, "version: 1.0.0", "version: 2.0.0", 1)
+				return strings.Replace(s, "example/base:1.0.0", "example/base:2.0.0", 1)
+			}
+			writeFile(t, dir, "catalog/component/example/base/2.0.0/component.yaml", second(exportedTargetBase))
+			writeFile(t, dir, "catalog/component/example/suite/2.0.0/component.yaml", second(exportedTargetSuite))
+			writeFile(t, dir, fmt.Sprintf(older, "base"), strings.Replace(exportedTargetBase, "    admin:", "    former:", 1))
+			writeFile(t, dir, fmt.Sprintf(older, "suite"), strings.Replace(exportedTargetSuite, "    api:", "    former:", 1))
+			srv := newTestServer(t, dir, nil, nil)
+			srv.stderr = drainStderr()
+			srv.lazyCatalog = catalog.NewLazyLookup(dir, "", []string{filepath.Join(dir, "catalog")}, nil)
+			content := strings.Replace(exportedTargetAggregate, "example/suite:1.0.0", "example/suite:2.0.0", 1)
+			content = strings.Replace(content, "dify.api", row.target, 1)
+			validateFile(t, srv, aggregate, content)
+			loc, rpcErr := srv.resolveDefinitionSite(t.Context(), aggregate,
+				yamlpos.Position{Line: exportedTargetLine, Character: exportedTargetColumn}, srv.workspaceTerms())
+			if rpcErr != nil || loc == nil {
+				t.Fatalf("location = %v, error = %v", loc, rpcErr)
+			}
+			if !strings.HasSuffix(loc.URI, row.file) || loc.Range.Start.Line != row.line {
+				t.Errorf("location = %s:%d, want %s:%d", loc.URI, loc.Range.Start.Line, row.file, row.line)
+			}
+		})
+	}
+}
+
+// A base that cannot be merged in is said, and the Component's own exports are
+// still listed.
+func TestExportedTargetCandidatesUnderAMissingBase(t *testing.T) {
+	t.Parallel()
+	dir, _, srv := exportedTargetWorkspace(t)
+	writeFile(t, dir, "catalog/component/example/suite/1.0.0/component.yaml",
+		strings.Replace(exportedTargetSuite, "example/base:1.0.0", "example/gone:1.0.0", 1))
+	var said bytes.Buffer
+	srv.stderr = &said
+	_, _, sockets := connectionCandidatesOverWire(t, srv, map[string]any{"node": "example/reader"})
+	var names []string
+	for _, item := range socketNamed(t, sockets, "apis")["targets"].([]any) {
+		names = append(names, item.(map[string]any)["name"].(string))
+	}
+	if !slices.Contains(names, "example/suite.api") {
+		t.Errorf("targets = %q", names)
+	}
+	if want := "example/suite extends a base that does not merge"; !strings.Contains(said.String(), want) {
+		t.Errorf("stderr lacks %q:\n%s", want, said.String())
 	}
 }

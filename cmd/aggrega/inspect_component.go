@@ -24,7 +24,8 @@ import (
 // A Component file is self-contained, so the --raw / --resolved override has no
 // effect here (opts.mode is read by the resolved instance kinds, not by the
 // as-authored kinds); file-path inspection does not resolve the extends chain.
-func renderComponentFile(_ context.Context, _ *workspaceconfig.ResolvedWorkspace, path string, data []byte, _ []string, opts inspectOptions) error {
+func renderComponentFile(ctx context.Context, rw *workspaceconfig.ResolvedWorkspace, path string, data []byte,
+	catalogDirs []string, opts inspectOptions) error {
 	if opts.output == outputYAML {
 		return emitYAMLRoundTrip(opts, path, data)
 	}
@@ -37,6 +38,13 @@ func renderComponentFile(_ context.Context, _ *workspaceconfig.ResolvedWorkspace
 		identifier = path
 	}
 	opts.asAuthored = true
+	// The libraries only name keys here, so a catalog that cannot be loaded
+	// leaves the file readable without them.
+	if comp.Spec.ExportedComponents.Len() > 0 && rw != nil {
+		if lookup, err := loadCatalogLookup(ctx, rw, catalogDirs); err == nil {
+			opts.libraries = lookup.SchemaLibraries
+		}
+	}
 	return renderComponentStructured(comp, identifier, comp.Metadata.Description, opts)
 }
 
@@ -132,7 +140,7 @@ func renderExportedComponents(opts inspectOptions, comp types.Component) {
 		} else {
 			fmt.Fprintf(opts.out, "  %s\n", name)
 		}
-		fmt.Fprintf(opts.out, "    provides: %s\n", serve.ExportedProvidesSummary(comp, name, nil,
+		fmt.Fprintf(opts.out, "    provides: %s\n", serve.ExportedProvidesSummary(comp, name, opts.libraries,
 			!opts.asAuthored || comp.Spec.Extends == ""))
 	}
 }

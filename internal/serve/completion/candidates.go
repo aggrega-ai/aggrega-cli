@@ -3,9 +3,11 @@
 
 package completion
 
-import "fmt"
+import (
+	"fmt"
 
-import "github.com/aggrega-ai/aggrega-cli/pkg/types"
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
+)
 
 // This file holds the per-context candidate generators. Each takes
 // the inputs the dispatcher pre-enumerates (URI lists, path lists,

@@ -481,8 +481,10 @@ var connectionCandidatesToolSpec = toolSpec{
 		"socket by name, which is the only way to ask about one the entity does not declare. Unlike attach-candidates " +
 		"there is NO coordinate-free form here: this answers about a named entity and takes no label set. It ANSWERS AND " +
 		"STOPS: it creates no edge, writes nothing to any file and proposes no text; composing and applying any edit is " +
-		"yours. A Component's exported components follow it, each named `<component>.<name>` with the Component's kind and " +
-		"file and its description: a connection targets one by that name. Join every other target on kind, name and file " +
+		"yours. A Component's exported components follow it, each listed as `<Component>.<name>` with the Component's kind " +
+		"and file and its description. That listed name is not a target: a connection writes `<instance>.<name>`, on an " +
+		"instance whose type is that Component, so `example/data/db.writer` is written `db.writer` for an instance `db` of " +
+		"`example/data/db`. Join every other target on kind, name and file " +
 		"against list-entities for anything more to display. A name that " +
 		"does not resolve is refused rather than answered with an empty socket list, so a typo never reads as an entity " +
 		"with nothing to offer.",
@@ -526,7 +528,7 @@ func connectionCandidatesInvoke(s *server, ctx context.Context, args json.RawMes
 		return errorResult(explainToolError("Could not resolve the workspace to report connection candidates.", err, "component"))
 	}
 
-	result, found := serve.ConnectionCandidates(ctx, tw.root, tw.cfg, tw.newView("", nil), a.Node, a.Socket)
+	result, found := serve.ConnectionCandidates(ctx, tw.root, tw.cfg, tw.newView("", nil), s.logw, a.Node, a.Socket)
 	if !found {
 		return errorResult(explainDiagnostic(fmt.Sprintf(
 			"No workspace entity is named %q, so there is nothing to report connection candidates for. Call "+

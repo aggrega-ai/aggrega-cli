@@ -111,3 +111,36 @@ func TestInspectExportedConnections(t *testing.T) {
 		}
 	}
 }
+
+const inspectExportedLibrary = `apiVersion: aggrega.ai/v1beta1
+kind: SchemaLibrary
+metadata:
+  name: AcmeEndpoints
+  version: 1.0.0
+spec:
+  schemas:
+    Endpoint:
+      type: object
+      properties:
+        port: { type: string }
+        host: { type: string }
+`
+
+// Keys a SchemaLibrary declares are named like any other.
+func TestInspectComponentExportedKeysFromALibrary(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	path := filepath.Join(root, "catalog", "component", "acme", "suite", "1.0.0", "component.yaml")
+	component, _, _ := strings.Cut(inspectExportedComponent, "    provides:\n      port:")
+	writeFixture(t, path, component+"    provides:\n      $ref: \"AcmeEndpoints#/schemas/Endpoint\"\n")
+	writeFixture(t, filepath.Join(root, "catalog", "schemalibrary", "acme-endpoints", "1.0.0", "library.yaml"),
+		inspectExportedLibrary)
+	for name, subject := range map[string]string{"by file": path, "by name": "acme/suite:1.0.0"} {
+		t.Run(name, func(t *testing.T) {
+			out := inspectText(t, root, subject, []string{filepath.Join(root, "catalog")})
+			if want := "  console\n    provides: every key the Component declares (host, port)\n"; !strings.Contains(out, want) {
+				t.Errorf("output lacks %q:\n%s", want, out)
+			}
+		})
+	}
+}

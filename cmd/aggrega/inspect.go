@@ -648,6 +648,7 @@ func inspectCatalogEntity(ctx context.Context, rw *workspaceconfig.ResolvedWorks
 		// takes both from its caller, and here the caller is the resolution: the
 		// entity it returned is the authority on what the name describes.
 		comp, _ := match.Definition.(types.Component)
+		opts.libraries = cat.CatalogLookup().SchemaLibraries
 		if err := renderComponentStructured(comp, resolvedIdentifier, match.Description, opts); err != nil {
 			return err
 		}

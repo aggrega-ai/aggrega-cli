@@ -75,9 +75,20 @@ func (s *Server) handleCompletion(reqCtx context.Context, params completionParam
 	// (extends, implements, provider).
 	hostKind := scalarAtPathOnDoc(entry.node, []string{"kind"})
 
+	// A connection's target names an instance of the topology, which is not the
+	// request's own document where that is a Release.
+	sourceDoc := entry.node
+	if ctx.Kind == yamlpos.ContextKindUsesTarget {
+		sourceDoc = s.topologyOf(params.URI, entry.node, entry.content, terms).doc
+	}
+
 	// Branch 1: navigation-shape cursor (yamlpos recognized it).
-	if items, handled := s.completionForNavigationContext(reqCtx, ctx, hostKind, entry.node, prefix, terms); handled {
-		return adaptItems(items), nil
+	if items, handled := s.completionForNavigationContext(reqCtx, ctx, hostKind, sourceDoc, prefix, terms); handled {
+		out := adaptItems(items)
+		if ctx.Kind == yamlpos.ContextKindUsesTarget {
+			replaceTarget(out, entry.node, idx, params.Position)
+		}
+		return out, nil
 	}
 
 	// Branch 2: completion-only context via the secondary classifier.
@@ -376,6 +387,31 @@ func sortStringSlice(s []string) {
 		for j := i; j > 0 && s[j-1] > s[j]; j-- {
 			s[j-1], s[j] = s[j], s[j-1]
 		}
+	}
+}
+
+// replaceTarget has each item write its label over the whole target at pos,
+// quoted as that is: a target holds dots, and a client that replaces only the
+// word at the cursor would leave what stands before the last one.
+func replaceTarget(items []CompletionItem, doc *yaml.Node, idx yamlpos.LineIndex, pos yamlpos.Position) {
+	node, err := yamlpos.Lookup(doc, idx, pos)
+	if err != nil {
+		return
+	}
+	span, quote := yamlpos.Range{Start: pos, End: pos}, ""
+	if node != nil && node.Kind == yaml.ScalarNode && (node.Value != "" || node.Style != 0) {
+		span = yamlpos.Range{Start: idx.NodeToPosition(node), End: idx.ScalarEnd(node)}
+		switch node.Style {
+		case yaml.DoubleQuotedStyle:
+			quote = `"`
+		case yaml.SingleQuotedStyle:
+			quote = "'"
+		}
+	}
+	for i := range items {
+		text := quote + items[i].Label + quote
+		items[i].FilterText = text
+		items[i].TextEdit = &TextEdit{Range: span, NewText: text}
 	}
 }
 

@@ -1563,6 +1563,16 @@ type CompletionItem struct {
 	Detail        string `json:"detail,omitempty"`
 	Documentation string `json:"documentation,omitempty"`
 	SortText      string `json:"sortText,omitempty"`
+	// FilterText and TextEdit are set together, on an item whose acceptance
+	// replaces a whole value rather than the word at the cursor.
+	FilterText string    `json:"filterText,omitempty"`
+	TextEdit   *TextEdit `json:"textEdit,omitempty"`
+}
+
+// TextEdit is text written over a span of the document a request named.
+type TextEdit struct {
+	Range   yamlpos.Range `json:"range"`
+	NewText string        `json:"newText"`
 }
 
 // resolveParams is the request shape for `aggrega/resolve`. The

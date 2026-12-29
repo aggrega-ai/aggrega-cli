@@ -103,7 +103,7 @@ const (
 	ContextKindSchemaProperty
 
 	// ContextKindUsesTarget matches a cursor on the value of a uses-
-	// target reference inside an Aggregate. Three YAML shapes resolve
+	// target reference inside an Aggregate or a Release. Three YAML shapes resolve
 	// to this Kind:
 	//
 	//   - Verbose alias-map: uses.<socket>.<alias>.target: <name>
@@ -111,8 +111,8 @@ const (
 	//   - Verbose bare-string shorthand: uses.<socket>.<alias>: <name>
 	//     (alias is non-numeric AND not "target"; cursor Side == Value)
 	//
-	// The target value is a LOCAL Component name within the same
-	// Aggregate (not a catalog URI). Resolution stays intra-document.
+	// The target value names a component instance of the Aggregate (not a
+	// catalog URI): the same document's, or the one a Release deploys.
 	ContextKindUsesTarget
 
 	// ContextKindManifestRecipeReference matches a cursor on the VALUE
@@ -522,6 +522,13 @@ func Classify(doc *yaml.Node, idx LineIndex, pos Position) (Context, error) {
 		ctx.Value = node.Value
 	}
 	ctx.Kind = classifyContext(path, side)
+	// A target not written yet has no scalar for the cursor to land on.
+	if ctx.Kind == ContextKindUnknown {
+		if empty, ok := unwrittenValue(root, yamlLine, yamlCol, nil); ok &&
+			classifyContext(empty, ContextSideValue) == ContextKindUsesTarget {
+			return Context{Kind: ContextKindUsesTarget, Path: empty, Side: ContextSideValue}, nil
+		}
+	}
 	return ctx, nil
 }
 
@@ -582,6 +589,34 @@ func descend(n *yaml.Node, line, col int, path []string) (*yaml.Node, []string, 
 	default:
 		return nil, path, ContextSideUnknown
 	}
+}
+
+// unwrittenValue returns the path of the key on line whose value is left empty,
+// where col stands past that key.
+func unwrittenValue(n *yaml.Node, line, col int, path []string) ([]string, bool) {
+	if n == nil {
+		return nil, false
+	}
+	switch n.Kind {
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			key, value := n.Content[i], n.Content[i+1]
+			unwritten := value.Kind == yaml.ScalarNode && value.Value == "" && value.Style == 0
+			if unwritten && key.Line == line && col > key.Column+utf8.RuneCountInString(key.Value) {
+				return appendPath(path, key.Value), true
+			}
+			if found, ok := unwrittenValue(value, line, col, appendPath(path, key.Value)); ok {
+				return found, true
+			}
+		}
+	case yaml.SequenceNode:
+		for i, child := range n.Content {
+			if found, ok := unwrittenValue(child, line, col, appendPath(path, strconv.Itoa(i))); ok {
+				return found, true
+			}
+		}
+	}
+	return nil, false
 }
 
 func appendPath(path []string, elem string) []string {
@@ -738,13 +773,14 @@ func classifyManifestMapping(rest []string, side ContextSide) ContextKind {
 }
 
 // classifyUsesTarget recognizes the three uses-target shapes after
-// stripping subsystem nesting prefixes. Returns ContextKindUsesTarget
+// stripping the nesting prefixes of an Aggregate's subsystems and a Release's
+// boundaries. Returns ContextKindUsesTarget
 // when a match is found and the cursor is on the value side.
 //
 // rest is the path after the leading "spec" has been stripped.
 func classifyUsesTarget(rest []string, side ContextSide) ContextKind {
 	stripped := 0
-	for len(rest) >= 2 && rest[0] == "subsystems" {
+	for len(rest) >= 2 && (rest[0] == "subsystems" || rest[0] == "boundaries") {
 		rest = rest[2:]
 		stripped++
 	}

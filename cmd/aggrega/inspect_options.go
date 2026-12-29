@@ -5,6 +5,8 @@ package main
 
 import (
 	"io"
+
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
 // inspectLevel selects the verbosity of a per-kind inspector's rendering.
@@ -93,6 +95,9 @@ type inspectOptions struct {
 	// asAuthored marks a Component read from its file, with what it extends not
 	// merged in, so the keys it declares are not all there to name.
 	asAuthored bool
+	// libraries are the SchemaLibraries a Component's pillars may reference,
+	// read where the keys of an exported component are named.
+	libraries map[string]types.SchemaLibrary
 	// irGraph asks for the IR graph this run computed, in addition to the view
 	// the command would render anyway. It is orthogonal to output: that field
 	// says in what format the command's own document is written, and this one

@@ -10,9 +10,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/aggrega-ai/aggrega-cli/internal/serve"
-	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
 func TestExportedTargetCandidates(t *testing.T) {
@@ -41,16 +38,22 @@ func TestExportedTargetCandidates(t *testing.T) {
 	if names := targetNames(got.Sockets[0].Targets); !reflect.DeepEqual(names, want) {
 		t.Errorf("targets = %v, want %v", names, want)
 	}
-	shared, found := serve.ConnectionCandidates(t.Context(), root, workspaceconfig.Config{}, nil, "example/compute/web", "")
-	if !found || !reflect.DeepEqual(shared.Sockets, got.Sockets) {
-		t.Errorf("the tool answers %+v, the shared projection %+v", got.Sockets, shared.Sockets)
-	}
 	for _, line := range []string{
-		"example/data/db.writer [components/db.yaml]\n",
-		"Where writes go.\n",
+		"      Component example/data/db [components/db.yaml]\n",
+		"      Component example/data/db.writer [components/db.yaml]\n          Where writes go.\n",
+		"      Component example/data/db.reader [components/db.yaml]\n",
 	} {
 		if !strings.Contains(res.Content[0].Text, line) {
 			t.Errorf("text lacks %q:\n%s", line, res.Content[0].Text)
+		}
+	}
+}
+
+// The listed name is of a Component, and the tool says what a connection writes.
+func TestConnectionCandidatesDescribesAnExportedTarget(t *testing.T) {
+	for _, want := range []string{"`<instance>.<name>`", "an instance whose type is that Component"} {
+		if !strings.Contains(connectionCandidatesToolSpec.description, want) {
+			t.Errorf("the description lacks %q", want)
 		}
 	}
 }

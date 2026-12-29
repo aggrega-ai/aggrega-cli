@@ -25,7 +25,8 @@ import (
 // Dispatch covers the hover-eligible reference kinds — metadata.name
 // self-hover; extends, component-type, feature-type, recipe-implements,
 // and manifest-recipe URI references; the two Release path lookups; and
-// uses-target, which renders the referenced sibling Component instance.
+// uses-target, which renders the component instance, or the exported
+// component, the target names in the topology (topologyOf).
 // SchemaProperty and unclassified positions return null Contents.
 //
 // reqCtx is the request's own context. The reference lookups below may fall
@@ -53,10 +54,11 @@ func (s *Server) handleHover(reqCtx context.Context, params hoverParams, terms r
 
 	// UsesTarget — intra-document sibling Component instance.
 	if ctx.Kind == yamlpos.ContextKindUsesTarget {
-		if local := s.hoverUsesTarget(entry.node, ctx.Value); local != nil {
+		topology := s.topologyOf(params.URI, entry.node, entry.content, terms)
+		if local := s.hoverUsesTarget(topology.doc, ctx.Value); local != nil {
 			return local, nil
 		}
-		return hoverExportedTarget(reqCtx, entry.node, ctx.Value, terms), nil
+		return hoverExportedTarget(reqCtx, topology.doc, ctx.Value, terms), nil
 	}
 
 	// Release-path lookups — workspace-relative filesystem path + kind validation.
