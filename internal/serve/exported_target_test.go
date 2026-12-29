@@ -416,3 +416,129 @@ func TestExportedTargetCandidatesUnderAMissingBase(t *testing.T) {
 		t.Errorf("stderr lacks %q:\n%s", want, said.String())
 	}
 }
+
+// The build folds a Release's chain and reads the Aggregate from the directory
+// of the Release it was asked for, so the target is read from there too.
+func TestExportedTargetInReleaseReadsBesideTheRelease(t *testing.T) {
+	t.Parallel()
+	const child = `apiVersion: aggrega.ai/v1beta1
+kind: Release
+metadata:
+  name: my-app-child
+  environment: local
+  version: 1.0.0
+spec:
+  extends: ../../release-base.yaml
+  components:
+    app:
+      uses:
+        apis:
+          main:
+            target: dify.api
+`
+	dir, _, srv := exportedTargetWorkspace(t)
+	writeFile(t, dir, "release-base.yaml", exportedTargetFlatRelease)
+	// The Aggregate beside the base has no component of this name.
+	writeFile(t, dir, "aggregate.yaml", strings.ReplaceAll(exportedTargetAggregate, "dify", "other"))
+	writeFile(t, dir, "envs/prod/aggregate.yaml", exportedTargetAggregate)
+	release := writeFile(t, dir, "envs/prod/release.yaml", child)
+	validateFile(t, srv, release, child)
+	lines := strings.Split(child, "\n")
+	line := len(lines) - 2
+	character := strings.Index(lines[line], "dify") + 1
+	if hover := hoverRequest(t, srv, release, line, character); hover.Contents == nil {
+		t.Error("no hover")
+	}
+	want := []string{"app", "dify", "dify.admin", "dify.console", "dify.api", "dify.worker"}
+	if got := labelsList(completionRequest(t, srv, release, line, character).Items); !reflect.DeepEqual(got, want) {
+		t.Errorf("completion = %q, want %q", got, want)
+	}
+}
+
+// What the open Release says unsaved is what is read, and a base it names by a
+// bare token is followed by neither the build nor the editor.
+func TestExportedTargetInReleaseReadsTheOpenText(t *testing.T) {
+	t.Parallel()
+	for name, row := range map[string]struct {
+		written string
+		offered bool
+	}{
+		"unsaved aggregate": {"aggregate: ./aggregate.yaml", true},
+		"bare extends":      {"extends: release-base.yaml", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, _, srv := exportedTargetWorkspace(t)
+			writeFile(t, dir, "release-base.yaml", exportedTargetFlatRelease)
+			release := writeFile(t, dir, "release.yaml",
+				strings.Replace(exportedTargetFlatRelease, "./aggregate.yaml", "./missing.yaml", 1))
+			content := strings.Replace(exportedTargetFlatRelease, "aggregate: ./aggregate.yaml", row.written, 1)
+			validateFile(t, srv, release, content)
+			lines := strings.Split(content, "\n")
+			line := len(lines) - 2
+			labels := labelsList(completionRequest(t, srv, release, line, strings.Index(lines[line], "dify")+1).Items)
+			if got := slices.Contains(labels, "dify.api"); got != row.offered {
+				t.Errorf("completion = %q, offers dify.api = %v", labels, got)
+			}
+		})
+	}
+}
+
+// A completion asked over text the server has not been sent replaces nothing: a
+// range from the older text would leave what was typed since.
+func TestExportedTargetCompletionOverOlderText(t *testing.T) {
+	t.Parallel()
+	_, aggregate, srv := exportedTargetWorkspace(t)
+	const written = "            target: "
+	validateFile(t, srv, aggregate, strings.Replace(exportedTargetAggregate, "target: dify.api", "target: ", 1))
+	items := completionRequest(t, srv, aggregate, exportedTargetLine, len(written)+1).Items
+	if edit := completionNamed(t, items, "dify.api").TextEdit; edit != nil {
+		t.Errorf("textEdit = %+v, want none", edit)
+	}
+}
+
+// Nothing is offered where writing a target would not leave a key and its value.
+func TestExportedTargetCompletionWhereNoValueFits(t *testing.T) {
+	t.Parallel()
+	for name, row := range map[string]struct {
+		written, after string
+		offered        bool
+	}{
+		"space after target":   {"target: ", "target: ", true},
+		"colon of target":      {"target:", "target:", false},
+		"colon of shorthand":   {"", "main:", false},
+		"in a comment":         {"target: # c", "target: # c", false},
+		"past a closing brace": {"", "main: {target: }", false},
+		"past a comma":         {"", "main: {target: , infra: {}}", false},
+		"inside braces":        {"", "main: {target: |}", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, aggregate, srv := exportedTargetWorkspace(t)
+			content := exportedTargetAggregate
+			var line, character int
+			if row.written != "" {
+				content = strings.Replace(content, "target: dify.api", row.written, 1)
+				line, character = exportedTargetLine, len("            ")+len(row.after)
+			} else {
+				text := strings.Replace(row.after, "|", "", 1)
+				content = strings.Replace(content, "main:\n            target: dify.api", text, 1)
+				line = exportedTargetLine - 1
+				cursor := strings.Index(row.after, "|")
+				switch {
+				case cursor >= 0:
+				case strings.HasSuffix(row.after, "infra: {}}"):
+					cursor = strings.Index(row.after, ",") + 1
+				default:
+					cursor = len(row.after)
+				}
+				character = len("          ") + cursor
+			}
+			validateFile(t, srv, aggregate, content)
+			items := completionRequest(t, srv, aggregate, line, character).Items
+			if (len(items) > 0) != row.offered {
+				t.Errorf("completion = %q, offered = %v", labelsList(items), row.offered)
+			}
+		})
+	}
+}

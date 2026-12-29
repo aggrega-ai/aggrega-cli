@@ -18,6 +18,7 @@
 package yamlpos
 
 import (
+	"bytes"
 	"strconv"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -522,10 +523,14 @@ func Classify(doc *yaml.Node, idx LineIndex, pos Position) (Context, error) {
 		ctx.Value = node.Value
 	}
 	ctx.Kind = classifyContext(path, side)
-	// A target not written yet has no scalar for the cursor to land on.
-	if ctx.Kind == ContextKindUnknown {
-		if empty, ok := unwrittenValue(root, yamlLine, yamlCol, nil); ok &&
+	// A target not written yet has no scalar for the cursor to land on, or an
+	// empty one placed wherever the parser met the next token.
+	if ctx.Value == "" {
+		if empty, key, ok := unwrittenValue(root, yamlLine, yamlCol, nil); ok &&
 			classifyContext(empty, ContextSideValue) == ContextKindUsesTarget {
+			if !idx.valueFits(key, yamlCol) {
+				return Context{Path: empty, Side: ContextSideValue}, nil
+			}
 			return Context{Kind: ContextKindUsesTarget, Path: empty, Side: ContextSideValue}, nil
 		}
 	}
@@ -591,32 +596,51 @@ func descend(n *yaml.Node, line, col int, path []string) (*yaml.Node, []string, 
 	}
 }
 
-// unwrittenValue returns the path of the key on line whose value is left empty,
-// where col stands past that key.
-func unwrittenValue(n *yaml.Node, line, col int, path []string) ([]string, bool) {
+// unwrittenValue returns the path and the key node of the key on line whose
+// value is left empty, where col stands past that key.
+func unwrittenValue(n *yaml.Node, line, col int, path []string) ([]string, *yaml.Node, bool) {
 	if n == nil {
-		return nil, false
+		return nil, nil, false
 	}
 	switch n.Kind {
 	case yaml.MappingNode:
+		// The nearest such key before col: one flow mapping can hold several.
+		var found []string
+		var foundKey *yaml.Node
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			key, value := n.Content[i], n.Content[i+1]
 			unwritten := value.Kind == yaml.ScalarNode && value.Value == "" && value.Style == 0
 			if unwritten && key.Line == line && col > key.Column+utf8.RuneCountInString(key.Value) {
-				return appendPath(path, key.Value), true
+				found, foundKey = appendPath(path, key.Value), key
 			}
-			if found, ok := unwrittenValue(value, line, col, appendPath(path, key.Value)); ok {
-				return found, true
+			if below, at, ok := unwrittenValue(value, line, col, appendPath(path, key.Value)); ok {
+				return below, at, true
 			}
 		}
+		return found, foundKey, foundKey != nil
 	case yaml.SequenceNode:
 		for i, child := range n.Content {
-			if found, ok := unwrittenValue(child, line, col, appendPath(path, strconv.Itoa(i))); ok {
-				return found, true
+			if found, key, ok := unwrittenValue(child, line, col, appendPath(path, strconv.Itoa(i))); ok {
+				return found, key, true
 			}
 		}
 	}
-	return nil, false
+	return nil, nil, false
+}
+
+// valueFits reports whether a scalar written at col reads as key's value: only
+// blanks, and at least one, stand between the key's colon and col. Written
+// against the colon it makes the line one scalar, and past a comment, a comma or
+// a closing brace it is not that key's.
+func (idx LineIndex) valueFits(key *yaml.Node, col int) bool {
+	line, err := idx.lineBytes(key.Line - 1)
+	if err != nil {
+		return false
+	}
+	from := idx.nodeColumnToByte(key.Line-1, key.Column+utf8.RuneCountInString(key.Value))
+	to := idx.nodeColumnToByte(key.Line-1, col)
+	_, after, colon := bytes.Cut(line[from:to], []byte(":"))
+	return colon && len(after) > 0 && len(bytes.TrimLeft(after, " \t")) == 0
 }
 
 func appendPath(path []string, elem string) []string {

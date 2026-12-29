@@ -393,6 +393,9 @@ func sortStringSlice(s []string) {
 // replaceTarget has each item write its label over the whole target at pos,
 // quoted as that is: a target holds dots, and a client that replaces only the
 // word at the cursor would leave what stands before the last one.
+//
+// doc is the text the server was last sent. Where the target in it does not
+// reach pos, the client has typed since, and no item carries a range of it.
 func replaceTarget(items []CompletionItem, doc *yaml.Node, idx yamlpos.LineIndex, pos yamlpos.Position) {
 	node, err := yamlpos.Lookup(doc, idx, pos)
 	if err != nil {
@@ -407,6 +410,12 @@ func replaceTarget(items []CompletionItem, doc *yaml.Node, idx yamlpos.LineIndex
 		case yaml.SingleQuotedStyle:
 			quote = "'"
 		}
+	}
+	byteOffset, err := idx.LSPCharToByte(pos.Line, pos.Character)
+	// A position past the end of its line is clamped, and reads back short.
+	if err != nil || idx.ByteToLSPChar(pos.Line, byteOffset) < pos.Character ||
+		pos.Line != span.Start.Line || pos.Character < span.Start.Character || pos.Character > span.End.Character {
+		return
 	}
 	for i := range items {
 		text := quote + items[i].Label + quote

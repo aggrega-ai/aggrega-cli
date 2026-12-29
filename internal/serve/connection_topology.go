@@ -9,8 +9,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/aggrega-ai/aggrega-cli/pkg/readscope"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
+	"github.com/aggrega-ai/aggrega-cli/pkg/types"
 )
 
 // connectionTopology is the document declaring the component instances a
@@ -22,50 +22,54 @@ type connectionTopology struct {
 }
 
 // topologyOf returns the topology the targets written in the document at uri
-// name: the Aggregate a Release deploys, the one a base it extends names where it
-// names none itself, and otherwise the document itself. A Release whose
-// Aggregate cannot be read answers with itself.
+// name: the Aggregate a Release deploys, and otherwise the document itself. A
+// Release whose Aggregate cannot be read answers with itself.
 func (s *Server) topologyOf(uri string, doc *yaml.Node, content []byte, terms releaseTerms) connectionTopology {
 	own := connectionTopology{uri: uri, doc: doc, content: content}
 	if scalarValueAtPath(doc, []string{"kind"}) != "Release" {
+		return own
+	}
+	path := s.canonicalFile(uri)
+	ref := s.releaseAggregateRef(path, doc)
+	if ref == "" {
 		return own
 	}
 	var catalogAggregates resolver.AggregateLookup
 	if terms.lookup != nil {
 		catalogAggregates = terms.lookup.ForRequest(nil).AggregateLookup()
 	}
-	release, path, seen := doc, s.canonicalFile(uri), map[string]bool{}
-	for !seen[path] {
-		seen[path] = true
-		dir := filepath.Dir(path)
-		if ref := scalarValueAtPath(release, []string{"spec", "aggregate"}); ref != "" {
-			found, err := resolver.ResolveAggregate(s.workspaceRoot, dir, path, ref, catalogAggregates, nil)
-			if err != nil {
-				return own
-			}
-			aggregate, content, ok := s.documentAt(s.canonicalFile(found.Path))
-			if !ok {
-				return own
-			}
-			return connectionTopology{uri: s.canonicalFile(found.Path), doc: aggregate, content: content}
-		}
-		base := scalarValueAtPath(release, []string{"spec", "extends"})
-		if base == "" {
-			return own
-		}
-		target := filepath.Join(dir, base)
-		if err := readscope.CheckReference(s.workspaceRoot, readscope.Reference{
-			Anchor: dir, From: dir, Key: ".spec.extends", Value: base, Target: target,
-		}); err != nil {
-			return own
-		}
-		next, _, ok := s.documentAt(s.canonicalFile(target))
-		if !ok {
-			return own
-		}
-		release, path = next, s.canonicalFile(target)
+	found, err := resolver.ResolveAggregate(s.workspaceRoot, filepath.Dir(path), path, ref, catalogAggregates, nil)
+	if err != nil {
+		return own
 	}
-	return own
+	at := s.canonicalFile(found.Path)
+	aggregate, text, ok := s.documentAt(at)
+	if !ok {
+		return own
+	}
+	return connectionTopology{uri: at, doc: aggregate, content: text}
+}
+
+// releaseAggregateRef returns the spec.aggregate the Release written in doc, at
+// path, deploys: its own, or the nearest one along its extends chain, which is
+// what a build folds the chain to. The Release is read as doc has it and every
+// base from disk. It returns "" where no link names one or the chain cannot be
+// followed.
+func (s *Server) releaseAggregateRef(path string, doc *yaml.Node) string {
+	release := &types.Release{}
+	release.Spec.Aggregate = scalarValueAtPath(doc, []string{"spec", "aggregate"})
+	release.Spec.Extends = scalarValueAtPath(doc, []string{"spec", "extends"})
+	chain, err := resolver.ReleaseExtendsChain(s.workspaceRoot, filepath.Dir(path),
+		resolver.ResolvedRelease{Release: release, Path: path})
+	if err != nil {
+		return ""
+	}
+	for _, link := range chain {
+		if ref := link.Release.Spec.Aggregate; ref != "" {
+			return ref
+		}
+	}
+	return ""
 }
 
 // documentAt returns the document at path as the editor holds it, or else as it
