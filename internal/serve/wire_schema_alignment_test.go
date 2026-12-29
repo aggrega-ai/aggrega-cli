@@ -121,6 +121,7 @@ type wireSubject struct {
 // disappearing into a wildcard.
 var wireSubjectExclusions = map[string]string{
 	"ConditionCodes": "embedded into Diagnostic without a tag, so its keys marshal onto Diagnostic itself rather than under a nested object; the schema declares them as Diagnostic properties and the Diagnostic subject covers them",
+	"EntityIdentity": "embedded into WorkspaceEntityRef and SourcedEntityRef without a tag, so its keys marshal onto each of them; the schema declares them as properties of both definitions and the two subjects cover them",
 }
 
 // wireSubjects is every json-tagged struct in this package, paired with the

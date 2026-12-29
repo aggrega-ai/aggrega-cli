@@ -291,7 +291,7 @@ func connectionCandidatesIn(ctx context.Context, root string, cfg workspaceconfi
 		// A key whose value one response can only ever fill one way tells
 		// that response's client nothing, so the sourced shape is reserved
 		// for the responses whose entities genuinely come from two places.
-		entity := WorkspaceEntityRef{Kind: kind, Name: name, File: rel}
+		entity := WorkspaceEntityRef{EntityIdentity: EntityIdentity{Kind: kind, Name: name, File: rel}}
 		if name == node {
 			named = append(named, entity)
 			namedSchemas[rel] = usesSchemaOnDoc(doc.node)
@@ -394,9 +394,11 @@ func exportedTargetsOf(ctx context.Context, view *catalog.LazyLookup, notices io
 	var out []WorkspaceEntityRef
 	for name, entry := range comp.Spec.ExportedComponents.All() {
 		out = append(out, WorkspaceEntityRef{
-			Kind:        component.Kind,
-			Name:        types.JoinExportedComponent(component.Name, name),
-			File:        component.File,
+			EntityIdentity: EntityIdentity{
+				Kind: component.Kind,
+				Name: types.JoinExportedComponent(component.Name, name),
+				File: component.File,
+			},
 			Description: entry.Description,
 		})
 	}

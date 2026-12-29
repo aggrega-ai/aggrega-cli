@@ -18,7 +18,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig"
 )
 
-// WorkspaceEntityRef is the identity one entity is addressed by on the
+// EntityIdentity is the identity one entity is addressed by on the
 // wire: kind, name and source file, the three fields that identify it.
 //
 // The identity is deliberately minimal. Everything else a palette wants to
@@ -33,18 +33,24 @@ import (
 //
 // The triple has exactly one declaration, and a response that must say more
 // about an entity embeds this type rather than restating its fields — see
-// SourcedEntityRef. That is what keeps the field names a client joins on
-// identical by construction rather than by agreement, and it is why a
-// response reports this shape unadorned wherever it has nothing to add: the
-// entities it names then arrive under the three keys and no more.
+// WorkspaceEntityRef and SourcedEntityRef. That is what keeps the field names a
+// client joins on identical by construction rather than by agreement, and it
+// keeps what one response adds off every other response.
+type EntityIdentity struct {
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+	File string `json:"file"`
+}
+
+// WorkspaceEntityRef is the entity identity of a workspace document, as a
+// response reports it when all its entities are workspace documents.
 //
-// Description is the one addition, written for a component another one exports
-// and nowhere else: a connection candidate listed as `<Component>.<name>` carries
-// what its Component says of it.
+// Description is written for a component another one exports and nowhere else:
+// a connection candidate listed as `<Component>.<name>` carries what its
+// Component says of it. Every other entity arrives under the three identity
+// keys and no more.
 type WorkspaceEntityRef struct {
-	Kind        string `json:"kind"`
-	Name        string `json:"name"`
-	File        string `json:"file"`
+	EntityIdentity
 	Description string `json:"description,omitempty"`
 }
 
@@ -55,9 +61,8 @@ type WorkspaceEntityRef struct {
 // It embeds the identity rather than restating it, so its wire shape is the
 // triple's three keys and origin in one flat object, and a client joining a
 // sourced reference against a bare one joins on the same field names by
-// construction. A response whose entities all come from a single place keeps
-// reporting the bare identity, so origin travels only where it distinguishes
-// something.
+// construction. A response whose entities all come from a single place reports
+// WorkspaceEntityRef, so origin travels only where it distinguishes something.
 //
 // Origin names where the entity was read from, and it is what keeps the
 // identity honest once a response can carry entities from two places. A
@@ -69,20 +74,20 @@ type WorkspaceEntityRef struct {
 // indistinguishable from a build that failed to fill the field in — so the
 // origin says it explicitly rather than leaving it to be inferred.
 type SourcedEntityRef struct {
-	WorkspaceEntityRef
+	EntityIdentity
 	Origin string `json:"origin"`
 }
 
-// entityIdentity is answered by every reference shape: the bare identity
+// entityReference is answered by every reference shape: the bare identity
 // answers with itself, and a shape embedding it promotes that answer. One
 // ordering therefore serves every candidate list whatever shape carries it,
 // rather than a second comparison that would be free to disagree with the
 // first.
-type entityIdentity interface {
-	identity() WorkspaceEntityRef
+type entityReference interface {
+	identity() EntityIdentity
 }
 
-func (r WorkspaceEntityRef) identity() WorkspaceEntityRef { return r }
+func (r EntityIdentity) identity() EntityIdentity { return r }
 
 // AttachCandidate is one Feature in the aggrega/attachCandidates
 // response: a Feature whose declared applicability the addressed entity's
@@ -785,8 +790,8 @@ func workspaceFeatureDeclsIn(ctx context.Context, root string, cfg workspaceconf
 			return true
 		}
 		entity := AttachCandidate{
-			WorkspaceEntityRef: WorkspaceEntityRef{Kind: kind, Name: name, File: rel},
-			Origin:             EntityOriginWorkspace,
+			EntityIdentity: EntityIdentity{Kind: kind, Name: name, File: rel},
+			Origin:         EntityOriginWorkspace,
 		}
 		if visit != nil {
 			visit(doc, entity)
@@ -946,7 +951,7 @@ func featureDeclsIn(ctx context.Context, root string, cfg workspaceconfig.Config
 // in. It serves every candidate list, whichever reference shape carries it,
 // so two responses a client joins against each other cannot order the same
 // entities differently.
-func sortCandidates[T entityIdentity](entities []T) {
+func sortCandidates[T entityReference](entities []T) {
 	sort.Slice(entities, func(i, j int) bool {
 		a, b := entities[i].identity(), entities[j].identity()
 		return entityOrderLess(a.Kind, a.Name, a.File, b.Kind, b.Name, b.File)

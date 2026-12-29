@@ -96,7 +96,7 @@ func catalogFeaturesFrom(view *catalog.LazyLookup, alreadyReported map[string]bo
 // candidate list cannot disagree about how the same Feature is addressed.
 func catalogFeatureRef(feat types.Feature) SourcedEntityRef {
 	return SourcedEntityRef{
-		WorkspaceEntityRef: WorkspaceEntityRef{
+		EntityIdentity: EntityIdentity{
 			Kind: "Feature",
 			Name: feat.Metadata.Name,
 			File: "",
