@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aggrega-ai/aggrega-cli/internal/compiler/irtest"
 	"github.com/aggrega-ai/aggrega-cli/internal/compiler/renderctx"
 	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 	"github.com/aggrega-ai/aggrega-cli/pkg/types"
@@ -85,7 +86,10 @@ func TestComponentFacts_ACallersConnectionCarriesWhatDrewIt(t *testing.T) {
 				state = undividedState()
 			}
 			tc.edge.Source, tc.edge.Target, tc.edge.Alias = "suite", "store", "main"
-			graph := inboundGraph([]string{"suite", "quiet", "store"}, types.IREdge{Source: "quiet", Target: "store", Socket: "stores"}, tc.edge)
+			tc.edge.SocketDeclaration = types.SocketDeclarationDeclared
+			graph := inboundGraph([]string{"suite", "quiet", "store"}, irtest.RequireConformingEdges(t,
+				types.IREdge{Source: "quiet", Target: "store", Socket: "stores", SocketDeclaration: types.SocketDeclarationDeclared},
+				tc.edge)...)
 			inbound := AssembleInboundEdges("store", graph, nil, nil)
 			callers := gatherCallerRenderFacts("store", graph, map[string]renderFactsRecord{"suite": state.renderFactsAsItStands()})
 			got, err := usedByWithCallerFacts(inbound, callers)
@@ -113,9 +117,9 @@ func TestComponentFacts_ASwitchedOffCallerCarriesNoKeys(t *testing.T) {
 	t.Parallel()
 	state := partsState()
 	state.AttachmentRenderFacts = types.OrderedMap[[]RenderFact]{}
-	graph := inboundGraph([]string{"suite", "store"},
-		types.IREdge{Source: "suite", Target: "store", Socket: "portals", Alias: "portal"},
-		types.IREdge{Source: "suite", Target: "store", Socket: "queues", Alias: "queue"})
+	graph := inboundGraph([]string{"suite", "store"}, irtest.RequireConformingEdges(t,
+		types.IREdge{Source: "suite", Target: "store", Socket: "portals", Alias: "portal", SocketDeclaration: types.SocketDeclarationDeclared},
+		types.IREdge{Source: "suite", Target: "store", Socket: "queues", Alias: "queue", SocketDeclaration: types.SocketDeclarationDeclared})...)
 	got, err := usedByWithCallerFacts(AssembleInboundEdges("store", graph, nil, nil),
 		gatherCallerRenderFacts("store", graph, map[string]renderFactsRecord{"suite": state.renderFactsAsItStands()}))
 	if err != nil || len(got) != 2 {

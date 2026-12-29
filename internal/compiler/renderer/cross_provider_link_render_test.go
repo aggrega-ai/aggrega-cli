@@ -59,11 +59,11 @@ const (
 // omit it, which is exactly how a migrated reading becomes a silent pass — so it
 // is supplied here rather than left to be discovered.
 //
-// It answers the two accessors this rule reads from below the plugin-report
-// stage: the node a connection resolves to, and whether a name is in the
-// flattened set. Every other accessor panics on the nil embedding rather than
-// answering a zero value, which makes "reads declared facts and nothing else" a
-// property this file enforces.
+// It answers the accessors the render's per-connection rules read from below the
+// plugin-report stage: the node a connection resolves to, the exported component
+// it names, and whether a name is in the flattened set. Every other accessor panics
+// on the nil embedding rather than answering a zero value, which makes "reads
+// declared facts and nothing else" a property this file enforces.
 type crossProviderGraphFacts struct {
 	constraint.GraphView
 
@@ -73,6 +73,12 @@ type crossProviderGraphFacts struct {
 
 func (g crossProviderGraphFacts) PerEdgeResolvedTarget(node, socket, alias string) string {
 	return g.targets[node+"\x00"+socket+"\x00"+alias]
+}
+
+// PerEdgeExportedComponent answers that each connection reaches the whole
+// component, which is what the fixture's one connection does.
+func (g crossProviderGraphFacts) PerEdgeExportedComponent(node, socket, alias string) string {
+	return ""
 }
 
 func (g crossProviderGraphFacts) FlattenedNodeComponentType(node string) (string, bool) {
