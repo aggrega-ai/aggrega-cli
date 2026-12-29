@@ -10,8 +10,10 @@ package compiler_test
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -343,10 +345,28 @@ var exportedTerraform = exportedProvider{
 
 // exportedCloudFormation's reader stores what it reads off each connection, whole,
 // so a value crossing two stacks becomes an import of the producer's export.
-var exportedCloudFormation = exportedProvider{
-	name:   "cloudformation",
-	plugin: "testdata/cloudformation-two-boundary/catalog/cloudformation-renderer.plugin.yaml",
-	suite: `  provides:
+var exportedCloudFormation = cloudFormationReading(map[string]string{
+	"Host":        `{{ .context.uses.main.provides.host }}`,
+	"ConsoleHost": `{{ .context.uses.side.provides.console_host }}`,
+})
+
+// cloudFormationReading is the CloudFormation half of the workspace whose reader
+// stores each given template's value in a parameter of its own. A value read off
+// the connection `side` is stored only where that connection is drawn.
+func cloudFormationReading(values map[string]string) exportedProvider {
+	reader := "  artifacts:\n    template.yaml: |\n      Resources:\n"
+	for _, resource := range slices.Sorted(maps.Keys(values)) {
+		parameter := "        " + resource + ":\n          Type: AWS::SSM::Parameter\n          Properties:\n" +
+			"            Type: String\n            Value: " + values[resource] + "\n"
+		if strings.Contains(values[resource], ".uses.side.") {
+			parameter = "        {{- if hasKey .context.uses \"side\" }}\n" + parameter + "        {{- end }}\n"
+		}
+		reader += parameter
+	}
+	return exportedProvider{
+		name:   "cloudformation",
+		plugin: "testdata/cloudformation-two-boundary/catalog/cloudformation-renderer.plugin.yaml",
+		suite: `  provides:
     protocol: https
     host: "!GetAtt Suite.TopicName"
     port: "443"
@@ -361,40 +381,53 @@ var exportedCloudFormation = exportedProvider{
         host: !GetAtt Suite.TopicName
         console_host: !Ref Suite
 `,
-	reader: `  artifacts:
-    template.yaml: |
-      Resources:
-        Host:
-          Type: AWS::SSM::Parameter
-          Properties:
-            Type: String
-            Value: {{ .context.uses.main.provides.host }}
-        {{- if hasKey .context.uses "side" }}
-        ConsoleHost:
-          Type: AWS::SSM::Parameter
-          Properties:
-            Type: String
-            Value: {{ .context.uses.side.provides.console_host }}
-        {{- end }}
-`,
+		reader: reader,
+	}
+}
+
+// exportsOf returns what a CloudFormation stack exports: each export's name and
+// the value it publishes.
+func exportsOf(t *testing.T, stack map[string]any) map[string]string {
+	t.Helper()
+	exports := map[string]string{}
+	outputs := mustCfnMap(t, stack, "Outputs")
+	for name := range outputs {
+		output := mustCfnMap(t, outputs, name)
+		if export, linked := output["Export"].(map[string]any); linked {
+			exports[fmt.Sprint(export["Name"])] = fmt.Sprint(output["Value"])
+		}
+	}
+	return exports
+}
+
+// importOf returns the name of the export the reader's parameter imports.
+func importOf(t *testing.T, stack map[string]any, resource string) string {
+	t.Helper()
+	parameter := mustCfnMap(t, mustCfnMap(t, stack, "Resources"), resource)
+	return fmt.Sprint(mustCfnMap(t, mustCfnMap(t, parameter, "Properties"), "Value")["Fn::ImportValue"])
 }
 
 // TestExportedComponentAcrossBoundaries places the two components in two
 // boundaries. A connection to the exported component carries across what one to
 // the whole component carries: the same value into the other Terraform root, and
-// the same export and import between two CloudFormation stacks.
+// the same export and import between two CloudFormation stacks, whether the
+// consumer reads the connection or takes the value it delivers.
 func TestExportedComponentAcrossBoundaries(t *testing.T) {
 	t.Parallel()
 
+	linked := []string{"Fn::ImportValue", "--dify--host"}
 	for _, tc := range []struct {
+		name     string
 		provider exportedProvider
 		from     string
 		carries  []string
 	}{
-		{provider: exportedTerraform, from: "host", carries: []string{"suite.example.com"}},
-		{provider: exportedCloudFormation, carries: []string{"Fn::ImportValue", "--dify--host"}},
+		{name: "terraform", provider: exportedTerraform, from: "host", carries: []string{"suite.example.com"}},
+		{name: "cloudformation, read off the connection", provider: exportedCloudFormation, carries: linked},
+		{name: "cloudformation, delivered", from: "host", carries: linked,
+			provider: cloudFormationReading(map[string]string{"Host": `{{ .context.inject.env.HOST }}`})},
 	} {
-		t.Run(tc.provider.name, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			whole := pipelinetest.Build(t, exportedBuild{provider: tc.provider, app: connectedTo("dify", tc.from), apart: true}.input(t))
 			exported := pipelinetest.Build(t, exportedBuild{provider: tc.provider, app: connectedTo("dify.api", tc.from), apart: true}.input(t))
@@ -415,35 +448,54 @@ func TestExportedComponentAcrossBoundaries(t *testing.T) {
 	}
 }
 
-// TestExportedComponentTwoLinksOnOneSocket connects one consumer to two
-// components one target exports, on one socket, from another stack: each value is
-// imported from the export publishing what its own connection reads, and no
-// placeholder is left.
+// TestExportedComponentTwoLinksOnOneSocket connects one consumer twice to one
+// target, on one socket, from another stack. Each value is imported from the
+// export publishing what its own connection reads, a key both connections read is
+// exported once, and no placeholder is left.
 func TestExportedComponentTwoLinksOnOneSocket(t *testing.T) {
 	t.Parallel()
-	app := connectedTo("dify.api", "") + "          side:\n            target: dify.console\n"
-	result := pipelinetest.Build(t, exportedBuild{provider: exportedCloudFormation, app: app, apart: true}.input(t))
 
-	producer, _ := findCfnStack(t, result.Artifacts, "dist/one")
-	exports := map[string]string{}
-	for name := range mustCfnMap(t, producer, "Outputs") {
-		output := mustCfnMap(t, mustCfnMap(t, producer, "Outputs"), name)
-		if export, linked := output["Export"].(map[string]any); linked {
-			exports[fmt.Sprint(export["Name"])] = fmt.Sprint(output["Value"])
-		}
-	}
+	sharedKey := cloudFormationReading(map[string]string{
+		"Host":     `{{ .context.uses.main.provides.host }}`,
+		"SideHost": `{{ .context.uses.side.provides.host }}`,
+	})
+	for _, tc := range []struct {
+		name       string
+		provider   exportedProvider
+		main, side string
+		publishes  map[string]string
+		exports    int
+	}{
+		{name: "two exported components, a key each", provider: exportedCloudFormation,
+			main: "dify.api", side: "dify.console", exports: 2,
+			publishes: map[string]string{"Host": "TopicName", "ConsoleHost": "Ref"}},
+		{name: "the whole component and one it exports, a key they share", provider: sharedKey,
+			main: "dify", side: "dify.api", exports: 1,
+			publishes: map[string]string{"Host": "TopicName", "SideHost": "TopicName"}},
+		{name: "the whole component twice, a key they share", provider: sharedKey,
+			main: "dify", side: "dify", exports: 1,
+			publishes: map[string]string{"Host": "TopicName", "SideHost": "TopicName"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			app := connectedTo(tc.main, "") + "          side:\n            target: " + tc.side + "\n"
+			result := pipelinetest.Build(t, exportedBuild{provider: tc.provider, app: app, apart: true}.input(t))
 
-	consumer, written := findCfnStack(t, result.Artifacts, "dist/two")
-	resources := mustCfnMap(t, consumer, "Resources")
-	for resource, want := range map[string]string{"Host": "TopicName", "ConsoleHost": "Ref"} {
-		value := mustCfnMap(t, mustCfnMap(t, mustCfnMap(t, resources, resource), "Properties"), "Value")
-		imported := fmt.Sprint(value["Fn::ImportValue"])
-		if !strings.Contains(exports[imported], want) {
-			t.Errorf("%s imports %q, which publishes %q; want the export of the value naming %s; exports: %v",
-				resource, imported, exports[imported], want, exports)
-		}
-	}
-	if strings.Contains(string(written), rendercore.CrossBoundaryLinkSentinelPrefix) {
-		t.Errorf("the consumer's output keeps a link placeholder:\n%s", written)
+			producer, _ := findCfnStack(t, result.Artifacts, "dist/one")
+			exports := exportsOf(t, producer)
+			if len(exports) != tc.exports {
+				t.Errorf("the producer exports %v; want %d export(s)", exports, tc.exports)
+			}
+			consumer, written := findCfnStack(t, result.Artifacts, "dist/two")
+			for resource, want := range tc.publishes {
+				if imported := importOf(t, consumer, resource); !strings.Contains(exports[imported], want) {
+					t.Errorf("%s imports %q, which publishes %q; want the export of the value naming %s; exports: %v",
+						resource, imported, exports[imported], want, exports)
+				}
+			}
+			if strings.Contains(string(written), rendercore.CrossBoundaryLinkSentinelPrefix) {
+				t.Errorf("the consumer's output keeps a link placeholder:\n%s", written)
+			}
+		})
 	}
 }
