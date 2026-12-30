@@ -1,17 +1,21 @@
 name: Full checks
-# A scheduled run has no inputs, so the title falls back to main as the
-# checkouts do.
-run-name: "Full checks: aggrega-hub@${{ inputs.aggrega-hub || 'main' }} aggrega-docs@${{ inputs.aggrega-docs || 'main' }}"
+# Each repository a run reads stands in the title. A scheduled run has no
+# inputs, so the title falls back to what the checkouts fall back to: main, or
+# the release go.mod requires.
+run-name: "Full checks: aggrega-hub@${{ inputs.aggrega-hub || 'main' }} aggrega-docs@${{ inputs.aggrega-docs || 'main' }} aggrega-pdk@${{ inputs.aggrega-pdk || 'go.mod' }} aggrega-abi@${{ inputs.aggrega-abi || 'go.mod' }} aggrega-schemas@${{ inputs.aggrega-schemas || 'go.mod' }} aggrega-plugins@${{ inputs.aggrega-plugins || 'main' }}"
 
 # The checks too long for every push, on GitHub-hosted runners: nightly, when
 # main has moved since the last successful run of this workflow on main, and
 # whenever started by hand. A red run is reported through GitHub's notification
 # of a failed workflow run.
 #
-# Every job reads aggrega-hub and aggrega-docs at the commit or branch the
-# inputs of those names give, main when started without them and on the nightly
-# run; the run's title names both. aggrega-pdk, aggrega-abi and aggrega-schemas
-# are read at the releases go.mod requires, and aggrega-plugins at main.
+# Each repository a run checks out beside this one has an input of its name, a
+# commit or branch every job checks it out at, and the run's title names all of
+# them. Without a value, as on the nightly run, aggrega-hub, aggrega-docs and
+# aggrega-plugins are read at main, and aggrega-pdk, aggrega-abi and
+# aggrega-schemas at the releases go.mod requires (go.mod in the title). The
+# inputs choose the checkouts the jobs read; the Go modules the module builds
+# against are always the ones go.mod requires.
 #
 #   main-moved       reads the commit the last successful run of this workflow
 #                    on main checked and, on a nightly run, skips every other
@@ -47,8 +51,9 @@ run-name: "Full checks: aggrega-hub@${{ inputs.aggrega-hub || 'main' }} aggrega-
 #                    scripts/expected-test-skips.tsv matches by package, name
 #                    and reason, and names it
 #                    (scripts/report-skipped-tests.sh).
-#   listed-skips     after every part passed, fails on a row of that list that
-#                    matched no skip in any part.
+#   listed-skips     after every part passed, runs the self-test of
+#                    scripts/report-skipped-tests.sh and fails on a row of that
+#                    list that matched no skip in any part.
 #   plugin-crates    cargo test of every Rust guest crate under plugins/, each
 #                    with the release its rust-toolchain.toml names.
 #   import-examples  every import example of aggrega-docs
@@ -84,6 +89,22 @@ on:
         default: main
       aggrega-docs:
         description: The commit or branch of aggrega-docs the jobs read
+        type: string
+        default: main
+      aggrega-pdk:
+        description: The commit or branch of aggrega-pdk to check out; empty for the release go.mod requires
+        type: string
+        default: ''
+      aggrega-abi:
+        description: The commit or branch of aggrega-abi to check out; empty for the release go.mod requires
+        type: string
+        default: ''
+      aggrega-schemas:
+        description: The commit or branch of aggrega-schemas to check out; empty for the release go.mod requires
+        type: string
+        default: ''
+      aggrega-plugins:
+        description: The commit or branch of aggrega-plugins the jobs read
         type: string
         default: main
 
@@ -251,7 +272,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-pdk
-          ref: ${{ steps.siblings.outputs.pdk }}
+          ref: ${{ inputs.aggrega-pdk || steps.siblings.outputs.pdk }}
           path: aggrega-pdk
           persist-credentials: false
 
@@ -259,7 +280,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-abi
-          ref: ${{ steps.siblings.outputs.abi }}
+          ref: ${{ inputs.aggrega-abi || steps.siblings.outputs.abi }}
           path: aggrega-abi
           persist-credentials: false
 
@@ -267,7 +288,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-schemas
-          ref: ${{ steps.siblings.outputs.schemas }}
+          ref: ${{ inputs.aggrega-schemas || steps.siblings.outputs.schemas }}
           path: aggrega-schemas
           persist-credentials: false
 
@@ -277,7 +298,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-plugins
-          ref: main
+          ref: ${{ inputs.aggrega-plugins || 'main' }}
           path: aggrega-plugins
           persist-credentials: false
 
@@ -290,9 +311,9 @@ jobs:
 
       - name: Install binaryen and extism-js
         # What the TypeScript example builds run beside Node, each at the
-        # release the plugin kit is built with and checked against its SHA-256
-        # (binaryen's archive; the extism-js binary, as
-        # third-party/toolchain/extism-js.tsv records it).
+        # release the plugin kit is built with and checked against its SHA-256:
+        # binaryen's archive against the digest written here, the extism-js
+        # binary against its row of third-party/toolchain/extism-js.tsv.
         run: |
           set -euo pipefail
           tools="$RUNNER_TEMP/tools"
@@ -301,10 +322,17 @@ jobs:
             https://github.com/WebAssembly/binaryen/releases/download/version_129/binaryen-version_129-x86_64-linux.tar.gz
           echo "50b9fa62b9abea752da92ec57e0c555fee578760cd237c40107957715d2976ba  $RUNNER_TEMP/binaryen.tar.gz" | sha256sum -c -
           tar -C "$tools" --strip-components=1 -xzf "$RUNNER_TEMP/binaryen.tar.gz"
+          release=v1.6.0
+          table=aggrega-cli/third-party/toolchain/extism-js.tsv
+          sha="$(awk -F'\t' -v tag="$release" '$1 == tag && $2 == "x86_64-linux" { print $3 }' "$table")"
+          if [ -z "$sha" ]; then
+            echo "::error::$table has no row for extism-js $release on x86_64-linux"
+            exit 1
+          fi
           curl -fsSL -o "$RUNNER_TEMP/extism-js.gz" \
-            https://github.com/extism/js-pdk/releases/download/v1.6.0/extism-js-x86_64-linux-v1.6.0.gz
+            "https://github.com/extism/js-pdk/releases/download/$release/extism-js-x86_64-linux-$release.gz"
           gunzip -c "$RUNNER_TEMP/extism-js.gz" > "$tools/bin/extism-js"
-          echo "a843ba962f99b4c8cc6cee1e46f2aeb58db39125c7a662a6636276112b4db441  $tools/bin/extism-js" | sha256sum -c -
+          echo "$sha  $tools/bin/extism-js" | sha256sum -c -
           chmod +x "$tools/bin/extism-js"
           echo "$tools/bin" >> "$GITHUB_PATH"
 
@@ -410,6 +438,10 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Hold the skip report to its self-test
+        # A report that stopped failing would leave every part green.
+        run: scripts/report-skipped-tests.sh --self-test
+
       - name: Take the rows each part used
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -481,7 +513,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-pdk
-          ref: ${{ steps.siblings.outputs.pdk }}
+          ref: ${{ inputs.aggrega-pdk || steps.siblings.outputs.pdk }}
           path: aggrega-pdk
           persist-credentials: false
 
@@ -489,7 +521,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-abi
-          ref: ${{ steps.siblings.outputs.abi }}
+          ref: ${{ inputs.aggrega-abi || steps.siblings.outputs.abi }}
           path: aggrega-abi
           persist-credentials: false
 
