@@ -1,9 +1,17 @@
 name: Full checks
+# A scheduled run has no inputs, so the title falls back to main as the
+# checkouts do.
+run-name: "Full checks: aggrega-hub@${{ inputs.aggrega-hub || 'main' }} aggrega-docs@${{ inputs.aggrega-docs || 'main' }}"
 
 # The checks too long for every push, on GitHub-hosted runners: nightly, when
 # main has moved since the last successful run of this workflow on main, and
 # whenever started by hand. A red run is reported through GitHub's notification
 # of a failed workflow run.
+#
+# Every job reads aggrega-hub and aggrega-docs at the commit or branch the
+# inputs of those names give, main when started without them and on the nightly
+# run; the run's title names both. aggrega-pdk and aggrega-abi are read at the
+# releases go.mod requires.
 #
 #   main-moved       reads the commit the last successful run of this workflow
 #                    on main checked and, on a nightly run, skips every other
@@ -20,9 +28,9 @@ name: Full checks
 #                    hands the guests, their entities and the binary to the
 #                    jobs below.
 #   test             every test of the module, in six parts side by side, with
-#                    the guests in place and aggrega-hub, aggrega-docs, and
-#                    aggrega-pdk and aggrega-abi at the releases go.mod requires,
-#                    checked out beside this repository, as the README's Testing
+#                    the guests in place and aggrega-hub, aggrega-docs,
+#                    aggrega-pdk and aggrega-abi checked out beside this
+#                    repository, as the README's Testing
 #                    section describes. Three parts are package groups: cmd
 #                    holds the largest package on its own; compiler holds the
 #                    compiler, the import, language-server and serve packages
@@ -34,6 +42,12 @@ name: Full checks
 #                    integration-tagged tests, which run one after another, as
 #                    scripts/select-integration-tests.sh selects them, so the
 #                    untagged tests in their packages do not run twice.
+#                    A part fails on a skipped test that no row of
+#                    scripts/expected-test-skips.tsv matches by package, name
+#                    and reason, and names it
+#                    (scripts/report-skipped-tests.sh).
+#   listed-skips     after every part passed, fails on a row of that list that
+#                    matched no skip in any part.
 #   plugin-crates    cargo test of every Rust guest crate under plugins/, each
 #                    with the release its rust-toolchain.toml names.
 #   import-examples  every import example of aggrega-docs
@@ -62,6 +76,15 @@ on:
   schedule:
     - cron: '17 2 * * *'
   workflow_dispatch:
+    inputs:
+      aggrega-hub:
+        description: The commit or branch of aggrega-hub the jobs read
+        type: string
+        default: main
+      aggrega-docs:
+        description: The commit or branch of aggrega-docs the jobs read
+        type: string
+        default: main
 
 permissions: {}
 
@@ -131,7 +154,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-hub
-          ref: main
+          ref: ${{ inputs.aggrega-hub || 'main' }}
           path: aggrega-hub
           persist-credentials: false
 
@@ -210,7 +233,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-hub
-          ref: main
+          ref: ${{ inputs.aggrega-hub || 'main' }}
           path: aggrega-hub
           persist-credentials: false
 
@@ -218,7 +241,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-docs
-          ref: main
+          ref: ${{ inputs.aggrega-docs || 'main' }}
           path: aggrega-docs
           persist-credentials: false
 
@@ -301,15 +324,62 @@ jobs:
           go test -count=1 -run '^$' "${packages[@]}"
 
       - name: Run the tests
+        # pipefail keeps go test's failure; the script fails on a failed
+        # package too, and on a skip the expected list does not hold.
         working-directory: aggrega-cli
+        env:
+          PART: ${{ matrix.part }}
         run: |
           set -euo pipefail
           mapfile -t packages < "$RUNNER_TEMP/packages"
           run="$(cat "$RUNNER_TEMP/run")"
           if [ -n "$run" ]; then
-            go test -tags integration -count=1 -p 2 -timeout 120m -run "$run" "${packages[@]}"
+            flags=(-tags integration -timeout 120m -run "$run")
           else
-            go test -count=1 -p 2 -timeout 90m "${packages[@]}"
+            flags=(-timeout 90m)
+          fi
+          go test -json -count=1 -p 2 "${flags[@]}" "${packages[@]}" \
+            | scripts/report-skipped-tests.sh --part "$PART" \
+                --expected scripts/expected-test-skips.tsv --used "$RUNNER_TEMP/used-skips"
+
+      - name: Hand the rows of the expected list this part used to listed-skips
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: used-skips-${{ matrix.part }}
+          path: ${{ runner.temp }}/used-skips
+          retention-days: 1
+          if-no-files-found: error
+
+  listed-skips:
+    name: Fail on an expected skip that no part met
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the CLI
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Take the rows each part used
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: used-skips-*
+          path: ${{ runner.temp }}/used-skips
+
+      - name: Compare the expected list with the rows the parts used
+        # grep exits 1 when it selects no line, which is not a failure here.
+        run: |
+          set -euo pipefail
+          find "$RUNNER_TEMP/used-skips" -type f -exec cat {} + > "$RUNNER_TEMP/used"
+          { grep -vE '^(#|[[:space:]]*$)' scripts/expected-test-skips.tsv || [ "$?" = 1 ]; } > "$RUNNER_TEMP/listed"
+          { grep -vxF -f "$RUNNER_TEMP/used" "$RUNNER_TEMP/listed" || [ "$?" = 1 ]; } > "$RUNNER_TEMP/unused"
+          if [ -s "$RUNNER_TEMP/unused" ]; then
+            echo "::error::rows of scripts/expected-test-skips.tsv that no test of any part used: remove them"
+            cat "$RUNNER_TEMP/unused"
+            exit 1
           fi
 
   lean-model:
@@ -348,7 +418,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-hub
-          ref: main
+          ref: ${{ inputs.aggrega-hub || 'main' }}
           path: aggrega-hub
           persist-credentials: false
 
@@ -356,7 +426,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-docs
-          ref: main
+          ref: ${{ inputs.aggrega-docs || 'main' }}
           path: aggrega-docs
           persist-credentials: false
 
@@ -466,7 +536,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-docs
-          ref: main
+          ref: ${{ inputs.aggrega-docs || 'main' }}
           path: aggrega-docs
           persist-credentials: false
 
@@ -474,7 +544,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-hub
-          ref: main
+          ref: ${{ inputs.aggrega-hub || 'main' }}
           path: aggrega-hub
           persist-credentials: false
 
@@ -517,7 +587,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-docs
-          ref: main
+          ref: ${{ inputs.aggrega-docs || 'main' }}
           path: aggrega-docs
           persist-credentials: false
 
@@ -525,7 +595,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: aggrega-ai/aggrega-hub
-          ref: main
+          ref: ${{ inputs.aggrega-hub || 'main' }}
           path: aggrega-hub
           persist-credentials: false
 

@@ -1,0 +1,3 @@
+# The tests of this module that may skip on a hosted Linux runner, as
+# scripts/report-skipped-tests.sh reads them (--help gives the columns).
+# package	test	part of the reason	why the skip is right on a hosted Linux runner
