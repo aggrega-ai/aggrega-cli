@@ -201,6 +201,25 @@ the repository and what the test reads from it. A sibling that is present but
 lacks what the test reads fails the test. Full coverage needs all of them
 present.
 
+Besides Go, the tests run `git` and `bash`. Regenerate the embedded guests
+before running them, as [Building](#building) says: without them, tests that read
+a guest skip or fail.
+
+Tests also build Rust guests, with `cargo` from [rustup](https://rustup.rs). A
+crate with no `rust-toolchain.toml`, such as some of the plugin kit's Rust
+examples, builds with the default toolchain, which has to be 1.85 (the plugin
+kit's minimum) or later and have both WebAssembly targets. This sets such a
+default:
+
+```bash
+rustup toolchain install 1.85 --profile minimal --target wasm32-unknown-unknown --target wasm32-wasip1
+rustup default 1.85
+```
+
+Every other crate builds with the release its `rust-toolchain.toml` names. Run
+`rustup toolchain install` in each directory holding one, under `plugins/` here
+and in `aggrega-pdk`, to install that release with its targets.
+
 Some tests build the plugin kit's TypeScript examples. Those builds need Node
 with npm, `wasm-merge` and `wasm-opt` from
 [binaryen](https://github.com/WebAssembly/binaryen), and
