@@ -10,8 +10,8 @@ run-name: "Full checks: aggrega-hub@${{ inputs.aggrega-hub || 'main' }} aggrega-
 #
 # Every job reads aggrega-hub and aggrega-docs at the commit or branch the
 # inputs of those names give, main when started without them and on the nightly
-# run; the run's title names both. aggrega-pdk and aggrega-abi are read at the
-# releases go.mod requires.
+# run; the run's title names both. aggrega-pdk, aggrega-abi and aggrega-schemas
+# are read at the releases go.mod requires, and aggrega-plugins at main.
 #
 #   main-moved       reads the commit the last successful run of this workflow
 #                    on main checked and, on a nightly run, skips every other
@@ -28,10 +28,11 @@ run-name: "Full checks: aggrega-hub@${{ inputs.aggrega-hub || 'main' }} aggrega-
 #                    hands the guests, their entities and the binary to the
 #                    jobs below.
 #   test             every test of the module, in six parts side by side, with
-#                    the guests in place and aggrega-hub, aggrega-docs,
-#                    aggrega-pdk and aggrega-abi checked out beside this
-#                    repository, as the README's Testing
-#                    section describes. Three parts are package groups: cmd
+#                    the guests in place, with aggrega-hub, aggrega-docs,
+#                    aggrega-pdk, aggrega-abi, aggrega-schemas and
+#                    aggrega-plugins checked out beside this repository, and
+#                    with Node, binaryen and extism-js installed for the plugin
+#                    kit's TypeScript examples. Three parts are package groups: cmd
 #                    holds the largest package on its own; compiler holds the
 #                    compiler, the import, language-server and serve packages
 #                    and the plugins' shared code; rest holds every other
@@ -219,15 +220,16 @@ jobs:
           go-version-file: aggrega-cli/go.mod
           cache: false
 
-      - name: Read the aggrega-pdk and aggrega-abi releases go.mod requires
-        # The tests read the plugin kit's examples and the shared wire vectors
-        # at the release of each this module builds against.
+      - name: Read the sibling releases go.mod requires
+        # The tests read the plugin kit's examples, the shared wire vectors and
+        # the schemas at the release of each this module builds against.
         id: siblings
         working-directory: aggrega-cli
         run: |
           set -euo pipefail
           echo "pdk=$(go list -m -f '{{.Version}}' github.com/aggrega-ai/aggrega-pdk/go)" >> "$GITHUB_OUTPUT"
           echo "abi=$(go list -m -f '{{.Version}}' github.com/aggrega-ai/aggrega-abi/go)" >> "$GITHUB_OUTPUT"
+          echo "schemas=$(go list -m -f '{{.Version}}' github.com/aggrega-ai/aggrega-schemas)" >> "$GITHUB_OUTPUT"
 
       - name: Check out aggrega-hub beside it
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -260,6 +262,51 @@ jobs:
           ref: ${{ steps.siblings.outputs.abi }}
           path: aggrega-abi
           persist-credentials: false
+
+      - name: Check out aggrega-schemas beside it
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: aggrega-ai/aggrega-schemas
+          ref: ${{ steps.siblings.outputs.schemas }}
+          path: aggrega-schemas
+          persist-credentials: false
+
+      - name: Check out aggrega-plugins beside it
+        # A test holds the artifact file names its publishing script gives to
+        # the ones the compiler looks for.
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: aggrega-ai/aggrega-plugins
+          ref: main
+          path: aggrega-plugins
+          persist-credentials: false
+
+      - name: Set up Node
+        # The tests build the plugin kit's TypeScript examples.
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Install binaryen and extism-js
+        # What the TypeScript example builds run beside Node, each at the
+        # release the plugin kit is built with and checked against its SHA-256
+        # (binaryen's archive; the extism-js binary, as
+        # third-party/toolchain/extism-js.tsv records it).
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/tools"
+          mkdir -p "$tools/bin"
+          curl -fsSL -o "$RUNNER_TEMP/binaryen.tar.gz" \
+            https://github.com/WebAssembly/binaryen/releases/download/version_129/binaryen-version_129-x86_64-linux.tar.gz
+          echo "50b9fa62b9abea752da92ec57e0c555fee578760cd237c40107957715d2976ba  $RUNNER_TEMP/binaryen.tar.gz" | sha256sum -c -
+          tar -C "$tools" --strip-components=1 -xzf "$RUNNER_TEMP/binaryen.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/extism-js.gz" \
+            https://github.com/extism/js-pdk/releases/download/v1.6.0/extism-js-x86_64-linux-v1.6.0.gz
+          gunzip -c "$RUNNER_TEMP/extism-js.gz" > "$tools/bin/extism-js"
+          echo "a843ba962f99b4c8cc6cee1e46f2aeb58db39125c7a662a6636276112b4db441  $tools/bin/extism-js" | sha256sum -c -
+          chmod +x "$tools/bin/extism-js"
+          echo "$tools/bin" >> "$GITHUB_PATH"
 
       - name: Install the Rust toolchains the tests build with
         # The kits' 1.85 floor with both WebAssembly targets as the default, for

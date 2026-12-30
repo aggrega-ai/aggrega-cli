@@ -1,3 +1,15 @@
 # The tests of this module that may skip on a hosted Linux runner, as
 # scripts/report-skipped-tests.sh reads them (--help gives the columns).
 # package	test	part of the reason	why the skip is right on a hosted Linux runner
+github.com/aggrega-ai/aggrega-cli/internal/compiler/jsonpatch	TestUpstreamConformance/*	disabled upstream	The vendored JSON Patch suite marks the case disabled.
+github.com/aggrega-ai/aggrega-cli/internal/compiler/jsonpatch	TestUpstreamConformance/*	out of domain: non-object document or result root	The patcher works on objects only; the case has another root, on every machine.
+github.com/aggrega-ai/aggrega-cli/internal/compiler/rendercore	TestStockYAMLCodecConformance/*	halt case:	The case expects the codec to refuse, so there is no output to compare.
+github.com/aggrega-ai/aggrega-cli/plugins/internal/helmchartcore	TestHelmChartCodecConformance/*	halt case:	The case expects the codec to refuse, so there is no output to compare.
+github.com/aggrega-ai/aggrega-cli/internal/opsurface	TestTheBoundReportsItsOwnReach/a_surface_with_rows_names_them_and_disclaims_them	the bound excuses nothing	The table of excused operations in the source is empty; no machine differs.
+github.com/aggrega-ai/aggrega-cli/internal/opsurface	TestTheExportedCheckReadsTheRealBound	the bound is empty	The table of excused operations in the source is empty; no machine differs.
+github.com/aggrega-ai/aggrega-cli/internal/mcp	TestCommandRunnerChildReportsItsFolder	run only as the child	A helper process another test starts; it does nothing when run on its own.
+github.com/aggrega-ai/aggrega-cli/internal/wasm	TestCompileCacheWorker	not a compile-cache worker invocation	A helper process other tests start; it does nothing when run on its own.
+github.com/aggrega-ai/aggrega-cli/internal/wasm	TestCompileLockWorker	not a compile-lock worker invocation	A helper process other tests start; it does nothing when run on its own.
+github.com/aggrega-ai/aggrega-cli/internal/wasm	TestCrossProcessDiskCacheWorker	not a cross-process cache worker invocation	A helper process another test starts; it does nothing when run on its own.
+github.com/aggrega-ai/aggrega-cli/internal/wasm	TestFirstLoadsOfAGuestFromDiskTakeTurnsWorker	not a first-load worker invocation	A helper process another test starts; it does nothing when run on its own.
+github.com/aggrega-ai/aggrega-cli/pkg/workspaceconfig	TestResolveCatalogDirsNamesADirectoryOnce/a_flag_naming_it_in_another_case,_where_the_file_system_folds_case	this file system distinguishes case	The runner file system is case-sensitive; the case is about one that folds case.
