@@ -177,7 +177,9 @@ func TestAHelmRepositoryIsFetchedWithEachRequestsOwnHostCredential(t *testing.T)
 
 // TestAFetchStatusIsReadAfterTheURLNotFromIt holds that the status of a failed
 // fetch is read from what follows the URL in the getter's report, so a URL whose
-// port holds the digits of another status is not mistaken for it.
+// port holds the digits of another status is not mistaken for it, and that a
+// report carrying no status, a connection that was never answered, is read as an
+// unreachable network whatever digits its address holds.
 //
 // A planted defect makes this fail: read the status digits anywhere in the report.
 func TestAFetchStatusIsReadAfterTheURLNotFromIt(t *testing.T) {
@@ -192,6 +194,10 @@ func TestAFetchStatusIsReadAfterTheURLNotFromIt(t *testing.T) {
 			sourceresolver.ErrFetchUnauthorized()},
 		{"a 404 from a port holding 401", "failed to fetch http://127.0.0.1:44013/charts/index.yaml : 404 Not Found",
 			sourceresolver.ErrFetchNotFound()},
+		{"a refused connection to a port holding 404", `Get "http://127.0.0.1:40412/charts/index.yaml": dial tcp 127.0.0.1:40412: connect: connection refused`,
+			sourceresolver.ErrFetchNetworkUnreachable()},
+		{"an unknown host whose name holds 401", `Get "https://charts-401.example.com/index.yaml": dial tcp: lookup charts-401.example.com: no such host`,
+			sourceresolver.ErrFetchNetworkUnreachable()},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			if err := mapHTTPError(spec, errors.New(row.report)); !errors.Is(err, row.want) {

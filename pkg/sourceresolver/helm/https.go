@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"helm.sh/helm/v4/pkg/getter"
@@ -374,32 +375,29 @@ func (e *indexMissError) Error() string {
 
 func (e *indexMissError) Unwrap() error { return e.cause }
 
+// fetchStatus reads the HTTP status out of the report of Helm's HTTP getter,
+// which wraps an answer other than 200 as "failed to fetch <url> : <status>".
+var fetchStatus = regexp.MustCompile(`failed to fetch \S+ : (\d{3})\b`)
+
 // mapHTTPError maps a raw helm getter / index-parse error to a
-// sourceresolver-wrapped sentinel. Helm getter's HTTPGetter wraps
-// HTTP-status errors with "failed to fetch <url> : <status>"; we
-// match against the textual fragments because the wrapped error
-// chain doesn't expose typed status codes. The status is read from
-// after the URL, so a URL whose port or path holds the digits of a
-// status is not mistaken for that status.
+// sourceresolver-wrapped sentinel. The wrapped error chain exposes no typed
+// status code, so the status is read from the getter's report, after the URL:
+// digits in the URL's host, port or path are never read as a status. An error
+// that reports no status is a server that was never reached.
 func mapHTTPError(spec sourceresolver.SourceSpec, err error) error {
 	var miss *indexMissError
 	if errors.As(err, &miss) {
 		return sourceresolver.Wrap(spec, sourceresolver.ErrFetchNotFound(), err)
 	}
-	msg := err.Error()
-	status := msg
-	if i := strings.LastIndex(msg, " : "); i >= 0 {
-		status = msg[i+len(" : "):]
+	var status string
+	if m := fetchStatus.FindStringSubmatch(err.Error()); m != nil {
+		status = m[1]
 	}
-	switch {
-	case strings.Contains(status, "404"):
+	switch status {
+	case "404":
 		return sourceresolver.Wrap(spec, sourceresolver.ErrFetchNotFound(), err)
-	case strings.Contains(status, "401"), strings.Contains(status, "403"):
+	case "401", "403":
 		return sourceresolver.Wrap(spec, sourceresolver.ErrFetchUnauthorized(), err)
-	case strings.Contains(msg, "no such host"),
-		strings.Contains(msg, "connection refused"),
-		strings.Contains(msg, "i/o timeout"):
-		return sourceresolver.Wrap(spec, sourceresolver.ErrFetchNetworkUnreachable(), err)
 	default:
 		return sourceresolver.Wrap(spec, sourceresolver.ErrFetchNetworkUnreachable(), err)
 	}

@@ -147,7 +147,7 @@ func TestHTTPSResolveRepoRootMissingChart(t *testing.T) {
 func TestHTTPSResolveGetterNotFound(t *testing.T) {
 	t.Parallel()
 	a := &httpsAdapter{
-		getter: &fakeGetter{err: errors.New(`failed to fetch: 404 Not Found`)},
+		getter: &fakeGetter{err: errors.New(`failed to fetch https://charts.example.com/missing.tgz : 404 Not Found`)},
 	}
 	_, err := a.Resolve(context.Background(), sourceresolver.SourceSpec{
 		Kind:          KindHTTPS,
@@ -164,7 +164,7 @@ func TestHTTPSResolveGetterNotFound(t *testing.T) {
 func TestHTTPSResolveGetterUnauthorized(t *testing.T) {
 	t.Parallel()
 	a := &httpsAdapter{
-		getter: &fakeGetter{err: errors.New(`failed to fetch: 401 Unauthorized`)},
+		getter: &fakeGetter{err: errors.New(`failed to fetch https://charts.example.com/private.tgz : 401 Unauthorized`)},
 	}
 	_, err := a.Resolve(context.Background(), sourceresolver.SourceSpec{
 		Kind:          KindHTTPS,
