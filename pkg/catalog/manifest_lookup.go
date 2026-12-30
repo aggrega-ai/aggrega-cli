@@ -724,7 +724,7 @@ func (c *Catalog) embeddedPluginByURI(uri string) (types.Plugin, bool) {
 	if !c.resolveEmbeddedProviders {
 		return types.Plugin{}, false
 	}
-	embeds, _ := embeddedPluginEntities()
+	embeds, _ := resolver.EmbeddedPluginEntities()
 	if len(embeds) == 0 {
 		return types.Plugin{}, false
 	}

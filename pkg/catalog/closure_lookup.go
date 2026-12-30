@@ -651,7 +651,7 @@ func (l *catalogLookup) embeddedPluginEntity(uri, kindHint string) (closure.Reso
 		return closure.Resolution{}, false
 	}
 	identity, requested, hasVersion := resolver.SplitVersionedURI(uri)
-	embeds, _ := embeddedPluginEntities()
+	embeds, _ := resolver.EmbeddedPluginEntities()
 	for _, p := range embeds {
 		if plugintype.Type(p.Metadata.PluginType) != plugintype.Provider {
 			continue

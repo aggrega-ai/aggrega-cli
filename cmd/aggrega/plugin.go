@@ -441,7 +441,7 @@ func resolvePluginURIIn(uri string, in pluginResolutionInputs) (pluginpath.Resol
 			if !ok {
 				return "", nil, nil, nil, false
 			}
-			return entity.ArtifactReference(), resolver.PluginContractClaim(entity), resolver.PluginRuntimeLimits(entity, in.runtime), resolver.PluginCommandsMirror(entity), true
+			return entity.ArtifactReference(), resolver.LoadedPluginClaim(entity), resolver.PluginRuntimeLimits(entity, in.runtime), resolver.PluginCommandsMirror(entity), true
 		}, cascade.Resolve, pluginpath.SurfacePermissive)
 		resolved, err := front(uri)
 		if err == nil {

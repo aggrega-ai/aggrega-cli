@@ -1834,7 +1834,7 @@ func buildEntityPluginLookup(inputs Inputs, catalogLookup resolver.CatalogLookup
 		if !ok {
 			return "", nil, nil, nil, false
 		}
-		return entity.ArtifactReference(), resolver.PluginContractClaim(entity), resolver.PluginRuntimeLimits(entity, inputs.WorkspaceConfig.Plugins.Runtime), resolver.PluginCommandsMirror(entity), true
+		return entity.ArtifactReference(), resolver.LoadedPluginClaim(entity), resolver.PluginRuntimeLimits(entity, inputs.WorkspaceConfig.Plugins.Runtime), resolver.PluginCommandsMirror(entity), true
 	}, cascade, pluginpath.SurfaceEntityOnly)
 }
 

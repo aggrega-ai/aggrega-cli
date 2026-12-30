@@ -670,7 +670,7 @@ func ResolveLinterPlugins(cliFlag string, wsCfg workspaceconfig.Config, trusted 
 		if !ok {
 			return "", nil, nil, nil, false
 		}
-		return entity.ArtifactReference(), resolver.PluginContractClaim(entity), resolver.PluginRuntimeLimits(entity, wsCfg.Plugins.Runtime), resolver.PluginCommandsMirror(entity), true
+		return entity.ArtifactReference(), resolver.LoadedPluginClaim(entity), resolver.PluginRuntimeLimits(entity, wsCfg.Plugins.Runtime), resolver.PluginCommandsMirror(entity), true
 	}, cascade.Resolve, pluginpath.SurfacePermissive)
 
 	// Verdict socket: an entity-URI that the pinned / Tier-1 cascade does not

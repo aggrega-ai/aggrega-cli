@@ -698,7 +698,7 @@ func parserSeam(inputs Inputs, catalogLookup resolver.CatalogLookup) (parsersock
 		if err != nil {
 			return wasm.PluginSpec{}, err
 		}
-		resolved.Contract = resolver.PluginContractClaim(p)
+		resolved.Contract = resolver.LoadedPluginClaim(p)
 		resolved.Limits = resolver.PluginRuntimeLimits(p, inputs.WorkspaceConfig.Plugins.Runtime)
 		return resolver.PluginSpec(pluginRefName(p.Coordinate()), resolved), nil
 	}

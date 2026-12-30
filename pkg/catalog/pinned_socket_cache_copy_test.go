@@ -11,6 +11,7 @@ import (
 	"github.com/aggrega-ai/aggrega-cli/pkg/closure"
 	"github.com/aggrega-ai/aggrega-cli/pkg/oci"
 	"github.com/aggrega-ai/aggrega-cli/pkg/plugintype"
+	"github.com/aggrega-ai/aggrega-cli/pkg/resolver"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/embeddedentities"
 )
@@ -114,7 +115,7 @@ func TestAPinnedSocketEntityTheBinaryCarriesResolvesFromTheBinaryOverItsCachedCo
 func embeddedGovernanceEntity(t *testing.T) (identity, version string, raw []byte) {
 	t.Helper()
 	embeddedentities.Require(t)
-	embeds, _ := embeddedPluginEntities()
+	embeds, _ := resolver.EmbeddedPluginEntities()
 	for _, p := range embeds {
 		if plugintype.Type(p.Metadata.PluginType) != plugintype.Governance || p.Metadata.Version == "" {
 			continue

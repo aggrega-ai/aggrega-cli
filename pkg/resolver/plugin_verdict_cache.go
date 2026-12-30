@@ -242,7 +242,7 @@ func ResolveVerdictPluginFromCache(sources VerdictPluginTierSources, trusted Ver
 			artifactRef, resolved.Tier.Source(), oci.ErrFetchIntegrity())
 	}
 	resolved.Version = entity.Metadata.Version
-	resolved.Contract = PluginContractClaim(entity)
+	resolved.Contract = LoadedPluginClaim(entity)
 	resolved.Limits = PluginRuntimeLimits(entity, runtime)
 	return resolved, nil
 }
