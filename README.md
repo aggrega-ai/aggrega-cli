@@ -174,9 +174,10 @@ go test -tags=integration ./...
 ```
 
 Some tests in both suites also read a companion repository: the standard
-catalog, the worked examples, the plugin kit's examples or the shared ABI wire
-vectors. They expect it checked out **as a sibling directory** next to this one,
-under its repository name, which is load-bearing:
+catalog, the worked examples, the plugin kit's examples, the shared ABI wire
+vectors, the schemas or the plugin publishing script. They expect it checked out
+**as a sibling directory** next to this one, under its repository name, which is
+load-bearing:
 
 ```text
 <parent>/
@@ -185,16 +186,26 @@ under its repository name, which is load-bearing:
   aggrega-docs/    # the language-reference worked examples
   aggrega-pdk/     # the plugin kit examples some fixtures are built from
   aggrega-abi/     # the shared wire vectors and the generated guest codecs
+  aggrega-schemas/ # the JSON Schemas the validation tests compare
+  aggrega-plugins/ # the publishing script whose artifact file names a test compares
 ```
 
-Check out `aggrega-pdk` and `aggrega-abi` at the release tag of the version
-`go.mod` requires of their Go modules (`github.com/aggrega-ai/aggrega-pdk/go`
-and `github.com/aggrega-ai/aggrega-abi/go`), so the examples and vectors the
-tests read match the code this module builds against.
+Check out `aggrega-pdk`, `aggrega-abi` and `aggrega-schemas` at the release tag
+of the version `go.mod` requires of their Go modules
+(`github.com/aggrega-ai/aggrega-pdk/go`, `github.com/aggrega-ai/aggrega-abi/go`
+and `github.com/aggrega-ai/aggrega-schemas`), so the examples, vectors and
+schemas the tests read match the code this module builds against.
 
 A test that needs a sibling skips when it is absent, and its skip message names
 the repository and what the test reads from it. A sibling that is present but
-lacks what the test reads fails the test. Full coverage needs all four present.
+lacks what the test reads fails the test. Full coverage needs all of them
+present.
+
+Some tests build the plugin kit's TypeScript examples. Those builds need Node
+with npm, `wasm-merge` and `wasm-opt` from
+[binaryen](https://github.com/WebAssembly/binaryen), and
+[`extism-js`](https://github.com/extism/js-pdk) on `PATH`; without them the
+tests skip, naming what is missing.
 
 The Plugin entities of the core plugins the binary embeds are generated from the
 plugin overlays in `aggrega-hub`, by `scripts/gen-embedded-plugin-entities.sh`,
