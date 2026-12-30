@@ -19,19 +19,26 @@
 #   aggrega-pdk       github.com/aggrega-ai/aggrega-pdk/go at PATH/go
 #   aggrega-abi       github.com/aggrega-ai/aggrega-abi/go at PATH/go
 #
-# --show prints, for each of the three modules, the version go.mod requires and
-# the directory go reads it from under the GOWORK of the environment, and fails
-# when a named repository's module is read from anywhere but its checkout.
+# --github-env is the same for a step of a GitHub Actions job, and reads what it
+# is given from the environment: SIBLING_SCHEMAS, SIBLING_PDK and SIBLING_ABI,
+# each non-empty when the run names that repository, whose checkout then stands in
+# GITHUB_WORKSPACE under the repository's name. It writes the workspace under
+# RUNNER_TEMP, prints for each of the three modules the version go.mod requires
+# and the directory go reads it from, fails when a named repository's module is
+# read from anywhere but its checkout, and only then appends GOWORK to the file
+# GITHUB_ENV names, which the job's later steps run with. With none of the three
+# set it does nothing.
 #
 # Usage:
 #   scripts/sibling-workspace.sh DIR REPOSITORY=PATH [REPOSITORY=PATH ...]
-#   scripts/sibling-workspace.sh --show REPOSITORY=PATH [REPOSITORY=PATH ...]
+#   scripts/sibling-workspace.sh --github-env
 #   scripts/sibling-workspace.sh --self-test
 #   scripts/sibling-workspace.sh --help
 #
-# Exit status: 0 the file is written, or every named module is read from its
-# checkout; 1 --show found one that is not, or go could not say; 2 no repository
-# named, an unknown one, one named twice, a PATH holding no such module, or an
+# Exit status: 0 the file is written, or --github-env was given no repository;
+# 1 --github-env found a named module read from elsewhere, or go could not say;
+# 2 no repository named to DIR, an unknown one, one named twice, a PATH or a
+# checkout holding no such module, an environment --github-env cannot use, or an
 # argument it cannot use, with nothing written.
 set -euo pipefail
 
@@ -84,10 +91,10 @@ read_siblings() {
   done
 }
 
+# write_workspace DIR — write DIR/go.work from what read_siblings filled, and
+# print its path.
 write_workspace() {
   local dir="$1" name version file
-  shift
-  read_siblings "$@"
   # go refuses a workspace whose go line is below that of a module it takes.
   version="$(
     {
@@ -106,14 +113,15 @@ write_workspace() {
   echo "$file"
 }
 
-show() {
+# show_modules — where go reads each module under GOWORK; fails when one that
+# read_siblings filled is read from anywhere but its checkout.
+show_modules() {
   local name module version dir status=0
-  read_siblings "$@"
-  echo "GOWORK=${GOWORK:-}"
+  echo "GOWORK=$GOWORK"
   for name in "${repositories[@]}"; do
     module="$(module_of "$name")"
-    version="$(go -C "$root" list -m -f '{{.Version}}' "$module")" || exit 1
-    dir="$(go -C "$root" list -m -f '{{.Dir}}' "$module")" || exit 1
+    version="$(go -C "$root" list -m -f '{{.Version}}' "$module")" || return 1
+    dir="$(go -C "$root" list -m -f '{{.Dir}}' "$module")" || return 1
     echo "go list -m: $module $version ${dir:-(not downloaded)}"
     if [ -n "${checkout[$name]:-}" ] && [ "$dir" != "${checkout[$name]}" ]; then
       echo "sibling-workspace: $module is not read from ${checkout[$name]}" >&2
@@ -121,6 +129,26 @@ show() {
     fi
   done
   return "$status"
+}
+
+github_env() {
+  local name variable file given=()
+  for name in "${repositories[@]}"; do
+    variable="SIBLING_${name#aggrega-}"
+    variable="${variable^^}"
+    [ -z "${!variable:-}" ] || given+=("$name")
+  done
+  [ "${#given[@]}" -gt 0 ] || return 0
+  for variable in GITHUB_ENV GITHUB_WORKSPACE RUNNER_TEMP; do
+    [ -n "${!variable:-}" ] || refuse "--github-env needs $variable, and it is unset or empty"
+  done
+  local -a arguments=()
+  for name in "${given[@]}"; do arguments+=("$name=$GITHUB_WORKSPACE/$name"); done
+  read_siblings "${arguments[@]}"
+  file="$(write_workspace "$RUNNER_TEMP/workspace")"
+  export GOWORK="$file"
+  show_modules || exit 1
+  echo "GOWORK=$file" >> "$GITHUB_ENV"
 }
 
 self_test() {
@@ -186,16 +214,46 @@ self_test() {
   else
     fail "three siblings"
   fi
-  if GOWORK="$one" run 0 --show "aggrega-abi=$dir/beside/aggrega-abi" \
-    && grep -qF "github.com/aggrega-ai/aggrega-abi/go v0.1.0 $dir/beside/aggrega-abi/go" "$dir/out"; then
-    echo "ok   show names the checkout"
+
+  # A runner as --github-env reads it: the checkouts in one folder, and the
+  # files a job's steps hand on.
+  export GITHUB_WORKSPACE="$dir/beside" RUNNER_TEMP="$dir/temp" GITHUB_ENV="$dir/github-env"
+  # runner STATUS PDK ABI SCHEMAS — --github-env with those values given.
+  runner() {
+    : > "$GITHUB_ENV"
+    rm -rf "$RUNNER_TEMP"
+    SIBLING_PDK="$2" SIBLING_ABI="$3" SIBLING_SCHEMAS="$4" run "$1" --github-env
+  }
+  untouched() { [ ! -s "$GITHUB_ENV" ] && [ ! -e "$RUNNER_TEMP/workspace" ]; }
+
+  if runner 0 '' '' '' && [ ! -s "$dir/out" ] && untouched; then
+    echo "ok   runner, no sibling given"
   else
-    fail "show names the checkout"
+    fail "runner, no sibling given"
   fi
-  if GOWORK=off run 1 --show "aggrega-abi=$dir/beside/aggrega-abi"; then
-    echo "ok   show fails on a module read from elsewhere"
+  if runner 0 '' some-commit '' && [ "$(cat "$GITHUB_ENV")" = "GOWORK=$RUNNER_TEMP/workspace/go.work" ] \
+    && reads "$RUNNER_TEMP/workspace/go.work" aggrega-abi "$dir/beside/aggrega-abi/go" \
+    && grep -qF "github.com/aggrega-ai/aggrega-abi/go v0.1.0 $dir/beside/aggrega-abi/go" "$dir/out" \
+    && grep -qF "github.com/aggrega-ai/aggrega-pdk/go v0.1.0 $dir/released/aggrega-pdk" "$dir/out"; then
+    echo "ok   runner, one sibling given"
   else
-    fail "show fails on a module read from elsewhere"
+    fail "runner, one sibling given"
+  fi
+  mv "$dir/beside/aggrega-pdk" "$dir/aside"
+  if runner 2 some-commit some-commit '' && grep -q 'holds no module' "$dir/out" && untouched; then
+    echo "ok   runner, a given sibling not checked out"
+  else
+    fail "runner, a given sibling not checked out"
+  fi
+  mv "$dir/aside" "$dir/beside/aggrega-pdk"
+  # A go that reports another directory than the workspace names.
+  mkdir -p "$dir/stub"
+  printf '#!/bin/sh\necho /elsewhere\n' > "$dir/stub/go"
+  chmod +x "$dir/stub/go"
+  if PATH="$dir/stub:$PATH" runner 1 '' some-commit '' && [ ! -s "$GITHUB_ENV" ]; then
+    echo "ok   runner, a module read from elsewhere"
+  else
+    fail "runner, a module read from elsewhere"
   fi
   refused "no repository named"
   refused "an unknown repository" "aggrega-hub=$dir/beside/aggrega-abi"
@@ -208,8 +266,13 @@ self_test() {
 case "${1:-}" in
   --help|-h) usage ;;
   --self-test) [ "$#" = 1 ] || refuse "--self-test takes no other argument"; self_test ;;
-  --show) shift; show "$@" ;;
+  --github-env) [ "$#" = 1 ] || refuse "--github-env takes no argument"; github_env ;;
   -*) refuse "unknown argument $1 (--help says what it takes)" ;;
   '') refuse "name DIR and at least one REPOSITORY=PATH (--help says which)" ;;
-  *) write_workspace "$@" ;;
+  *)
+    target="$1"
+    shift
+    read_siblings "$@"
+    write_workspace "$target"
+    ;;
 esac

@@ -33,6 +33,11 @@
 # case" or "planted case". A step that cannot run, a download, a checksum, a build
 # or the registry, exits non-zero naming why; that is never a pass.
 #
+# The aggrega of this checkout is built with the GOWORK of the environment:
+# unset, GOWORK=off, every module at the release go.mod requires; set to a
+# workspace file, the modules that workspace names. The registry program, the
+# guest and the notices generator run with GOWORK=off whatever it is.
+#
 # It needs a Go toolchain with the modules go.mod requires, the embedded guests
 # in place (scripts/build.sh writes them), curl, jq, and oras to write the planted manifest. It
 # fetches nothing but the release from GitHub and what the module proxy serves for
@@ -49,6 +54,7 @@
 set -euo pipefail
 
 CLI_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+workspace="${GOWORK:-off}"
 export GOWORK=off
 # shellcheck source-path=SCRIPTDIR source=lib/first-line.sh
 source "$CLI_ROOT/scripts/lib/first-line.sh"
@@ -117,10 +123,10 @@ export GOPATH GOMODCACHE GOCACHE
 export HOME="$TMP/home" XDG_CACHE_HOME="$TMP/cache" XDG_CONFIG_HOME="$TMP/config"
 mkdir -p "$HOME"
 
-echo "==> building the aggrega of this checkout and the registry program"
+echo "==> building the aggrega of this checkout (GOWORK=$workspace) and the registry program"
 CURRENT="$TMP/aggrega-current"
 REGISTRY="$TMP/registry"
-( cd "$CLI_ROOT" && go build -o "$CURRENT" ./cmd/aggrega ) || cannot "the build of this checkout failed"
+( cd "$CLI_ROOT" && GOWORK="$workspace" go build -o "$CURRENT" ./cmd/aggrega ) || cannot "the build of this checkout failed"
 ( cd "$CLI_ROOT" && go build -o "$REGISTRY" "$REGISTRY_PROGRAM" ) || cannot "the build of the registry program failed"
 
 echo "==> the released $RELEASE_VERSION binary for $PLATFORM, checked against $RELEASE_TAG's SHA256SUMS"

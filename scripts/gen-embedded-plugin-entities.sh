@@ -36,6 +36,10 @@
 # the offline entity view is unavailable, the same coupling the hub-catalog
 # generator already carries).
 #
+# The binary it generates with is this checkout's, built with the GOWORK of the
+# environment: unset, GOWORK=off, every module at the release go.mod requires;
+# set to a workspace file, the modules that workspace names.
+#
 # Usage:
 #   gen-embedded-plugin-entities.sh
 #
@@ -53,12 +57,13 @@ OVERLAY_DIR="$HUB/plugin-overlays"
 rows="$(core_plugin_rows)" || exit 1
 [ -d "$OVERLAY_DIR" ] || { echo "gen-embedded-plugin-entities: overlay dir not found: $OVERLAY_DIR (the overlays are read from the aggrega-hub repository checked out beside this one at $HUB; check it out there first)" >&2; exit 1; }
 
-echo "=== build aggrega (provenance version stamp) ==="
+export GOWORK="${GOWORK:-off}"
+echo "=== build aggrega (provenance version stamp, GOWORK=$GOWORK) ==="
 . scripts/lib/build-version.sh
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 BIN="$TMP/aggrega"
-GOWORK=off go build -ldflags "-X main.version=$_ver -X main.commit=$_sha" -o "$BIN" ./cmd/aggrega
+go build -ldflags "-X main.version=$_ver -X main.commit=$_sha" -o "$BIN" ./cmd/aggrega
 echo "built $BIN (version $_ver)"
 
 OUT="$TMP/catalog"
