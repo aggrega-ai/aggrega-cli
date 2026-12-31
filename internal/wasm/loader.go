@@ -67,6 +67,7 @@ import (
 
 	extism "github.com/extism/go-sdk"
 	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/experimental"
 	"github.com/tetratelabs/wazero/sys"
 
 	"github.com/aggrega-ai/aggrega-cli/internal/opprogress"
@@ -679,9 +680,11 @@ type Plugin struct {
 	// produces a zero, since effectiveTimeoutMs substitutes the platform default.
 	callTimeout time.Duration
 	// maxMemoryPages is the cap on the guest's linear memory, in pages, resolved
-	// at load from the spec or the platform default; memoryAtCap compares the
+	// at load from the spec or the platform default; memoryNearCap compares the
 	// guest's memory with it after a failed call.
 	maxMemoryPages uint32
+	// memories backs this instance's linear memories and holds their sizes.
+	memories instanceMemories
 	// hostTime accumulates the time this instance spends inside host functions
 	// during one export invocation, on the clock callUnderGuestTimeCap measures
 	// the guest in, so that time stays off the guest's ceiling. It is reset per
@@ -1055,7 +1058,8 @@ func (l *Loader) loadCore(
 	})
 	var extismPlugin *extism.Plugin
 	if err == nil {
-		extismPlugin, err = compiled.Instance(ctx, extism.PluginInstanceConfig{ModuleConfig: config.ModuleConfig})
+		extismPlugin, err = compiled.Instance(experimental.WithMemoryAllocator(ctx, &p.memories),
+			extism.PluginInstanceConfig{ModuleConfig: config.ModuleConfig})
 		if err != nil && owned {
 			_ = compiled.Close(ctx)
 		}
@@ -1605,13 +1609,16 @@ func (p *Plugin) callRaw(ctx context.Context, funcName string, input []byte) (ex
 	// where the refusals a call's fetches meet start describing that call alone.
 	ctx = contextWithCallingPlugin(ctx, p)
 	p.clearFetchRefusals()
-	atCap := false
+	var stoodAt uint64
+	nearCap := false
 	err = p.callUnderGuestTimeCap(ctx, funcName, func(ctx context.Context) error {
 		var callErr error
 		output, callErr = callWithPanicRecovery(p.name, funcName, func() ([]byte, error) {
 			code, out, e := p.plugin.CallWithContext(ctx, funcName, input)
 			if e != nil {
-				atCap = ctx.Err() == nil && p.memoryAtCap()
+				if ctx.Err() == nil {
+					stoodAt, nearCap = p.memoryNearCap()
+				}
 				return nil, fmt.Errorf("wasm: plugin %q call to %s: %w", p.name, funcName, e)
 			}
 			exitCode = code
@@ -1619,9 +1626,13 @@ func (p *Plugin) callRaw(ctx context.Context, funcName string, input []byte) (ex
 		})
 		return callErr
 	})
-	if err != nil && atCap {
-		err = fmt.Errorf("plugin %q call to %s failed with its memory at its %d-page limit (%d MiB); a plugin that "+
-			"needs more memory %s: %w", p.name, funcName, p.maxMemoryPages,
+	if err != nil && nearCap {
+		stood := fmt.Sprintf("its %d-page limit", p.maxMemoryPages)
+		if stoodAt < uint64(p.maxMemoryPages) {
+			stood = fmt.Sprintf("%d pages of %s", stoodAt, stood)
+		}
+		err = fmt.Errorf("plugin %q call to %s failed with its memory at %s (%d MiB); a plugin that "+
+			"needs more memory %s: %w", p.name, funcName, stood,
 			uint64(p.maxMemoryPages)*wasmPageBytes>>20, raisingClause("maxMemoryPages"), err)
 	}
 	if err != nil {
@@ -1630,12 +1641,15 @@ func (p *Plugin) callRaw(ctx context.Context, funcName string, input []byte) (ex
 	return exitCode, output, nil
 }
 
-// memoryAtCap reports whether the guest's linear memory stands at its page cap,
-// the one fact the host sees of a guest that reached the limit: a refused
-// memory.grow leaves no event, only a guest that then traps.
-func (p *Plugin) memoryAtCap() bool {
-	mem := p.plugin.Memory()
-	return mem != nil && p.maxMemoryPages > 0 && uint64(mem.Size()) == uint64(p.maxMemoryPages)*wasmPageBytes
+// memoryNearCap reports the pages the guest's linear memory stands at, and
+// whether that is half of its cap or more. A refused memory.grow leaves no event,
+// only a guest that then fails, and a growth that would pass the cap is refused
+// whole: the memory stays under the cap by as much as the guest asked for, which
+// for one large value is all of it at once. Half of the cap covers any single
+// growth no larger than what the guest already holds.
+func (p *Plugin) memoryNearCap() (pages uint64, near bool) {
+	pages = p.memories.guestBytes() / wasmPageBytes
+	return pages, p.maxMemoryPages > 0 && pages*2 >= uint64(p.maxMemoryPages)
 }
 
 // callWithPanicRecovery invokes f and converts any panic into an error

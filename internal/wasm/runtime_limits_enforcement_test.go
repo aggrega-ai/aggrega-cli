@@ -35,6 +35,28 @@ var growLoopWasm = []byte{
 	0x00, 0x41, 0x01, 0x36, 0x02, 0x00, 0x0c, 0x00, 0x0b, 0x41, 0x00, 0x0b,
 }
 
+// chunkGrowLoopWasm is growLoopWasm growing ten pages at a time, built by
+// wat2wasm from a WAT source that imports nothing. From its one initial page a
+// cap that is not one more than a multiple of ten refuses the last growth whole,
+// so the guest traps with its memory standing under the cap. The WAT source:
+//
+//	(module
+//	  (memory (export "memory") 1)
+//	  (func (export "grow") (result i32)
+//	    (local $base i32)
+//	    (loop $l
+//	      (local.set $base (i32.mul (memory.grow (i32.const 10)) (i32.const 65536)))
+//	      (i32.store (local.get $base) (i32.const 1))
+//	      (br $l))
+//	    (i32.const 0)))
+var chunkGrowLoopWasm = []byte{
+	0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x05, 0x01, 0x60, 0x00, 0x01, 0x7f, 0x03,
+	0x02, 0x01, 0x00, 0x05, 0x03, 0x01, 0x00, 0x01, 0x07, 0x11, 0x02, 0x06, 0x6d, 0x65, 0x6d, 0x6f,
+	0x72, 0x79, 0x02, 0x00, 0x04, 0x67, 0x72, 0x6f, 0x77, 0x00, 0x00, 0x0a, 0x1f, 0x01, 0x1d, 0x01,
+	0x01, 0x7f, 0x03, 0x40, 0x41, 0x0a, 0x40, 0x00, 0x41, 0x80, 0x80, 0x04, 0x6c, 0x21, 0x00, 0x20,
+	0x00, 0x41, 0x01, 0x36, 0x02, 0x00, 0x0c, 0x00, 0x0b, 0x41, 0x00, 0x0b,
+}
+
 // spinLoopWasm is a real wasm32 module built by wat2wasm from a WAT source that
 // imports nothing and exports a "spin" function whose body is an unconditional
 // infinite loop. It is used to prove the loader's per-call execution ceiling is
@@ -107,9 +129,45 @@ func TestLoaderEnforcesMemoryCapTrapsAtCall(t *testing.T) {
 	}
 }
 
+// TestLoaderReadsTheGuestsOwnMemoryAfterAFailedCall proves the memory clause
+// states where the guest's own linear memory stood. Both caps here are above the
+// 16 pages the Extism runtime's separate memory stands at, so that memory can
+// stand in for neither figure. A guest whose memory reached the cap is told it
+// stands at the limit. A guest refused a growth that would have passed the cap
+// still stands under it, and is told the size it stood at and the limit.
+func TestLoaderReadsTheGuestsOwnMemoryAfterAFailedCall(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		guest []byte
+		stood string
+	}{
+		{name: "reaches-cap", guest: growLoopWasm, stood: "its 64-page limit"},
+		{name: "refused-below-cap", guest: chunkGrowLoopWasm, stood: "61 pages of its 64-page limit"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			loader := &Loader{}
+			plugin, err := loader.Load(context.Background(), PluginSpec{Name: tc.name, Bytes: tc.guest,
+				MaxMemoryPages: 64})
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			defer plugin.Close(context.Background())
+			_, callErr := plugin.Call(context.Background(), "grow", nil)
+			if callErr == nil {
+				t.Fatalf("a guest growing memory past its cap must trap; Call returned nil error")
+			}
+			wantHead := `plugin "` + tc.name + `" call to grow failed with its memory at ` + tc.stood + ` (4 MiB); ` +
+				"a plugin that needs more memory raises spec.runtime.maxMemoryPages in its Plugin entity, "
+			if !strings.HasPrefix(callErr.Error(), wantHead) {
+				t.Fatalf("Call error =\n  %v\nwant it to begin\n  %s", callErr, wantHead)
+			}
+		})
+	}
+}
+
 // TestLoaderAddsNoMemoryClauseToATrapBelowItsCap proves the memory clause
-// appears only where its fact holds: a guest that traps with its memory well
-// under the cap keeps the runtime's own error.
+// appears only where its fact holds: a guest that traps with its memory under
+// half of the cap keeps the runtime's own error.
 func TestLoaderAddsNoMemoryClauseToATrapBelowItsCap(t *testing.T) {
 	loader := &Loader{}
 	plugin, err := loader.Load(context.Background(), PluginSpec{Name: "trap", Bytes: trapWasm,
