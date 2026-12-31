@@ -22,11 +22,12 @@ func (m *instanceMemories) Allocate(capBytes, _ uint64) experimental.LinearMemor
 	return mem
 }
 
-// guestBytes is the size the guest's linear memory has reached. Extism
-// instantiates the plugin's main module after every other module of the
-// instance, so the guest's memory is the last one made.
+// guestBytes is the size the guest's linear memory has reached, zero for a guest
+// that defines none. Extism instantiates its own runtime, whose memory is the
+// first made, before the plugin's main module, and the main module after every
+// other, so the guest's memory is the last one made after the first.
 func (m *instanceMemories) guestBytes() uint64 {
-	if len(m.made) == 0 {
+	if len(m.made) < 2 {
 		return 0
 	}
 	return m.made[len(m.made)-1].size

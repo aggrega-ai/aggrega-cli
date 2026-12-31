@@ -1618,6 +1618,11 @@ func (p *Plugin) callRaw(ctx context.Context, funcName string, input []byte) (ex
 			if e != nil {
 				if ctx.Err() == nil {
 					stoodAt, nearCap = p.memoryNearCap()
+					// A guest that ran to its end and reported an error of its own
+					// failed over its memory only if none was left to it.
+					if p.reportedByGuest(e) {
+						nearCap = nearCap && stoodAt >= uint64(p.maxMemoryPages)
+					}
 				}
 				return nil, fmt.Errorf("wasm: plugin %q call to %s: %w", p.name, funcName, e)
 			}
@@ -1639,6 +1644,16 @@ func (p *Plugin) callRaw(ctx context.Context, funcName string, input []byte) (ex
 		return 0, nil, err
 	}
 	return exitCode, output, nil
+}
+
+// reportedByGuest reports whether err, from a call, is the error the guest set
+// through the Extism ABI and then returned with. The SDK returns that message as
+// the error of a guest that ran to its end. For one that trapped or exited it
+// returns the runtime's error instead, though a message set before stays
+// readable, so a message alone does not tell them apart.
+func (p *Plugin) reportedByGuest(err error) bool {
+	message := p.plugin.GetError()
+	return message != "" && err.Error() == message
 }
 
 // memoryNearCap reports the pages the guest's linear memory stands at, and
