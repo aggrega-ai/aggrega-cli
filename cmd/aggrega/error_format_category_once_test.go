@@ -83,7 +83,8 @@ func runToHalt(t *testing.T, cmd *cobra.Command, workspaceRoot string, args ...s
 	cmd.SetOut(&sink)
 	cmd.SetErr(&sink)
 	cmd.SetContext(withWorkspaceResolver(context.Background(), workspaceRoot, nil))
-	cmd.SetArgs(args)
+	// Never nil: a command given nil arguments reads the test binary's own.
+	cmd.SetArgs(append([]string{}, args...))
 	err := cmd.Execute()
 	if err == nil {
 		t.Fatalf("expected a halt from %v; got none", args)
