@@ -379,13 +379,18 @@ build_rust() {
 # metadata without instantiating it. When DIGEST_OUT is given — the guest of a
 # plugin the binary does not embed — the digest is also written there, one line,
 # for the binary to carry.
+#
+# The extractor is a host program, built with the GOWORK of the environment:
+# unset, GOWORK=off, every module at the release go.mod requires; set to a
+# workspace file, the modules that workspace names. The guests are built with
+# GOWORK=off whatever it is.
 compress_and_describe() {
   local name="$1" wasm="$2" embed="$3" digest_out="${4:-}"
   echo "=== compress to $embed ==="
   gzip -n -9 -c "$wasm" > "$embed"
   local desc="${embed%.wasm.gz}.describe.json"
-  echo "=== extract describe() descriptor ==="
-  GOWORK=off go run ./internal/buildtools/plugindescribe -wasm "$wasm" -name "$name" -out "$desc"
+  echo "=== extract describe() descriptor (GOWORK=${GOWORK:-off}) ==="
+  GOWORK="${GOWORK:-off}" go run ./internal/buildtools/plugindescribe -wasm "$wasm" -name "$name" -out "$desc"
   echo "wrote $desc"
   local digest; digest="sha256:$(sha256sum "$wasm" | cut -d' ' -f1)"
   echo "=== raw $(stat -c%s "$wasm") bytes / gz $(stat -c%s "$embed") bytes ==="

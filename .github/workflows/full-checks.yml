@@ -20,10 +20,12 @@ run-name: "Full checks: aggrega-hub@${{ inputs.aggrega-hub || 'main' }} aggrega-
 # is also what the module is built and tested against: every job that runs go
 # over the module writes a Go workspace that replaces its Go module with the
 # checkout (scripts/sibling-workspace.sh), and shows where go reads each from.
-# The host builds the guests job's scripts make, the generator of the embedded
-# entities and the aggrega of the released-binary compatibility check, run in
-# that workspace too. The guests the binary embeds, the notices generator and
-# that check's registry program run with GOWORK=off, against the releases.
+# The host programs the guests job's scripts build run in that workspace too:
+# the binary, the extractor of the guests' descriptions, the generator of the
+# embedded entities and the aggrega of the released-binary compatibility check.
+# The guests the binary embeds, the check of their freshness, the notices
+# generator and the compatibility check's registry program run with GOWORK=off,
+# against the releases.
 #
 #   main-moved       reads the commit the last successful run of this workflow
 #                    on main checked and, on a nightly run, skips every other
