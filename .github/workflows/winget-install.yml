@@ -1,0 +1,92 @@
+name: Check the winget install
+
+# Installs Aggrega on a hosted Windows machine the way a Windows user does,
+# `winget install Cognitio.Aggrega`, and checks what that leaves: the version
+# winget lists is the version `aggrega version` prints in a new shell, and
+# `winget uninstall` takes the program away again. It is started by hand, once
+# winget lists a release.
+#
+# winget lists a release some time after the pull request the release workflow
+# opened on microsoft/winget-pkgs is merged, when Microsoft next builds winget's
+# index. With the version input, the run fails, installing nothing, unless winget
+# lists that version as its newest; without it, the run takes the newest version
+# winget lists.
+#
+# The one job reads no secret, checks nothing out, runs no action and writes
+# nothing outside the machine, which GitHub discards. The winget is the one the
+# machine carries. The installer comes from the release's public download address,
+# and winget holds it to the digest in the version's manifest.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version winget must list as its newest, without the tag's v, for example 0.10.10; empty takes the one it lists
+        required: false
+        type: string
+        default: ''
+
+permissions: {}
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    env:
+      PACKAGE: Cognitio.Aggrega
+    steps:
+      - name: Read the newest version winget lists
+        id: listed
+        env:
+          EXPECTED: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:EXPECTED -and $env:EXPECTED -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw "the version '$env:EXPECTED' is not three numbers separated by dots, without a v" }
+          if (Get-Command aggrega -ErrorAction SilentlyContinue) { throw 'this machine already has an aggrega, so an install would prove nothing' }
+          winget --version
+          if ($LASTEXITCODE -ne 0) { throw "winget --version exited $LASTEXITCODE" }
+          $shown = @(winget show --id $env:PACKAGE --exact --source winget --accept-source-agreements --disable-interactivity)
+          $code = $LASTEXITCODE
+          $shown
+          if ($code -ne 0) { throw "winget show exited $code" }
+          $listed = @($shown | Where-Object { $_ -match '^Version: ' } | ForEach-Object { ($_ -replace '^Version: ', '').Trim() })
+          if ($listed.Count -ne 1) { throw "winget show names $($listed.Count) versions of $env:PACKAGE, not one" }
+          if ($env:EXPECTED -and $listed[0] -ne $env:EXPECTED) { throw "winget lists $($listed[0]) as the newest version of $env:PACKAGE, not $env:EXPECTED" }
+          "version=$($listed[0])" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding ascii -Append
+
+      - name: Install it
+        run: |
+          $ErrorActionPreference = 'Stop'
+          winget install --id $env:PACKAGE --exact --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "winget install exited $LASTEXITCODE" }
+
+      - name: Run it by name in a new shell
+        env:
+          LISTED: ${{ steps.listed.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # A shell the user opens after the install reads PATH from the registry;
+          # this one was given the PATH the job started with.
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          (Get-Command aggrega).Source
+          $said = @(aggrega version)
+          $code = $LASTEXITCODE
+          $said
+          if ($code -ne 0) { throw "aggrega version exited $code" }
+          if (-not $said[0].StartsWith("aggrega $env:LISTED ")) { throw "winget lists $env:LISTED, and the aggrega it installed says: $($said[0])" }
+
+      - name: Uninstall it
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          $program = (Get-Command aggrega).Source
+          winget uninstall --id $env:PACKAGE --exact --source winget --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "winget uninstall exited $LASTEXITCODE" }
+          # The uninstaller goes on in a copy of itself after winget returns.
+          $deadline = (Get-Date).AddMinutes(1)
+          while ((Test-Path -LiteralPath $program) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+          if (Test-Path -LiteralPath $program) { throw "$program is still there a minute after winget uninstall" }
+          "$program is gone"
