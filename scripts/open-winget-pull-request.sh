@@ -24,7 +24,17 @@
 #   4. opens the pull request from that branch onto winget-pkgs' master branch,
 #      titled as winget-pkgs' pull request template asks: "New package:
 #      <identifier> version <version>" when winget-pkgs holds no version of the
-#      package yet, else "Update: <identifier> to <version>".
+#      package yet, else "Update: <identifier> to <version>";
+#   5. watches the pull request's labels for up to 3 minutes. winget-pkgs' bot
+#      sets the label Needs-CLA on the pull request of an author whose agreement
+#      to Microsoft's Contributor License Agreement it asks for. Without the
+#      label there is nothing to do. With it, the script accepts the agreement
+#      in the name of the token's account, with one comment on the pull request
+#      agreeing for the company the script names (a dry run prints the comment),
+#      and watches up to 2 more minutes for the label to go. When the comment
+#      cannot be posted, when the label is not seen to go, or when the labels
+#      could never be read, it fails, saying that the pull request is open, its
+#      address and the comment to post on it by hand.
 # The token in WINGET_PULL_REQUEST_TOKEN does all of it: a personal access token
 # (classic) with the public_repo (or repo) and workflow scopes, of an account that may push
 # to the fork; workflow is needed because the fork's sync with an upstream whose
@@ -37,7 +47,8 @@
 # With AGGREGA_WINGET_PULL_REQUEST unset or anything but true, a real publish
 # opens nothing and says the gate is off. A dry run opens nothing, pushes nothing
 # and syncs nothing, whatever the variable is: it prints the fork, the branch,
-# the files' paths and the title the pull request would have, and what the
+# the files' paths and the title the pull request would have, the comment a real
+# publish accepts the agreement with when asked, and what the
 # variable would do on a real publish. With the variable anything but true it
 # says the gate is off and checks no token, since a real publish would use none.
 # With the variable true it checks the token in WINGET_PULL_REQUEST_TOKEN with
@@ -76,19 +87,34 @@
 # gh, base64, mktemp and the shell's own utilities; the network on a real
 # publish with the gate on, and on a dry run with the gate on; on no other path.
 #
-# Exits 0 when the pull request is opened, on a dry run, when the gate is off,
+# Exits 0 when the pull request is opened and the agreement is either not asked
+# for or accepted, on a dry run, when the gate is off,
 # and when winget-pkgs already holds the version; 1, naming what it refused or
 # what failed, when the manifest is not three files carrying one identifier and
 # the given version, the tag is not v<version>, no token is set where one is
 # needed, GitHub does not accept the token or the token is not a personal access
-# token (classic) with the workflow scope and public_repo or repo, the fork already has the branch, or
-# a step against GitHub fails; 2 on a usage error.
+# token (classic) with the workflow scope and public_repo or repo, the fork already has the branch,
+# a step against GitHub fails, or the pull request is open and the agreement asked
+# for on it was not seen accepted or its labels could not be read; 2 on a usage error.
 set -euo pipefail
 # The manifest's files are listed in one order on every machine.
 export LC_ALL=C
 
 UPSTREAM=microsoft/winget-pkgs
 UPSTREAM_BRANCH=master
+# The bot of the upstream repository that asks for Microsoft's contributor
+# agreement, the label it asks with, the company the agreement is given for, and
+# the comment that gives it.
+CLA_BOT=microsoft-github-policy-service
+CLA_LABEL=Needs-CLA
+CLA_COMPANY="Cognitio s.r.l."
+CLA_COMMENT="@$CLA_BOT agree company=\"$CLA_COMPANY\""
+# How long the label is waited for, how long it is then given to go, and the
+# pause between two reads, in seconds. The script's test shortens them through
+# these environment variables.
+CLA_LABEL_SECONDS="${WINGET_CLA_LABEL_SECONDS:-180}"
+CLA_REMOVAL_SECONDS="${WINGET_CLA_REMOVAL_SECONDS:-120}"
+CLA_LOOK_SECONDS="${WINGET_CLA_LOOK_SECONDS:-10}"
 
 usage() {
   echo "usage: open-winget-pull-request.sh --pack <manifest-folder>" >&2
@@ -102,7 +128,7 @@ refuse() { printf 'open-winget-pull-request: %s\n' "$*" >&2; exit 1; }
 NAME_PATTERN='^[A-Za-z0-9][A-Za-z0-9._-]*\.yaml$'
 
 if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
-  sed -n '2,/^# a step against GitHub fails; 2 on a usage error\.$/p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,/^# for on it was not seen accepted or its labels could not be read; 2 on a usage error\.$/p' "$0" | sed 's/^# \{0,1\}//'
   exit 0
 fi
 
@@ -245,6 +271,46 @@ check_token() {
   fi
 }
 
+# watch_label <number> <present|absent> <seconds> — reads the pull request's
+# labels until CLA_LABEL is in the wanted state, for that long at most. Returns 0
+# when it is, 1 when the time is over and some read succeeded, 2 when none did.
+watch_label() {
+  local number="$1" wanted="$2" deadline=$((SECONDS + $3)) labels state read_any=false
+  while :; do
+    if labels="$(gh api "repos/$UPSTREAM/issues/$number/labels" --jq '.[].name')"; then
+      read_any=true
+      state=absent
+      grep -qxF -- "$CLA_LABEL" <<<"$labels" && state=present
+      [ "$state" != "$wanted" ] || return 0
+    fi
+    [ "$SECONDS" -lt "$deadline" ] || break
+    sleep "$CLA_LOOK_SECONDS"
+  done
+  [ "$read_any" = "true" ] && return 1
+  return 2
+}
+
+# accept_agreement <address> — after the pull request at <address> is opened,
+# accepts the contributor agreement if winget-pkgs' bot asks for it.
+accept_agreement() {
+  local url="$1" number="${1##*/}" asked=0
+  local by_hand="comment on it by hand, word for word: $CLA_COMMENT"
+  watch_label "$number" present "$CLA_LABEL_SECONDS" || asked=$?
+  case "$asked" in
+    1)
+      say "$url is open and Microsoft's contributor agreement was not asked for: the label $CLA_LABEL did not appear"
+      return
+      ;;
+    2) refuse "the pull request IS open, $url, but its labels could not be read, so whether Microsoft's contributor agreement is asked for is not known; if it carries the label $CLA_LABEL, $by_hand" ;;
+  esac
+  say "$url carries the label $CLA_LABEL; accepting Microsoft's contributor agreement with the comment: $CLA_COMMENT"
+  gh api --method POST "repos/$UPSTREAM/issues/$number/comments" -f "body=$CLA_COMMENT" >/dev/null \
+    || refuse "the pull request IS open, $url, but the comment accepting Microsoft's contributor agreement could not be posted; $by_hand"
+  watch_label "$number" absent "$CLA_REMOVAL_SECONDS" \
+    || refuse "the pull request IS open, $url, but the label $CLA_LABEL was not seen to leave it after the comment accepting Microsoft's contributor agreement was posted; $by_hand"
+  say "the label $CLA_LABEL is gone from $url: Microsoft's contributor agreement is accepted"
+}
+
 if [ "$DRY" = "true" ]; then
   say "dry run: would sync the $UPSTREAM_BRANCH branch of the fork https://github.com/$FORK with that of https://github.com/$UPSTREAM, push the branch $BRANCH to the fork, and open a pull request from $OWNER:$BRANCH onto the $UPSTREAM_BRANCH branch of $UPSTREAM, adding:"
   for file in "$WORK"/files/*; do
@@ -259,6 +325,7 @@ if [ "$DRY" = "true" ]; then
   else
     say "dry run: the repository variable AGGREGA_WINGET_PULL_REQUEST is $gate_state, not true, so a real publish opens nothing; nothing is opened on a dry run"
   fi
+  say "dry run: a real publish that opens it accepts Microsoft's contributor agreement when asked, by commenting: $CLA_COMMENT"
   if [ "$GATE" != "true" ]; then
     say "dry run: the gate is off, so the token in WINGET_PULL_REQUEST_TOKEN is not checked"
   elif [ -n "$TOKEN" ]; then
@@ -372,3 +439,4 @@ if ! url="$(gh api --method POST "repos/$UPSTREAM/pulls" \
   refuse "the branch $BRANCH is on $FORK, but GitHub did not open the pull request onto $UPSTREAM; open it by hand from $OWNER:$BRANCH, titled \"$TITLE\""
 fi
 say "opened $url: \"$TITLE\", from $OWNER:$BRANCH"
+accept_agreement "$url"

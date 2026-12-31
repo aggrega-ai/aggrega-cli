@@ -312,7 +312,12 @@ name: Publish and sign core plugins
 #                        fork a branch adding the manifest's three files, as
 #                        sign-and-publish rendered them, under the folder
 #                        winget-pkgs keeps them in, never forced, and opens the
-#                        pull request from that branch. It does so only on a
+#                        pull request from that branch. It then watches the pull
+#                        request's labels and, when winget-pkgs' bot asks for
+#                        Microsoft's Contributor License Agreement, accepts it
+#                        with a comment in the name of the token's account,
+#                        failing, with the pull request left open, when it
+#                        cannot see that done. It does so only on a
 #                        real publish, and only when the repository variable
 #                        AGGREGA_WINGET_PULL_REQUEST is true; with it anything
 #                        else, unset included, it opens nothing and says that
@@ -617,7 +622,9 @@ name: Publish and sign core plugins
 # AGGREGA_WINGET_PULL_REQUEST is true, open-winget-pull-request's one branch on
 # the organization's fork of microsoft/winget-pkgs, a new branch holding one
 # commit that adds the winget manifest's three files, from which it opens a pull
-# request on microsoft/winget-pkgs. A real publish of a pre-release makes
+# request on microsoft/winget-pkgs, and on which, when winget-pkgs' bot asks for
+# Microsoft's Contributor License Agreement, it writes the one comment that
+# accepts it. A real publish of a pre-release makes
 # record-published's write alone: the jobs after it are skipped.
 # Beside those, a real publish of a final release writes one object:
 # publish-downloads' copy of the Windows installer in the download bucket,
@@ -645,7 +652,8 @@ name: Publish and sign core plugins
 # record-published does nothing else, publish-skills prints the tree it would
 # publish to aggrega-skills, publish-package-channels prints the formula and
 # the manifest it would commit, pushing nothing, and open-winget-pull-request
-# prints the pull request it would open on microsoft/winget-pkgs and what
+# prints the pull request it would open on microsoft/winget-pkgs, the comment it
+# would accept the contributor agreement with, and what
 # AGGREGA_WINGET_PULL_REQUEST would make of it, opening nothing, and checks its
 # token: GitHub must accept it, and it must carry the public_repo and workflow
 # scopes; with
@@ -857,7 +865,9 @@ name: Publish and sign core plugins
 #                                        the fork's sync pass when upstream's
 #                                        new commits change workflow files): it pushes the
 #                                        branch to the fork and opens the pull
-#                                        request on microsoft/winget-pkgs, which
+#                                        request on microsoft/winget-pkgs, and
+#                                        comments on it to accept the
+#                                        contributor agreement when asked, which
 #                                        neither a fine-grained token nor an App
 #                                        installation token can do, since
 #                                        neither writes to a public repository
@@ -921,10 +931,14 @@ name: Publish and sign core plugins
 #      organization's policy must not restrict personal access tokens (classic);
 #   3. store it as the secret WINGET_PULL_REQUEST_TOKEN of the release
 #      environment;
-#   4. with the account that created it, sign Microsoft's Contributor License
-#      Agreement, https://cla.opensource.microsoft.com, which winget-pkgs' pull
-#      request template asks every author to have signed: that account is the
-#      author of each pull request the release opens;
+#   4. know that the account that created it signs Microsoft's Contributor
+#      License Agreement, https://cla.opensource.microsoft.com, which
+#      winget-pkgs' pull request template asks every author to have signed, for
+#      the company scripts/open-winget-pull-request.sh names: that account is the
+#      author of each pull request the release opens. The first signature is a
+#      comment on a pull request on which winget-pkgs' bot asks for it, with the
+#      label Needs-CLA, and open-winget-pull-request posts it by itself, so
+#      nothing has to be signed beforehand;
 #   5. set the repository variable AGGREGA_WINGET_PULL_REQUEST to true.
 # A manual dry run then prints the pull request a real publish would open and
 # checks the token.
@@ -4941,9 +4955,11 @@ jobs:
     # It runs once sign-and-publish has succeeded, on a dry run too, and the
     # script decides what it does: on a real publish with the repository
     # variable AGGREGA_WINGET_PULL_REQUEST exactly true it opens the pull
-    # request; with the variable anything else, unset included, it opens
-    # nothing and says the gate is off; on a dry run it prints the pull request
-    # it would open and opens nothing, whatever the variable is, and checks the
+    # request, and accepts Microsoft's contributor agreement on it, with a
+    # comment, when winget-pkgs' bot asks; with the variable anything else,
+    # unset included, it opens nothing and says the gate is off; on a dry run it
+    # prints the pull request it would open and the comment it would accept the
+    # agreement with, opens nothing, whatever the variable is, and checks the
     # token with one read-only request to GitHub's API: GitHub must accept it,
     # and it must be a personal access token (classic) carrying the public_repo
     # and workflow scopes. With no token set, a dry run refuses when the variable is true and
@@ -4988,7 +5004,9 @@ jobs:
         # three files under the folder winget-pkgs keeps them in, never forced,
         # and opens the pull request from it; it stops, opening nothing, when
         # winget-pkgs already holds this version, and refuses a branch of that
-        # name already on the fork. On a real publish the tag must be
+        # name already on the fork. After opening it, it watches the pull
+        # request's labels for up to 5 minutes and, if asked, accepts Microsoft's
+        # contributor agreement with a comment. On a real publish the tag must be
         # v<version>, the version the files carry. The token reaches gh through
         # GH_TOKEN and git as an Authorization header through git's environment
         # configuration (GIT_CONFIG_COUNT), so it is never placed on a command
