@@ -61,6 +61,11 @@ run-name: "Full checks: aggrega-hub@${{ inputs.aggrega-hub || 'main' }} aggrega-
 #                    scripts/expected-test-skips.tsv matches by package, name
 #                    and reason, and names it
 #                    (scripts/report-skipped-tests.sh).
+#                    Each of the three package groups also keeps, per package,
+#                    the log of what its tests read
+#                    (scripts/go-test-log-exec.sh) and uploads it, with the
+#                    runner's checkout directory in the file checkout-root, as
+#                    the artifact test-logs-<part>, kept 30 days.
 #   listed-skips     after every part passed, runs the self-tests of
 #                    scripts/report-skipped-tests.sh and of
 #                    scripts/sibling-workspace.sh, and fails on a row of that
@@ -474,11 +479,25 @@ jobs:
           if [ -n "$run" ]; then
             flags=(-tags integration -timeout 120m -run "$run")
           else
-            flags=(-timeout 90m)
+            # The logs name the runner's paths; checkout-root says which
+            # directory the repositories stand under.
+            export AGGREGA_TEST_LOG_DIR="$RUNNER_TEMP/test-logs"
+            mkdir -p "$AGGREGA_TEST_LOG_DIR"
+            (cd "$GITHUB_WORKSPACE" && pwd -P) > "$AGGREGA_TEST_LOG_DIR/checkout-root"
+            flags=(-timeout 90m -exec "$PWD/scripts/go-test-log-exec.sh")
           fi
           go test -json -count=1 -p 2 "${flags[@]}" "${packages[@]}" \
             | scripts/report-skipped-tests.sh --part "$PART" \
                 --expected scripts/expected-test-skips.tsv --used "$RUNNER_TEMP/used-skips"
+
+      - name: Upload what the tests of each package read
+        if: ${{ !startsWith(matrix.part, 'integration-') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-logs-${{ matrix.part }}
+          path: ${{ runner.temp }}/test-logs
+          retention-days: 30
+          if-no-files-found: error
 
       - name: Hand the rows of the expected list this part used to listed-skips
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
