@@ -1619,7 +1619,8 @@ func (p *Plugin) callRaw(ctx context.Context, funcName string, input []byte) (ex
 				if ctx.Err() == nil {
 					stoodAt, nearCap = p.memoryNearCap()
 					// A guest that ran to its end and reported an error of its own
-					// failed over its memory only if none was left to it.
+					// has said what failed: the limit is added to it only where the
+					// memory stands at the cap.
 					if p.reportedByGuest(e) {
 						nearCap = nearCap && stoodAt >= uint64(p.maxMemoryPages)
 					}
