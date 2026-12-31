@@ -29,15 +29,29 @@
 # GITHUB_ENV names, which the job's later steps run with. With none of the three
 # set it does nothing.
 #
+# go.mod may require a version of a named repository that nobody has published
+# yet, the checkout being the commit the version will name. What runs with
+# GOWORK=off reads that version all the same: --github-env puts it in the module
+# cache from the checkout's HEAD commit, and says so. It does this only when go,
+# with the environment's own proxy settings, cannot resolve the version, and only
+# when the module and its go.mod have the sums go.sum records; otherwise it
+# fails, naming both sums, and the module cache holds nothing of that checkout.
+# The checkout itself is left as it is.
+#
+# --required-version prints the version of REPOSITORY's module that go.mod
+# requires, reading go.mod alone: it asks no network.
+#
 # Usage:
 #   scripts/sibling-workspace.sh DIR REPOSITORY=PATH [REPOSITORY=PATH ...]
 #   scripts/sibling-workspace.sh --github-env
+#   scripts/sibling-workspace.sh --required-version REPOSITORY
 #   scripts/sibling-workspace.sh --self-test
 #   scripts/sibling-workspace.sh --help
 #
-# Exit status: 0 the file is written, or --github-env was given no repository;
-# 1 --github-env found a named module read from elsewhere, or go could not say;
-# 2 no repository named to DIR, an unknown one, one named twice, a PATH or a
+# Exit status: 0 the file is written or the version printed, or --github-env was
+# given no repository; 1 --github-env found a named module read from elsewhere or
+# could not serve its unpublished version as go.sum records it, or go could not
+# say; 2 no repository named to DIR, an unknown one, one named twice, a PATH or a
 # checkout holding no such module, an environment --github-env cannot use, or an
 # argument it cannot use, with nothing written.
 set -euo pipefail
@@ -89,6 +103,95 @@ read_siblings() {
       || refuse "$path holds no module $module"
     checkout[$name]="$(cd "$dir" && pwd -P)"
   done
+}
+
+# required_version MODULE — the version of MODULE that go.mod requires.
+required_version() {
+  local json version
+  json="$(GOWORK=off go mod edit -json "$root/go.mod")" || return 1
+  version="$(awk -F'"' -v module="$1" '
+    $2 == "Require" { inside = 1; next }
+    inside && /^\t\]/ { inside = 0 }
+    inside && $2 == "Path" { path = $4 }
+    inside && $2 == "Version" && path == module { print $4 }
+  ' <<< "$json")"
+  [ -n "$version" ] || { echo "sibling-workspace: go.mod requires no $1" >&2; return 1; }
+  echo "$version"
+}
+
+# replaced MODULE — whether go.mod replaces MODULE, whose required version go
+# then never reads.
+replaced() {
+  local json
+  json="$(GOWORK=off go mod edit -json "$root/go.mod")" || return 1
+  awk -F'"' -v module="$1" '
+    $2 == "Replace" { inside = 1; next }
+    inside && /^\t\]/ { inside = 0 }
+    inside && $2 == "Old" { old = 1; next }
+    inside && old && $2 == "Path" { if ($4 == module) found = 1; old = 0 }
+    END { exit !found }
+  ' <<< "$json"
+}
+
+# json_field NAME — the first string value of NAME in the JSON on standard input.
+json_field() { awk -F'"' -v name="$1" '$2 == name && !seen { print $4; seen = 1 }'; }
+
+# fetch_module MODULE VERSION — go mod download -json, from a folder that holds
+# no module, so that neither a go.mod nor a go.sum takes part. The caller sets
+# the environment that says where from.
+fetch_module() { (cd "$scratch/empty" && GOWORK=off go mod download -json "$1@$2"); }
+
+# serve_unpublished REPOSITORY — when go cannot resolve the version go.mod
+# requires of REPOSITORY's module, put it in the module cache from the
+# checkout's HEAD commit, holding it to go.sum first.
+serve_unpublished() {
+  local name="$1" module version repository sub tag commit json field line want got
+  module="$(module_of "$name")"
+  version="$(required_version "$module")" || return 1
+  ! replaced "$module" || return 0
+  ! fetch_module "$module" "$version" > /dev/null 2>&1 || return 0
+
+  sub="$(subdirectory_of "$name")"
+  tag="$version"
+  repository="${checkout[$name]}"
+  if [ "$sub" != . ]; then
+    tag="$sub/$version"
+    repository="${repository%/"$sub"}"
+  fi
+  # The tag go resolves the version by stands in a scratch repository: one left
+  # in the checkout would change what git describe says there.
+  rm -rf "$scratch/repository"
+  git init --quiet --bare "$scratch/repository" \
+    && git -C "$scratch/repository" fetch --quiet --no-tags --update-shallow "$repository" HEAD \
+    && git -C "$scratch/repository" tag "$tag" FETCH_HEAD \
+    && commit="$(git -C "$scratch/repository" rev-parse FETCH_HEAD)" || return 1
+  printf '[url "file://%s"]\n\tinsteadOf = https://github.com/aggrega-ai/%s\n' \
+    "$scratch/repository" "$name" > "$scratch/gitconfig"
+
+  # Into a module cache of its own first: what go.sum does not record never
+  # reaches the one the builds read.
+  rm -rf "$scratch/modules"
+  if ! json="$(GIT_CONFIG_GLOBAL="$scratch/gitconfig" GIT_CONFIG_NOSYSTEM=1 GOPROXY=direct GONOPROXY='' \
+      GONOSUMDB=github.com/aggrega-ai GOFLAGS=-modcacherw GOMODCACHE="$scratch/modules" \
+      fetch_module "$module" "$version")"; then
+    echo "sibling-workspace: go cannot read $module $version from $repository: $(json_field Error <<< "$json")" >&2
+    return 1
+  fi
+  for field in Sum GoModSum; do
+    line="$version"
+    [ "$field" = Sum ] || line="$version/go.mod"
+    got="$(json_field "$field" <<< "$json")"
+    want="$(awk -v module="$module" -v version="$line" '$1 == module && $2 == version { print $3 }' "$root/go.sum")"
+    if [ -z "$got" ] || [ "$got" != "$want" ]; then
+      echo "sibling-workspace: $module $line of $repository (commit $commit) is not what go.sum records:" \
+        "the checkout has ${got:-no sum}, go.sum ${want:-no line for it}" >&2
+      return 1
+    fi
+  done
+
+  GOPROXY="file://$scratch/modules/cache/download" GONOPROXY='' GONOSUMDB=github.com/aggrega-ai \
+    fetch_module "$module" "$version" > /dev/null || return 1
+  echo "served $module $version from $repository (commit $commit): go resolves no published copy"
 }
 
 # write_workspace DIR — write DIR/go.work from what read_siblings filled, and
@@ -145,6 +248,10 @@ github_env() {
   local -a arguments=()
   for name in "${given[@]}"; do arguments+=("$name=$GITHUB_WORKSPACE/$name"); done
   read_siblings "${arguments[@]}"
+  scratch="$(mktemp -d)"
+  trap 'rm -rf "$scratch"' EXIT
+  mkdir "$scratch/empty"
+  for name in "${given[@]}"; do serve_unpublished "$name" || exit 1; done
   file="$(write_workspace "$RUNNER_TEMP/workspace")"
   export GOWORK="$file"
   show_modules || exit 1
@@ -260,11 +367,131 @@ self_test() {
   refused "a path holding no such module" "aggrega-abi=$dir/beside/aggrega-abi" "aggrega-pdk=$dir/beside/aggrega-schemas"
   refused "a path that does not exist" "aggrega-schemas=$dir/nowhere"
   refused "a repository named twice" "aggrega-abi=$dir/beside/aggrega-abi" "aggrega-abi=$dir/beside/aggrega-abi"
+
+  # A module at a version go.mod requires: published, a proxy holds it; not
+  # published, only the checkout the run was given does.
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
+  export GOENV=off GOSUMDB=off GOFLAGS=-modcacherw
+  unset GOPRIVATE GONOPROXY GONOSUMDB
+  local commit=(-c user.name=self-test -c user.email=self-test@example.test -c commit.gpgsign=false)
+  # repository DIR NAME TEXT — a git repository holding NAME's module.
+  repository() {
+    local sub
+    sub="$(subdirectory_of "$2")"
+    mkdir -p "$1/$sub"
+    printf 'module %s\n\ngo 1.24.0\n' "$(module_of "$2")" > "$1/$sub/go.mod"
+    printf 'package sibling\n\n// %s\n' "$3" > "$1/$sub/sibling.go"
+    git init --quiet "$1" && git -C "$1" add . && git -C "$1" "${commit[@]}" commit --quiet -m "$3"
+  }
+  # download REPOSITORY NAME VERSION CACHE — the go.sum lines of NAME's module at
+  # VERSION as REPOSITORY holds it, left in the module cache CACHE.
+  download() {
+    local module tag sub json
+    module="$(module_of "$2")"
+    sub="$(subdirectory_of "$2")"
+    tag="$3"
+    [ "$sub" = . ] || tag="$sub/$3"
+    git -C "$1" tag -f "$tag" > /dev/null
+    printf '[url "file://%s"]\n\tinsteadOf = https://github.com/aggrega-ai/%s\n' "$1" "$2" > "$dir/gitconfig"
+    mkdir -p "$dir/empty"
+    json="$(cd "$dir/empty" && GIT_CONFIG_GLOBAL="$dir/gitconfig" GOMODCACHE="$4" GOPROXY=direct \
+      GOWORK=off go mod download -json "$module@$3")" || return 1
+    awk -F'"' -v m="$module" -v v="$3" \
+      '$2 == "Sum" { sum = $4 } $2 == "GoModSum" { mod = $4 } END { print m, v, sum; print m, v "/go.mod", mod }' <<< "$json"
+  }
+
+  mkdir -p "$dir/unpublished/cli/scripts" "$dir/unpublished/runner"
+  cp "$0" "$dir/unpublished/cli/scripts/sibling-workspace.sh"
+  script="$dir/unpublished/cli/scripts/sibling-workspace.sh"
+  export GITHUB_WORKSPACE="$dir/unpublished/runner"
+  {
+    printf 'module example.test/cli\n\ngo 1.24.0\n\n'
+    for name in "${repositories[@]}"; do printf 'require %s v0.2.0\n' "$(module_of "$name")"; done
+  } > "$dir/unpublished/cli/go.mod"
+  : > "$dir/go.sum"
+  for name in "${repositories[@]}"; do
+    repository "$dir/source/$name" "$name" "the commit of the run"
+    # A checkout as a job has it: one commit deep, at no branch.
+    git clone --quiet --depth 1 "file://$dir/source/$name" "$GITHUB_WORKSPACE/$name"
+    git -C "$GITHUB_WORKSPACE/$name" checkout --quiet --detach
+    download "$dir/source/$name" "$name" v0.2.0 "$dir/expected" >> "$dir/go.sum" || fail "fixture: $name"
+  done
+
+  # fresh PROXY — go.sum as recorded and an empty module cache; go is served by
+  # PROXY and nothing else.
+  fresh() {
+    cp "$dir/go.sum" "$dir/unpublished/cli/go.sum"
+    rm -rf "$dir/modcache"
+    export GOMODCACHE="$dir/modcache" GOPROXY="$1"
+  }
+  # held NAME — NAME's module at v0.2.0 is read offline, outside any workspace.
+  held() {
+    GOWORK=off GOPROXY=off go -C "$dir/unpublished/cli" list -m -f '{{.Dir}}' "$(module_of "$1")" 2> /dev/null | grep -q .
+  }
+  mkdir -p "$dir/no-proxy"
+
+  fresh "file://$dir/no-proxy"
+  if run 0 --required-version aggrega-pdk && [ "$(cat "$dir/out")" = v0.2.0 ] && [ ! -e "$dir/modcache/cache/download" ]; then
+    echo "ok   the required version, asking nobody"
+  else
+    fail "the required version, asking nobody"
+  fi
+  if runner 0 some-commit some-commit some-commit \
+    && held aggrega-pdk && held aggrega-abi && held aggrega-schemas \
+    && grep -qF "served github.com/aggrega-ai/aggrega-pdk/go v0.2.0 from $GITHUB_WORKSPACE/aggrega-pdk" "$dir/out" \
+    && grep -qF "served github.com/aggrega-ai/aggrega-schemas v0.2.0 from $GITHUB_WORKSPACE/aggrega-schemas" "$dir/out" \
+    && [ -z "$(git -C "$GITHUB_WORKSPACE/aggrega-pdk" tag)$(git -C "$GITHUB_WORKSPACE/aggrega-schemas" tag)" ]; then
+    echo "ok   runner, an unpublished version served from its checkout"
+  else
+    fail "runner, an unpublished version served from its checkout"
+  fi
+
+  # The published copy differs from the checkout, and go.sum records it.
+  repository "$dir/published/aggrega-abi" aggrega-abi "the published release"
+  : > "$dir/published.sum"
+  for name in "${repositories[@]}"; do
+    sub="$dir/source/$name"
+    [ "$name" != aggrega-abi ] || sub="$dir/published/$name"
+    download "$sub" "$name" v0.2.0 "$dir/proxy" >> "$dir/published.sum" || fail "fixture: published $name"
+  done
+  fresh "file://$dir/proxy/cache/download"
+  cp "$dir/published.sum" "$dir/unpublished/cli/go.sum"
+  if runner 0 '' some-commit '' && ! grep -q served "$dir/out" \
+    && grep -q 'the published release' "$dir/modcache/$(module_of aggrega-abi)@v0.2.0/sibling.go"; then
+    echo "ok   runner, a published version left alone"
+  else
+    fail "runner, a published version left alone"
+  fi
+
+  # wrong LINE LABEL — one go.sum line of aggrega-pdk, the module's or its
+  # go.mod's, records another sum than the checkout has.
+  wrong() {
+    local module recorded actual
+    module="$(module_of aggrega-pdk)"
+    actual="$(awk -v m="$module" -v v="$1" '$1 == m && $2 == v { print $3 }' "$dir/go.sum")"
+    recorded=h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    fresh "file://$dir/no-proxy"
+    awk -v m="$module" -v v="$1" -v s="$recorded" '$1 == m && $2 == v { $3 = s } { print }' "$dir/go.sum" \
+      > "$dir/unpublished/cli/go.sum"
+    if runner 1 some-commit some-commit some-commit && [ ! -s "$GITHUB_ENV" ] && ! held aggrega-pdk \
+      && grep -F "$module $1" "$dir/out" | grep -F "$actual" | grep -qF "$recorded"; then
+      echo "ok   runner, $2"
+    else
+      fail "runner, $2"
+    fi
+  }
+  wrong v0.2.0 "a checkout go.sum does not record"
+  wrong v0.2.0/go.mod "a go.mod go.sum does not record"
   return "$bad"
 }
 
 case "${1:-}" in
   --help|-h) usage ;;
+  --required-version)
+    [ "$#" = 2 ] || refuse "--required-version takes one REPOSITORY"
+    module="$(module_of "$2")" || refuse "$2 is not a repository this module takes a Go module from"
+    required_version "$module"
+    ;;
   --self-test) [ "$#" = 1 ] || refuse "--self-test takes no other argument"; self_test ;;
   --github-env) [ "$#" = 1 ] || refuse "--github-env takes no argument"; github_env ;;
   -*) refuse "unknown argument $1 (--help says what it takes)" ;;

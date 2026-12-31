@@ -25,7 +25,9 @@ run-name: "Full checks: aggrega-hub@${{ inputs.aggrega-hub || 'main' }} aggrega-
 # embedded entities and the aggrega of the released-binary compatibility check.
 # The guests the binary embeds, the check of their freshness, the notices
 # generator and the compatibility check's registry program run with GOWORK=off,
-# against the releases.
+# against the releases. Where go.mod requires a version of a given sibling that
+# is not published yet, the script puts it in the module cache from the
+# checkout, holding it to go.sum, and those read it there.
 #
 #   main-moved       reads the commit the last successful run of this workflow
 #                    on main checked and, on a nightly run, skips every other
@@ -309,9 +311,12 @@ jobs:
         working-directory: aggrega-cli
         run: |
           set -euo pipefail
-          echo "pdk=$(go list -m -f '{{.Version}}' github.com/aggrega-ai/aggrega-pdk/go)" >> "$GITHUB_OUTPUT"
-          echo "abi=$(go list -m -f '{{.Version}}' github.com/aggrega-ai/aggrega-abi/go)" >> "$GITHUB_OUTPUT"
-          echo "schemas=$(go list -m -f '{{.Version}}' github.com/aggrega-ai/aggrega-schemas)" >> "$GITHUB_OUTPUT"
+          pdk="$(scripts/sibling-workspace.sh --required-version aggrega-pdk)"
+          echo "pdk=$pdk" >> "$GITHUB_OUTPUT"
+          abi="$(scripts/sibling-workspace.sh --required-version aggrega-abi)"
+          echo "abi=$abi" >> "$GITHUB_OUTPUT"
+          schemas="$(scripts/sibling-workspace.sh --required-version aggrega-schemas)"
+          echo "schemas=$schemas" >> "$GITHUB_OUTPUT"
 
       - name: Check out aggrega-hub beside it
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -581,8 +586,10 @@ jobs:
         working-directory: aggrega-cli
         run: |
           set -euo pipefail
-          echo "pdk=$(go list -m -f '{{.Version}}' github.com/aggrega-ai/aggrega-pdk/go)" >> "$GITHUB_OUTPUT"
-          echo "abi=$(go list -m -f '{{.Version}}' github.com/aggrega-ai/aggrega-abi/go)" >> "$GITHUB_OUTPUT"
+          pdk="$(scripts/sibling-workspace.sh --required-version aggrega-pdk)"
+          echo "pdk=$pdk" >> "$GITHUB_OUTPUT"
+          abi="$(scripts/sibling-workspace.sh --required-version aggrega-abi)"
+          echo "abi=$abi" >> "$GITHUB_OUTPUT"
 
       - name: Check out aggrega-hub beside it
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
