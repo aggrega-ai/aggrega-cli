@@ -192,7 +192,7 @@ jobs:
     steps:
       - name: Check out the CLI with its history and tags
         # The build stamps the version git describe gives the commit.
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: aggrega-cli
           fetch-depth: 0
@@ -202,7 +202,7 @@ jobs:
       - name: Check out aggrega-hub beside it
         # The build holds the guests to the plugin overlays there and generates
         # their entities from them.
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-hub
           ref: ${{ inputs.aggrega-hub || 'main' }}
@@ -210,14 +210,14 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: aggrega-cli/go.mod
           cache: false
 
       - name: Check out aggrega-pdk beside it, when the run names one
         if: ${{ inputs.aggrega-pdk }}
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-pdk
           ref: ${{ inputs.aggrega-pdk }}
@@ -226,7 +226,7 @@ jobs:
 
       - name: Check out aggrega-abi beside it, when the run names one
         if: ${{ inputs.aggrega-abi }}
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-abi
           ref: ${{ inputs.aggrega-abi }}
@@ -235,7 +235,7 @@ jobs:
 
       - name: Check out aggrega-schemas beside it, when the run names one
         if: ${{ inputs.aggrega-schemas }}
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-schemas
           ref: ${{ inputs.aggrega-schemas }}
@@ -260,13 +260,13 @@ jobs:
         run: aggrega-cli/scripts/build.sh
 
       - name: Install oras for the released-binary compatibility check
-        uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+        uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2.0.5
 
       - name: Check that the released 0.9.3 binary installs a plugin published with its notices
         run: aggrega-cli/scripts/check-plugin-notices-compat.sh
 
       - name: Hand the guests, their entities and the binary to the jobs below
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: embedded-guests
           path: |
@@ -291,7 +291,7 @@ jobs:
     steps:
       - name: Check out the CLI with its history and tags
         # Tests that build the binary stamp the version git describe gives.
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: aggrega-cli
           fetch-depth: 0
@@ -299,7 +299,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: aggrega-cli/go.mod
           cache: false
@@ -319,7 +319,7 @@ jobs:
           echo "schemas=$schemas" >> "$GITHUB_OUTPUT"
 
       - name: Check out aggrega-hub beside it
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-hub
           ref: ${{ inputs.aggrega-hub || 'main' }}
@@ -327,7 +327,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out aggrega-docs beside it
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-docs
           ref: ${{ inputs.aggrega-docs || 'main' }}
@@ -335,7 +335,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out aggrega-pdk beside it
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-pdk
           ref: ${{ inputs.aggrega-pdk || steps.siblings.outputs.pdk }}
@@ -343,7 +343,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out aggrega-abi beside it
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-abi
           ref: ${{ inputs.aggrega-abi || steps.siblings.outputs.abi }}
@@ -351,7 +351,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out aggrega-schemas beside it
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-schemas
           ref: ${{ inputs.aggrega-schemas || steps.siblings.outputs.schemas }}
@@ -361,7 +361,7 @@ jobs:
       - name: Check out aggrega-plugins beside it
         # A test holds the artifact file names its publishing script gives to
         # the ones the compiler looks for.
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-plugins
           ref: ${{ inputs.aggrega-plugins || 'main' }}
@@ -377,7 +377,7 @@ jobs:
 
       - name: Set up Node
         # The tests build the plugin kit's TypeScript examples.
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           package-manager-cache: false
@@ -425,7 +425,7 @@ jobs:
               done
 
       - name: Take the guests and the binary the guests job built
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: embedded-guests
           path: aggrega-cli
@@ -497,7 +497,7 @@ jobs:
 
       - name: Upload what the tests of each package read
         if: ${{ !startsWith(matrix.part, 'integration-') }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-logs-${{ matrix.part }}
           path: ${{ runner.temp }}/test-logs
@@ -505,7 +505,7 @@ jobs:
           if-no-files-found: error
 
       - name: Hand the rows of the expected list this part used to listed-skips
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: used-skips-${{ matrix.part }}
           path: ${{ runner.temp }}/used-skips
@@ -521,7 +521,7 @@ jobs:
       contents: read
     steps:
       - name: Check out the CLI
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -530,7 +530,7 @@ jobs:
         run: scripts/report-skipped-tests.sh --self-test
 
       - name: Set up Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
@@ -539,7 +539,7 @@ jobs:
         run: scripts/sibling-workspace.sh --self-test
 
       - name: Take the rows each part used
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: used-skips-*
           path: ${{ runner.temp }}/used-skips
@@ -568,7 +568,7 @@ jobs:
     steps:
       - name: Check out the CLI with its history and tags
         # Tests that build the binary stamp the version git describe gives.
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: aggrega-cli
           fetch-depth: 0
@@ -576,7 +576,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: aggrega-cli/go.mod
           cache: false
@@ -592,7 +592,7 @@ jobs:
           echo "abi=$abi" >> "$GITHUB_OUTPUT"
 
       - name: Check out aggrega-hub beside it
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-hub
           ref: ${{ inputs.aggrega-hub || 'main' }}
@@ -600,7 +600,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out aggrega-docs beside it
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-docs
           ref: ${{ inputs.aggrega-docs || 'main' }}
@@ -608,7 +608,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out aggrega-pdk beside it
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-pdk
           ref: ${{ inputs.aggrega-pdk || steps.siblings.outputs.pdk }}
@@ -616,7 +616,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out aggrega-abi beside it
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-abi
           ref: ${{ inputs.aggrega-abi || steps.siblings.outputs.abi }}
@@ -625,7 +625,7 @@ jobs:
 
       - name: Check out aggrega-schemas beside it, when the run names one
         if: ${{ inputs.aggrega-schemas }}
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-schemas
           ref: ${{ inputs.aggrega-schemas }}
@@ -640,7 +640,7 @@ jobs:
         run: aggrega-cli/scripts/sibling-workspace.sh --github-env
 
       - name: Take the guests and the binary the guests job built
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: embedded-guests
           path: aggrega-cli
@@ -685,7 +685,7 @@ jobs:
       contents: read
     steps:
       - name: Check out the CLI
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -720,13 +720,13 @@ jobs:
       contents: read
     steps:
       - name: Check out the CLI
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: aggrega-cli
           persist-credentials: false
 
       - name: Check out aggrega-docs beside it
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-docs
           ref: ${{ inputs.aggrega-docs || 'main' }}
@@ -734,7 +734,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out aggrega-hub beside it
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-hub
           ref: ${{ inputs.aggrega-hub || 'main' }}
@@ -742,7 +742,7 @@ jobs:
           persist-credentials: false
 
       - name: Take the guests and the binary the guests job built
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: embedded-guests
           path: aggrega-cli
@@ -771,13 +771,13 @@ jobs:
       contents: read
     steps:
       - name: Check out the CLI
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: aggrega-cli
           persist-credentials: false
 
       - name: Check out aggrega-docs beside it
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-docs
           ref: ${{ inputs.aggrega-docs || 'main' }}
@@ -785,7 +785,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out aggrega-hub beside it
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: aggrega-ai/aggrega-hub
           ref: ${{ inputs.aggrega-hub || 'main' }}
@@ -793,7 +793,7 @@ jobs:
           persist-credentials: false
 
       - name: Take the guests and the binary the guests job built
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: embedded-guests
           path: aggrega-cli
