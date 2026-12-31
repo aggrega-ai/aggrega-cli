@@ -36,7 +36,8 @@
 # with the environment's own proxy settings, cannot resolve the version, and only
 # when the module and its go.mod have the sums go.sum records; otherwise it
 # fails, naming both sums, and the module cache holds nothing of that checkout.
-# The checkout itself is left as it is.
+# Both messages carry go's reason, which tells a version nobody has published
+# from a proxy that does not answer. The checkout itself is left as it is.
 #
 # --required-version prints the version of REPOSITORY's module that go.mod
 # requires, reading go.mod alone: it asks no network.
@@ -133,8 +134,20 @@ replaced() {
   ' <<< "$json"
 }
 
-# json_field NAME — the first string value of NAME in the JSON on standard input.
-json_field() { awk -F'"' -v name="$1" '$2 == name && !seen { print $4; seen = 1 }'; }
+# json_field NAME — the first string value of NAME in the JSON on standard
+# input, which go prints one field a line. It comes out as one line of text: an
+# escaped quote is a quote again, a line end a blank.
+json_field() {
+  awk -v name="$1" '
+    !seen && match($0, "^[ \t]*\"" name "\": \"") {
+      value = substr($0, RSTART + RLENGTH)
+      sub(/",?$/, "", value)
+      gsub(/\\n(\\t)*/, " ", value)
+      gsub(/\\"/, "\"", value)
+      print value
+      seen = 1
+    }'
+}
 
 # fetch_module MODULE VERSION — go mod download -json, from a folder that holds
 # no module, so that neither a go.mod nor a go.sum takes part. The caller sets
@@ -145,11 +158,12 @@ fetch_module() { (cd "$scratch/empty" && GOWORK=off go mod download -json "$1@$2
 # requires of REPOSITORY's module, put it in the module cache from the
 # checkout's HEAD commit, holding it to go.sum first.
 serve_unpublished() {
-  local name="$1" module version repository sub tag commit json field line want got
+  local name="$1" module version repository sub tag commit json unresolved field line want got
   module="$(module_of "$name")"
   version="$(required_version "$module")" || return 1
   ! replaced "$module" || return 0
-  ! fetch_module "$module" "$version" > /dev/null 2>&1 || return 0
+  ! json="$(fetch_module "$module" "$version")" || return 0
+  unresolved="go resolves no published copy: $(json_field Error <<< "$json")"
 
   sub="$(subdirectory_of "$name")"
   tag="$version"
@@ -171,7 +185,7 @@ serve_unpublished() {
   # Into a module cache of its own first: what go.sum does not record never
   # reaches the one the builds read.
   rm -rf "$scratch/modules"
-  if ! json="$(GIT_CONFIG_GLOBAL="$scratch/gitconfig" GIT_CONFIG_NOSYSTEM=1 GOPROXY=direct GONOPROXY='' \
+  if ! json="$(GIT_CONFIG_GLOBAL="$scratch/gitconfig" GIT_CONFIG_NOSYSTEM=1 GOPROXY=direct GONOPROXY=none \
       GONOSUMDB=github.com/aggrega-ai GOFLAGS=-modcacherw GOMODCACHE="$scratch/modules" \
       fetch_module "$module" "$version")"; then
     echo "sibling-workspace: go cannot read $module $version from $repository: $(json_field Error <<< "$json")" >&2
@@ -184,14 +198,18 @@ serve_unpublished() {
     want="$(awk -v module="$module" -v version="$line" '$1 == module && $2 == version { print $3 }' "$root/go.sum")"
     if [ -z "$got" ] || [ "$got" != "$want" ]; then
       echo "sibling-workspace: $module $line of $repository (commit $commit) is not what go.sum records:" \
-        "the checkout has ${got:-no sum}, go.sum ${want:-no line for it}" >&2
+        "the checkout has ${got:-no sum}, go.sum ${want:-no line for it}; $unresolved" >&2
       return 1
     fi
   done
 
-  GOPROXY="file://$scratch/modules/cache/download" GONOPROXY='' GONOSUMDB=github.com/aggrega-ai \
-    fetch_module "$module" "$version" > /dev/null || return 1
-  echo "served $module $version from $repository (commit $commit): go resolves no published copy"
+  if ! json="$(GOPROXY="file://$scratch/modules/cache/download" GONOPROXY=none \
+      GONOSUMDB=github.com/aggrega-ai fetch_module "$module" "$version")"; then
+    echo "sibling-workspace: go cannot put $module $version of $repository in the module cache:" \
+      "$(json_field Error <<< "$json")" >&2
+    return 1
+  fi
+  echo "served $module $version from $repository (commit $commit): $unresolved"
 }
 
 # write_workspace DIR — write DIR/go.work from what read_siblings filled, and
@@ -439,7 +457,8 @@ self_test() {
   if runner 0 some-commit some-commit some-commit \
     && held aggrega-pdk && held aggrega-abi && held aggrega-schemas \
     && grep -qF "served github.com/aggrega-ai/aggrega-pdk/go v0.2.0 from $GITHUB_WORKSPACE/aggrega-pdk" "$dir/out" \
-    && grep -qF "served github.com/aggrega-ai/aggrega-schemas v0.2.0 from $GITHUB_WORKSPACE/aggrega-schemas" "$dir/out" \
+    && grep -F "served github.com/aggrega-ai/aggrega-schemas v0.2.0 from $GITHUB_WORKSPACE/aggrega-schemas" "$dir/out" \
+      | grep -q 'go resolves no published copy: .*no such file or directory' \
     && [ -z "$(git -C "$GITHUB_WORKSPACE/aggrega-pdk" tag)$(git -C "$GITHUB_WORKSPACE/aggrega-schemas" tag)" ]; then
     echo "ok   runner, an unpublished version served from its checkout"
   else
@@ -463,25 +482,29 @@ self_test() {
     fail "runner, a published version left alone"
   fi
 
-  # wrong LINE LABEL — one go.sum line of aggrega-pdk, the module's or its
-  # go.mod's, records another sum than the checkout has.
+  # wrong LINE LABEL PROXY REASON — one go.sum line of aggrega-pdk, the module's
+  # or its go.mod's, records another sum than the checkout has. The message says
+  # with REASON why go took nothing from PROXY.
   wrong() {
     local module recorded actual
     module="$(module_of aggrega-pdk)"
     actual="$(awk -v m="$module" -v v="$1" '$1 == m && $2 == v { print $3 }' "$dir/go.sum")"
     recorded=h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-    fresh "file://$dir/no-proxy"
+    fresh "$3"
     awk -v m="$module" -v v="$1" -v s="$recorded" '$1 == m && $2 == v { $3 = s } { print }' "$dir/go.sum" \
       > "$dir/unpublished/cli/go.sum"
     if runner 1 some-commit some-commit some-commit && [ ! -s "$GITHUB_ENV" ] && ! held aggrega-pdk \
-      && grep -F "$module $1" "$dir/out" | grep -F "$actual" | grep -qF "$recorded"; then
+      && grep -F "$module $1" "$dir/out" | grep -F "$actual" | grep -F "$recorded" \
+        | grep -q "go resolves no published copy: .*$4"; then
       echo "ok   runner, $2"
     else
       fail "runner, $2"
     fi
   }
-  wrong v0.2.0 "a checkout go.sum does not record"
-  wrong v0.2.0/go.mod "a go.mod go.sum does not record"
+  wrong v0.2.0 "a checkout go.sum does not record" "file://$dir/no-proxy" 'no such file or directory'
+  wrong v0.2.0/go.mod "a go.mod go.sum does not record" "file://$dir/no-proxy" 'no such file or directory'
+  # Nothing listens on port 1.
+  wrong v0.2.0 "a proxy that does not answer" http://127.0.0.1:1 'connection refused'
   return "$bad"
 }
 
